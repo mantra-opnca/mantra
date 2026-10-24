@@ -77,6 +77,7 @@ An operation is one of:
 | `add_peripheral` | Adds a peripheral compartment with new `clearance` and `volume` parameters. A one-compartment model becomes the two-compartment model with the same central disposition and dosing. |
 | `set_residual_error` | Replaces an endpoint's `likelihood` with one of the five built-in normal kinds, adding `new_parameters`; a residual parameter nothing reads is removed. |
 | `add_covariate_effect` | Multiplies an individual parameter by a `power`, `linear` or `exponential` effect of a covariate around a `reference`, with a new `coefficient`. |
+| `add_covariate_term` | Adds a covariate term with its own coefficients: a linear, fractional-polynomial or restricted-cubic-spline function of a numeric covariate on a declared chart, or treatment contrasts of a categorical one, entering the parameter multiplicatively or additively as declared (see `docs/model-authoring.md`). |
 | `json_patch` | Any RFC 6902 patch of the package, recorded as a patch rather than a scientific operation. |
 
 `--op` takes one operation, a JSON list applied in order, or `@FILE`. The result is compiled before

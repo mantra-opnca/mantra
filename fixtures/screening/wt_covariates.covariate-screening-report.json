@@ -1,0 +1,806 @@
+{
+  "schema_version": "mantra.covariate-screening-report/v1alpha1",
+  "objective": "LaplaceContinuous",
+  "source_model_hash": "6ca6b6a509f3066abbfbd7b349385d7da4804798b299d7a44765ac2f65d328db",
+  "fitted_model_hash": "985ae8caece2a62ef006345a8569a6a82f53043629e853d96cc3c566d20ef183",
+  "request": {
+    "schema_version": "mantra.covariate-screening-request/v1alpha1",
+    "information": {
+      "kind": "observed_laplace_hessian"
+    },
+    "gate": {
+      "statistic": "information",
+      "alpha": 0.05,
+      "multiplicity": "holm"
+    },
+    "candidates": [
+      {
+        "individual_parameter": "CL_i",
+        "covariate": "WT",
+        "entry": "multiplicative",
+        "forms": [
+          {
+            "kind": "linear",
+            "reference": 70.0
+          },
+          {
+            "kind": "fractional_polynomial",
+            "powers": [
+              0.5
+            ]
+          },
+          {
+            "kind": "restricted_cubic_spline",
+            "knots": {
+              "kind": "quantiles",
+              "quantiles": [
+                0.1,
+                0.5,
+                0.9
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "individual_parameter": "V_i",
+        "covariate": "WT",
+        "entry": "multiplicative",
+        "forms": [
+          {
+            "kind": "linear",
+            "reference": 70.0
+          }
+        ]
+      }
+    ],
+    "confirm": {
+      "select": {
+        "kind": "top",
+        "count": 1
+      },
+      "optimizer": "rtr",
+      "fit": {
+        "max_iterations": 200
+      }
+    }
+  },
+  "null": {
+    "fit_objective": 12.424893526796929,
+    "fit_converged": true,
+    "optimizer": "riemannian_trust_region_product_manifold",
+    "coordinates": [
+      "log_CL",
+      "log_V",
+      "log_SIGMA_ADD",
+      "log_SIGMA_PROP",
+      "omega_log_cholesky_0_0"
+    ],
+    "stationarity": 2.8700435497030848e-12,
+    "metric_spectrum": {
+      "operator": "observed Laplace Hessian at the null",
+      "parameters": [
+        "log_CL",
+        "log_V",
+        "log_SIGMA_ADD",
+        "log_SIGMA_PROP",
+        "omega_log_cholesky_0_0"
+      ],
+      "units": [
+        {
+          "parameter": "log_CL",
+          "basis": "chart_unit",
+          "unit_squared": 1.0
+        },
+        {
+          "parameter": "log_V",
+          "basis": "chart_unit",
+          "unit_squared": 1.0
+        },
+        {
+          "parameter": "log_SIGMA_ADD",
+          "basis": "chart_unit",
+          "unit_squared": 1.0
+        },
+        {
+          "parameter": "log_SIGMA_PROP",
+          "basis": "chart_unit",
+          "unit_squared": 1.0
+        },
+        {
+          "parameter": "omega_log_cholesky_0_0",
+          "basis": "chart_unit",
+          "unit_squared": 1.0
+        }
+      ],
+      "unregularized_values": [
+        [
+          506.57288797108265,
+          -164.30049085792197,
+          -0.7693038019362323,
+          -3.3155210294350614,
+          0.05670830108961722
+        ],
+        [
+          -164.30049085792197,
+          21766.174684365073,
+          -8.746678235407881,
+          -443.38815371542063,
+          -9.678763039734449
+        ],
+        [
+          -0.7693038019362323,
+          -8.746678235407881,
+          123.37977579435454,
+          46.68337158448964,
+          0.5153698004708094
+        ],
+        [
+          -3.3155210294350614,
+          -443.38815371542063,
+          46.68337158448964,
+          622.0493815195142,
+          1.271116860023269
+        ],
+        [
+          0.05670830108961722,
+          -9.678763039734449,
+          0.5153698004708094,
+          1.271116860023269,
+          116.48271099969563
+        ]
+      ],
+      "directions": [
+        {
+          "eigenvalue": 116.41133996969006,
+          "sign": "positive",
+          "vector": [
+            -0.00007816602142190574,
+            0.0006327843823158352,
+            -0.15556256197313312,
+            0.012433700990613725,
+            0.9877475820603308
+          ]
+        },
+        {
+          "eigenvalue": 119.06260102821633,
+          "sign": "positive",
+          "vector": [
+            0.0005271300975677496,
+            -0.0014321732964595836,
+            0.983368483590207,
+            -0.09292205815194485,
+            0.15604354393505798
+          ]
+        },
+        {
+          "eigenvalue": 504.8926737880153,
+          "sign": "positive",
+          "vector": [
+            0.9981361817348153,
+            0.008969705330701665,
+            0.005141237082723027,
+            0.06014365251665296,
+            0.00012586238366803898
+          ]
+        },
+        {
+          "eigenvalue": 617.5482543218433,
+          "sign": "positive",
+          "vector": [
+            -0.06053339550545099,
+            0.0203996993825049,
+            0.09359530488716772,
+            0.9935565254206287,
+            0.002215849915949909
+          ]
+        },
+        {
+          "eigenvalue": 21776.74457154195,
+          "sign": "positive",
+          "vector": [
+            -0.007719246359450032,
+            0.9997504414177363,
+            -0.0004487518123780139,
+            -0.020953902847119357,
+            -0.0004479932681100005
+          ]
+        }
+      ],
+      "rank_tolerance": 2.177674457154195e-6,
+      "positive": 5,
+      "negative": 0,
+      "numerically_zero": 0,
+      "numerical_rank": 5,
+      "condition_number": 187.06720992312214,
+      "factors_unregularized": true,
+      "attempts": 1,
+      "effective_relative_ridge": 0.0,
+      "outcome": "positive_definite"
+    },
+    "qualified": true
+  },
+  "reference_distribution": "chi_square_first_order_asymptotic",
+  "family_size": 4,
+  "candidates": [
+    {
+      "id": "CL_i~WT:linear-log",
+      "individual_parameter": "CL_i",
+      "covariate": "WT",
+      "entry": "multiplicative",
+      "form": {
+        "kind": "linear",
+        "term": {
+          "kind": "linear",
+          "chart": {
+            "kind": "log"
+          },
+          "reference": 70.0
+        },
+        "chart_source": "declared_bounds"
+      },
+      "coefficients": [
+        "SCR1_1"
+      ],
+      "candidate_model_hash": "6c5e4d8c90d453f717ed1c14c54c0c9adfe9dfee5fde8d3e4c5180a69737cc94",
+      "outcome": "evaluated",
+      "score": {
+        "declaration": {
+          "objective": "LaplaceContinuous",
+          "score": "conditional mode differentiated exactly: the conditional_nll term via the envelope theorem, and the Laplace log-determinant term's exact theta-sensitivity via third-order derivatives of the conditional objective composed with the implicit-function-theorem eta_hat sensitivity (issue #27) - no finite differencing anywhere in this quantity",
+          "information_kind": "population_laplace_nll_observed_hessian",
+          "information_expectation": "none - exact total derivative (observed curvature) of the full laplace_nll objective at the realized data and current theta",
+          "chart": "log-positive (fixed effects, residual parameters); log-cholesky (Omega)",
+          "random_effect_treatment": "conditional mode differentiated exactly: the conditional_nll term via the implicit function theorem, and the Laplace log-determinant term's exact curvature via third/fourth-order derivatives of the conditional objective (closed-form for any Omega-direction pair, via Omega^-1's own exact matrix-calculus derivative) composed with first- and second-order implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this quantity",
+          "nuisance_treatment": "efficient score and Schur complement of the declared information against every free coordinate of the plan that is not tested",
+          "reference_distribution": "chi_square_first_order_asymptotic"
+        },
+        "tested": [
+          "SCR1_1"
+        ],
+        "nuisance": [
+          "log_CL",
+          "log_V",
+          "log_SIGMA_ADD",
+          "log_SIGMA_PROP",
+          "omega_log_cholesky_0_0"
+        ],
+        "score": [
+          19.813083759043202
+        ],
+        "efficient_score": [
+          19.813080785438146
+        ],
+        "efficient_information": [
+          [
+            18.810919173760347
+          ]
+        ],
+        "degrees_of_freedom": 1,
+        "statistic": 20.868633084016647,
+        "p_value": 4.918838259424325e-6,
+        "ln_p_value": -12.22243818147549,
+        "one_step_estimate": [
+          1.0532755259017714
+        ],
+        "nuisance_stationarity": 2.8700435497030848e-12,
+        "robust": {
+          "statistic": 12.754026081001061,
+          "p_value": 0.00035524367442083633,
+          "ln_p_value": -7.942706597139017,
+          "covariance": [
+            [
+              30.77915692794995
+            ]
+          ],
+          "subjects": 60
+        }
+      },
+      "efficient_information_spectrum": {
+        "operator": "efficient information of CL_i~WT:linear-log",
+        "parameters": [
+          "SCR1_1"
+        ],
+        "units": [
+          {
+            "parameter": "SCR1_1",
+            "basis": "own_entry",
+            "unit_squared": 0.053160613299264824
+          }
+        ],
+        "unregularized_values": [
+          [
+            18.810919173760347
+          ]
+        ],
+        "directions": [
+          {
+            "eigenvalue": 1.0,
+            "sign": "positive",
+            "vector": [
+              1.0
+            ]
+          }
+        ],
+        "rank_tolerance": 1e-10,
+        "positive": 1,
+        "negative": 0,
+        "numerically_zero": 0,
+        "numerical_rank": 1,
+        "condition_number": 1.0,
+        "factors_unregularized": true,
+        "attempts": 1,
+        "effective_relative_ridge": 0.0,
+        "outcome": "positive_definite"
+      },
+      "qualified": true,
+      "gate": {
+        "p_value": 4.918838259424325e-6,
+        "adjusted_p_value": 0.000014756514778272974,
+        "decision": "passed"
+      }
+    },
+    {
+      "id": "CL_i~WT:fp(0.5)",
+      "individual_parameter": "CL_i",
+      "covariate": "WT",
+      "entry": "multiplicative",
+      "form": {
+        "kind": "fractional_polynomial",
+        "term": {
+          "kind": "fractional_polynomial",
+          "powers": [
+            0.5
+          ],
+          "reference": 69.965
+        },
+        "chart_source": "declared_bounds",
+        "reference_from_data": true
+      },
+      "coefficients": [
+        "SCR2_1"
+      ],
+      "candidate_model_hash": "cef04a333dab53ee7ecb24a130d9b54c7dd016e460d6f4dcecf062cd9598d588",
+      "outcome": "evaluated",
+      "score": {
+        "declaration": {
+          "objective": "LaplaceContinuous",
+          "score": "conditional mode differentiated exactly: the conditional_nll term via the envelope theorem, and the Laplace log-determinant term's exact theta-sensitivity via third-order derivatives of the conditional objective composed with the implicit-function-theorem eta_hat sensitivity (issue #27) - no finite differencing anywhere in this quantity",
+          "information_kind": "population_laplace_nll_observed_hessian",
+          "information_expectation": "none - exact total derivative (observed curvature) of the full laplace_nll objective at the realized data and current theta",
+          "chart": "log-positive (fixed effects, residual parameters); log-cholesky (Omega)",
+          "random_effect_treatment": "conditional mode differentiated exactly: the conditional_nll term via the implicit function theorem, and the Laplace log-determinant term's exact curvature via third/fourth-order derivatives of the conditional objective (closed-form for any Omega-direction pair, via Omega^-1's own exact matrix-calculus derivative) composed with first- and second-order implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this quantity",
+          "nuisance_treatment": "efficient score and Schur complement of the declared information against every free coordinate of the plan that is not tested",
+          "reference_distribution": "chi_square_first_order_asymptotic"
+        },
+        "tested": [
+          "SCR2_1"
+        ],
+        "nuisance": [
+          "log_CL",
+          "log_V",
+          "log_SIGMA_ADD",
+          "log_SIGMA_PROP",
+          "omega_log_cholesky_0_0"
+        ],
+        "score": [
+          10.16744244340416
+        ],
+        "efficient_score": [
+          10.16744118775463
+        ],
+        "efficient_information": [
+          [
+            4.658571443482164
+          ]
+        ],
+        "degrees_of_freedom": 1,
+        "statistic": 22.190678314289777,
+        "p_value": 2.46869483172903e-6,
+        "ln_p_value": -12.911820955188075,
+        "one_step_estimate": [
+          2.182523400382742
+        ],
+        "nuisance_stationarity": 2.8700435497030848e-12,
+        "robust": {
+          "statistic": 12.697962725703025,
+          "p_value": 0.0003660541657260143,
+          "ln_p_value": -7.912729241725984,
+          "covariance": [
+            [
+              8.14121623598685
+            ]
+          ],
+          "subjects": 60
+        }
+      },
+      "efficient_information_spectrum": {
+        "operator": "efficient information of CL_i~WT:fp(0.5)",
+        "parameters": [
+          "SCR2_1"
+        ],
+        "units": [
+          {
+            "parameter": "SCR2_1",
+            "basis": "own_entry",
+            "unit_squared": 0.2146580796563947
+          }
+        ],
+        "unregularized_values": [
+          [
+            4.658571443482164
+          ]
+        ],
+        "directions": [
+          {
+            "eigenvalue": 1.0,
+            "sign": "positive",
+            "vector": [
+              1.0
+            ]
+          }
+        ],
+        "rank_tolerance": 1e-10,
+        "positive": 1,
+        "negative": 0,
+        "numerically_zero": 0,
+        "numerical_rank": 1,
+        "condition_number": 1.0,
+        "factors_unregularized": true,
+        "attempts": 1,
+        "effective_relative_ridge": 0.0,
+        "outcome": "positive_definite"
+      },
+      "qualified": true,
+      "gate": {
+        "p_value": 2.46869483172903e-6,
+        "adjusted_p_value": 9.87477932691612e-6,
+        "decision": "passed"
+      },
+      "confirm": {
+        "selection": "post_selection_exploratory",
+        "outcome": "converged",
+        "objective": 5.257136261387702,
+        "two_delta_nll": 14.335514530818454,
+        "estimates": {
+          "SCR2_1": 1.2540875217400287
+        }
+      }
+    },
+    {
+      "id": "CL_i~WT:rcs3-log",
+      "individual_parameter": "CL_i",
+      "covariate": "WT",
+      "entry": "multiplicative",
+      "form": {
+        "kind": "restricted_cubic_spline",
+        "term": {
+          "kind": "restricted_cubic_spline",
+          "chart": {
+            "kind": "log"
+          },
+          "knots": [
+            3.936038760294248,
+            4.247994252469138,
+            4.6161709574894605
+          ],
+          "reference": 69.965
+        },
+        "chart_source": "declared_bounds",
+        "reference_from_data": true,
+        "knots_in_covariate_units": [
+          51.215322778727625,
+          69.9649395125873,
+          101.10615024797521
+        ]
+      },
+      "coefficients": [
+        "SCR3_1",
+        "SCR3_2"
+      ],
+      "candidate_model_hash": "aedcbbca2aad9c573f5d9e3caaf813a8f964b18ecf06b883005c9d966af0911a",
+      "outcome": "evaluated",
+      "score": {
+        "declaration": {
+          "objective": "LaplaceContinuous",
+          "score": "conditional mode differentiated exactly: the conditional_nll term via the envelope theorem, and the Laplace log-determinant term's exact theta-sensitivity via third-order derivatives of the conditional objective composed with the implicit-function-theorem eta_hat sensitivity (issue #27) - no finite differencing anywhere in this quantity",
+          "information_kind": "population_laplace_nll_observed_hessian",
+          "information_expectation": "none - exact total derivative (observed curvature) of the full laplace_nll objective at the realized data and current theta",
+          "chart": "log-positive (fixed effects, residual parameters); log-cholesky (Omega)",
+          "random_effect_treatment": "conditional mode differentiated exactly: the conditional_nll term via the implicit function theorem, and the Laplace log-determinant term's exact curvature via third/fourth-order derivatives of the conditional objective (closed-form for any Omega-direction pair, via Omega^-1's own exact matrix-calculus derivative) composed with first- and second-order implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this quantity",
+          "nuisance_treatment": "efficient score and Schur complement of the declared information against every free coordinate of the plan that is not tested",
+          "reference_distribution": "chi_square_first_order_asymptotic"
+        },
+        "tested": [
+          "SCR3_1",
+          "SCR3_2"
+        ],
+        "nuisance": [
+          "log_CL",
+          "log_V",
+          "log_SIGMA_ADD",
+          "log_SIGMA_PROP",
+          "omega_log_cholesky_0_0"
+        ],
+        "score": [
+          19.813083742404025,
+          14.607728292500665
+        ],
+        "efficient_score": [
+          19.813080785438153,
+          14.607728733547429
+        ],
+        "efficient_information": [
+          [
+            18.810919173760066,
+            11.208471515327755
+          ],
+          [
+            11.208471515327755,
+            10.502046283485738
+          ]
+        ],
+        "degrees_of_freedom": 2,
+        "statistic": 22.92222341942655,
+        "p_value": 0.000010531795750870108,
+        "ln_p_value": -11.461111709713276,
+        "one_step_estimate": [
+          0.6165953702542404,
+          0.7328702313636359
+        ],
+        "nuisance_stationarity": 2.8700435497030848e-12,
+        "robust": {
+          "statistic": 12.792547525829448,
+          "p_value": 0.0016677601790763556,
+          "ln_p_value": -6.396273762914723,
+          "covariance": [
+            [
+              30.779156927949973,
+              22.05681831097389
+            ],
+            [
+              22.05681831097389,
+              20.15665075511178
+            ]
+          ],
+          "subjects": 60
+        }
+      },
+      "efficient_information_spectrum": {
+        "operator": "efficient information of CL_i~WT:rcs3-log",
+        "parameters": [
+          "SCR3_1",
+          "SCR3_2"
+        ],
+        "units": [
+          {
+            "parameter": "SCR3_1",
+            "basis": "own_entry",
+            "unit_squared": 0.05316061329926562
+          },
+          {
+            "parameter": "SCR3_2",
+            "basis": "own_entry",
+            "unit_squared": 0.09521953846008853
+          }
+        ],
+        "unregularized_values": [
+          [
+            18.810919173760066,
+            11.208471515327755
+          ],
+          [
+            11.208471515327755,
+            10.502046283485738
+          ]
+        ],
+        "directions": [
+          {
+            "eigenvalue": 0.20254824196868249,
+            "sign": "positive",
+            "vector": [
+              -0.7071067811865475,
+              0.7071067811865476
+            ]
+          },
+          {
+            "eigenvalue": 1.7974517580313172,
+            "sign": "positive",
+            "vector": [
+              0.7071067811865476,
+              0.7071067811865475
+            ]
+          }
+        ],
+        "rank_tolerance": 1.7974517580313172e-10,
+        "positive": 2,
+        "negative": 0,
+        "numerically_zero": 0,
+        "numerical_rank": 2,
+        "condition_number": 8.874190862190918,
+        "factors_unregularized": true,
+        "attempts": 1,
+        "effective_relative_ridge": 0.0,
+        "outcome": "positive_definite"
+      },
+      "qualified": true,
+      "gate": {
+        "p_value": 0.000010531795750870108,
+        "adjusted_p_value": 0.000021063591501740215,
+        "decision": "passed"
+      }
+    },
+    {
+      "id": "V_i~WT:linear-log",
+      "individual_parameter": "V_i",
+      "covariate": "WT",
+      "entry": "multiplicative",
+      "form": {
+        "kind": "linear",
+        "term": {
+          "kind": "linear",
+          "chart": {
+            "kind": "log"
+          },
+          "reference": 70.0
+        },
+        "chart_source": "declared_bounds"
+      },
+      "coefficients": [
+        "SCR4_1"
+      ],
+      "candidate_model_hash": "7bbaba6717ffa6cd6ecdc8d7adbedf29f7f8519e27d0640c50767f2c00345f45",
+      "outcome": "evaluated",
+      "score": {
+        "declaration": {
+          "objective": "LaplaceContinuous",
+          "score": "conditional mode differentiated exactly: the conditional_nll term via the envelope theorem, and the Laplace log-determinant term's exact theta-sensitivity via third-order derivatives of the conditional objective composed with the implicit-function-theorem eta_hat sensitivity (issue #27) - no finite differencing anywhere in this quantity",
+          "information_kind": "population_laplace_nll_observed_hessian",
+          "information_expectation": "none - exact total derivative (observed curvature) of the full laplace_nll objective at the realized data and current theta",
+          "chart": "log-positive (fixed effects, residual parameters); log-cholesky (Omega)",
+          "random_effect_treatment": "conditional mode differentiated exactly: the conditional_nll term via the implicit function theorem, and the Laplace log-determinant term's exact curvature via third/fourth-order derivatives of the conditional objective (closed-form for any Omega-direction pair, via Omega^-1's own exact matrix-calculus derivative) composed with first- and second-order implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this quantity",
+          "nuisance_treatment": "efficient score and Schur complement of the declared information against every free coordinate of the plan that is not tested",
+          "reference_distribution": "chi_square_first_order_asymptotic"
+        },
+        "tested": [
+          "SCR4_1"
+        ],
+        "nuisance": [
+          "log_CL",
+          "log_V",
+          "log_SIGMA_ADD",
+          "log_SIGMA_PROP",
+          "omega_log_cholesky_0_0"
+        ],
+        "score": [
+          -10.778911462010237
+        ],
+        "efficient_score": [
+          -10.778910661907403
+        ],
+        "efficient_information": [
+          [
+            1388.8170475743577
+          ]
+        ],
+        "degrees_of_freedom": 1,
+        "statistic": 0.08365746608619484,
+        "p_value": 0.7724007814013443,
+        "ln_p_value": -0.2582517167745552,
+        "one_step_estimate": [
+          -0.007761217131322905
+        ],
+        "nuisance_stationarity": 2.8700435497030848e-12,
+        "robust": {
+          "statistic": 0.06615940297690001,
+          "p_value": 0.7970130351032497,
+          "ln_p_value": -0.22688424511456323,
+          "covariance": [
+            [
+              1756.1360869285324
+            ]
+          ],
+          "subjects": 60
+        }
+      },
+      "efficient_information_spectrum": {
+        "operator": "efficient information of V_i~WT:linear-log",
+        "parameters": [
+          "SCR4_1"
+        ],
+        "units": [
+          {
+            "parameter": "SCR4_1",
+            "basis": "own_entry",
+            "unit_squared": 0.0007200372444639507
+          }
+        ],
+        "unregularized_values": [
+          [
+            1388.8170475743577
+          ]
+        ],
+        "directions": [
+          {
+            "eigenvalue": 1.0,
+            "sign": "positive",
+            "vector": [
+              1.0
+            ]
+          }
+        ],
+        "rank_tolerance": 1e-10,
+        "positive": 1,
+        "negative": 0,
+        "numerically_zero": 0,
+        "numerical_rank": 1,
+        "condition_number": 1.0,
+        "factors_unregularized": true,
+        "attempts": 1,
+        "effective_relative_ridge": 0.0,
+        "outcome": "positive_definite"
+      },
+      "qualified": true,
+      "gate": {
+        "p_value": 0.7724007814013443,
+        "adjusted_p_value": 0.7724007814013443,
+        "decision": "not_passed"
+      }
+    }
+  ],
+  "attribution": [
+    {
+      "individual_parameter": "CL_i",
+      "covariate": "WT",
+      "entry": "multiplicative",
+      "spline": "CL_i~WT:rcs3-log",
+      "spline_statistic": 22.92222341942655,
+      "spline_degrees_of_freedom": 2,
+      "forms": [
+        {
+          "candidate": "CL_i~WT:linear-log",
+          "relation": "exact_projection",
+          "span_r_squared": [
+            1.0
+          ],
+          "projected_statistic": 20.86863308401697,
+          "own_statistic": 20.868633084016647,
+          "residual_statistic": 2.053590335409581,
+          "residual_degrees_of_freedom": 1
+        },
+        {
+          "candidate": "CL_i~WT:fp(0.5)",
+          "relation": "approximate_projection",
+          "span_r_squared": [
+            0.9997866914232311
+          ],
+          "projected_statistic": 22.069692760975652,
+          "own_statistic": 22.190678314289777,
+          "residual_statistic": 0.8525306584508989,
+          "residual_degrees_of_freedom": 1
+        }
+      ]
+    }
+  ],
+  "counts": {
+    "declared": 4,
+    "refused": 0,
+    "evaluation_failed": 0,
+    "evaluated": 4,
+    "qualified": 4,
+    "unqualified": 0,
+    "passed": 3,
+    "not_passed": 1,
+    "not_decided": 0,
+    "confirm": {
+      "attempted": 1,
+      "converged": 1,
+      "not_converged": 0,
+      "failed": 0,
+      "above_null": 0
+    }
+  },
+  "diagnostics": [
+    "confirmation fits are post-selection: the candidates were fitted because the screen chose them, so their 2 dNLL is exploratory, not a calibrated test"
+  ]
+}

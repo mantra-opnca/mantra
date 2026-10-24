@@ -22,7 +22,6 @@ use mantra_model::{ExecutableModelPlan, MixtureWeights, ParameterDomain, Runtime
 use mantra_types::{MantraError, ReductionOrder, Result};
 use serde::{Deserialize, Serialize};
 
-use crate::chart_units::{chart_units_in, ChartBlock};
 use crate::metric_assembly::{add_relative_ridge, place_blocks};
 use crate::{fixed_effect_metric_is_degenerate, FixedEffectMetric};
 
@@ -516,15 +515,8 @@ impl<'a> PopulationMetricField<'a> {
     ) -> Result<(Vec<Vec<f64>>, Vec<crate::chart_units::ChartUnit>)> {
         let values = self.metric_values_at(coordinates)?;
         // `[fixed; residual; omega; weights]`, as `coordinates()`.
-        let units = chart_units_in(
-            &self.apply_coordinates(coordinates)?,
-            &[
-                ChartBlock::Fixed,
-                ChartBlock::Residual,
-                ChartBlock::Omega,
-                ChartBlock::MixtureWeights,
-            ],
-        )?;
+        let units =
+            crate::chart_units::laplace_closure_chart_units(&self.apply_coordinates(coordinates)?)?;
         Ok((values, units))
     }
 

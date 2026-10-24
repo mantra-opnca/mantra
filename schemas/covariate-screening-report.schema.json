@@ -1,0 +1,2551 @@
+{
+  "$defs": {
+    "Attribution": {
+      "additionalProperties": false,
+      "description": "The attribution of one covariate's forms on one parameter.",
+      "properties": {
+        "covariate": {
+          "type": "string"
+        },
+        "entry": {
+          "$ref": "#/$defs/EffectEntry"
+        },
+        "forms": {
+          "items": {
+            "$ref": "#/$defs/FormAttribution"
+          },
+          "type": "array"
+        },
+        "individual_parameter": {
+          "type": "string"
+        },
+        "spline": {
+          "description": "The spline candidate the forms are read against.",
+          "type": "string"
+        },
+        "spline_degrees_of_freedom": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "spline_statistic": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "individual_parameter",
+        "covariate",
+        "entry",
+        "spline",
+        "spline_statistic",
+        "spline_degrees_of_freedom",
+        "forms"
+      ],
+      "type": "object"
+    },
+    "BlockEvaluationReport": {
+      "additionalProperties": false,
+      "description": "What a reader's evaluations said of their blocks (issues #276, #283). Present only when a\nblock was damped or its search stopped short in an evaluation the reader used; absent means\nnone was, in any of them.",
+      "properties": {
+        "block_evaluations": {
+          "description": "Blocks evaluated, summed over every population evaluation whose value the reader used.\nFor a fit: the start, every trial that evaluated (adopted or refused), and each closure\nthe fitter takes apart from its objective.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "block_kind": {
+          "$ref": "#/$defs/BlockKind"
+        },
+        "blocks": {
+          "description": "Every block either happened to, by name.",
+          "items": {
+            "$ref": "#/$defs/EvaluatedBlock"
+          },
+          "type": "array"
+        },
+        "damped_block_evaluations": {
+          "description": "Of those, the ones in which a closure eliminated the block's latent vector through a\nshifted factor, so that its conditional gradient and Hessian are the shifted block's. (A\nblock's Laplace term is never read from one: such an evaluation has no value.)",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "largest_damping": {
+          "description": "The largest shift, in the basis where the block's priors are the identity.",
+          "format": "double",
+          "type": "number"
+        },
+        "messages": {
+          "description": "The sentences this record adds to the reader's diagnostics.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "total_blocks": {
+          "description": "Blocks the reader's population has.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unconverged_block_evaluations": {
+          "description": "Of `block_evaluations`, the ones in which a mode search behind the block's terms (its\nown, or a re-solve behind its log-determinant gradient) stopped before it converged, at\na point where the block's Hessian has a factor. A search capped by a fit's own declared\ntreatment is not counted.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "block_kind",
+        "total_blocks",
+        "block_evaluations",
+        "damped_block_evaluations",
+        "unconverged_block_evaluations",
+        "blocks",
+        "messages"
+      ],
+      "type": "object"
+    },
+    "BlockFinding": {
+      "oneOf": [
+        {
+          "const": "nearly_singular",
+          "description": "Positive definite, with a prior-whitened eigenvalue below the threshold.",
+          "type": "string"
+        },
+        {
+          "const": "not_positive_definite",
+          "description": "Not numerically positive definite. No evaluation returns a Laplace term for such a block\n(issue #276), so it is not a point a fit reports; a block listed in a fit in progress,\nor one whose Hessian lost its factor to rounding between the evaluation and the audit,\ncan be.",
+          "type": "string"
+        }
+      ]
+    },
+    "BlockKind": {
+      "description": "What one Laplace block of an evaluation is.",
+      "oneOf": [
+        {
+          "const": "subject",
+          "description": "One subject's random effects.",
+          "type": "string"
+        },
+        {
+          "const": "subject_mixture_class",
+          "description": "One mixture class's term of one subject's marginal, under a `population_mixture`: each\nclass has its own mode, its own Hessian and, where it overrides it, its own `Omega`.",
+          "type": "string"
+        },
+        {
+          "const": "subject_with_occasions",
+          "description": "One subject's `[eta; kappa; period]` latent vector.",
+          "type": "string"
+        },
+        {
+          "const": "group",
+          "description": "One group's `[kappa_g; eta..]`.",
+          "type": "string"
+        },
+        {
+          "const": "group_with_occasions",
+          "description": "One group's `[kappa_g; latent..]` over occasion-aware members.",
+          "type": "string"
+        },
+        {
+          "const": "group_chain_unit",
+          "description": "One top-level unit of a group chain, `[hub; eta..]`.",
+          "type": "string"
+        }
+      ]
+    },
+    "CandidateGate": {
+      "additionalProperties": false,
+      "properties": {
+        "adjusted_p_value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "decision": {
+          "$ref": "#/$defs/GateDecision"
+        },
+        "p_value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "decision"
+      ],
+      "type": "object"
+    },
+    "CandidateOutcome": {
+      "description": "What became of a candidate.",
+      "oneOf": [
+        {
+          "const": "refused",
+          "description": "Refused before evaluation, by name.",
+          "type": "string"
+        },
+        {
+          "const": "evaluation_failed",
+          "description": "Its evaluation failed (named subjects, or an error): no statistic, never a survivor sum.",
+          "type": "string"
+        },
+        {
+          "const": "evaluated",
+          "description": "It has a score test.",
+          "type": "string"
+        }
+      ]
+    },
+    "CandidateReport": {
+      "additionalProperties": false,
+      "description": "One candidate of the screen.",
+      "properties": {
+        "block_evaluations": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BlockEvaluationReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "candidate_model_hash": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "coefficients": {
+          "description": "The coefficients the candidate adds, at zero in its package.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "confirm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConfirmRecord"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "covariate": {
+          "type": "string"
+        },
+        "efficient_information_spectrum": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MetricSpectrum"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The efficient information's spectrum before any ridge (issue #106's rule)."
+        },
+        "entry": {
+          "$ref": "#/$defs/EffectEntry"
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "failed_subjects": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "form": {
+          "$ref": "#/$defs/ResolvedForm"
+        },
+        "gate": {
+          "$ref": "#/$defs/CandidateGate"
+        },
+        "id": {
+          "type": "string"
+        },
+        "individual_parameter": {
+          "type": "string"
+        },
+        "outcome": {
+          "$ref": "#/$defs/CandidateOutcome"
+        },
+        "qualified": {
+          "type": "boolean"
+        },
+        "refusal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Refusal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "score": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScoreTestResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unqualified_because": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "individual_parameter",
+        "covariate",
+        "entry",
+        "form",
+        "coefficients",
+        "outcome",
+        "qualified",
+        "gate"
+      ],
+      "type": "object"
+    },
+    "CandidateSpec": {
+      "additionalProperties": false,
+      "description": "Terms of one covariate on one individual parameter.",
+      "properties": {
+        "chart": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CovariateChart"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The chart of a numeric covariate's linear and spline terms; from its declaration when\nabsent (the log chart for a declared positive lower bound, else the identity)."
+        },
+        "covariate": {
+          "type": "string"
+        },
+        "entry": {
+          "$ref": "#/$defs/EffectEntry"
+        },
+        "forms": {
+          "items": {
+            "$ref": "#/$defs/FormSpec"
+          },
+          "type": "array"
+        },
+        "individual_parameter": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "individual_parameter",
+        "covariate",
+        "entry",
+        "forms"
+      ],
+      "type": "object"
+    },
+    "ChartSource": {
+      "description": "Where a numeric candidate's chart came from.",
+      "oneOf": [
+        {
+          "const": "requested",
+          "description": "The request named it.",
+          "type": "string"
+        },
+        {
+          "const": "declared_bounds",
+          "description": "The covariate's declaration: the log chart for a declared positive lower bound, else the\nidentity.",
+          "type": "string"
+        }
+      ]
+    },
+    "ConditionalHessianAudit": {
+      "additionalProperties": false,
+      "description": "The finding of a fit's audit. Present on a fit result only when a block was flagged or could\nnot be audited; absent means every evaluated block was audited and none was flagged.",
+      "properties": {
+        "audited_blocks": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "block_kind": {
+          "$ref": "#/$defs/BlockKind"
+        },
+        "blocks_without_evaluation": {
+          "description": "Subjects (or groups) the closing evaluation failed: in the denominator, with no mode to\naudit a Hessian at.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "flag_below": {
+          "description": "A block is `nearly_singular` below this.",
+          "format": "double",
+          "type": "number"
+        },
+        "flagged": {
+          "description": "Most nearly singular first.",
+          "items": {
+            "$ref": "#/$defs/FlaggedBlock"
+          },
+          "type": "array"
+        },
+        "message": {
+          "type": "string"
+        },
+        "nodes_per_dimension": {
+          "description": "Its nodes per dimension, for adaptive Gauss-Hermite quadrature. The audited Hessian is\nthen the grid's anchor, the matrix the nodes are placed and scaled by.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "not_audited": {
+          "items": {
+            "$ref": "#/$defs/UnauditedBlock"
+          },
+          "type": "array"
+        },
+        "objective": {
+          "description": "The objective the fit minimised, under its own name.",
+          "type": "string"
+        },
+        "statistic": {
+          "description": "What was measured, in full.",
+          "type": "string"
+        },
+        "total_blocks": {
+          "description": "Blocks the fit has, evaluated or not.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "statistic",
+        "objective",
+        "block_kind",
+        "flag_below",
+        "total_blocks",
+        "audited_blocks",
+        "blocks_without_evaluation",
+        "flagged",
+        "not_audited",
+        "message"
+      ],
+      "type": "object"
+    },
+    "ConfirmCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "above_null": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "attempted": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "converged": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "not_converged": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "attempted",
+        "converged",
+        "not_converged",
+        "failed",
+        "above_null"
+      ],
+      "type": "object"
+    },
+    "ConfirmOutcome": {
+      "description": "What a confirmation fit became.",
+      "oneOf": [
+        {
+          "enum": [
+            "converged",
+            "not_converged"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "The fit failed with an error.",
+          "type": "string"
+        },
+        {
+          "const": "above_null",
+          "description": "It converged to an objective above the null's: the candidate nests the null, so this is\nan optimizer outcome, kept and named, never clipped to zero.",
+          "type": "string"
+        }
+      ]
+    },
+    "ConfirmRecord": {
+      "additionalProperties": false,
+      "description": "A confirmation fit of one candidate from the null (post-selection, exploratory).",
+      "properties": {
+        "conditional_hessian_audit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConditionalHessianAudit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "estimates": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "object"
+        },
+        "objective": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "outcome": {
+          "$ref": "#/$defs/ConfirmOutcome"
+        },
+        "selection": {
+          "description": "Always `post_selection_exploratory`: the candidate was fitted because the screen chose it.",
+          "type": "string"
+        },
+        "two_delta_nll": {
+          "description": "`2 (NLL_null - NLL_candidate)`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "selection",
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "ConfirmSelect": {
+      "description": "Which candidates a confirmation fits.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Every candidate the gate passed.",
+          "properties": {
+            "kind": {
+              "const": "passed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The `count` evaluated candidates with the smallest gate p-values.",
+          "properties": {
+            "count": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "top",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "count"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ConfirmSpec": {
+      "additionalProperties": false,
+      "description": "Fits of selected candidates from the null: a post-selection, exploratory comparison of the\nscore statistic with the objective's own change.",
+      "properties": {
+        "fit": {
+          "$ref": "#/$defs/FitRequest"
+        },
+        "optimizer": {
+          "$ref": "#/$defs/OptimizerKind"
+        },
+        "select": {
+          "$ref": "#/$defs/ConfirmSelect"
+        }
+      },
+      "required": [
+        "select",
+        "optimizer",
+        "fit"
+      ],
+      "type": "object"
+    },
+    "Counts": {
+      "additionalProperties": false,
+      "description": "The screen's denominators: `refused + evaluation_failed + evaluated = declared`,\n`qualified + unqualified = evaluated`, `passed + not_passed + not_decided = declared`.",
+      "properties": {
+        "confirm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConfirmCounts"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "declared": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "evaluated": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "evaluation_failed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "not_decided": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "not_passed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "passed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "qualified": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "refused": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unqualified": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "declared",
+        "refused",
+        "evaluation_failed",
+        "evaluated",
+        "qualified",
+        "unqualified",
+        "passed",
+        "not_passed",
+        "not_decided"
+      ],
+      "type": "object"
+    },
+    "CovariateChart": {
+      "description": "The chart a numeric covariate's effect is written on: the coordinate `z(c)` its terms are\nfunctions of (issue #85).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`z = c`.",
+          "properties": {
+            "kind": {
+              "const": "identity",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`z = ln c`, for a covariate that is positive.",
+          "properties": {
+            "kind": {
+              "const": "log",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`z = ln((c - lower) / (upper - c))`, for a covariate inside `(lower, upper)`.",
+          "properties": {
+            "kind": {
+              "const": "logit",
+              "type": "string"
+            },
+            "lower": {
+              "format": "double",
+              "type": "number"
+            },
+            "upper": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "lower",
+            "upper"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CovariateScreeningRequest": {
+      "additionalProperties": false,
+      "description": "A covariate screen: candidate terms scored at a fitted null, with no fit of any candidate\nunless `confirm` asks for one.",
+      "properties": {
+        "candidates": {
+          "items": {
+            "$ref": "#/$defs/CandidateSpec"
+          },
+          "type": "array"
+        },
+        "confirm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConfirmSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evaluation": {
+          "$ref": "#/$defs/Evaluation"
+        },
+        "gate": {
+          "$ref": "#/$defs/GateRule"
+        },
+        "information": {
+          "$ref": "#/$defs/ScoreInformationForm",
+          "default": {
+            "kind": "observed_laplace_hessian"
+          },
+          "description": "The information each statistic is read against; the exact observed Hessian of the\nLaplace objective when absent (stated in the report either way)."
+        },
+        "schema_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "gate",
+        "candidates"
+      ],
+      "type": "object"
+    },
+    "CovariateTerm": {
+      "description": "The functions of a covariate a term adds, one coefficient each (issue #85). Every function is\nzero at the reference value, so a term whose coefficients are all zero is no effect.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`z(c) - z(reference)`: one coefficient. On the log chart under a multiplicative entry this\nis the power effect `(c / reference)^theta`; on the identity chart, the exponential effect.",
+          "properties": {
+            "chart": {
+              "$ref": "#/$defs/CovariateChart"
+            },
+            "kind": {
+              "const": "linear",
+              "type": "string"
+            },
+            "reference": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "chart",
+            "reference"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Fractional polynomial terms of `x = c / reference` (a positive covariate): `x^p - 1` for\n`p != 0` and `ln x` for `p = 0`, a repeated power multiplied by `ln x` once more each time\nit repeats. One coefficient per power.",
+          "properties": {
+            "kind": {
+              "const": "fractional_polynomial",
+              "type": "string"
+            },
+            "powers": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "reference": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "powers",
+            "reference"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A restricted (natural) cubic spline in `z(c)` with `knots` (at least three, increasing, in\nchart coordinates): the linear function and one truncated-cubic function per interior\nknot, linear beyond the boundary knots, each minus its value at the reference. `knots.len()\n- 1` coefficients.",
+          "properties": {
+            "chart": {
+              "$ref": "#/$defs/CovariateChart"
+            },
+            "kind": {
+              "const": "restricted_cubic_spline",
+              "type": "string"
+            },
+            "knots": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "reference": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "chart",
+            "knots",
+            "reference"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Treatment contrasts of a categorical covariate: the indicator of each level but\n`reference_level`. One coefficient per other level, in the order given.",
+          "properties": {
+            "kind": {
+              "const": "treatment_contrasts",
+              "type": "string"
+            },
+            "levels": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "reference_level": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "levels",
+            "reference_level"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DirectionComponent": {
+      "additionalProperties": false,
+      "description": "One component of a block's widest direction.",
+      "properties": {
+        "coordinate": {
+          "type": "string"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "coordinate",
+        "value"
+      ],
+      "type": "object"
+    },
+    "EffectEntry": {
+      "description": "How a term's linear predictor `sum_k theta_k f_k(c)` enters an individual parameter: declared,\nnever inferred from the expression.",
+      "oneOf": [
+        {
+          "const": "multiplicative",
+          "description": "The parameter is multiplied by `exp` of the linear predictor (additive on its log chart).",
+          "type": "string"
+        },
+        {
+          "const": "additive",
+          "description": "The linear predictor is added to the parameter.",
+          "type": "string"
+        }
+      ]
+    },
+    "EigenvalueSign": {
+      "description": "The sign class of an eigenvalue at the rank tolerance.",
+      "oneOf": [
+        {
+          "enum": [
+            "negative",
+            "numerically_zero",
+            "positive"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "indeterminate",
+          "description": "The reference resolves the direction, the evaluated metric does not (issue #297).",
+          "type": "string"
+        }
+      ]
+    },
+    "EvaluatedBlock": {
+      "additionalProperties": false,
+      "description": "One block of a [`BlockEvaluationReport`].",
+      "properties": {
+        "block": {
+          "type": "string"
+        },
+        "damped_at_the_reported_point": {
+          "description": "Whether the block is still damped at the point the reader reports.",
+          "type": "boolean"
+        },
+        "damped_evaluations": {
+          "description": "Evaluations in which a closure eliminated the block's latent vector through a shifted\nfactor.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "largest_damping": {
+          "description": "The largest shift, in the basis where the block's priors are the identity: a multiple of\nthe prior's own curvature.",
+          "format": "double",
+          "type": "number"
+        },
+        "unconverged_at_the_reported_point": {
+          "description": "Whether the block's mode search is still unconverged at the point the reader reports.",
+          "type": "boolean"
+        },
+        "unconverged_evaluations": {
+          "description": "Evaluations in which a mode search behind the block's terms stopped short.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "block"
+      ],
+      "type": "object"
+    },
+    "Evaluation": {
+      "description": "How the candidates' scores and information are evaluated.",
+      "oneOf": [
+        {
+          "const": "per_candidate",
+          "description": "One package and one evaluation per candidate.",
+          "type": "string"
+        },
+        {
+          "const": "envelope",
+          "description": "Every candidate's coefficients in one package, at zero, evaluated once; each candidate is\nread from its own coordinates with the others excluded. Exact, since a coefficient at zero\nleaves the model unchanged.",
+          "type": "string"
+        }
+      ]
+    },
+    "FirstOrderInformationVariant": {
+      "description": "Which terms of the FO Fisher-Rao information are kept.",
+      "oneOf": [
+        {
+          "const": "full",
+          "description": "Every term of the Gaussian law's Fisher information.",
+          "type": "string"
+        },
+        {
+          "const": "block_diagonal",
+          "description": "The fixed-effect block without the dependence of `V` on the fixed effects, and no\nfixed-effect/variance cross block (the population-design literature's \"reduced\" FIM).",
+          "type": "string"
+        }
+      ]
+    },
+    "FitRequest": {
+      "additionalProperties": false,
+      "description": "The analysis-request fields of a `FitConfig`; the numerical ones keep the fitter's defaults.",
+      "properties": {
+        "conditional_hessian_flag_below": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "covariance_pivot_floor": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "fixed_effect_metric": {
+          "$ref": "#/$defs/FixedEffectMetric"
+        },
+        "latent_coordinates": {
+          "$ref": "#/$defs/LatentCoordinates"
+        },
+        "max_iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "stopping": {
+          "$ref": "#/$defs/StoppingPolicy"
+        }
+      },
+      "required": [
+        "max_iterations"
+      ],
+      "type": "object"
+    },
+    "FixedEffectMetric": {
+      "description": "The fixed-effect block of the block-diagonal Fisher-type metric (issue #190).\n\n`EtaZeroExpected` (`individual_expected_fim_at_eta_zero`) linearizes every subject at eta=0.\nThat point is structurally blind to any fixed parameter that acts only through the\nrandom-effect distribution: a declared `random_effect_transforms` shape parameter has an\nexactly-zero row there (`box_cox`, `heavy_tail`, `heavy_tail_t_dist`, `tukey_gh` are all the\nidentity-at-zero map `T(0) = 0` for every shape value) or one exactly collinear with the\ntypical value (`shash`, whose shape parameters only shift `T(0)`). The ridge then turns that\nnull direction into a ~`1/metric_ridge` inverse-metric blow-up. See\n`validation/random_effect_transforms/metric_degeneracy/README.md`.",
+      "oneOf": [
+        {
+          "const": "eta-zero-expected",
+          "description": "`individual_expected_fim_at_eta_zero` for every iteration — every release before issue\n#190's gate decision, unconditionally.",
+          "type": "string"
+        },
+        {
+          "const": "conditional-gauss-newton",
+          "description": "Conditional (FOCE-style) Gauss–Newton `Jᵀ W J` at each subject's conditional mode at the\naccepted iterate (`conditional_gauss_newton_at_modes_decomposition`), for every iteration.",
+          "type": "string"
+        },
+        {
+          "const": "auto",
+          "description": "`EtaZeroExpected`, except at an iterate where that block is numerically rank-deficient\n([`fixed_effect_metric_is_degenerate`]), where the whole block is replaced by\n`ConditionalGaussNewton` — never a per-coordinate mix of the two sources. Identical to the\nhistorical eta=0 metric bit for bit wherever the eta=0 block has full numerical rank;\nevery switch is counted and reported in `FitResult::boundary_diagnostics`. The default\nsince issue #190's decision gate.",
+          "type": "string"
+        }
+      ]
+    },
+    "FlaggedBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "block": {
+          "type": "string"
+        },
+        "class": {
+          "description": "The mixture class, where the block is one class's term of a subject's marginal.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "class_posterior_probability": {
+          "description": "The posterior probability the subject belongs to that class.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "finding": {
+          "$ref": "#/$defs/BlockFinding"
+        },
+        "hessian_log_determinant": {
+          "description": "`ln|H|` from an undamped factor of the audited matrix; absent where there is none.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reported_hessian_log_determinant": {
+          "description": "`ln|H|` as the fit's evaluation reported it for this block.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "smallest_prior_whitened_eigenvalue": {
+          "format": "double",
+          "type": "number"
+        },
+        "variance_ratio_to_prior": {
+          "description": "`1 / smallest_prior_whitened_eigenvalue`: the approximating Gaussian's variance along its\nwidest direction in units of the prior's. Absent where the eigenvalue is not positive.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "widest_direction": {
+          "description": "The latent displacement of one prior standard deviation along that direction.",
+          "items": {
+            "$ref": "#/$defs/DirectionComponent"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "block",
+        "finding",
+        "smallest_prior_whitened_eigenvalue",
+        "widest_direction"
+      ],
+      "type": "object"
+    },
+    "FormAttribution": {
+      "additionalProperties": false,
+      "properties": {
+        "candidate": {
+          "type": "string"
+        },
+        "own_statistic": {
+          "description": "The candidate's own statistic, where it has one.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "projected_statistic": {
+          "description": "`T_A`; absent where `A^T I_S A` does not factor.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "relation": {
+          "$ref": "#/$defs/ProjectionRelation"
+        },
+        "residual_degrees_of_freedom": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "residual_statistic": {
+          "description": "`T_S - T_A`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "span_r_squared": {
+          "description": "Per function of the form, the `R^2` of its regression on the spline's functions (with an\nintercept) over the subjects' values; one for an exact projection.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "candidate",
+        "relation",
+        "span_r_squared",
+        "residual_degrees_of_freedom"
+      ],
+      "type": "object"
+    },
+    "FormSpec": {
+      "description": "One form of a candidate. A reference left out is the median of the subjects' values, and a\nreference level the most frequent level: data-derived defaults the report records.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "linear",
+              "type": "string"
+            },
+            "reference": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "fractional_polynomial",
+              "type": "string"
+            },
+            "powers": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "reference": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "powers"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "restricted_cubic_spline",
+              "type": "string"
+            },
+            "knots": {
+              "$ref": "#/$defs/KnotSpec"
+            },
+            "reference": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "knots"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "treatment_contrasts",
+              "type": "string"
+            },
+            "reference_level": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "GateDecision": {
+      "description": "A candidate's gate.",
+      "oneOf": [
+        {
+          "enum": [
+            "passed",
+            "not_passed"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "not_decided",
+          "description": "Refused, failed or unqualified: the gate reads nothing it cannot stand behind.",
+          "type": "string"
+        }
+      ]
+    },
+    "GateRule": {
+      "additionalProperties": false,
+      "description": "The gate: declared, with no default.",
+      "properties": {
+        "alpha": {
+          "format": "double",
+          "type": "number"
+        },
+        "multiplicity": {
+          "$ref": "#/$defs/Multiplicity"
+        },
+        "statistic": {
+          "$ref": "#/$defs/GateStatistic"
+        }
+      },
+      "required": [
+        "statistic",
+        "alpha",
+        "multiplicity"
+      ],
+      "type": "object"
+    },
+    "GateStatistic": {
+      "description": "The statistic a gate reads.",
+      "oneOf": [
+        {
+          "const": "information",
+          "description": "Against the declared information.",
+          "type": "string"
+        },
+        {
+          "const": "robust",
+          "description": "The robust statistic, against the variance of the subjects' efficient scores.",
+          "type": "string"
+        }
+      ]
+    },
+    "HeldParameterRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "held": {
+          "items": {
+            "$ref": "#/$defs/HeldTarget"
+          },
+          "type": "array"
+        },
+        "schema_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "held"
+      ],
+      "type": "object"
+    },
+    "HeldTarget": {
+      "description": "One declared hold target. `RandomEffectGroup` is restricted to a whole block or a diagonal\nsub-block (the named `effects`' own covariance among themselves) — never a single interior\ncovariance cell independent of its row/column, which has no chart representation (see\n`docs/model-ir.md`, \"held-parameter request\").",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A structural or residual population parameter, held at `PopulationParameter.value`.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "parameter",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A whole random-effect block, or a diagonal sub-block of one (a subset of its own\n`effects`), held at the block's declared `covariance` entries. Covers both subject-level\n(Omega) and occasion-level (Pi) blocks.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "random_effect_group",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "block",
+            "effects"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "KnotSpec": {
+      "description": "Where a spline's knots are.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Quantiles of the subjects' chart coordinates (linear interpolation between order\nstatistics), at least three, increasing, inside `(0, 1)`.",
+          "properties": {
+            "kind": {
+              "const": "quantiles",
+              "type": "string"
+            },
+            "quantiles": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "quantiles"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Knots in the covariate's own units.",
+          "properties": {
+            "kind": {
+              "const": "values",
+              "type": "string"
+            },
+            "values": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "values"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "LaplaceDraws": {
+      "additionalProperties": false,
+      "description": "The virtual subjects behind a Laplace expected information.",
+      "properties": {
+        "run_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "virtual_subjects": {
+          "description": "Virtual subjects per template subject (`R`).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "virtual_subjects",
+        "seed"
+      ],
+      "type": "object"
+    },
+    "LaplaceInformationForm": {
+      "description": "Which expected information of the Laplace objective.",
+      "oneOf": [
+        {
+          "const": "score_outer_product",
+          "description": "`E[s s^T]`, `s` the exact Laplace score of a virtual subject.",
+          "type": "string"
+        },
+        {
+          "const": "expected_observed_hessian",
+          "description": "`E[H]`, `H` the exact observed Laplace Hessian of a virtual subject.",
+          "type": "string"
+        }
+      ]
+    },
+    "LatentCoordinates": {
+      "description": "The coordinates the joint simultaneous step carries each subject's random effects in (issue\n#282): the two classical parameterizations of a hierarchical model.\n\nWith `eta` itself the state (`Centered`), the eta prior `0.5 eta' Omega(c)^-1 eta` is a\nfunction of the covariance coordinates `c` and the observation term is not. That is the\nbetter-conditioned Newton problem where each subject's data inform its random effects, and\nthe path the optimizer has always taken. As a variance combination goes to zero its partial\nderivatives in `c` grow as the inverse of the collapsing pivot, the trust region's\nblock-diagonal metric no longer sees the descent direction, and the step stalls.\n\nWith `w` the state, `eta = B(c) w` and `B(c) B(c)^T = Omega(c)` (`NonCentered`), the prior is\n`0.5 w'w` with no parameter and Omega enters through the point the observation term is\nevaluated at. Nothing in it grows as a pivot collapses, so it follows a fit to a singular\ncovariance; it is the worse-conditioned problem where the data are informative, and takes\nup to about three times the iterations there (36 for 11 on the study's `generic_ode`\nfixture; `validation/joint_simultaneous_step/README.md`, section 3c).\n\nEither way the fit stops on the gradient over `(theta, w)`.",
+      "oneOf": [
+        {
+          "const": "centered",
+          "description": "The random effects themselves.",
+          "type": "string"
+        },
+        {
+          "const": "non-centered",
+          "description": "The random effects in the basis that moves with their covariance's chart.",
+          "type": "string"
+        }
+      ]
+    },
+    "MetricAccuracy": {
+      "additionalProperties": false,
+      "description": "How an observed Hessian's reference was reached (issue #297).",
+      "properties": {
+        "fitted_gradient_norm": {
+          "description": "The gradient's norm in chart units at the fitted point and where the reference was read,\nboth with the reference's modes.",
+          "format": "double",
+          "type": "number"
+        },
+        "objective_evaluation_error": {
+          "description": "How far the objective at the fitted point moves when its modes are solved to the\nreference's tolerance: a Newton step predicted to lower the objective by more is one the fit\ncould have resolved, a descent it stopped short of rather than an error of its evaluation,\nand is not taken.",
+          "format": "double",
+          "type": "number"
+        },
+        "reference_eta_tolerance": {
+          "description": "The `eta_tolerance` the reference's conditional modes were solved to.",
+          "format": "double",
+          "type": "number"
+        },
+        "reference_gradient_norm": {
+          "format": "double",
+          "type": "number"
+        },
+        "reference_values": {
+          "description": "The reference, in the chart's own coordinates, as `unregularized_values` is the metric.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "stationary_steps": {
+          "description": "Newton steps from the fitted point to where the reference was read.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "reference_eta_tolerance",
+        "stationary_steps",
+        "fitted_gradient_norm",
+        "reference_gradient_norm",
+        "objective_evaluation_error",
+        "reference_values"
+      ],
+      "type": "object"
+    },
+    "MetricOutcome": {
+      "description": "What became of the selected metric at the fitted point.",
+      "oneOf": [
+        {
+          "const": "positive_definite",
+          "description": "The metric factors as it is and has full numerical rank: the covariance is its inverse,\nwith no ridge.",
+          "type": "string"
+        },
+        {
+          "const": "regularized_rank_deficient",
+          "description": "It has a numerically zero eigenvalue and no negative one: a direction the metric carries\nno information on. The covariance along it is set by the ridge, whether or not the metric\nfactors as it is: a null's own eigenvalue is rounding, and whether rounding left it just\nabove zero (the metric factors, and the covariance along it would be rounding's) or just\nbelow (it does not) is no property of the data (issue #297).",
+          "type": "string"
+        },
+        {
+          "const": "regularized_indefinite",
+          "description": "It has an eigenvalue below minus the rank tolerance: along that direction the metric is\nnegative. The covariance along it is set by the ridge.",
+          "type": "string"
+        },
+        {
+          "const": "regularized_ill_conditioned",
+          "description": "It does not factor although every eigenvalue is above the rank tolerance: the\nfactorization's own pivot test failed on a positive but ill-conditioned matrix.",
+          "type": "string"
+        },
+        {
+          "const": "regularized_indeterminate",
+          "description": "It has no negative eigenvalue its reference confirms, and along a direction its reference\nresolves it is no closer to the reference than the reference is to zero (issue #297). The\ncovariance along it is set by the ridge, whether or not the metric factors as it is.",
+          "type": "string"
+        }
+      ]
+    },
+    "MetricSpectrum": {
+      "additionalProperties": false,
+      "description": "The selected metric at the fitted point before any ridge, and what the ridge escalation did\nwith it.",
+      "properties": {
+        "accuracy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MetricAccuracy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The reference the directions were classified by; absent for a metric with none."
+        },
+        "attempts": {
+          "description": "Factorizations attempted, the unregularized one included.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "condition_number": {
+          "description": "`lambda_max / lambda_min` of `D A D`; absent where `lambda_min` is not above the rank\ntolerance.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "directions": {
+          "description": "The eigenpairs of `D A D`, by ascending eigenvalue.",
+          "items": {
+            "$ref": "#/$defs/SpectralDirection"
+          },
+          "type": "array"
+        },
+        "effective_relative_ridge": {
+          "description": "The relative ridge of the metric the covariance was read from; zero where it factored\nas it is.",
+          "format": "double",
+          "type": "number"
+        },
+        "factors_unregularized": {
+          "description": "The metric factored with no ridge. One with a direction it does not resolve (numerically\nzero or indeterminate) still takes the ridge (issue #297).",
+          "type": "boolean"
+        },
+        "indeterminate": {
+          "description": "Directions the reference resolves and the metric does not (issue #297).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "negative": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "numerical_rank": {
+          "description": "The count of eigenvalues above the rank tolerance.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "numerically_zero": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "operator": {
+          "description": "The metric this is the spectrum of, as the report's provenance names it.",
+          "type": "string"
+        },
+        "outcome": {
+          "$ref": "#/$defs/MetricOutcome"
+        },
+        "parameters": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "positive": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rank_tolerance": {
+          "description": "[`NULL_EIGENVALUE_RELATIVE_TOLERANCE`] times the largest eigenvalue's magnitude: an\neigenvalue within it of zero is numerically zero.",
+          "format": "double",
+          "type": "number"
+        },
+        "units": {
+          "items": {
+            "$ref": "#/$defs/SpectrumUnit"
+          },
+          "type": "array"
+        },
+        "unregularized_values": {
+          "description": "The metric as its operator produced it, in the chart's own coordinates, before any ridge.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "operator",
+        "parameters",
+        "units",
+        "unregularized_values",
+        "directions",
+        "rank_tolerance",
+        "positive",
+        "negative",
+        "numerically_zero",
+        "numerical_rank",
+        "factors_unregularized",
+        "attempts",
+        "effective_relative_ridge",
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "Multiplicity": {
+      "description": "How the p-values of a screen's family are adjusted.",
+      "oneOf": [
+        {
+          "const": "none",
+          "description": "Each candidate alone.",
+          "type": "string"
+        },
+        {
+          "const": "holm",
+          "description": "Holm's step-down over every declared candidate.",
+          "type": "string"
+        },
+        {
+          "const": "bonferroni",
+          "description": "Bonferroni over every declared candidate.",
+          "type": "string"
+        }
+      ]
+    },
+    "NotAuditedReason": {
+      "oneOf": [
+        {
+          "const": "hessian_recompute_failed",
+          "description": "The block's Hessian could not be recomputed at its reported mode.",
+          "type": "string"
+        },
+        {
+          "const": "log_determinant_mismatch",
+          "description": "The recomputed Hessian is positive definite but its log-determinant is not the one the\nevaluation reported, so it is not the matrix behind the block's term.",
+          "type": "string"
+        }
+      ]
+    },
+    "NullRecord": {
+      "additionalProperties": false,
+      "description": "The fitted null every candidate is scored at.",
+      "properties": {
+        "block_evaluations": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BlockEvaluationReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "conditional_hessian_audit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConditionalHessianAudit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The null fit's own audit, repeated (issue #271)."
+        },
+        "coordinates": {
+          "description": "The null's free chart coordinates: every candidate's nuisance coordinates.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "failed_subjects": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "fit_converged": {
+          "type": "boolean"
+        },
+        "fit_objective": {
+          "description": "The objective the null fit reports.",
+          "format": "double",
+          "type": "number"
+        },
+        "held": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeldParameterRequest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "metric_spectrum": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MetricSpectrum"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The observed Hessian of the objective at the null, before any ridge (issue #106): the\nnuisance block of every candidate's information under the default form."
+        },
+        "optimizer": {
+          "type": "string"
+        },
+        "qualified": {
+          "type": "boolean"
+        },
+        "stationarity": {
+          "description": "`s^T H^-1 s` of the null's own score against its observed Hessian: how far the null point\nis from stationarity, in the information's units (zero at an exact fit). Absent where the\nHessian does not factor.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "unqualified_because": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "fit_objective",
+        "fit_converged",
+        "optimizer",
+        "coordinates",
+        "qualified"
+      ],
+      "type": "object"
+    },
+    "OptimizerKind": {
+      "description": "Supported population optimizer algorithms for fitting NLME models.",
+      "oneOf": [
+        {
+          "enum": [
+            "natural-gradient",
+            "fisher",
+            "euclidean",
+            "bfgs",
+            "lbfgs",
+            "rbfgs",
+            "rtr"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "joint-simultaneous",
+          "description": "The simultaneous joint `(theta, eta_1..N)` Newton step (issue #21), opt-in only — `Rtr`\nremains the default. On Tier-2-like regimes (correlated multi-eta Omega combined with\nsparse per-subject sampling, roughly ≤3 observations/subject) this method has a measured\nconvergence-budget gap `Rtr` does not share; see\n`validation/joint_simultaneous_step/README.md` §§8-12 before choosing it for that regime.",
+          "type": "string"
+        }
+      ]
+    },
+    "PlateauObjective": {
+      "description": "The form of the objective-change test of a plateau stop. The comparator (strict or not), the\nsign convention and the norm the gradient bound is measured in stay each family's own; this\nchooses only whether the change is compared to `objective_tolerance` as it is (`Absolute`) or\nscaled by `1 + |objective|` (`Relative`).",
+      "oneOf": [
+        {
+          "enum": [
+            "absolute",
+            "relative"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "historical",
+          "description": "The fitter's own rule: absolute for the trust-region fitters, relative for the descent\nfamily, BFGS/L-BFGS, R-BFGS and the joint simultaneous step.",
+          "type": "string"
+        }
+      ]
+    },
+    "PlateauStepGate": {
+      "description": "The step-length condition of a trust-region plateau stop.",
+      "oneOf": [
+        {
+          "const": "historical",
+          "description": "`step_norm < DEFAULT_PLATEAU_STEP_GATE`.",
+          "type": "string"
+        },
+        {
+          "const": "disabled",
+          "description": "No step condition: an accepted step that no longer moves the objective inside the\ngradient bound is a plateau however long it was.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`step_norm < bound`.",
+          "properties": {
+            "below": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "below"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ProjectionRelation": {
+      "oneOf": [
+        {
+          "const": "exact_projection",
+          "description": "The form is the spline's own first function.",
+          "type": "string"
+        },
+        {
+          "const": "approximate_projection",
+          "description": "The form is regressed on the spline's functions over the subjects' values.",
+          "type": "string"
+        }
+      ]
+    },
+    "Refusal": {
+      "additionalProperties": false,
+      "description": "Why a candidate has no score, before any evaluation.",
+      "properties": {
+        "code": {
+          "description": "`covariate_not_declared`, `covariate_admits_missing`, `form_does_not_fit_covariate`,\n`covariate_outside_chart_domain`, `covariate_constant`, `knots_not_distinct`,\n`fewer_than_two_observed_levels`, `default_needs_time_invariant_covariate`,\n`individual_parameter_not_declared`, `coefficient_id_collision`, `compile_failed`.",
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "subjects": {
+          "description": "Subjects the refusal is about, where it is about some.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "type": "object"
+    },
+    "ResolvedForm": {
+      "additionalProperties": false,
+      "description": "A candidate's form as resolved.",
+      "properties": {
+        "chart_source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChartSource"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dropped_levels": {
+          "description": "Declared levels no subject has, left out of the contrasts.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "description": "`linear`, `fractional_polynomial`, `restricted_cubic_spline` or `treatment_contrasts`.",
+          "type": "string"
+        },
+        "knots_in_covariate_units": {
+          "description": "A spline's knots in the covariate's own units.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "reference_from_data": {
+          "description": "The reference value or level was the data's (median or most frequent level), not the\nrequest's.",
+          "type": "boolean"
+        },
+        "term": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CovariateTerm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The term written into the candidate package; absent for a refused candidate."
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "RobustScoreStatistic": {
+      "additionalProperties": false,
+      "description": "The robust (sandwich) score statistic.",
+      "properties": {
+        "covariance": {
+          "description": "`V = sum_i u_i u_i^T`, uncentered.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "ln_p_value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "p_value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "statistic": {
+          "description": "`u^T V^-1 u`; absent where `V` does not factor.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "subjects": {
+          "description": "Subjects whose efficient scores make up `V`.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "withheld": {
+          "description": "Why there is no statistic.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "covariance",
+        "subjects"
+      ],
+      "type": "object"
+    },
+    "ScoreInformationForm": {
+      "description": "The information a score test's statistic is read against. The score is always the exact\nobserved score of the objective at the null point.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The exact observed Hessian of the Laplace objective at the null point, from the same\nclosure as the score.",
+          "properties": {
+            "kind": {
+              "const": "observed_laplace_hessian",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The Laplace expected information of the population's design, by Monte Carlo over virtual\nsubjects simulated at the null point (`laplace_expected_information`).",
+          "properties": {
+            "conditional_hessian_flag_below": {
+              "description": "A virtual subject whose prior-whitened conditional Hessian is below this is a failed\ndraw (issue #271's audit).",
+              "format": "double",
+              "type": "number"
+            },
+            "draws": {
+              "$ref": "#/$defs/LaplaceDraws"
+            },
+            "form": {
+              "$ref": "#/$defs/LaplaceInformationForm"
+            },
+            "kind": {
+              "const": "laplace_expected",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "form",
+            "draws",
+            "conditional_hessian_flag_below"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The first-order Fisher-Rao information of the population's design at the null point.",
+          "properties": {
+            "kind": {
+              "const": "first_order_fisher_rao",
+              "type": "string"
+            },
+            "variant": {
+              "$ref": "#/$defs/FirstOrderInformationVariant"
+            }
+          },
+          "required": [
+            "kind",
+            "variant"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ScoreTestDeclaration": {
+      "additionalProperties": false,
+      "description": "What a score test is a test of, stated beside its numbers.",
+      "properties": {
+        "chart": {
+          "type": "string"
+        },
+        "information_expectation": {
+          "type": "string"
+        },
+        "information_kind": {
+          "type": "string"
+        },
+        "nuisance_treatment": {
+          "type": "string"
+        },
+        "objective": {
+          "type": "string"
+        },
+        "random_effect_treatment": {
+          "type": "string"
+        },
+        "reference_distribution": {
+          "type": "string"
+        },
+        "score": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "objective",
+        "score",
+        "information_kind",
+        "information_expectation",
+        "chart",
+        "random_effect_treatment",
+        "nuisance_treatment",
+        "reference_distribution"
+      ],
+      "type": "object"
+    },
+    "ScoreTestResult": {
+      "additionalProperties": false,
+      "description": "One score test.",
+      "properties": {
+        "declaration": {
+          "$ref": "#/$defs/ScoreTestDeclaration"
+        },
+        "degrees_of_freedom": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "efficient_information": {
+          "description": "`I_eff = I_psi,psi - B I_lambda,psi`.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "efficient_score": {
+          "description": "`u = s_psi - B s_lambda`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "ln_p_value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "nuisance": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "nuisance_stationarity": {
+          "description": "`s_lambda^T I_lambda,lambda^-1 s_lambda`: how far the null point is from stationarity in\nthe nuisance coordinates, in the information's own units (zero at an exactly fitted null).",
+          "format": "double",
+          "type": "number"
+        },
+        "one_step_estimate": {
+          "description": "`I_eff^-1 u`: the first Newton step of the tested coordinates from the null, with the\nnuisance coordinates profiled to first order.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "p_value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "robust": {
+          "$ref": "#/$defs/RobustScoreStatistic"
+        },
+        "score": {
+          "description": "`s_psi`, the tested block of the score as evaluated.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "statistic": {
+          "description": "`u^T I_eff^-1 u`; absent where `I_eff` does not factor.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tested": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "withheld": {
+          "description": "Why there is no statistic.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "declaration",
+        "tested",
+        "nuisance",
+        "score",
+        "efficient_score",
+        "efficient_information",
+        "degrees_of_freedom",
+        "nuisance_stationarity",
+        "robust"
+      ],
+      "type": "object"
+    },
+    "SpectralDirection": {
+      "additionalProperties": false,
+      "description": "One eigenpair of the unit-scaled unregularized metric.",
+      "properties": {
+        "eigenvalue": {
+          "description": "The information of a step of one chart unit along `vector`.",
+          "format": "double",
+          "type": "number"
+        },
+        "reference_eigenvalue": {
+          "description": "The reference's value along `vector`, `v^T D R D v`, which `sign` is decided by; absent\nfor a metric with no reference.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sign": {
+          "$ref": "#/$defs/EigenvalueSign"
+        },
+        "vector": {
+          "description": "The unit eigenvector, one entry per coordinate in chart units (`units`); the direction in\nthe chart's own coordinates is `s_i v_i`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "eigenvalue",
+        "sign",
+        "vector"
+      ],
+      "type": "object"
+    },
+    "SpectrumUnit": {
+      "additionalProperties": false,
+      "description": "The unit a coordinate's spectrum is read in.",
+      "properties": {
+        "basis": {
+          "description": "`chart_unit` for a coordinate with a unit of its own, `own_entry` for one taken in the\nunit its own metric entry gives it.",
+          "type": "string"
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "unit_squared": {
+          "description": "`s_i^2`: the spectrum is that of `s_i s_j a_ij`.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "parameter",
+        "basis",
+        "unit_squared"
+      ],
+      "type": "object"
+    },
+    "StoppingPolicy": {
+      "additionalProperties": false,
+      "description": "The declared stopping and step-acceptance rules of a fit (issue #263). The thresholds they\nare compared with (`gradient_tolerance`, `objective_tolerance`, `plateau_gradient_multiplier`,\n`initial_step`) stay on [`crate::FitConfig`].",
+      "properties": {
+        "acceptance_ratio": {
+          "description": "Trust-region acceptance: a step is taken when `rho` exceeds this (trust-region and joint\nsimultaneous fitters). Default [`DEFAULT_ACCEPTANCE_RATIO`].",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "armijo_backtrack": {
+          "description": "Factor a rejected line-search step is multiplied by (line-search optimizers only).\nDefault is the optimizer's own, `0.5`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "armijo_c1": {
+          "description": "Armijo sufficient-decrease constant `c1` (line-search optimizers only). Default\n[`DEFAULT_ARMIJO_C1`]; `1e-4` is the value every line-search optimizer ran before issue\n#278.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "armijo_max_trials": {
+          "description": "Trials before a line search gives up (line-search optimizers only). Default is the\noptimizer's own: 20 for the descent family, 25 for BFGS, L-BFGS and R-BFGS.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "conditional_hessian_stop_below": {
+          "description": "Ends the fit, not converged, at the first point where a Laplace block's conditional\nHessian has a prior-whitened eigenvalue under this (issue #271; every fitter). Off by\ndefault. The fit's audit reports such a block whether or not the fit stops on it; stopping\nsaves the iterations a fit would spend following it and changes no estimate for the better\n(`validation/laplace_curvature/README.md`). It costs one exact Hessian per block per\niteration. Must be finite and not negative.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "plateau_objective": {
+          "$ref": "#/$defs/PlateauObjective",
+          "description": "Plateau stop's objective-change test, for every optimizer."
+        },
+        "plateau_step_gate": {
+          "$ref": "#/$defs/PlateauStepGate",
+          "description": "Plateau stop's step-length condition (trust-region fitters only)."
+        },
+        "radius_max": {
+          "description": "Largest trust-region radius (trust-region and joint fitters). Default\n[`DEFAULT_RADIUS_MAX`].",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "radius_min": {
+          "description": "Smallest trust-region radius (trust-region and joint fitters). Default\n[`DEFAULT_RADIUS_MIN`].",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "UnauditedBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "block": {
+          "type": "string"
+        },
+        "class": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "detail": {
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/NotAuditedReason"
+        }
+      },
+      "required": [
+        "block",
+        "reason",
+        "detail"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.covariate-screening-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "attribution": {
+      "items": {
+        "$ref": "#/$defs/Attribution"
+      },
+      "type": "array"
+    },
+    "candidates": {
+      "items": {
+        "$ref": "#/$defs/CandidateReport"
+      },
+      "type": "array"
+    },
+    "counts": {
+      "$ref": "#/$defs/Counts"
+    },
+    "diagnostics": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "family_size": {
+      "description": "Every declared candidate: the family the multiplicity adjustment is over.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "fitted_model_hash": {
+      "type": "string"
+    },
+    "null": {
+      "$ref": "#/$defs/NullRecord"
+    },
+    "objective": {
+      "description": "The objective every score is a score of.",
+      "type": "string"
+    },
+    "reference_distribution": {
+      "type": "string"
+    },
+    "request": {
+      "$ref": "#/$defs/CovariateScreeningRequest"
+    },
+    "schema_version": {
+      "const": "mantra.covariate-screening-report/v1alpha1"
+    },
+    "source_model_hash": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "objective",
+    "source_model_hash",
+    "fitted_model_hash",
+    "request",
+    "null",
+    "reference_distribution",
+    "family_size",
+    "candidates",
+    "counts"
+  ],
+  "title": "MANTRA covariate screening report",
+  "type": "object"
+}

@@ -13,7 +13,8 @@ example's records: the data correction, the staleness report and the lineage; an
 collection report), the job records (issue
 #189: request, supervisor, exit), the plot specification, and the model screening request,
 mechanism catalog, candidate graph and report (issue #50; `fixtures/screening/`,
-`crates/mantra-screening/catalog/v1.json`). Legacy
+`crates/mantra-screening/catalog/v1.json`), and the covariate screening request and report
+(issue #85; `fixtures/screening/wt_covariates.*`). Legacy
 v1alpha1-v1alpha3 event inputs migrate to the
 current v1alpha5 unified-dose document and are not valid against its generated schema.
 The retained v1alpha1 through v1alpha4 model packages are likewise migration

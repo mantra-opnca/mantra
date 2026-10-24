@@ -131,6 +131,7 @@ impl Command {
             Command::Outputs { output, .. } => ("outputs", output.is_none()),
             Command::Design { output, .. } => ("design", output.is_none()),
             Command::ScreenModels { output, .. } => ("screen-models", output.is_none()),
+            Command::ScreenCovariates { output, .. } => ("screen-covariates", output.is_none()),
             Command::DesignSampling { output, .. } => ("design-sampling", output.is_none()),
             Command::Explore { output, .. } => ("explore", output.is_none()),
             Command::ExploreSensitivity { output, .. } => ("explore-sensitivity", output.is_none()),
@@ -1117,6 +1118,33 @@ enum Command {
         #[arg(long)]
         overwrite: bool,
     },
+    /// Covariate screening by a score test at a fitted null (issue #85): every candidate
+    /// covariate term a `mantra.covariate-screening-request/v1alpha1` declares is added to the
+    /// fitted null with its coefficients at zero and scored there, with no fit of any candidate:
+    /// the efficient score and information of its coefficients against every free null
+    /// coordinate (the exact observed `LaplaceContinuous` Hessian unless the request declares
+    /// another information), the robust statistic beside it, a declared gate over the whole
+    /// family, and an attribution of each parsimonious form to the spline's omnibus score. Refused,
+    /// failed and unqualified candidates stay in the counts. `confirm` in the request fits
+    /// selected candidates afterwards, labelled post-selection. The reference distribution is the
+    /// first-order asymptotic chi-square.
+    ScreenCovariates {
+        model: PathBuf,
+        events: PathBuf,
+        /// The fitted null (`mantra fit --output`): the point every candidate is scored at.
+        #[arg(long)]
+        fit_result: PathBuf,
+        #[arg(long)]
+        request: PathBuf,
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
+    },
     /// Fit a model with an occasion-level random-effect block (issue #52 Stage 4), via the
     /// experimental occasion-aware trust-region fitter. Not `mantra fit`'s `--optimizer` surface:
     /// `fit_trust_region_occasion_experimental`'s result is not `FitResult`-shaped, and its
@@ -1967,6 +1995,20 @@ PFIM; issue #49)",
             )?,
         ),
         (
+            "covariate-screening-request.schema.json",
+            contract_schema::<screening::covariate_score::CovariateScreeningRequest>(
+                screening::covariate_score::COVARIATE_SCREENING_REQUEST_SCHEMA,
+                "MANTRA covariate screening request",
+            )?,
+        ),
+        (
+            "covariate-screening-report.schema.json",
+            contract_schema::<screening::covariate_score::CovariateScreeningReport>(
+                screening::covariate_score::COVARIATE_SCREENING_REPORT_SCHEMA,
+                "MANTRA covariate screening report",
+            )?,
+        ),
+        (
             "screening-catalog.schema.json",
             contract_schema::<screening::Catalog>(
                 screening::SCREENING_CATALOG_SCHEMA,
@@ -2094,7 +2136,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 53] = [
+        let cases: [(&str, &[&str]); 55] = [
             (
                 "model-package.schema.json",
                 &[
@@ -2349,6 +2391,14 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "screening-report.schema.json",
                 &["fixtures/screening/simple_small.screening-report.json"],
+            ),
+            (
+                "covariate-screening-request.schema.json",
+                &["fixtures/screening/wt_covariates.covariate-screening-request.json"],
+            ),
+            (
+                "covariate-screening-report.schema.json",
+                &["fixtures/screening/wt_covariates.covariate-screening-report.json"],
             ),
             (
                 "project-archive.schema.json",
@@ -5172,6 +5222,106 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 ctx.write_json(&result, output.as_deref())?;
             }
         }
+        Command::ScreenCovariates {
+            model: source,
+            events,
+            fit_result,
+            request,
+            runtime,
+            output,
+            bundle,
+            overwrite,
+        } => {
+            let request_document: screening::covariate_score::CovariateScreeningRequest =
+                read_json(&request)?;
+            request_document.validate().map_err(anyhow::Error::msg)?;
+            let (package, population) = ctx.load(&source, &events)?;
+            let _plan = ctx.compile_checked(&package, &population)?;
+            let fitted: fit::FitResult = read_json(&fit_result)?;
+            let policy = runtime.policy(
+                generic_ode_solver,
+                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+            )?;
+            let screen = {
+                let _phase = ctx.progress.phase("score");
+                screening::covariate_score::screen_covariates(
+                    &package,
+                    &fitted,
+                    &population,
+                    &policy,
+                    &request_document,
+                )
+                .map_err(anyhow::Error::msg)?
+            };
+            let report = &screen.report;
+            ctx.progress
+                .failures("candidate_failures", report.counts.evaluation_failed);
+            if let Some(ref bundle_dir) = bundle {
+                let status = if report.null.qualified && report.counts.evaluation_failed == 0 {
+                    bundle::RunBundleStatus::Success
+                } else {
+                    bundle::RunBundleStatus::Partial
+                };
+                let mut builder = bundle::RunBundleBuilder::new(
+                    format!(
+                        "run-{}",
+                        bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                            .replace(['-', ':', 'T', 'Z'], "")
+                    ),
+                    "screen-covariates",
+                    status,
+                    ctx.frontend.environment(),
+                    fs::read(&source)?,
+                    fs::read(&events)?,
+                    serde_json::to_vec_pretty(&policy)?,
+                )
+                .with_artifact(
+                    "covariate-screening",
+                    "covariate-screening.json",
+                    "covariate_screening_report",
+                    serde_json::to_vec_pretty(report)?,
+                )
+                .with_artifact(
+                    "covariate-screening-request",
+                    "covariate-screening-request.json",
+                    "covariate_screening_request",
+                    fs::read(&request)?,
+                )
+                .with_artifact(
+                    "null-fit",
+                    "null-fit.json",
+                    "fit_estimates",
+                    fs::read(&fit_result)?,
+                )
+                .with_counts(report.diagnostics.len(), report.counts.evaluation_failed);
+                for (index, (id, bytes)) in screen.candidate_packages.iter().enumerate() {
+                    let file: String = id
+                        .chars()
+                        .map(|c| {
+                            if c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_') {
+                                c
+                            } else {
+                                '_'
+                            }
+                        })
+                        .collect();
+                    builder = builder.with_artifact(
+                        format!("candidate-{}", index + 1),
+                        format!("candidates/{:02}-{file}.model.json", index + 1),
+                        "covariate_screening_candidate_model",
+                        bytes.clone(),
+                    );
+                }
+                let manifest = ctx.write_bundle(builder, bundle_dir, overwrite)?;
+                if output.is_none() {
+                    ctx.frontend
+                        .stdout(&serde_json::to_string_pretty(&manifest)?);
+                }
+            }
+            if output.is_some() || bundle.is_none() {
+                ctx.write_json(report, output.as_deref())?;
+            }
+        }
         Command::ScreenModels {
             model: source,
             events,
@@ -6099,10 +6249,12 @@ pub fn runtime_policy_of(cli: &Cli) -> Result<Option<model::RuntimePolicy>> {
         Command::Fit {
             marginal, runtime, ..
         } => Some(runtime.policy(generic_ode_solver, marginal.max_points())?),
-        Command::ScreenModels { runtime, .. } => Some(runtime.policy(
-            generic_ode_solver,
-            model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
-        )?),
+        Command::ScreenModels { runtime, .. } | Command::ScreenCovariates { runtime, .. } => {
+            Some(runtime.policy(
+                generic_ode_solver,
+                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+            )?)
+        }
         _ => None,
     })
 }

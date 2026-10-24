@@ -306,8 +306,9 @@ pub enum ProjectCommand {
     /// `transformed_from` it (capture `recorded`) with the operations and the structural diff.
     /// Each `--op` is a JSON operation, a JSON list of them, or `@FILE` holding either:
     /// `set_initial`, `set_covariance`, `add_peripheral`, `set_residual_error`,
-    /// `add_covariate_effect`, or an RFC 6902 `json_patch` recorded as such. The result must
-    /// load and compile; a no-op is refused.
+    /// `add_covariate_effect`, `add_covariate_term`, any other operation of `mantra model`'s
+    /// vocabulary, or an RFC 6902 `json_patch` recorded as such. The result must load and
+    /// compile; a no-op is refused.
     Transform {
         #[arg(long)]
         project: PathBuf,

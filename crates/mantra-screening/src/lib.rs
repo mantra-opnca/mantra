@@ -11,6 +11,7 @@
 
 pub mod candidates;
 pub mod catalog;
+pub mod covariate_score;
 pub mod failure;
 pub mod intended_use;
 pub mod nesting;

@@ -32,6 +32,7 @@ revision.
 | `kind` | what it does |
 |---|---|
 | `set_initial`, `set_covariance`, `add_peripheral`, `set_residual_error`, `add_covariate_effect`, `json_patch` | issue #274's operations, unchanged |
+| `add_covariate_term {individual_parameter, covariate, term, entry, coefficients}` | a covariate term with one new coefficient per function (issue #85): `term` is `linear {chart, reference}`, `fractional_polynomial {powers, reference}` (`x^p - 1`, `ln x` at `p = 0`, a repeated power times `ln x` once more, `x = c / reference`), `restricted_cubic_spline {chart, knots, reference}` (the linear function and one truncated cubic per interior knot, linear beyond the boundary knots, knots in chart coordinates) or `treatment_contrasts {levels, reference_level}`; `chart` is `identity`, `log` or `logit {lower, upper}`; every function is zero at the reference; `entry` is declared, `multiplicative` (`P * exp(sum theta_k f_k)`) or `additive` (`P + sum theta_k f_k`). `mantra screen-covariates` writes its candidates with it |
 | `add_parameter {id, value, unit, domain, role}` | declares a population parameter (the id is new in every class) |
 | `set_parameter {id, value?, unit?, domain?}` | changes one; at least one field |
 | `remove_parameter {id}` | removes one; a reference left behind is what the compile status says |

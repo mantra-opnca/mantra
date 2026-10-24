@@ -1,0 +1,773 @@
+{
+  "$defs": {
+    "CandidateSpec": {
+      "additionalProperties": false,
+      "description": "Terms of one covariate on one individual parameter.",
+      "properties": {
+        "chart": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CovariateChart"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The chart of a numeric covariate's linear and spline terms; from its declaration when\nabsent (the log chart for a declared positive lower bound, else the identity)."
+        },
+        "covariate": {
+          "type": "string"
+        },
+        "entry": {
+          "$ref": "#/$defs/EffectEntry"
+        },
+        "forms": {
+          "items": {
+            "$ref": "#/$defs/FormSpec"
+          },
+          "type": "array"
+        },
+        "individual_parameter": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "individual_parameter",
+        "covariate",
+        "entry",
+        "forms"
+      ],
+      "type": "object"
+    },
+    "ConfirmSelect": {
+      "description": "Which candidates a confirmation fits.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Every candidate the gate passed.",
+          "properties": {
+            "kind": {
+              "const": "passed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The `count` evaluated candidates with the smallest gate p-values.",
+          "properties": {
+            "count": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "top",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "count"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ConfirmSpec": {
+      "additionalProperties": false,
+      "description": "Fits of selected candidates from the null: a post-selection, exploratory comparison of the\nscore statistic with the objective's own change.",
+      "properties": {
+        "fit": {
+          "$ref": "#/$defs/FitRequest"
+        },
+        "optimizer": {
+          "$ref": "#/$defs/OptimizerKind"
+        },
+        "select": {
+          "$ref": "#/$defs/ConfirmSelect"
+        }
+      },
+      "required": [
+        "select",
+        "optimizer",
+        "fit"
+      ],
+      "type": "object"
+    },
+    "CovariateChart": {
+      "description": "The chart a numeric covariate's effect is written on: the coordinate `z(c)` its terms are\nfunctions of (issue #85).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`z = c`.",
+          "properties": {
+            "kind": {
+              "const": "identity",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`z = ln c`, for a covariate that is positive.",
+          "properties": {
+            "kind": {
+              "const": "log",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`z = ln((c - lower) / (upper - c))`, for a covariate inside `(lower, upper)`.",
+          "properties": {
+            "kind": {
+              "const": "logit",
+              "type": "string"
+            },
+            "lower": {
+              "format": "double",
+              "type": "number"
+            },
+            "upper": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "lower",
+            "upper"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "EffectEntry": {
+      "description": "How a term's linear predictor `sum_k theta_k f_k(c)` enters an individual parameter: declared,\nnever inferred from the expression.",
+      "oneOf": [
+        {
+          "const": "multiplicative",
+          "description": "The parameter is multiplied by `exp` of the linear predictor (additive on its log chart).",
+          "type": "string"
+        },
+        {
+          "const": "additive",
+          "description": "The linear predictor is added to the parameter.",
+          "type": "string"
+        }
+      ]
+    },
+    "Evaluation": {
+      "description": "How the candidates' scores and information are evaluated.",
+      "oneOf": [
+        {
+          "const": "per_candidate",
+          "description": "One package and one evaluation per candidate.",
+          "type": "string"
+        },
+        {
+          "const": "envelope",
+          "description": "Every candidate's coefficients in one package, at zero, evaluated once; each candidate is\nread from its own coordinates with the others excluded. Exact, since a coefficient at zero\nleaves the model unchanged.",
+          "type": "string"
+        }
+      ]
+    },
+    "FirstOrderInformationVariant": {
+      "description": "Which terms of the FO Fisher-Rao information are kept.",
+      "oneOf": [
+        {
+          "const": "full",
+          "description": "Every term of the Gaussian law's Fisher information.",
+          "type": "string"
+        },
+        {
+          "const": "block_diagonal",
+          "description": "The fixed-effect block without the dependence of `V` on the fixed effects, and no\nfixed-effect/variance cross block (the population-design literature's \"reduced\" FIM).",
+          "type": "string"
+        }
+      ]
+    },
+    "FitRequest": {
+      "additionalProperties": false,
+      "description": "The analysis-request fields of a `FitConfig`; the numerical ones keep the fitter's defaults.",
+      "properties": {
+        "conditional_hessian_flag_below": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "covariance_pivot_floor": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "fixed_effect_metric": {
+          "$ref": "#/$defs/FixedEffectMetric"
+        },
+        "latent_coordinates": {
+          "$ref": "#/$defs/LatentCoordinates"
+        },
+        "max_iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "stopping": {
+          "$ref": "#/$defs/StoppingPolicy"
+        }
+      },
+      "required": [
+        "max_iterations"
+      ],
+      "type": "object"
+    },
+    "FixedEffectMetric": {
+      "description": "The fixed-effect block of the block-diagonal Fisher-type metric (issue #190).\n\n`EtaZeroExpected` (`individual_expected_fim_at_eta_zero`) linearizes every subject at eta=0.\nThat point is structurally blind to any fixed parameter that acts only through the\nrandom-effect distribution: a declared `random_effect_transforms` shape parameter has an\nexactly-zero row there (`box_cox`, `heavy_tail`, `heavy_tail_t_dist`, `tukey_gh` are all the\nidentity-at-zero map `T(0) = 0` for every shape value) or one exactly collinear with the\ntypical value (`shash`, whose shape parameters only shift `T(0)`). The ridge then turns that\nnull direction into a ~`1/metric_ridge` inverse-metric blow-up. See\n`validation/random_effect_transforms/metric_degeneracy/README.md`.",
+      "oneOf": [
+        {
+          "const": "eta-zero-expected",
+          "description": "`individual_expected_fim_at_eta_zero` for every iteration — every release before issue\n#190's gate decision, unconditionally.",
+          "type": "string"
+        },
+        {
+          "const": "conditional-gauss-newton",
+          "description": "Conditional (FOCE-style) Gauss–Newton `Jᵀ W J` at each subject's conditional mode at the\naccepted iterate (`conditional_gauss_newton_at_modes_decomposition`), for every iteration.",
+          "type": "string"
+        },
+        {
+          "const": "auto",
+          "description": "`EtaZeroExpected`, except at an iterate where that block is numerically rank-deficient\n([`fixed_effect_metric_is_degenerate`]), where the whole block is replaced by\n`ConditionalGaussNewton` — never a per-coordinate mix of the two sources. Identical to the\nhistorical eta=0 metric bit for bit wherever the eta=0 block has full numerical rank;\nevery switch is counted and reported in `FitResult::boundary_diagnostics`. The default\nsince issue #190's decision gate.",
+          "type": "string"
+        }
+      ]
+    },
+    "FormSpec": {
+      "description": "One form of a candidate. A reference left out is the median of the subjects' values, and a\nreference level the most frequent level: data-derived defaults the report records.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "linear",
+              "type": "string"
+            },
+            "reference": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "fractional_polynomial",
+              "type": "string"
+            },
+            "powers": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "reference": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "powers"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "restricted_cubic_spline",
+              "type": "string"
+            },
+            "knots": {
+              "$ref": "#/$defs/KnotSpec"
+            },
+            "reference": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "knots"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "treatment_contrasts",
+              "type": "string"
+            },
+            "reference_level": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "GateRule": {
+      "additionalProperties": false,
+      "description": "The gate: declared, with no default.",
+      "properties": {
+        "alpha": {
+          "format": "double",
+          "type": "number"
+        },
+        "multiplicity": {
+          "$ref": "#/$defs/Multiplicity"
+        },
+        "statistic": {
+          "$ref": "#/$defs/GateStatistic"
+        }
+      },
+      "required": [
+        "statistic",
+        "alpha",
+        "multiplicity"
+      ],
+      "type": "object"
+    },
+    "GateStatistic": {
+      "description": "The statistic a gate reads.",
+      "oneOf": [
+        {
+          "const": "information",
+          "description": "Against the declared information.",
+          "type": "string"
+        },
+        {
+          "const": "robust",
+          "description": "The robust statistic, against the variance of the subjects' efficient scores.",
+          "type": "string"
+        }
+      ]
+    },
+    "KnotSpec": {
+      "description": "Where a spline's knots are.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Quantiles of the subjects' chart coordinates (linear interpolation between order\nstatistics), at least three, increasing, inside `(0, 1)`.",
+          "properties": {
+            "kind": {
+              "const": "quantiles",
+              "type": "string"
+            },
+            "quantiles": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "quantiles"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Knots in the covariate's own units.",
+          "properties": {
+            "kind": {
+              "const": "values",
+              "type": "string"
+            },
+            "values": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "values"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "LaplaceDraws": {
+      "additionalProperties": false,
+      "description": "The virtual subjects behind a Laplace expected information.",
+      "properties": {
+        "run_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "virtual_subjects": {
+          "description": "Virtual subjects per template subject (`R`).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "virtual_subjects",
+        "seed"
+      ],
+      "type": "object"
+    },
+    "LaplaceInformationForm": {
+      "description": "Which expected information of the Laplace objective.",
+      "oneOf": [
+        {
+          "const": "score_outer_product",
+          "description": "`E[s s^T]`, `s` the exact Laplace score of a virtual subject.",
+          "type": "string"
+        },
+        {
+          "const": "expected_observed_hessian",
+          "description": "`E[H]`, `H` the exact observed Laplace Hessian of a virtual subject.",
+          "type": "string"
+        }
+      ]
+    },
+    "LatentCoordinates": {
+      "description": "The coordinates the joint simultaneous step carries each subject's random effects in (issue\n#282): the two classical parameterizations of a hierarchical model.\n\nWith `eta` itself the state (`Centered`), the eta prior `0.5 eta' Omega(c)^-1 eta` is a\nfunction of the covariance coordinates `c` and the observation term is not. That is the\nbetter-conditioned Newton problem where each subject's data inform its random effects, and\nthe path the optimizer has always taken. As a variance combination goes to zero its partial\nderivatives in `c` grow as the inverse of the collapsing pivot, the trust region's\nblock-diagonal metric no longer sees the descent direction, and the step stalls.\n\nWith `w` the state, `eta = B(c) w` and `B(c) B(c)^T = Omega(c)` (`NonCentered`), the prior is\n`0.5 w'w` with no parameter and Omega enters through the point the observation term is\nevaluated at. Nothing in it grows as a pivot collapses, so it follows a fit to a singular\ncovariance; it is the worse-conditioned problem where the data are informative, and takes\nup to about three times the iterations there (36 for 11 on the study's `generic_ode`\nfixture; `validation/joint_simultaneous_step/README.md`, section 3c).\n\nEither way the fit stops on the gradient over `(theta, w)`.",
+      "oneOf": [
+        {
+          "const": "centered",
+          "description": "The random effects themselves.",
+          "type": "string"
+        },
+        {
+          "const": "non-centered",
+          "description": "The random effects in the basis that moves with their covariance's chart.",
+          "type": "string"
+        }
+      ]
+    },
+    "Multiplicity": {
+      "description": "How the p-values of a screen's family are adjusted.",
+      "oneOf": [
+        {
+          "const": "none",
+          "description": "Each candidate alone.",
+          "type": "string"
+        },
+        {
+          "const": "holm",
+          "description": "Holm's step-down over every declared candidate.",
+          "type": "string"
+        },
+        {
+          "const": "bonferroni",
+          "description": "Bonferroni over every declared candidate.",
+          "type": "string"
+        }
+      ]
+    },
+    "OptimizerKind": {
+      "description": "Supported population optimizer algorithms for fitting NLME models.",
+      "oneOf": [
+        {
+          "enum": [
+            "natural-gradient",
+            "fisher",
+            "euclidean",
+            "bfgs",
+            "lbfgs",
+            "rbfgs",
+            "rtr"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "joint-simultaneous",
+          "description": "The simultaneous joint `(theta, eta_1..N)` Newton step (issue #21), opt-in only — `Rtr`\nremains the default. On Tier-2-like regimes (correlated multi-eta Omega combined with\nsparse per-subject sampling, roughly ≤3 observations/subject) this method has a measured\nconvergence-budget gap `Rtr` does not share; see\n`validation/joint_simultaneous_step/README.md` §§8-12 before choosing it for that regime.",
+          "type": "string"
+        }
+      ]
+    },
+    "PlateauObjective": {
+      "description": "The form of the objective-change test of a plateau stop. The comparator (strict or not), the\nsign convention and the norm the gradient bound is measured in stay each family's own; this\nchooses only whether the change is compared to `objective_tolerance` as it is (`Absolute`) or\nscaled by `1 + |objective|` (`Relative`).",
+      "oneOf": [
+        {
+          "enum": [
+            "absolute",
+            "relative"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "historical",
+          "description": "The fitter's own rule: absolute for the trust-region fitters, relative for the descent\nfamily, BFGS/L-BFGS, R-BFGS and the joint simultaneous step.",
+          "type": "string"
+        }
+      ]
+    },
+    "PlateauStepGate": {
+      "description": "The step-length condition of a trust-region plateau stop.",
+      "oneOf": [
+        {
+          "const": "historical",
+          "description": "`step_norm < DEFAULT_PLATEAU_STEP_GATE`.",
+          "type": "string"
+        },
+        {
+          "const": "disabled",
+          "description": "No step condition: an accepted step that no longer moves the objective inside the\ngradient bound is a plateau however long it was.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`step_norm < bound`.",
+          "properties": {
+            "below": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "below"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ScoreInformationForm": {
+      "description": "The information a score test's statistic is read against. The score is always the exact\nobserved score of the objective at the null point.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The exact observed Hessian of the Laplace objective at the null point, from the same\nclosure as the score.",
+          "properties": {
+            "kind": {
+              "const": "observed_laplace_hessian",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The Laplace expected information of the population's design, by Monte Carlo over virtual\nsubjects simulated at the null point (`laplace_expected_information`).",
+          "properties": {
+            "conditional_hessian_flag_below": {
+              "description": "A virtual subject whose prior-whitened conditional Hessian is below this is a failed\ndraw (issue #271's audit).",
+              "format": "double",
+              "type": "number"
+            },
+            "draws": {
+              "$ref": "#/$defs/LaplaceDraws"
+            },
+            "form": {
+              "$ref": "#/$defs/LaplaceInformationForm"
+            },
+            "kind": {
+              "const": "laplace_expected",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "form",
+            "draws",
+            "conditional_hessian_flag_below"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The first-order Fisher-Rao information of the population's design at the null point.",
+          "properties": {
+            "kind": {
+              "const": "first_order_fisher_rao",
+              "type": "string"
+            },
+            "variant": {
+              "$ref": "#/$defs/FirstOrderInformationVariant"
+            }
+          },
+          "required": [
+            "kind",
+            "variant"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "StoppingPolicy": {
+      "additionalProperties": false,
+      "description": "The declared stopping and step-acceptance rules of a fit (issue #263). The thresholds they\nare compared with (`gradient_tolerance`, `objective_tolerance`, `plateau_gradient_multiplier`,\n`initial_step`) stay on [`crate::FitConfig`].",
+      "properties": {
+        "acceptance_ratio": {
+          "description": "Trust-region acceptance: a step is taken when `rho` exceeds this (trust-region and joint\nsimultaneous fitters). Default [`DEFAULT_ACCEPTANCE_RATIO`].",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "armijo_backtrack": {
+          "description": "Factor a rejected line-search step is multiplied by (line-search optimizers only).\nDefault is the optimizer's own, `0.5`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "armijo_c1": {
+          "description": "Armijo sufficient-decrease constant `c1` (line-search optimizers only). Default\n[`DEFAULT_ARMIJO_C1`]; `1e-4` is the value every line-search optimizer ran before issue\n#278.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "armijo_max_trials": {
+          "description": "Trials before a line search gives up (line-search optimizers only). Default is the\noptimizer's own: 20 for the descent family, 25 for BFGS, L-BFGS and R-BFGS.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "conditional_hessian_stop_below": {
+          "description": "Ends the fit, not converged, at the first point where a Laplace block's conditional\nHessian has a prior-whitened eigenvalue under this (issue #271; every fitter). Off by\ndefault. The fit's audit reports such a block whether or not the fit stops on it; stopping\nsaves the iterations a fit would spend following it and changes no estimate for the better\n(`validation/laplace_curvature/README.md`). It costs one exact Hessian per block per\niteration. Must be finite and not negative.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "plateau_objective": {
+          "$ref": "#/$defs/PlateauObjective",
+          "description": "Plateau stop's objective-change test, for every optimizer."
+        },
+        "plateau_step_gate": {
+          "$ref": "#/$defs/PlateauStepGate",
+          "description": "Plateau stop's step-length condition (trust-region fitters only)."
+        },
+        "radius_max": {
+          "description": "Largest trust-region radius (trust-region and joint fitters). Default\n[`DEFAULT_RADIUS_MAX`].",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "radius_min": {
+          "description": "Smallest trust-region radius (trust-region and joint fitters). Default\n[`DEFAULT_RADIUS_MIN`].",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    }
+  },
+  "$id": "mantra.covariate-screening-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A covariate screen: candidate terms scored at a fitted null, with no fit of any candidate\nunless `confirm` asks for one.",
+  "properties": {
+    "candidates": {
+      "items": {
+        "$ref": "#/$defs/CandidateSpec"
+      },
+      "type": "array"
+    },
+    "confirm": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ConfirmSpec"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "evaluation": {
+      "$ref": "#/$defs/Evaluation"
+    },
+    "gate": {
+      "$ref": "#/$defs/GateRule"
+    },
+    "information": {
+      "$ref": "#/$defs/ScoreInformationForm",
+      "default": {
+        "kind": "observed_laplace_hessian"
+      },
+      "description": "The information each statistic is read against; the exact observed Hessian of the\nLaplace objective when absent (stated in the report either way)."
+    },
+    "schema_version": {
+      "const": "mantra.covariate-screening-request/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "gate",
+    "candidates"
+  ],
+  "title": "MANTRA covariate screening request",
+  "type": "object"
+}

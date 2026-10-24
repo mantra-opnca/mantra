@@ -458,3 +458,113 @@ fn shapes_and_policies_outside_the_closure_are_refused_by_name() {
     .to_string();
     assert!(message.contains("score_test"), "{message}");
 }
+
+/// The exact expected information of the Gaussian marginal, `sum_i J_i^T C_i^-1 J_i +
+/// (1/2) tr(C_i^-1 dC_a C_i^-1 dC_b)`, from the oracle's jets.
+#[allow(clippy::needless_range_loop)]
+fn exact_expected_information(reference: f64, at: Point) -> Vec<Vec<f64>> {
+    let m = 4;
+    let x = [at.r, 0.0, math::ln(at.sig), 0.5 * math::ln(at.omega2)];
+    let r = Jet3::variable(m, 0, x[0]);
+    let b = Jet3::variable(m, 1, x[1]);
+    let sigma = Jet3::variable(m, 2, x[2]).exp();
+    let omega = Jet3::variable(m, 3, x[3]).exp();
+    let mut information = vec![vec![0.0; m]; m];
+    for (_, covariate, observations) in subjects() {
+        let typical = r.mul(&b.scale(covariate - reference).exp());
+        let n = observations.len();
+        let mean: Vec<Jet3> = observations
+            .iter()
+            .map(|&(t, _)| typical.scale(t).add_constant(DOSE))
+            .collect();
+        let covariance: Vec<Vec<Jet3>> = (0..n)
+            .map(|i| {
+                (0..n)
+                    .map(|j| {
+                        let shared = omega
+                            .mul(&omega)
+                            .scale(observations[i].0 * observations[j].0);
+                        if i == j {
+                            shared.add(&sigma.mul(&sigma))
+                        } else {
+                            shared
+                        }
+                    })
+                    .collect()
+            })
+            .collect();
+        let value = |k: Option<usize>| -> Vec<Vec<f64>> {
+            covariance
+                .iter()
+                .map(|row| row.iter().map(|e| k.map_or(e.v, |k| e.g[k])).collect())
+                .collect()
+        };
+        let lower = mantra_model::cholesky(&value(None)).unwrap();
+        let inverse: Vec<Vec<f64>> = (0..n)
+            .map(|k| {
+                let mut unit = vec![0.0; n];
+                unit[k] = 1.0;
+                mantra_engine::solve_cholesky(&lower, &unit).unwrap()
+            })
+            .collect();
+        let product = |p: &[Vec<f64>], q: &[Vec<f64>]| -> Vec<Vec<f64>> {
+            (0..n)
+                .map(|i| {
+                    (0..n)
+                        .map(|j| (0..n).map(|k| p[i][k] * q[k][j]).sum())
+                        .collect()
+                })
+                .collect()
+        };
+        for a in 0..m {
+            let pa = product(&inverse, &value(Some(a)));
+            for c in 0..m {
+                let pc = product(&inverse, &value(Some(c)));
+                let mean_part: f64 = (0..n)
+                    .map(|i| {
+                        (0..n)
+                            .map(|j| mean[i].g[a] * inverse[i][j] * mean[j].g[c])
+                            .sum::<f64>()
+                    })
+                    .sum();
+                let trace: f64 = (0..n)
+                    .map(|i| (0..n).map(|k| pa[i][k] * pc[k][i]).sum::<f64>())
+                    .sum();
+                information[a][c] += mean_part + 0.5 * trace;
+            }
+        }
+    }
+    information
+}
+
+/// On a model linear in its random effect with normal residuals, the first-order marginal law is
+/// exact, so the score test against the first-order information is the score test against the
+/// exact expected information.
+#[test]
+fn the_first_order_form_is_the_exact_expected_information_of_a_linear_gaussian_marginal() {
+    let reference = 70.0;
+    let at = null_point(reference);
+    let result = laplace_score_test(
+        &plan_at(reference, at),
+        &population(),
+        &policy(),
+        &tested(),
+        &ScoreInformationForm::FirstOrderFisherRao {
+            variant: mantra_information::first_order_marginal::FirstOrderInformationVariant::Full,
+        },
+        None,
+    )
+    .unwrap()
+    .result
+    .unwrap();
+    let (score, _) = oracle(reference, at);
+    let (statistic, efficient_information) =
+        reference_score_test(&score, &exact_expected_information(reference, at), &[1]).unwrap();
+    assert!(relative(result.statistic.unwrap(), statistic) < 1e-9);
+    assert!(
+        relative(
+            result.efficient_information[0][0],
+            efficient_information[0][0]
+        ) < 1e-9
+    );
+}
