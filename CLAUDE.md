@@ -455,7 +455,14 @@ crates/
                        campaign evaluated in turn, once versions), every decision recording the preset and
                        every lever; and its two baselines
                        (`policy.rs`), checkpoints (`resume.rs`) and project recording (`project.rs`);
-                       `mantra screen-models`, the one command whose fit settings live in the request
+                       `mantra screen-models`, the one command whose fit settings live in the request;
+                       and (#85) covariate screening by a score test at a fitted null (`covariate_score/`,
+                       `mantra screen-covariates`, docs/covariate-screening.md): candidate terms written by
+                       `add_covariate_term` with coefficients at zero, scored against a declared information
+                       by `mantra-information`'s `score_test.rs` (efficient score, Schur complement from
+                       `efficient_information.rs`, robust statistic, chi-square from `mantra_model::chi_square`),
+                       refused/failed/unqualified candidates counted, a declared gate over the family, spline
+                       attribution, opt-in post-selection confirmation fits; `validation/covariate_score_screening`
   mantra-api           assembles the supported library surface
   mantra-cli           the `mantra` binary and generated schema surface; a lib+bin whose library holds the
                        clap parser and every command arm, writing through a `Frontend` (issue #43), so

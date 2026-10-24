@@ -1,0 +1,140 @@
+# Covariate screening by a score test
+
+`mantra screen-covariates` (issue #85) decides which candidate covariate–parameter terms are worth
+fitting before any candidate is fitted. It takes a fitted null (a `mantra fit` result), adds each
+declared candidate term to the fitted package with its coefficients at zero, and scores it there.
+Nothing is fitted unless the request asks for confirmation fits, and those run after the gate.
+
+```sh
+mantra fit model.json events.json --output null-fit.json
+mantra screen-covariates model.json events.json --fit-result null-fit.json \
+    --request screen.json --output screen-report.json [--bundle DIR]
+```
+
+In R, `mantra_screen_covariates(model, events, fit_result =, request =)`.
+
+## What a candidate is
+
+A candidate is one form of one covariate on one individual parameter, written into the package by
+the authoring operation `add_covariate_term` (`docs/model-authoring.md`) with new `real`
+coefficients at zero. Every function a term adds is zero at its reference value, and at zero
+coefficients a multiplicative entry multiplies the parameter by `exp(0) = 1` and an additive one
+adds `0`, so the candidate's model *is* the null: its objective at the null point is the null's.
+
+| form | functions | coefficients |
+|---|---|---|
+| `linear` | `z(c) - z(ref)` on the chart: on the log chart this is the power effect `(c/ref)^theta`, on the identity chart the exponential effect | 1 |
+| `fractional_polynomial {powers}` | `x^p - 1` (`ln x` at `p = 0`) of `x = c/ref`, a repeated power times `ln x` once more | one per power |
+| `restricted_cubic_spline {knots}` | the linear function and one truncated cubic per interior knot, linear beyond the boundary knots, in chart coordinates; knots at declared quantiles of the subjects' values or at declared values | knots − 1 |
+| `treatment_contrasts {reference_level}` | the indicator of each other level a subject carries; declared levels no subject carries are dropped and reported | levels carried − 1 |
+
+**The covariate's chart.** A numeric covariate's linear and spline terms are written on a chart:
+`identity`, `log` (a positive covariate) or `logit {lower, upper}` (a covariate inside an interval).
+A request names it; otherwise the event document's declaration decides it: the log chart for a
+declared positive lower bound, the identity otherwise. Declared plausibility bounds alone never
+choose a logit chart. A covariate value outside the chart's domain refuses the candidate by name,
+with the number of subjects. A chart is the covariate's domain as `mantra-manifolds` describes it
+(`Real`, `LogPositive`, `Bounded`): the screen reads coordinates, quantile knots and the
+reference through those factors' own maps (`mantra_authoring::chart_coordinate`, `chart_value`),
+and the expressions the package carries are held to them at every subject's value
+(`mantra-screening`'s `covariate_score` tests).
+
+**The entry** (`multiplicative` or `additive`) is declared, never inferred from the expression.
+
+## The statistic
+
+At the null point the screen evaluates the exact single-level Laplace closure of the candidate's
+plan: the score `s = -grad NLL` and the declared information over every free chart coordinate.
+With `psi` the candidate's coefficients and `lambda` every other free coordinate (fixed effects,
+residual parameters, Omega's log-Cholesky coordinates):
+
+$$
+u = s_\psi - I_{\psi\lambda} I_{\lambda\lambda}^{-1} s_\lambda,\qquad
+I_{\mathrm{eff}} = I_{\psi\psi} - I_{\psi\lambda} I_{\lambda\lambda}^{-1} I_{\lambda\psi},\qquad
+T = u^\top I_{\mathrm{eff}}^{-1} u .
+$$
+
+`u` is the efficient score: the part of the coefficients' score no nuisance direction explains, so
+a null fitted only to its tolerance does not leak its leftover gradient into `T`. The robust
+statistic replaces `I_eff` by `V = sum_i u_i u_i'`, the outer products of the subjects' efficient
+scores (uncentered: their mean is zero under the null). Both are read against the chi-square on as
+many degrees of freedom as coefficients, the first-order asymptotic reference; whether that
+reference holds at a design is issue #195's question.
+
+The information is declared in the request (`information`): the exact observed Hessian of
+`LaplaceContinuous` (`observed_laplace_hessian`, the default), the Laplace expected information by
+Monte Carlo (`laplace_expected`), or the first-order Fisher-Rao information (`first_order_fisher_rao`,
+`full` or `block_diagonal`). Every candidate's report states the objective, the information's kind,
+expectation, chart and random-effect treatment, the nuisance treatment and the reference.
+
+The shared pieces live where the rest of the workspace finds them: the dense Schur complement in
+`mantra-information`'s `efficient_information.rs` (the design criteria and the surface explorer use
+the same one), the chi-square in `mantra_model::chi_square`, the operator in `mantra-information`'s
+`score_test.rs` (generic over any partition of the closure's coordinates), and the screen in
+`mantra-screening`'s `covariate_score/`.
+
+## What is refused, what fails, what is qualified
+
+A candidate is **refused** before evaluation, by name: `covariate_not_declared`,
+`covariate_admits_missing` (a model cannot read a covariate a subject may lack),
+`form_does_not_fit_covariate`, `covariate_outside_chart_domain`, `covariate_constant`,
+`knots_not_distinct`, `fewer_than_two_observed_levels`, `default_needs_time_invariant_covariate`,
+`individual_parameter_not_declared`, `coefficient_id_collision`, `compile_failed`. Its
+**evaluation fails** when the closure errs or any subject fails at the null point (named; a
+statistic is never summed over the rest). An evaluated candidate is **qualified** only where:
+
+- the null is a regular fitted point: the fit converged, its conditional-Hessian audit names no
+  block (issue #271), every mode search at the null converged and no factor was shifted (issue
+  #283), and the observed Hessian at the null is positive definite with full numerical rank by the
+  no-ridge rule of issue #106;
+- the candidate's own evaluation names no block;
+- for a gate on the information statistic, the efficient information is positive definite with
+  full rank by the same rule (`withheld` says why not); for a gate on the robust statistic, `V`
+  factors.
+
+Every plan shape outside the single-level closure is refused by name for the whole run: a
+population mixture, occasion- or group-level random effects, a residual effect bound away from the
+subject, a policy that excludes the log-determinant's Hessian or projects random effects, and a null
+fitted under `AdaptiveGaussHermiteContinuous`.
+
+## The gate
+
+`gate {statistic, alpha, multiplicity}` is declared, with no default: `information` or `robust`,
+and `none`, `holm` or `bonferroni` over every declared candidate (refused and failed ones included
+in the family size). A candidate the gate cannot read is `not_decided`, never `not_passed`. The
+counts satisfy `refused + evaluation_failed + evaluated = declared`, `qualified + unqualified =
+evaluated` and `passed + not_passed + not_decided = declared`.
+
+## Evaluation and attribution
+
+`evaluation: per_candidate` (the default) evaluates each candidate's package; `envelope` writes
+every candidate's coefficients into one package, evaluates it once and reads each candidate with
+the others excluded, which is exact because a coefficient at zero leaves the model unchanged.
+
+For a covariate with an evaluated spline, each other form on the same parameter and entry is read
+from the spline's efficient score and information with no fit. A linear term on the spline's chart
+is the spline's first function, so its projection reproduces its own statistic exactly; any other
+form is regressed on the spline's functions over the subjects' values and reported with that
+regression's `R^2`. The spline's statistic minus the projected one, on the remaining degrees of
+freedom, is what the form leaves unexplained.
+
+## Confirmation fits
+
+`confirm {select, optimizer, fit}` fits the candidates that passed (`passed`) or the `top {count}`
+by gate p-value, from the null with the coefficients at zero, and reports `2 (NLL_null -
+NLL_candidate)`, the coefficients' estimates and the fit's conditional-Hessian audit. A fit that
+converges above the null's objective is `above_null`, kept and named. These fits are post-selection
+and exploratory: the candidates were fitted because the screen chose them.
+
+## Evidence
+
+`validation/covariate_score_screening/README.md` is the study the defaults rest on, and it lists the
+decision gates it informs. In short: the Laplace expected information gives a statistic of nominal
+size. The observed Hessian (the current default) and the robust statistic reject above nominal,
+and the observed statistic outgrows `2 dNLL` as the effect grows. The full first-order information
+over-informs a covariate coefficient and almost never rejects. The block-diagonal first-order
+information behaves close to the Laplace expected one at a fraction of its cost. The independent
+oracle (`mantra-reference`'s `score_test.rs`: dense jets of the exact Gaussian marginal, Gauss-Jordan
+quadratic forms) holds the operator to the efficient score, the efficient information and the
+statistic on a model where Laplace is exact, and holds the first-order form to the exact expected
+information there.
