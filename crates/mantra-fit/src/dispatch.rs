@@ -72,10 +72,18 @@ pub fn fit_with_optimizer(
     // misread as time-invariant, and its fit failed far from the cause (found under issue #34).
     // Binding here makes the two the same; a plan already bound is not bound again.
     let bound;
-    let initial = if initial.covariate_ids().iter().any(|id| {
-        population.declarations.series(&id.0).is_some()
-            && !initial.series_backed_covariates.contains_key(id)
-    }) {
+    // A FREM plan's covariates (issue #212) are checked against the declarations the same way.
+    let unbound_frem = initial.frem().is_some_and(|block| {
+        block
+            .covariates
+            .iter()
+            .any(|covariate| covariate.recorded_scale.is_none())
+    });
+    let initial = if unbound_frem
+        || initial.covariate_ids().iter().any(|id| {
+            population.declarations.series(&id.0).is_some()
+                && !initial.series_backed_covariates.contains_key(id)
+        }) {
         bound = mantra_engine::covariates::bind_series_backed_covariates(
             initial.clone(),
             &population.declarations,
@@ -89,6 +97,25 @@ pub fn fit_with_optimizer(
     // optimizer keeps its own independent blanket guard below, so a non-`Rtr` choice still fails
     // by name rather than silently fitting against a wrong objective.
     crate::catalog::validate_plan_structure(initial, "fit_with_optimizer")?;
+    if initial.frem().is_some() {
+        // Issue #212: the joint step's blocks hold the response effects alone, and the adaptive
+        // Gauss-Hermite grid has no covariate term; both would fit the response model only.
+        if optimizer == OptimizerKind::JointSimultaneous {
+            return Err(mantra_types::MantraError::Unsupported(
+                "the joint_simultaneous optimizer does not support FREM covariates (issue \
+                 #212): its joint blocks carry the response effects alone; use rtr (the \
+                 default) or another single-level optimizer"
+                    .into(),
+            ));
+        }
+        if config.marginal_approximation.agq_spec().is_some() {
+            return Err(mantra_types::MantraError::Unsupported(
+                "AdaptiveGaussHermiteContinuous does not support FREM covariates (issue #212); \
+                 a FREM fit uses LaplaceContinuous"
+                    .into(),
+            ));
+        }
+    }
     // Issue #175: every `OptimizerKind` is now wired for `population_mixture` fitting, under
     // both `MixtureWeights::Fixed` and `Fit` — `JointSimultaneous`'s own weight-simplex hub
     // block is `combine_mixture_classes_with_weight_block`'s own doc comment

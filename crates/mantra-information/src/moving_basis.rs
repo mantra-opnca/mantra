@@ -327,6 +327,19 @@ impl MovingBasis {
         })
     }
 
+    /// This basis with `extra` more chart coordinates that write no cell of `B`: a FREM plan's
+    /// covariate-block coordinates (issue #212), which the observation term and the prior do not
+    /// depend on, so that a composed derivative carries them where the covariate term is added.
+    pub(crate) fn with_extra_coordinates(mut self, extra: usize) -> Self {
+        for _ in 0..extra {
+            self.cells.push(Vec::new());
+            self.rate.push(0.0);
+            self.logged.push(false);
+            self.log_determinant_gradient.push(0.0);
+        }
+        self
+    }
+
     /// `d ln|Omega| / d c` for each chart coordinate.
     pub fn log_determinant_gradient(&self) -> &[f64] {
         &self.log_determinant_gradient

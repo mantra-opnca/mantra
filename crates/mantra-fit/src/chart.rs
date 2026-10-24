@@ -127,6 +127,7 @@ pub(crate) fn read_coordinates(model: &ExecutableModelPlan) -> Result<JointCoord
             ParameterBlockKind::Omega,
             omega_chart_point(model)?.coordinates()?,
         ),
+        (ParameterBlockKind::Frem, model.frem_coordinates()),
         (ParameterBlockKind::Pi, pi),
         (ParameterBlockKind::Rho, rho),
         (ParameterBlockKind::GroupSigma { tier: 0 }, sigma_group),
@@ -195,6 +196,24 @@ pub(crate) fn require_covariance_pivots_above_floor(
     for tier in 0..plan.group_chain.len() {
         refuse("Sigma_group", plan.sigma_group_lower(tier)?)?;
     }
+    // The covariate rows of a FREM plan's joint factor (issue #212): a covariate coordinate
+    // whose pivot collapses is one the response effects and the other covariates determine.
+    if let Some(block) = plan.frem() {
+        let q = block.response_dimension;
+        for (k, row) in block.rows.iter().enumerate() {
+            let pivot = row[q + k];
+            let variance: f64 = row.iter().map(|value| value * value).sum();
+            let fraction = pivot * pivot / variance;
+            if fraction.partial_cmp(&floor) != Some(std::cmp::Ordering::Greater) {
+                PIVOT_FLOOR_REFUSALS.with(|count| count.set(count.get() + 1));
+                return Err(MantraError::Numerical(format!(
+                    "FREM covariate {} {PIVOT_FLOOR_REFUSAL}: its Cholesky pivot is {fraction:e} \
+                     of its variance, not above covariance_pivot_floor = {floor:e}",
+                    block.covariates[k].covariate.0
+                )));
+            }
+        }
+    }
     Ok(())
 }
 
@@ -242,6 +261,14 @@ pub(crate) fn apply_coordinates(
     let with_omega = with_fixed
         .with_free_omega_coordinates(coordinates.omega())
         .map_err(|error| retraction_failed("Omega", coordinates.omega(), error))?;
+    // A FREM plan's covariate block (issue #212) after Omega's: it keeps the response block.
+    let with_omega = if coordinates.frem().is_empty() {
+        with_omega
+    } else {
+        with_omega
+            .with_frem_coordinates(coordinates.frem())
+            .map_err(|error| retraction_failed("FREM", coordinates.frem(), error))?
+    };
     let with_pi = if coordinates.pi().is_empty() {
         with_omega
     } else {

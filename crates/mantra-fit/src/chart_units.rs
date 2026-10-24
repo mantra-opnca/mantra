@@ -130,6 +130,35 @@ pub fn omega_chart_units(plan: &ExecutableModelPlan) -> Vec<ChartUnit> {
         .collect()
 }
 
+/// The units of a FREM plan's covariate-block coordinates (issue #212): a mean and a strict-lower
+/// entry of a covariate row are in the units of that covariate's coordinate, whose marginal
+/// variance `Omega_ZZ,kk` is the squared length of the joint factor's row; a logged diagonal is
+/// unit-free. Empty for a plan without FREM.
+pub fn frem_chart_units(plan: &ExecutableModelPlan) -> Vec<ChartUnit> {
+    let Some(block) = plan.frem() else {
+        return Vec::new();
+    };
+    let q = block.response_dimension;
+    let variance = |k: usize| block.rows[k].iter().map(|v| v * v).sum::<f64>();
+    let mut units: Vec<ChartUnit> = block
+        .free_means()
+        .into_iter()
+        .map(|k| ChartUnit::Scale {
+            squared: variance(k),
+        })
+        .collect();
+    units.extend(block.factor_entries.iter().map(|&(i, j)| {
+        if i == j {
+            ChartUnit::ONE
+        } else {
+            ChartUnit::Scale {
+                squared: variance(i - q),
+            }
+        }
+    }));
+    units
+}
+
 /// The units of a Laplace closure's coordinates, in the order of its gradient and Hessian:
 /// `[fixed; residual; omega; pi; rho; sigma_group per tier]`, then a fitted mixture's weights. For
 /// a single-level plan the occasion and group blocks are empty.
@@ -138,6 +167,7 @@ pub fn laplace_closure_chart_units(plan: &ExecutableModelPlan) -> Result<Vec<Cha
         ChartBlock::Fixed,
         ChartBlock::Residual,
         ChartBlock::Omega,
+        ChartBlock::Frem,
         ChartBlock::Pi,
         ChartBlock::Rho,
     ];
@@ -151,6 +181,7 @@ pub fn laplace_closure_chart_units(plan: &ExecutableModelPlan) -> Result<Vec<Cha
 pub(crate) enum ChartBlock {
     Fixed,
     Omega,
+    Frem,
     Pi,
     Rho,
     GroupSigma { tier: usize },
@@ -168,6 +199,7 @@ pub(crate) fn chart_units_in(
         match *block {
             ChartBlock::Fixed => units.extend(fixed_chart_units(plan)),
             ChartBlock::Omega => units.extend(omega_chart_units(plan)),
+            ChartBlock::Frem => units.extend(frem_chart_units(plan)),
             ChartBlock::Pi => units.extend(covariance_chart_units(&plan.free_pi_matrix())),
             ChartBlock::Rho => units.extend(covariance_chart_units(&plan.free_rho_matrix())),
             ChartBlock::GroupSigma { tier } => {

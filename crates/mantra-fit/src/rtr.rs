@@ -955,7 +955,7 @@ fn mask_cross_blocks(
     let layout = coordinates.layout();
     let block_of = |i: usize| match layout.kind_at(i) {
         ParameterBlockKind::Fixed => 0,
-        ParameterBlockKind::Omega | ParameterBlockKind::Pi => 1,
+        ParameterBlockKind::Omega | ParameterBlockKind::Frem | ParameterBlockKind::Pi => 1,
         _ => 2,
     };
     match action {

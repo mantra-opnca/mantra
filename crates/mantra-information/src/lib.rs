@@ -154,6 +154,7 @@ pub use laplace_hessian_vector::{
 };
 
 pub mod first_order_marginal;
+mod frem_term;
 pub mod laplace_expected;
 pub mod monte_carlo;
 pub use first_order_marginal::{

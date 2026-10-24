@@ -50,6 +50,13 @@ pub enum NaturalParameterKind {
     ResidualScale,
     OmegaVariance,
     OmegaCovariance,
+    /// A FREM covariate coordinate's mean (issue #212), on the identity chart.
+    FremMean,
+    /// A FREM covariate coordinate's variance, a cell of the joint block (issue #212).
+    FremVariance,
+    /// A FREM covariate coordinate's covariance with a response effect or another covariate
+    /// coordinate, a cell of the joint block (issue #212).
+    FremCovariance,
     /// A `population_mixture` class's mixing probability, under `MixtureWeights::Fit` (issue
     /// #175). On the additive-log-ratio simplex chart (`mantra_manifolds::ProbabilitySimplexPoint`).
     MixtureWeight,
@@ -272,6 +279,14 @@ impl<'a> PopulationMetricField<'a> {
         ridge: f64,
     ) -> Result<Self> {
         let approximation = approximation.resolve();
+        if model.frem().is_some() && kind == ExperimentalMetricKind::ExpectedBlockProduct {
+            return Err(MantraError::Unsupported(
+                "the expected block-product information does not support a FREM model (issue \
+                 #212): its blocks are of the response model without the covariate density; use \
+                 the full observed Laplace Hessian"
+                    .into(),
+            ));
+        }
         let kind = if approximation.agq_spec().is_some() {
             mantra_engine::reject_adaptive_quadrature_scope(
                 model,
@@ -364,6 +379,8 @@ impl<'a> PopulationMetricField<'a> {
         // Issues #98/#186/#199: the free (non-replica, non-held) sub-matrix only, matching
         // `apply_coordinates`'s own reduced dimension below.
         values.extend(self.model.free_omega_chart_point()?.coordinates()?);
+        // A FREM plan's covariate block (issue #212), after Omega as in the closures' theta.
+        values.extend(self.model.frem_coordinates());
         if let Some(point) = crate::mixture_weight_chart_point(self.model)? {
             values.extend(point.coordinates()?);
         }
@@ -386,6 +403,7 @@ impl<'a> PopulationMetricField<'a> {
         for (a, b) in self.model.omega_free_coordinate_entries() {
             names.push(format!("omega_log_cholesky_{a}_{b}"));
         }
+        names.extend(self.model.frem_coordinate_labels());
         if let Some(point) = crate::mixture_weight_chart_point(self.model)? {
             for a in 0..point.coordinate_dimension() {
                 names.push(format!("mixture_weight_phi_{a}"));
@@ -465,7 +483,9 @@ impl<'a> PopulationMetricField<'a> {
         // Issue #199: free (non-held) fixed/residual counts, matching `coordinates()` above.
         let p = self.model.free_fixed_parameter_ids().len();
         let r = self.model.free_residual_parameter_ids().len();
-        let o = self.model.omega_coordinate_dimension();
+        let omega_count = self.model.omega_coordinate_dimension();
+        // A FREM plan's covariate block (issue #212).
+        let o = omega_count + self.model.frem_coordinate_dimension();
         // Issue #175: `w` is 0 for every non-mixture/`MixtureWeights::Fixed` plan, matching
         // `coordinates()`'s own trailing block.
         let w = crate::mixture_weight_chart_point(self.model)?
@@ -482,7 +502,12 @@ impl<'a> PopulationMetricField<'a> {
         let with_residual =
             with_fixed.with_free_residual_log_coordinates(&coordinates[p..p + r])?;
         let with_omega =
-            with_residual.with_free_omega_coordinates(&coordinates[p + r..p + r + o])?;
+            with_residual.with_free_omega_coordinates(&coordinates[p + r..p + r + omega_count])?;
+        let with_omega = if o == omega_count {
+            with_omega
+        } else {
+            with_omega.with_frem_coordinates(&coordinates[p + r + omega_count..p + r + o])?
+        };
         if w == 0 {
             Ok(with_omega)
         } else {
@@ -1097,6 +1122,11 @@ impl<'a> PopulationMetricField<'a> {
                 });
             }
         }
+        // A FREM plan's covariate block (issue #212): each covariate's mean, then the covariate
+        // rows of the joint block, row by row over its lower triangle.
+        if let Some(block) = self.model.frem() {
+            descriptors.extend(frem_natural_descriptors(self.model, block));
+        }
         // Issue #175: `MixtureWeights::Fit`'s simplex block. `ProbabilitySimplexPoint`'s own chart
         // convention holds the *last* class out as the reference (`K - 1` free coordinates) — the
         // first `K - 1` classes each own their own `mixture_weight_phi_<a>` coordinate
@@ -1187,7 +1217,12 @@ impl<'a> PopulationMetricField<'a> {
             .filter(|mixture| matches!(mixture.weights, mantra_model::MixtureWeights::Fit { .. }))
             .map(|mixture| mixture.classes.len())
             .unwrap_or(0);
-        let natural_count = p_full + r_full + full_omega_natural_count + mixture_weight_count;
+        // A FREM plan's covariate block (issue #212): its natural entries after Omega's, its
+        // coordinates after Omega's.
+        let frem_natural_count = candidate.frem().map_or(0, frem_natural_count);
+        let frem_coordinate_dim = candidate.frem_coordinate_dimension();
+        let natural_count =
+            p_full + r_full + full_omega_natural_count + frem_natural_count + mixture_weight_count;
         let omega_coord_offset = free_p + free_r;
         let omega_natural_offset = p_full + r_full;
         let mut natural_values = Vec::with_capacity(natural_count);
@@ -1291,8 +1326,23 @@ impl<'a> PopulationMetricField<'a> {
         // to non-reference coordinates, invertible whenever every probability is strictly positive
         // (`ProbabilitySimplexPoint::new`'s own validation) — the same "local free-coordinate
         // sub-block only" treatment the Omega block above gives its own free/full split.
-        let weight_coord_offset = omega_coord_offset + omega_coordinate_dim;
-        let weight_natural_offset = omega_natural_offset + full_omega_natural_count;
+        if let Some(block) = candidate.frem() {
+            let frem =
+                frem_natural_block(&candidate, block, omega_coord_offset, coordinates.len())?;
+            let frem_coord_offset = omega_coord_offset + omega_coordinate_dim;
+            let frem_natural_offset = omega_natural_offset + full_omega_natural_count;
+            natural_values.extend(frem.values);
+            for (row, values) in frem.jacobian.into_iter().enumerate() {
+                jacobian[frem_natural_offset + row] = values;
+            }
+            for (k, row) in frem.owning_rows.iter().enumerate() {
+                square_jacobian[frem_coord_offset + k]
+                    .clone_from(&jacobian[frem_natural_offset + row]);
+            }
+        }
+        let weight_coord_offset = omega_coord_offset + omega_coordinate_dim + frem_coordinate_dim;
+        let weight_natural_offset =
+            omega_natural_offset + full_omega_natural_count + frem_natural_count;
         if mixture_weight_count > 0 {
             let mixture = candidate
                 .population_mixture
@@ -1350,10 +1400,12 @@ impl<'a> PopulationMetricField<'a> {
             .filter(|mixture| matches!(mixture.weights, mantra_model::MixtureWeights::Fit { .. }))
             .map(|mixture| mixture.classes.len())
             .unwrap_or(0);
-        if natural_values.len() != p + r + o + k {
+        // A FREM plan's covariate block (issue #212) between Omega's and the weights.
+        let f = self.model.frem().map_or(0, frem_natural_count);
+        if natural_values.len() != p + r + o + f + k {
             return Err(MantraError::Validation(format!(
                 "natural parameter dimension mismatch: expected {}, got {}",
-                p + r + o + k,
+                p + r + o + f + k,
                 natural_values.len()
             )));
         }
@@ -1430,8 +1482,15 @@ impl<'a> PopulationMetricField<'a> {
             None => point,
         };
         coordinates.extend(point.coordinates()?);
+        if let Some(block) = self.model.frem() {
+            coordinates.extend(frem_coordinates_from_natural(
+                block,
+                &omega,
+                &natural_values[p + r + o..p + r + o + f],
+            )?);
+        }
         if k > 0 {
-            let weights = natural_values[p + r + o..p + r + o + k].to_vec();
+            let weights = natural_values[p + r + o + f..p + r + o + f + k].to_vec();
             coordinates
                 .extend(mantra_manifolds::ProbabilitySimplexPoint::new(weights)?.coordinates()?);
         }
@@ -1899,6 +1958,214 @@ crate::uncertainty_pipeline::impl_metric_field_adapter!(
     NaturalParameterDescriptor,
     stationary_reference
 );
+
+/// The number of natural entries a FREM block reports (issue #212): each covariate's mean, then
+/// the lower triangle of each covariate row of the joint block.
+fn frem_natural_count(block: &mantra_model::frem::CompiledFremBlock) -> usize {
+    let q = block.response_dimension;
+    let k = block.dimension();
+    k + (0..k).map(|row| q + row + 1).sum::<usize>()
+}
+
+/// The joint block's effect id at joint index `index`.
+fn joint_effect_id(model: &ExecutableModelPlan, index: usize) -> String {
+    let q = model.eta_dimension();
+    if index < q {
+        model.eta_ids[index].0.clone()
+    } else {
+        model.frem().expect("a FREM plan").covariates[index - q]
+            .effect
+            .0
+            .clone()
+    }
+}
+
+/// A FREM block's natural descriptors, in [`frem_natural_count`]'s order.
+fn frem_natural_descriptors(
+    model: &ExecutableModelPlan,
+    block: &mantra_model::frem::CompiledFremBlock,
+) -> Vec<NaturalParameterDescriptor> {
+    let q = block.response_dimension;
+    let mut descriptors = Vec::new();
+    for (index, covariate) in block.covariates.iter().enumerate() {
+        descriptors.push(NaturalParameterDescriptor {
+            parameter: covariate.mean.0.clone(),
+            coordinate_parameter: format!("frem_mean_{}", covariate.covariate.0),
+            kind: NaturalParameterKind::FremMean,
+            chart: "identity".into(),
+            lower_bound: None,
+            upper_bound: None,
+            percent_rse_meaningful: false,
+            derivation: if block.held_means.contains(&index) {
+                ParameterDerivation::HeldFixed {
+                    declared_value: block.means[index],
+                }
+            } else {
+                ParameterDerivation::Independent
+            },
+            endpoint: None,
+        });
+    }
+    for row in 0..block.dimension() {
+        let i = q + row;
+        for j in 0..=i {
+            let (parameter, kind) = if i == j {
+                (
+                    format!("frem_variance[{}]", joint_effect_id(model, i)),
+                    NaturalParameterKind::FremVariance,
+                )
+            } else {
+                (
+                    format!(
+                        "frem_covariance[{},{}]",
+                        joint_effect_id(model, i),
+                        joint_effect_id(model, j)
+                    ),
+                    NaturalParameterKind::FremCovariance,
+                )
+            };
+            descriptors.push(NaturalParameterDescriptor {
+                parameter,
+                coordinate_parameter: format!("frem_log_cholesky_{i}_{j}"),
+                kind,
+                chart: "row_major_log_cholesky_to_joint_covariance_lower_triangle".into(),
+                lower_bound: (i == j).then_some(0.0),
+                upper_bound: None,
+                percent_rse_meaningful: i == j,
+                derivation: if block.factor_entries.contains(&(i, j)) {
+                    ParameterDerivation::Independent
+                } else {
+                    // A cross-group cell of the joint block's declared structure.
+                    ParameterDerivation::FixedZero
+                },
+                endpoint: None,
+            });
+        }
+    }
+    descriptors
+}
+
+/// A FREM block's natural values and their Jacobian rows over the whole coordinate vector
+/// (`columns` wide), and which of those rows own a FREM coordinate, in coordinate order.
+struct FremNaturalBlock {
+    values: Vec<f64>,
+    jacobian: Vec<Vec<f64>>,
+    owning_rows: Vec<usize>,
+}
+
+#[allow(clippy::needless_range_loop)] // the joint factor is indexed by row and column
+/// The joint block's covariate cells are `Omega_ij = sum_c J_ic J_jc` for the joint factor `J`,
+/// whose response block is Omega's factor: so a covariate cell moves with the Omega coordinates
+/// too, through `J_jc` for a response effect `j`.
+fn frem_natural_block(
+    plan: &ExecutableModelPlan,
+    block: &mantra_model::frem::CompiledFremBlock,
+    omega_coord_offset: usize,
+    columns: usize,
+) -> Result<FremNaturalBlock> {
+    let q = block.response_dimension;
+    let k = block.dimension();
+    let n = q + k;
+    let lee = plan.omega_lower()?;
+    let mut joint = vec![vec![0.0; n]; n];
+    for i in 0..q {
+        joint[i][..q].copy_from_slice(&lee[i][..q]);
+    }
+    for (row, values) in block.rows.iter().enumerate() {
+        joint[q + row].clone_from(values);
+    }
+    let cell = |i: usize, j: usize| (0..n).map(|c| joint[i][c] * joint[j][c]).sum::<f64>();
+    // Each coordinate as a cell of `J` and the rate it moves it at.
+    let free = plan.omega_free_indices();
+    let mut moves: Vec<(usize, usize, usize, f64)> = Vec::new();
+    for (c, (a, b)) in plan.omega_free_coordinate_entries().into_iter().enumerate() {
+        let (fa, fb) = (free[a], free[b]);
+        let rate = if a == b { joint[fa][fb] } else { 1.0 };
+        moves.push((omega_coord_offset + c, fa, fb, rate));
+    }
+    let frem_offset = omega_coord_offset + plan.omega_coordinate_dimension();
+    let free_means = block.free_means();
+    for (position, &(i, j)) in block.factor_entries.iter().enumerate() {
+        let rate = if i == j { joint[i][j] } else { 1.0 };
+        moves.push((frem_offset + free_means.len() + position, i, j, rate));
+    }
+    let mut values = Vec::new();
+    let mut jacobian = Vec::new();
+    let mut owning_rows = Vec::new();
+    for (index, mean) in block.means.iter().enumerate() {
+        let mut row = vec![0.0; columns];
+        if let Some(position) = free_means.iter().position(|&m| m == index) {
+            row[frem_offset + position] = 1.0;
+            owning_rows.push(values.len());
+        }
+        values.push(*mean);
+        jacobian.push(row);
+    }
+    let mut entry_rows = vec![0usize; block.factor_entries.len()];
+    for i in q..n {
+        for j in 0..=i {
+            let mut row = vec![0.0; columns];
+            for &(column, mi, mc, rate) in &moves {
+                // dJ = rate E(mi, mc): d(sum_c J_ic J_jc) = rate (d_{i,mi} J_j,mc + d_{j,mi} J_i,mc).
+                let mut derivative = 0.0;
+                if i == mi {
+                    derivative += rate * joint[j][mc];
+                }
+                if j == mi {
+                    derivative += rate * joint[i][mc];
+                }
+                row[column] += derivative;
+            }
+            if let Some(position) = block.factor_entries.iter().position(|&e| e == (i, j)) {
+                entry_rows[position] = values.len();
+            }
+            values.push(cell(i, j));
+            jacobian.push(row);
+        }
+    }
+    owning_rows.extend(entry_rows);
+    Ok(FremNaturalBlock {
+        values,
+        jacobian,
+        owning_rows,
+    })
+}
+
+#[allow(clippy::needless_range_loop)] // a symmetric matrix written from its lower triangle
+/// A FREM block's chart coordinates from its natural entries and Omega's natural matrix: the
+/// joint block's covariate rows from the factor of the joint matrix the two make.
+fn frem_coordinates_from_natural(
+    block: &mantra_model::frem::CompiledFremBlock,
+    omega: &[Vec<f64>],
+    natural: &[f64],
+) -> Result<Vec<f64>> {
+    let q = block.response_dimension;
+    let k = block.dimension();
+    let n = q + k;
+    let mut joint = vec![vec![0.0; n]; n];
+    for i in 0..q {
+        joint[i][..q].copy_from_slice(&omega[i][..q]);
+    }
+    let mut cursor = k;
+    for i in q..n {
+        for j in 0..=i {
+            // A structural zero is corrected, never fed through.
+            let value = if block.factor_entries.contains(&(i, j)) {
+                natural[cursor]
+            } else {
+                0.0
+            };
+            joint[i][j] = value;
+            joint[j][i] = value;
+            cursor += 1;
+        }
+    }
+    let lower = mantra_model::cholesky(&joint)?;
+    let mut moved = block.clone();
+    moved.means.copy_from_slice(&natural[..k]);
+    moved.rows = lower[q..].to_vec();
+    Ok(moved.coordinates())
+}
 
 #[cfg(test)]
 mod tests {

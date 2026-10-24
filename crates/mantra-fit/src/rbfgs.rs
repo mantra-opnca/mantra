@@ -413,8 +413,16 @@ pub(crate) fn assemble_metric(
         Vec::new()
     };
 
-    // Chart order `[fixed; omega; residual; weights]`, cross blocks dropped.
-    let g = place_blocks(&[fixed_metric, omega_metric, residual_metric, weight_metric]);
+    // A FREM plan's covariate block (issue #212; `frem_metric`).
+    let frem_metric = crate::frem_metric::frem_complete_data_metric(model, population)?;
+    // Chart order `[fixed; omega; frem; residual; weights]`, cross blocks dropped.
+    let g = place_blocks(&[
+        fixed_metric,
+        omega_metric,
+        frem_metric,
+        residual_metric,
+        weight_metric,
+    ]);
     // Ridge regularization to ensure strict positive-definiteness
     // Ridge regularization, each coordinate's floor in its own chart unit (issue #278).
     let units = {
@@ -424,6 +432,7 @@ pub(crate) fn assemble_metric(
             &[
                 ChartBlock::Fixed,
                 ChartBlock::Omega,
+                ChartBlock::Frem,
                 ChartBlock::Residual,
                 ChartBlock::MixtureWeights,
             ],

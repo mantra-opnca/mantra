@@ -1,0 +1,338 @@
+//! Issue #212: fitting a FREM plan.
+//!
+//! A linear-Gaussian FREM, where `LaplaceContinuous` is the exact joint likelihood: the default
+//! `Rtr` fit converges, and its objective at the fitted point is `mantra-reference`'s dense
+//! elimination of the stacked `(y, z_O)` vector there. Then every optimizer the FREM block's
+//! metric is assembled for gives the same fit with the covariate's Gaussian coordinate written
+//! in units `3.2e7` times smaller (age declared in seconds instead of years, the events recording
+//! years): a density is per recorded unit, so the optimum objective is the same number, and the
+//! FREM block's estimates are the year fit's mapped by the scale.
+
+use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
+use mantra_engine::covariates::bind_series_backed_covariates;
+use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
+use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
+use mantra_reference::frem::{
+    reference_frem_subject_loglik, ReferenceCovariateTransform, ReferenceFremSubject,
+};
+use serde_json::{json, Value};
+
+const DOSE: f64 = 10.0;
+const TIMES: [(f64, usize); 4] = [(1.0, 0), (3.0, 0), (2.0, 1), (6.0, 1)];
+const SECONDS_PER_YEAR: f64 = 31_557_600.0;
+
+/// `(eta1, eta2, z_wt, z_age)` with `z_age` in years.
+const OMEGA: [[f64; 4]; 4] = [
+    [0.30, 0.12, 0.06, -1.1],
+    [0.12, 0.20, 0.02, 0.4],
+    [0.06, 0.02, 0.05, 0.5],
+    [-1.1, 0.4, 0.5, 90.0],
+];
+
+fn model(age_unit: &str, age_scale: f64) -> Value {
+    // The age coordinate in `age_unit`: its row and column of the joint block, and its mean,
+    // scaled by `age_scale` (`age_unit` per year).
+    let scale = [1.0, 1.0, 1.0, age_scale];
+    let covariance: Vec<Vec<f64>> = (0..4)
+        .map(|i| {
+            (0..4)
+                .map(|j| 0.8 * OMEGA[i][j] * scale[i] * scale[j])
+                .collect()
+        })
+        .collect();
+    json!({
+        "schema_version": "mantra.model-package/v1alpha5",
+        "scientific_model": {
+            "id": "frem-linear",
+            "parameters": [
+                {"id": "R1", "value": 0.6, "unit": {"symbol": "1"}, "domain": "real", "role": "structural"},
+                {"id": "R2", "value": -0.3, "unit": {"symbol": "1"}, "domain": "real", "role": "structural"},
+                {"id": "SIG1", "value": 0.7, "unit": {"symbol": "1"}, "domain": "positive", "role": "residual"},
+                {"id": "SIG2", "value": 0.5, "unit": {"symbol": "1"}, "domain": "positive", "role": "residual"},
+                {"id": "MU_WT", "value": 0.0, "unit": {"symbol": "1"}, "domain": "real", "role": "covariate_mean"},
+                {"id": "MU_AGE", "value": 0.0, "unit": {"symbol": age_unit}, "domain": "real", "role": "covariate_mean"}
+            ],
+            "random_effects": [
+                {"id": "IIV", "effects": ["ETA1", "ETA2", "Z_WT", "Z_AGE"], "covariance": covariance}
+            ],
+            "individual_parameters": [
+                {"id": "r1_i", "unit": {"symbol": "1"}, "expression": {"op": "add", "args": [
+                    {"op": "fixed", "id": "R1"}, {"op": "random_effect", "id": "ETA1"}]}},
+                {"id": "r2_i", "unit": {"symbol": "1"}, "expression": {"op": "add", "args": [
+                    {"op": "fixed", "id": "R2"}, {"op": "random_effect", "id": "ETA2"}]}}
+            ],
+            "components": [{
+                "kind": "generic_ode", "id": "PK", "compartments": ["Central", "Periph"],
+                "derivatives": [{"op": "individual", "id": "r1_i"}, {"op": "individual", "id": "r2_i"}],
+                "dosing": {"mode": "direct", "dose_compartment": "Central"}
+            }],
+            "endpoints": [
+                {"id": "DV1", "component": "PK", "prediction": {"compartment": {"id": "Central"}},
+                 "likelihood": {"kind": "additive_normal", "sigma_add": "SIG1"}},
+                {"id": "DV2", "component": "PK", "prediction": {"compartment": {"id": "Periph"}},
+                 "likelihood": {"kind": "additive_normal", "sigma_add": "SIG2"}}
+            ],
+            "frem": {"covariates": [
+                {"effect": "Z_WT", "covariate": "WT", "transform": {"kind": "log", "reference": 70.0},
+                 "unit": {"symbol": "kg"}, "mean": "MU_WT"},
+                {"effect": "Z_AGE", "covariate": "AGE",
+                 "transform": {"kind": "identity", "reference": 40.0 * age_scale},
+                 "unit": {"symbol": age_unit}, "mean": "MU_AGE"}
+            ]}
+        },
+        "data_bindings": [], "capability_requirements": [], "extensions": {}
+    })
+}
+
+struct Rng(u64);
+
+impl Rng {
+    fn uniform(&mut self) -> f64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 >> 11) as f64 / (1u64 << 53) as f64
+    }
+
+    fn normal(&mut self) -> f64 {
+        let (a, b) = (self.uniform().max(1e-300), self.uniform());
+        (-2.0 * mantra_types::math::ln(a)).sqrt()
+            * mantra_types::math::cos(2.0 * std::f64::consts::PI * b)
+    }
+}
+
+struct Subject {
+    observations: Vec<(f64, usize, f64)>,
+    covariates: [Option<f64>; 2],
+}
+
+/// Subjects drawn from the joint model (`R1 = 0.8`, `R2 = -0.4`, `SIG = 0.9, 0.6`,
+/// `mu = (0.05, 3)` years), a fifth of each covariate missing completely at random.
+fn subjects(count: usize) -> Vec<Subject> {
+    let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
+    let lower =
+        mantra_model::cholesky(&OMEGA.iter().map(|r| r.to_vec()).collect::<Vec<_>>()).unwrap();
+    (0..count)
+        .map(|_| {
+            let u: Vec<f64> = (0..4).map(|_| rng.normal()).collect();
+            let x: Vec<f64> = (0..4)
+                .map(|i| (0..=i).map(|j| lower[i][j] * u[j]).sum())
+                .collect();
+            let observations = TIMES
+                .iter()
+                .map(|&(t, e)| {
+                    let mean = if e == 0 {
+                        DOSE + (0.8 + x[0]) * t
+                    } else {
+                        (-0.4 + x[1]) * t
+                    };
+                    let sd = [0.9, 0.6][e];
+                    (t, e, mean + sd * rng.normal())
+                })
+                .collect();
+            let wt = 70.0 * mantra_types::math::exp(0.05 + x[2]);
+            let age = 40.0 + 3.0 + x[3];
+            let mut covariates = [Some(wt), Some(age)];
+            for value in &mut covariates {
+                if rng.uniform() < 0.2 {
+                    *value = None;
+                }
+            }
+            Subject {
+                observations,
+                covariates,
+            }
+        })
+        .collect()
+}
+
+fn events(subjects: &[Subject]) -> Value {
+    let mut records = Vec::new();
+    for (index, subject) in subjects.iter().enumerate() {
+        let name = format!("s{index:03}");
+        let mut row = 0;
+        for (id, value) in [
+            ("WT", subject.covariates[0]),
+            ("AGE", subject.covariates[1]),
+        ] {
+            let mut record = json!({"subject": name, "time": 0.0, "order": null,
+                "source_row": row, "kind": "covariate_value", "covariate": id});
+            match value {
+                Some(value) => record["value"] = json!(value),
+                None => record["missing"] = json!("not_recorded"),
+            }
+            records.push(record);
+            row += 1;
+        }
+        records.push(
+            json!({"subject": name, "time": 0.0, "order": null, "source_row": row,
+            "kind": "dose", "administration": "iv", "amount": DOSE}),
+        );
+        row += 1;
+        for &(time, endpoint, value) in &subject.observations {
+            let endpoint = ["DV1", "DV2"][endpoint];
+            records.push(
+                json!({"subject": name, "time": time, "order": null, "source_row": row,
+                "kind": "observation", "value": value, "endpoint": endpoint}),
+            );
+            row += 1;
+        }
+    }
+    json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "1", "concentration": "1"},
+        "covariates": [
+            {"id": "WT", "value": {"type": "numeric", "unit": "kg", "lower": 0.001},
+             "missingness": {"policy": "explicit_states", "states": ["not_recorded"]}},
+            {"id": "AGE", "value": {"type": "numeric", "unit": "a"},
+             "missingness": {"policy": "explicit_states", "states": ["not_recorded"]}}
+        ],
+        "records": records
+    })
+}
+
+fn setup(
+    age_unit: &str,
+    age_scale: f64,
+    subjects: &[Subject],
+) -> (ExecutableModelPlan, SegmentedPopulation) {
+    let plan = load_model_package(&serde_json::to_vec(&model(age_unit, age_scale)).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let population = compile_event_document(
+        &load_event_document(&serde_json::to_vec(&events(subjects)).unwrap())
+            .unwrap()
+            .document,
+    )
+    .unwrap();
+    let plan = bind_series_backed_covariates(plan, &population.declarations).unwrap();
+    (plan, population)
+}
+
+fn policy() -> RuntimePolicy {
+    RuntimePolicy {
+        eta_tolerance: 1e-10,
+        ..RuntimePolicy::default()
+    }
+}
+
+fn config() -> FitConfig {
+    FitConfig {
+        max_iterations: 400,
+        ..FitConfig::default()
+    }
+}
+
+/// `-sum ln p(y, c_O)` by the oracle at a fitted model, in years.
+fn oracle_objective(fitted: &mantra_model::ScientificModel, subjects: &[Subject]) -> f64 {
+    let value = |id: &str| {
+        fitted
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == id)
+            .unwrap()
+            .value
+    };
+    let block = &fitted.random_effects[0];
+    let omega = match &block.covariance_cholesky {
+        Some(lower) => mantra_model::covariance_from_lower(lower),
+        None => block.covariance.clone(),
+    };
+    let (r1, r2, s1, s2) = (value("R1"), value("R2"), value("SIG1"), value("SIG2"));
+    let mu = [value("MU_WT"), value("MU_AGE")];
+    subjects
+        .iter()
+        .map(|subject| {
+            let y: Vec<f64> = subject.observations.iter().map(|o| o.2).collect();
+            let mean: Vec<f64> = subject
+                .observations
+                .iter()
+                .map(|&(t, e, _)| if e == 0 { DOSE + r1 * t } else { r2 * t })
+                .collect();
+            let residual: Vec<f64> = subject
+                .observations
+                .iter()
+                .map(|&(_, e, _)| if e == 0 { s1 * s1 } else { s2 * s2 })
+                .collect();
+            let loading: Vec<Vec<f64>> = subject
+                .observations
+                .iter()
+                .map(|&(t, e, _)| if e == 0 { vec![t, 0.0] } else { vec![0.0, t] })
+                .collect();
+            -reference_frem_subject_loglik(
+                &ReferenceFremSubject {
+                    y: &y,
+                    mean: &mean,
+                    residual_variance: &residual,
+                    loading: &loading,
+                    covariates: &subject.covariates,
+                    unit_scale: &[1.0, 1.0],
+                },
+                &omega,
+                &mu,
+                &[
+                    ReferenceCovariateTransform::Log { reference: 70.0 },
+                    ReferenceCovariateTransform::Identity { reference: 40.0 },
+                ],
+            )
+        })
+        .sum()
+}
+
+#[test]
+fn the_default_fit_converges_to_the_exact_joint_likelihood() {
+    let subjects = subjects(120);
+    let (plan, population) = setup("a", 1.0, &subjects);
+    let fit =
+        fit_with_optimizer(OptimizerKind::Rtr, &plan, &population, &policy(), &config()).unwrap();
+    assert!(fit.converged, "{:?}", fit.boundary_diagnostics);
+    let exact = oracle_objective(&fit.model, &subjects);
+    assert!(
+        (fit.objective - exact).abs() < 1e-8 * exact.abs(),
+        "fit {} vs exact {exact}",
+        fit.objective
+    );
+    assert!(fit.population_evaluation.frem.is_some());
+}
+
+#[test]
+#[ignore = "heavy: run with just check-heavy"]
+fn every_optimizer_gives_the_same_fit_whatever_unit_the_covariate_coordinate_is_in() {
+    let subjects = subjects(80);
+    for optimizer in [
+        OptimizerKind::Rtr,
+        OptimizerKind::Rbfgs,
+        OptimizerKind::NaturalGradient,
+        OptimizerKind::Fisher,
+    ] {
+        let (years, population) = setup("a", 1.0, &subjects);
+        let (seconds, _) = setup("s", SECONDS_PER_YEAR, &subjects);
+        let in_years =
+            fit_with_optimizer(optimizer, &years, &population, &policy(), &config()).unwrap();
+        let in_seconds =
+            fit_with_optimizer(optimizer, &seconds, &population, &policy(), &config()).unwrap();
+        assert!(in_years.converged && in_seconds.converged, "{optimizer}");
+        assert!(
+            (in_years.objective - in_seconds.objective).abs() < 1e-6,
+            "{optimizer}: {} in years vs {} in seconds",
+            in_years.objective,
+            in_seconds.objective
+        );
+        let mean = |fit: &mantra_fit::FitResult| {
+            fit.model
+                .parameters
+                .iter()
+                .find(|p| p.id.0 == "MU_AGE")
+                .unwrap()
+                .value
+        };
+        assert!(
+            (mean(&in_seconds) / SECONDS_PER_YEAR - mean(&in_years)).abs() < 1e-4,
+            "{optimizer}: mean age {} years vs {} s",
+            mean(&in_years),
+            mean(&in_seconds)
+        );
+    }
+}

@@ -996,6 +996,21 @@
           "type": "string"
         },
         {
+          "const": "frem_mean",
+          "description": "A FREM covariate coordinate's mean (issue #212), on the identity chart.",
+          "type": "string"
+        },
+        {
+          "const": "frem_variance",
+          "description": "A FREM covariate coordinate's variance, a cell of the joint block (issue #212).",
+          "type": "string"
+        },
+        {
+          "const": "frem_covariance",
+          "description": "A FREM covariate coordinate's covariance with a response effect or another covariate\ncoordinate, a cell of the joint block (issue #212).",
+          "type": "string"
+        },
+        {
           "const": "mixture_weight",
           "description": "A `population_mixture` class's mixing probability, under `MixtureWeights::Fit` (issue\n#175). On the additive-log-ratio simplex chart (`mantra_manifolds::ProbabilitySimplexPoint`).",
           "type": "string"

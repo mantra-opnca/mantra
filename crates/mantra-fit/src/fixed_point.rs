@@ -132,7 +132,7 @@ pub fn fixed_point_direction_experimental(
     let units = crate::descent::block_units(initial)?;
     let (method, raw_metric, regularized_metric, direction) = match kind {
         FixedPointMetric::NaturalGradient => {
-            let (omega_curv, residual_curv) = omega_and_residual_diagonal_curvature(
+            let (omega_curv, residual_curv, _) = omega_and_residual_diagonal_curvature(
                 initial,
                 population,
                 policy,

@@ -179,6 +179,9 @@ pub(crate) fn theta_parameter_names(model: &ExecutableModelPlan) -> Vec<String> 
     for (a, b) in model.omega_free_coordinate_entries() {
         names.push(format!("omega_log_cholesky_{a}_{b}"));
     }
+    // A FREM plan's covariate block (issue #212), after Omega: the moving basis carries these
+    // as chart coordinates, so the closures' theta order puts them here.
+    names.extend(model.frem_coordinate_labels());
     let r = model.kappa_dimension();
     for a in 0..r {
         for b in 0..=a {
@@ -493,13 +496,25 @@ impl OmegaPrecomputedDerivatives {
         // On the chart of Omega's declared structure (issue #34): its coordinates, and so the
         // columns of every derivative below, are the free ones only.
         let free_point = model.free_omega_chart_point()?;
+        // A FREM plan's covariate-block coordinates (issue #212) are chart coordinates of the
+        // moving basis that write no cell of `B`: the taught closures add the covariate term over
+        // them, and `m` stays Omega's own count.
         Self::new_with_free_chart(
             &model.omega,
             model.omega_lower()?,
             free_point,
-            MovingBasis::for_omega(model)?,
+            MovingBasis::for_omega(model)?
+                .with_extra_coordinates(model.frem_coordinate_dimension()),
             |free| model.expand_omega_derivative_like(free),
         )
+    }
+
+    /// The number of chart coordinates the moving basis carries: Omega's `m`, and on a FREM plan
+    /// the covariate block's coordinates after them (issue #212).
+    pub fn chart_dimension(&self) -> usize {
+        self.basis
+            .as_ref()
+            .map_or(self.m, |basis| basis.coordinates())
     }
 
     pub fn new(omega: &[Vec<f64>]) -> Result<Self> {
@@ -894,8 +909,37 @@ pub(crate) fn moving_joint_blocks_from(
 ) -> Result<SubjectJointBlocks> {
     let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_ids().len();
     let layout = JetLayout::moving_basis(model, basis.coordinates());
-    let (value, mut gradient, mut joint_hessian) =
+    let (mut value, mut gradient, mut joint_hessian) =
         basis.compose_second_order(theta_count, w, observation)?;
+    if let Some(block) = model.frem() {
+        // A FREM subject's covariate term (issue #212), second order, over the same layout.
+        let n = gradient.len();
+        let like = HigherOrderDual::constant_through_order_graded(
+            0.0,
+            n,
+            2,
+            theta_count + basis.coordinates(),
+            GradingPolicy::Gradient,
+        );
+        let term = crate::frem_term::covariate_term_in_layout(
+            model,
+            &like,
+            theta_count,
+            basis.coordinates() - block.coordinate_dimension(),
+            w,
+            GradingPolicy::Gradient,
+            None,
+        )?;
+        value += term.value;
+        for (g, t) in gradient.iter_mut().zip(&term.d1) {
+            *g += t;
+        }
+        for (i, row) in joint_hessian.iter_mut().enumerate() {
+            for (h, t) in row.iter_mut().zip(term.d2[i].iter()) {
+                *h += t;
+            }
+        }
+    }
     let latent = w.len();
     let at = |j: usize| layout.latent_offset + j;
     for (j, value) in w.iter().enumerate() {
@@ -1900,6 +1944,13 @@ fn conditional_closure_in(
         &eta_hat,
         policy.generic_ode_solver,
     )?;
+    if model.frem().is_some() && !moving {
+        return Err(MantraError::Unsupported(
+            "a FREM plan's covariate term is differentiated in the moving basis only; the \
+             closure that holds the factor does not support FREM (issue #212)"
+                .into(),
+        ));
+    }
     let whitening = precomputed.whitening()?;
     let z = crate::whitened_eta::whitened_mode(&whitening.lower, &eta_hat, z_hat.as_deref())?;
     let basis = if moving {
@@ -2231,8 +2282,7 @@ fn adjoint_gradient_without_omega_reads(
     let free_positions = free_theta_prefix_positions(model);
     let free_len = free_positions.len();
     let q = eta_hat.len();
-    let m = precomputed.m;
-    let theta_dim = free_len + m;
+    let theta_dim = free_len + precomputed.chart_dimension();
 
     let higher = shared_third_order_jet(
         jets,
@@ -2258,7 +2308,15 @@ fn adjoint_gradient_without_omega_reads(
     let basis = precomputed.moving_basis()?;
     let z = crate::whitened_eta::whitened_mode(&whitening.lower, &eta_hat, z_hat.as_deref())?;
     let w = basis.latent_mode(&z)?;
-    let higher = basis.compose(&higher, p_full + r_full, &w, GradingPolicy::Gradient, None)?;
+    let higher = crate::frem_term::with_covariate_term(
+        model,
+        basis.compose(&higher, p_full + r_full, &w, GradingPolicy::Gradient, None)?,
+        p_full + r_full,
+        basis.coordinates(),
+        &w,
+        GradingPolicy::Gradient,
+        None,
+    )?;
     let layout = JetLayout::moving_basis(model, basis.coordinates());
     let positions = &layout.positions;
     debug_assert_eq!(positions.len(), theta_dim);
@@ -2547,15 +2605,18 @@ fn laplace_closure_without_omega_reads(
     // eta basis.
     let basis = precomputed.moving_basis()?;
     let eta_hat = &base.whitened.z;
-    let higher = &basis.compose(
-        higher,
+    let grading = if exact_logdet_hessian {
+        GradingPolicy::Hessian
+    } else {
+        GradingPolicy::Gradient
+    };
+    let higher = &crate::frem_term::with_covariate_term(
+        model,
+        basis.compose(higher, theta_count, eta_hat, grading, None)?,
         theta_count,
+        basis.coordinates(),
         eta_hat,
-        if exact_logdet_hessian {
-            GradingPolicy::Hessian
-        } else {
-            GradingPolicy::Gradient
-        },
+        grading,
         None,
     )?;
     let layout = JetLayout::moving_basis(model, basis.coordinates());

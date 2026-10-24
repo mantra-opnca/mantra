@@ -56,7 +56,7 @@ pub(crate) fn omega_and_residual_diagonal_curvature(
     approximation: MarginalApproximation,
     base: &JointCoordinates,
     cache: Option<&SubjectModeCache>,
-) -> Result<(Vec<f64>, Vec<f64>)> {
+) -> Result<(Vec<f64>, Vec<f64>, Vec<f64>)> {
     let candidate = apply_coordinates(model, base)?;
     // Issue #175: `fit_natural_gradient`'s Omega/residual blocks use *observed* diagonal curvature
     // (unlike `fit_fisher`'s dense expected-information blocks); for a `population_mixture` plan,
@@ -98,6 +98,7 @@ pub(crate) fn omega_and_residual_diagonal_curvature(
     Ok((
         diagonal(ParameterBlockKind::Omega),
         diagonal(ParameterBlockKind::Residual),
+        diagonal(ParameterBlockKind::Frem),
     ))
 }
 
@@ -134,6 +135,7 @@ pub(crate) fn diagonal_direction(
 pub(crate) struct BlockUnits {
     pub(crate) fixed: Vec<ChartUnit>,
     pub(crate) omega: Vec<ChartUnit>,
+    pub(crate) frem: Vec<ChartUnit>,
     pub(crate) residual: Vec<ChartUnit>,
 }
 
@@ -142,6 +144,7 @@ pub(crate) fn block_units(model: &ExecutableModelPlan) -> Result<BlockUnits> {
     Ok(BlockUnits {
         fixed: chart_units_in(model, &[ChartBlock::Fixed])?,
         omega: chart_units_in(model, &[ChartBlock::Omega])?,
+        frem: chart_units_in(model, &[ChartBlock::Frem])?,
         residual: chart_units_in(model, &[ChartBlock::Residual])?,
     })
 }
@@ -368,14 +371,15 @@ pub fn fit_natural_gradient(
                 config.metric_ridge,
                 &units.fixed,
             )?;
-            let (omega_curvature, residual_curvature) = omega_and_residual_diagonal_curvature(
-                model,
-                active_population,
-                policy,
-                config.marginal_approximation,
-                coordinates,
-                Some(cache),
-            )?;
+            let (omega_curvature, residual_curvature, frem_curvature) =
+                omega_and_residual_diagonal_curvature(
+                    model,
+                    active_population,
+                    policy,
+                    config.marginal_approximation,
+                    coordinates,
+                    Some(cache),
+                )?;
             let omega_direction = diagonal_direction(
                 gradient.omega(),
                 &omega_curvature,
@@ -387,6 +391,13 @@ pub fn fit_natural_gradient(
                 &residual_curvature,
                 config.metric_ridge,
                 &units.residual,
+            );
+            // A FREM plan's covariate block (issue #212): its own diagonal observed curvature.
+            let frem_direction = diagonal_direction(
+                gradient.frem(),
+                &frem_curvature,
+                config.metric_ridge,
+                &units.frem,
             );
             debug_assert!(
                 gradient.pi().is_empty()
@@ -415,6 +426,7 @@ pub fn fit_natural_gradient(
             JointCoordinates::from_blocks(vec![
                 (ParameterBlockKind::Fixed, fixed_direction),
                 (ParameterBlockKind::Omega, omega_direction),
+                (ParameterBlockKind::Frem, frem_direction),
                 (ParameterBlockKind::Residual, residual_direction),
                 (ParameterBlockKind::MixtureWeights, weight_direction),
             ])
@@ -539,6 +551,17 @@ pub fn fit_fisher(
                 config.metric_ridge,
                 &units.residual,
             )?;
+            // A FREM plan's covariate block (issue #212): its complete-data Fisher block.
+            let frem_direction = if gradient.frem().is_empty() {
+                Vec::new()
+            } else {
+                dense_natural_gradient_direction(
+                    crate::frem_metric::frem_complete_data_metric(model, active_population)?,
+                    gradient.frem(),
+                    config.metric_ridge,
+                    &units.frem,
+                )?
+            };
             debug_assert!(
                 gradient.pi().is_empty()
                     && gradient.rho().is_empty()
@@ -564,6 +587,7 @@ pub fn fit_fisher(
             JointCoordinates::from_blocks(vec![
                 (ParameterBlockKind::Fixed, fixed_direction),
                 (ParameterBlockKind::Omega, omega_direction),
+                (ParameterBlockKind::Frem, frem_direction),
                 (ParameterBlockKind::Residual, residual_direction),
                 (ParameterBlockKind::MixtureWeights, weight_direction),
             ])

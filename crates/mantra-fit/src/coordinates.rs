@@ -25,6 +25,10 @@ pub(crate) enum ParameterBlockKind {
     Fixed,
     /// Subject-level covariance, log-Cholesky.
     Omega,
+    /// A FREM plan's covariate block (issue #212): the free covariate means, then the joint
+    /// factor's covariate-row entries, a diagonal as its logarithm (the joint log-Cholesky chart's
+    /// own coordinates past the response block).
+    Frem,
     /// Occasion-level covariance, log-Cholesky (issue #52).
     Pi,
     /// Period-level covariance, log-Cholesky (issue #81 Stage 2a).
@@ -58,9 +62,10 @@ pub(crate) struct CoordinateLayout {
 
 /// The single-tier fitters' chart order. A block absent from a plan is present here with length
 /// zero, which is what makes an eta-only fit the historical `[fixed; omega; residual]`.
-const JOINT_CHART_ORDER: [ParameterBlockKind; 7] = [
+const JOINT_CHART_ORDER: [ParameterBlockKind; 8] = [
     ParameterBlockKind::Fixed,
     ParameterBlockKind::Omega,
+    ParameterBlockKind::Frem,
     ParameterBlockKind::Pi,
     ParameterBlockKind::Rho,
     ParameterBlockKind::GroupSigma { tier: 0 },
@@ -70,10 +75,11 @@ const JOINT_CHART_ORDER: [ParameterBlockKind; 7] = [
 
 /// `theta_parameter_names`'s order for the same blocks: residual directly after fixed, then the
 /// covariances from the innermost level outwards.
-const JOINT_THETA_ORDER: [ParameterBlockKind; 6] = [
+const JOINT_THETA_ORDER: [ParameterBlockKind; 7] = [
     ParameterBlockKind::Fixed,
     ParameterBlockKind::Residual,
     ParameterBlockKind::Omega,
+    ParameterBlockKind::Frem,
     ParameterBlockKind::Pi,
     ParameterBlockKind::Rho,
     ParameterBlockKind::GroupSigma { tier: 0 },
@@ -332,6 +338,10 @@ impl JointCoordinates {
 
     pub(crate) fn omega(&self) -> &[f64] {
         self.block(ParameterBlockKind::Omega)
+    }
+
+    pub(crate) fn frem(&self) -> &[f64] {
+        self.block(ParameterBlockKind::Frem)
     }
 
     pub(crate) fn pi(&self) -> &[f64] {

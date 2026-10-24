@@ -2621,7 +2621,22 @@ struct Ctx<'a> {
     /// `--record-run PROJECT --attempt ID` (issue #288): the bundle goes to the project's store
     /// as a run record under the attempt, and nothing is written at `--bundle`.
     record_run: Option<(PathBuf, mantra_api::jobs::JobId)>,
+    /// The subcommand being run, for the FREM support check (issue #212).
+    command: &'static str,
 }
+
+/// The commands taught a FREM plan's joint objective (issue #212, `docs/frem.md`): every other
+/// command that compiles a plan against a population refuses one by name rather than run the
+/// response model without the covariate density.
+const FREM_COMMANDS: [&str; 7] = [
+    "evaluate-population",
+    "fit",
+    "uncertainty",
+    "sir",
+    "explore",
+    "information",
+    "frem",
+];
 
 impl Ctx<'_> {
     fn write_json<T: Serialize>(&self, value: &T, output: Option<&Path>) -> Result<()> {
@@ -2684,11 +2699,31 @@ impl Ctx<'_> {
         let package = model::load_model_package(&bytes)
             .map_err(anyhow::Error::msg)?
             .package;
+        self.refuse_unsupported_frem(&package.scientific_model)?;
         let events = load_events(events_path)?;
         let population =
             data::compile_event_document(&events.document).map_err(anyhow::Error::msg)?;
         self.check_event_units(&package, &events.document)?;
         Ok((package, population))
+    }
+
+    /// Issue #212: a command not taught a FREM model's joint objective refuses one by name
+    /// rather than run its response model without the covariate density ([`FREM_COMMANDS`]).
+    fn refuse_unsupported_frem(&self, model: &model::ScientificModel) -> Result<()> {
+        if model.frem.is_some()
+            && !FREM_COMMANDS
+                .iter()
+                .any(|command| self.command == *command || self.command.starts_with("frem "))
+        {
+            anyhow::bail!(
+                "`mantra {}` does not support a FREM model (issue #212): it would evaluate the \
+                 response model without the joint covariate density. The commands that support \
+                 FREM are {} (docs/frem.md)",
+                self.command,
+                FREM_COMMANDS.join(", ")
+            );
+        }
+        Ok(())
     }
 
     /// The model/data unit boundary (issue #71): the event document's canonical units are compared
@@ -2739,6 +2774,7 @@ impl Ctx<'_> {
             )
             .map_err(anyhow::Error::msg)?;
         }
+        self.refuse_unsupported_frem(&plan.model)?;
         let plan =
             engine::covariates::bind_series_backed_covariates(plan, &population.declarations)
                 .map_err(anyhow::Error::msg)?;
@@ -2923,6 +2959,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
         backend: generic_ode_solver.backend,
         progress: reporter,
         record_run,
+        command: cli.command.invocation().0,
     };
     match cli.command {
         Command::BindData {
@@ -4554,6 +4591,18 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
             let kind = parse_information_kind(&kind)?;
+            // Issue #212: of the declared operators, only the observed Hessian of the population
+            // objective differentiates a FREM plan's joint objective; every expected-information
+            // operator is of the response model alone.
+            if plan.frem().is_some()
+                && kind != information::InformationKind::PopulationObservedHessian
+            {
+                anyhow::bail!(
+                    "information kind {kind:?} does not support a FREM model (issue #212): it is \
+                     an expected information of the response model without the covariate \
+                     density; use population_observed_hessian"
+                );
+            }
             let policy = model::RuntimePolicy {
                 generic_ode_solver,
                 ..model::RuntimePolicy::default()

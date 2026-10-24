@@ -241,7 +241,8 @@ impl SubjectLaplaceHessianVectorOperator {
         let eta_hat = evaluation.eta;
         let converged = evaluation.converged;
         let q = eta_hat.len();
-        let m = precomputed.m;
+        // Omega's coordinates and, on a FREM plan, the covariate block's after them (issue #212).
+        let m = precomputed.chart_dimension();
 
         let higher = shared_third_order_jet(jets, &subject.subject, &eta_hat, p + r + q, || {
             conditional_nll_joint_third_order_derivatives(
@@ -262,7 +263,15 @@ impl SubjectLaplaceHessianVectorOperator {
         let basis = precomputed.moving_basis()?;
         let z = crate::whitened_eta::whitened_mode(&whitening.lower, &eta_hat, z_hat.as_deref())?;
         let w = basis.latent_mode(&z)?;
-        let higher = basis.compose(&higher, p + r, &w, GradingPolicy::Gradient, None)?;
+        let higher = crate::frem_term::with_covariate_term(
+            model,
+            basis.compose(&higher, p + r, &w, GradingPolicy::Gradient, None)?,
+            p + r,
+            basis.coordinates(),
+            &w,
+            GradingPolicy::Gradient,
+            None,
+        )?;
         let latent = w.len();
         let rows = p + r + m;
         let eta_pos = |k: usize| rows + k;
@@ -322,7 +331,10 @@ impl SubjectLaplaceHessianVectorOperator {
             // pays for a fresh `Arc`. `model` here is already the bound plan from above (or the
             // original, unbound reference, when neither kind is read), so cloning it is correct
             // either way.
-            model: if model.uses_covariates() || model.uses_categorical_covariates() {
+            model: if model.uses_covariates()
+                || model.uses_categorical_covariates()
+                || model.frem().is_some()
+            {
                 Arc::new(model.clone())
             } else {
                 model_shared
@@ -439,15 +451,23 @@ impl SubjectLaplaceHessianVectorOperator {
         // The engine's jet is over `[theta; eta; direction]`, its direction column carrying the
         // fixed and residual part of `w`. Composed with the moving basis (issue #278) it is over
         // `[theta; c; w; direction]`, and the direction column carries the Omega part as well.
-        let jet = self.basis.compose(
-            &conditional_nll_joint_hessian_vector_jet(
-                &self.model,
-                &self.subject,
-                &self.eta_hat,
-                &w[..n_data],
-                self.generic_ode_solver,
+        let jet = crate::frem_term::with_covariate_term(
+            &self.model,
+            self.basis.compose(
+                &conditional_nll_joint_hessian_vector_jet(
+                    &self.model,
+                    &self.subject,
+                    &self.eta_hat,
+                    &w[..n_data],
+                    self.generic_ode_solver,
+                )?,
+                n_data,
+                &self.w,
+                GradingPolicy::HessianVector,
+                Some(&w[n_data..]),
             )?,
             n_data,
+            self.m,
             &self.w,
             GradingPolicy::HessianVector,
             Some(&w[n_data..]),
@@ -726,7 +746,7 @@ impl PopulationLaplaceHessianVectorOperator {
             scope,
             p: outer_model.fixed_parameter_ids.len(),
             r: outer_model.residual_parameter_ids().len(),
-            m: precomputed.m,
+            m: precomputed.chart_dimension(),
             subjects,
             failed_subjects,
             num_threads: policy.num_threads,
