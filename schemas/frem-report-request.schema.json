@@ -1,0 +1,50 @@
+{
+  "$id": "mantra.frem-report-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What to report beyond the subsets every report has (none, each covariate alone, all).",
+  "properties": {
+    "contrasts": {
+      "additionalProperties": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "type": "array"
+      },
+      "description": "The values each covariate's contrasts are taken at, in its declared unit. Omitted for a\ncovariate, the 5th and 95th percentiles of its recorded values.",
+      "type": "object"
+    },
+    "quantile_probabilities": {
+      "default": [
+        0.025,
+        0.5,
+        0.975
+      ],
+      "description": "The quantile probabilities of a draw summary.",
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.frem-report-request/v1alpha1"
+    },
+    "subsets": {
+      "description": "More subsets, each a list of covariate ids.",
+      "items": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version"
+  ],
+  "title": "MANTRA FREM report request",
+  "type": "object"
+}

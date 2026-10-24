@@ -1,0 +1,151 @@
+//! `mantra frem` and the FREM support matrix (issue #212).
+//!
+//! The workflow end to end on the committed fixtures: `frem construct` from the base model and
+//! declared covariates, `fit` on the package it writes, `frem report` of the fit and both
+//! `frem simulate` experiments. Then every command that is not taught a FREM model's joint
+//! objective refuses one by name, and the ones that are run.
+
+use std::path::PathBuf;
+use std::process::Command;
+
+const BASE: &str = "fixtures/one_compartment_oral.model.json";
+const FREM: &str = "fixtures/frem/one_compartment_oral_frem.model.json";
+const EVENTS: &str = "fixtures/frem/one_compartment_oral_frem.events.json";
+const REQUEST: &str = "fixtures/frem/one_compartment_oral_frem.construction-request.json";
+const REPORT_REQUEST: &str = "fixtures/frem/one_compartment_oral_frem.report-request.json";
+
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn run(args: &[&str]) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+fn stderr(output: &std::process::Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+fn json(output: &std::process::Output) -> serde_json::Value {
+    assert!(output.status.success(), "{}", stderr(output));
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
+#[test]
+fn construct_fit_report_and_simulate_run_end_to_end() {
+    let directory = std::env::temp_dir().join(format!("mantra-frem-cli-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).unwrap();
+    let package = directory.join("frem.model.json");
+    let package = package.to_str().unwrap();
+    let constructed = json(&run(&[
+        "frem",
+        "construct",
+        BASE,
+        EVENTS,
+        "--request",
+        REQUEST,
+        "--output",
+        package,
+        "--overwrite",
+    ]));
+    assert_eq!(
+        constructed["schema_version"],
+        "mantra.frem-construction-report/v1alpha1"
+    );
+    assert_eq!(
+        constructed["record"]["targets"],
+        serde_json::json!(["ETA_CL", "ETA_V"])
+    );
+    let fit = run(&["fit", package, EVENTS]);
+    let fit_json = json(&fit);
+    assert!(fit_json["population_evaluation"]["frem"].is_object());
+    let fit_path = directory.join("fit.json");
+    std::fs::write(&fit_path, &fit.stdout).unwrap();
+    let report = json(&run(&[
+        "frem",
+        "report",
+        package,
+        EVENTS,
+        "--fit-result",
+        fit_path.to_str().unwrap(),
+        "--request",
+        REPORT_REQUEST,
+    ]));
+    let kinds: Vec<&str> = report["subsets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(kinds, ["none", "marginal", "marginal", "all", "requested"]);
+    for experiment in ["joint", "conditional"] {
+        let simulated = json(&run(&[
+            "frem",
+            "simulate",
+            package,
+            EVENTS,
+            "--experiment",
+            experiment,
+            "--fit-result",
+            fit_path.to_str().unwrap(),
+        ]));
+        assert_eq!(
+            simulated["experiment"],
+            if experiment == "joint" {
+                "joint"
+            } else {
+                "conditional_on_recorded_covariates"
+            }
+        );
+        assert_eq!(simulated["covariates"].is_array(), experiment == "joint");
+    }
+    std::fs::remove_dir_all(&directory).ok();
+}
+
+#[test]
+fn every_command_not_taught_the_joint_objective_refuses_a_frem_model_by_name() {
+    let refused: Vec<Vec<&str>> = vec![
+        vec!["simulate", FREM, EVENTS],
+        vec!["diagnostics", FREM, EVENTS],
+        vec!["geometry", FREM, EVENTS],
+        vec!["laplace-adequacy", FREM, EVENTS],
+        vec!["decode", FREM, EVENTS],
+        vec!["classify", FREM, EVENTS],
+        vec!["inspect-occasions", FREM, EVENTS],
+        vec!["fit-occasion", FREM, EVENTS],
+        vec!["fit-group", FREM, EVENTS],
+        vec!["fit-group-occasion", FREM, EVENTS],
+        vec!["metrics", FREM, EVENTS, REPORT_REQUEST],
+        vec!["outputs", FREM, EVENTS, REPORT_REQUEST],
+        vec!["design", FREM, EVENTS, REPORT_REQUEST],
+        vec!["design-sampling", FREM, EVENTS, REPORT_REQUEST],
+        vec!["explore-sensitivity", FREM, EVENTS, REPORT_REQUEST],
+        vec!["identifiability", "--request", REPORT_REQUEST, FREM, EVENTS],
+        vec!["screen-models", "--request", REPORT_REQUEST, FREM, EVENTS],
+    ];
+    for args in refused {
+        let output = run(&args);
+        assert!(!output.status.success(), "{args:?} ran on a FREM model");
+        assert!(
+            stderr(&output).contains("does not support a FREM model"),
+            "{args:?}: {}",
+            stderr(&output)
+        );
+    }
+    // Of the information kinds, the observed Hessian alone.
+    let expected = run(&["information", FREM, EVENTS]);
+    assert!(stderr(&expected).contains("does not support a FREM model"));
+    json(&run(&[
+        "information",
+        FREM,
+        EVENTS,
+        "--kind",
+        "population_observed_hessian",
+    ]));
+    let evaluation = json(&run(&["evaluate-population", FREM, EVENTS]));
+    assert_eq!(evaluation["frem"]["objective"], "joint_observed_data");
+}

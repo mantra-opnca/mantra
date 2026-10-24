@@ -1,0 +1,312 @@
+{
+  "schema_version": "mantra.frem-construction-report/v1alpha1",
+  "package": "fixtures/frem/one_compartment_oral_frem.constructed.model.json",
+  "diff": {
+    "changes": [
+      {
+        "path": "scientific_model.frem",
+        "change": "added",
+        "after": {
+          "covariates": [
+            {
+              "covariate": "WT",
+              "effect": "Z_WT",
+              "mean": "MU_WT",
+              "transform": {
+                "kind": "log",
+                "reference": 70.0
+              },
+              "unit": {
+                "symbol": "kg"
+              }
+            },
+            {
+              "covariate": "AGE",
+              "effect": "Z_AGE",
+              "mean": "MU_AGE",
+              "transform": {
+                "kind": "identity",
+                "reference": 40.0
+              },
+              "unit": {
+                "symbol": "a"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "path": "scientific_model.parameters[id=MU_WT]",
+        "change": "added",
+        "after": {
+          "domain": "real",
+          "id": "MU_WT",
+          "role": "covariate_mean",
+          "unit": {
+            "symbol": "1"
+          },
+          "value": 0.097429359671
+        }
+      },
+      {
+        "path": "scientific_model.parameters[id=MU_AGE]",
+        "change": "added",
+        "after": {
+          "domain": "real",
+          "id": "MU_AGE",
+          "role": "covariate_mean",
+          "unit": {
+            "symbol": "a"
+          },
+          "value": 4.0
+        }
+      },
+      {
+        "path": "scientific_model.random_effects[id=IIV].covariance",
+        "change": "changed",
+        "before": [
+          [
+            0.09,
+            0.01,
+            0.0
+          ],
+          [
+            0.01,
+            0.09,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.16
+          ]
+        ],
+        "after": [
+          [
+            0.09,
+            0.01,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.01,
+            0.09,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.16,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.03339008891177252,
+            0.5864688514024752
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.5864688514024752,
+            229.99999999999997
+          ]
+        ]
+      },
+      {
+        "path": "scientific_model.random_effects[id=IIV].covariance_cholesky",
+        "change": "added",
+        "after": [
+          [
+            0.3,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.03333333333333333,
+            0.29814239699997197,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.4,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.18272955128214077,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            3.209491006175279,
+            14.822252442907589
+          ]
+        ]
+      },
+      {
+        "path": "scientific_model.random_effects[id=IIV].effects[]",
+        "change": "added",
+        "after": "Z_WT"
+      },
+      {
+        "path": "scientific_model.random_effects[id=IIV].effects[]",
+        "change": "added",
+        "after": "Z_AGE"
+      },
+      {
+        "path": "scientific_model.random_effects[id=IIV].structure",
+        "change": "added",
+        "after": {
+          "blocks": [
+            [
+              "ETA_KA"
+            ],
+            [
+              "ETA_CL",
+              "ETA_V",
+              "Z_WT",
+              "Z_AGE"
+            ]
+          ],
+          "kind": "block_diagonal"
+        }
+      }
+    ]
+  },
+  "record": {
+    "schema_version": "mantra.frem-construction-record/v1alpha1",
+    "request": {
+      "schema_version": "mantra.frem-construction-request/v1alpha1",
+      "covariates": [
+        {
+          "covariate": "WT",
+          "transform": {
+            "kind": "log",
+            "reference": 70.0
+          }
+        },
+        {
+          "covariate": "AGE",
+          "transform": {
+            "kind": "identity",
+            "reference": 40.0
+          }
+        }
+      ],
+      "targets": [
+        "ETA_CL",
+        "ETA_V"
+      ],
+      "hold_response_covariance": false,
+      "hold_means": false
+    },
+    "base_semantic_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+    "frem_semantic_hash": "d3dc6354c97649b008f6ebeea237c0cbd8d46f23765cf14ca4d4f5ef67e0df8f",
+    "block": "IIV",
+    "targets": [
+      "ETA_CL",
+      "ETA_V"
+    ],
+    "covariates": [
+      {
+        "covariate": "WT",
+        "effect": "Z_WT",
+        "mean": "MU_WT",
+        "transform": {
+          "kind": "log",
+          "reference": 70.0
+        },
+        "unit": "kg",
+        "recorded_unit": "kg",
+        "observed": 4,
+        "missing": {
+          "not_recorded": 2
+        },
+        "coordinate_mean": 0.097429359671,
+        "coordinate_standard_deviation": 0.18272955128214077
+      },
+      {
+        "covariate": "AGE",
+        "effect": "Z_AGE",
+        "mean": "MU_AGE",
+        "transform": {
+          "kind": "identity",
+          "reference": 40.0
+        },
+        "unit": "a",
+        "recorded_unit": "a",
+        "observed": 4,
+        "missing": {
+          "not_recorded": 2
+        },
+        "coordinate_mean": 4.0,
+        "coordinate_standard_deviation": 15.165750888103101
+      }
+    ],
+    "patterns": [
+      {
+        "observed": [],
+        "subjects": 1
+      },
+      {
+        "observed": [
+          "AGE"
+        ],
+        "subjects": 1
+      },
+      {
+        "observed": [
+          "WT"
+        ],
+        "subjects": 1
+      },
+      {
+        "observed": [
+          "WT",
+          "AGE"
+        ],
+        "subjects": 3
+      }
+    ],
+    "co_observed": [
+      [
+        4,
+        3
+      ],
+      [
+        3,
+        4
+      ]
+    ],
+    "initial_covariance": [
+      [
+        0.03339008891177251,
+        0.5864688514024752
+      ],
+      [
+        0.5864688514024752,
+        230.0
+      ]
+    ],
+    "diagnostics": [
+      "covariates AGE and WT are observed together in only 3 subjects; their covariance is weakly determined"
+    ]
+  }
+}

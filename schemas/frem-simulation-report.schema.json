@@ -1,0 +1,382 @@
+{
+  "$defs": {
+    "ExecutionProvenance": {
+      "additionalProperties": false,
+      "description": "How a report's numbers were computed: enough to say what they may be compared with bit for\nbit. Two reports with the same `ExecutionProvenance`, model, data and request agree exactly,\nwhatever thread counts produced them. Reports with different ones agree to a tolerance.",
+      "properties": {
+        "numerical_mode": {
+          "$ref": "#/$defs/NumericalMode"
+        },
+        "reduction": {
+          "$ref": "#/$defs/ReductionOrder"
+        }
+      },
+      "required": [
+        "numerical_mode",
+        "reduction"
+      ],
+      "type": "object"
+    },
+    "FremSimulationExperiment": {
+      "description": "Which experiment a FREM simulation runs (issue #212). Neither is a default: the two answer\ndifferent questions, and a report always says which it is.",
+      "oneOf": [
+        {
+          "const": "joint",
+          "description": "The joint model: each subject's response effects and covariate coordinates drawn\ntogether, `w ~ N(0, I)`, `eta = Lee w`, `z = mu + Lze w + Lzz u`, `c = h^-1(z)`; the\ncovariates the events record are not read, and the drawn ones are reported.",
+          "type": "string"
+        },
+        {
+          "const": "conditional_on_recorded_covariates",
+          "description": "The response model given each subject's recorded covariates: `eta | z_O`, the Gaussian\nconditional `N(B_O (z_O - mu_O), V_O)` of the joint block (`w` from its posterior given\n`z_O`), a subject with every covariate missing drawing from the marginal `N(0, Omega)`.",
+          "type": "string"
+        }
+      ]
+    },
+    "NumericalMode": {
+      "description": "What the floating-point result of a computation is allowed to depend on (issue #17).\n\nThis is runtime policy: it never enters the model package or its hashes. Neither mode lets a\nresult depend on the thread count or on how the work was scheduled.",
+      "oneOf": [
+        {
+          "const": "strict",
+          "description": "Every reduction is a left fold in canonical index order, with no fused multiply-add and no\nreassociation. Two strict results of the same request are the same bits.",
+          "type": "string"
+        },
+        {
+          "const": "relaxed",
+          "description": "The sums over subjects that make up the population objective and its exact derivatives\nare a [`ReductionOrder::PairwiseTree`] over the terms the strict fold adds, in the same\norder. `docs/execution-contract.md` lists those sums, and the ones that are a left fold in\nboth modes. Everything inside one subject is computed as in [`NumericalMode::Strict`]. A\nrelaxed result is not the bits of the strict one: it agrees with it to a tolerance, which\n`validation/execution` measures and that document states. Opt-in, and named in the result\nof a fit run under it.",
+          "type": "string"
+        }
+      ]
+    },
+    "PredictionRecordState": {
+      "description": "The distinct states a record can be in. `aggregate` (issue #206) is a record that summarizes\nan underlying sample rather than being one observation of it; it is its own state, not a\nflavour of `observed`, because what scores it, what a residual means for it and what simulating\nit requires all differ — every exhaustive match here has to decide, rather than inheriting the\nindividual-observation answer by default.",
+      "enum": [
+        "observed",
+        "censored",
+        "aggregate",
+        "missing",
+        "excluded"
+      ],
+      "type": "string"
+    },
+    "ReductionOrder": {
+      "description": "The order in which per-task results are combined.",
+      "oneOf": [
+        {
+          "const": "ordered_left_fold",
+          "description": "Tasks are mapped in parallel into an index-ordered list and folded serially from the left.",
+          "type": "string"
+        },
+        {
+          "const": "pairwise_tree",
+          "description": "The index-ordered list is summed in adjacent pairs, level by level, an unpaired last term\ncarried up unchanged: the shape a reduction takes when it is itself run in parallel. The\nshape depends on the number of terms and on nothing else.",
+          "type": "string"
+        }
+      ]
+    },
+    "SimulatedFremCovariate": {
+      "additionalProperties": false,
+      "description": "One simulated covariate value of a joint FREM simulation.",
+      "properties": {
+        "coordinate": {
+          "description": "Its Gaussian coordinate `z = h(c)`.",
+          "format": "double",
+          "type": "number"
+        },
+        "covariate": {
+          "type": "string"
+        },
+        "replicate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "value": {
+          "description": "In the model's declared unit for the covariate.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "replicate",
+        "subject",
+        "covariate",
+        "value",
+        "unit",
+        "coordinate"
+      ],
+      "type": "object"
+    },
+    "SimulatedRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {
+          "description": "The endpoint this record was observed on. Populated only for multi-endpoint models\n(issue #46); a single-endpoint model's records omit it, so existing output is unchanged.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "eta": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "hidden_state": {
+          "description": "The latent state of a `hidden_markov_likelihood` endpoint that emitted this record (issue\n#82, stage 7); absent for every other likelihood, so existing output is unchanged.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lloq": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mixture_class": {
+          "description": "The `population_mixture` class this subject/replicate was drawn into (issue #175); absent\nfor every model without a `population_mixture`, so existing output is unchanged.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "prediction": {
+          "format": "double",
+          "type": "number"
+        },
+        "record_state": {
+          "$ref": "#/$defs/PredictionRecordState"
+        },
+        "replicate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "simulated_observation": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "uloq": {
+          "description": "The upper censoring limit of a right- or interval-censored template record.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "replicate",
+        "subject",
+        "time",
+        "source_row",
+        "prediction",
+        "record_state",
+        "eta"
+      ],
+      "type": "object"
+    },
+    "SimulationErrorKind": {
+      "enum": [
+        "eta_sampling_failed",
+        "prediction_failed",
+        "observation_noise_failed",
+        "numerical_divergence",
+        "other"
+      ],
+      "type": "string"
+    },
+    "SimulationFailure": {
+      "additionalProperties": false,
+      "properties": {
+        "error_kind": {
+          "$ref": "#/$defs/SimulationErrorKind"
+        },
+        "eta": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "replicate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "replicate",
+        "subject",
+        "error_kind",
+        "message"
+      ],
+      "type": "object"
+    },
+    "SimulationProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "execution": {
+          "$ref": "#/$defs/ExecutionProvenance",
+          "description": "The numerical mode and reduction order the records were computed under (issue #17)."
+        },
+        "replicates": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rng_algorithm": {
+          "type": "string"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "threads": {
+          "description": "The width of the pool the simulation was scheduled on. It never changes a record.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "with_random_effects": {
+          "type": "boolean"
+        },
+        "with_residual_noise": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "rng_algorithm",
+        "seed",
+        "replicates",
+        "with_random_effects",
+        "with_residual_noise",
+        "execution",
+        "threads"
+      ],
+      "type": "object"
+    },
+    "SimulationReport": {
+      "additionalProperties": false,
+      "properties": {
+        "failures": {
+          "items": {
+            "$ref": "#/$defs/SimulationFailure"
+          },
+          "type": "array"
+        },
+        "model_hash": {
+          "type": "string"
+        },
+        "model_id": {
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/SimulationProvenance"
+        },
+        "records": {
+          "items": {
+            "$ref": "#/$defs/SimulatedRecord"
+          },
+          "type": "array"
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "simulation_failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "model_id",
+        "model_hash",
+        "provenance",
+        "records"
+      ],
+      "type": "object"
+    },
+    "Unit": {
+      "additionalProperties": false,
+      "properties": {
+        "symbol": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.frem-simulation-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A FREM simulation: the experiment it ran, the response records, and for the joint experiment\nthe covariates drawn with them.",
+  "properties": {
+    "covariates": {
+      "items": {
+        "$ref": "#/$defs/SimulatedFremCovariate"
+      },
+      "type": "array"
+    },
+    "experiment": {
+      "$ref": "#/$defs/FremSimulationExperiment"
+    },
+    "experiment_description": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.frem-simulation-report/v1alpha1"
+    },
+    "simulation": {
+      "$ref": "#/$defs/SimulationReport"
+    }
+  },
+  "required": [
+    "schema_version",
+    "experiment",
+    "experiment_description",
+    "simulation"
+  ],
+  "title": "MANTRA FREM simulation report",
+  "type": "object"
+}

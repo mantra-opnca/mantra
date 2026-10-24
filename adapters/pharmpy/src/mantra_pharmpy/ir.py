@@ -161,6 +161,14 @@ def load_mantra_ir(
         raise ValueError(f"unsupported model package schema: {schema_version}")
 
     scientific_model = package.get("scientific_model", {})
+    if scientific_model.get("frem") is not None:
+        # Issue #212: a FREM package scores its covariates through the joint block exactly; the
+        # NONMEM-style construction a PharmPy model would hold (covariates as observations with a
+        # small fixed residual) is a different objective, so it is never a translation of this one.
+        raise ValueError(
+            "a FREM model package (a `frem` section, issue #212) is not exported: its covariate "
+            "density is exact, and no PharmPy model holds that objective"
+        )
     model_id = scientific_model.get("id", "model")
 
     # Parameters

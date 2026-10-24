@@ -1148,3 +1148,11 @@ def test_a_random_effect_field_the_adapter_does_not_translate_is_refused():
     block["same"] = [{"source": ["ETA_CL"], "replicas": [["ETA_V"]]}]
     with pytest.raises(ValueError, match="same"):
         to_pharmpy(package)
+
+
+def test_a_frem_package_is_refused_by_name():
+    # Issue #212: the exact joint covariate density has no PharmPy translation.
+    root = Path(__file__).resolve().parents[3]
+    package = json.loads((root / "fixtures/frem/one_compartment_oral_frem.model.json").read_text())
+    with pytest.raises(ValueError, match="FREM model package"):
+        to_pharmpy(package)

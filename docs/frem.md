@@ -1,0 +1,216 @@
+# Full random-effects models (FREM)
+
+Issue #212. A full random-effects model treats a subject's baseline covariates as data drawn
+jointly with the model's random effects. One joint Gaussian over the response effects and the
+covariates' coordinates carries the associations. From that one fit, conditional Gaussian
+calculations give each covariate subset's coefficients and the variability it leaves. These are
+associations the model is conditioned on, not causal effects, and the subset each number is
+conditional on is always named.
+
+This page covers the baseline stage. The longitudinal stage (covariate trajectories measured with
+error) is its own section of the issue and of `validation/frem/README.md`.
+
+## The model
+
+Each covariate `c_k` enters through a fixed, declared transform: `z_k = c_k - reference` or
+`z_k = ln(c_k / reference)`, with `c_k` in a declared unit. With `eta` the model's response
+effects,
+
+$$
+\begin{pmatrix}\eta\\ z\end{pmatrix} \sim \mathcal N\left[\begin{pmatrix}0\\ \mu\end{pmatrix},
+\Omega = \begin{pmatrix}\Omega_{\eta\eta} & \Omega_{\eta z}\\ \Omega_{z\eta} & \Omega_{zz}\end{pmatrix}\right].
+$$
+
+A subject with observed covariates `O` contributes the joint observed-data likelihood
+
+$$
+p(y, c_O) = \phi(z_O; \mu_O, \Omega_{OO}) \left|\frac{dz_O}{dc_O}\right| \int p(y \mid \eta)\,
+\phi(\eta; m, V)\, d\eta,
+$$
+
+where `m` and `V` are the conditional mean and covariance of `eta` given `z_O`. The integral is
+taken by `LaplaceContinuous`, as for any other model. A missing covariate is marginalized out
+exactly (its row is left out), which is valid where missingness is ignorable (MCAR or MAR) for
+the model and protects against nothing else. A subject with every covariate missing contributes
+its response marginal. Nothing is imputed, and no covariate is observed through an artificial
+small residual error: the density is exact.
+
+### How the engine scores it
+
+The joint block is declared with the response effects first. With its lower factor
+`L = [[Lee, 0], [Lze, Lzz]]`, the response effects are `eta = Lee w` and the covariates are
+`z | w ~ N(mu + Lze w, Lzz Lzz')`. Each subject's observed covariates add a Gaussian term in `w`
+(`mantra_model::frem::FremSubjectTerm`):
+
+```text
+g = 0.5 |T^-1 (z_O - mu_O - Lze_O w)|^2 + sum ln T_kk + |O|/2 ln 2 pi - ln |dz/dc|,
+T T' = (Lzz Lzz')_OO.
+```
+
+Pointwise in `eta`, `p(z_O | eta) p(eta) = phi(z_O; mu_O, Omega_OO) phi(eta; m, V)`. So the
+integrand, and therefore its Laplace approximation, is the formula above exactly. The prior stays
+`N(0, Omega_eta_eta)`, the plan's Omega is the response block, and the search and every whitened
+basis are the ones every other model uses. The term is added where the prior is: to the
+conditional-mode search (`EtaSearchBasis`), to the Laplace value, and in the closures' derivatives
+over `[fixed; residual; omega; frem; w]`. In the closures it is evaluated on their own dual type
+by a Givens QR (`mantra-information`'s `frem_term.rs`). The engine computes the same number in
+`f64` by a Householder QR, a different algorithm that the tests compare.
+
+The conditional-Hessian audit (#271) whitens a FREM block against its conditional prior
+`N(m, V)`. An eigenvalue is then 1 where the response data say nothing beyond the covariates, as
+for any other model.
+
+## The package
+
+A FREM package is an ordinary package with a `frem` section:
+
+```json
+"random_effects": [{"id": "IIV",
+  "effects": ["ETA_CL", "ETA_V", "ETA_KA", "Z_WT", "Z_AGE"],
+  "covariance": [...],
+  "structure": {"kind": "block_diagonal", "blocks": [["ETA_CL", "ETA_V", "Z_WT", "Z_AGE"], ["ETA_KA"]]}}],
+"frem": {"covariates": [
+  {"effect": "Z_WT", "covariate": "WT", "transform": {"kind": "log", "reference": 70.0},
+   "unit": {"symbol": "kg"}, "mean": "MU_WT"},
+  {"effect": "Z_AGE", "covariate": "AGE", "transform": {"kind": "identity", "reference": 40.0},
+   "unit": {"symbol": "a"}, "mean": "MU_AGE"}]}
+```
+
+- The covariate coordinates are the block's trailing rows, in the section's order.
+- Each mean is a parameter with role `covariate_mean` and domain `real`. Its unit is the
+  covariate's own under an identity transform and `1` under a log transform.
+- **Targets.** The response effects the covariates are associated with are whole groups of a
+  `block_diagonal` structure. A target set that cuts a group of correlated effects is refused,
+  because a zero in `Omega` inside a group is not a zero in its factor.
+- **Refused at compile time, each by name:**
+  - a direct read of a FREM covariate or of its coordinate anywhere in the model (a `covariate`
+    expression, an input port, a series imputation): a FREM covariate acts on the response
+    through the joint block alone;
+  - `same` replication on the block;
+  - transforms, bounded variability or residual effects on a coordinate;
+  - occasion, period or group blocks, population mixtures and `iov_lumped`;
+  - a covariate in a group with no response effect;
+  - a block that is not positive definite (a constant or duplicated covariate), which is never
+    repaired.
+- **What the events must declare.** Each FREM covariate is a time-invariant numeric `covariates`
+  declaration, with missing states allowed, and each subject carries exactly one
+  `covariate_value` record for it. Under a log transform the declaration must bound it below by a
+  positive number. A value recorded in another unit of the same dimension is converted, and its
+  density is per recorded unit, so a unit change shifts the objective by the log of the unit
+  scale for each observed value.
+
+## The workflow
+
+```sh
+mantra frem construct base.model.json events.json --request construction.json --output frem.model.json
+mantra fit frem.model.json events.json > fit.json
+mantra frem report frem.model.json events.json --fit-result fit.json --request report.json
+mantra frem simulate frem.model.json events.json --experiment joint --fit-result fit.json
+```
+
+### `frem construct`
+
+Takes a `mantra.frem-construction-request/v1alpha1`: the covariates, each with its transform and
+reference (declared, never read off the data), optional unit and ids, optional targets, and
+whether to hold the response covariance or the means. The base model's block becomes the joint
+block. The response block is kept to the bit, the covariates' block starts at the coordinates'
+pairwise sample covariance, the cross-covariance starts at zero, and the means start at the
+coordinates' sample means. The edit is the authoring vocabulary's (`add_parameter` and one
+recorded patch), and its diff is printed.
+
+The record says what the data held: counts, missing states, missingness patterns, pairwise
+co-observation, initial values and diagnostics. A pair of covariates observed together in fewer
+than 5 subjects, or correlated beyond 0.95, is named in the diagnostics. A covariate observed in
+fewer than 2 subjects, a constant one, a pair never observed together, and a sample covariance
+that is not positive definite are each refused.
+
+Holding the response covariance gives the PsN FREM's intermediate model: the covariate block is
+estimated with the response effects' marginal covariance fixed. A held covariate mean is not a
+chart coordinate.
+
+### Fitting
+
+`mantra fit` fits a FREM package with every single-level optimizer: `rtr` (the default), `rbfgs`,
+`bfgs`, `lbfgs`, `natural-gradient`, `fisher` and `euclidean`.
+
+- **The chart.** The FREM block is the joint log-Cholesky chart's coordinates past the response
+  block, plus the free means. Its units are each covariate coordinate's marginal standard
+  deviation (a logged diagonal is unit-free), so a fit does not depend on the unit the covariate
+  is declared in.
+- **The metric block.** The FREM block's metric is the complete-data Fisher information of
+  `z | w` summed over the subjects' patterns (`mantra-fit`'s `frem_metric.rs`). It shapes a step
+  and is reported as nothing.
+- **Refused.** `joint_simultaneous` and the adaptive Gauss-Hermite objective are refused by name.
+- **What the fit reports.** The fit's evaluation carries a `frem` declaration: the objective is
+  `joint_observed_data`, the covariates are listed with their transforms, and the summed covariate
+  density is given. A subject's `covariate_density_nll` is the part of its term that does not
+  depend on the response data. Raw FREM objectives are never compared with response-only ones;
+  project comparisons name the FREM objective apart.
+
+### `frem report`
+
+For no covariate, each covariate alone (marginal), all of them (mutually adjusted) and any
+requested subset, the report gives the following, conditional on exactly that subset:
+
+- each response effect's coefficients `B_S = Omega_eta_S Omega_SS^-1`, per unit of each
+  coordinate;
+- the remaining variance `V_S` and the fraction explained;
+- reference-to-value contrasts `B_S,k h(c)`, by default at the 5th and 95th percentiles of the
+  recorded values.
+
+A parameter is back-transformed only through a recognized mapping:
+
+- **Log link** (`theta * exp(eta)`, or `bounded_variability`'s `exponential` form): the ratio
+  `exp(shift)`, the conditional median `theta exp(m)` and the conditional mean
+  `theta exp(m + V/2)`, kept apart.
+- **Identity link** (`theta + eta`, `additive`): `theta + m`.
+- **Any other expression:** reported on the random-effect scale only.
+
+Uncertainty comes from the fit's own report, or from `--uncertainty`:
+
+- the delta method on the fitted point's coordinate covariance, with exact first-order
+  derivatives of every quantity;
+- each quantity at every successful draw (its quantiles), where the report has draws, with
+  failed draws counted.
+
+### `frem simulate`
+
+Simulation names its experiment; neither is a default.
+
+- **`joint`** draws the response effects and the covariates together, from the joint block. The
+  covariates drawn are reported, and the recorded ones are not read.
+- **`conditional`** draws the response effects from their conditional distribution given each
+  subject's recorded covariates, or from the marginal where none is recorded.
+
+## What supports a FREM model
+
+**Supported:**
+- `evaluate-population`;
+- `fit`, with the optimizers above;
+- `uncertainty`, with the full observed Laplace Hessian and its draws;
+- `sir`, under its own rules: it refuses a structural-zero natural cell, as for any block-diagonal
+  Omega;
+- `explore`;
+- `information --kind population_observed_hessian`;
+- `frem construct`, `report` and `simulate`;
+- `inspect-model` and `lower-model`, which carry the section.
+
+**Refused by name:**
+- `simulate`, `diagnostics` (PRED, CWRES, NPDE and shrinkage are defined against the marginal
+  prior), `metrics` and `outputs`;
+- every expected-information kind and the expected block-product uncertainty metric;
+- `geometry`, `identifiability`, `laplace-adequacy`, `design` and `design-sampling`;
+- `screen-models` and `screen-covariates`;
+- the occasion, group and mixture commands;
+- composition of a FREM child;
+- the PharmPy export, since no PharmPy model holds the exact covariate density.
+
+`crates/mantra-cli/tests/frem_cli.rs` runs the matrix.
+
+## What it is not
+
+FREM here is not a claim of NONMEM or PsN compatibility. Categorical covariates, censored
+covariates, occasion-level FREM, fitted transforms and MNAR mechanisms are out of scope, and a
+Gaussian surrogate for a binary covariate is not accepted. `validation/frem/README.md` is the
+evidence: the oracle, the adversarial checks, the fixed-effect identity, the small-residual limit,
+recovery and the Pharmpy comparison.

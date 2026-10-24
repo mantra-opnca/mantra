@@ -1,0 +1,128 @@
+{
+  "$defs": {
+    "FremCovariateRequest": {
+      "additionalProperties": false,
+      "description": "One modelled covariate.",
+      "properties": {
+        "covariate": {
+          "description": "The event document's time-invariant numeric covariate.",
+          "type": "string"
+        },
+        "effect": {
+          "description": "The random-effect id of its coordinate; omitted, `Z_<covariate>`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mean": {
+          "description": "The id of its mean parameter; omitted, `MU_<covariate>`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "transform": {
+          "$ref": "#/$defs/FremTransform",
+          "description": "The fixed transform and its reference, `z = c - reference` or `z = ln(c / reference)`."
+        },
+        "unit": {
+          "description": "The unit `c` and the reference are read in; omitted, the unit the events record it in.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "covariate",
+        "transform"
+      ],
+      "type": "object"
+    },
+    "FremTransform": {
+      "description": "The fixed map from a covariate value to its Gaussian coordinate. Never fitted.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`z = c - reference`.",
+          "properties": {
+            "kind": {
+              "const": "identity",
+              "type": "string"
+            },
+            "reference": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "reference"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`z = ln(c / reference)`; requires `c > 0`.",
+          "properties": {
+            "kind": {
+              "const": "log",
+              "type": "string"
+            },
+            "reference": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "reference"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.frem-construction-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What to model jointly with a base model's random effects. Every transform and reference is\ndeclared; nothing is read off the data silently (the record says what the data held).",
+  "properties": {
+    "covariates": {
+      "items": {
+        "$ref": "#/$defs/FremCovariateRequest"
+      },
+      "type": "array"
+    },
+    "hold_means": {
+      "default": false,
+      "description": "Holds each covariate's mean at its initial value, the sample mean of its coordinate.",
+      "type": "boolean"
+    },
+    "hold_response_covariance": {
+      "default": false,
+      "description": "Holds the base model's response block where it is: the fit estimates the covariate block\nwith the response effects' marginal covariance fixed (the PsN FREM's intermediate model).",
+      "type": "boolean"
+    },
+    "schema_version": {
+      "const": "mantra.frem-construction-request/v1alpha1"
+    },
+    "targets": {
+      "description": "The response effects the covariates are associated with. Omitted, every response effect.\nA set that cuts a group of correlated response effects is refused: the joint block's\nstructural zeros are whole groups (`docs/frem.md`).",
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "covariates"
+  ],
+  "title": "MANTRA FREM construction request",
+  "type": "object"
+}

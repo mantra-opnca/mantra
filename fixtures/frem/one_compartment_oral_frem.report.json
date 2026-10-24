@@ -1,0 +1,1326 @@
+{
+  "schema_version": "mantra.frem-report/v1alpha1",
+  "model_hash": "7353c28dd766677e86ea9714fdac039e0a58529482a4028161cac10f8128bf1e",
+  "interpretation": "associations conditional on the fitted joint model, not causal effects: each subset's coefficients and remaining variability are conditional on exactly the covariates it names, so a marginal coefficient and a mutually adjusted one are different quantities; coefficients are per unit of each covariate's Gaussian coordinate",
+  "covariates": [
+    {
+      "covariate": "WT",
+      "effect": "Z_WT",
+      "transform": {
+        "kind": "log",
+        "reference": 70.0
+      },
+      "unit": "kg",
+      "mean": {
+        "estimate": 0.028518958989607282,
+        "standard_error": 0.07834683222705838
+      },
+      "contrast_values": [
+        50.0,
+        100.0
+      ]
+    },
+    {
+      "covariate": "AGE",
+      "effect": "Z_AGE",
+      "transform": {
+        "kind": "identity",
+        "reference": 40.0
+      },
+      "unit": "a",
+      "mean": {
+        "estimate": 5.05590514782304,
+        "standard_error": 5.0989472267046425
+      },
+      "contrast_values": [
+        29.05,
+        59.65
+      ]
+    }
+  ],
+  "subsets": [
+    {
+      "subset": [],
+      "kind": "none",
+      "effects": [
+        {
+          "effect": "ETA_CL",
+          "link": {
+            "kind": "log",
+            "individual": "CL_i",
+            "theta": "CL"
+          },
+          "coefficients": [],
+          "marginal_variance": {
+            "estimate": 0.13709739949733427,
+            "standard_error": 0.096116693378008
+          },
+          "remaining_variance": {
+            "estimate": 0.13709739949733427,
+            "standard_error": 0.096116693378008
+          },
+          "fraction_explained": {
+            "estimate": 0.0,
+            "standard_error": 0.0
+          },
+          "contrasts": []
+        },
+        {
+          "effect": "ETA_V",
+          "link": {
+            "kind": "log",
+            "individual": "V_i",
+            "theta": "V"
+          },
+          "coefficients": [],
+          "marginal_variance": {
+            "estimate": 0.09894112940572049,
+            "standard_error": 0.06114766342506166
+          },
+          "remaining_variance": {
+            "estimate": 0.09894112940572049,
+            "standard_error": 0.06114766342506166
+          },
+          "fraction_explained": {
+            "estimate": 0.0,
+            "standard_error": 0.0
+          },
+          "contrasts": []
+        },
+        {
+          "effect": "ETA_KA",
+          "link": {
+            "kind": "log",
+            "individual": "Ka_i",
+            "theta": "Ka"
+          },
+          "coefficients": [],
+          "marginal_variance": {
+            "estimate": 0.06329074505987381,
+            "standard_error": 0.05856396150455103
+          },
+          "remaining_variance": {
+            "estimate": 0.06329074505987381,
+            "standard_error": 0.05856396150455103
+          },
+          "fraction_explained": {
+            "estimate": 0.0,
+            "standard_error": 0.0
+          },
+          "contrasts": []
+        }
+      ],
+      "remaining_covariance": [
+        [
+          0.13709739949733427,
+          0.017588925785941314,
+          0.0
+        ],
+        [
+          0.017588925785941314,
+          0.09894112940572049,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.06329074505987381
+        ]
+      ]
+    },
+    {
+      "subset": [
+        "WT"
+      ],
+      "kind": "marginal",
+      "effects": [
+        {
+          "effect": "ETA_CL",
+          "link": {
+            "kind": "log",
+            "individual": "CL_i",
+            "theta": "CL"
+          },
+          "coefficients": [
+            {
+              "estimate": -1.4234721478499104,
+              "standard_error": 0.8992434326017039
+            }
+          ],
+          "marginal_variance": {
+            "estimate": 0.13709739949733427,
+            "standard_error": 0.096116693378008
+          },
+          "remaining_variance": {
+            "estimate": 0.0814852355205977,
+            "standard_error": 0.05902717867023374
+          },
+          "fraction_explained": {
+            "estimate": 0.4056398165146662,
+            "standard_error": 0.3662152063448699
+          },
+          "contrasts": [
+            {
+              "covariate": "WT",
+              "value": 50.0,
+              "shift": {
+                "estimate": 0.4789588573550612,
+                "standard_error": 0.3025704490344322
+              },
+              "ratio": {
+                "estimate": 1.6143927138060334,
+                "standard_error": 0.4884675283342072
+              },
+              "conditional_median": {
+                "estimate": 6.008011010207535,
+                "standard_error": 2.324027022478461
+              },
+              "conditional_mean": {
+                "estimate": 6.257848054881782,
+                "standard_error": 2.4227003758511017
+              }
+            },
+            {
+              "covariate": "WT",
+              "value": 100.0,
+              "shift": {
+                "estimate": -0.5077168485327138,
+                "standard_error": 0.32073760091048603
+              },
+              "ratio": {
+                "estimate": 0.6018681674918086,
+                "standard_error": 0.19304175210571325
+              },
+              "conditional_median": {
+                "estimate": 2.2398704764091737,
+                "standard_error": 0.6515742753582281
+              },
+              "conditional_mean": {
+                "estimate": 2.333013218546032,
+                "standard_error": 0.6903499724275047
+              }
+            }
+          ]
+        },
+        {
+          "effect": "ETA_V",
+          "link": {
+            "kind": "log",
+            "individual": "V_i",
+            "theta": "V"
+          },
+          "coefficients": [
+            {
+              "estimate": -0.9385694623646208,
+              "standard_error": 0.7781666158676062
+            }
+          ],
+          "marginal_variance": {
+            "estimate": 0.09894112940572049,
+            "standard_error": 0.06114766342506166
+          },
+          "remaining_variance": {
+            "estimate": 0.07476400272252202,
+            "standard_error": 0.05003728030672925
+          },
+          "fraction_explained": {
+            "estimate": 0.24435870934985116,
+            "standard_error": 0.3395427134099591
+          },
+          "contrasts": [
+            {
+              "covariate": "WT",
+              "value": 50.0,
+              "shift": {
+                "estimate": 0.31580256622619324,
+                "standard_error": 0.26183146170493365
+              },
+              "ratio": {
+                "estimate": 1.3713594762197867,
+                "standard_error": 0.359065056181539
+              },
+              "conditional_median": {
+                "estimate": 27.374599685524544,
+                "standard_error": 9.065114171768775
+              },
+              "conditional_mean": {
+                "estimate": 28.41728441010254,
+                "standard_error": 9.320195057602612
+              }
+            },
+            {
+              "covariate": "WT",
+              "value": 100.0,
+              "shift": {
+                "estimate": -0.33476421037150733,
+                "standard_error": 0.27755253408957153
+              },
+              "ratio": {
+                "estimate": 0.7155067755409866,
+                "standard_error": 0.19859071870965908
+              },
+              "conditional_median": {
+                "estimate": 14.282696763584278,
+                "standard_error": 3.7474302717328447
+              },
+              "conditional_mean": {
+                "estimate": 14.826717494928298,
+                "standard_error": 3.9331564116512587
+              }
+            }
+          ]
+        },
+        {
+          "effect": "ETA_KA",
+          "link": {
+            "kind": "log",
+            "individual": "Ka_i",
+            "theta": "Ka"
+          },
+          "coefficients": [
+            {
+              "estimate": 0.0,
+              "standard_error": 0.0
+            }
+          ],
+          "marginal_variance": {
+            "estimate": 0.06329074505987381,
+            "standard_error": 0.05856396150455103
+          },
+          "remaining_variance": {
+            "estimate": 0.06329074505987381,
+            "standard_error": 0.05856396150455103
+          },
+          "fraction_explained": {
+            "estimate": 0.0,
+            "standard_error": 0.0
+          },
+          "contrasts": [
+            {
+              "covariate": "WT",
+              "value": 50.0,
+              "shift": {
+                "estimate": -0.0,
+                "standard_error": 0.0
+              },
+              "ratio": {
+                "estimate": 1.0,
+                "standard_error": 0.0
+              },
+              "conditional_median": {
+                "estimate": 1.4229388638546632,
+                "standard_error": 0.18049599733996402
+              },
+              "conditional_mean": {
+                "estimate": 1.4686883563102935,
+                "standard_error": 0.19175639324976065
+              }
+            },
+            {
+              "covariate": "WT",
+              "value": 100.0,
+              "shift": {
+                "estimate": 0.0,
+                "standard_error": 0.0
+              },
+              "ratio": {
+                "estimate": 1.0,
+                "standard_error": 0.0
+              },
+              "conditional_median": {
+                "estimate": 1.4229388638546632,
+                "standard_error": 0.18049599733996402
+              },
+              "conditional_mean": {
+                "estimate": 1.4686883563102935,
+                "standard_error": 0.19175639324976065
+              }
+            }
+          ]
+        }
+      ],
+      "remaining_covariance": [
+        [
+          0.0814852355205977,
+          -0.019079075708445668,
+          0.0
+        ],
+        [
+          -0.019079075708445668,
+          0.07476400272252202,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.06329074505987381
+        ]
+      ]
+    },
+    {
+      "subset": [
+        "AGE"
+      ],
+      "kind": "marginal",
+      "effects": [
+        {
+          "effect": "ETA_CL",
+          "link": {
+            "kind": "log",
+            "individual": "CL_i",
+            "theta": "CL"
+          },
+          "coefficients": [
+            {
+              "estimate": 0.012682035797260514,
+              "standard_error": 0.013638325988122188
+            }
+          ],
+          "marginal_variance": {
+            "estimate": 0.13709739949733427,
+            "standard_error": 0.096116693378008
+          },
+          "remaining_variance": {
+            "estimate": 0.11594719454447605,
+            "standard_error": 0.07910233277142652
+          },
+          "fraction_explained": {
+            "estimate": 0.15427137954771686,
+            "standard_error": 0.3049611285607072
+          },
+          "contrasts": [
+            {
+              "covariate": "AGE",
+              "value": 29.05,
+              "shift": {
+                "estimate": -0.1388682919800026,
+                "standard_error": 0.14933966956993794
+              },
+              "ratio": {
+                "estimate": 0.8703426520170814,
+                "standard_error": 0.12997668406485444
+              },
+              "conditional_median": {
+                "estimate": 2.916987728063926,
+                "standard_error": 0.7292097673431406
+              },
+              "conditional_mean": {
+                "estimate": 3.091094023340823,
+                "standard_error": 0.7902860299167668
+              }
+            },
+            {
+              "covariate": "AGE",
+              "value": 59.65,
+              "shift": {
+                "estimate": 0.24920200341616908,
+                "standard_error": 0.267993105666601
+              },
+              "ratio": {
+                "estimate": 1.2830011775157055,
+                "standard_error": 0.3438354701363399
+              },
+              "conditional_median": {
+                "estimate": 4.300029053191144,
+                "standard_error": 1.1252591708108208
+              },
+              "conditional_mean": {
+                "estimate": 4.556684959155835,
+                "standard_error": 1.2418717709855733
+              }
+            }
+          ]
+        },
+        {
+          "effect": "ETA_V",
+          "link": {
+            "kind": "log",
+            "individual": "V_i",
+            "theta": "V"
+          },
+          "coefficients": [
+            {
+              "estimate": -0.015155445415839137,
+              "standard_error": 0.0113195032333792
+            }
+          ],
+          "marginal_variance": {
+            "estimate": 0.09894112940572049,
+            "standard_error": 0.06114766342506166
+          },
+          "remaining_variance": {
+            "estimate": 0.0687364632322237,
+            "standard_error": 0.04591885070530638
+          },
+          "fraction_explained": {
+            "estimate": 0.3052791731296979,
+            "standard_error": 0.3720969953465683
+          },
+          "contrasts": [
+            {
+              "covariate": "AGE",
+              "value": 29.05,
+              "shift": {
+                "estimate": 0.16595212730343856,
+                "standard_error": 0.12394856040550221
+              },
+              "ratio": {
+                "estimate": 1.1805165858582027,
+                "standard_error": 0.1463233313519427
+              },
+              "conditional_median": {
+                "estimate": 24.769736268657482,
+                "standard_error": 5.165859667610289
+              },
+              "conditional_mean": {
+                "estimate": 25.635826040095818,
+                "standard_error": 5.329088337297422
+              }
+            },
+            {
+              "covariate": "AGE",
+              "value": 59.65,
+              "shift": {
+                "estimate": -0.297804502421239,
+                "standard_error": 0.2224282385359012
+              },
+              "ratio": {
+                "estimate": 0.7424464720484505,
+                "standard_error": 0.1651410609849311
+              },
+              "conditional_median": {
+                "estimate": 15.578098204241773,
+                "standard_error": 3.275464643714588
+              },
+              "conditional_mean": {
+                "estimate": 16.122796434647555,
+                "standard_error": 3.47232526210838
+              }
+            }
+          ]
+        },
+        {
+          "effect": "ETA_KA",
+          "link": {
+            "kind": "log",
+            "individual": "Ka_i",
+            "theta": "Ka"
+          },
+          "coefficients": [
+            {
+              "estimate": 0.0,
+              "standard_error": 0.0
+            }
+          ],
+          "marginal_variance": {
+            "estimate": 0.06329074505987381,
+            "standard_error": 0.05856396150455103
+          },
+          "remaining_variance": {
+            "estimate": 0.06329074505987381,
+            "standard_error": 0.05856396150455103
+          },
+          "fraction_explained": {
+            "estimate": 0.0,
+            "standard_error": 0.0
+          },
+          "contrasts": [
+            {
+              "covariate": "AGE",
+              "value": 29.05,
+              "shift": {
+                "estimate": -0.0,
+                "standard_error": 0.0
+              },
+              "ratio": {
+                "estimate": 1.0,
+                "standard_error": 0.0
+              },
+              "conditional_median": {
+                "estimate": 1.4229388638546632,
+                "standard_error": 0.18049599733996402
+              },
+              "conditional_mean": {
+                "estimate": 1.4686883563102935,
+                "standard_error": 0.19175639324976065
+              }
+            },
+            {
+              "covariate": "AGE",
+              "value": 59.65,
+              "shift": {
+                "estimate": 0.0,
+                "standard_error": 0.0
+              },
+              "ratio": {
+                "estimate": 1.0,
+                "standard_error": 0.0
+              },
+              "conditional_median": {
+                "estimate": 1.4229388638546632,
+                "standard_error": 0.18049599733996402
+              },
+              "conditional_mean": {
+                "estimate": 1.4686883563102935,
+                "standard_error": 0.19175639324976065
+              }
+            }
+          ]
+        }
+      ],
+      "remaining_covariance": [
+        [
+          0.11594719454447605,
+          0.04286410887335179,
+          0.0
+        ],
+        [
+          0.04286410887335179,
+          0.0687364632322237,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.06329074505987381
+        ]
+      ]
+    },
+    {
+      "subset": [
+        "WT",
+        "AGE"
+      ],
+      "kind": "all",
+      "effects": [
+        {
+          "effect": "ETA_CL",
+          "link": {
+            "kind": "log",
+            "individual": "CL_i",
+            "theta": "CL"
+          },
+          "coefficients": [
+            {
+              "estimate": -2.266618742888524,
+              "standard_error": 0.3139940341032423
+            },
+            {
+              "estimate": 0.027294898380603824,
+              "standard_error": 0.00621039420424531
+            }
+          ],
+          "marginal_variance": {
+            "estimate": 0.13709739949733427,
+            "standard_error": 0.096116693378008
+          },
+          "remaining_variance": {
+            "estimate": 0.0030247048745728478,
+            "standard_error": 0.0074630419231355005
+          },
+          "fraction_explained": {
+            "estimate": 0.9779375474249483,
+            "standard_error": 0.056871886896311424
+          },
+          "contrasts": [
+            {
+              "covariate": "WT",
+              "value": 50.0,
+              "shift": {
+                "estimate": 0.7626542779872635,
+                "standard_error": 0.10565027494043525
+              },
+              "ratio": {
+                "estimate": 2.143959338951124,
+                "standard_error": 0.22650989362130008
+              },
+              "conditional_median": {
+                "estimate": 8.172990129601617,
+                "standard_error": 1.801842331725544
+              },
+              "conditional_mean": {
+                "estimate": 8.185359922529587,
+                "standard_error": 1.7860692840460255
+              }
+            },
+            {
+              "covariate": "WT",
+              "value": 100.0,
+              "shift": {
+                "estimate": -0.8084461130502443,
+                "standard_error": 0.11199380451087025
+              },
+              "ratio": {
+                "estimate": 0.44554986271410935,
+                "standard_error": 0.04989882422464907
+              },
+              "conditional_median": {
+                "estimate": 1.6984811997364033,
+                "standard_error": 0.2845982591494715
+              },
+              "conditional_mean": {
+                "estimate": 1.7010518452895766,
+                "standard_error": 0.2856736768841999
+              }
+            },
+            {
+              "covariate": "AGE",
+              "value": 29.05,
+              "shift": {
+                "estimate": -0.29887913726761184,
+                "standard_error": 0.06800381653648616
+              },
+              "ratio": {
+                "estimate": 0.741649041747957,
+                "standard_error": 0.050434965369488834
+              },
+              "conditional_median": {
+                "estimate": 2.308641811873618,
+                "standard_error": 0.4751409232522411
+              },
+              "conditional_mean": {
+                "estimate": 2.312135933450285,
+                "standard_error": 0.47314843528773654
+              }
+            },
+            {
+              "covariate": "AGE",
+              "value": 59.65,
+              "shift": {
+                "estimate": 0.5363447531788651,
+                "standard_error": 0.12203424611342033
+              },
+              "ratio": {
+                "estimate": 1.709745883239493,
+                "standard_error": 0.20864754990665543
+              },
+              "conditional_median": {
+                "estimate": 5.322181532686319,
+                "standard_error": 0.9648892270669402
+              },
+              "conditional_mean": {
+                "estimate": 5.330236636441548,
+                "standard_error": 0.9698036995416589
+              }
+            }
+          ]
+        },
+        {
+          "effect": "ETA_V",
+          "link": {
+            "kind": "log",
+            "individual": "V_i",
+            "theta": "V"
+          },
+          "coefficients": [
+            {
+              "estimate": -0.5873924690628711,
+              "standard_error": 0.8915781270924574
+            },
+            {
+              "estimate": -0.011368533541119578,
+              "standard_error": 0.01260749502418705
+            }
+          ],
+          "marginal_variance": {
+            "estimate": 0.09894112940572049,
+            "standard_error": 0.06114766342506166
+          },
+          "remaining_variance": {
+            "estimate": 0.061152778999257876,
+            "standard_error": 0.04080195666751304
+          },
+          "fraction_explained": {
+            "estimate": 0.3819276233598138,
+            "standard_error": 0.34337853348726355
+          },
+          "contrasts": [
+            {
+              "covariate": "WT",
+              "value": 50.0,
+              "shift": {
+                "estimate": 0.19764125784004086,
+                "standard_error": 0.29999128654535123
+              },
+              "ratio": {
+                "estimate": 1.2185251790479494,
+                "standard_error": 0.3655469361504988
+              },
+              "conditional_median": {
+                "estimate": 24.081383040155607,
+                "standard_error": 8.962481151423034
+              },
+              "conditional_mean": {
+                "estimate": 24.829077433491793,
+                "standard_error": 9.23719586285212
+              }
+            },
+            {
+              "covariate": "WT",
+              "value": 100.0,
+              "shift": {
+                "estimate": -0.20950817597303317,
+                "standard_error": 0.31800357849770233
+              },
+              "ratio": {
+                "estimate": 0.8109830088307759,
+                "standard_error": 0.25789549890902047
+              },
+              "conditional_median": {
+                "estimate": 16.02723752493203,
+                "standard_error": 4.689971666804819
+              },
+              "conditional_mean": {
+                "estimate": 16.524861586559908,
+                "standard_error": 4.8647536855072016
+              }
+            },
+            {
+              "covariate": "AGE",
+              "value": 29.05,
+              "shift": {
+                "estimate": 0.12448544227525937,
+                "standard_error": 0.1380520705148482
+              },
+              "ratio": {
+                "estimate": 1.1325655327629571,
+                "standard_error": 0.15635301679167837
+              },
+              "conditional_median": {
+                "estimate": 23.31296500887853,
+                "standard_error": 5.144288144938843
+              },
+              "conditional_mean": {
+                "estimate": 24.036801060990445,
+                "standard_error": 5.3119301333139495
+              }
+            },
+            {
+              "covariate": "AGE",
+              "value": 59.65,
+              "shift": {
+                "estimate": -0.2233916840829997,
+                "standard_error": 0.2477372772252755
+              },
+              "ratio": {
+                "estimate": 0.7998015184108795,
+                "standard_error": 0.1981406504917524
+              },
+              "conditional_median": {
+                "estimate": 16.463281173031472,
+                "standard_error": 3.8005352887874597
+              },
+              "conditional_mean": {
+                "estimate": 16.974443800546126,
+                "standard_error": 3.9476827603603213
+              }
+            }
+          ]
+        },
+        {
+          "effect": "ETA_KA",
+          "link": {
+            "kind": "log",
+            "individual": "Ka_i",
+            "theta": "Ka"
+          },
+          "coefficients": [
+            {
+              "estimate": 0.0,
+              "standard_error": 0.0
+            },
+            {
+              "estimate": 0.0,
+              "standard_error": 0.0
+            }
+          ],
+          "marginal_variance": {
+            "estimate": 0.06329074505987381,
+            "standard_error": 0.05856396150455103
+          },
+          "remaining_variance": {
+            "estimate": 0.06329074505987381,
+            "standard_error": 0.05856396150455103
+          },
+          "fraction_explained": {
+            "estimate": 0.0,
+            "standard_error": 0.0
+          },
+          "contrasts": [
+            {
+              "covariate": "WT",
+              "value": 50.0,
+              "shift": {
+                "estimate": -0.0,
+                "standard_error": 0.0
+              },
+              "ratio": {
+                "estimate": 1.0,
+                "standard_error": 0.0
+              },
+              "conditional_median": {
+                "estimate": 1.4229388638546632,
+                "standard_error": 0.18049599733996402
+              },
+              "conditional_mean": {
+                "estimate": 1.4686883563102935,
+                "standard_error": 0.19175639324976065
+              }
+            },
+            {
+              "covariate": "WT",
+              "value": 100.0,
+              "shift": {
+                "estimate": 0.0,
+                "standard_error": 0.0
+              },
+              "ratio": {
+                "estimate": 1.0,
+                "standard_error": 0.0
+              },
+              "conditional_median": {
+                "estimate": 1.4229388638546632,
+                "standard_error": 0.18049599733996402
+              },
+              "conditional_mean": {
+                "estimate": 1.4686883563102935,
+                "standard_error": 0.19175639324976065
+              }
+            },
+            {
+              "covariate": "AGE",
+              "value": 29.05,
+              "shift": {
+                "estimate": -0.0,
+                "standard_error": 0.0
+              },
+              "ratio": {
+                "estimate": 1.0,
+                "standard_error": 0.0
+              },
+              "conditional_median": {
+                "estimate": 1.4229388638546632,
+                "standard_error": 0.18049599733996402
+              },
+              "conditional_mean": {
+                "estimate": 1.4686883563102935,
+                "standard_error": 0.19175639324976065
+              }
+            },
+            {
+              "covariate": "AGE",
+              "value": 59.65,
+              "shift": {
+                "estimate": 0.0,
+                "standard_error": 0.0
+              },
+              "ratio": {
+                "estimate": 1.0,
+                "standard_error": 0.0
+              },
+              "conditional_median": {
+                "estimate": 1.4229388638546632,
+                "standard_error": 0.18049599733996402
+              },
+              "conditional_mean": {
+                "estimate": 1.4686883563102935,
+                "standard_error": 0.19175639324976065
+              }
+            }
+          ]
+        }
+      ],
+      "remaining_covariance": [
+        [
+          0.0030247048745728478,
+          0.013600334262804853,
+          0.0
+        ],
+        [
+          0.01360033426280485,
+          0.061152778999257876,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.06329074505987381
+        ]
+      ]
+    },
+    {
+      "subset": [
+        "WT",
+        "AGE"
+      ],
+      "kind": "requested",
+      "effects": [
+        {
+          "effect": "ETA_CL",
+          "link": {
+            "kind": "log",
+            "individual": "CL_i",
+            "theta": "CL"
+          },
+          "coefficients": [
+            {
+              "estimate": -2.266618742888524,
+              "standard_error": 0.3139940341032423
+            },
+            {
+              "estimate": 0.027294898380603824,
+              "standard_error": 0.00621039420424531
+            }
+          ],
+          "marginal_variance": {
+            "estimate": 0.13709739949733427,
+            "standard_error": 0.096116693378008
+          },
+          "remaining_variance": {
+            "estimate": 0.0030247048745728478,
+            "standard_error": 0.0074630419231355005
+          },
+          "fraction_explained": {
+            "estimate": 0.9779375474249483,
+            "standard_error": 0.056871886896311424
+          },
+          "contrasts": [
+            {
+              "covariate": "WT",
+              "value": 50.0,
+              "shift": {
+                "estimate": 0.7626542779872635,
+                "standard_error": 0.10565027494043525
+              },
+              "ratio": {
+                "estimate": 2.143959338951124,
+                "standard_error": 0.22650989362130008
+              },
+              "conditional_median": {
+                "estimate": 8.172990129601617,
+                "standard_error": 1.801842331725544
+              },
+              "conditional_mean": {
+                "estimate": 8.185359922529587,
+                "standard_error": 1.7860692840460255
+              }
+            },
+            {
+              "covariate": "WT",
+              "value": 100.0,
+              "shift": {
+                "estimate": -0.8084461130502443,
+                "standard_error": 0.11199380451087025
+              },
+              "ratio": {
+                "estimate": 0.44554986271410935,
+                "standard_error": 0.04989882422464907
+              },
+              "conditional_median": {
+                "estimate": 1.6984811997364033,
+                "standard_error": 0.2845982591494715
+              },
+              "conditional_mean": {
+                "estimate": 1.7010518452895766,
+                "standard_error": 0.2856736768841999
+              }
+            },
+            {
+              "covariate": "AGE",
+              "value": 29.05,
+              "shift": {
+                "estimate": -0.29887913726761184,
+                "standard_error": 0.06800381653648616
+              },
+              "ratio": {
+                "estimate": 0.741649041747957,
+                "standard_error": 0.050434965369488834
+              },
+              "conditional_median": {
+                "estimate": 2.308641811873618,
+                "standard_error": 0.4751409232522411
+              },
+              "conditional_mean": {
+                "estimate": 2.312135933450285,
+                "standard_error": 0.47314843528773654
+              }
+            },
+            {
+              "covariate": "AGE",
+              "value": 59.65,
+              "shift": {
+                "estimate": 0.5363447531788651,
+                "standard_error": 0.12203424611342033
+              },
+              "ratio": {
+                "estimate": 1.709745883239493,
+                "standard_error": 0.20864754990665543
+              },
+              "conditional_median": {
+                "estimate": 5.322181532686319,
+                "standard_error": 0.9648892270669402
+              },
+              "conditional_mean": {
+                "estimate": 5.330236636441548,
+                "standard_error": 0.9698036995416589
+              }
+            }
+          ]
+        },
+        {
+          "effect": "ETA_V",
+          "link": {
+            "kind": "log",
+            "individual": "V_i",
+            "theta": "V"
+          },
+          "coefficients": [
+            {
+              "estimate": -0.5873924690628711,
+              "standard_error": 0.8915781270924574
+            },
+            {
+              "estimate": -0.011368533541119578,
+              "standard_error": 0.01260749502418705
+            }
+          ],
+          "marginal_variance": {
+            "estimate": 0.09894112940572049,
+            "standard_error": 0.06114766342506166
+          },
+          "remaining_variance": {
+            "estimate": 0.061152778999257876,
+            "standard_error": 0.04080195666751304
+          },
+          "fraction_explained": {
+            "estimate": 0.3819276233598138,
+            "standard_error": 0.34337853348726355
+          },
+          "contrasts": [
+            {
+              "covariate": "WT",
+              "value": 50.0,
+              "shift": {
+                "estimate": 0.19764125784004086,
+                "standard_error": 0.29999128654535123
+              },
+              "ratio": {
+                "estimate": 1.2185251790479494,
+                "standard_error": 0.3655469361504988
+              },
+              "conditional_median": {
+                "estimate": 24.081383040155607,
+                "standard_error": 8.962481151423034
+              },
+              "conditional_mean": {
+                "estimate": 24.829077433491793,
+                "standard_error": 9.23719586285212
+              }
+            },
+            {
+              "covariate": "WT",
+              "value": 100.0,
+              "shift": {
+                "estimate": -0.20950817597303317,
+                "standard_error": 0.31800357849770233
+              },
+              "ratio": {
+                "estimate": 0.8109830088307759,
+                "standard_error": 0.25789549890902047
+              },
+              "conditional_median": {
+                "estimate": 16.02723752493203,
+                "standard_error": 4.689971666804819
+              },
+              "conditional_mean": {
+                "estimate": 16.524861586559908,
+                "standard_error": 4.8647536855072016
+              }
+            },
+            {
+              "covariate": "AGE",
+              "value": 29.05,
+              "shift": {
+                "estimate": 0.12448544227525937,
+                "standard_error": 0.1380520705148482
+              },
+              "ratio": {
+                "estimate": 1.1325655327629571,
+                "standard_error": 0.15635301679167837
+              },
+              "conditional_median": {
+                "estimate": 23.31296500887853,
+                "standard_error": 5.144288144938843
+              },
+              "conditional_mean": {
+                "estimate": 24.036801060990445,
+                "standard_error": 5.3119301333139495
+              }
+            },
+            {
+              "covariate": "AGE",
+              "value": 59.65,
+              "shift": {
+                "estimate": -0.2233916840829997,
+                "standard_error": 0.2477372772252755
+              },
+              "ratio": {
+                "estimate": 0.7998015184108795,
+                "standard_error": 0.1981406504917524
+              },
+              "conditional_median": {
+                "estimate": 16.463281173031472,
+                "standard_error": 3.8005352887874597
+              },
+              "conditional_mean": {
+                "estimate": 16.974443800546126,
+                "standard_error": 3.9476827603603213
+              }
+            }
+          ]
+        },
+        {
+          "effect": "ETA_KA",
+          "link": {
+            "kind": "log",
+            "individual": "Ka_i",
+            "theta": "Ka"
+          },
+          "coefficients": [
+            {
+              "estimate": 0.0,
+              "standard_error": 0.0
+            },
+            {
+              "estimate": 0.0,
+              "standard_error": 0.0
+            }
+          ],
+          "marginal_variance": {
+            "estimate": 0.06329074505987381,
+            "standard_error": 0.05856396150455103
+          },
+          "remaining_variance": {
+            "estimate": 0.06329074505987381,
+            "standard_error": 0.05856396150455103
+          },
+          "fraction_explained": {
+            "estimate": 0.0,
+            "standard_error": 0.0
+          },
+          "contrasts": [
+            {
+              "covariate": "WT",
+              "value": 50.0,
+              "shift": {
+                "estimate": -0.0,
+                "standard_error": 0.0
+              },
+              "ratio": {
+                "estimate": 1.0,
+                "standard_error": 0.0
+              },
+              "conditional_median": {
+                "estimate": 1.4229388638546632,
+                "standard_error": 0.18049599733996402
+              },
+              "conditional_mean": {
+                "estimate": 1.4686883563102935,
+                "standard_error": 0.19175639324976065
+              }
+            },
+            {
+              "covariate": "WT",
+              "value": 100.0,
+              "shift": {
+                "estimate": 0.0,
+                "standard_error": 0.0
+              },
+              "ratio": {
+                "estimate": 1.0,
+                "standard_error": 0.0
+              },
+              "conditional_median": {
+                "estimate": 1.4229388638546632,
+                "standard_error": 0.18049599733996402
+              },
+              "conditional_mean": {
+                "estimate": 1.4686883563102935,
+                "standard_error": 0.19175639324976065
+              }
+            },
+            {
+              "covariate": "AGE",
+              "value": 29.05,
+              "shift": {
+                "estimate": -0.0,
+                "standard_error": 0.0
+              },
+              "ratio": {
+                "estimate": 1.0,
+                "standard_error": 0.0
+              },
+              "conditional_median": {
+                "estimate": 1.4229388638546632,
+                "standard_error": 0.18049599733996402
+              },
+              "conditional_mean": {
+                "estimate": 1.4686883563102935,
+                "standard_error": 0.19175639324976065
+              }
+            },
+            {
+              "covariate": "AGE",
+              "value": 59.65,
+              "shift": {
+                "estimate": 0.0,
+                "standard_error": 0.0
+              },
+              "ratio": {
+                "estimate": 1.0,
+                "standard_error": 0.0
+              },
+              "conditional_median": {
+                "estimate": 1.4229388638546632,
+                "standard_error": 0.18049599733996402
+              },
+              "conditional_mean": {
+                "estimate": 1.4686883563102935,
+                "standard_error": 0.19175639324976065
+              }
+            }
+          ]
+        }
+      ],
+      "remaining_covariance": [
+        [
+          0.0030247048745728478,
+          0.013600334262804853,
+          0.0
+        ],
+        [
+          0.01360033426280485,
+          0.061152778999257876,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.06329074505987381
+        ]
+      ]
+    }
+  ],
+  "uncertainty": {
+    "status": "warning",
+    "qualified": false,
+    "standard_error": "delta method on the fitted point's coordinate covariance, exact first-order derivatives of each quantity",
+    "draws": 0,
+    "failed_draws": 0,
+    "quantile_probabilities": [
+      0.05,
+      0.5,
+      0.95
+    ]
+  }
+}

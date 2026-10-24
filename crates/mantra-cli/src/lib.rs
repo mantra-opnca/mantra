@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+pub mod frem_cli;
 pub mod jobs_cli;
 pub mod model_cli;
 pub mod progress;
@@ -155,6 +156,7 @@ impl Command {
             Command::Ui { .. } => ("ui", false),
             Command::Project { action } => (action.name(), true),
             Command::Model { action } => (action.name(), true),
+            Command::Frem { action } => (action.name(), true),
             Command::Job { action } => (action.name(), true),
             Command::SuperviseJob { .. } => ("supervise-job", false),
         }
@@ -1313,6 +1315,13 @@ enum Command {
         #[command(subcommand)]
         action: model_cli::ModelCommand,
     },
+    /// The full random-effects model workflow (issue #212, `docs/frem.md`): construct a FREM
+    /// package from a base model and declared baseline covariates, report a fitted one's
+    /// covariate subsets, and simulate it under a named experiment.
+    Frem {
+        #[command(subcommand)]
+        action: frem_cli::FremCommand,
+    },
     /// Detached local jobs (issue #189, `docs/job-contract.md`): submit a `mantra` command as a
     /// job that outlives the terminal or session that submitted it, list, report, reattach to,
     /// cancel and reconcile jobs under a jobs root.
@@ -2005,6 +2014,41 @@ PFIM; issue #49)",
             )?,
         ),
         (
+            "frem-construction-request.schema.json",
+            contract_schema::<mantra_api::frem::FremConstructionRequest>(
+                mantra_api::frem::FREM_CONSTRUCTION_REQUEST_SCHEMA,
+                "MANTRA FREM construction request",
+            )?,
+        ),
+        (
+            "frem-construction-report.schema.json",
+            contract_schema::<mantra_api::frem::FremConstructionReport>(
+                mantra_api::frem::FREM_CONSTRUCTION_REPORT_SCHEMA,
+                "MANTRA FREM construction report",
+            )?,
+        ),
+        (
+            "frem-report-request.schema.json",
+            contract_schema::<mantra_api::frem::FremReportRequest>(
+                mantra_api::frem::FREM_REPORT_REQUEST_SCHEMA,
+                "MANTRA FREM report request",
+            )?,
+        ),
+        (
+            "frem-report.schema.json",
+            contract_schema::<mantra_api::frem::FremReport>(
+                mantra_api::frem::FREM_REPORT_SCHEMA,
+                "MANTRA FREM report",
+            )?,
+        ),
+        (
+            "frem-simulation-report.schema.json",
+            contract_schema::<engine::frem::FremSimulationReport>(
+                engine::frem::FREM_SIMULATION_REPORT_SCHEMA,
+                "MANTRA FREM simulation report",
+            )?,
+        ),
+        (
             "covariate-screening-report.schema.json",
             contract_schema::<screening::covariate_score::CovariateScreeningReport>(
                 screening::covariate_score::COVARIATE_SCREENING_REPORT_SCHEMA,
@@ -2139,7 +2183,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 55] = [
+        let cases: [(&str, &[&str]); 60] = [
             (
                 "model-package.schema.json",
                 &[
@@ -2404,6 +2448,26 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "covariate-screening-report.schema.json",
                 &["fixtures/screening/wt_covariates.covariate-screening-report.json"],
+            ),
+            (
+                "frem-construction-request.schema.json",
+                &["fixtures/frem/one_compartment_oral_frem.construction-request.json"],
+            ),
+            (
+                "frem-construction-report.schema.json",
+                &["fixtures/frem/one_compartment_oral_frem.construction-report.json"],
+            ),
+            (
+                "frem-report-request.schema.json",
+                &["fixtures/frem/one_compartment_oral_frem.report-request.json"],
+            ),
+            (
+                "frem-report.schema.json",
+                &["fixtures/frem/one_compartment_oral_frem.report.json"],
+            ),
+            (
+                "frem-simulation-report.schema.json",
+                &["fixtures/frem/one_compartment_oral_frem.simulation-report.json"],
             ),
             (
                 "project-archive.schema.json",
@@ -2713,7 +2777,7 @@ impl Ctx<'_> {
         if model.frem.is_some()
             && !FREM_COMMANDS
                 .iter()
-                .any(|command| self.command == *command || self.command.starts_with("frem "))
+                .any(|command| self.command == *command || self.command.starts_with("frem-"))
         {
             anyhow::bail!(
                 "`mantra {}` does not support a FREM model (issue #212): it would evaluate the \
@@ -6254,6 +6318,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
         Command::Ui { .. } => anyhow::bail!("`mantra ui` is launched before a run starts"),
         Command::Project { action } => return project_cli::run(ctx, action),
         Command::Model { action } => return model_cli::run(ctx, action),
+        Command::Frem { action } => return frem_cli::run(ctx, action),
         Command::Job { action } => return jobs_cli::run(ctx, action),
         Command::SuperviseJob { job_dir } => return jobs_cli::supervise(ctx, &job_dir),
     }

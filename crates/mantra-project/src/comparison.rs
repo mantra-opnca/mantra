@@ -934,10 +934,23 @@ fn enum_word<T: Serialize>(value: &T) -> String {
 
 /// The objective by its name with its quadrature declaration.
 pub fn objective_declaration(fit: &LoadedFit) -> (String, Option<Quadrature>) {
-    let name = fit.result.objective_name();
+    let mut name = fit.result.objective_name();
     let Some(population) = fit.result.population() else {
         return (name, None);
     };
+    // Issue #212: a FREM fit's objective is the joint density of the responses and the observed
+    // covariates; under its own name it is never ranked against a response-only objective.
+    if let Some(frem) = &population.population_evaluation.frem {
+        let covariates: Vec<&str> = frem
+            .covariates
+            .iter()
+            .map(|covariate| covariate.covariate.0.as_str())
+            .collect();
+        name = format!(
+            "{name} + FREM covariate density ({})",
+            covariates.join(", ")
+        );
+    }
     let declaration = population.marginal_approximation.as_ref().or(population
         .population_evaluation
         .marginal_approximation

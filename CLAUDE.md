@@ -357,6 +357,17 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   back, round trip exact over every fixture. A component kind's slots come from the grammar's schema
   (`kinds`, the refusal naming every field, `--scaffold`), `new --template` starts from a compiling
   package, and `rename` classifies every string position or refuses by name.
+- A `frem` section (#212, `docs/frem.md`) declares baseline covariates modelled jointly with the
+  response effects: one Gaussian coordinate per covariate (a fixed `identity`/`log` transform with
+  a declared reference and unit) as a trailing row of the single subject block, and a
+  `covariate_mean`-role parameter as its mean. Compilation splits the block (the plan's Omega is the
+  response block, `plan.frem()` the joint factor's covariate rows), and each subject's observed
+  covariates are a Gaussian term `z_O | w` in the response effects' whitened coordinates, added
+  where the prior is (`EtaSearchBasis`, the closures after `compose`, a cell-less chart coordinate
+  of the moving basis): the Laplace value is then the joint observed-data likelihood `p(y, c_O)`
+  with missing covariates marginalized, never imputed, and no small-residual construction. A
+  command not taught the joint objective refuses a FREM model by name (`mantra-cli`'s
+  `FREM_COMMANDS`); `validation/frem/README.md` is the evidence.
 - Lua model-structure macros (#19) and arbitrary user-supplied code remain explicit
   unsupported cases. Do not add partial shortcuts: implement the full capability and
   derivative contract or preserve the rejection.
@@ -409,6 +420,11 @@ crates/
                        worlds, windows/spacing/fixed/optional samples and budgets as product charts on
                        `rtr_core`, groups and allocation (relaxed, rounded, exchanged), PopED/PFIM
                        certificates and simulation-estimation; `validation/design_*` is the evidence
+  mantra-frem          the FREM workflow (#212, docs/frem.md): `construct` (a base model and declared
+                       baseline covariates to a FREM package through the authoring vocabulary, with a
+                       record of what the data held), `report` (conditional coefficients, remaining
+                       variability and contrasts per covariate subset, delta-method and draw
+                       uncertainty); `mantra frem construct|report|simulate`
   mantra-fit           Euclidean, Fisher, natural-gradient and Riemannian optimizers;
                        uncertainty simulation. One catalog, run context, line search,
                        trust-region controller, coordinate layout and uncertainty pipeline

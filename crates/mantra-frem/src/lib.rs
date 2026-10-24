@@ -1,0 +1,26 @@
+//! The FREM workflow (issue #212, `docs/frem.md`): construct a full random-effects model from a
+//! supported population model and declared baseline covariates, and report what a fitted one
+//! says about covariate subsets.
+//!
+//! Construction ([`construct`]) emits an ordinary model package with a `frem` section (the
+//! joint block over the response effects and one Gaussian coordinate per covariate), a held
+//! request where the request holds something, and a record of what it read from the data. The
+//! package is fitted by `mantra fit` like any other; the joint objective is the engine's.
+//! Reporting ([`report`]) reads a fit, and optionally its uncertainty report, and gives for each
+//! requested covariate subset the conditional coefficients, the remaining variability and the
+//! contrasts, with their uncertainty.
+
+pub mod construct;
+pub mod report;
+pub mod request;
+
+pub use construct::{
+    construct, FremConstruction, FremConstructionRecord, FremConstructionReport,
+    FREM_CONSTRUCTION_RECORD_SCHEMA, FREM_CONSTRUCTION_REPORT_SCHEMA,
+};
+pub use report::{
+    report, FremReport, FremReportRequest, FREM_REPORT_REQUEST_SCHEMA, FREM_REPORT_SCHEMA,
+};
+pub use request::{
+    FremConstructionRequest, FremCovariateRequest, FREM_CONSTRUCTION_REQUEST_SCHEMA,
+};

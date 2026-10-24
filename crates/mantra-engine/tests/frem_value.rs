@@ -447,3 +447,139 @@ fn adaptive_quadrature_refuses_a_frem_plan_by_name() {
         "{error}"
     );
 }
+
+// ---- simulation: both experiments against the oracle's moments ---------------------------------
+
+/// The response effects of a subject's simulated records on the linear model, read off its
+/// residual-free predictions (`DV1 = DOSE + (R1 + eta1) t`, `DV2 = (R2 + eta2) t`).
+fn simulated_etas(
+    report: &mantra_engine::frem::FremSimulationReport,
+) -> std::collections::BTreeMap<(usize, String), [f64; 2]> {
+    let mut etas = std::collections::BTreeMap::new();
+    for record in &report.simulation.records {
+        let key = (record.replicate, record.subject.0.clone());
+        let entry = etas.entry(key).or_insert([f64::NAN; 2]);
+        let endpoint = record.endpoint.as_ref().map(|e| e.0.as_str());
+        // Any record will do: the ramp is linear in t.
+        match endpoint {
+            Some("DV1") => entry[0] = (record.prediction - DOSE) / record.time - R1,
+            Some("DV2") => entry[1] = record.prediction / record.time - R2,
+            _ => {}
+        }
+    }
+    etas
+}
+
+#[test]
+fn both_simulation_experiments_reproduce_the_oracles_moments() {
+    use mantra_engine::frem::{simulate_frem, FremSimulationExperiment};
+    let population = population(&linear_events("kg", 1.0));
+    let plan = bind_series_backed_covariates(linear_frem_plan(), &population.declarations).unwrap();
+    let config = mantra_engine::simulate::SimulationConfig {
+        replicates: 4_000,
+        with_residual_noise: false,
+        ..Default::default()
+    };
+    let omega: Vec<Vec<f64>> = OMEGA.iter().map(|row| row.to_vec()).collect();
+    // Joint: the sample covariance of (eta, z) over every subject and replicate is Omega.
+    let joint = simulate_frem(
+        &plan,
+        &population,
+        &config,
+        &policy(),
+        "hash",
+        FremSimulationExperiment::Joint,
+    )
+    .unwrap();
+    assert_eq!(joint.experiment, FremSimulationExperiment::Joint);
+    let etas = simulated_etas(&joint);
+    let mut samples: Vec<[f64; 4]> = Vec::new();
+    for ((replicate, subject), eta) in &etas {
+        let z: Vec<f64> = joint
+            .covariates
+            .iter()
+            .filter(|c| c.replicate == *replicate && c.subject.0 == *subject)
+            .map(|c| c.coordinate)
+            .collect();
+        samples.push([eta[0], eta[1], z[0] - MU[0], z[1] - MU[1]]);
+    }
+    let n = samples.len() as f64;
+    for i in 0..4 {
+        for j in 0..=i {
+            let estimate = samples.iter().map(|s| s[i] * s[j]).sum::<f64>() / n;
+            let se = ((omega[i][i] * omega[j][j] + omega[i][j] * omega[i][j]) / n).sqrt();
+            assert!(
+                (estimate - omega[i][j]).abs() < 4.0 * se,
+                "joint ({i},{j}): {estimate} vs {} (se {se})",
+                omega[i][j]
+            );
+        }
+    }
+    // Conditional on subject s1's recorded covariates (both observed): mean B (z - mu), covariance
+    // V, from the oracle's sweep.
+    let conditional = simulate_frem(
+        &plan,
+        &population,
+        &config,
+        &policy(),
+        "hash",
+        FremSimulationExperiment::ConditionalOnRecordedCovariates,
+    )
+    .unwrap();
+    assert!(conditional.covariates.is_empty());
+    let (b, v) = mantra_reference::frem::reference_frem_conditional_moments(&omega, 2, &[0, 1]);
+    let z = [ln(82.0 / 70.0) - MU[0], (35.0 - 40.0) - MU[1]];
+    let s1: Vec<[f64; 2]> = simulated_etas(&conditional)
+        .into_iter()
+        .filter(|((_, subject), _)| subject == "s1")
+        .map(|(_, eta)| eta)
+        .collect();
+    let n = s1.len() as f64;
+    for r in 0..2 {
+        let mean_expected = b[r][0] * z[0] + b[r][1] * z[1];
+        let mean = s1.iter().map(|eta| eta[r]).sum::<f64>() / n;
+        assert!(
+            (mean - mean_expected).abs() < 4.0 * (v[r][r] / n).sqrt(),
+            "conditional mean {r}: {mean} vs {mean_expected}"
+        );
+        let variance = s1.iter().map(|eta| (eta[r] - mean).powi(2)).sum::<f64>() / n;
+        assert!(
+            (variance - v[r][r]).abs() < 4.0 * v[r][r] * (2.0 / n).sqrt(),
+            "conditional variance {r}: {variance} vs {}",
+            v[r][r]
+        );
+    }
+    // A subject with no recorded covariate draws from the marginal.
+    let s4: Vec<[f64; 2]> = simulated_etas(&conditional)
+        .into_iter()
+        .filter(|((_, subject), _)| subject == "s4")
+        .map(|(_, eta)| eta)
+        .collect();
+    let variance = s4.iter().map(|eta| eta[0] * eta[0]).sum::<f64>() / s4.len() as f64;
+    assert!((variance - omega[0][0]).abs() < 4.0 * omega[0][0] * (2.0 / s4.len() as f64).sqrt());
+    // Seeded: the same configuration simulates the same records.
+    let again = simulate_frem(
+        &plan,
+        &population,
+        &config,
+        &policy(),
+        "hash",
+        FremSimulationExperiment::Joint,
+    )
+    .unwrap();
+    assert_eq!(again, joint);
+    // The generic stochastic simulation refuses a FREM plan by name.
+    let error = mantra_engine::simulate::simulate_population_stochastic(
+        &plan,
+        &population,
+        &config,
+        &policy(),
+        "hash",
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("does not support FREM covariates"),
+        "{error}"
+    );
+}

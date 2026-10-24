@@ -891,6 +891,18 @@ pub fn compute_population_diagnostics(
                 .into(),
         ));
     }
+    // Issue #212: PRED, CWRES, NPDE and eta shrinkage are taken against the marginal prior
+    // N(0, Omega); a FREM subject's prior is conditional on its observed covariates. A FREM
+    // evaluation's own subjects carry the conditional modes and individual predictions.
+    if model.frem().is_some() {
+        return Err(MantraError::Unsupported(
+            "compute_population_diagnostics does not support a FREM model (issue #212): PRED, \
+             CWRES, NPDE and shrinkage are defined against the marginal random-effect prior, \
+             and a FREM subject's prior is conditional on its covariates; the conditional modes \
+             and individual predictions are in the population evaluation"
+                .into(),
+        ));
+    }
     // Issue #183 round 3 (RQ-d, light approach): every per-subject call below now reaches an
     // `iov_lumped` model correctly — `simulate_subject`/`conditional_nll_gradient_hessian` via
     // round 2's masked second-order dispatch, `ipred_sens` below via this round's `subject_

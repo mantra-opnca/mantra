@@ -1760,6 +1760,17 @@ arbitrary user-supplied callbacks, or user-defined likelihood code. Those featur
 require separate capability and derivative contracts; unsupported or lossy
 translation remains an explicit error.
 
+## FREM covariates (issue #212)
+
+A `frem` section declares the covariates a model's subject block models jointly with its response
+effects: each covariate's Gaussian coordinate is a trailing row of the block (`effect`), read
+from the time-invariant declared covariate `covariate` through a fixed `transform`
+(`{"kind": "identity" | "log", "reference": r}`) in `unit`, with a `covariate_mean`-role parameter
+`mean` as its mean. Compilation splits the block: the plan's Omega is the response block, and the
+covariate rows of the joint factor are the plan's FREM block, which the engine scores as a
+Gaussian term given the response effects. A model reading a FREM covariate or its coordinate
+directly is refused. `docs/frem.md` is the contract and the workflow.
+
 ## Linear algebra (issue #68)
 
 `{"op": "linear_algebra", "function": ..., "n": N, "matrix": [...], ...}` computes one **scalar**

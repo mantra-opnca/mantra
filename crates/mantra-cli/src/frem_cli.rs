@@ -1,0 +1,233 @@
+//! `mantra frem` (issue #212, `docs/frem.md`): the FREM workflow. `construct` turns a base
+//! model and declared baseline covariates into a FREM package (fitted by `mantra fit` like any
+//! other), `report` reads a fit of one and reports covariate subsets, and `simulate` runs one of
+//! the two named simulation experiments.
+
+use super::{read_json, Ctx, Exit};
+use anyhow::{bail, Context, Result};
+use clap::Subcommand;
+use mantra_api::engine;
+use mantra_api::fit::FitResult;
+use mantra_api::frem::{self, FremConstructionRequest, FremReportRequest};
+use mantra_api::jobs::write_file_atomically;
+use mantra_api::model;
+use std::fs;
+use std::path::PathBuf;
+
+#[derive(Debug, Subcommand)]
+pub enum FremCommand {
+    /// Construct a FREM package from a base model and declared baseline covariates
+    /// (`mantra.frem-construction-request/v1alpha1`): the base model's subject block becomes the
+    /// joint block over its response effects and one Gaussian coordinate per covariate, and each
+    /// covariate gets a `covariate_mean` parameter. Writes the package at `--output`, a held
+    /// request at `--held-output` where the request holds anything, and prints the construction
+    /// record (what the data held: counts, missing states, patterns, pairwise co-observation,
+    /// initial values, diagnostics) with the package's diff. Fit the package with `mantra fit`.
+    Construct {
+        /// The base model package (no `frem` section).
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        request: PathBuf,
+        /// Where the FREM package is written.
+        #[arg(long)]
+        output: PathBuf,
+        /// Where the held-parameter request is written, when the request holds anything.
+        #[arg(long)]
+        held_output: Option<PathBuf>,
+        /// Where the construction record is written; stdout without one.
+        #[arg(long)]
+        record_output: Option<PathBuf>,
+        /// Replace existing files at the output paths.
+        #[arg(long)]
+        overwrite: bool,
+    },
+    /// Report a fitted FREM model: for no covariate, each covariate alone, all of them and any
+    /// requested subset, the conditional coefficients `B_S`, the remaining variability `V_S` and
+    /// reference-to-value contrasts, back-transformed only through a recognized log or identity
+    /// link (median and mean apart), with the delta-method standard error from the fit's
+    /// uncertainty report and draw quantiles where it has draws.
+    Report {
+        /// The FREM package the fit was made on.
+        model: PathBuf,
+        events: PathBuf,
+        /// The `mantra fit` result.
+        #[arg(long)]
+        fit_result: PathBuf,
+        /// A `mantra uncertainty` report of the fit, in place of the fit's own.
+        #[arg(long)]
+        uncertainty: Option<PathBuf>,
+        /// A `mantra.frem-report-request/v1alpha1` document: more subsets, contrast values.
+        #[arg(long)]
+        request: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Simulate a FREM model under a named experiment: `joint` draws the response effects and
+    /// covariates together (the covariates drawn are reported), `conditional` draws the response
+    /// effects given each subject's recorded covariates. With `--fit-result` the fitted
+    /// parameters are used.
+    Simulate {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long, value_parser = ["joint", "conditional"])]
+        experiment: String,
+        #[arg(long)]
+        fit_result: Option<PathBuf>,
+        #[arg(long, default_value_t = 1)]
+        replicates: usize,
+        #[arg(long)]
+        seed: Option<u64>,
+        /// Simulate the predictions without residual noise.
+        #[arg(long)]
+        no_residual_noise: bool,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+}
+
+impl FremCommand {
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Construct { .. } => "frem-construct",
+            Self::Report { .. } => "frem-report",
+            Self::Simulate { .. } => "frem-simulate",
+        }
+    }
+}
+
+fn write_new(path: &std::path::Path, bytes: &[u8], overwrite: bool) -> Result<()> {
+    if path.exists() && !overwrite {
+        bail!("{} exists; pass --overwrite to replace it", path.display());
+    }
+    write_file_atomically(path, bytes).with_context(|| format!("write {}", path.display()))
+}
+
+/// The package a fit result describes: the source package with the fitted scientific model.
+fn fitted_package(source: &model::ModelPackage, fit: &FitResult) -> Result<Vec<u8>> {
+    let mut package = source.clone();
+    package.scientific_model = fit.model.clone();
+    Ok(serde_json::to_vec_pretty(&package)?)
+}
+
+pub(crate) fn run(ctx: &Ctx<'_>, action: FremCommand) -> Result<Exit> {
+    match action {
+        FremCommand::Construct {
+            model: source,
+            events,
+            request,
+            output,
+            held_output,
+            record_output,
+            overwrite,
+        } => {
+            let (_, population) = ctx.load(&source, &events)?;
+            let request: FremConstructionRequest = read_json(&request)?;
+            let bytes = fs::read(&source).with_context(|| format!("read {}", source.display()))?;
+            let built = {
+                let _phase = ctx.progress.phase("construct");
+                frem::construct(&bytes, &population, &request).map_err(anyhow::Error::msg)?
+            };
+            write_new(&output, &built.package, overwrite)?;
+            ctx.progress.artifact(&output);
+            match (&built.held_request, &held_output) {
+                (Some(held), Some(path)) => {
+                    write_new(path, &serde_json::to_vec_pretty(held)?, overwrite)?;
+                    ctx.progress.artifact(path);
+                }
+                (Some(_), None) => bail!(
+                    "the request holds parameters; name the held request's path with \
+                     --held-output (fit the package with --held-request PATH)"
+                ),
+                _ => {}
+            }
+            let report = frem::FremConstructionReport {
+                schema_version: frem::FREM_CONSTRUCTION_REPORT_SCHEMA.into(),
+                package: output.display().to_string(),
+                held_request: held_output
+                    .filter(|_| built.held_request.is_some())
+                    .map(|path| path.display().to_string()),
+                diff: built.diff,
+                record: built.record,
+            };
+            ctx.write_json(&report, record_output.as_deref())?;
+        }
+        FremCommand::Report {
+            model: source,
+            events,
+            fit_result,
+            uncertainty,
+            request,
+            output,
+        } => {
+            let (package, population) = ctx.load(&source, &events)?;
+            let fit: FitResult = read_json(&fit_result)?;
+            let uncertainty = match uncertainty {
+                Some(path) => Some(read_json(&path)?),
+                None => fit.uncertainty.clone(),
+            };
+            let request: FremReportRequest = match request {
+                Some(path) => read_json(&path)?,
+                None => FremReportRequest::default(),
+            };
+            let report = {
+                let _phase = ctx.progress.phase("report");
+                frem::report(
+                    &fitted_package(&package, &fit)?,
+                    &population,
+                    uncertainty.as_ref(),
+                    &request,
+                )
+                .map_err(anyhow::Error::msg)?
+            };
+            ctx.write_json(&report, output.as_deref())?;
+        }
+        FremCommand::Simulate {
+            model: source,
+            events,
+            experiment,
+            fit_result,
+            replicates,
+            seed,
+            no_residual_noise,
+            output,
+        } => {
+            let (package, population) = ctx.load(&source, &events)?;
+            let package = match fit_result {
+                Some(path) => {
+                    let fit: FitResult = read_json(&path)?;
+                    model::load_model_package(&fitted_package(&package, &fit)?)
+                        .map_err(anyhow::Error::msg)?
+                        .package
+                }
+                None => package,
+            };
+            let plan = ctx.compile_checked(&package, &population)?;
+            let experiment = match experiment.as_str() {
+                "joint" => engine::frem::FremSimulationExperiment::Joint,
+                _ => engine::frem::FremSimulationExperiment::ConditionalOnRecordedCovariates,
+            };
+            let config = engine::SimulationConfig {
+                seed: seed.unwrap_or(20260901),
+                replicates,
+                with_residual_noise: !no_residual_noise,
+                ..engine::SimulationConfig::default()
+            };
+            let hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
+            let report = {
+                let _phase = ctx.progress.phase("simulate");
+                engine::frem::simulate_frem(
+                    &plan,
+                    &population,
+                    &config,
+                    &model::RuntimePolicy::default(),
+                    &hash,
+                    experiment,
+                )
+                .map_err(anyhow::Error::msg)?
+            };
+            ctx.write_json(&report, output.as_deref())?;
+        }
+    }
+    Ok(Exit::Success)
+}

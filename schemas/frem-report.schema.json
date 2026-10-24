@@ -1,0 +1,418 @@
+{
+  "$defs": {
+    "FremContrast": {
+      "additionalProperties": false,
+      "properties": {
+        "conditional_mean": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FremEstimate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Its conditional mean there: `theta exp(m + V/2)` under a log link."
+        },
+        "conditional_median": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FremEstimate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The parameter's conditional median at `value`, the subset's other covariates at their\nmeans: `theta exp(m)` (log link) or `theta + m` (identity)."
+        },
+        "covariate": {
+          "type": "string"
+        },
+        "ratio": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FremEstimate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`exp(shift)` under a log link: the ratio of the parameter's conditional median, and of its\nconditional mean, between `value` and the reference."
+        },
+        "shift": {
+          "$ref": "#/$defs/FremEstimate",
+          "description": "`B_S,k h(value)`: the shift of the response effect's conditional mean from the covariate's\nreference to `value`, the subset's other covariates held."
+        },
+        "value": {
+          "description": "In the covariate's declared unit.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "covariate",
+        "value",
+        "shift"
+      ],
+      "type": "object"
+    },
+    "FremEffectReport": {
+      "additionalProperties": false,
+      "properties": {
+        "coefficients": {
+          "description": "`B_S` row of this effect, one per covariate of the subset, per unit of its coordinate.",
+          "items": {
+            "$ref": "#/$defs/FremEstimate"
+          },
+          "type": "array"
+        },
+        "contrasts": {
+          "items": {
+            "$ref": "#/$defs/FremContrast"
+          },
+          "type": "array"
+        },
+        "effect": {
+          "type": "string"
+        },
+        "fraction_explained": {
+          "$ref": "#/$defs/FremEstimate",
+          "description": "`1 - V_S,rr / Omega_rr`."
+        },
+        "link": {
+          "$ref": "#/$defs/FremParameterLink"
+        },
+        "marginal_variance": {
+          "$ref": "#/$defs/FremEstimate",
+          "description": "`Omega_rr`, the effect's marginal variance."
+        },
+        "remaining_variance": {
+          "$ref": "#/$defs/FremEstimate",
+          "description": "`V_S,rr`, its variance given the subset."
+        }
+      },
+      "required": [
+        "effect",
+        "link",
+        "coefficients",
+        "marginal_variance",
+        "remaining_variance",
+        "fraction_explained",
+        "contrasts"
+      ],
+      "type": "object"
+    },
+    "FremEstimate": {
+      "additionalProperties": false,
+      "description": "One estimated quantity.",
+      "properties": {
+        "draw_quantiles": {
+          "description": "The quantity's quantiles over the uncertainty report's successful draws, at the request's\nprobabilities; absent without draws.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "estimate": {
+          "format": "double",
+          "type": "number"
+        },
+        "standard_error": {
+          "description": "Delta method on the fit's coordinate covariance; absent without one.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "estimate"
+      ],
+      "type": "object"
+    },
+    "FremParameterLink": {
+      "description": "How a response effect enters its individual parameter, as far as the report recognizes it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`parameter = theta * exp(eta)`.",
+          "properties": {
+            "individual": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "log",
+              "type": "string"
+            },
+            "theta": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "individual",
+            "theta"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`parameter = theta + eta`.",
+          "properties": {
+            "individual": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "identity",
+              "type": "string"
+            },
+            "theta": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "individual",
+            "theta"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Not a mapping the report back-transforms through: the random-effect scale only.",
+          "properties": {
+            "kind": {
+              "const": "unrecognized",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "FremReportCovariate": {
+      "additionalProperties": false,
+      "properties": {
+        "contrast_values": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "covariate": {
+          "type": "string"
+        },
+        "effect": {
+          "type": "string"
+        },
+        "mean": {
+          "$ref": "#/$defs/FremEstimate"
+        },
+        "transform": {
+          "$ref": "#/$defs/FremTransform"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "covariate",
+        "effect",
+        "transform",
+        "unit",
+        "mean",
+        "contrast_values"
+      ],
+      "type": "object"
+    },
+    "FremReportUncertainty": {
+      "additionalProperties": false,
+      "properties": {
+        "draws": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed_draws": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "qualified": {
+          "type": "boolean"
+        },
+        "quantile_probabilities": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "standard_error": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/Status",
+          "description": "The uncertainty report's own status and whether it was qualified."
+        }
+      },
+      "required": [
+        "status",
+        "qualified",
+        "standard_error",
+        "draws",
+        "failed_draws",
+        "quantile_probabilities"
+      ],
+      "type": "object"
+    },
+    "FremSubsetReport": {
+      "additionalProperties": false,
+      "properties": {
+        "effects": {
+          "items": {
+            "$ref": "#/$defs/FremEffectReport"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "description": "`none`, `marginal` (one covariate alone), `all`, or `requested`.",
+          "type": "string"
+        },
+        "remaining_covariance": {
+          "description": "`V_S` over every response effect.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "subset": {
+          "description": "The covariates conditioned on, in the model's order: every number of this subset is\nconditional on these together.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "subset",
+        "kind",
+        "effects",
+        "remaining_covariance"
+      ],
+      "type": "object"
+    },
+    "FremTransform": {
+      "description": "The fixed map from a covariate value to its Gaussian coordinate. Never fitted.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`z = c - reference`.",
+          "properties": {
+            "kind": {
+              "const": "identity",
+              "type": "string"
+            },
+            "reference": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "reference"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`z = ln(c / reference)`; requires `c > 0`.",
+          "properties": {
+            "kind": {
+              "const": "log",
+              "type": "string"
+            },
+            "reference": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "reference"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Status": {
+      "enum": [
+        "ok",
+        "warning",
+        "failed",
+        "unsupported",
+        "not_identifiable"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "mantra.frem-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "covariates": {
+      "items": {
+        "$ref": "#/$defs/FremReportCovariate"
+      },
+      "type": "array"
+    },
+    "interpretation": {
+      "description": "What the numbers are, and are not.",
+      "type": "string"
+    },
+    "model_hash": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.frem-report/v1alpha1"
+    },
+    "subsets": {
+      "items": {
+        "$ref": "#/$defs/FremSubsetReport"
+      },
+      "type": "array"
+    },
+    "uncertainty": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FremReportUncertainty"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "model_hash",
+    "interpretation",
+    "covariates",
+    "subsets"
+  ],
+  "title": "MANTRA FREM report",
+  "type": "object"
+}

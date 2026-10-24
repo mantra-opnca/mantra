@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 pub const SIMULATION_REPORT_SCHEMA: &str = "mantra.simulation-report/v1alpha1";
 
 /// Simulation tasks are every subject of every replicate, flattened replicate-major.
-const REPLICATE_SUBJECT: mantra_exec::Axes =
+pub(crate) const REPLICATE_SUBJECT: mantra_exec::Axes =
     mantra_exec::product(&[mantra_exec::Axis::Replicate, mantra_exec::Axis::Subject]);
 
 fn default_replicates() -> usize {
@@ -393,6 +393,30 @@ record at a time"
     }
 }
 
+/// One subject's records for one replicate at a random-effect vector a caller drew itself, with
+/// the replicate's residual noise: the FREM simulation's (issue #212), whose `eta` depends on the
+/// experiment it runs.
+pub(crate) fn simulate_subject_at_eta(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    replicate: usize,
+    config: &SimulationConfig,
+    eta: &[f64],
+) -> Result<Vec<SimulatedRecord>> {
+    let predictions = simulate_subject_predictions(model, subject, eta, config.generic_ode_solver)?;
+    add_residual_noise(
+        model,
+        subject,
+        replicate,
+        config,
+        predictions,
+        eta,
+        &[],
+        None,
+        ResidualStreams::PerSubject,
+    )
+}
+
 /// Simulates a single subject for a single replicate under the specified simulation config.
 ///
 /// When `model` declares a `population_mixture` (issue #175), draws which class this
@@ -410,6 +434,8 @@ pub fn simulate_subject_stochastic(
 ) -> Result<Vec<SimulatedRecord>> {
     crate::reject_occasion_level_random_effects(model, "simulate_subject_stochastic")?;
     crate::reject_group_level_random_effects(model, "simulate_subject_stochastic")?;
+    // A FREM plan's simulation names its experiment (issue #212; `crate::frem::simulate_frem`).
+    crate::reject_frem_covariate_density(model, "simulate_subject_stochastic")?;
     // No `reject_residual_effect_bindings` call here (issue #81 axis 3 phase 3): the two guards
     // above already rule out an occasion- or group-bearing plan, so any binding a compiled plan
     // reaching this point declares must be `Subject`-level, which `add_residual_noise` (via
@@ -1113,7 +1139,7 @@ schedule but the model has no period-level block"
     Ok(OccasionAwareSimulatedSubject { latent, records })
 }
 
-fn classify_simulation_error(err: &MantraError) -> SimulationErrorKind {
+pub(crate) fn classify_simulation_error(err: &MantraError) -> SimulationErrorKind {
     match err {
         MantraError::Numerical(msg) => {
             if msg.contains("residual error") || msg.contains("strictly positive prediction") {
@@ -1204,6 +1230,7 @@ pub fn simulate_population_stochastic_replicates(
     // `simulate_subject_stochastic_with_group` (via `add_residual_noise`) now apply it for real.
     // Only `Occasion`/`Period`-level bindings still reject explicitly.
     for model in replicate_models {
+        crate::reject_frem_covariate_density(model, "simulate_population_stochastic")?;
         crate::reject_occasion_level_random_effects(model, "simulate_population_stochastic")?;
         crate::reject_occasion_or_period_residual_effect_bindings(
             model,

@@ -189,6 +189,15 @@ A `reset` state action (issue #105; `docs/model-ir.md`) can be authored directly
 `mantra.events/v1alpha5` document, but CSV binding does not lower a `RESET` column: `RESET` stays an
 unsupported semantic column and is rejected rather than interpreted.
 
+### FREM covariates (issue #212)
+
+A covariate a model's `frem` section names is scored, not read: the joint block gives it a
+density, so its declaration may admit explicit missing states (a missing value is marginalized
+out exactly) where a covariate an expression reads may not (issue #187). It must be a
+time-invariant numeric `covariates` declaration with one `covariate_value` record per subject; a
+log-transformed one must declare a positive lower bound. A value recorded in another unit of the
+same dimension is converted, and its density is per recorded unit. `docs/frem.md`.
+
 ## Units are executable (issue #71)
 
 `source_unit` and `canonical_unit` are UCUM codes. Each conversion must be commensurable and its
