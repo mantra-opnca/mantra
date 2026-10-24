@@ -4,8 +4,8 @@
 //! Each candidate is the fitted null package with one `add_covariate_term` (coefficients at zero,
 //! so its model *is* the null) and is scored by `mantra-information`'s score test: the efficient
 //! score of its coefficients and their efficient information against every free null coordinate,
-//! under the declared information (the exact observed Hessian of `LaplaceContinuous` unless the
-//! request names another), with the robust statistic beside it. A candidate is refused by name
+//! under the declared information (the Laplace expected information's score outer product unless
+//! the request names another), with the robust statistic beside it. A candidate is refused by name
 //! before evaluation, fails with its subjects named, or is evaluated; an evaluated candidate is
 //! qualified only where the null and its own information are regular points (the no-ridge
 //! spectrum of issue #106, every mode search converged, no subject failed). The gate reads only
@@ -45,8 +45,10 @@ pub use report::{
     Counts, CovariateScreeningReport, GateDecision, NullRecord, COVARIATE_SCREENING_REPORT_SCHEMA,
 };
 pub use request::{
-    CandidateSpec, ConfirmSelect, ConfirmSpec, CovariateScreeningRequest, Evaluation, FormSpec,
-    GateRule, GateStatistic, KnotSpec, Multiplicity, COVARIATE_SCREENING_REQUEST_SCHEMA,
+    default_information, CandidateSpec, ConfirmSelect, ConfirmSpec, CovariateScreeningRequest,
+    Evaluation, FormSpec, GateRule, GateStatistic, KnotSpec, Multiplicity,
+    COVARIATE_SCREENING_REQUEST_SCHEMA, DEFAULT_CONDITIONAL_HESSIAN_FLAG_BELOW, DEFAULT_SEED,
+    DEFAULT_VIRTUAL_SUBJECTS,
 };
 
 /// A screen's report and the package of every candidate that has one, by candidate id (what a

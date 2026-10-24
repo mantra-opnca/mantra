@@ -56,7 +56,7 @@ fn null_fit(package: &ModelPackage, population: &SegmentedPopulation) -> FitResu
 fn request(candidates: Vec<CandidateSpec>, evaluation: Evaluation) -> CovariateScreeningRequest {
     CovariateScreeningRequest {
         schema_version: COVARIATE_SCREENING_REQUEST_SCHEMA.into(),
-        information: Default::default(),
+        information: mantra_screening::covariate_score::default_information(),
         evaluation,
         gate: GateRule {
             statistic: GateStatistic::Information,

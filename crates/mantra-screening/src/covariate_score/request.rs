@@ -3,6 +3,7 @@
 
 use mantra_authoring::{CovariateChart, EffectEntry};
 use mantra_fit::OptimizerKind;
+use mantra_information::laplace_expected::{LaplaceDraws, LaplaceInformationForm};
 use mantra_information::score_test::ScoreInformationForm;
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
@@ -12,15 +13,38 @@ use crate::request::FitRequest;
 
 pub const COVARIATE_SCREENING_REQUEST_SCHEMA: &str = "mantra.covariate-screening-request/v1alpha1";
 
+/// Virtual subjects per subject of the default information.
+pub const DEFAULT_VIRTUAL_SUBJECTS: usize = 20;
+/// The seed of the default information's draws.
+pub const DEFAULT_SEED: u64 = 85;
+/// Issue #271's default flag, the default information's audit of each virtual subject.
+pub const DEFAULT_CONDITIONAL_HESSIAN_FLAG_BELOW: f64 = 0.3;
+
+/// The information a request that names none is read against.
+pub fn default_information() -> ScoreInformationForm {
+    ScoreInformationForm::LaplaceExpected {
+        form: LaplaceInformationForm::ScoreOuterProduct,
+        draws: LaplaceDraws {
+            virtual_subjects: DEFAULT_VIRTUAL_SUBJECTS,
+            seed: DEFAULT_SEED,
+            run_id: None,
+        },
+        conditional_hessian_flag_below: DEFAULT_CONDITIONAL_HESSIAN_FLAG_BELOW,
+    }
+}
+
 /// A covariate screen: candidate terms scored at a fitted null, with no fit of any candidate
 /// unless `confirm` asks for one.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CovariateScreeningRequest {
     pub schema_version: String,
-    /// The information each statistic is read against; the exact observed Hessian of the
-    /// Laplace objective when absent (stated in the report either way).
-    #[serde(default)]
+    /// The information each statistic is read against; when absent, the Laplace expected
+    /// information's score outer product over [`DEFAULT_VIRTUAL_SUBJECTS`] virtual subjects per
+    /// subject with seed [`DEFAULT_SEED`] and the conditional-Hessian audit at its fit default
+    /// (`validation/covariate_score_screening`: the form whose size was nominal). The report
+    /// echoes the request with the default written out.
+    #[serde(default = "default_information")]
     pub information: ScoreInformationForm,
     #[serde(default, skip_serializing_if = "Evaluation::is_default")]
     pub evaluation: Evaluation,

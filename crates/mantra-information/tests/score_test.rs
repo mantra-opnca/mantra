@@ -568,3 +568,52 @@ fn the_first_order_form_is_the_exact_expected_information_of_a_linear_gaussian_m
         ) < 1e-9
     );
 }
+
+/// The score outer product from the adjoint path equals the full closure's on the same virtual
+/// subjects: two exact algorithms for each virtual subject's score.
+#[test]
+fn the_score_only_expected_information_equals_the_full_closures_score_outer_product() {
+    use mantra_information::laplace_expected::{
+        laplace_expected_information, laplace_expected_score_information, LaplaceDraws,
+        LaplaceInformationForm,
+    };
+    let plan = plan_for(70.0);
+    let population = population();
+    let draws = LaplaceDraws {
+        virtual_subjects: 4,
+        seed: 85,
+        run_id: None,
+    };
+    let full = laplace_expected_information(&plan, &population, &draws, 0.0, &policy()).unwrap();
+    let score_only =
+        laplace_expected_score_information(&plan, &population, &draws, 0.0, &policy()).unwrap();
+    assert!(score_only.hessian.is_none() && score_only.hessian_standard_error.is_none());
+    assert!(full.failures.is_empty() && score_only.failures.is_empty());
+    let (a, b) = (full.score.unwrap(), score_only.score.unwrap());
+    for (row_a, row_b) in a.iter().zip(&b) {
+        for (x, y) in row_a.iter().zip(row_b) {
+            assert!((x - y).abs() <= 1e-9 * x.abs().max(1.0), "{x} {y}");
+        }
+    }
+    // The score test's score-outer-product form reads the adjoint path.
+    let result = laplace_score_test(
+        &plan,
+        &population,
+        &policy(),
+        &tested(),
+        &ScoreInformationForm::LaplaceExpected {
+            form: LaplaceInformationForm::ScoreOuterProduct,
+            draws,
+            conditional_hessian_flag_below: 0.0,
+        },
+        None,
+    )
+    .unwrap()
+    .result
+    .unwrap();
+    assert!(result
+        .declaration
+        .information_expectation
+        .contains("adjoint"));
+    assert!(result.statistic.unwrap().is_finite());
+}

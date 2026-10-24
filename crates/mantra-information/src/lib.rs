@@ -162,8 +162,8 @@ pub use first_order_marginal::{
     FirstOrderSkippedRecords, RecordTimeDerivative,
 };
 pub use laplace_expected::{
-    laplace_expected_information, LaplaceDrawFailure, LaplaceDraws, LaplaceExpectedInformation,
-    LaplaceInformationForm, LaplaceSubjectInformation,
+    laplace_expected_information, laplace_expected_score_information, LaplaceDrawFailure,
+    LaplaceDraws, LaplaceExpectedInformation, LaplaceInformationForm, LaplaceSubjectInformation,
 };
 pub use monte_carlo::{
     construct_replicate_population, monte_carlo_expected_fim, monte_carlo_expected_fim_with_scores,

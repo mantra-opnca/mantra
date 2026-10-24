@@ -245,7 +245,8 @@ def replicate(task):
     out["null_fit"] = {"status": "converged" if fitted["converged"] else "not_converged",
                        "objective": fitted["objective"]}
     screens = {}
-    for label, document in (("observed", request(False)),
+    observed = {"kind": "observed_laplace_hessian"}
+    for label, document in (("observed", request(False, observed)),
                             ("first_order", request(False, {"kind": "first_order_fisher_rao",
                                                             "variant": "full"})),
                             ("first_order_block", request(False, {"kind": "first_order_fisher_rao",
@@ -255,7 +256,7 @@ def replicate(task):
                                 "draws": {"virtual_subjects": LAPLACE_DRAWS,
                                           "seed": SEED[scenario] + index},
                                 "conditional_hessian_flag_below": 0.3})),
-                            ("confirm", request(True))):
+                            ("confirm", request(True, observed))):
         req, report = work / f"{label}.request.json", work / f"{label}.report.json"
         write_json(req, document)
         result, seconds = run(["screen-covariates", str(model), str(events), "--fit-result", str(fit),
@@ -445,7 +446,7 @@ def main():
     path = evidence_tier.report_path(REP, "study", MODE)
     write_json(path, report)
     write_json(FIX / "null.model.json", null_model())
-    write_json(FIX / "screen.request.json", request(True))
+    write_json(FIX / "screen.request.json", request(True, {"kind": "observed_laplace_hessian"}))
     plot(summary)
     print("wrote", path)
 

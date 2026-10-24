@@ -1122,8 +1122,9 @@ enum Command {
     /// covariate term a `mantra.covariate-screening-request/v1alpha1` declares is added to the
     /// fitted null with its coefficients at zero and scored there, with no fit of any candidate:
     /// the efficient score and information of its coefficients against every free null
-    /// coordinate (the exact observed `LaplaceContinuous` Hessian unless the request declares
-    /// another information), the robust statistic beside it, a declared gate over the whole
+    /// coordinate (the `LaplaceContinuous` expected information's score outer product, by Monte
+    /// Carlo over virtual subjects, unless the request declares another information), the robust
+    /// statistic beside it, a declared gate over the whole
     /// family, and an attribution of each parsimonious form to the spline's omnibus score. Refused,
     /// failed and unqualified candidates stay in the counts. `confirm` in the request fits
     /// selected candidates afterwards, labelled post-selection. The reference distribution is the

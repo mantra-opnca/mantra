@@ -31,7 +31,10 @@ use crate::efficient_information::{efficient_information, EfficientInformation};
 use crate::first_order_marginal::{
     first_order_fisher_rao_information, FirstOrderInformationVariant,
 };
-use crate::laplace_expected::{laplace_expected_information, LaplaceDraws, LaplaceInformationForm};
+use crate::laplace_expected::{
+    laplace_expected_information, laplace_expected_score_information, LaplaceDraws,
+    LaplaceInformationForm,
+};
 use crate::population_conditional_nll_closure::{
     population_laplace_nll_implicit_function_theorem_closure_subject_level_cached,
     require_single_level_laplace_closure, theta_parameter_names,
@@ -87,15 +90,15 @@ impl ScoreTestPartition {
 
 /// The information a score test's statistic is read against. The score is always the exact
 /// observed score of the objective at the null point.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ScoreInformationForm {
     /// The exact observed Hessian of the Laplace objective at the null point, from the same
     /// closure as the score.
-    #[default]
     ObservedLaplaceHessian,
     /// The Laplace expected information of the population's design, by Monte Carlo over virtual
-    /// subjects simulated at the null point (`laplace_expected_information`).
+    /// subjects simulated at the null point (`laplace_expected_information`; the score outer
+    /// product alone through `laplace_expected_score_information`).
     LaplaceExpected {
         form: LaplaceInformationForm,
         draws: LaplaceDraws,
@@ -563,7 +566,12 @@ pub fn laplace_score_inputs(
             draws,
             conditional_hessian_flag_below,
         } => {
-            let expected = laplace_expected_information(
+            // The score outer product needs only each virtual subject's score: the adjoint path.
+            let operator = match form {
+                LaplaceInformationForm::ScoreOuterProduct => laplace_expected_score_information,
+                LaplaceInformationForm::ExpectedObservedHessian => laplace_expected_information,
+            };
+            let expected = operator(
                 model,
                 population,
                 draws,

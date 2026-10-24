@@ -606,7 +606,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "The Laplace expected information of the population's design, by Monte Carlo over virtual\nsubjects simulated at the null point (`laplace_expected_information`).",
+          "description": "The Laplace expected information of the population's design, by Monte Carlo over virtual\nsubjects simulated at the null point (`laplace_expected_information`; the score outer\nproduct alone through `laplace_expected_score_information`).",
           "properties": {
             "conditional_hessian_flag_below": {
               "description": "A virtual subject whose prior-whitened conditional Hessian is below this is a failed\ndraw (issue #271's audit).",
@@ -755,9 +755,15 @@
     "information": {
       "$ref": "#/$defs/ScoreInformationForm",
       "default": {
-        "kind": "observed_laplace_hessian"
+        "conditional_hessian_flag_below": 0.3,
+        "draws": {
+          "seed": 85,
+          "virtual_subjects": 20
+        },
+        "form": "score_outer_product",
+        "kind": "laplace_expected"
       },
-      "description": "The information each statistic is read against; the exact observed Hessian of the\nLaplace objective when absent (stated in the report either way)."
+      "description": "The information each statistic is read against; when absent, the Laplace expected\ninformation's score outer product over [`DEFAULT_VIRTUAL_SUBJECTS`] virtual subjects per\nsubject with seed [`DEFAULT_SEED`] and the conditional-Hessian audit at its fit default\n(`validation/covariate_score_screening`: the form whose size was nominal). The report\nechoes the request with the default written out."
     },
     "schema_version": {
       "const": "mantra.covariate-screening-request/v1alpha1"

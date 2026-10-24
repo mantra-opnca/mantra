@@ -109,7 +109,8 @@ pub struct LaplaceExpectedInformation {
     pub draws: LaplaceDraws,
     /// Sum over template subjects of their score outer products; `None` while any draw failed.
     pub score: Option<Vec<Vec<f64>>>,
-    /// Sum over template subjects of their expected observed Hessians; `None` while any draw failed.
+    /// Sum over template subjects of their expected observed Hessians; `None` while any draw failed,
+    /// and when only the score outer product was computed (`laplace_expected_score_information`).
     pub hessian: Option<Vec<Vec<f64>>>,
     /// Entry-wise Monte Carlo standard error of `score` (`None` with it).
     pub score_standard_error: Option<Vec<Vec<f64>>>,
@@ -235,14 +236,53 @@ fn mean_and_error(samples: &[Vec<Vec<f64>>]) -> (Vec<Vec<f64>>, Vec<Vec<f64>>) {
     (mean, error)
 }
 
-/// The Laplace expected information of `template`'s design (see the module doc).
-#[allow(clippy::needless_range_loop)]
+/// The Laplace expected information of `template`'s design (see the module doc): both forms.
 pub fn laplace_expected_information(
     model: &ExecutableModelPlan,
     template: &SegmentedPopulation,
     draws: &LaplaceDraws,
     conditional_hessian_flag_below: f64,
     policy: &RuntimePolicy,
+) -> Result<LaplaceExpectedInformation> {
+    expected_information(
+        model,
+        template,
+        draws,
+        conditional_hessian_flag_below,
+        policy,
+        true,
+    )
+}
+
+/// The score outer product `E[s s^T]` alone (issue #85): each virtual subject's exact score from
+/// the implicit adjoint gradient, one adjoint solve per subject, with no observed Hessian and so
+/// none of the fourth-order jets the full closure needs. The same virtual subjects, failures and
+/// audit as [`laplace_expected_information`]; `hessian` and its standard error are absent.
+pub fn laplace_expected_score_information(
+    model: &ExecutableModelPlan,
+    template: &SegmentedPopulation,
+    draws: &LaplaceDraws,
+    conditional_hessian_flag_below: f64,
+    policy: &RuntimePolicy,
+) -> Result<LaplaceExpectedInformation> {
+    expected_information(
+        model,
+        template,
+        draws,
+        conditional_hessian_flag_below,
+        policy,
+        false,
+    )
+}
+
+#[allow(clippy::needless_range_loop)]
+fn expected_information(
+    model: &ExecutableModelPlan,
+    template: &SegmentedPopulation,
+    draws: &LaplaceDraws,
+    conditional_hessian_flag_below: f64,
+    policy: &RuntimePolicy,
+    with_hessian: bool,
 ) -> Result<LaplaceExpectedInformation> {
     crate::population_conditional_nll_closure::require_single_level_laplace_closure(
         model,
@@ -355,30 +395,53 @@ pub fn laplace_expected_information(
             .enumerate()
             .map(|(i, s)| (s.subject.clone(), i))
             .collect();
-        match population_laplace_nll_implicit_function_theorem_closure_subject_level_cached(
-            model,
-            &population,
-            &capturing,
-            Some(&cache),
-        ) {
-            Ok((gradient, hessian, _, stopped_short, _)) => {
-                for contribution in gradient.subjects {
-                    scores[position[&contribution.subject]] = Some(contribution.values);
+        if with_hessian {
+            match population_laplace_nll_implicit_function_theorem_closure_subject_level_cached(
+                model,
+                &population,
+                &capturing,
+                Some(&cache),
+            ) {
+                Ok((gradient, hessian, _, stopped_short, _)) => {
+                    for contribution in gradient.subjects {
+                        scores[position[&contribution.subject]] = Some(contribution.values);
+                    }
+                    for contribution in hessian.subjects {
+                        hessians[position[&contribution.subject]] = Some(contribution.values);
+                    }
+                    unconverged.extend(stopped_short);
                 }
-                for contribution in hessian.subjects {
-                    hessians[position[&contribution.subject]] = Some(contribution.values);
-                }
-                unconverged.extend(stopped_short);
+                // Every virtual subject failed: each is listed below with no score.
+                Err(MantraError::Numerical(_)) | Err(MantraError::Unsupported(_)) => {}
+                Err(other) => return Err(other),
             }
-            // Every virtual subject failed: each is listed below with no score.
-            Err(MantraError::Numerical(_)) | Err(MantraError::Unsupported(_)) => {}
-            Err(other) => return Err(other),
+        } else {
+            match crate::population_conditional_nll_closure::population_laplace_nll_implicit_adjoint_gradient_cached(
+                model,
+                &population,
+                &capturing,
+                Some(&cache),
+            ) {
+                Ok(adjoint) => {
+                    if adjoint.gradient.gradient.parameters != parameters {
+                        return Err(MantraError::Numerical(
+                            "the adjoint gradient's coordinates differ from the closure's".into(),
+                        ));
+                    }
+                    for contribution in adjoint.gradient.subjects {
+                        scores[position[&contribution.subject]] = Some(contribution.values);
+                    }
+                    unconverged.extend(adjoint.unconverged_subjects);
+                }
+                Err(MantraError::Numerical(_)) | Err(MantraError::Unsupported(_)) => {}
+                Err(other) => return Err(other),
+            }
         }
     }
     for (i, subject) in population.subjects.iter().enumerate() {
         let (index, draw) = origin[i];
         let template_id = template.subjects[index].subject.clone();
-        let (status, detail) = if scores[i].is_none() || hessians[i].is_none() {
+        let (status, detail) = if scores[i].is_none() || (with_hessian && hessians[i].is_none()) {
             (Some("evaluation_failed"), None)
         } else if unconverged.contains(&subject.subject) {
             (Some("mode_search_stopped_short"), None)
@@ -447,7 +510,7 @@ pub fn laplace_expected_information(
             .collect();
         let hessian_samples: Vec<Vec<Vec<f64>>> = rows
             .iter()
-            .map(|&r| hessians[r].clone().expect("complete"))
+            .map(|&r| hessians[r].clone().unwrap_or_else(|| zero_matrix(d)))
             .collect();
         let (score_mean, score_error) = mean_and_error(&outer_products);
         let (hessian_mean, hessian_error) = mean_and_error(&hessian_samples);
@@ -477,7 +540,7 @@ pub fn laplace_expected_information(
         subjects.push(LaplaceSubjectInformation {
             subject: subject.subject.clone(),
             score: Some(score_mean),
-            hessian: Some(hessian_mean),
+            hessian: with_hessian.then_some(hessian_mean),
         });
     }
     let sqrt = |m: Vec<Vec<f64>>| -> Vec<Vec<f64>> {
@@ -490,22 +553,31 @@ pub fn laplace_expected_information(
         parameters,
         draws: draws.clone(),
         score_standard_error: complete.then(|| sqrt(score_variance)),
-        hessian_standard_error: complete.then(|| sqrt(hessian_variance)),
+        hessian_standard_error: (complete && with_hessian).then(|| sqrt(hessian_variance)),
         mean_score_standard_error: complete
             .then(|| mean_score_variance.into_iter().map(f64::sqrt).collect()),
         score: score_total,
-        hessian: hessian_total,
+        hessian: hessian_total.filter(|_| with_hessian),
         mean_score,
         subjects,
         failures,
         conditional_hessian_flag_below,
         smallest_prior_whitened_eigenvalue,
-        expectation: format!(
-            "Monte Carlo expectation over {} virtual subjects per template subject simulated from \
-             the model with record-keyed draws (seed {}): E[s s^T] and E[H] of the exact \
-             laplace_nll score and observed Hessian",
-            draws.virtual_subjects, draws.seed
-        ),
+        expectation: if with_hessian {
+            format!(
+                "Monte Carlo expectation over {} virtual subjects per template subject simulated \
+                 from the model with record-keyed draws (seed {}): E[s s^T] and E[H] of the exact \
+                 laplace_nll score and observed Hessian",
+                draws.virtual_subjects, draws.seed
+            )
+        } else {
+            format!(
+                "Monte Carlo expectation over {} virtual subjects per template subject simulated \
+                 from the model with record-keyed draws (seed {}): E[s s^T] of the exact \
+                 laplace_nll score, each from one implicit adjoint solve (no observed Hessian)",
+                draws.virtual_subjects, draws.seed
+            )
+        },
         random_effect_treatment: "marginalized via the Laplace approximation per virtual subject; \
              conditional mode differentiated exactly through the implicit function theorem"
             .into(),
