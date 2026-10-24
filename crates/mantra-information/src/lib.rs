@@ -9,6 +9,7 @@ pub use agq_closure::{
 };
 pub mod block_evaluations;
 pub mod efficient_information;
+pub mod score_test;
 pub use block_evaluations::{
     BlockEvaluation, BlockEvaluationReport, BlockEvaluations, BlockKind, BlockReader,
     EvaluatedBlock, ObjectiveEvaluation,

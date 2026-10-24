@@ -420,6 +420,8 @@ pub enum BlockReader {
     Geometry,
     /// A Monte Carlo score information: each simulated replicate's score.
     MonteCarloInformation,
+    /// A score test (issue #85): the score and observed Hessian at the null point.
+    ScoreTest,
 }
 
 impl BlockReader {
@@ -441,6 +443,7 @@ impl BlockReader {
             Self::MonteCarloInformation => {
                 "an evaluation of a simulated replicate's score for the Monte Carlo information"
             }
+            Self::ScoreTest => "the evaluation of the score and observed Hessian at the null point",
         }
     }
 
@@ -467,6 +470,9 @@ impl BlockReader {
                 "the scores computed from those evaluations, and the information averaged from \
                  them, may be inexact"
             }
+            Self::ScoreTest => {
+                "the score, the information and the statistics read from them may be inexact"
+            }
         }
     }
 
@@ -481,6 +487,10 @@ impl BlockReader {
                 "when a simulated replicate's score eliminated the latent vector for the Monte \
                  Carlo information"
             }
+            Self::ScoreTest => {
+                "when the score and observed Hessian at the null point eliminated the latent \
+                 vector"
+            }
             // An objective reader records no elimination; the wording is there for a record
             // merged from one that does.
             Self::UncertaintyDraws | Self::SirCandidates | Self::Exploration | Self::Geometry => {
@@ -494,6 +504,7 @@ impl BlockReader {
         match self {
             Self::Fit => "to those steps",
             Self::MonteCarloInformation => "to those scores",
+            Self::ScoreTest => "to the score test",
             Self::UncertaintyDraws | Self::SirCandidates | Self::Exploration | Self::Geometry => {
                 "to those evaluations"
             }
@@ -508,6 +519,7 @@ impl BlockReader {
             Self::Exploration => Some("the anchor"),
             Self::Geometry => Some("the analysed point"),
             Self::MonteCarloInformation => None,
+            Self::ScoreTest => Some("the null point"),
         }
     }
 }
