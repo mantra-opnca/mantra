@@ -282,6 +282,12 @@
     "runs": "On demand, each needing the nightly FeRx harness and the pinned FeRx checkout: `just ferx-fixed-point`, `just ferx-calibration`, `just ferx-multistart`, `just ferx-efficiency`, `just ferx-scaling`, `just ferx-optimizer-benchmark`, `just ferx-parallel-benchmark`, `just agq-ferx`; not in `just validation`"
   },
   {
+    "dir": "frem",
+    "evidence": "Full random-effects models (issue #212): the joint observed-data likelihood of responses and baseline covariates against an independent stacked-Gaussian oracle (complete, partial and all-missing subjects; a recorded-unit change), the objective each wrong implementation would report, the translation identity, B_S/V_S against the sweep and the closures' derivatives (`exactness/`); recovery through `frem construct`, `fit` and `frem report` under MCAR, MAR and stress cases, the identity with a conventional fixed-effect model on complete data, the CLI support matrix and runtime; Pharmpy's FREM post-processing at matched inputs (`pharmpy/`).",
+    "tier": "on demand",
+    "runs": "Tests every commit (`-p mantra-engine --test frem_value`, `-p mantra-information --test frem_closure`, `-p mantra-fit --test frem_fit`, `-p mantra-frem`, `-p mantra-cli --test frem_cli`); `exactness/` and the smoke tier (`README.smoke.md`) in `just validation` (`just frem-exactness`, `just frem-recovery-smoke`); the full study (`README.md`) and `pharmpy/` on demand (`just frem-recovery`, `just frem-pharmpy`, revision-stamped)"
+  },
+  {
     "dir": "generic_ode_admissibility",
     "evidence": "Structure-preserving integration for `generic_ode` (issue #14): whether the production steppers leave the admissible set, fail for it or leave a cost benefit at a loose tolerance (phase 0, against a gate declared before the run), and what modified Patankar and Mickens NSFD prototypes do on the same events (phase 1).",
     "tier": "on demand",

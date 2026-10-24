@@ -167,10 +167,7 @@
   "derived-metrics": {
    "class": "core"
   },
-  "design-information": {
-   "class": "core"
-  },
-  "design-criteria": {
+  "design-allocation": {
    "class": "core"
   },
   "design-comparison": {
@@ -180,7 +177,13 @@
   "design-constraints": {
    "class": "core"
   },
-  "design-allocation": {
+  "design-criteria": {
+   "class": "core"
+  },
+  "design-information": {
+   "class": "core"
+  },
+  "design-sampling": {
    "class": "core"
   },
   "design-simest": {
@@ -190,9 +193,6 @@
    "class": "core"
   },
   "design-worlds": {
-   "class": "core"
-  },
-  "design-sampling": {
    "class": "core"
   },
   "directional-sensitivity-spike": {
@@ -297,6 +297,18 @@
   },
   "fixed-jet-tape-bench": {
    "class": "record"
+  },
+  "frem-exactness": {
+   "class": "core"
+  },
+  "frem-pharmpy": {
+   "class": "core"
+  },
+  "frem-recovery": {
+   "class": "core"
+  },
+  "frem-recovery-smoke": {
+   "class": "core"
   },
   "generate-hidden-markov-grid": {
    "class": "core"
@@ -584,10 +596,10 @@
   "population-screening-budget-ladder": {
    "class": "core"
   },
-  "population-screening-diagnostic-v5": {
+  "population-screening-design-check": {
    "class": "record"
   },
-  "population-screening-design-check": {
+  "population-screening-diagnostic-v5": {
    "class": "record"
   },
   "population-screening-external": {

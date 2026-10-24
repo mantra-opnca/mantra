@@ -1756,6 +1756,7 @@ dependencies = [
  "mantra-data",
  "mantra-engine",
  "mantra-fit",
+ "mantra-information",
  "mantra-manifolds",
  "mantra-model",
  "mantra-plot",

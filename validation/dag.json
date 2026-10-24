@@ -1869,6 +1869,16 @@
    "command": "python3 validation/scripts/model_authoring.py .",
    "seconds": 1.4,
    "after": []
+  },
+  {
+   "command": "just frem-exactness",
+   "seconds": 90.0,
+   "after": []
+  },
+  {
+   "command": "just frem-recovery-smoke",
+   "seconds": 20.0,
+   "after": []
   }
  ],
  "epilogue": [

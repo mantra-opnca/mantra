@@ -545,5 +545,23 @@
   "needs": [
    "validation/project_storage/reports/storage_benchmark.json"
   ]
+ },
+ {
+  "script": "render_frem.py",
+  "args": [
+   "--page",
+   "exactness"
+  ],
+  "write": true
+ },
+ {
+  "script": "render_frem.py",
+  "args": [
+   "--page",
+   "recovery",
+   "--mode",
+   "smoke"
+  ],
+  "write": true
  }
 ]

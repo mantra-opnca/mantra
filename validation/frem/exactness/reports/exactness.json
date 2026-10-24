@@ -1,0 +1,189 @@
+{
+  "conditioning": {
+    "largest_absolute_error": 5.551115123125783e-17,
+    "random_blocks": 20
+  },
+  "derivatives": {
+    "coordinates": 18,
+    "frem_coordinates": 9,
+    "largest_gradient_relative_error": 1.367621807468744e-9,
+    "largest_hessian_error_over_scale": 7.230533721923593e-10
+  },
+  "identity": [
+    {
+      "largest_difference": 8.881784197001252e-15,
+      "point": 0
+    },
+    {
+      "largest_difference": 5.773159728050814e-15,
+      "point": 1
+    },
+    {
+      "largest_difference": 1.5987211554602254e-14,
+      "point": 2
+    },
+    {
+      "largest_difference": 3.9968028886505635e-15,
+      "point": 3
+    },
+    {
+      "largest_difference": 2.886579864025407e-14,
+      "point": 4
+    },
+    {
+      "largest_difference": 3.552713678800501e-14,
+      "point": 5
+    },
+    {
+      "largest_difference": 4.3076653355456074e-14,
+      "point": 6
+    },
+    {
+      "largest_difference": 1.0036416142611415e-13,
+      "point": 7
+    },
+    {
+      "largest_difference": 5.329070518200751e-15,
+      "point": 8
+    },
+    {
+      "largest_difference": 1.0658141036401503e-14,
+      "point": 9
+    }
+  ],
+  "mutants": [
+    {
+      "description": "the response given the covariates alone, p(y | c_O)",
+      "distance_from_exact": 25.81450464146124,
+      "margin": 1260645562396335.5,
+      "mutant": "density_omitted",
+      "objective": 66.4066532730964,
+      "production_distance": 0.0
+    },
+    {
+      "description": "the coordinates' density, without d z / d c",
+      "distance_from_exact": 13.14256592472185,
+      "margin": 641814268436182.9,
+      "mutant": "jacobian_omitted",
+      "objective": 79.07859198983579,
+      "production_distance": 0.0
+    },
+    {
+      "description": "the covariate density counted once per response record",
+      "distance_from_exact": 95.35131535808975,
+      "margin": 4656460166265084.0,
+      "mutant": "density_per_response_row",
+      "objective": 187.5724732726474,
+      "production_distance": 0.0
+    },
+    {
+      "description": "a missing covariate filled at exp(mu)/mu + reference and scored as observed",
+      "distance_from_exact": 13.822880697683871,
+      "margin": 675037288264724.2,
+      "mutant": "missing_imputed_at_mean",
+      "objective": 106.04403861224151,
+      "production_distance": 0.0
+    },
+    {
+      "description": "a missing covariate filled at its reference and scored as observed",
+      "distance_from_exact": 13.652882541009973,
+      "margin": 666735466292812.2,
+      "mutant": "missing_imputed_at_reference",
+      "objective": 105.87404045556761,
+      "production_distance": 0.0
+    }
+  ],
+  "oracle": [
+    {
+      "absolute_error": 7.105427357601002e-15,
+      "mantra": 46.7861527840725,
+      "oracle": 46.786152784072506,
+      "pattern": "complete",
+      "subject": "s1",
+      "weight_unit": "kg"
+    },
+    {
+      "absolute_error": 3.552713678800501e-15,
+      "mantra": 9.687604673933233,
+      "oracle": 9.687604673933237,
+      "pattern": "weight only",
+      "subject": "s2",
+      "weight_unit": "kg"
+    },
+    {
+      "absolute_error": 5.329070518200751e-15,
+      "mantra": 8.295221061203165,
+      "oracle": 8.29522106120316,
+      "pattern": "age only",
+      "subject": "s3",
+      "weight_unit": "kg"
+    },
+    {
+      "absolute_error": 8.881784197001252e-16,
+      "mantra": 4.969241214310922,
+      "oracle": 4.969241214310921,
+      "pattern": "none",
+      "subject": "s4",
+      "weight_unit": "kg"
+    },
+    {
+      "absolute_error": 3.552713678800501e-15,
+      "mantra": 22.482938181037806,
+      "oracle": 22.482938181037802,
+      "pattern": "complete",
+      "subject": "s5",
+      "weight_unit": "kg"
+    },
+    {
+      "absolute_error": 0.0,
+      "mantra": 53.693908063054636,
+      "oracle": 53.693908063054636,
+      "pattern": "complete",
+      "subject": "s1",
+      "weight_unit": "g"
+    },
+    {
+      "absolute_error": 3.552713678800501e-15,
+      "mantra": 16.59535995291537,
+      "oracle": 16.595359952915373,
+      "pattern": "weight only",
+      "subject": "s2",
+      "weight_unit": "g"
+    },
+    {
+      "absolute_error": 5.329070518200751e-15,
+      "mantra": 8.295221061203165,
+      "oracle": 8.29522106120316,
+      "pattern": "age only",
+      "subject": "s3",
+      "weight_unit": "g"
+    },
+    {
+      "absolute_error": 8.881784197001252e-16,
+      "mantra": 4.969241214310922,
+      "oracle": 4.969241214310921,
+      "pattern": "none",
+      "subject": "s4",
+      "weight_unit": "g"
+    },
+    {
+      "absolute_error": 3.552713678800501e-15,
+      "mantra": 29.390693460019943,
+      "oracle": 29.39069346001994,
+      "pattern": "complete",
+      "subject": "s5",
+      "weight_unit": "g"
+    }
+  ],
+  "refusals": {
+    "duplicated_covariate": "validation error: FREM block IIV's joint covariance over the response effects and the covariate coordinates is not numerically positive definite; a constant or duplicated covariate has no Gaussian coordinate, and the block is never repaired by a ridge"
+  },
+  "schema_version": "mantra.frem-exactness/v1alpha1",
+  "units": {
+    "expected_shift": 20.72326583694641,
+    "largest_mode_change": 0.0,
+    "objective_shift": 20.72326583694641,
+    "observed_weights": 3.0,
+    "shift_error": 0.0
+  }
+}

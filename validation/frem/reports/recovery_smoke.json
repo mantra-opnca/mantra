@@ -1,0 +1,603 @@
+{
+ "schema_version": "mantra.frem-recovery/v1alpha1",
+ "mode": "smoke",
+ "subjects": 60,
+ "replicates": 3,
+ "truth": {
+  "theta": {
+   "CL": 4.0,
+   "V": 20.0,
+   "Ka": 1.2,
+   "SIGMA_ADD": 0.05,
+   "SIGMA_PROP": 0.1
+  },
+  "omega": [
+   [
+    0.09,
+    0.015,
+    0.0,
+    0.036,
+    -0.8999999999999999
+   ],
+   [
+    0.015,
+    0.0625,
+    0.0,
+    0.025,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    0.16000000000000003,
+    0.0,
+    0.0
+   ],
+   [
+    0.036,
+    0.025,
+    0.0,
+    0.04000000000000001,
+    0.6
+   ],
+   [
+    -0.8999999999999999,
+    0.0,
+    0.0,
+    0.6,
+    100.0
+   ]
+  ],
+  "mu": [
+   0.05,
+   3.0
+  ],
+  "estimands": {
+   "CL": 4.0,
+   "V": 20.0,
+   "Ka": 1.2,
+   "MU_WT": 0.05,
+   "MU_AGE": 3.0,
+   "B[ETA_CL,WT]": 1.137362637362637,
+   "B[ETA_CL,AGE]": -0.01582417582417583,
+   "B[ETA_V,WT]": 0.6868131868131868,
+   "B[ETA_V,AGE]": -0.004120879120879125,
+   "V[ETA_CL]": 0.03481318681318682,
+   "V[ETA_V]": 0.04532967032967033,
+   "omega_variance[ETA_CL]": 0.09,
+   "omega_variance[ETA_V]": 0.0625,
+   "frem_covariance[Z_WT,ETA_CL]": 0.036,
+   "frem_variance[Z_WT]": 0.04000000000000001,
+   "frem_variance[Z_AGE]": 100.0
+  }
+ },
+ "tolerances": {
+  "location_relative_bias": 0.1,
+  "variance_relative_bias": 0.25,
+  "coverage": [
+   0.88,
+   0.99
+  ],
+  "failure_rate": 0.05
+ },
+ "scenarios": [
+  {
+   "scenario": "rich_mcar",
+   "replicates": 3,
+   "failed": 0,
+   "failures": [],
+   "unconverged": 0,
+   "estimands": {
+    "CL": {
+     "truth": 4.0,
+     "replicates": 3,
+     "mean": 4.002643784435905,
+     "bias": 0.002643784435904628,
+     "relative_bias": 0.000660946108976157,
+     "monte_carlo_se": 0.06096688979055521,
+     "rmse": 0.08626072627569827,
+     "coverage": 1.0,
+     "coverage_replicates": 3
+    },
+    "V": {
+     "truth": 20.0,
+     "replicates": 3,
+     "mean": 20.348344864633894,
+     "bias": 0.34834486463389425,
+     "relative_bias": 0.01741724323169471,
+     "monte_carlo_se": 0.25839042303938053,
+     "rmse": 0.5048518259388057,
+     "coverage": 1.0,
+     "coverage_replicates": 3
+    },
+    "Ka": {
+     "truth": 1.2,
+     "replicates": 3,
+     "mean": 1.202454511314132,
+     "bias": 0.0024545113141321018,
+     "relative_bias": 0.002045426095110085,
+     "monte_carlo_se": 0.020156342758160372,
+     "rmse": 0.02861085340495965
+    },
+    "MU_WT": {
+     "truth": 0.05,
+     "replicates": 3,
+     "mean": 0.046445511573495586,
+     "bias": -0.0035544884265044166,
+     "relative_bias": -0.07108976853008833,
+     "monte_carlo_se": 0.013667296586659718,
+     "rmse": 0.019652592194150737
+    },
+    "MU_AGE": {
+     "truth": 3.0,
+     "replicates": 3,
+     "mean": 2.6481896374688003,
+     "bias": -0.3518103625311997,
+     "relative_bias": -0.11727012084373323,
+     "monte_carlo_se": 0.4483113701951625,
+     "rmse": 0.7250770307194003
+    },
+    "B[ETA_CL,WT]": {
+     "truth": 1.137362637362637,
+     "replicates": 3,
+     "mean": 1.0249318285988636,
+     "bias": -0.11243080876377354,
+     "relative_bias": -0.09885220867153038,
+     "monte_carlo_se": 0.11747457377797241,
+     "rmse": 0.20060218774457264,
+     "coverage": 0.6666666666666666,
+     "coverage_replicates": 3
+    },
+    "B[ETA_CL,AGE]": {
+     "truth": -0.01582417582417583,
+     "replicates": 3,
+     "mean": -0.01513011313354489,
+     "bias": 0.0006940626906309418,
+     "relative_bias": 0.04386090614403867,
+     "monte_carlo_se": 0.0030294355855132685,
+     "rmse": 0.0043401247622705625,
+     "coverage": 0.6666666666666666,
+     "coverage_replicates": 3
+    },
+    "B[ETA_V,WT]": {
+     "truth": 0.6868131868131868,
+     "replicates": 3,
+     "mean": 0.6169371602101373,
+     "bias": -0.06987602660304948,
+     "relative_bias": -0.10173949473404004,
+     "monte_carlo_se": 0.11357921819330581,
+     "rmse": 0.17516602611418466,
+     "coverage": 1.0,
+     "coverage_replicates": 3
+    },
+    "B[ETA_V,AGE]": {
+     "truth": -0.004120879120879125,
+     "replicates": 3,
+     "mean": -0.0060351540455104115,
+     "bias": -0.0019142749246312861,
+     "relative_bias": -0.4645307150438583,
+     "monte_carlo_se": 0.00270451340272994,
+     "rmse": 0.004277059033747825
+    },
+    "frem_covariance[Z_WT,ETA_CL]": {
+     "truth": 0.036,
+     "replicates": 3,
+     "mean": 0.02861359832676003,
+     "bias": -0.007386401673239968,
+     "relative_bias": -0.20517782425666578,
+     "monte_carlo_se": 0.004214101804067646,
+     "rmse": 0.00949085020999355
+    },
+    "V[ETA_CL]": {
+     "truth": 0.03481318681318682,
+     "replicates": 3,
+     "mean": 0.027290380674311537,
+     "bias": -0.007522806138875283,
+     "relative_bias": -0.21609070664067254,
+     "monte_carlo_se": 0.0028465429740990662,
+     "rmse": 0.008532187645023122,
+     "coverage": 0.6666666666666666,
+     "coverage_replicates": 3
+    },
+    "V[ETA_V]": {
+     "truth": 0.04532967032967033,
+     "replicates": 3,
+     "mean": 0.04092754771487178,
+     "bias": -0.004402122614798547,
+     "relative_bias": -0.09711349283555583,
+     "monte_carlo_se": 0.004553304246268951,
+     "rmse": 0.007800246318796766
+    },
+    "omega_variance[ETA_CL]": {
+     "truth": 0.09,
+     "replicates": 3,
+     "mean": 0.07072225546042869,
+     "bias": -0.019277744539571304,
+     "relative_bias": -0.21419716155079227,
+     "monte_carlo_se": 0.014709145412635542,
+     "rmse": 0.028361053437294705
+    },
+    "omega_variance[ETA_V]": {
+     "truth": 0.0625,
+     "replicates": 3,
+     "mean": 0.05467112743159069,
+     "bias": -0.007828872568409313,
+     "relative_bias": -0.125261961094549,
+     "monte_carlo_se": 0.0029466155429021903,
+     "rmse": 0.008868840510897544
+    },
+    "frem_variance[Z_WT]": {
+     "truth": 0.04000000000000001,
+     "replicates": 3,
+     "mean": 0.03390322435115094,
+     "bias": -0.00609677564884907,
+     "relative_bias": -0.15241939122122672,
+     "monte_carlo_se": 0.0007280292315174979,
+     "rmse": 0.006183100066818177
+    },
+    "frem_variance[Z_AGE]": {
+     "truth": 100.0,
+     "replicates": 3,
+     "mean": 84.63867247346612,
+     "bias": -15.361327526533884,
+     "relative_bias": -0.15361327526533886,
+     "monte_carlo_se": 7.645558228047902,
+     "rmse": 18.78508729323315
+    }
+   },
+   "stress": false,
+   "runtime": {
+    "frem_fit_seconds_median": 0.7812785830465145,
+    "base_fit_seconds_median": 0.4045007500099018,
+    "frem_peak_rss_bytes_median": 34209792.0,
+    "base_peak_rss_bytes_median": 28131328.0
+   }
+  },
+  {
+   "scenario": "rich_complete",
+   "replicates": 3,
+   "failed": 0,
+   "failures": [],
+   "unconverged": 0,
+   "estimands": {
+    "CL": {
+     "truth": 4.0,
+     "replicates": 3,
+     "mean": 3.947463051968512,
+     "bias": -0.052536948031487896,
+     "relative_bias": -0.013134237007871974,
+     "monte_carlo_se": 0.00733044582118005,
+     "rmse": 0.05354999328046431,
+     "coverage": 1.0,
+     "coverage_replicates": 3
+    },
+    "V": {
+     "truth": 20.0,
+     "replicates": 3,
+     "mean": 19.618389203535735,
+     "bias": -0.38161079646426543,
+     "relative_bias": -0.019080539823213272,
+     "monte_carlo_se": 0.1055859500090055,
+     "rmse": 0.4097848040822151,
+     "coverage": 1.0,
+     "coverage_replicates": 3
+    },
+    "Ka": {
+     "truth": 1.2,
+     "replicates": 3,
+     "mean": 1.2256725849419545,
+     "bias": 0.025672584941954568,
+     "relative_bias": 0.02139382078496214,
+     "monte_carlo_se": 0.03420348968751334,
+     "rmse": 0.05476165657839013
+    },
+    "MU_WT": {
+     "truth": 0.05,
+     "replicates": 3,
+     "mean": 0.03174357998816362,
+     "bias": -0.01825642001183638,
+     "relative_bias": -0.3651284002367276,
+     "monte_carlo_se": 0.017846181842737965,
+     "rmse": 0.03114914580492891
+    },
+    "MU_AGE": {
+     "truth": 3.0,
+     "replicates": 3,
+     "mean": 3.2725545678472443,
+     "bias": 0.2725545678472443,
+     "relative_bias": 0.0908515226157481,
+     "monte_carlo_se": 0.411371599140143,
+     "rmse": 0.6424478014692205
+    },
+    "B[ETA_CL,WT]": {
+     "truth": 1.137362637362637,
+     "replicates": 3,
+     "mean": 1.2491374620102598,
+     "bias": 0.11177482464762267,
+     "relative_bias": 0.09827544969018034,
+     "monte_carlo_se": 0.05740171980638668,
+     "rmse": 0.13814313699373082,
+     "coverage": 1.0,
+     "coverage_replicates": 3
+    },
+    "B[ETA_CL,AGE]": {
+     "truth": -0.01582417582417583,
+     "replicates": 3,
+     "mean": -0.016424811936688582,
+     "bias": -0.0006006361125127507,
+     "relative_bias": -0.03795686544351409,
+     "monte_carlo_se": 0.0012270777417196818,
+     "rmse": 0.0018363559862135065,
+     "coverage": 1.0,
+     "coverage_replicates": 3
+    },
+    "B[ETA_V,WT]": {
+     "truth": 0.6868131868131868,
+     "replicates": 3,
+     "mean": 0.6974608984032936,
+     "bias": 0.010647711590106801,
+     "relative_bias": 0.015503068075195503,
+     "monte_carlo_se": 0.12768281396004463,
+     "rmse": 0.1808844264264252,
+     "coverage": 1.0,
+     "coverage_replicates": 3
+    },
+    "B[ETA_V,AGE]": {
+     "truth": -0.004120879120879125,
+     "replicates": 3,
+     "mean": -0.003577451706961128,
+     "bias": 0.0005434274139179975,
+     "relative_bias": 0.13187171911076725,
+     "monte_carlo_se": 0.0017742197993918386,
+     "rmse": 0.0025672991931805756
+    },
+    "frem_covariance[Z_WT,ETA_CL]": {
+     "truth": 0.036,
+     "replicates": 3,
+     "mean": 0.03923343143075853,
+     "bias": 0.003233431430758535,
+     "relative_bias": 0.08981753974329264,
+     "monte_carlo_se": 0.0022246139728036695,
+     "rmse": 0.0045114181222098955
+    },
+    "V[ETA_CL]": {
+     "truth": 0.03481318681318682,
+     "replicates": 3,
+     "mean": 0.03170320019946644,
+     "bias": -0.003109986613720382,
+     "relative_bias": -0.08933358012896297,
+     "monte_carlo_se": 0.002594264750668846,
+     "rmse": 0.0048096191045285215,
+     "coverage": 1.0,
+     "coverage_replicates": 3
+    },
+    "V[ETA_V]": {
+     "truth": 0.04532967032967033,
+     "replicates": 3,
+     "mean": 0.04669642210016875,
+     "bias": 0.0013667517704984214,
+     "relative_bias": 0.03015137239160154,
+     "monte_carlo_se": 0.0015085228992129857,
+     "rmse": 0.0025336323879088024
+    },
+    "omega_variance[ETA_CL]": {
+     "truth": 0.09,
+     "replicates": 3,
+     "mean": 0.09740004847052397,
+     "bias": 0.007400048470523973,
+     "relative_bias": 0.0822227607835997,
+     "monte_carlo_se": 0.006787840217329525,
+     "rmse": 0.01212065456145403
+    },
+    "omega_variance[ETA_V]": {
+     "truth": 0.0625,
+     "replicates": 3,
+     "mean": 0.06622258928485872,
+     "bias": 0.0037225892848587183,
+     "relative_bias": 0.05956142855773949,
+     "monte_carlo_se": 0.00806791008363115,
+     "rmse": 0.012001667268294823
+    },
+    "frem_variance[Z_WT]": {
+     "truth": 0.04000000000000001,
+     "replicates": 3,
+     "mean": 0.037337314779716885,
+     "bias": -0.002662685220283123,
+     "relative_bias": -0.06656713050707806,
+     "monte_carlo_se": 0.0035905574219931512,
+     "rmse": 0.005733593793038916
+    },
+    "frem_variance[Z_AGE]": {
+     "truth": 100.0,
+     "replicates": 3,
+     "mean": 93.84949809378811,
+     "bias": -6.150501906211886,
+     "relative_bias": -0.06150501906211886,
+     "monte_carlo_se": 4.959533992289733,
+     "rmse": 9.328591991274491
+    }
+   },
+   "stress": false,
+   "runtime": {
+    "frem_fit_seconds_median": 0.8310270410147496,
+    "base_fit_seconds_median": 0.2820207080221735,
+    "frem_peak_rss_bytes_median": 34652160.0,
+    "base_peak_rss_bytes_median": 28098560.0
+   },
+   "ffem": {
+    "replicates": 3,
+    "converged": 3,
+    "largest_objective_identity_difference": 2.0312791093601845e-07,
+    "largest_coefficient_difference": 2.3559490591740229e-07,
+    "largest_variance_difference": 8.225023863384084e-09
+   }
+  }
+ ],
+ "support": [
+  {
+   "command": "evaluate-population",
+   "outcome": "runs",
+   "message": null
+  },
+  {
+   "command": "fit",
+   "outcome": "runs",
+   "message": null
+  },
+  {
+   "command": "information --kind population_observed_hessian",
+   "outcome": "runs",
+   "message": null
+  },
+  {
+   "command": "information",
+   "outcome": "refused by name",
+   "message": "Error: information kind IndividualExpectedFimAtEtaZero does not support a FREM model (issue #212): it is an expected information of the response model without the covariate density; use population_obs"
+  },
+  {
+   "command": "simulate",
+   "outcome": "refused by name",
+   "message": "Error: `mantra simulate` does not support a FREM model (issue #212): it would evaluate the response model without the joint covariate density. The commands that support FREM are evaluate-population, f"
+  },
+  {
+   "command": "diagnostics",
+   "outcome": "refused by name",
+   "message": "Error: `mantra diagnostics` does not support a FREM model (issue #212): it would evaluate the response model without the joint covariate density. The commands that support FREM are evaluate-population"
+  },
+  {
+   "command": "geometry",
+   "outcome": "refused by name",
+   "message": "Error: `mantra geometry` does not support a FREM model (issue #212): it would evaluate the response model without the joint covariate density. The commands that support FREM are evaluate-population, f"
+  },
+  {
+   "command": "laplace-adequacy",
+   "outcome": "refused by name",
+   "message": "Error: `mantra laplace-adequacy` does not support a FREM model (issue #212): it would evaluate the response model without the joint covariate density. The commands that support FREM are evaluate-popul"
+  },
+  {
+   "command": "decode",
+   "outcome": "refused by name",
+   "message": "Error: `mantra decode` does not support a FREM model (issue #212): it would evaluate the response model without the joint covariate density. The commands that support FREM are evaluate-population, fit"
+  },
+  {
+   "command": "classify",
+   "outcome": "refused by name",
+   "message": "Error: `mantra classify` does not support a FREM model (issue #212): it would evaluate the response model without the joint covariate density. The commands that support FREM are evaluate-population, f"
+  },
+  {
+   "command": "inspect-occasions",
+   "outcome": "refused by name",
+   "message": "Error: `mantra inspect-occasions` does not support a FREM model (issue #212): it would evaluate the response model without the joint covariate density. The commands that support FREM are evaluate-popu"
+  },
+  {
+   "command": "fit-occasion",
+   "outcome": "refused by name",
+   "message": "Error: `mantra fit-occasion` does not support a FREM model (issue #212): it would evaluate the response model without the joint covariate density. The commands that support FREM are evaluate-populatio"
+  },
+  {
+   "command": "fit-group",
+   "outcome": "refused by name",
+   "message": "Error: `mantra fit-group` does not support a FREM model (issue #212): it would evaluate the response model without the joint covariate density. The commands that support FREM are evaluate-population, "
+  },
+  {
+   "command": "fit-group-occasion",
+   "outcome": "refused by name",
+   "message": "Error: `mantra fit-group-occasion` does not support a FREM model (issue #212): it would evaluate the response model without the joint covariate density. The commands that support FREM are evaluate-pop"
+  },
+  {
+   "command": "metrics",
+   "outcome": "refused by name",
+   "message": "Error: `mantra metrics` does not support a FREM model (issue #212): it would evaluate the response model without the joint covariate density. The commands that support FREM are evaluate-population, fi"
+  },
+  {
+   "command": "outputs",
+   "outcome": "refused by name",
+   "message": "Error: `mantra outputs` does not support a FREM model (issue #212): it would evaluate the response model without the joint covariate density. The commands that support FREM are evaluate-population, fi"
+  },
+  {
+   "command": "design",
+   "outcome": "refused by name",
+   "message": "Error: `mantra design` does not support a FREM model (issue #212): it would evaluate the response model without the joint covariate density. The commands that support FREM are evaluate-population, fit"
+  },
+  {
+   "command": "design-sampling",
+   "outcome": "refused by name",
+   "message": "Error: `mantra design-sampling` does not support a FREM model (issue #212): it would evaluate the response model without the joint covariate density. The commands that support FREM are evaluate-popula"
+  },
+  {
+   "command": "explore-sensitivity",
+   "outcome": "refused by name",
+   "message": "Error: `mantra explore-sensitivity` does not support a FREM model (issue #212): it would evaluate the response model without the joint covariate density. The commands that support FREM are evaluate-po"
+  },
+  {
+   "command": "identifiability --request",
+   "outcome": "refused by name",
+   "message": "Error: `mantra identifiability` does not support a FREM model (issue #212): it would evaluate the response model without the joint covariate density. The commands that support FREM are evaluate-popula"
+  },
+  {
+   "command": "screen-models --request",
+   "outcome": "refused by name",
+   "message": "Error: `mantra screen-models` does not support a FREM model (issue #212): it would evaluate the response model without the joint covariate density. The commands that support FREM are evaluate-populati"
+  },
+  {
+   "command": "inspect-model",
+   "outcome": "runs",
+   "message": null
+  },
+  {
+   "command": "frem simulate --experiment joint",
+   "outcome": "runs",
+   "message": null
+  }
+ ],
+ "forest": [
+  {
+   "label": "WT 50.34 (alone)",
+   "ratio": 0.7626770599286118,
+   "low": 0.693488739975169,
+   "high": 0.8387681936438921
+  },
+  {
+   "label": "WT 97.06 (alone)",
+   "ratio": 1.3081242631119827,
+   "low": 1.1904259250634155,
+   "high": 1.437459527480562
+  },
+  {
+   "label": "AGE 29.27 (alone)",
+   "ratio": 1.0748908132277595,
+   "low": 0.9965051725585725,
+   "high": 1.1594423111672538
+  },
+  {
+   "label": "AGE 58.55 (alone)",
+   "ratio": 0.8827024823654497,
+   "low": 0.7744652752863279,
+   "high": 1.0060666336344934
+  },
+  {
+   "label": "WT 50.34 (adjusted)",
+   "ratio": 0.6877566300729392,
+   "low": 0.6324093118193336,
+   "high": 0.7479478454365561
+  },
+  {
+   "label": "WT 97.06 (adjusted)",
+   "ratio": 1.4493367407469702,
+   "low": 1.3336615935297704,
+   "high": 1.5750449726302034
+  },
+  {
+   "label": "AGE 29.27 (adjusted)",
+   "ratio": 1.1850077213912034,
+   "low": 1.1224224026389638,
+   "high": 1.2510827442994812
+  },
+  {
+   "label": "AGE 58.55 (adjusted)",
+   "ratio": 0.7458266215079056,
+   "low": 0.6790891462563609,
+   "high": 0.8191227210983956
+  }
+ ]
+}

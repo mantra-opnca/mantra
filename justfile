@@ -900,6 +900,35 @@ covariate-score-screening:
 design-worlds:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/design_worlds_evidence.py .
 
+# FREM exactness (issue #212), every commit: the joint likelihood against an independent oracle,
+# what each wrong objective would report, units, the translation identity, B_S/V_S against the
+# sweep, the closure's derivatives; writes validation/frem/exactness/. About 90 s.
+frem-exactness:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/frem_exactness_evidence.py .
+    python3 validation/scripts/render_frem.py . --page exactness
+
+# FREM recovery (issue #212), the every-commit slice: two scenarios, three replicates, the
+# fixed-effect identity, the support matrix; writes validation/frem/README.smoke.md. The full
+# study is `just frem-recovery` (on demand). About 20 s.
+frem-recovery-smoke:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/frem_evidence.py . --mode smoke
+    python3 validation/scripts/render_frem.py . --page recovery --mode smoke
+
+# On demand (issue #212): FREM recovery, the full tier (100 replicates of 100 subjects over six
+# scenarios, two of them stress cases), validation/frem/README.md. Run it on a clean tree
+# (`just on-demand frem-recovery`) and commit the reports.
+frem-recovery:
+    cargo build --release -p mantra-cli
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/frem_evidence.py . --mode full
+    python3 validation/scripts/render_frem.py . --page recovery --mode full
+
+# On demand (issue #212): FREM against Pharmpy's FREM post-processing at matched inputs,
+# validation/frem/pharmpy/README.md. Needs the PharmPy adapter's environment.
+frem-pharmpy:
+    cargo build --release -p mantra-cli
+    UV_CACHE_DIR=/tmp/mantra-uv-cache uv run --project adapters/pharmpy python validation/scripts/frem_pharmpy_evidence.py .
+    python3 validation/scripts/render_frem.py . --page pharmpy
+
 # Covariate screening by a score test (issue #85), the every-commit slice: three scenarios, three
 # replicates; writes validation/covariate_score_screening/README.smoke.md. The full study is
 # `just covariate-score-screening` (on demand). About 5 s.
@@ -1322,6 +1351,9 @@ validation-serial:
     # The `mantra model` surface (issue #59): four committed fixtures rebuilt from nothing by
     # command, each held to the committed semantic hash and its printed expressions re-parsed.
     python3 validation/scripts/model_authoring.py .
+    # FREM (issue #212): the exactness checks and the recovery slice, validation/frem/.
+    just frem-exactness
+    just frem-recovery-smoke
     python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/evidence_age.py . --record-validation

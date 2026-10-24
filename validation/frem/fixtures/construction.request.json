@@ -1,0 +1,8 @@
+{
+  "schema_version": "mantra.frem-construction-request/v1alpha1",
+  "covariates": [
+    {"covariate": "WT", "transform": {"kind": "log", "reference": 70.0}},
+    {"covariate": "AGE", "transform": {"kind": "identity", "reference": 40.0}}
+  ],
+  "targets": ["ETA_CL", "ETA_V"]
+}
