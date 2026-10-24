@@ -155,7 +155,8 @@ def main():
     run([MANTRA, "frem", "construct", DIR / "fixtures/base.model.json", WORK / "events.json",
          "--request", DIR / "fixtures/construction.identity.request.json", "--package", WORK / "frem.model.json",
          "--overwrite"])
-    run([MANTRA, "fit", WORK / "frem.model.json", WORK / "events.json", "--output", WORK / "fit.json"])
+    run([MANTRA, "fit", WORK / "frem.model.json", WORK / "events.json", "--output", WORK / "fit.json",
+         "--max-iterations", "300"])
     run([MANTRA, "uncertainty", WORK / "frem.model.json", WORK / "events.json", "--fit-result", WORK / "fit.json",
          "--draws", "500", "--output", WORK / "uncertainty.json"])
     run([MANTRA, "frem", "report", WORK / "frem.model.json", WORK / "events.json", "--fit-result", WORK / "fit.json",

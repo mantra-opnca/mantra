@@ -83,8 +83,8 @@
 <!-- runtime:start -->
 | scenario | FREM fit (s, median) | base fit (s, median) | FREM peak RSS (MB) | base peak RSS (MB) |
 |---|---:|---:|---:|---:|
-| rich_mcar | 0.781 | 0.405 | 34 | 28 |
-| rich_complete | 0.831 | 0.282 | 35 | 28 |
+| rich_mcar | 0.958 | 0.379 | 34 | 28 |
+| rich_complete | 0.834 | 0.396 | 35 | 28 |
 <!-- runtime:end -->
 
 <!-- figures:start -->

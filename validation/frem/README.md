@@ -50,7 +50,10 @@ The tolerances were declared before the run, in the script (`TOLERANCES`):
 - the delta-method 95% interval covering in 88% to 99% of replicates;
 - at most 5% of fits failing.
 
-A failed or unconverged fit stays in the counts. The stress cases show what FREM does not
+A failed or unconverged fit stays in the counts. Every fit runs to at most 300 iterations. The
+first full run used the CLI's default of 30, which stopped 19 of the 100 sparse fits short of
+their optimum (one at a gradient norm of 8); those fits were no estimates, and that run is not
+the one reported here. The stress cases show what FREM does not
 promise: it protects against MNAR or a misspecified joint distribution no more than any
 likelihood method does.
 

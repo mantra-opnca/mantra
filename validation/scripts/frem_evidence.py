@@ -92,6 +92,10 @@ SCENARIOS = {
 }
 SMOKE_SCENARIOS = ["rich_mcar", "rich_complete"]
 SEED = {name: 212_000 + 1_000 * i for i, name in enumerate(SCENARIOS)}
+# Every fit's iteration cap: the CLI's default of 30 stopped a fifth of the sparse fits short of
+# their optimum in the first full run (one at a gradient norm of 8), and a fit stopped short is no
+# estimate of anything.
+MAX_ITERATIONS = "300"
 # Declared before the run: what a scenario without `stress` must meet.
 TOLERANCES = {
     "location_relative_bias": 0.10,
@@ -256,11 +260,13 @@ def replicate(scenario, index):
     if built.returncode != 0:
         return {**outcome, "status": "construct_failed", "error": built.stderr[-400:]}
     fit, seconds, rss = run([str(MANTRA), "fit", str(work / "frem.model.json"), str(work / "events.json"),
-                             "--output", str(work / "fit.json")], timed=True)
+                             "--output", str(work / "fit.json"), "--max-iterations", MAX_ITERATIONS],
+                            timed=True)
     if fit.returncode != 0:
         return {**outcome, "status": "fit_failed", "error": fit.stderr[-400:]}
     base, base_seconds, base_rss = run([str(MANTRA), "fit", str(FIX / "base.model.json"),
-                                        str(work / "events.json"), "--output", str(work / "base.fit.json")],
+                                        str(work / "events.json"), "--output", str(work / "base.fit.json"),
+                                        "--max-iterations", MAX_ITERATIONS],
                                        timed=True)
     report, _, _ = run([str(MANTRA), "frem", "report", str(work / "frem.model.json"), str(work / "events.json"),
                         "--fit-result", str(work / "fit.json"), "--output", str(work / "report.json")])
@@ -303,7 +309,7 @@ def replicate(scenario, index):
         model = ffem_model(json.loads((FIX / "base.model.json").read_text()))
         write_json(work / "ffem.model.json", model)
         control, _, _ = run([str(MANTRA), "fit", str(work / "ffem.model.json"), str(work / "events.json"),
-                             "--output", str(work / "ffem.fit.json")])
+                             "--output", str(work / "ffem.fit.json"), "--max-iterations", MAX_ITERATIONS])
         if control.returncode == 0:
             ffem = json.loads((work / "ffem.fit.json").read_text())
             sm = ffem["model"]
