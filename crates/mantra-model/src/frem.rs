@@ -149,6 +149,31 @@ pub struct CompiledFremCovariate {
     /// (`c_declared = scale * c_recorded`): `None` until the plan is checked against a
     /// population's declarations, which a subject cannot be bound before.
     pub recorded_scale: Option<f64>,
+    /// An ordinal covariate's latent threshold model (issue #302): this row is the latent
+    /// coordinate, observed only as the interval of its level. `None` for a continuous one.
+    pub ordinal: Option<CompiledOrdinal>,
+}
+
+/// An ordinal covariate under the latent threshold model (issue #302;
+/// [`crate::frem_ordinal`]): its levels in their order, its reference level, and its thresholds.
+/// Its row's mean is zero and its joint factor diagonal one, neither a chart coordinate.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledOrdinal {
+    pub levels: Vec<String>,
+    pub reference: usize,
+    pub thresholds: Vec<SemanticId>,
+    /// `tau_1 < ... < tau_{K-1}`.
+    pub values: Vec<f64>,
+}
+
+impl CompiledOrdinal {
+    /// The interval of level `level`, a bound `None` where infinite.
+    pub fn bounds(&self, level: usize) -> (Option<f64>, Option<f64>) {
+        (
+            level.checked_sub(1).map(|i| self.values[i]),
+            self.values.get(level).copied(),
+        )
+    }
 }
 
 /// The covariate rows of a FREM plan's joint factor, and the covariate means (see the module
@@ -172,6 +197,9 @@ pub struct CompiledFremBlock {
     pub held_means: BTreeSet<usize>,
     /// The categorical covariates' cell table (issue #302), when the section declares any.
     pub categories: Option<crate::frem_categorical::CompiledFremCategories>,
+    /// The ordinal covariates (by covariate index) whose thresholds a held-parameter request
+    /// holds: not chart coordinates.
+    pub held_thresholds: BTreeSet<usize>,
 }
 
 impl CompiledFremBlock {
@@ -191,11 +219,39 @@ impl CompiledFremBlock {
         self.rows.iter().map(|row| row[q..].to_vec()).collect()
     }
 
-    /// The covariate means that are chart coordinates, in covariate order.
+    /// The covariate means that are chart coordinates, in covariate order: an ordinal
+    /// covariate's latent mean is zero, never a coordinate.
     pub fn free_means(&self) -> Vec<usize> {
         (0..self.dimension())
-            .filter(|k| !self.held_means.contains(k))
+            .filter(|k| !self.held_means.contains(k) && self.covariates[*k].ordinal.is_none())
             .collect()
+    }
+
+    /// The ordinal covariates whose thresholds are chart coordinates (issue #302).
+    pub fn free_thresholds(&self) -> Vec<usize> {
+        (0..self.dimension())
+            .filter(|k| self.covariates[*k].ordinal.is_some() && !self.held_thresholds.contains(k))
+            .collect()
+    }
+
+    /// The number of threshold chart coordinates: `K - 1` per free ordinal covariate.
+    fn threshold_coordinates(&self) -> usize {
+        self.free_thresholds()
+            .iter()
+            .map(|&k| {
+                self.covariates[k]
+                    .ordinal
+                    .as_ref()
+                    .expect("ordinal")
+                    .values
+                    .len()
+            })
+            .sum()
+    }
+
+    /// Whether row `k` is an ordinal covariate's latent coordinate.
+    pub fn is_ordinal(&self, k: usize) -> bool {
+        self.covariates[k].ordinal.is_some()
     }
 
     /// The covariate-coordinate shifts of categorical levels that are chart coordinates (issue
@@ -209,7 +265,10 @@ impl CompiledFremBlock {
     /// The number of chart coordinates: the free means, the free coordinate shifts, then the
     /// factor entries.
     pub fn coordinate_dimension(&self) -> usize {
-        self.free_means().len() + self.free_shifts().len() + self.factor_entries.len()
+        self.free_means().len()
+            + self.free_shifts().len()
+            + self.threshold_coordinates()
+            + self.factor_entries.len()
     }
 
     /// The chart point: each free mean as it is, each free coordinate shift as it is, then each
@@ -223,6 +282,12 @@ impl CompiledFremBlock {
                     .iter()
                     .map(|&index| categories.shifts[index].value),
             );
+        }
+        // Each free ordinal covariate's thresholds: the first, then the log of each gap.
+        for k in self.free_thresholds() {
+            let values = &self.covariates[k].ordinal.as_ref().expect("ordinal").values;
+            coordinates.push(values[0]);
+            coordinates.extend(values.windows(2).map(|w| math::ln(w[1] - w[0])));
         }
         for &(i, j) in &self.factor_entries {
             let value = self.rows[i - q][j];
@@ -245,6 +310,17 @@ impl CompiledFremBlock {
                     .iter()
                     .map(|&index| format!("frem_shift_{}", categories.shifts[index].parameter.0)),
             );
+        }
+        for k in self.free_thresholds() {
+            let covariate = &self.covariates[k].covariate.0;
+            let count = self.covariates[k]
+                .ordinal
+                .as_ref()
+                .expect("ordinal")
+                .values
+                .len();
+            labels.push(format!("frem_threshold_{covariate}_1"));
+            labels.extend((2..=count).map(|t| format!("frem_threshold_log_gap_{covariate}_{t}")));
         }
         labels.extend(
             self.factor_entries
@@ -275,7 +351,16 @@ impl CompiledFremBlock {
                 categories.shifts[index].value = *value;
             }
         }
-        let offset = free.len() + shifts.len();
+        let mut offset = free.len() + shifts.len();
+        for k in self.free_thresholds() {
+            let ordinal = block.covariates[k].ordinal.as_mut().expect("ordinal");
+            let count = ordinal.values.len();
+            ordinal.values[0] = coordinates[offset];
+            for t in 1..count {
+                ordinal.values[t] = ordinal.values[t - 1] + math::exp(coordinates[offset + t]);
+            }
+            offset += count;
+        }
         for (&(i, j), value) in self.factor_entries.iter().zip(&coordinates[offset..]) {
             block.rows[i - q][j] = if i == j { math::exp(*value) } else { *value };
         }
@@ -376,7 +461,24 @@ impl ScientificModel {
             }
             return Ok((std::borrow::Cow::Borrowed(self), None));
         };
-        let k = frem.covariates.len();
+        // Ordinal covariates under the threshold model (issue #302) are latent rows after the
+        // continuous ones.
+        let continuous = frem.covariates.len();
+        let ordinals: Vec<(
+            &crate::frem_categorical::FremCategorical,
+            &SemanticId,
+            &[SemanticId],
+        )> = frem
+            .categorical
+            .iter()
+            .filter_map(|c| match &c.model {
+                crate::frem_categorical::FremCategoricalModel::Threshold { effect, thresholds } => {
+                    Some((c, effect, thresholds.as_slice()))
+                }
+                crate::frem_categorical::FremCategoricalModel::GeneralLocation { .. } => None,
+            })
+            .collect();
+        let k = continuous + ordinals.len();
         if !frem.models_baseline_covariates() && frem.trajectories.is_empty() {
             return Err(invalid(
                 "a `frem` section must name at least one covariate or trajectory".into(),
@@ -447,6 +549,18 @@ impl ScientificModel {
                 )));
             }
         }
+        for (index, (declaration, effect, _)) in ordinals.iter().enumerate() {
+            let position = q + continuous + index;
+            if block.effects[position] != **effect {
+                return Err(invalid(format!(
+                    "ordinal FREM covariate {} names latent coordinate {}, but the block's rows \
+                     after the continuous covariates' must be the ordinal covariates' latent \
+                     coordinates in the `categorical` list's order: position {position} of block \
+                     {} is {}",
+                    declaration.covariate.0, effect.0, block.id.0, block.effects[position].0
+                )));
+            }
+        }
         if !block.same.is_empty() {
             return Err(unsupported(format!(
                 "FREM block {} declares `same` replication; FREM's covariate rows read the \
@@ -460,8 +574,13 @@ impl ScientificModel {
             .map(|c| &c.covariate)
             .chain(frem.categorical.iter().map(|c| &c.covariate))
             .collect();
-        let effect_ids: BTreeSet<&SemanticId> = frem.covariates.iter().map(|c| &c.effect).collect();
-        if covariate_ids.len() != k + frem.categorical.len() {
+        let effect_ids: BTreeSet<&SemanticId> = frem
+            .covariates
+            .iter()
+            .map(|c| &c.effect)
+            .chain(ordinals.iter().map(|(_, effect, _)| *effect))
+            .collect();
+        if covariate_ids.len() != continuous + frem.categorical.len() {
             return Err(invalid(
                 "a `frem` section names a covariate more than once".into(),
             ));
@@ -548,16 +667,25 @@ impl ScientificModel {
             )));
         }
         self.refuse_reads_of_frem_rows(&covariate_ids, &effect_ids)?;
+        // An ordinal covariate's latent mean is zero (issue #302).
+        means.extend(std::iter::repeat_n(0.0, ordinals.len()));
+        let ordinal_models = crate::frem_ordinal::compile_ordinals(self, &ordinals)?;
 
         let groups = effect_groups(block);
-        for (index, covariate) in frem.covariates.iter().enumerate() {
+        let names: Vec<&SemanticId> = frem
+            .covariates
+            .iter()
+            .map(|c| &c.covariate)
+            .chain(ordinals.iter().map(|(c, _, _)| &c.covariate))
+            .collect();
+        for (index, name) in names.iter().enumerate() {
             let group = groups[q + index];
             if !(0..q).any(|j| groups[j] == group) {
                 return Err(invalid(format!(
                     "FREM covariate {} is in a covariance group with no response effect: it \
                      would carry no information about the response, so it is not modelled; put \
                      it in its target effects' group",
-                    covariate.covariate.0
+                    name.0
                 )));
             }
         }
@@ -568,6 +696,18 @@ impl ScientificModel {
                     "FREM covariate {}'s coordinate has no variance of its own in block {}: a \
                      constant or exactly duplicated covariate is refused, never repaired",
                     covariate.covariate.0, block.id.0
+                )));
+            }
+        }
+        for (index, (declaration, _, _)) in ordinals.iter().enumerate() {
+            let i = q + continuous + index;
+            if (joint[i][i] - 1.0).abs() > 1e-12 {
+                return Err(invalid(format!(
+                    "ordinal FREM covariate {}'s latent coordinate has joint factor diagonal {} \
+                     in block {}; the threshold model fixes it at one (its scale is what makes \
+                     the thresholds identified), so declare the block by its \
+                     `covariance_cholesky` with that entry one",
+                    declaration.covariate.0, joint[i][i], block.id.0
                 )));
             }
         }
@@ -583,14 +723,26 @@ impl ScientificModel {
         let mut factor_entries = Vec::new();
         for i in q..n {
             for j in 0..=i {
-                if groups[i] == groups[j] {
+                // A latent row's diagonal is fixed at one (issue #302).
+                if groups[i] == groups[j] && !(i == j && i >= q + continuous) {
                     factor_entries.push((i, j));
                 }
             }
         }
+        let general_location: Vec<crate::frem_categorical::FremCategorical> = frem
+            .categorical
+            .iter()
+            .filter(|c| {
+                matches!(
+                    c.model,
+                    crate::frem_categorical::FremCategoricalModel::GeneralLocation { .. }
+                )
+            })
+            .cloned()
+            .collect();
         let categories = crate::frem_categorical::compile_categories(
             self,
-            &frem.categorical,
+            &general_location,
             &frem.interactions,
             frem.cells.as_ref(),
             &crate::frem_categorical::BlockContext {
@@ -607,11 +759,16 @@ impl ScientificModel {
                             },
                         )
                     })
+                    .chain(
+                        ordinals
+                            .iter()
+                            .map(|(_, effect, _)| (*effect, Unit { symbol: "1".into() })),
+                    )
                     .collect(),
                 continuous_covariates: frem.covariates.iter().map(|c| &c.covariate).collect(),
             },
         )?;
-        if categories.is_some() {
+        if categories.is_some() || !ordinals.is_empty() {
             self.refuse_reads_of_categorical_parameters()?;
             if self
                 .residual_effects
@@ -637,7 +794,19 @@ impl ScientificModel {
                     unit: c.unit.clone(),
                     mean: c.mean.clone(),
                     recorded_scale: None,
+                    ordinal: None,
                 })
+                .chain(ordinals.iter().zip(ordinal_models).map(
+                    |((declaration, effect, _), ordinal)| CompiledFremCovariate {
+                        covariate: declaration.covariate.clone(),
+                        effect: (*effect).clone(),
+                        transform: FremTransform::Identity { reference: 0.0 },
+                        unit: Unit { symbol: "1".into() },
+                        mean: SemanticId(format!("__frem_latent_mean::{}", effect.0)),
+                        recorded_scale: Some(1.0),
+                        ordinal: Some(ordinal),
+                    },
+                ))
                 .collect(),
             response_dimension: q,
             means,
@@ -645,6 +814,7 @@ impl ScientificModel {
             factor_entries,
             held_means: BTreeSet::new(),
             categories,
+            held_thresholds: BTreeSet::new(),
         };
 
         let mut model = self.clone();
@@ -694,7 +864,9 @@ impl ScientificModel {
                 p.id.0 == id
                     && matches!(
                         p.role,
-                        ParameterRole::CovariateLevelShift | ParameterRole::CovariateCellLogit
+                        ParameterRole::CovariateLevelShift
+                            | ParameterRole::CovariateCellLogit
+                            | ParameterRole::CovariateThreshold
                     )
             }) {
                 return Err(unsupported(format!(
@@ -834,6 +1006,18 @@ impl ExecutableModelPlan {
             .at_coordinates(coordinates)?;
         let mut model = self.model.clone();
         for (covariate, mean) in block.covariates.iter().zip(&block.means) {
+            // An ordinal covariate's latent mean is no parameter; its thresholds are (issue #302).
+            if let Some(ordinal) = &covariate.ordinal {
+                for (id, value) in ordinal.thresholds.iter().zip(&ordinal.values) {
+                    model
+                        .parameters
+                        .iter_mut()
+                        .find(|p| p.id == *id)
+                        .expect("compiled FREM threshold is declared")
+                        .value = *value;
+                }
+                continue;
+            }
             let parameter = model
                 .parameters
                 .iter_mut()
@@ -876,6 +1060,23 @@ impl ExecutableModelPlan {
                 .enumerate()
                 .filter(|(_, shift)| held.contains(&shift.parameter))
                 .map(|(index, _)| index)
+                .collect();
+        }
+    }
+
+    /// The ordinal covariates whose thresholds a held-parameter request holds (issue #302).
+    pub(crate) fn hold_frem_thresholds(&mut self, held: &BTreeSet<SemanticId>) {
+        if let Some(block) = self.frem.as_mut() {
+            block.held_thresholds = block
+                .covariates
+                .iter()
+                .enumerate()
+                .filter(|(_, c)| {
+                    c.ordinal
+                        .as_ref()
+                        .is_some_and(|o| o.thresholds.iter().any(|t| held.contains(t)))
+                })
+                .map(|(k, _)| k)
                 .collect();
         }
     }
@@ -1027,6 +1228,7 @@ impl CompiledFremBlock {
             covariates: self
                 .covariates
                 .iter()
+                .filter(|c| c.ordinal.is_none())
                 .map(|c| FremCovariateDeclaration {
                     covariate: c.covariate.clone(),
                     effect: c.effect.clone(),
@@ -1044,8 +1246,8 @@ impl CompiledFremBlock {
             covariate_density_nll: None,
             categorical: self
                 .categories
-                .as_ref()
-                .map_or_else(Vec::new, |categories| {
+                .iter()
+                .flat_map(|categories| {
                     categories
                         .covariates
                         .iter()
@@ -1055,12 +1257,25 @@ impl CompiledFremBlock {
                             reference: c.levels[c.reference].clone(),
                             model: "general_location".into(),
                         })
-                        .collect()
-                }),
-            missing_categories: self.categories.as_ref().map(|_| {
-                "the exact finite mixture over the cells a subject's observed categories allow, \
-                 weighted by the cell probabilities; valid where missingness is ignorable (MCAR \
-                 or MAR), never imputed"
+                })
+                .chain(self.covariates.iter().filter_map(|c| {
+                    c.ordinal
+                        .as_ref()
+                        .map(|ordinal| FremCategoricalDeclaration {
+                            covariate: c.covariate.clone(),
+                            levels: ordinal.levels.clone(),
+                            reference: ordinal.levels[ordinal.reference].clone(),
+                            model: "threshold".into(),
+                        })
+                }))
+                .collect(),
+            missing_categories: (self.categories.is_some()
+                || self.covariates.iter().any(|c| c.ordinal.is_some()))
+            .then(|| {
+                "under the general location model, the exact finite mixture over the cells a \
+                 subject's observed categories allow, weighted by the cell probabilities; under \
+                 the threshold model, the latent row left out, marginalized exactly; valid where \
+                 missingness is ignorable (MCAR or MAR), never imputed"
                     .into()
             }),
             response_effects: self.categories.as_ref().and_then(|categories| {
@@ -1093,6 +1308,8 @@ pub struct SubjectFremBinding {
     pub observed: Vec<usize>,
     pub coordinates: Vec<f64>,
     pub log_jacobian: f64,
+    /// Each observed ordinal covariate (issue #302) as `(covariate index, level index)`.
+    pub ordinal: Vec<(usize, usize)>,
 }
 
 /// A bound subject's covariate term in the response effects' whitened coordinates
@@ -1114,11 +1331,74 @@ pub struct FremSubjectTerm {
     pub b: Vec<f64>,
     /// `sum_k ln T_kk + |O|/2 ln 2 pi - log_jacobian`.
     pub constant: f64,
+    /// The observed ordinal covariates' interval term (issue #302), where there are any.
+    pub ordinal: Option<OrdinalTerm>,
+}
+
+/// A subject's observed ordinal covariates given the response effects (issue #302): their
+/// latent coordinates are `N(a + D z, Sigma)` given `z` and the observed continuous covariates,
+/// and the term is `-ln P(latent in the levels' rectangle)` ([`crate::frem_ordinal`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct OrdinalTerm {
+    pub a: Vec<f64>,
+    /// `D`, `|R| x q`.
+    pub d: Vec<Vec<f64>>,
+    /// `sqrt(Sigma_ii)`.
+    pub sds: Vec<f64>,
+    /// `Sigma_12 / (s_1 s_2)` for two ordinal covariates; zero for one.
+    pub rho: f64,
+    pub bounds: Vec<(Option<f64>, Option<f64>)>,
+}
+
+impl OrdinalTerm {
+    fn means(&self, z: &[f64]) -> Vec<f64> {
+        self.a
+            .iter()
+            .zip(&self.d)
+            .map(|(a, row)| a + row.iter().zip(z).map(|(d, z)| d * z).sum::<f64>())
+            .collect()
+    }
+
+    /// `-ln P` and its derivatives in the means at `z`.
+    pub fn at(&self, z: &[f64]) -> Result<crate::frem_ordinal::RectangleNll> {
+        crate::frem_ordinal::RectangleNll::at(&self.means(z), &self.sds, self.rho, &self.bounds)
+    }
 }
 
 impl FremSubjectTerm {
     pub fn is_empty(&self) -> bool {
-        self.observed.is_empty()
+        self.observed.is_empty() && self.ordinal.is_none()
+    }
+
+    /// The ordinal term's value at `z`: infinite where its rectangle has no probability left
+    /// in floating point, which a search refuses as it refuses any non-finite objective.
+    fn ordinal_value(&self, z: &[f64]) -> f64 {
+        self.ordinal.as_ref().map_or(0.0, |term| {
+            term.at(z).map_or(f64::INFINITY, |nll| nll.value)
+        })
+    }
+
+    /// `d^2 g / dz dz'` at `z`: `M'M`, plus the ordinal term's `D' H D` (issue #302), which is
+    /// not constant.
+    pub fn curvature(&self, z: &[f64]) -> Vec<Vec<f64>> {
+        let q = z.len();
+        let mut hessian = self.hessian(q);
+        if let Some(term) = &self.ordinal {
+            if let Ok(nll) = term.at(z) {
+                for i in 0..q {
+                    for j in 0..q {
+                        let mut value = 0.0;
+                        for (a, row_a) in term.d.iter().enumerate() {
+                            for (b, row_b) in term.d.iter().enumerate() {
+                                value += row_a[i] * nll.hessian[a][b] * row_b[j];
+                            }
+                        }
+                        hessian[i][j] += value;
+                    }
+                }
+            }
+        }
+        hessian
     }
 
     /// `b - M z`.
@@ -1132,26 +1412,41 @@ impl FremSubjectTerm {
 
     /// `g(z)`.
     pub fn value(&self, z: &[f64]) -> f64 {
-        0.5 * self.residual(z).iter().map(|e| e * e).sum::<f64>() + self.constant
+        0.5 * self.residual(z).iter().map(|e| e * e).sum::<f64>()
+            + self.constant
+            + self.ordinal_value(z)
     }
 
-    /// `dg/dz = -M' (b - M z)`.
+    /// `dg/dz = -M' (b - M z)`, plus the ordinal term's `D' dg/dm` (issue #302).
     pub fn gradient(&self, z: &[f64]) -> Vec<f64> {
         let residual = self.residual(z);
         let q = z.len();
+        let ordinal = self
+            .ordinal
+            .as_ref()
+            .and_then(|term| term.at(z).ok().map(|nll| (term, nll)));
         (0..q)
             .map(|j| {
-                -self
+                let gaussian = -self
                     .m
                     .iter()
                     .zip(&residual)
                     .map(|(row, e)| row[j] * e)
-                    .sum::<f64>()
+                    .sum::<f64>();
+                let interval = ordinal.as_ref().map_or(0.0, |(term, nll)| {
+                    term.d
+                        .iter()
+                        .zip(&nll.gradient)
+                        .map(|(row, g)| row[j] * g)
+                        .sum::<f64>()
+                });
+                gaussian + interval
             })
             .collect()
     }
 
-    /// `d^2 g / dz dz' = M' M`, constant.
+    /// `M' M`, the Gaussian part's constant Hessian: the conditional prior the response effects
+    /// have given the continuous covariates. [`Self::curvature`] adds the ordinal term's.
     pub fn hessian(&self, q: usize) -> Vec<Vec<f64>> {
         (0..q)
             .map(|i| {
@@ -1297,12 +1592,14 @@ impl ExecutableModelPlan {
             )
         })?;
         let means = self.frem_bound_means(block)?;
+        let ordinal = ordinal_term(block, binding, &means)?;
         if binding.observed.is_empty() {
             return Ok(Some(FremSubjectTerm {
                 observed: Vec::new(),
                 m: Vec::new(),
                 b: Vec::new(),
                 constant: -binding.log_jacobian,
+                ordinal,
             }));
         }
         let lower = block.conditional_factor(&binding.observed)?;
@@ -1330,6 +1627,7 @@ impl ExecutableModelPlan {
             constant: log_determinant
                 + 0.5 * binding.observed.len() as f64 * math::ln(2.0 * std::f64::consts::PI)
                 - binding.log_jacobian,
+            ordinal,
         }))
     }
 
@@ -1348,8 +1646,14 @@ impl ExecutableModelPlan {
             )
         })?;
         let means = self.frem_bound_means(block)?;
+        // The observed ordinal covariates' interval probability given the observed continuous
+        // ones, both marginal over the response effects (issue #302).
+        let ordinal = match ordinal_marginal(block, binding, &means)? {
+            Some(term) => term.at(&[])?.value,
+            None => 0.0,
+        };
         if binding.observed.is_empty() {
-            return Ok(Some(-binding.log_jacobian));
+            return Ok(Some(-binding.log_jacobian + ordinal));
         }
         let lower = block.marginal_factor(&binding.observed)?;
         let centred: Vec<f64> = binding
@@ -1364,9 +1668,212 @@ impl ExecutableModelPlan {
             0.5 * whitened.iter().map(|v| v * v).sum::<f64>()
                 + log_determinant
                 + 0.5 * binding.observed.len() as f64 * math::ln(2.0 * std::f64::consts::PI)
-                - binding.log_jacobian,
+                - binding.log_jacobian
+                + ordinal,
         ))
     }
+}
+
+/// The law of the observed ordinal covariates' latent coordinates `R` given the observed
+/// continuous ones `O` under a covariance `covariance` of the covariate coordinates (Gaussian
+/// conditioning, by triangular solves on the factor of its `O` block): the factor `T`
+/// (`T T' = C_OO`), `G = T^-1 C_OR` by column, and `Sigma = C_RR - G'G`.
+type Conditioned = (Option<Vec<Vec<f64>>>, Vec<Vec<f64>>, Vec<Vec<f64>>);
+
+fn conditional_on_observed(
+    covariance: &[Vec<f64>],
+    observed: &[usize],
+    rows: &[usize],
+) -> Result<Conditioned> {
+    let sigma_rr: Vec<Vec<f64>> = rows
+        .iter()
+        .map(|&a| rows.iter().map(|&b| covariance[a][b]).collect())
+        .collect();
+    if observed.is_empty() {
+        return Ok((None, Vec::new(), sigma_rr));
+    }
+    let block: Vec<Vec<f64>> = observed
+        .iter()
+        .map(|&a| observed.iter().map(|&b| covariance[a][b]).collect())
+        .collect();
+    let t = crate::cholesky(&block)?;
+    let g: Vec<Vec<f64>> = rows
+        .iter()
+        .map(|&r| {
+            let column: Vec<f64> = observed.iter().map(|&o| covariance[o][r]).collect();
+            forward_solve(&t, &column)
+        })
+        .collect();
+    let mut sigma = sigma_rr;
+    for (a, ga) in g.iter().enumerate() {
+        for (b, gb) in g.iter().enumerate() {
+            sigma[a][b] -= ga.iter().zip(gb).map(|(x, y)| x * y).sum::<f64>();
+        }
+    }
+    Ok((Some(t), g, sigma))
+}
+
+fn ordinal_bounds(
+    block: &CompiledFremBlock,
+    binding: &SubjectFremBinding,
+) -> Vec<(Option<f64>, Option<f64>)> {
+    binding
+        .ordinal
+        .iter()
+        .map(|&(row, level)| {
+            block.covariates[row]
+                .ordinal
+                .as_ref()
+                .expect("an ordinal row")
+                .bounds(level)
+        })
+        .collect()
+}
+
+fn sds_and_rho(sigma: &[Vec<f64>]) -> Result<(Vec<f64>, f64)> {
+    let sds: Vec<f64> = (0..sigma.len())
+        .map(|i| sigma[i][i].max(0.0).sqrt())
+        .collect();
+    if sds
+        .iter()
+        .any(|s| s.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater))
+    {
+        return Err(MantraError::Numerical(
+            "an ordinal covariate's latent coordinate has no variance left given the observed \
+             covariates"
+                .into(),
+        ));
+    }
+    let rho = if sigma.len() == 2 {
+        sigma[0][1] / (sds[0] * sds[1])
+    } else {
+        0.0
+    };
+    Ok((sds, rho))
+}
+
+/// `T^-1 (z_O - mu_O)` for a subject's observed continuous coordinates.
+fn whitened_centred(t: &[Vec<f64>], binding: &SubjectFremBinding, means: &[f64]) -> Vec<f64> {
+    let centred: Vec<f64> = binding
+        .observed
+        .iter()
+        .zip(&binding.coordinates)
+        .map(|(&o, z)| z - means[o])
+        .collect();
+    forward_solve(t, &centred)
+}
+
+/// `mu_R + G'b`.
+fn conditional_means(rows: &[usize], g: &[Vec<f64>], b: &[f64], means: &[f64]) -> Vec<f64> {
+    rows.iter()
+        .enumerate()
+        .map(|(position, &r)| {
+            means[r]
+                + g.get(position)
+                    .map_or(0.0, |gr| gr.iter().zip(b).map(|(x, y)| x * y).sum::<f64>())
+        })
+        .collect()
+}
+
+/// The ordinal term of a bound subject in the response effects' whitened coordinates (see
+/// [`OrdinalTerm`]): with `S = Lzz Lzz'` and the observed continuous rows `O`,
+/// `a = mu_R + G'b`, `D = Lze_R - G'M` and `Sigma = S_RR - G'G`.
+fn ordinal_term(
+    block: &CompiledFremBlock,
+    binding: &SubjectFremBinding,
+    means: &[f64],
+) -> Result<Option<OrdinalTerm>> {
+    if binding.ordinal.is_empty() {
+        return Ok(None);
+    }
+    let q = block.response_dimension;
+    let lzz = block.covariate_factor();
+    let cross = block.cross_factor();
+    let k = block.dimension();
+    let s: Vec<Vec<f64>> = (0..k)
+        .map(|a| {
+            (0..k)
+                .map(|b| (0..k).map(|c| lzz[a][c] * lzz[b][c]).sum())
+                .collect()
+        })
+        .collect();
+    let rows: Vec<usize> = binding.ordinal.iter().map(|&(row, _)| row).collect();
+    let (t, g, sigma) = conditional_on_observed(&s, &binding.observed, &rows)?;
+    let (b, m) = match &t {
+        None => (Vec::new(), Vec::new()),
+        Some(t) => {
+            let m: Vec<Vec<f64>> = (0..q)
+                .map(|j| {
+                    let column: Vec<f64> = binding.observed.iter().map(|&o| cross[o][j]).collect();
+                    forward_solve(t, &column)
+                })
+                .collect();
+            (whitened_centred(t, binding, means), m)
+        }
+    };
+    let a = conditional_means(&rows, &g, &b, means);
+    let d: Vec<Vec<f64>> = rows
+        .iter()
+        .enumerate()
+        .map(|(position, &r)| {
+            (0..q)
+                .map(|j| {
+                    cross[r][j]
+                        - g.get(position).map_or(0.0, |gr| {
+                            gr.iter().zip(&m[j]).map(|(x, y)| x * y).sum::<f64>()
+                        })
+                })
+                .collect()
+        })
+        .collect();
+    let (sds, rho) = sds_and_rho(&sigma)?;
+    Ok(Some(OrdinalTerm {
+        a,
+        d,
+        sds,
+        rho,
+        bounds: ordinal_bounds(block, binding),
+    }))
+}
+
+/// The observed ordinal covariates' law given the observed continuous ones, marginal over the
+/// response effects (the covariate density's part): an [`OrdinalTerm`] with no `D`.
+fn ordinal_marginal(
+    block: &CompiledFremBlock,
+    binding: &SubjectFremBinding,
+    means: &[f64],
+) -> Result<Option<OrdinalTerm>> {
+    if binding.ordinal.is_empty() {
+        return Ok(None);
+    }
+    let k = block.dimension();
+    // `Omega_ZZ` from the joint factor's covariate rows.
+    let omega: Vec<Vec<f64>> = (0..k)
+        .map(|a| {
+            (0..k)
+                .map(|b| {
+                    block.rows[a]
+                        .iter()
+                        .zip(&block.rows[b])
+                        .map(|(x, y)| x * y)
+                        .sum()
+                })
+                .collect()
+        })
+        .collect();
+    let rows: Vec<usize> = binding.ordinal.iter().map(|&(row, _)| row).collect();
+    let (t, g, sigma) = conditional_on_observed(&omega, &binding.observed, &rows)?;
+    let b = t
+        .as_ref()
+        .map_or_else(Vec::new, |t| whitened_centred(t, binding, means));
+    let (sds, rho) = sds_and_rho(&sigma)?;
+    Ok(Some(OrdinalTerm {
+        a: conditional_means(&rows, &g, &b, means),
+        d: vec![Vec::new(); rows.len()],
+        sds,
+        rho,
+        bounds: ordinal_bounds(block, binding),
+    }))
 }
 
 #[cfg(test)]

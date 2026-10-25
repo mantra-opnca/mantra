@@ -55,6 +55,9 @@ pub enum NaturalParameterKind {
     /// A categorical FREM level's shift of a covariate coordinate's mean (issue #302), on the
     /// identity chart.
     FremLevelShift,
+    /// An ordinal FREM covariate's threshold (issue #302): the first on the identity chart, each
+    /// later one through the log of its gap from the one before.
+    FremThreshold,
     /// A FREM covariate coordinate's variance, a cell of the joint block (issue #212).
     FremVariance,
     /// A FREM covariate coordinate's covariance with a response effect or another covariate
@@ -102,6 +105,11 @@ pub enum ParameterDerivation {
     /// simplex coordinate, via `ProbabilitySimplexPoint::coordinate_jacobian`'s own reference-row
     /// entries), so — unlike `HeldFixed` — its natural-scale variance is reported, not suppressed.
     MixtureWeightReference { mixture: String },
+    /// The variance of an ordinal FREM covariate's latent coordinate (issue #302): its joint
+    /// factor's diagonal is fixed at one, which identifies the thresholds' scale, so this cell is
+    /// one plus the squared length of the rest of its factor row. It owns no coordinate, and its
+    /// natural-Jacobian row is populated, so its variance is reported.
+    LatentScale,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -1975,7 +1983,19 @@ crate::uncertainty_pipeline::impl_metric_field_adapter!(
 fn frem_natural_count(block: &mantra_model::frem::CompiledFremBlock) -> usize {
     let q = block.response_dimension;
     let k = block.dimension();
-    k + frem_coordinate_shifts(block).len() + (0..k).map(|row| q + row + 1).sum::<usize>()
+    k + frem_coordinate_shifts(block).len()
+        + frem_threshold_count(block)
+        + (0..k).map(|row| q + row + 1).sum::<usize>()
+}
+
+/// Every ordinal covariate's thresholds (issue #302), held or not.
+fn frem_threshold_count(block: &mantra_model::frem::CompiledFremBlock) -> usize {
+    block
+        .covariates
+        .iter()
+        .filter_map(|c| c.ordinal.as_ref())
+        .map(|o| o.values.len())
+        .sum()
 }
 
 /// A FREM block's covariate-coordinate shifts (issue #302), as indices into its cell table's
@@ -2016,7 +2036,10 @@ fn frem_natural_descriptors(
             lower_bound: None,
             upper_bound: None,
             percent_rse_meaningful: false,
-            derivation: if block.held_means.contains(&index) {
+            derivation: if covariate.ordinal.is_some() {
+                // A latent coordinate's mean is zero by the threshold model (issue #302).
+                ParameterDerivation::FixedZero
+            } else if block.held_means.contains(&index) {
                 ParameterDerivation::HeldFixed {
                     declared_value: block.means[index],
                 }
@@ -2040,6 +2063,34 @@ fn frem_natural_descriptors(
                 derivation: if categories.held_shifts.contains(&index) {
                     ParameterDerivation::HeldFixed {
                         declared_value: shift.value,
+                    }
+                } else {
+                    ParameterDerivation::Independent
+                },
+                endpoint: None,
+            });
+        }
+    }
+    for (k, covariate) in block.covariates.iter().enumerate() {
+        let Some(ordinal) = &covariate.ordinal else {
+            continue;
+        };
+        for (t, (id, value)) in ordinal.thresholds.iter().zip(&ordinal.values).enumerate() {
+            descriptors.push(NaturalParameterDescriptor {
+                parameter: id.0.clone(),
+                coordinate_parameter: if t == 0 {
+                    format!("frem_threshold_{}_1", covariate.covariate.0)
+                } else {
+                    format!("frem_threshold_log_gap_{}_{}", covariate.covariate.0, t + 1)
+                },
+                kind: NaturalParameterKind::FremThreshold,
+                chart: "first_threshold_then_log_gaps".into(),
+                lower_bound: None,
+                upper_bound: None,
+                percent_rse_meaningful: false,
+                derivation: if block.held_thresholds.contains(&k) {
+                    ParameterDerivation::HeldFixed {
+                        declared_value: *value,
                     }
                 } else {
                     ParameterDerivation::Independent
@@ -2076,6 +2127,8 @@ fn frem_natural_descriptors(
                 percent_rse_meaningful: i == j,
                 derivation: if block.factor_entries.contains(&(i, j)) {
                     ParameterDerivation::Independent
+                } else if i == j && block.is_ordinal(row) {
+                    ParameterDerivation::LatentScale
                 } else {
                     // A cross-group cell of the joint block's declared structure.
                     ParameterDerivation::FixedZero
@@ -2128,10 +2181,22 @@ fn frem_natural_block(
     let frem_offset = omega_coord_offset + plan.omega_coordinate_dimension();
     let free_means = block.free_means();
     let free_shifts = block.free_shifts();
+    let threshold_columns: usize = block
+        .free_thresholds()
+        .iter()
+        .map(|&k| {
+            block.covariates[k]
+                .ordinal
+                .as_ref()
+                .expect("ordinal")
+                .values
+                .len()
+        })
+        .sum();
     for (position, &(i, j)) in block.factor_entries.iter().enumerate() {
         let rate = if i == j { joint[i][j] } else { 1.0 };
         moves.push((
-            frem_offset + free_means.len() + free_shifts.len() + position,
+            frem_offset + free_means.len() + free_shifts.len() + threshold_columns + position,
             i,
             j,
             rate,
@@ -2158,6 +2223,30 @@ fn frem_natural_block(
             }
             values.push(categories.shifts[index].value);
             jacobian.push(row);
+        }
+    }
+    // Thresholds (issue #302): `tau_i = c_0 + sum_{a <= i} exp(c_a)`.
+    let free_thresholds = block.free_thresholds();
+    let mut column = frem_offset + free_means.len() + free_shifts.len();
+    for (k, covariate) in block.covariates.iter().enumerate() {
+        let Some(ordinal) = &covariate.ordinal else {
+            continue;
+        };
+        let free = free_thresholds.contains(&k);
+        for i in 0..ordinal.values.len() {
+            let mut row = vec![0.0; columns];
+            if free {
+                row[column] = 1.0;
+                for a in 1..=i {
+                    row[column + a] = ordinal.values[a] - ordinal.values[a - 1];
+                }
+                owning_rows.push(values.len());
+            }
+            values.push(ordinal.values[i]);
+            jacobian.push(row);
+        }
+        if free {
+            column += ordinal.values.len();
         }
     }
     let mut entry_rows = vec![0usize; block.factor_entries.len()];
@@ -2206,7 +2295,8 @@ fn frem_coordinates_from_natural(
         joint[i][..q].copy_from_slice(&omega[i][..q]);
     }
     let shifts = frem_coordinate_shifts(block);
-    let mut cursor = k + shifts.len();
+    let thresholds = frem_threshold_count(block);
+    let mut cursor = k + shifts.len() + thresholds;
     for i in q..n {
         for j in 0..=i {
             // A structural zero is corrected, never fed through.
@@ -2220,9 +2310,44 @@ fn frem_coordinates_from_natural(
             cursor += 1;
         }
     }
-    let lower = mantra_model::cholesky(&joint)?;
+    // A latent row's diagonal is one whatever its natural variance (issue #302): its factor row
+    // is solved from its covariances and the diagonal set, not taken from the variance.
+    let lower = if block.covariates.iter().any(|c| c.ordinal.is_some()) {
+        let mut lower = vec![vec![0.0; n]; n];
+        for i in 0..n {
+            for j in 0..=i {
+                let partial: f64 = (0..j).map(|c| lower[i][c] * lower[j][c]).sum();
+                lower[i][j] = if i == j {
+                    if i >= q && block.is_ordinal(i - q) {
+                        1.0
+                    } else {
+                        let value = joint[i][i] - partial;
+                        if value.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
+                            return Err(MantraError::Numerical(
+                                "a natural FREM block is not positive definite".into(),
+                            ));
+                        }
+                        value.sqrt()
+                    }
+                } else {
+                    (joint[i][j] - partial) / lower[j][j]
+                };
+            }
+        }
+        lower
+    } else {
+        mantra_model::cholesky(&joint)?
+    };
     let mut moved = block.clone();
     moved.means.copy_from_slice(&natural[..k]);
+    let mut threshold_cursor = k + shifts.len();
+    for covariate in moved.covariates.iter_mut() {
+        if let Some(ordinal) = covariate.ordinal.as_mut() {
+            let count = ordinal.values.len();
+            ordinal.values = natural[threshold_cursor..threshold_cursor + count].to_vec();
+            threshold_cursor += count;
+        }
+    }
     if let Some(categories) = moved.categories.as_mut() {
         for (position, &index) in shifts.iter().enumerate() {
             categories.shifts[index].value = natural[k + position];

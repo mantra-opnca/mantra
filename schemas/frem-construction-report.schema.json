@@ -80,12 +80,16 @@
           "description": "The event document's time-invariant categorical covariate; its levels are the\ndeclaration's.",
           "type": "string"
         },
+        "model": {
+          "$ref": "#/$defs/FremCategoricalRequestModel",
+          "description": "`general_location` (the default) or, for an ordinal covariate whose declared levels are in\ntheir order, `threshold`."
+        },
         "reference": {
           "description": "The level every shift is measured from. Declared, never chosen from the data.",
           "type": "string"
         },
         "shifts": {
-          "description": "What each level shifts: response effects and continuous covariates (by covariate or\ncoordinate id). Omitted, the response targets and every continuous covariate.",
+          "description": "What each level shifts: response effects and continuous covariates (by covariate or\ncoordinate id). Omitted, the response targets and every continuous covariate. The general\nlocation model only.",
           "items": {
             "type": "string"
           },
@@ -100,6 +104,14 @@
         "reference"
       ],
       "type": "object"
+    },
+    "FremCategoricalRequestModel": {
+      "description": "How a requested categorical covariate enters the joint block (issue #302).",
+      "enum": [
+        "general_location",
+        "threshold"
+      ],
+      "type": "string"
     },
     "FremCellRecord": {
       "additionalProperties": false,
@@ -221,6 +233,13 @@
           "description": "The response effects the covariates are associated with.",
           "items": {
             "type": "string"
+          },
+          "type": "array"
+        },
+        "thresholds": {
+          "description": "The ordinal covariates' thresholds, with their initial values.",
+          "items": {
+            "$ref": "#/$defs/FremThresholdRecord"
           },
           "type": "array"
         }
@@ -448,6 +467,29 @@
         "parameter",
         "levels",
         "target",
+        "initial"
+      ],
+      "type": "object"
+    },
+    "FremThresholdRecord": {
+      "additionalProperties": false,
+      "description": "What a construction's record says of an ordinal covariate's thresholds.",
+      "properties": {
+        "covariate": {
+          "type": "string"
+        },
+        "initial": {
+          "description": "`Phi^-1` of the cumulative frequency of the levels up to this threshold.",
+          "format": "double",
+          "type": "number"
+        },
+        "parameter": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "covariate",
+        "parameter",
         "initial"
       ],
       "type": "object"

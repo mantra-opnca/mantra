@@ -130,6 +130,9 @@ pub struct HeldParameters {
     /// Whether the cell table's logits are held (issue #302): all of them or none, since the
     /// cell probabilities are one simplex.
     pub cell_logits: bool,
+    /// Held ordinal FREM thresholds (issue #302): all of an ordinal covariate's or none, since
+    /// they are one chart (the first and the log gaps).
+    pub covariate_threshold: BTreeSet<SemanticId>,
 }
 
 /// Resolves a [`HeldParameterRequest`] against a [`ScientificModel`], validating every target and
@@ -178,6 +181,7 @@ pub fn resolve_held_parameters(
             crate::frem_categorical::FremCategoricalModel::GeneralLocation { shifts } => {
                 shifts.iter().map(|s| &s.parameters).collect::<Vec<_>>()
             }
+            crate::frem_categorical::FremCategoricalModel::Threshold { .. } => Vec::new(),
         });
         let interactions = frem
             .interactions
@@ -200,6 +204,18 @@ pub fn resolve_held_parameters(
         .map(|p| &p.id)
         .collect();
     let mut held_logits: BTreeSet<&SemanticId> = BTreeSet::new();
+    // Each ordinal covariate's thresholds (issue #302).
+    let threshold_groups: Vec<Vec<&SemanticId>> = model
+        .frem
+        .iter()
+        .flat_map(|frem| frem.categorical.iter())
+        .filter_map(|c| match &c.model {
+            crate::frem_categorical::FremCategoricalModel::Threshold { thresholds, .. } => {
+                Some(thresholds.iter().collect())
+            }
+            crate::frem_categorical::FremCategoricalModel::GeneralLocation { .. } => None,
+        })
+        .collect();
 
     let mut resolved = HeldParameters::default();
     let mut claimed_scalar: BTreeSet<SemanticId> = BTreeSet::new();
@@ -226,6 +242,8 @@ pub fn resolve_held_parameters(
                     resolved.covariate_level_shift.insert(id.clone());
                 } else if cell_logit_ids.contains(id) {
                     held_logits.insert(id);
+                } else if threshold_groups.iter().any(|group| group.contains(&id)) {
+                    resolved.covariate_threshold.insert(id.clone());
                 } else {
                     return Err(MantraError::Validation(format!(
                         "held-parameter request names {}, which is not a structural or residual parameter of this model",
@@ -300,6 +318,20 @@ pub fn resolve_held_parameters(
             )));
         }
         resolved.cell_logits = true;
+    }
+    for group in &threshold_groups {
+        let held = group
+            .iter()
+            .filter(|id| resolved.covariate_threshold.contains(**id))
+            .count();
+        if held != 0 && held != group.len() {
+            return Err(MantraError::Unsupported(format!(
+                "held-parameter request holds {held} of an ordinal FREM covariate's {} \
+                 thresholds; they are one chart, so they are held all together or not at all \
+                 (issue #302)",
+                group.len()
+            )));
+        }
     }
     Ok(resolved)
 }
@@ -446,6 +478,7 @@ impl ExecutableModelPlan {
         if !held.covariate_mean.is_empty()
             || !held.covariate_level_shift.is_empty()
             || held.cell_logits
+            || !held.covariate_threshold.is_empty()
         {
             if plan.frem.is_none() {
                 return Err(MantraError::Validation(
@@ -454,6 +487,7 @@ impl ExecutableModelPlan {
             }
             plan.hold_frem_means(&held.covariate_mean);
             plan.hold_frem_shifts(&held.covariate_level_shift);
+            plan.hold_frem_thresholds(&held.covariate_threshold);
             if held.cell_logits {
                 plan.hold_frem_cell_logits();
             }
@@ -517,6 +551,7 @@ impl ExecutableModelPlan {
         // Which FREM means a request holds (issue #212) is an annotation like the groups above.
         if let (Some(old), Some(new)) = (&self.frem, &mut recompiled.frem) {
             new.held_means.clone_from(&old.held_means);
+            new.held_thresholds.clone_from(&old.held_thresholds);
             // And which categorical shifts (issue #302) it holds.
             if let (Some(old), Some(new)) = (&old.categories, &mut new.categories) {
                 new.held_shifts.clone_from(&old.held_shifts);

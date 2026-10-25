@@ -237,11 +237,22 @@ pub(crate) fn categories(
     taken: &BTreeSet<String>,
     diagnostics: &mut Vec<String>,
 ) -> Result<Option<Categories>> {
-    if request.categorical.is_empty() {
+    let general: Vec<&crate::request::FremCategoricalRequest> = request
+        .categorical
+        .iter()
+        .filter(|c| c.model == crate::request::FremCategoricalRequestModel::GeneralLocation)
+        .collect();
+    if general.is_empty() {
+        if !request.interactions.is_empty() {
+            return Err(refuse(
+                "an interaction names categorical covariates under the general location model, \
+                 and the request has none"
+                    .into(),
+            ));
+        }
         return Ok(None);
     }
-    let data: Vec<CategoricalData> = request
-        .categorical
+    let data: Vec<CategoricalData> = general
         .iter()
         .map(|c| categorical_data(population, &c.covariate, &c.reference))
         .collect::<Result<_>>()?;
@@ -319,7 +330,7 @@ pub(crate) fn categories(
     };
     let mut shifts = Vec::new();
     let mut targets_by_covariate = Vec::with_capacity(data.len());
-    for (index, (requested, covariate)) in request.categorical.iter().zip(&data).enumerate() {
+    for (index, (requested, covariate)) in general.iter().zip(&data).enumerate() {
         let targets = targets_of(&requested.shifts)?;
         for level in (0..covariate.levels.len()).filter(|&l| l != covariate.reference) {
             for (target, coordinate) in &targets {
@@ -630,5 +641,143 @@ impl Categories {
             })
             .collect();
         (categorical, cells, shifts)
+    }
+}
+
+/// An ordinal covariate of a construction under the latent threshold model (issue #302).
+pub(crate) struct Ordinal {
+    pub data: CategoricalData,
+    pub effect: String,
+    /// Each threshold's parameter and its initial value, `Phi^-1` of the level's cumulative
+    /// frequency.
+    pub thresholds: Vec<(String, f64)>,
+}
+
+/// What a construction's record says of an ordinal covariate's thresholds.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremThresholdRecord {
+    pub covariate: String,
+    pub parameter: String,
+    /// `Phi^-1` of the cumulative frequency of the levels up to this threshold.
+    pub initial: f64,
+}
+
+/// The request's ordinal covariates (see [`Ordinal`]): each level must be recorded in at least
+/// `minimum_cell_subjects` subjects, since a level nobody records has no threshold estimate.
+pub(crate) fn ordinals(
+    population: &SegmentedPopulation,
+    request: &FremConstructionRequest,
+    taken: &BTreeSet<String>,
+) -> Result<Vec<Ordinal>> {
+    let requested: Vec<&crate::request::FremCategoricalRequest> = request
+        .categorical
+        .iter()
+        .filter(|c| c.model == crate::request::FremCategoricalRequestModel::Threshold)
+        .collect();
+    if requested.len() > 2 {
+        return Err(refuse(format!(
+            "the request models {} ordinal covariates under the threshold model; their joint \
+             interval probability is supported for one and two (issue #302)",
+            requested.len()
+        )));
+    }
+    let mut used = taken.clone();
+    let mut out = Vec::with_capacity(requested.len());
+    for c in requested {
+        if c.shifts.is_some() {
+            return Err(refuse(format!(
+                "ordinal covariate {} is requested under the threshold model, which has no \
+                 shifts; it reaches the response through its latent row's covariances",
+                c.covariate
+            )));
+        }
+        let data = categorical_data(population, &c.covariate, &c.reference)?;
+        let counts: Vec<usize> = (0..data.levels.len())
+            .map(|l| data.subjects.iter().filter(|s| **s == Some(l)).count())
+            .collect();
+        let total: usize = counts.iter().sum();
+        for (level, &count) in data.levels.iter().zip(&counts) {
+            if count < request.minimum_cell_subjects.max(1) {
+                return Err(refuse(format!(
+                    "level {level} of ordinal covariate {} is recorded in {count} subject(s), \
+                     fewer than the request's minimum_cell_subjects ({}): its thresholds are not \
+                     estimable, and a sparse level is refused, never merged with another",
+                    c.covariate, request.minimum_cell_subjects
+                )));
+            }
+        }
+        let mut cumulative = 0usize;
+        let mut thresholds = Vec::with_capacity(counts.len() - 1);
+        for (t, &count) in counts.iter().take(counts.len() - 1).enumerate() {
+            cumulative += count;
+            let id = identifier(&["TAU", &c.covariate, &(t + 1).to_string()]);
+            if !used.insert(id.clone()) {
+                return Err(refuse(format!(
+                    "the parameter id {id} the construction would add is already taken"
+                )));
+            }
+            thresholds.push((
+                id,
+                mantra_engine::diagnostics::standard_normal_quantile(
+                    cumulative as f64 / total as f64,
+                ),
+            ));
+        }
+        out.push(Ordinal {
+            effect: identifier(&["L", &c.covariate]),
+            data,
+            thresholds,
+        });
+    }
+    Ok(out)
+}
+
+impl Ordinal {
+    pub(crate) fn declaration(&self) -> FremCategorical {
+        FremCategorical {
+            covariate: SemanticId(self.data.covariate.clone()),
+            levels: self.data.levels.clone(),
+            reference: self.data.levels[self.data.reference].clone(),
+            model: FremCategoricalModel::Threshold {
+                effect: SemanticId(self.effect.clone()),
+                thresholds: self
+                    .thresholds
+                    .iter()
+                    .map(|(id, _)| SemanticId(id.clone()))
+                    .collect(),
+            },
+        }
+    }
+
+    pub(crate) fn record(&self) -> (FremCategoricalRecord, Vec<FremThresholdRecord>) {
+        let c = &self.data;
+        (
+            FremCategoricalRecord {
+                covariate: c.covariate.clone(),
+                levels: c.levels.clone(),
+                reference: c.levels[c.reference].clone(),
+                observed: c
+                    .levels
+                    .iter()
+                    .enumerate()
+                    .map(|(l, level)| {
+                        (
+                            level.clone(),
+                            c.subjects.iter().filter(|s| **s == Some(l)).count(),
+                        )
+                    })
+                    .collect(),
+                missing: c.missing.clone(),
+            },
+            self.thresholds
+                .iter()
+                .map(|(parameter, initial)| FremThresholdRecord {
+                    covariate: c.covariate.clone(),
+                    parameter: parameter.clone(),
+                    initial: *initial,
+                })
+                .collect(),
+        )
     }
 }

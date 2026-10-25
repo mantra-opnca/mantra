@@ -356,3 +356,91 @@ fn a_categorical_construction_fits_reports_simulates_and_predicts() {
         .all(|s| s["status"] == "ok" && s["cells"].is_object()));
     std::fs::remove_dir_all(&directory).ok();
 }
+
+const ORDINAL: &str = "fixtures/frem/linear_ordinal.model.json";
+const ORDINAL_EVENTS: &str = "fixtures/frem/linear_ordinal.events.json";
+
+/// Issue #302: an ordinal covariate under the latent threshold model, end to end.
+#[test]
+fn an_ordinal_frem_model_fits_reports_simulates_and_predicts() {
+    let directory =
+        std::env::temp_dir().join(format!("mantra-frem-ordinal-cli-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).unwrap();
+    let evaluation = json(&run(&["evaluate-population", ORDINAL, ORDINAL_EVENTS]));
+    let models: Vec<&str> = evaluation["frem"]["categorical"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["model"].as_str().unwrap())
+        .collect();
+    assert_eq!(models, ["threshold", "threshold"]);
+    let information = json(&run(&[
+        "information",
+        ORDINAL,
+        ORDINAL_EVENTS,
+        "--kind",
+        "population_observed_hessian",
+    ]));
+    assert!(information["values"].is_array() || information.is_object());
+    let fit = run(&["fit", ORDINAL, ORDINAL_EVENTS, "--max-iterations", "3"]);
+    json(&fit);
+    let fit_path = directory.join("fit.json");
+    std::fs::write(&fit_path, &fit.stdout).unwrap();
+    let fit_path = fit_path.to_str().unwrap();
+    let report = json(&run(&[
+        "frem",
+        "report",
+        ORDINAL,
+        ORDINAL_EVENTS,
+        "--fit-result",
+        fit_path,
+    ]));
+    assert_eq!(
+        report["categorical"]["ordinal"].as_array().unwrap().len(),
+        2
+    );
+    let simulated = json(&run(&[
+        "frem",
+        "simulate",
+        ORDINAL,
+        ORDINAL_EVENTS,
+        "--experiment",
+        "joint",
+        "--fit-result",
+        fit_path,
+    ]));
+    assert!(simulated["covariates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|c| c["level"].is_string()));
+    let request = directory.join("prediction.json");
+    std::fs::write(
+        &request,
+        serde_json::to_vec(&serde_json::json!({
+            "schema_version": "mantra.frem-prediction-request/v1alpha1",
+            "mode": "retrospective",
+            "times": [8.0],
+            "replicates": 20,
+            "seed": 3
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let predicted = json(&run(&[
+        "frem",
+        "predict",
+        ORDINAL,
+        ORDINAL_EVENTS,
+        "--fit-result",
+        fit_path,
+        "--request",
+        request.to_str().unwrap(),
+    ]));
+    assert!(predicted["subjects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|s| s["status"] == "ok"));
+    std::fs::remove_dir_all(&directory).ok();
+}

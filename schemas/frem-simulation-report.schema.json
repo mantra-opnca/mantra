@@ -110,12 +110,19 @@
       "description": "One simulated covariate value of a joint FREM simulation.",
       "properties": {
         "coordinate": {
-          "description": "Its Gaussian coordinate `z = h(c)`.",
+          "description": "Its Gaussian coordinate `z = h(c)`; an ordinal covariate's latent coordinate.",
           "format": "double",
           "type": "number"
         },
         "covariate": {
           "type": "string"
+        },
+        "level": {
+          "description": "An ordinal covariate's level (issue #302): the interval of its thresholds the latent\ncoordinate fell in.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "replicate": {
           "format": "uint",

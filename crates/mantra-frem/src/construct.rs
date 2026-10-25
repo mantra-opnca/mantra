@@ -65,6 +65,9 @@ pub struct FremConstructionRecord {
     /// The shifts the construction declared, with their initial values.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub shifts: Vec<crate::construct_categorical::FremShiftRecord>,
+    /// The ordinal covariates' thresholds, with their initial values.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub thresholds: Vec<crate::construct_categorical::FremThresholdRecord>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -437,7 +440,16 @@ pub fn construct(
         Some(lower) => lower.clone(),
         None => cholesky(&block.covariance)?,
     };
-    let n = q + k;
+    // Ordinal covariates under the threshold model (issue #302): latent rows after the
+    // continuous ones, uncorrelated with everything at the start, factor diagonal one.
+    let mut taken_now = taken.clone();
+    if let Some(categories) = &categories {
+        taken_now.extend(categories.shifts.iter().map(|s| s.parameter.clone()));
+        taken_now.extend(categories.logits.iter().map(|(id, _)| id.clone()));
+    }
+    let ordinals = crate::construct_categorical::ordinals(population, request, &taken_now)?;
+    let o = ordinals.len();
+    let n = q + k + o;
     let mut joint = vec![vec![0.0; n]; n];
     for i in 0..q {
         joint[i][..q].copy_from_slice(&response_lower[i][..q]);
@@ -445,11 +457,19 @@ pub fn construct(
     for a in 0..k {
         joint[q + a][q..q + k].copy_from_slice(&covariate_lower[a]);
     }
+    for j in 0..o {
+        joint[q + k + j][q + k + j] = 1.0;
+    }
     let mut joint_covariance = covariance_from_lower(&joint);
     for i in 0..q {
         joint_covariance[i][..q].copy_from_slice(&block.covariance[i][..q]);
     }
-    let effect_ids: Vec<String> = request.covariates.iter().map(|c| c.effect_id()).collect();
+    let effect_ids: Vec<String> = request
+        .covariates
+        .iter()
+        .map(|c| c.effect_id())
+        .chain(ordinals.iter().map(|ordinal| ordinal.effect.clone()))
+        .collect();
     let mut effects: Vec<String> = block.effects.iter().map(|e| e.0.clone()).collect();
     effects.extend(effect_ids.iter().cloned());
     let structure = if kept_groups.is_empty() {
@@ -476,13 +496,14 @@ pub fn construct(
     if let Some(structure) = structure {
         new_block["structure"] = structure;
     }
-    let (categorical, interactions, cells) = match &categories {
+    let (mut categorical, interactions, cells) = match &categories {
         Some(categories) => {
             let (categorical, interactions, cells) = categories.declaration();
             (categorical, interactions, Some(cells))
         }
         None => (Vec::new(), Vec::new(), None),
     };
+    categorical.extend(ordinals.iter().map(|ordinal| ordinal.declaration()));
     let frem = FremDeclaration {
         trajectories: Vec::new(),
         categorical,
@@ -542,9 +563,22 @@ pub fn construct(
             }
         }));
     }
+    operations.extend(ordinals.iter().flat_map(|ordinal| {
+        ordinal
+            .thresholds
+            .iter()
+            .map(|(id, value)| TransformOperation::AddParameter {
+                id: id.clone(),
+                value: *value,
+                unit: "1".into(),
+                domain: ParameterDomain::Real,
+                role: ParameterRole::CovariateThreshold,
+            })
+    }));
     let mut patch = Vec::new();
-    // Categorical covariates alone leave the subject block as it is.
-    if k > 0 {
+    // Categorical covariates under the general location model alone leave the subject block as
+    // it is.
+    if k + o > 0 {
         patch.push(
             json!({"op": "replace", "path": format!("/scientific_model/random_effects/{block_index}"),
                    "value": new_block}),
@@ -618,10 +652,16 @@ pub fn construct(
         categorical: Vec::new(),
         cells: Vec::new(),
         shifts: Vec::new(),
+        thresholds: Vec::new(),
     };
     let mut record = record;
     if let Some(categories) = &categories {
         (record.categorical, record.cells, record.shifts) = categories.records();
+    }
+    for ordinal in &ordinals {
+        let (covariate, thresholds) = ordinal.record();
+        record.categorical.push(covariate);
+        record.thresholds.extend(thresholds);
     }
     Ok(FremConstruction {
         package: transformed.bytes,
@@ -739,6 +779,7 @@ mod tests {
             covariate: "RACE".into(),
             reference: "W".into(),
             shifts: None,
+            model: Default::default(),
         }];
         request.minimum_cell_subjects = minimum;
         request
@@ -807,6 +848,28 @@ mod tests {
             .collect();
         let within_mean = within.iter().sum::<f64>() / within.len() as f64;
         assert!((record.covariates[0].coordinate_mean - within_mean).abs() < 1e-14);
+        // The same covariate as ordinal under the threshold model: its thresholds start at
+        // `Phi^-1` of the cumulative frequencies (W 12, B 11, A 6 of 29), and its latent row
+        // follows the weight's.
+        let mut ordinal = categorical_request(5);
+        ordinal.categorical[0].model = crate::request::FremCategoricalRequestModel::Threshold;
+        let built = construct(BASE.as_bytes(), &population, &ordinal).unwrap();
+        let plan = load_model_package(&built.package)
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let block = plan.frem().unwrap();
+        assert_eq!(block.dimension(), 2);
+        let latent = block.covariates[1].ordinal.as_ref().unwrap();
+        let quantile = mantra_engine::diagnostics::standard_normal_quantile;
+        assert_eq!(
+            latent.values,
+            vec![quantile(12.0 / 29.0), quantile(23.0 / 29.0)]
+        );
+        assert_eq!(block.rows[1][block.response_dimension + 1], 1.0);
+        assert_eq!(built.record.thresholds.len(), 2);
+        assert!(plan.population_mixture.is_none());
         // A categorical covariate alone leaves the subject block as it was.
         let mut alone = categorical_request(1);
         alone.covariates.clear();

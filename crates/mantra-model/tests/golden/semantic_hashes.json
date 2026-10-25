@@ -1,4 +1,5 @@
 {
+  "fixtures/frem/linear_ordinal.model.json": "294de0b70d4dab98ff47ee2a306094d4f8ebe4cb0ffa730c68f20ef92bc7239b",
   "fixtures/frem/one_compartment_oral_frem.constructed.model.json": "d3dc6354c97649b008f6ebeea237c0cbd8d46f23765cf14ca4d4f5ef67e0df8f",
   "fixtures/frem/one_compartment_oral_frem.model.json": "8fad819729f7cb89b55c65c7c8fd4fbfa7a281abfd37c97c0f992fbd0a44d9b5",
   "fixtures/frem/one_compartment_oral_frem_categorical.model.json": "47406f3c02a74e789504da2be0ea353a1978fdbba4390f4e3e7447f253e86dda",

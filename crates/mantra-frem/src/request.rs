@@ -65,9 +65,32 @@ pub struct FremCategoricalRequest {
     /// The level every shift is measured from. Declared, never chosen from the data.
     pub reference: String,
     /// What each level shifts: response effects and continuous covariates (by covariate or
-    /// coordinate id). Omitted, the response targets and every continuous covariate.
+    /// coordinate id). Omitted, the response targets and every continuous covariate. The general
+    /// location model only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shifts: Option<Vec<String>>,
+    /// `general_location` (the default) or, for an ordinal covariate whose declared levels are in
+    /// their order, `threshold`.
+    #[serde(
+        default,
+        skip_serializing_if = "FremCategoricalRequestModel::is_default"
+    )]
+    pub model: FremCategoricalRequestModel,
+}
+
+/// How a requested categorical covariate enters the joint block (issue #302).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FremCategoricalRequestModel {
+    #[default]
+    GeneralLocation,
+    Threshold,
+}
+
+impl FremCategoricalRequestModel {
+    fn is_default(&self) -> bool {
+        *self == Self::GeneralLocation
+    }
 }
 
 /// One modelled covariate.

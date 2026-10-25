@@ -173,6 +173,323 @@ pub fn reference_frem_categorical_subject_loglik(
     max + math::ln(terms.iter().map(|t| math::exp(t - max)).sum::<f64>())
 }
 
+/// `P(X <= h, Y <= k)` for a standard bivariate normal of correlation `rho` (`|rho| < 1`), by
+/// adaptive Simpson quadrature of `int_{-inf}^h phi(x) Phi((k - rho x) / sqrt(1 - rho^2)) dx`
+/// with [`crate::likelihood::reference_normal_cdf`]: no Plackett integral, no fixed nodes (issue
+/// #302's oracle for the bivariate ordinal rectangle).
+pub fn reference_bivariate_normal_cdf(h: f64, k: f64, rho: f64) -> f64 {
+    assert!(rho.abs() < 1.0);
+    let r = (1.0 - rho * rho).sqrt();
+    let phi = |x: f64| math::exp(-0.5 * x * x) / (2.0 * std::f64::consts::PI).sqrt();
+    let f = |x: f64| phi(x) * crate::likelihood::reference_normal_cdf((k - rho * x) / r);
+    let lower = -40.0_f64;
+    if h <= lower {
+        return 0.0;
+    }
+    fn simpson(a: f64, b: f64, fa: f64, fm: f64, fb: f64) -> f64 {
+        (b - a) / 6.0 * (fa + 4.0 * fm + fb)
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn adaptive<F: Fn(f64) -> f64>(
+        f: &F,
+        a: f64,
+        b: f64,
+        fa: f64,
+        fm: f64,
+        fb: f64,
+        whole: f64,
+        tolerance: f64,
+        depth: usize,
+    ) -> f64 {
+        let m = 0.5 * (a + b);
+        let (lm, rm) = (0.5 * (a + m), 0.5 * (m + b));
+        let (flm, frm) = (f(lm), f(rm));
+        let left = simpson(a, m, fa, flm, fm);
+        let right = simpson(m, b, fm, frm, fb);
+        if depth == 0 || (left + right - whole).abs() <= 15.0 * tolerance {
+            return left + right + (left + right - whole) / 15.0;
+        }
+        adaptive(f, a, m, fa, flm, fm, left, tolerance / 2.0, depth - 1)
+            + adaptive(f, m, b, fm, frm, fb, right, tolerance / 2.0, depth - 1)
+    }
+    // Pieces of unit width keep every one smooth enough for the error estimate.
+    let mut total = 0.0;
+    let mut a = lower;
+    while a < h {
+        let b = (a + 1.0).min(h);
+        let (fa, fm, fb) = (f(a), f(0.5 * (a + b)), f(b));
+        let whole = simpson(a, b, fa, fm, fb);
+        total += adaptive(&f, a, b, fa, fm, fb, whole, 1e-15, 40);
+        a = b;
+    }
+    total
+}
+
+/// The probability that a Gaussian vector of mean `mean` and covariance `covariance` (one or
+/// two coordinates) lies in the rectangle of `bounds` (`None` where infinite), by
+/// [`crate::likelihood::reference_normal_cdf`] and [`reference_bivariate_normal_cdf`].
+pub fn reference_rectangle_probability(
+    mean: &[f64],
+    covariance: &[Vec<f64>],
+    bounds: &[(Option<f64>, Option<f64>)],
+) -> f64 {
+    let cdf = crate::likelihood::reference_normal_cdf;
+    let sds: Vec<f64> = (0..mean.len()).map(|i| covariance[i][i].sqrt()).collect();
+    let standard = |i: usize, bound: Option<f64>, upper: bool| match bound {
+        Some(b) => (b - mean[i]) / sds[i],
+        None if upper => f64::INFINITY,
+        None => f64::NEG_INFINITY,
+    };
+    match mean.len() {
+        1 => {
+            let (a, b) = (
+                standard(0, bounds[0].0, false),
+                standard(0, bounds[0].1, true),
+            );
+            let at = |x: f64| {
+                if x.is_infinite() {
+                    if x > 0.0 {
+                        1.0
+                    } else {
+                        0.0
+                    }
+                } else {
+                    cdf(x)
+                }
+            };
+            at(b) - at(a)
+        }
+        2 => {
+            let rho = covariance[0][1] / (sds[0] * sds[1]);
+            let corner = |h: f64, k: f64| -> f64 {
+                match (h.is_infinite(), k.is_infinite()) {
+                    _ if h == f64::NEG_INFINITY || k == f64::NEG_INFINITY => 0.0,
+                    (true, true) => 1.0,
+                    (true, false) => cdf(k),
+                    (false, true) => cdf(h),
+                    (false, false) => reference_bivariate_normal_cdf(h, k, rho),
+                }
+            };
+            let (a1, b1) = (
+                standard(0, bounds[0].0, false),
+                standard(0, bounds[0].1, true),
+            );
+            let (a2, b2) = (
+                standard(1, bounds[1].0, false),
+                standard(1, bounds[1].1, true),
+            );
+            corner(b1, b2) - corner(a1, b2) - corner(b1, a2) + corner(a1, a2)
+        }
+        n => panic!("{n} latent coordinates"),
+    }
+}
+
+/// The conditional law of the coordinates `targets` of a Gaussian vector of mean `mean` and
+/// covariance `covariance` given the coordinates `given` at `values`, by Gauss-Jordan
+/// elimination of the given block.
+pub fn reference_gaussian_conditional(
+    mean: &[f64],
+    covariance: &[Vec<f64>],
+    given: &[usize],
+    values: &[f64],
+    targets: &[usize],
+) -> (Vec<f64>, Vec<Vec<f64>>) {
+    let n = given.len();
+    // The inverse of the given block, by Gauss-Jordan.
+    let mut augmented: Vec<Vec<f64>> = (0..n)
+        .map(|i| {
+            let mut row: Vec<f64> = given.iter().map(|&b| covariance[given[i]][b]).collect();
+            row.extend((0..n).map(|j| if i == j { 1.0 } else { 0.0 }));
+            row
+        })
+        .collect();
+    for c in 0..n {
+        let pivot = (c..n)
+            .max_by(|&a, &b| augmented[a][c].abs().total_cmp(&augmented[b][c].abs()))
+            .expect("a pivot row");
+        augmented.swap(c, pivot);
+        let value = augmented[c][c];
+        for x in augmented[c].iter_mut() {
+            *x /= value;
+        }
+        for r in 0..n {
+            if r != c {
+                let factor = augmented[r][c];
+                let pivot_row = augmented[c].clone();
+                for (x, p) in augmented[r].iter_mut().zip(pivot_row) {
+                    *x -= factor * p;
+                }
+            }
+        }
+    }
+    let inverse: Vec<Vec<f64>> = augmented.iter().map(|row| row[n..].to_vec()).collect();
+    let cross: Vec<Vec<f64>> = targets
+        .iter()
+        .map(|&t| given.iter().map(|&g| covariance[t][g]).collect())
+        .collect();
+    let weights: Vec<Vec<f64>> = cross
+        .iter()
+        .map(|row| {
+            (0..n)
+                .map(|j| (0..n).map(|i| row[i] * inverse[i][j]).sum())
+                .collect()
+        })
+        .collect();
+    let conditional_mean: Vec<f64> = targets
+        .iter()
+        .zip(&weights)
+        .map(|(&t, w)| {
+            mean[t]
+                + w.iter()
+                    .zip(given)
+                    .zip(values)
+                    .map(|((w, &g), v)| w * (v - mean[g]))
+                    .sum::<f64>()
+        })
+        .collect();
+    let conditional_covariance: Vec<Vec<f64>> = targets
+        .iter()
+        .enumerate()
+        .map(|(a, &ta)| {
+            targets
+                .iter()
+                .map(|&tb| {
+                    covariance[ta][tb]
+                        - (0..n)
+                            .map(|i| weights[a][i] * covariance[given[i]][tb])
+                            .sum::<f64>()
+                })
+                .collect()
+        })
+        .collect();
+    (conditional_mean, conditional_covariance)
+}
+
+/// An interval `(lower, upper]`, a bound `None` where infinite.
+pub type Interval = (Option<f64>, Option<f64>);
+
+/// The exact joint log-density `ln p(y_i, c_iO, k_iO)` of a linear-Gaussian FREM subject with
+/// ordinal covariates under the latent threshold model (issue #302): `omega` is the joint
+/// covariance over `(eta, z, l)`, the response effects, the continuous coordinates (means `mu`)
+/// and the ordinal covariates' latent coordinates (mean zero); `ordinal` is each observed ordinal
+/// covariate's latent index (into the latent coordinates) and its interval. The stacked vector
+/// `(y, z_O, l_R)` is Gaussian, so the density is that of `(y, z_O)` times the probability of
+/// `l_R`'s rectangle given `(y, z_O)`: exact, no Laplace term.
+pub fn reference_frem_ordinal_subject_loglik(
+    subject: &ReferenceFremSubject<'_>,
+    omega: &[Vec<f64>],
+    mu: &[f64],
+    transforms: &[ReferenceCovariateTransform],
+    latent_count: usize,
+    ordinal: &[(usize, Interval)],
+) -> f64 {
+    let continuous = mu.len();
+    let responses = omega.len() - continuous - latent_count;
+    // The stacked vector: responses, observed continuous coordinates, then the ordinal latents.
+    let mut loadings: Vec<Vec<f64>> = subject
+        .loading
+        .iter()
+        .map(|row| {
+            let mut row = row.clone();
+            row.resize(omega.len(), 0.0);
+            row
+        })
+        .collect();
+    let mut mean: Vec<f64> = subject.mean.to_vec();
+    let mut values: Vec<f64> = subject.y.to_vec();
+    let mut residual: Vec<f64> = subject.residual_variance.to_vec();
+    let mut log_jacobian = 0.0;
+    for (k, value) in subject.covariates.iter().enumerate() {
+        let Some(recorded) = value else { continue };
+        let declared = subject.unit_scale[k] * recorded;
+        let mut row = vec![0.0; omega.len()];
+        row[responses + k] = 1.0;
+        loadings.push(row);
+        mean.push(mu[k]);
+        values.push(transforms[k].coordinate(declared));
+        residual.push(0.0);
+        log_jacobian += transforms[k].log_jacobian(declared) + math::ln(subject.unit_scale[k]);
+    }
+    let given: Vec<usize> = (0..values.len()).collect();
+    let mut targets = Vec::new();
+    for &(latent, _) in ordinal {
+        let mut row = vec![0.0; omega.len()];
+        row[responses + continuous + latent] = 1.0;
+        targets.push(loadings.len());
+        loadings.push(row);
+        mean.push(0.0);
+        residual.push(0.0);
+    }
+    let n = loadings.len();
+    let covariance: Vec<Vec<f64>> = (0..n)
+        .map(|i| {
+            (0..n)
+                .map(|j| {
+                    let mut value = 0.0;
+                    for a in 0..omega.len() {
+                        for b in 0..omega.len() {
+                            value += loadings[i][a] * omega[a][b] * loadings[j][b];
+                        }
+                    }
+                    if i == j {
+                        value += residual[i];
+                    }
+                    value
+                })
+                .collect()
+        })
+        .collect();
+    let gaussian = if values.is_empty() {
+        0.0
+    } else {
+        // `ln phi(values; mean, covariance)` over the given block, by its own elimination.
+        let block: Vec<Vec<f64>> = given
+            .iter()
+            .map(|&a| given.iter().map(|&b| covariance[a][b]).collect())
+            .collect();
+        let lower = cholesky(&block);
+        let centred: Vec<f64> = given.iter().map(|&a| values[a] - mean[a]).collect();
+        let mut solved = vec![0.0; centred.len()];
+        for i in 0..centred.len() {
+            let partial: f64 = (0..i).map(|j| lower[i][j] * solved[j]).sum();
+            solved[i] = (centred[i] - partial) / lower[i][i];
+        }
+        -0.5 * solved.iter().map(|v| v * v).sum::<f64>()
+            - (0..lower.len()).map(|i| math::ln(lower[i][i])).sum::<f64>()
+            - 0.5 * centred.len() as f64 * math::ln(2.0 * std::f64::consts::PI)
+    };
+    let (conditional_mean, conditional_covariance) =
+        reference_gaussian_conditional(&mean, &covariance, &given, &values, &targets);
+    if ordinal.is_empty() {
+        return gaussian + log_jacobian;
+    }
+    let bounds: Vec<(Option<f64>, Option<f64>)> = ordinal.iter().map(|&(_, b)| b).collect();
+    gaussian
+        + log_jacobian
+        + math::ln(reference_rectangle_probability(
+            &conditional_mean,
+            &conditional_covariance,
+            &bounds,
+        ))
+}
+
+/// The lower Cholesky factor of a positive definite matrix, by the textbook recurrence.
+fn cholesky(matrix: &[Vec<f64>]) -> Vec<Vec<f64>> {
+    let n = matrix.len();
+    let mut lower = vec![vec![0.0; n]; n];
+    for i in 0..n {
+        for j in 0..=i {
+            let partial: f64 = (0..j).map(|c| lower[i][c] * lower[j][c]).sum();
+            lower[i][j] = if i == j {
+                (matrix[i][i] - partial).sqrt()
+            } else {
+                (matrix[i][j] - partial) / lower[j][j]
+            };
+        }
+    }
+    lower
+}
+
 /// Goodnight's sweep of a symmetric matrix on pivot `k`.
 pub(crate) fn sweep(matrix: &mut [Vec<f64>], k: usize) {
     let n = matrix.len();

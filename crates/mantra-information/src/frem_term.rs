@@ -66,16 +66,28 @@ pub(crate) fn covariate_term<T: DualNumber>(
             means[row] = means[row].add(&value);
         }
     }
+    // Each ordinal covariate's thresholds (issue #302): the first, then the log gaps.
+    let mut offset = free_means.len() + free_shifts.len();
+    let mut thresholds: Vec<Option<Vec<T>>> = vec![None; k];
+    for (row, covariate) in block.covariates.iter().enumerate() {
+        if let Some(ordinal) = &covariate.ordinal {
+            thresholds[row] = Some(ordinal.values.iter().map(|&v| constant(v)).collect());
+        }
+    }
+    for row in block.free_thresholds() {
+        let values = thresholds[row].as_mut().expect("an ordinal row");
+        values[0] = coordinates[offset].clone();
+        for t in 1..values.len() {
+            values[t] = values[t - 1].add(&coordinates[offset + t].exp());
+        }
+        offset += values.len();
+    }
     let mut rows: Vec<Vec<T>> = block
         .rows
         .iter()
         .map(|row| row.iter().map(|&value| constant(value)).collect())
         .collect();
-    for (&(i, j), value) in block
-        .factor_entries
-        .iter()
-        .zip(&coordinates[free_means.len() + free_shifts.len()..])
-    {
+    for (&(i, j), value) in block.factor_entries.iter().zip(&coordinates[offset..]) {
         rows[i - q][j] = if i == j { value.exp() } else { value.clone() };
     }
     let observed = &binding.observed;
@@ -84,6 +96,20 @@ pub(crate) fn covariate_term<T: DualNumber>(
         0.5 * p as f64 * mantra_types::math::ln(2.0 * std::f64::consts::PI) - binding.log_jacobian,
     );
     if p == 0 {
+        if !binding.ordinal.is_empty() {
+            let ordinal = ordinal_log_probability(
+                binding,
+                &means,
+                &rows,
+                &thresholds,
+                &[],
+                &[],
+                w,
+                q,
+                constant,
+            )?;
+            total = total.subtract(&ordinal);
+        }
         return Ok(total);
     }
     // r = z_O - mu_O - Lze_O w.
@@ -144,7 +170,100 @@ pub(crate) fn covariate_term<T: DualNumber>(
     for e_i in &e {
         total = total.add(&e_i.multiply(e_i).scale(0.5));
     }
+    if !binding.ordinal.is_empty() {
+        let ordinal = ordinal_log_probability(
+            binding,
+            &means,
+            &rows,
+            &thresholds,
+            &transposed,
+            &e,
+            w,
+            q,
+            constant,
+        )?;
+        total = total.subtract(&ordinal);
+    }
     Ok(total)
+}
+
+/// `ln P` of a subject's observed ordinal covariates' rectangle (issue #302) on the closure's
+/// derivative type: their latent coordinates `R` given `w` and the observed continuous
+/// coordinates `O` are Gaussian with mean `mu_R + Lze_R w + G'e` and covariance `S_RR - G'G`,
+/// `S = Lzz Lzz'`, `G = T^-1 S_OR` and `e = T^-1 (z_O - mu_O - Lze_O w)`, `T` the continuous
+/// term's own factor (`transposed` holds `T'`).
+#[allow(clippy::too_many_arguments)]
+fn ordinal_log_probability<T: DualNumber>(
+    binding: &SubjectFremBinding,
+    means: &[T],
+    rows: &[Vec<T>],
+    thresholds: &[Option<Vec<T>>],
+    transposed: &[Vec<T>],
+    e: &[T],
+    w: &[T],
+    q: usize,
+    constant: &dyn Fn(f64) -> T,
+) -> Result<T> {
+    let observed = &binding.observed;
+    let p = observed.len();
+    let k = rows.len();
+    let s = |a: usize, b: usize| -> T {
+        let mut value = constant(0.0);
+        for c in 0..k {
+            if is_constant_zero(&rows[a][q + c]) || is_constant_zero(&rows[b][q + c]) {
+                continue;
+            }
+            value = value.add(&rows[a][q + c].multiply(&rows[b][q + c]));
+        }
+        value
+    };
+    let latent: Vec<usize> = binding.ordinal.iter().map(|&(row, _)| row).collect();
+    // `G[:, r]` by a forward solve with `T`, `T[i][j] = transposed[j][i]`.
+    let g: Vec<Vec<T>> = latent
+        .iter()
+        .map(|&r| {
+            let mut column: Vec<T> = Vec::with_capacity(p);
+            for i in 0..p {
+                let mut value = s(observed[i], r);
+                for (j, g_j) in column.iter().enumerate() {
+                    value = value.subtract(&transposed[j][i].multiply(g_j));
+                }
+                column.push(value.divide(&transposed[i][i]));
+            }
+            column
+        })
+        .collect();
+    let dot = |x: &[T], y: &[T]| -> T {
+        let mut value = constant(0.0);
+        for (a, b) in x.iter().zip(y) {
+            value = value.add(&a.multiply(b));
+        }
+        value
+    };
+    let covariance = |a: usize, b: usize| s(latent[a], latent[b]).subtract(&dot(&g[a], &g[b]));
+    let intervals: Vec<mantra_model::frem_ordinal::LatentInterval<T>> = binding
+        .ordinal
+        .iter()
+        .enumerate()
+        .map(|(position, &(row, level))| {
+            let mut mean = means[row].add(&dot(&g[position], e));
+            for (j, w_j) in w.iter().enumerate() {
+                if !is_constant_zero(&rows[row][j]) {
+                    mean = mean.add(&rows[row][j].multiply(w_j));
+                }
+            }
+            let values = thresholds[row].as_ref().expect("an ordinal row");
+            Ok(mantra_model::frem_ordinal::LatentInterval {
+                mean,
+                sd: covariance(position, position).sqrt()?,
+                lower: level.checked_sub(1).map(|t| values[t].clone()),
+                upper: values.get(level).cloned(),
+            })
+        })
+        .collect::<Result<_>>()?;
+    let rho = (intervals.len() == 2)
+        .then(|| covariance(0, 1).divide(&intervals[0].sd.multiply(&intervals[1].sd)));
+    mantra_model::frem_ordinal::rectangle_log_probability(&intervals, rho.as_ref())
 }
 
 fn is_constant_zero<T: DualNumber>(value: &T) -> bool {

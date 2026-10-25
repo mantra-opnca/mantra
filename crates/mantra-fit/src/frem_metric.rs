@@ -22,6 +22,13 @@
 //! elsewhere. A subject is taken in its observed cell, or, where a category is missing, in each
 //! cell its observed categories allow, weighted by the cell probabilities renormalized over them:
 //! the complete-data information with the missing category's expectation taken.
+//!
+//! An ordinal covariate's latent coordinate (issue #302) is taken as observed where its level is,
+//! as `w` is: its row's factor entries get the complete-data information of the others. Its
+//! thresholds have none there (a latent value carries no information about where it is cut), so
+//! they take the expected information of the levels themselves under the latent's marginal law,
+//! `n sum_j (dP_j / dtau)(dP_j / dtau)' / P_j` over the `n` subjects recording a level, chained to
+//! the thresholds' chart (the first, then the log gaps).
 
 use mantra_data::SegmentedPopulation;
 use mantra_model::frem::CompiledFremBlock;
@@ -84,6 +91,22 @@ fn tangents(block: &CompiledFremBlock, observed: &[usize], class: Option<usize>)
             });
         }
     }
+    // Thresholds: no complete-data information (see the module documentation).
+    for k in block.free_thresholds() {
+        let count = block.covariates[k]
+            .ordinal
+            .as_ref()
+            .expect("ordinal")
+            .values
+            .len();
+        for _ in 0..count {
+            out.push(Tangent {
+                mean: vec![0.0; p],
+                cross: vec![vec![0.0; q]; p],
+                covariance: vec![vec![0.0; p]; p],
+            });
+        }
+    }
     for &(i, j) in &block.factor_entries {
         let row = i - q;
         let mut cross = vec![vec![0.0; q]; p];
@@ -135,9 +158,16 @@ pub(crate) fn frem_complete_data_metric(
         .population_mixture
         .as_ref()
         .map(|mixture| mixture.weights.values().to_vec());
+    let mut observed_levels = vec![0usize; block.dimension()];
     for subject in &population.subjects {
-        let binding = mantra_engine::frem::subject_frem_binding(model, subject)?
+        let mut binding = mantra_engine::frem::subject_frem_binding(model, subject)?
             .ok_or_else(|| MantraError::Validation("a FREM plan without a FREM block".into()))?;
+        // An observed ordinal covariate's latent coordinate, as observed (issue #302).
+        for &(row, _) in &binding.ordinal {
+            observed_levels[row] += 1;
+            binding.observed.push(row);
+        }
+        binding.observed.sort_unstable();
         match (&block.categories, &weights) {
             (Some(_), Some(weights)) => {
                 let admissible = mantra_engine::frem::admissible_classes(model, subject)?;
@@ -202,5 +232,75 @@ pub(crate) fn frem_complete_data_metric(
             }
         }
     }
+    add_threshold_information(block, &observed_levels, &mut metric);
     Ok(metric)
+}
+
+/// Each free ordinal covariate's threshold block (see the module documentation).
+fn add_threshold_information(
+    block: &CompiledFremBlock,
+    observed_levels: &[usize],
+    metric: &mut [Vec<f64>],
+) {
+    let phi = |x: f64| mantra_types::math::exp(-0.5 * x * x) / (2.0 * std::f64::consts::PI).sqrt();
+    let ndtr = mantra_model::frem_ordinal::normal_cdf;
+    let mut offset = block.free_means().len() + block.free_shifts().len();
+    for k in block.free_thresholds() {
+        let tau = &block.covariates[k]
+            .ordinal
+            .as_ref()
+            .expect("ordinal")
+            .values;
+        let count = tau.len();
+        // The latent's marginal standard deviation: its joint factor row's length.
+        let sd = block.rows[k].iter().map(|v| v * v).sum::<f64>().sqrt();
+        // `I_tau = sum_j g_j g_j' / P_j` over the levels, `g_j = dP_j / dtau`.
+        let mut information = vec![vec![0.0; count]; count];
+        for level in 0..=count {
+            let upper = (level < count).then(|| tau[level] / sd);
+            let lower = level.checked_sub(1).map(|i| tau[i] / sd);
+            let probability = upper.map_or(1.0, ndtr) - lower.map_or(0.0, ndtr);
+            if probability.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
+                continue;
+            }
+            let mut g = vec![0.0; count];
+            if let Some(u) = upper {
+                g[level] += phi(u) / sd;
+            }
+            if let (Some(l), Some(i)) = (lower, level.checked_sub(1)) {
+                g[i] -= phi(l) / sd;
+            }
+            for a in 0..count {
+                for b in 0..count {
+                    information[a][b] += g[a] * g[b] / probability;
+                }
+            }
+        }
+        // `d tau_i / d c_a`: one on the first, `exp(c_a) = tau_a - tau_{a-1}` on a gap at or
+        // below `i`.
+        let jacobian: Vec<Vec<f64>> = (0..count)
+            .map(|i| {
+                (0..count)
+                    .map(|a| match a {
+                        0 => 1.0,
+                        a if a <= i => tau[a] - tau[a - 1],
+                        _ => 0.0,
+                    })
+                    .collect()
+            })
+            .collect();
+        let n = observed_levels[k] as f64;
+        for a in 0..count {
+            for b in 0..count {
+                let mut value = 0.0;
+                for i in 0..count {
+                    for j in 0..count {
+                        value += jacobian[i][a] * information[i][j] * jacobian[j][b];
+                    }
+                }
+                metric[offset + a][offset + b] += n * value;
+            }
+        }
+        offset += count;
+    }
 }

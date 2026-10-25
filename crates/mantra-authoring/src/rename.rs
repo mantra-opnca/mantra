@@ -211,7 +211,8 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
         | ["scientific_model", "frem", "cells", "logits", "levels", _] => return Position::Known,
         ["scientific_model", "frem", "categorical", "model", "shifts", "parameters", _]
         | ["scientific_model", "frem", "interactions", "shifts", "parameters", _]
-        | ["scientific_model", "frem", "cells", "logits", "parameter"] => {
+        | ["scientific_model", "frem", "cells", "logits", "parameter"]
+        | ["scientific_model", "frem", "categorical", "model", "thresholds"] => {
             return Position::Id(IdClass::Parameter)
         }
         _ => {}

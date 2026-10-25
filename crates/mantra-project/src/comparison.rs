@@ -1148,12 +1148,14 @@ pub fn parameter_estimates(fit: &LoadedFit) -> Vec<ParameterEstimate> {
                 ParameterRole::CovariateMean => "covariate_mean".into(),
                 ParameterRole::CovariateLevelShift => "covariate_level_shift".into(),
                 ParameterRole::CovariateCellLogit => "covariate_cell_logit".into(),
+                ParameterRole::CovariateThreshold => "covariate_threshold".into(),
             },
             chart: match p.role {
                 ParameterRole::Structural
                 | ParameterRole::CovariateMean
                 | ParameterRole::CovariateLevelShift
-                | ParameterRole::CovariateCellLogit => p.domain.chart_name().to_string(),
+                | ParameterRole::CovariateCellLogit
+                | ParameterRole::CovariateThreshold => p.domain.chart_name().to_string(),
                 ParameterRole::Residual => residual_chart(&p.domain).to_string(),
             },
             estimate: p.value,

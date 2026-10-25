@@ -1006,6 +1006,11 @@
           "type": "string"
         },
         {
+          "const": "frem_threshold",
+          "description": "An ordinal FREM covariate's threshold (issue #302): the first on the identity chart, each\nlater one through the log of its gap from the one before.",
+          "type": "string"
+        },
+        {
           "const": "frem_variance",
           "description": "A FREM covariate coordinate's variance, a cell of the joint block (issue #212).",
           "type": "string"
@@ -1156,6 +1161,19 @@
           "required": [
             "kind",
             "mixture"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The variance of an ordinal FREM covariate's latent coordinate (issue #302): its joint\nfactor's diagonal is fixed at one, which identifies the thresholds' scale, so this cell is\none plus the squared length of the rest of its factor row. It owns no coordinate, and its\nnatural-Jacobian row is populated, so its variance is reported.",
+          "properties": {
+            "kind": {
+              "const": "latent_scale",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
           ],
           "type": "object"
         }

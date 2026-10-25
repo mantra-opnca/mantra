@@ -37,6 +37,12 @@ pub fn bind_frem_declarations(
     let mut scales = Vec::with_capacity(block.dimension());
     for covariate in &block.covariates {
         let name = &covariate.covariate.0;
+        // An ordinal covariate (issue #302): a categorical declaration with the model's levels.
+        if let Some(ordinal) = &covariate.ordinal {
+            check_categorical_declaration(name, &ordinal.levels, declarations)?;
+            scales.push(1.0);
+            continue;
+        }
         if declarations.series(name).is_some() {
             return Err(MantraError::Unsupported(format!(
                 "FREM covariate {name} is declared as a time-varying series; a baseline FREM \
@@ -103,7 +109,19 @@ fn bind_categorical_declarations(
     declarations: &EventDeclarations,
 ) -> Result<()> {
     for covariate in &categories.covariates {
-        let name = &covariate.covariate.0;
+        check_categorical_declaration(&covariate.covariate.0, &covariate.levels, declarations)?;
+    }
+    Ok(())
+}
+
+/// A categorical FREM covariate (issue #302) against the event document: a time-invariant
+/// `categorical` declaration with exactly the model's levels.
+fn check_categorical_declaration(
+    name: &str,
+    levels_modelled: &[String],
+    declarations: &EventDeclarations,
+) -> Result<()> {
+    {
         if declarations.series(name).is_some() {
             return Err(MantraError::Unsupported(format!(
                 "categorical FREM covariate {name} is declared as a time-varying series; a \
@@ -128,12 +146,12 @@ fn bind_categorical_declarations(
             )));
         };
         let declared: std::collections::BTreeSet<&String> = levels.iter().collect();
-        let modelled: std::collections::BTreeSet<&String> = covariate.levels.iter().collect();
+        let modelled: std::collections::BTreeSet<&String> = levels_modelled.iter().collect();
         if declared != modelled {
             return Err(MantraError::Validation(format!(
-                "categorical FREM covariate {name} models levels {:?}, but the event document \
-                 declares {:?}; a model's levels are the data's, neither more nor fewer",
-                covariate.levels, levels
+                "categorical FREM covariate {name} models levels {levels_modelled:?}, but the \
+                 event document declares {levels:?}; a model's levels are the data's, neither \
+                 more nor fewer"
             )));
         }
     }
@@ -359,6 +377,35 @@ pub fn subject_frem_binding(
                 subject.subject.0, covariate.covariate.0
             )));
         };
+        // An ordinal covariate's level (issue #302); a missing one leaves its row out.
+        if let Some(ordinal) = &covariate.ordinal {
+            match record {
+                (Some(SeriesValue::Level(level)), None) => {
+                    let index =
+                        ordinal
+                            .levels
+                            .iter()
+                            .position(|l| l == level)
+                            .ok_or_else(|| {
+                                MantraError::Validation(format!(
+                            "subject {}'s ordinal FREM covariate {} is {level}, which is not one \
+                             of its modelled levels",
+                            subject.subject.0, covariate.covariate.0
+                        ))
+                            })?;
+                    binding.ordinal.push((k, index));
+                }
+                (None, Some(_)) => {}
+                _ => {
+                    return Err(MantraError::Validation(format!(
+                        "subject {}'s ordinal FREM covariate {} must be a level or a declared \
+                         missing state",
+                        subject.subject.0, covariate.covariate.0
+                    )))
+                }
+            }
+            continue;
+        }
         match record {
             (Some(SeriesValue::Number(value)), None) => {
                 let declared = scale * value;
@@ -441,9 +488,17 @@ pub struct SimulatedFremCovariate {
     /// In the model's declared unit for the covariate.
     pub value: f64,
     pub unit: Unit,
-    /// Its Gaussian coordinate `z = h(c)`.
+    /// Its Gaussian coordinate `z = h(c)`; an ordinal covariate's latent coordinate.
     pub coordinate: f64,
+    /// An ordinal covariate's level (issue #302): the interval of its thresholds the latent
+    /// coordinate fell in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<String>,
 }
+
+/// The most rejection draws a conditional simulation takes for a subject's recorded ordinal
+/// levels (issue #302) before it counts the draw as failed.
+const ORDINAL_REJECTION_LIMIT: usize = 100_000;
 
 /// One simulated subject's cell of a FREM plan's categorical covariates (issue #302): drawn
 /// from the cell probabilities in the joint experiment, and in the conditional one the recorded
@@ -623,6 +678,14 @@ fn simulate_frem_subject(
                 let coordinate = means[index]
                     + (0..q).map(|j| row[j] * w[j]).sum::<f64>()
                     + (0..k).map(|c| row[q + c] * u[c]).sum::<f64>();
+                let level = covariate.ordinal.as_ref().map(|ordinal| {
+                    let index = ordinal
+                        .values
+                        .iter()
+                        .filter(|tau| coordinate > **tau)
+                        .count();
+                    ordinal.levels[index].clone()
+                });
                 covariates.push(SimulatedFremCovariate {
                     replicate,
                     subject: subject.subject.clone(),
@@ -630,6 +693,7 @@ fn simulate_frem_subject(
                     value: covariate.transform.value(coordinate),
                     unit: covariate.unit.clone(),
                     coordinate,
+                    level,
                 });
             }
             let records =
@@ -652,7 +716,7 @@ fn simulate_frem_subject(
                 .map(|j| term.m.iter().zip(&term.b).map(|(row, b)| row[j] * b).sum())
                 .collect();
             let mean = crate::solve_cholesky(&upper, &target)?;
-            let w = if draws {
+            let draw = |rng: &mut KeyedRng| -> Vec<f64> {
                 // `U^-T xi`, by back substitution.
                 let xi = rng.sample_standard_normal_vector(q);
                 let mut x = vec![0.0; q];
@@ -664,8 +728,61 @@ fn simulate_frem_subject(
                     .zip(&x)
                     .map(|(m, x)| m + x)
                     .collect::<Vec<f64>>()
-            } else {
-                mean
+            };
+            let w = match (&term.ordinal, draws) {
+                (_, false) => mean.clone(),
+                (None, true) => draw(&mut rng),
+                // Recorded ordinal levels (issue #302): `w` and the latents are drawn given the
+                // continuous covariates until the latents fall in the levels' rectangle, which
+                // draws `w` given every recorded covariate exactly.
+                (Some(ordinal), true) => {
+                    let mut latent_rng = KeyedRng::new(
+                        config.seed,
+                        config.run_id.as_deref(),
+                        replicate,
+                        &subject.subject.0,
+                        "frem_latents",
+                    );
+                    let mut accepted = None;
+                    for _ in 0..ORDINAL_REJECTION_LIMIT {
+                        let w = draw(&mut rng);
+                        let means: Vec<f64> = ordinal
+                            .a
+                            .iter()
+                            .zip(&ordinal.d)
+                            .map(|(a, row)| a + row.iter().zip(&w).map(|(d, w)| d * w).sum::<f64>())
+                            .collect();
+                        let u = latent_rng.sample_standard_normal_vector(means.len());
+                        let latents: Vec<f64> = if means.len() == 2 {
+                            let r = (1.0 - ordinal.rho * ordinal.rho).sqrt();
+                            vec![
+                                means[0] + ordinal.sds[0] * u[0],
+                                means[1] + ordinal.sds[1] * (ordinal.rho * u[0] + r * u[1]),
+                            ]
+                        } else {
+                            vec![means[0] + ordinal.sds[0] * u[0]]
+                        };
+                        let inside =
+                            latents
+                                .iter()
+                                .zip(&ordinal.bounds)
+                                .all(|(l, (lower, upper))| {
+                                    lower.is_none_or(|lower| *l > lower)
+                                        && upper.is_none_or(|upper| *l <= upper)
+                                });
+                        if inside {
+                            accepted = Some(w);
+                            break;
+                        }
+                    }
+                    accepted.ok_or_else(|| {
+                        MantraError::Numerical(format!(
+                            "no draw of subject {}'s random effects reached its recorded ordinal \
+                             levels in {ORDINAL_REJECTION_LIMIT} tries",
+                            subject.subject.0
+                        ))
+                    })?
+                }
             };
             let eta: Vec<f64> = (0..q)
                 .map(|i| (0..=i).map(|j| lee[i][j] * w[j]).sum())

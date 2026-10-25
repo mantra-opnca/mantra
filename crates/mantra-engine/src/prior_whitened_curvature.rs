@@ -328,7 +328,7 @@ pub fn subject_mode_curvature(
         eta,
         policy.generic_ode_solver,
     )?;
-    let whitened = basis.curvature(&observation.hessian);
+    let whitened = basis.curvature(&basis.coordinates(eta)?, &observation.hessian);
     if let Some(term) = basis.frem_term() {
         return Ok(Some(conditional_prior_mode_curvature(
             whitened,

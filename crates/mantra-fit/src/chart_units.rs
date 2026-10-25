@@ -180,6 +180,20 @@ pub fn frem_chart_units(plan: &ExecutableModelPlan) -> Vec<ChartUnit> {
             }
         }));
     }
+    // An ordinal covariate's first threshold is in its latent coordinate's units; a log gap is
+    // unit-free (issue #302).
+    for k in block.free_thresholds() {
+        let count = block.covariates[k]
+            .ordinal
+            .as_ref()
+            .expect("ordinal")
+            .values
+            .len();
+        units.push(ChartUnit::Scale {
+            squared: variance(k),
+        });
+        units.extend(std::iter::repeat_n(ChartUnit::ONE, count - 1));
+    }
     units.extend(block.factor_entries.iter().map(|&(i, j)| {
         if i == j {
             ChartUnit::ONE

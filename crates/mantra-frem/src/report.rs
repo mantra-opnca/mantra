@@ -206,6 +206,44 @@ pub struct FremCategoricalReport {
     /// Each subject whose cell is not fully observed, with its cells' posterior probabilities at
     /// the fitted point.
     pub missing_category_subjects: Vec<FremCategoryPosterior>,
+    /// The ordinal covariates under the latent threshold model.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ordinal: Vec<FremOrdinalReport>,
+}
+
+/// An ordinal covariate under the latent threshold model (issue #302). Its latent coordinate
+/// also appears in the subsets above, where its coefficients are per unit of the latent.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremOrdinalReport {
+    pub covariate: String,
+    pub levels: Vec<String>,
+    pub reference: String,
+    pub thresholds: Vec<FremEstimate>,
+    /// Each level's probability under the latent's marginal law.
+    pub level_probabilities: Vec<FremLevelProbability>,
+    /// Each non-reference level against the reference: the difference of each response
+    /// effect's mean, `(Omega_rl / Omega_ll)(E[l | level] - E[l | reference])` with the
+    /// truncated latent's means, not adjusted for any other covariate.
+    pub contrasts: Vec<FremOrdinalContrast>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremOrdinalContrast {
+    pub level: String,
+    pub against: String,
+    pub effects: Vec<FremOrdinalEffect>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremOrdinalEffect {
+    pub effect: String,
+    pub shift: FremEstimate,
+    /// `exp(shift)` under a log link.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ratio: Option<FremEstimate>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -374,6 +412,9 @@ struct Layout {
     shifts: Vec<Option<usize>>,
     /// Coordinate index of each cell's relative logit, where the cell weights are fitted.
     logits: Vec<Option<usize>>,
+    /// Coordinate indices of each ordinal covariate's thresholds (the first, then the log gaps),
+    /// where they are coordinates.
+    thresholds: Vec<Option<Vec<usize>>>,
 }
 
 fn layout(plan: &ExecutableModelPlan, labels: &[String]) -> Result<Layout> {
@@ -428,6 +469,22 @@ fn layout(plan: &ExecutableModelPlan, labels: &[String]) -> Result<Layout> {
         ),
         None => (Vec::new(), Vec::new()),
     };
+    let thresholds = block
+        .covariates
+        .iter()
+        .map(|c| {
+            let ordinal = c.ordinal.as_ref()?;
+            (0..ordinal.values.len())
+                .map(|t| {
+                    index_of(&if t == 0 {
+                        format!("frem_threshold_{}_1", c.covariate.0)
+                    } else {
+                        format!("frem_threshold_log_gap_{}_{}", c.covariate.0, t + 1)
+                    })
+                })
+                .collect::<Option<Vec<usize>>>()
+        })
+        .collect();
     Ok(Layout {
         q,
         k,
@@ -436,6 +493,7 @@ fn layout(plan: &ExecutableModelPlan, labels: &[String]) -> Result<Layout> {
         thetas,
         shifts,
         logits,
+        thresholds,
     })
 }
 
@@ -629,7 +687,93 @@ fn evaluate<T: DualNumber>(
         )?;
         let _ = categories;
     }
+    ordinal_quantities(
+        plan,
+        layout,
+        coordinates,
+        links,
+        &omega,
+        &constant,
+        &mut out,
+    )?;
     Ok(out)
+}
+
+/// Each ordinal covariate's quantities (issue #302), appended in the order [`report`] reads them:
+/// its thresholds, its level probabilities, then per non-reference level per response effect the
+/// contrast and, under a log link, its ratio.
+fn ordinal_quantities<T: DualNumber>(
+    plan: &ExecutableModelPlan,
+    layout: &Layout,
+    coordinates: &[T],
+    links: &[FremParameterLink],
+    omega: &dyn Fn(usize, usize) -> T,
+    constant: &dyn Fn(f64) -> T,
+    out: &mut Vec<T>,
+) -> Result<()> {
+    let block = plan.frem().expect("a FREM plan");
+    let q = layout.q;
+    let phi = |x: &T| {
+        x.multiply(x)
+            .scale(-0.5)
+            .exp()
+            .scale(1.0 / (2.0 * std::f64::consts::PI).sqrt())
+    };
+    let ndtr =
+        |x: &T| -> Result<T> { Ok(x.special_unary(mantra_model::SpecialUnary::LogNdtr)?.exp()) };
+    for (k, covariate) in block.covariates.iter().enumerate() {
+        let Some(ordinal) = &covariate.ordinal else {
+            continue;
+        };
+        let thresholds: Vec<T> = match &layout.thresholds[k] {
+            Some(indices) => {
+                let mut values: Vec<T> = vec![coordinates[indices[0]].clone()];
+                for &index in &indices[1..] {
+                    let next = values[values.len() - 1].add(&coordinates[index].exp());
+                    values.push(next);
+                }
+                values
+            }
+            None => ordinal.values.iter().map(|&v| constant(v)).collect(),
+        };
+        out.extend(thresholds.iter().cloned());
+        let variance = omega(q + k, q + k);
+        let sd = variance.sqrt()?;
+        // Each level's probability and the latent's mean on it.
+        let mut probabilities = Vec::with_capacity(ordinal.levels.len());
+        let mut latent_means = Vec::with_capacity(ordinal.levels.len());
+        for level in 0..ordinal.levels.len() {
+            let lower = level.checked_sub(1).map(|t| thresholds[t].divide(&sd));
+            let upper = thresholds.get(level).map(|t| t.divide(&sd));
+            let probability = match &upper {
+                Some(u) => ndtr(u)?,
+                None => constant(1.0),
+            }
+            .subtract(&match &lower {
+                Some(l) => ndtr(l)?,
+                None => constant(0.0),
+            });
+            let density = lower
+                .as_ref()
+                .map_or_else(|| constant(0.0), &phi)
+                .subtract(&upper.as_ref().map_or_else(|| constant(0.0), &phi));
+            latent_means.push(sd.multiply(&density).divide(&probability));
+            probabilities.push(probability);
+        }
+        out.extend(probabilities.iter().cloned());
+        for level in (0..ordinal.levels.len()).filter(|&l| l != ordinal.reference) {
+            for (r, link) in links.iter().enumerate().take(q) {
+                let shift = omega(r, q + k)
+                    .divide(&variance)
+                    .multiply(&latent_means[level].subtract(&latent_means[ordinal.reference]));
+                out.push(shift.clone());
+                if matches!(link, FremParameterLink::Log { .. }) {
+                    out.push(shift.exp());
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The categorical covariates' quantities (issue #302), appended to `out` in the order
@@ -1128,7 +1272,8 @@ pub fn report(
             remaining_covariance,
         });
     }
-    let categorical = match &block.categories {
+    let has_ordinal = block.covariates.iter().any(|c| c.ordinal.is_some());
+    let mut categorical = match &block.categories {
         Some(categories) => {
             let mut estimate = || {
                 let e = estimate_at(cursor);
@@ -1238,10 +1383,75 @@ pub fn report(
                 covariates: covariates_report,
                 unadjusted_effects,
                 missing_category_subjects: category_posteriors(&plan, population, categories)?,
+                ordinal: Vec::new(),
             })
         }
         None => None,
     };
+    if has_ordinal {
+        let mut estimate = || {
+            let e = estimate_at(cursor);
+            cursor += 1;
+            e
+        };
+        let mut ordinal_reports = Vec::new();
+        for covariate in &block.covariates {
+            let Some(ordinal) = &covariate.ordinal else {
+                continue;
+            };
+            let thresholds = ordinal.values.iter().map(|_| estimate()).collect();
+            let level_probabilities = ordinal
+                .levels
+                .iter()
+                .map(|level| FremLevelProbability {
+                    level: level.clone(),
+                    probability: estimate(),
+                })
+                .collect();
+            let mut contrasts = Vec::new();
+            for level in (0..ordinal.levels.len()).filter(|&l| l != ordinal.reference) {
+                let effects = (0..q)
+                    .map(|r| {
+                        let shift = estimate();
+                        let ratio =
+                            matches!(links[r], FremParameterLink::Log { .. }).then(&mut estimate);
+                        FremOrdinalEffect {
+                            effect: plan.eta_ids[r].0.clone(),
+                            shift,
+                            ratio,
+                        }
+                    })
+                    .collect();
+                contrasts.push(FremOrdinalContrast {
+                    level: ordinal.levels[level].clone(),
+                    against: ordinal.levels[ordinal.reference].clone(),
+                    effects,
+                });
+            }
+            ordinal_reports.push(FremOrdinalReport {
+                covariate: covariate.covariate.0.clone(),
+                levels: ordinal.levels.clone(),
+                reference: ordinal.levels[ordinal.reference].clone(),
+                thresholds,
+                level_probabilities,
+                contrasts,
+            });
+        }
+        let section = categorical.get_or_insert_with(|| FremCategoricalReport {
+            interpretation: "the latent threshold model: an ordinal covariate's level is the \
+                interval of its latent Gaussian coordinate, which is a row of the joint block, so \
+                its coefficients in the subsets above are per unit of the latent; a level contrast \
+                is the difference of the effect's means between two levels through the latent, \
+                not adjusted for any other covariate"
+                .into(),
+            cells: Vec::new(),
+            covariates: Vec::new(),
+            unadjusted_effects: Vec::new(),
+            missing_category_subjects: Vec::new(),
+            ordinal: Vec::new(),
+        });
+        section.ordinal = ordinal_reports;
+    }
     debug_assert_eq!(cursor, values.len());
     Ok(FremReport {
         schema_version: FREM_REPORT_SCHEMA.into(),
@@ -1464,6 +1674,55 @@ mod tests {
         derivatives_match_differences(MODEL, &population());
     }
 
+    /// Issue #302: an ordinal covariate's quantities and their derivatives.
+    #[test]
+    fn the_ordinal_section_is_the_threshold_models_own_algebra() {
+        let events = include_str!("../../../fixtures/frem/linear_ordinal.events.json");
+        let population =
+            compile_event_document(&load_event_document(events.as_bytes()).unwrap().document)
+                .unwrap();
+        derivatives_match_differences(ORDINAL, &population);
+        let report = report(
+            ORDINAL.as_bytes(),
+            &population,
+            None,
+            &FremReportRequest::default(),
+        )
+        .unwrap();
+        let ordinal = &report.categorical.as_ref().unwrap().ordinal;
+        assert_eq!(ordinal.len(), 2);
+        let severity = &ordinal[0];
+        assert_eq!(severity.thresholds[0].estimate, -0.4);
+        assert!((severity.thresholds[1].estimate - 0.9).abs() < 1e-14);
+        // The latent's marginal standard deviation is its joint factor row's length.
+        let factor: [f64; 4] = [0.5, -0.3, 0.4, 1.0];
+        let sd = factor.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let cdf = mantra_reference::likelihood::reference_normal_cdf;
+        let p = [
+            cdf(-0.4 / sd),
+            cdf(0.9 / sd) - cdf(-0.4 / sd),
+            1.0 - cdf(0.9 / sd),
+        ];
+        for (level, expected) in severity.level_probabilities.iter().zip(p) {
+            assert!((level.probability.estimate - expected).abs() < 1e-12);
+        }
+        // `Omega_{ETA1, L} / Omega_LL` times the truncated means' difference.
+        let omega_1l = 0.55 * 0.5;
+        let phi =
+            |x: f64| mantra_types::math::exp(-0.5 * x * x) / (2.0 * std::f64::consts::PI).sqrt();
+        let truncated = |a: Option<f64>, b: Option<f64>, p: f64| {
+            sd * (a.map_or(0.0, |a| phi(a / sd)) - b.map_or(0.0, |b| phi(b / sd))) / p
+        };
+        let mild = truncated(None, Some(-0.4), p[0]);
+        let severe = truncated(Some(0.9), None, p[2]);
+        let contrast = &severity.contrasts[1];
+        assert_eq!(contrast.level, "severe");
+        let expected = omega_1l / (sd * sd) * (severe - mild);
+        assert!((contrast.effects[0].shift.estimate - expected).abs() < 1e-12);
+    }
+
+    const ORDINAL: &str = include_str!("../../../fixtures/frem/linear_ordinal.model.json");
+
     /// Issue #302: the categorical quantities' derivatives too.
     #[test]
     fn the_categorical_quantities_derivatives_match_differences() {
@@ -1494,6 +1753,15 @@ mod tests {
         // A cell table's shifts and logits are all coordinates the derivatives are taken in.
         assert!(layout.shifts.iter().all(Option::is_some));
         assert!(layout.logits.iter().all(Option::is_some));
+        for (covariate, thresholds) in plan
+            .frem()
+            .unwrap()
+            .covariates
+            .iter()
+            .zip(&layout.thresholds)
+        {
+            assert_eq!(covariate.ordinal.is_some(), thresholds.is_some());
+        }
         assert_eq!(
             layout.logits.len(),
             plan.frem()

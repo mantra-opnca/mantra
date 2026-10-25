@@ -5061,6 +5061,11 @@
           "const": "covariate_cell_logit",
           "description": "The relative logit `ln(pi_cell / pi_reference)` of one cell of a FREM section's\ncategorical covariates (issue #302): read by the `frem` section alone, a coordinate of the\ncell table's simplex chart.",
           "type": "string"
+        },
+        {
+          "const": "covariate_threshold",
+          "description": "A threshold of an ordinal FREM covariate's latent threshold model (issue #302): read by the\n`frem` section alone, a coordinate of the FREM block's chart.",
+          "type": "string"
         }
       ]
     },

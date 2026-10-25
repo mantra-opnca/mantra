@@ -12,6 +12,7 @@ mod fixed_jet;
 mod flat_square;
 pub mod frem;
 pub mod frem_categorical;
+pub mod frem_ordinal;
 pub mod frem_trajectory;
 pub mod gauss_hermite;
 pub mod held;
@@ -377,6 +378,9 @@ pub enum ParameterRole {
     /// categorical covariates (issue #302): read by the `frem` section alone, a coordinate of the
     /// cell table's simplex chart.
     CovariateCellLogit,
+    /// A threshold of an ordinal FREM covariate's latent threshold model (issue #302): read by the
+    /// `frem` section alone, a coordinate of the FREM block's chart.
+    CovariateThreshold,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

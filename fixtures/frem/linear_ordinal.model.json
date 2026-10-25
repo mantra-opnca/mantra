@@ -1,0 +1,274 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "frem-ordinal-linear",
+    "parameters": [
+      {
+        "id": "R1",
+        "value": 0.8,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "real",
+        "role": "structural"
+      },
+      {
+        "id": "R2",
+        "value": -0.4,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "real",
+        "role": "structural"
+      },
+      {
+        "id": "SIG1",
+        "value": 0.9,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      },
+      {
+        "id": "SIG2",
+        "value": 0.6,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      },
+      {
+        "id": "MU_WT",
+        "value": 0.05,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "real",
+        "role": "covariate_mean"
+      },
+      {
+        "id": "TAU_SEV1",
+        "value": -0.4,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "real",
+        "role": "covariate_threshold"
+      },
+      {
+        "id": "TAU_SEV2",
+        "value": 0.9,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "real",
+        "role": "covariate_threshold"
+      },
+      {
+        "id": "TAU_GRADE",
+        "value": 0.3,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "real",
+        "role": "covariate_threshold"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA1",
+          "ETA2",
+          "Z_WT",
+          "L_SEV",
+          "L_GRADE"
+        ],
+        "covariance_cholesky": [
+          [
+            0.55,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0.2,
+            0.4,
+            0,
+            0,
+            0
+          ],
+          [
+            0.1,
+            0.03,
+            0.18,
+            0,
+            0
+          ],
+          [
+            0.5,
+            -0.3,
+            0.4,
+            1.0,
+            0
+          ],
+          [
+            -0.2,
+            0.3,
+            0.1,
+            0.3,
+            1.0
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "r1_i",
+        "unit": {
+          "symbol": "1"
+        },
+        "expression": {
+          "op": "add",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "R1"
+            },
+            {
+              "op": "random_effect",
+              "id": "ETA1"
+            }
+          ]
+        }
+      },
+      {
+        "id": "r2_i",
+        "unit": {
+          "symbol": "1"
+        },
+        "expression": {
+          "op": "add",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "R2"
+            },
+            {
+              "op": "random_effect",
+              "id": "ETA2"
+            }
+          ]
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "PK",
+        "compartments": [
+          "Central",
+          "Periph"
+        ],
+        "derivatives": [
+          {
+            "op": "individual",
+            "id": "r1_i"
+          },
+          {
+            "op": "individual",
+            "id": "r2_i"
+          }
+        ],
+        "dosing": {
+          "mode": "direct",
+          "dose_compartment": "Central"
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "DV1",
+        "component": "PK",
+        "prediction": {
+          "compartment": {
+            "id": "Central"
+          }
+        },
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "SIG1"
+        }
+      },
+      {
+        "id": "DV2",
+        "component": "PK",
+        "prediction": {
+          "compartment": {
+            "id": "Periph"
+          }
+        },
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "SIG2"
+        }
+      }
+    ],
+    "frem": {
+      "covariates": [
+        {
+          "effect": "Z_WT",
+          "covariate": "WT",
+          "transform": {
+            "kind": "log",
+            "reference": 70.0
+          },
+          "unit": {
+            "symbol": "kg"
+          },
+          "mean": "MU_WT"
+        }
+      ],
+      "categorical": [
+        {
+          "covariate": "SEV",
+          "levels": [
+            "mild",
+            "moderate",
+            "severe"
+          ],
+          "reference": "mild",
+          "model": {
+            "kind": "threshold",
+            "effect": "L_SEV",
+            "thresholds": [
+              "TAU_SEV1",
+              "TAU_SEV2"
+            ]
+          }
+        },
+        {
+          "covariate": "GRADE",
+          "levels": [
+            "low",
+            "high"
+          ],
+          "reference": "low",
+          "model": {
+            "kind": "threshold",
+            "effect": "L_GRADE",
+            "thresholds": [
+              "TAU_GRADE"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "data_bindings": [],
+  "capability_requirements": [],
+  "extensions": {}
+}

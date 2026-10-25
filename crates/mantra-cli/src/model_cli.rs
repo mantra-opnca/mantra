@@ -411,9 +411,10 @@ fn parse_role(text: &str) -> Result<ParameterRole> {
         "covariate-mean" | "covariate_mean" => ParameterRole::CovariateMean,
         "covariate-level-shift" | "covariate_level_shift" => ParameterRole::CovariateLevelShift,
         "covariate-cell-logit" | "covariate_cell_logit" => ParameterRole::CovariateCellLogit,
+        "covariate-threshold" | "covariate_threshold" => ParameterRole::CovariateThreshold,
         other => bail!(
             "`{other}` is not a role: structural, residual, covariate-mean, \
-             covariate-level-shift or covariate-cell-logit"
+             covariate-level-shift, covariate-cell-logit or covariate-threshold"
         ),
     })
 }

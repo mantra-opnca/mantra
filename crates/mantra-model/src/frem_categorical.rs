@@ -72,6 +72,16 @@ pub enum FremCategoricalModel {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         shifts: Vec<FremLevelShift>,
     },
+    /// The latent threshold model, for an ordinal covariate whose `levels` are in their order:
+    /// level `k` is observed exactly when the latent Gaussian coordinate `effect` lies in
+    /// `(tau_{k-1}, tau_k]`. The coordinate is a trailing row of the joint block, after the
+    /// continuous covariates' rows, with mean zero and joint factor diagonal one (what makes the
+    /// thresholds identified); `thresholds` are the `K - 1` increasing `covariate_threshold`
+    /// parameters. At most two ordinal covariates per model.
+    Threshold {
+        effect: SemanticId,
+        thresholds: Vec<SemanticId>,
+    },
 }
 
 /// The mean shift of one non-reference level.
@@ -453,7 +463,9 @@ pub(crate) fn compile_categories(
         Ok(())
     };
     for (covariate, declaration) in categorical.iter().enumerate() {
-        let FremCategoricalModel::GeneralLocation { shifts: declared } = &declaration.model;
+        let FremCategoricalModel::GeneralLocation { shifts: declared } = &declaration.model else {
+            unreachable!("compile_categories is given the general-location covariates");
+        };
         let mut levels_seen = BTreeSet::new();
         for shift in declared {
             let level = level_index(covariate, &shift.level)?;

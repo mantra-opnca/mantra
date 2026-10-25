@@ -8096,17 +8096,18 @@ impl EtaSearchBasis {
         self.whitening.latent_step_norm(step)
     }
 
-    /// Its Hessian in `w` (or its expected-information counterpart), from the observation term's
-    /// own in eta.
-    pub(crate) fn curvature(&self, observation_curvature: &[Vec<f64>]) -> Vec<Vec<f64>> {
+    /// Its Hessian in `w` (or its expected-information counterpart) at `w`, from the
+    /// observation term's own in eta. The FREM term's is constant but for an ordinal
+    /// covariate's (issue #302), hence `w`.
+    pub(crate) fn curvature(&self, w: &[f64], observation_curvature: &[Vec<f64>]) -> Vec<Vec<f64>> {
         let mut curvature = self
             .whitening
             .curvature(&self.projection.project_curvature(observation_curvature));
         self.whitening.add_prior_hessian(&mut curvature);
         if let Some(term) = &self.frem {
-            // `C M'M C`.
+            // `C M'M C`, and an ordinal term's `C D'HD C`.
             let scale = self.whitening.scale();
-            let covariates = term.hessian(scale.len());
+            let covariates = term.curvature(&self.whitening.whitened(w));
             for (i, row) in curvature.iter_mut().enumerate() {
                 for (j, value) in row.iter_mut().enumerate() {
                     *value += scale[i] * covariates[i][j] * scale[j];
@@ -8168,7 +8169,8 @@ impl EtaPosterior {
         let basis = EtaSearchBasis::new(model, free.clone(), held_zero.iter().copied().collect())?;
         let observation =
             observation_nll_gradient_hessian_internal(model, subject, eta, generic_ode_solver)?;
-        let lower = cholesky(&basis.curvature(&observation.hessian))?;
+        let w = basis.coordinates(eta)?;
+        let lower = cholesky(&basis.curvature(&w, &observation.hessian))?;
         Ok(Self { basis, free, lower })
     }
 
@@ -8503,7 +8505,7 @@ fn evaluate_subject_detailed_inner(
             Ok((
                 search_basis.objective(w, carrier.conditional_nll),
                 search_basis.gradient(w, &carrier.gradient),
-                search_basis.curvature(&carrier.hessian),
+                search_basis.curvature(w, &carrier.hessian),
             ))
         };
         match trust_region_eta_search(
@@ -8553,7 +8555,7 @@ fn evaluate_subject_detailed_inner(
                     .map_err(classified)?;
                     Ok((
                         search_basis.gradient(w, &carrier.gradient),
-                        search_basis.curvature(&carrier.hessian),
+                        search_basis.curvature(w, &carrier.hessian),
                         Some(carrier),
                     ))
                 }
@@ -8570,7 +8572,7 @@ fn evaluate_subject_detailed_inner(
                     .map_err(classified)?;
                     Ok((
                         search_basis.gradient(w, &gradient),
-                        search_basis.curvature(&information),
+                        search_basis.curvature(w, &information),
                         None,
                     ))
                 }
@@ -8664,7 +8666,7 @@ fn evaluate_subject_detailed_inner(
     // The conditional objective's gradient with respect to the free etas, at the reported mode.
     let gradient_norm =
         laplace_basis.gradient_norm(&laplace_basis.gradient(&z, &observation.gradient));
-    let lower = match cholesky(&laplace_basis.curvature(&observation.hessian)) {
+    let lower = match cholesky(&laplace_basis.curvature(&z, &observation.hessian)) {
         Ok(l) => l,
         Err(err) => {
             return Err(SubjectFailure {

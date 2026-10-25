@@ -87,6 +87,13 @@
           },
           "type": "array"
         },
+        "ordinal": {
+          "description": "The ordinal covariates under the latent threshold model.",
+          "items": {
+            "$ref": "#/$defs/FremOrdinalReport"
+          },
+          "type": "array"
+        },
         "unadjusted_effects": {
           "description": "Each continuous covariate's effect not adjusted for the categorical covariates: the\nresponse effect's mean given the covariate alone, a mixture over the cells weighted by\ntheir probability given it, from the reference value to each contrast value.",
           "items": {
@@ -375,6 +382,103 @@
       "required": [
         "level",
         "probability"
+      ],
+      "type": "object"
+    },
+    "FremOrdinalContrast": {
+      "additionalProperties": false,
+      "properties": {
+        "against": {
+          "type": "string"
+        },
+        "effects": {
+          "items": {
+            "$ref": "#/$defs/FremOrdinalEffect"
+          },
+          "type": "array"
+        },
+        "level": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "level",
+        "against",
+        "effects"
+      ],
+      "type": "object"
+    },
+    "FremOrdinalEffect": {
+      "additionalProperties": false,
+      "properties": {
+        "effect": {
+          "type": "string"
+        },
+        "ratio": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FremEstimate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`exp(shift)` under a log link."
+        },
+        "shift": {
+          "$ref": "#/$defs/FremEstimate"
+        }
+      },
+      "required": [
+        "effect",
+        "shift"
+      ],
+      "type": "object"
+    },
+    "FremOrdinalReport": {
+      "additionalProperties": false,
+      "description": "An ordinal covariate under the latent threshold model (issue #302). Its latent coordinate\nalso appears in the subsets above, where its coefficients are per unit of the latent.",
+      "properties": {
+        "contrasts": {
+          "description": "Each non-reference level against the reference: the difference of each response\neffect's mean, `(Omega_rl / Omega_ll)(E[l | level] - E[l | reference])` with the\ntruncated latent's means, not adjusted for any other covariate.",
+          "items": {
+            "$ref": "#/$defs/FremOrdinalContrast"
+          },
+          "type": "array"
+        },
+        "covariate": {
+          "type": "string"
+        },
+        "level_probabilities": {
+          "description": "Each level's probability under the latent's marginal law.",
+          "items": {
+            "$ref": "#/$defs/FremLevelProbability"
+          },
+          "type": "array"
+        },
+        "levels": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "thresholds": {
+          "items": {
+            "$ref": "#/$defs/FremEstimate"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "covariate",
+        "levels",
+        "reference",
+        "thresholds",
+        "level_probabilities",
+        "contrasts"
       ],
       "type": "object"
     },
