@@ -982,6 +982,14 @@ frem-categorical-recovery:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/frem_categorical_evidence.py . --mode full
     python3 validation/scripts/render_frem_categorical.py . --page recovery --mode full
 
+# On demand (issue #302): the tutorials' categorical FREM case worked against Pharmpy's
+# post-processing of their Gaussian surrogate, validation/frem/categorical/example/README.md. Needs
+# the PharmPy adapter's environment.
+frem-categorical-example:
+    cargo build --release -p mantra-cli
+    UV_CACHE_DIR=/tmp/mantra-uv-cache uv run --project adapters/pharmpy python validation/scripts/frem_categorical_pharmpy_example.py .
+    python3 validation/scripts/render_frem_categorical.py . --page example
+
 # On demand (issue #212): FREM against Pharmpy's FREM post-processing at matched inputs,
 # validation/frem/pharmpy/README.md. Needs the PharmPy adapter's environment.
 frem-pharmpy:

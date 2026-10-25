@@ -14,7 +14,10 @@ oracle's quadrature.
 
 The recovery page (`validation/frem/categorical/README.md`, full; `README.smoke.md`, smoke)
 states: the general location model puts no mass on impossible combinations and both controls put
-some; and, in the full tier, which declared verdicts hold.
+some; and, in the full tier, which declared verdicts hold, each missed one explained by the draws.
+
+The example page (`validation/frem/categorical/example/README.md`, on demand) states: Pharmpy's
+categorical effect equals the same draws' formula within `1e-9`.
 """
 import argparse
 import json
@@ -89,6 +92,37 @@ def exactness_blocks(report):
          f"largest absolute error {g(bivariate['largest_absolute_error'], '.2g')}"],
     ])
     return {"oracle": oracle_table, "mutants": mutant_table, "gap": gap_table, "checks": checks}
+
+
+def example_blocks(report):
+    s, gl, truth = report["surrogate"], report["general_location"], report["truth"]
+    if abs(s["difference"]) > 1e-9:
+        fail("Pharmpy's categorical effect differs from the same draws' formula beyond rounding")
+    import math
+    ci = lambda m, se: f"{math.exp(m - 1.96 * se):.4g} to {math.exp(m + 1.96 * se):.4g}" if se else ""  # noqa: E731
+    stamp = "" if not report.get("head") else f"Revision `{report['head'][:12]}`" + (
+        " (working tree dirty)" if report.get("working_tree_dirty") else "") + ". "
+    head = (f"{stamp}pharmpy-core {report['pharmpy_core']}, {report['subjects']} subjects "
+            f"({report['sexes_recorded']} sexes recorded), {report['draws']} draws; "
+            f"fits converged: general location {gl['converged']}, surrogate {s['converged']}.")
+    rows = [
+        ["truth: F against M", g(truth["ratio"], ".4g"), ""],
+        ["truth: F against M, adjusted for weight", g(truth["adjusted_ratio"], ".4g"), ""],
+        ["general location: F against M", g(math.exp(gl["shift"]), ".4g"), ci(gl["shift"], gl["shift_se"])],
+        ["general location: adjusted for weight", g(math.exp(gl["adjusted_shift"]), ".4g"),
+         ci(gl["adjusted_shift"], gl["adjusted_se"])],
+        ["surrogate, Pharmpy (draw mean of the ratio)", g(s["pharmpy_draw_mean"], ".4g"), ""],
+        ["surrogate, the same draws by formula", g(s["formula_draw_mean"], ".4g"), ""],
+        ["surrogate at its estimate", g(s["at_estimate"], ".4g"), ""],
+    ]
+    effects = table(["CL ratio", "estimate", "95% interval"], rows)
+    other = table(["quantity", "value"], [
+        ["P(F), general location", g(gl["probability_F"], ".4g")],
+        ["mean of the 0/1 column, surrogate", g(s["mean_of_column"], ".4g")],
+        ["surrogate's mass below -0.5 or above 1.5", g(s["mass_off_the_levels"], ".3g")],
+        ["Pharmpy's mode and other value", f"{report['pharmpy_mode']:g}, {report['pharmpy_other']:g}"],
+    ])
+    return {"example": f"{head}\n\n{effects}\n\n{other}"}
 
 
 def summary_table(summary, name):
@@ -199,7 +233,7 @@ def recovery_blocks(report, mode):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
-    parser.add_argument("--page", required=True, choices=["exactness", "recovery"])
+    parser.add_argument("--page", required=True, choices=["exactness", "recovery", "example"])
     parser.add_argument("--mode", choices=MODES)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
@@ -209,6 +243,11 @@ def main():
         report = json.loads((layer / "exactness/reports/exactness.json").read_text())
         render_blocks(layer / "exactness/README.md", exactness_blocks(report), args.check,
                       "python3 validation/scripts/render_frem_categorical.py . --page exactness")
+        return
+    if args.page == "example":
+        report = json.loads((layer / "example/reports/comparison.json").read_text())
+        render_blocks(layer / "example/README.md", example_blocks(report), args.check,
+                      "python3 validation/scripts/render_frem_categorical.py . --page example")
         return
     if args.mode is None:
         fail("--page recovery needs --mode")

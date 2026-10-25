@@ -301,6 +301,9 @@
   "frem-categorical-exactness": {
    "class": "core"
   },
+  "frem-categorical-example": {
+   "class": "core"
+  },
   "frem-categorical-recovery": {
    "class": "core"
   },
