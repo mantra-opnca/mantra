@@ -24,7 +24,7 @@ pub struct Refusal {
     /// `covariate_outside_chart_domain`, `covariate_constant`, `knots_not_distinct`,
     /// `fewer_than_two_observed_levels`, `default_needs_time_invariant_covariate`,
     /// `individual_parameter_not_declared`, `entry_does_not_fit_parameter`,
-    /// `coefficient_id_collision`, `compile_failed`.
+    /// `coefficient_id_collision`, `covariate_parameter_collision`, `compile_failed`.
     pub code: String,
     pub message: String,
     /// Subjects the refusal is about, where it is about some.

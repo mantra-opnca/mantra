@@ -354,6 +354,25 @@ pub fn screen_covariates(
         &bounded_parameters,
         &declared_ids,
     );
+    // A covariate a candidate reads must not share an id with a model parameter: the engine
+    // refuses that binding for every subject, which would surface only as every subject failing.
+    for candidate in expanded.iter_mut().filter(|c| c.refusal.is_none()) {
+        if fit
+            .model
+            .parameters
+            .iter()
+            .any(|p| p.id.0 == candidate.covariate)
+        {
+            candidate.operation = None;
+            candidate.refusal = Some(candidates::Refusal::new(
+                "covariate_parameter_collision",
+                format!(
+                    "covariate `{}` has the id of a model parameter; rename one of them",
+                    candidate.covariate
+                ),
+            ));
+        }
+    }
 
     // Each candidate's own package; a candidate whose package does not compile is refused.
     let built: Vec<Option<Built>> = mantra_exec::map_outer(

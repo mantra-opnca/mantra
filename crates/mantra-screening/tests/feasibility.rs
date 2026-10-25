@@ -202,3 +202,40 @@ fn catalog_v2_admits_lumped_iov_and_nothing_wider() {
         assert_unsupported(&record, "unsupported_random_effect_level");
     }
 }
+
+/// An endpoint requirement is met by a declared endpoint whose observations name it, and fails
+/// for one the model does not declare.
+#[test]
+fn an_endpoint_requirement_reads_the_records_that_name_it() {
+    let model =
+        model_at("validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json");
+    let events =
+        "validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json";
+    let mut proposal = base_proposal("needs_metabolite", "reads the metabolite");
+    proposal.required_data_support = vec![
+        DataSupport::Endpoint {
+            id: "DV_Metabolite".into(),
+        },
+        DataSupport::Endpoint {
+            id: "DV_Glucuronide".into(),
+        },
+    ];
+    let record = feasibility_of(model, events, &[(Axis::Disposition, proposal)]);
+    let checks = &record.output.as_ref().unwrap().data_support;
+    let values: Vec<(&str, bool)> = checks.iter().map(|c| (c.value.as_str(), c.holds)).collect();
+    assert_eq!(
+        values,
+        vec![
+            (
+                "endpoint DV_Metabolite: declared true, observed records name it true",
+                true
+            ),
+            (
+                "endpoint DV_Glucuronide: declared false, observed records name it false",
+                false
+            ),
+        ]
+    );
+    assert_eq!(record.status, StageStatus::Failed, "{record:?}");
+    assert_eq!(record.failure.as_ref().unwrap().code, "data_support_unmet");
+}

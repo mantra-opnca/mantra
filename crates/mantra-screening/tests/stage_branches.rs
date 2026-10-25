@@ -1300,3 +1300,44 @@ fn an_occasion_level_fit_with_a_refused_uncertainty_request_keeps_its_fit_and_na
     assert!(fitted.diagnostics.is_none());
     assert_eq!(output.fit.artifact, "candidates/cand:occasion.fit.json");
 }
+
+#[test]
+fn a_mixture_fit_keeps_its_fit_and_names_the_npde_it_has_none_of() {
+    let (fingerprint, population) = base_events();
+    let document = document_of(&base_events_json());
+    let package = package_of(&json_at(
+        "validation/population_mixture/fixtures/two_class_recovery.model.json",
+    ));
+    let plan = compile_against(&package, &population).unwrap();
+    let settings = Settings::new(2);
+    let (record, fitted) = objective(
+        "cand:mixture",
+        &package,
+        &plan,
+        &document,
+        &population,
+        &RuntimePolicy::default(),
+        &settings.fit_settings(),
+        &BTreeMap::new(),
+        &fingerprint,
+    );
+    assert_eq!(record.status, StageStatus::Completed, "{record:?}");
+    let fitted = fitted.unwrap();
+    assert!(fitted.diagnostics.is_none());
+    let output = record.output.as_ref().unwrap();
+    assert_eq!(output.fit.iterations, 2);
+    let npde = &output.predictive.in_sample_npde;
+    assert_eq!(npde.status, StageStatus::Failed);
+    assert_eq!(npde.reason.as_deref(), Some("npde_failed"));
+    let failure = npde.failure.as_ref().unwrap();
+    assert_eq!(failure.class, FailureClass::PredictiveSimulation);
+    assert_eq!(failure.operator_or_objective, "in_sample_npde");
+    assert!(
+        failure
+            .message
+            .contains("does not support a population_mixture model"),
+        "{}",
+        failure.message
+    );
+    assert!(npde.output.is_none());
+}

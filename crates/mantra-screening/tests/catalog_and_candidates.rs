@@ -782,3 +782,50 @@ fn an_intended_use_the_model_cannot_predict_is_a_named_failure_and_no_equivalenc
     assert_eq!(envelope.spread_ratio, None);
     assert!(!envelope.practically_equivalent);
 }
+
+#[test]
+fn a_composition_that_does_not_flatten_is_a_refused_transform_naming_the_composition() {
+    let mut request = composition_request(children());
+    if let Construct::Composition { document, .. } = &mut request.proposals.disposition[1].construct
+    {
+        document.links[0].to.port.0 = "NO_SUCH_PORT".into();
+    }
+    let graph = dry_run(&base_model_bytes(), &request).unwrap();
+    assert_eq!(graph.counts.enumerated, 2);
+    assert_eq!(graph.counts.transform_refused, 1);
+    let node = graph
+        .node_for_tuple(&tuple(&[(Axis::Disposition, "pkpd")]))
+        .unwrap();
+    match &node.materialization {
+        Materialization::TransformRefused { operation, message } => {
+            assert_eq!(*operation, None);
+            assert!(
+                message.starts_with("composition pkpd-effect-emax: "),
+                "{message}"
+            );
+            assert!(message.contains("NO_SUCH_PORT"), "{message}");
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(node.bytes.is_empty());
+    // Nothing flattened, so the derivation records no composition.
+    assert!(node.derivations[0].composition.is_none());
+}
+
+#[test]
+fn a_geometrically_indeterminate_decision_retains_what_it_names() {
+    let mut decision = decide(
+        &ledger(
+            vec![("cand:a", good(100.0)), ("cand:b", good(101.0))],
+            vec![separated("cand:a", "cand:b", 20.0)],
+        ),
+        &policy(),
+    );
+    decision.outcome = DecisionOutcome::GeometricallyIndeterminate {
+        retained: vec!["cand:b".into(), "cand:a".into()],
+    };
+    assert_eq!(
+        mantra_screening::intended_use::retained_by(&decision),
+        vec!["cand:b", "cand:a"]
+    );
+}
