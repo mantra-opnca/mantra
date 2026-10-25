@@ -102,6 +102,54 @@ def summary_table(summary, name):
     return rows
 
 
+def findings(report, missed):
+    """What the full run shows, each sentence checked against the report."""
+    nominal, ordinal = report["nominal"], report["ordinal"]
+    general = nominal["general_location"]["estimands"]
+    control = nominal["draw_control"]
+    lo = report["tolerances"]["coverage"][0]
+    lines = []
+    for model, name in missed:
+        entry = (nominal["general_location"] if model == "general location" else ordinal["threshold_model"])["estimands"][name]
+        level = name[len("probability["):-1] if name.startswith("probability[") else None
+        draws = control.get(level) if level else None
+        if not (entry["verdict"].get("bias") and draws and draws["coverage"] <= lo + 1e-12):
+            fail(f"{model} {name} misses a tolerance the draws do not explain")
+        lines.append(
+            f"- **{model}, {name}: the draws', not the model's.** Its coverage is "
+            f"{entry['coverage']:.3f}, short of {lo}. But on the same draws, the level's proportion among "
+            f"every subject (an estimator that saw every category) covers only {draws['coverage']:.2f}, "
+            f"with mean {draws['mean']:.4f} against {draws['truth']:g}, and the estimate's mean, "
+            f"{entry['mean']:.4f}, follows the draws.")
+    dummies = nominal["dummies"]["estimands"]
+    per_dummy = nominal["per_dummy"]["estimands"]
+    worst = max(abs(e["relative_bias"] or 0) for e in dummies.values())
+    if worst > report["tolerances"]["location_relative_bias"]:
+        lines.append(f"- **Gaussian dummies.** Their weight-adjusted contrasts miss by up to {worst:.0%}.")
+    else:
+        lines.append(
+            f"- **Gaussian dummies.** Their weight-adjusted contrasts are within {worst:.0%} of the truth "
+            f"here (categories missing completely at random, linear contrasts). What they get wrong is the "
+            f"law: they put {sum(nominal['impossible_mass']['dummies']) / len(nominal['impossible_mass']['dummies']):.3f} "
+            f"of their probability on two levels at once, and their objective is not the likelihood of the "
+            f"data.")
+    biased = {n: e for n, e in per_dummy.items() if abs(e["relative_bias"] or 0) > report["tolerances"]["location_relative_bias"]}
+    if not biased:
+        fail("the per-dummy thresholds recovered every contrast; the page says they do not")
+    lines.append(
+        "- **Per-dummy thresholds.** Each indicator's contrast is its level against every other level, "
+        "not against the reference, so " + ", ".join(
+            f"{n} is off by {e['relative_bias']:+.0%}" for n, e in biased.items())
+        + f"; they put {sum(nominal['impossible_mass']['per_dummy']) / len(nominal['impossible_mass']['per_dummy']):.3f} "
+        "of their probability on two levels at once.")
+    gl_worst = max(abs(e["relative_bias"] or 0) for e in general.values() if e["relative_bias"] is not None)
+    lines.append(
+        f"- **General location.** Every shift, contrast, probability and coefficient is within "
+        f"{gl_worst:.0%} of the truth. The threshold model's every verdict holds, its approximation "
+        f"included.")
+    return "\n".join(lines)
+
+
 def recovery_blocks(report, mode):
     nominal, ordinal = report["nominal"], report["ordinal"]
     masses = nominal["impossible_mass"]
@@ -144,6 +192,7 @@ def recovery_blocks(report, mode):
             " (working tree dirty)" if report.get("working_tree_dirty") else "") + ". "
         blocks["verdicts"] = stamp + ("Every declared tolerance holds." if not missed else
                                       "Tolerances missed: " + ", ".join(f"{m} {n}" for m, n in missed) + ".")
+        blocks["findings"] = findings(report, missed)
     return blocks
 
 

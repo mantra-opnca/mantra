@@ -70,16 +70,67 @@ The controls carry no verdict: they are what the issue rules out.
 
 ## Results
 
+<!-- findings:start -->
+- **general location, probability[A]: the draws', not the model's.** Its coverage is 0.867, short of 0.88. But on the same draws, the level's proportion among every subject (an estimator that saw every category) covers only 0.88, with mean 0.1441 against 0.15, and the estimate's mean, 0.1424, follows the draws.
+- **Gaussian dummies.** Their weight-adjusted contrasts are within 6% of the truth here (categories missing completely at random, linear contrasts). What they get wrong is the law: they put 0.036 of their probability on two levels at once, and their objective is not the likelihood of the data.
+- **Per-dummy thresholds.** Each indicator's contrast is its level against every other level, not against the reference, so shift[ETA_CL,A] is off by -53%; they put 0.062 of their probability on two levels at once.
+- **General location.** Every shift, contrast, probability and coefficient is within 8% of the truth. The threshold model's every verdict holds, its approximation included.
+<!-- findings:end -->
+
 <!-- verdicts:start -->
+Revision `958edc96f2bd`. Tolerances missed: general location probability[A].
 <!-- verdicts:end -->
 
 <!-- counts:start -->
+| model | replicates | refused (sparse cell) | failed | unconverged |
+|---|---:|---:|---:|---:|
+| general location | 98 | 2 | 0 | 0 |
+| Gaussian dummies | 98 | 0 | 0 | 0 |
+| per-dummy thresholds | 98 | 0 | 0 | 0 |
+| threshold model | 100 | 0 | 0 | 0 |
 <!-- counts:end -->
 
 <!-- recovery:start -->
+| model | estimand | truth | mean | relative bias | RMSE | 95% coverage | verdict |
+|---|---|---:|---:|---:|---:|---:|---:|
+| general location | shift[ETA_CL,B] | 0.25 | 0.2419 | -0.032 | 0.0503 | 0.94 | ok |
+| general location | shift[ETA_V,B] | 0 | -0.001151 |  | 0.0379 | 0.98 | ok |
+| general location | shift[Z_WT,B] | -0.1 | -0.1022 | -0.022 | 0.0368 | 0.93 | ok |
+| general location | adjusted[ETA_CL,B\|WT] | 0.34 | 0.3345 | -0.016 | 0.0444 | 0.95 | ok |
+| general location | shift[ETA_CL,A] | -0.2 | -0.2008 | -0.004 | 0.0637 | 0.92 | ok |
+| general location | shift[ETA_V,A] | 0.15 | 0.1582 | 0.055 | 0.0633 | 0.92 | ok |
+| general location | shift[Z_WT,A] | -0.15 | -0.1459 | 0.027 | 0.0497 | 0.91 | ok |
+| general location | adjusted[ETA_CL,A\|WT] | -0.065 | -0.06943 | -0.068 | 0.0516 | 0.95 | ok |
+| general location | shift[ETA_CL,O] | 0.4 | 0.3936 | -0.016 | 0.109 | 0.94 | ok |
+| general location | shift[ETA_V,O] | -0.1 | -0.1066 | -0.066 | 0.102 | 0.94 | ok |
+| general location | shift[Z_WT,O] | 0.05 | 0.04596 | -0.081 | 0.0736 | 0.95 | ok |
+| general location | adjusted[ETA_CL,O\|WT] | 0.355 | 0.353 | -0.006 | 0.0844 | 0.96 | ok |
+| general location | probability[W] | 0.5 | 0.4991 | -0.002 | 0.033 | 0.98 | ok |
+| general location | probability[B] | 0.3 | 0.3065 | 0.022 | 0.0316 | 0.97 | ok |
+| general location | probability[A] | 0.15 | 0.1424 | -0.050 | 0.0267 | 0.87 | MISSED |
+| general location | probability[O] | 0.05 | 0.05199 | 0.040 | 0.0137 | 0.98 | ok |
+| general location | coefficient[ETA_CL,WT] | 0.9 | 0.9009 | 0.001 | 0.0861 | 0.94 | ok |
+| Gaussian dummies | adjusted[ETA_CL,B\|WT] | 0.34 | 0.3349 | -0.015 | 0.0447 | 0.95 |  |
+| Gaussian dummies | adjusted[ETA_CL,A\|WT] | -0.065 | -0.06915 | -0.064 | 0.053 | 0.95 |  |
+| Gaussian dummies | adjusted[ETA_CL,O\|WT] | 0.355 | 0.3526 | -0.007 | 0.0834 | 0.96 |  |
+| per-dummy thresholds | shift[ETA_CL,B] | 0.25 | 0.2488 | -0.005 | 0.0447 | 0.97 |  |
+| per-dummy thresholds | shift[ETA_CL,A] | -0.2 | -0.3052 | -0.526 | 0.122 | 0.58 |  |
+| per-dummy thresholds | shift[ETA_CL,O] | 0.4 | 0.3535 | -0.116 | 0.115 | 0.94 |  |
+| threshold model | threshold[1] | -0.5 | -0.5082 | -0.016 | 0.1 | 0.97 | ok |
+| threshold model | threshold[2] | 0.8 | 0.7918 | -0.010 | 0.12 | 0.93 | ok |
+| threshold model | probability[mild] | 0.339 | 0.339 | -0.000 | 0.0306 | 0.96 | ok |
+| threshold model | probability[moderate] | 0.4078 | 0.4018 | -0.015 | 0.0373 | 0.93 | ok |
+| threshold model | probability[severe] | 0.2532 | 0.2593 | 0.024 | 0.0323 | 0.92 | ok |
+| threshold model | contrast[ETA_CL,moderate] | 0.1783 | 0.175 | -0.018 | 0.0248 | 0.95 | ok |
+| threshold model | contrast[ETA_CL,severe] | 0.3503 | 0.3442 | -0.017 | 0.0483 | 0.95 | ok |
 <!-- recovery:end -->
 
 <!-- impossible:start -->
+| model | mean probability of two levels at once | replicates |
+|---|---:|---:|
+| general location | 0 (its cells are the only outcomes) |  |
+| Gaussian dummies (rounded at one half) | 0.0361 | 98 |
+| per-dummy thresholds (independent marginals) | 0.0624 | 98 |
 <!-- impossible:end -->
 
 ### The draws themselves
@@ -92,7 +143,16 @@ draws alone cover short of nominal, an estimator that sees a fifth fewer categor
 better, and a missed coverage verdict for that level is the draws', not the model's.
 
 <!-- draws:start -->
+| level | probability | mean drawn proportion (every subject) | binomial 95% coverage |
+|---|---:|---:|---:|
+| W | 0.5 | 0.4994 | 0.97 |
+| B | 0.3 | 0.3061 | 0.97 |
+| A | 0.15 | 0.1441 | 0.88 |
+| O | 0.05 | 0.05036 | 0.97 |
 <!-- draws:end -->
 
 <!-- figures:start -->
+![Level contrasts and impossible mass](assets/recovery.png)
 <!-- figures:end -->
+
+<!-- evidence-tier: full -->

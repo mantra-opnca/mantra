@@ -670,6 +670,13 @@
    "reports": [],
    "seconds": 22.1
   },
+  "frem-categorical-recovery": {
+   "head": "958edc96f2bdbed7589b658867dff501a5e58787",
+   "reports": [
+    "validation/frem/categorical/reports/recovery.json"
+   ],
+   "seconds": 655.7
+  },
   "frem-coverage-follow-up": {
    "head": "01ba1c810b9695795ce51bde9cb2de9d19b5fc0d",
    "reports": [

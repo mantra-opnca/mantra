@@ -636,5 +636,18 @@
    "smoke"
   ],
   "write": true
+ },
+ {
+  "script": "render_frem_categorical.py",
+  "args": [
+   "--page",
+   "recovery",
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/frem/categorical/reports/recovery.json"
+  ]
  }
 ]
