@@ -1889,6 +1889,16 @@
    "command": "just frem-longitudinal-recovery-smoke",
    "seconds": 110.0,
    "after": []
+  },
+  {
+   "command": "just frem-categorical-exactness",
+   "seconds": 60.0,
+   "after": []
+  },
+  {
+   "command": "just frem-categorical-recovery-smoke",
+   "seconds": 20.0,
+   "after": []
   }
  ],
  "epilogue": [

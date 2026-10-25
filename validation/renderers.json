@@ -618,5 +618,23 @@
   "needs": [
    "validation/frem/longitudinal/reports/recovery.json"
   ]
+ },
+ {
+  "script": "render_frem_categorical.py",
+  "args": [
+   "--page",
+   "exactness"
+  ],
+  "write": true
+ },
+ {
+  "script": "render_frem_categorical.py",
+  "args": [
+   "--page",
+   "recovery",
+   "--mode",
+   "smoke"
+  ],
+  "write": true
  }
 ]

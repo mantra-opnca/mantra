@@ -957,6 +957,31 @@ frem-longitudinal-recovery:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/frem_longitudinal_evidence.py . --mode full
     python3 validation/scripts/render_frem_longitudinal.py . --page recovery --mode full
 
+# Categorical FREM exactness (issue #302), every commit: a nominal covariate's joint objective
+# against an independent finite-mixture oracle, what each wrong objective would report, ordinal
+# covariates' term against the oracle's conditioning and the Laplace gap, Genz's bivariate normal
+# against adaptive quadrature; writes validation/frem/categorical/exactness/. About 60 s.
+frem-categorical-exactness:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/frem_categorical_exactness_evidence.py .
+    python3 validation/scripts/render_frem_categorical.py . --page exactness
+
+# Categorical FREM recovery (issue #302), the every-commit slice: two replicates of the nominal arm
+# with its two naive controls and of the ordinal arm; writes
+# validation/frem/categorical/README.smoke.md. The full study is `just frem-categorical-recovery`
+# (on demand). About 20 s.
+frem-categorical-recovery-smoke:
+    cargo build --release -p mantra-cli
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/frem_categorical_evidence.py . --mode smoke
+    python3 validation/scripts/render_frem_categorical.py . --page recovery --mode smoke
+
+# On demand (issue #302): categorical FREM recovery, the full tier (100 replicates of 250 subjects
+# per arm), validation/frem/categorical/README.md. Run it on a clean tree
+# (`just on-demand frem-categorical-recovery`) and commit the reports.
+frem-categorical-recovery:
+    cargo build --release -p mantra-cli
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/frem_categorical_evidence.py . --mode full
+    python3 validation/scripts/render_frem_categorical.py . --page recovery --mode full
+
 # On demand (issue #212): FREM against Pharmpy's FREM post-processing at matched inputs,
 # validation/frem/pharmpy/README.md. Needs the PharmPy adapter's environment.
 frem-pharmpy:
@@ -1392,6 +1417,9 @@ validation-serial:
     # Longitudinal FREM (issue #212, Stage 2): validation/frem/longitudinal/.
     just frem-longitudinal-exactness
     just frem-longitudinal-recovery-smoke
+    # Categorical FREM (issue #302): validation/frem/categorical/.
+    just frem-categorical-exactness
+    just frem-categorical-recovery-smoke
     python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/evidence_age.py . --record-validation

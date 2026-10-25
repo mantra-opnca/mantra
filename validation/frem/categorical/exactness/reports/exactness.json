@@ -1,0 +1,172 @@
+{
+  "bivariate": {
+    "largest_absolute_error": 2.4257470461699314e-15,
+    "points": 360
+  },
+  "mutants": [
+    {
+      "description": "every subject the mixture over all four cells, its category ignored",
+      "distance_from_exact": 15.739735902033715,
+      "margin": 372915781409077.6,
+      "mutant": "every_cell_summed",
+      "objective": 174.34465386410972,
+      "production_distance": 2.842170943040401e-14
+    },
+    {
+      "description": "the reference cell's probability given to level B and B's to the reference",
+      "distance_from_exact": 0.01497650403695161,
+      "margin": 354832809170.2216,
+      "mutant": "reference_probability_swapped",
+      "objective": 190.06941326210648,
+      "production_distance": 2.842170943040401e-14
+    },
+    {
+      "description": "the levels' shift of the weight coordinate left out",
+      "distance_from_exact": 0.6429123886022978,
+      "margin": 15232287076826.006,
+      "mutant": "coordinate_shift_omitted",
+      "objective": 189.44147737754113,
+      "production_distance": 2.842170943040401e-14
+    },
+    {
+      "description": "the levels' shift of the response effects left out",
+      "distance_from_exact": 2.4782937382738623,
+      "margin": 58717303245870.04,
+      "mutant": "response_shift_omitted",
+      "objective": 187.60609602786957,
+      "production_distance": 2.842170943040401e-14
+    },
+    {
+      "description": "a missing category imputed at the reference level and scored as observed",
+      "distance_from_exact": 1.4060000565040411,
+      "margin": 33311842904852.363,
+      "mutant": "missing_imputed_at_reference",
+      "objective": 191.49038982264747,
+      "production_distance": 2.842170943040401e-14
+    }
+  ],
+  "oracle": [
+    {
+      "absolute_error": 7.105427357601002e-15,
+      "category": "missing",
+      "cells": 4,
+      "mantra": 43.497560465181095,
+      "oracle": 43.49756046518109,
+      "subject": "s00",
+      "weight": "recorded"
+    },
+    {
+      "absolute_error": 0.0,
+      "category": "missing",
+      "cells": 4,
+      "mantra": 5.36119458682958,
+      "oracle": 5.36119458682958,
+      "subject": "s01",
+      "weight": "missing"
+    },
+    {
+      "absolute_error": 0.0,
+      "category": "W",
+      "cells": 1,
+      "mantra": 9.255594742076738,
+      "oracle": 9.255594742076738,
+      "subject": "s02",
+      "weight": "recorded"
+    },
+    {
+      "absolute_error": 8.881784197001252e-16,
+      "category": "W",
+      "cells": 1,
+      "mantra": 5.666372306220886,
+      "oracle": 5.666372306220885,
+      "subject": "s03",
+      "weight": "missing"
+    },
+    {
+      "absolute_error": 7.105427357601002e-15,
+      "category": "B",
+      "cells": 1,
+      "mantra": 44.829142705653325,
+      "oracle": 44.82914270565332,
+      "subject": "s04",
+      "weight": "recorded"
+    },
+    {
+      "absolute_error": 8.881784197001252e-16,
+      "category": "B",
+      "cells": 1,
+      "mantra": 6.356594029825313,
+      "oracle": 6.356594029825314,
+      "subject": "s05",
+      "weight": "missing"
+    },
+    {
+      "absolute_error": 3.552713678800501e-15,
+      "category": "A",
+      "cells": 1,
+      "mantra": 11.485902498843084,
+      "oracle": 11.48590249884308,
+      "subject": "s06",
+      "weight": "recorded"
+    },
+    {
+      "absolute_error": 8.881784197001252e-16,
+      "category": "A",
+      "cells": 1,
+      "mantra": 7.449950105631536,
+      "oracle": 7.449950105631537,
+      "subject": "s07",
+      "weight": "missing"
+    },
+    {
+      "absolute_error": 0.0,
+      "category": "O",
+      "cells": 1,
+      "mantra": 46.886742918532754,
+      "oracle": 46.886742918532754,
+      "subject": "s08",
+      "weight": "recorded"
+    },
+    {
+      "absolute_error": 0.0,
+      "category": "O",
+      "cells": 1,
+      "mantra": 9.295335407349146,
+      "oracle": 9.295335407349146,
+      "subject": "s09",
+      "weight": "missing"
+    }
+  ],
+  "ordinal": {
+    "laplace_gap": [
+      {
+        "exact": 10.942648579961165,
+        "gap": 0.00011070600460527658,
+        "laplace": 10.94275928596577,
+        "records_per_endpoint": 2
+      },
+      {
+        "exact": 17.759443342931316,
+        "gap": 0.000019689884126705692,
+        "laplace": 17.759463032815443,
+        "records_per_endpoint": 6
+      },
+      {
+        "exact": 39.20618025433197,
+        "gap": 2.0549342707454343e-6,
+        "laplace": 39.20618230926624,
+        "records_per_endpoint": 20
+      },
+      {
+        "exact": 96.92054448090718,
+        "gap": 2.0719978977012943e-7,
+        "laplace": 96.92054468810697,
+        "records_per_endpoint": 60
+      }
+    ],
+    "largest_term_error": 2.5548149358606686e-15,
+    "no_ordinal_recorded_error": 8.881784197001252e-16,
+    "term_points": 20
+  },
+  "schema_version": "mantra.frem-categorical-exactness/v1alpha1"
+}
