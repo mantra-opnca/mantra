@@ -94,17 +94,25 @@ pub fn estimate_differences(
     );
     // A value's x against the row's reference: in the reference's standard deviations, or in
     // percent of the reference estimate.
-    let scaled = |value: f64, row: &EstimateRow| -> Option<f64> {
+    // The difference, or why the row has none on this scale.
+    let scaled = |value: f64, row: &EstimateRow| -> Result<f64, &'static str> {
         let base = row.reference.estimate;
-        if !value.is_finite() || !base.is_finite() {
-            return None;
+        if !value.is_finite() {
+            return Err("estimate is not finite");
+        }
+        if !base.is_finite() {
+            return Err("reference estimate is not finite");
         }
         if standardized {
-            Some((value - base) / row.reference.standard_deviation?)
+            let sd = row
+                .reference
+                .standard_deviation
+                .ok_or("reference has no standard deviation")?;
+            Ok((value - base) / sd)
         } else if base == 0.0 {
-            None
+            Err("reference estimate is 0")
         } else {
-            Some(100.0 * (value - base) / base.abs())
+            Ok(100.0 * (value - base) / base.abs())
         }
     };
     struct Side {
@@ -167,10 +175,9 @@ pub fn estimate_differences(
                 0.0
             } else {
                 match scaled(point.estimate, row) {
-                    Some(x) => x,
-                    None => {
-                        side.not_shared
-                            .push(format!("{}: reference estimate is 0", row.parameter));
+                    Ok(x) => x,
+                    Err(why) => {
+                        side.not_shared.push(format!("{}: {why}", row.parameter));
                         continue;
                     }
                 }
@@ -185,7 +192,7 @@ pub fn estimate_differences(
                 Whisker::None => None,
             };
             if let Some((lower, upper)) = bounds {
-                if let (Some(lower), Some(upper)) = (scaled(lower, row), scaled(upper, row)) {
+                if let (Ok(lower), Ok(upper)) = (scaled(lower, row), scaled(upper, row)) {
                     side.lower.push(Point { x: lower, y });
                     side.upper.push(Point { x: upper, y });
                 }

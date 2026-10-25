@@ -686,7 +686,9 @@ what the bundled model compiles to"
             let path = entry.path();
             if path.is_dir() {
                 collect_relative_files(base, &path, out)?;
-            } else if path.is_file() {
+            } else {
+                // Every other entry is listed, not only regular files: a dangling link or any
+                // other entry the manifest does not track is then reported as untracked.
                 if let Ok(rel) = path.strip_prefix(base) {
                     // Manifest paths are `/`-separated on every platform.
                     let parts: Vec<_> = rel
