@@ -2,6 +2,15 @@
   "issue": 139,
   "packages": [
     {
+      "path": "fixtures/frem/linear_ordinal.model.json",
+      "model": "frem-ordinal-linear",
+      "compartments": 2,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 0,
+      "constant_terms": 2
+    },
+    {
       "path": "fixtures/generic_ode_multi_route.model.json",
       "model": "two-compartment-depot-multi-route-generic-ode",
       "compartments": 3,

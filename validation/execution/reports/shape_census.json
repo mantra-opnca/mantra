@@ -21,6 +21,99 @@
         "largest_bucket": 6,
         "singleton_buckets": 0
       },
+      "fixture": "fixtures/frem/linear_ordinal.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 48
+      },
+      "kind_counts": {
+        "bolus_dose": 6,
+        "observation": 24
+      },
+      "length": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 0.6666666666666666,
+            "subject_share": 0.6666666666666666
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 6,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 30,
+      "records_per_subject": {
+        "max": 5,
+        "mean": 5.0,
+        "min": 5
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.0
+        },
+        "lanes_4": {
+          "padding_per_record": 0.0
+        },
+        "lanes_8": {
+          "padding_per_record": 0.0
+        }
+      },
+      "subjects": 6,
+      "topology": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 0.6666666666666666,
+            "subject_share": 0.6666666666666666
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 6,
+        "singleton_buckets": 0
+      }
+    },
+    {
+      "exact": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 0.6666666666666666,
+            "subject_share": 0.6666666666666666
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 6,
+        "singleton_buckets": 0
+      },
       "fixture": "fixtures/frem/one_compartment_oral_frem.events.json",
       "in_place": {
         "doses_whole": {
@@ -32,6 +125,99 @@
           "subjects": 0
         },
         "source_records": 54
+      },
+      "kind_counts": {
+        "extravascular_dose": 6,
+        "observation": 36
+      },
+      "length": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 0.6666666666666666,
+            "subject_share": 0.6666666666666666
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 6,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 42,
+      "records_per_subject": {
+        "max": 7,
+        "mean": 7.0,
+        "min": 7
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.0
+        },
+        "lanes_4": {
+          "padding_per_record": 0.0
+        },
+        "lanes_8": {
+          "padding_per_record": 0.0
+        }
+      },
+      "subjects": 6,
+      "topology": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 0.6666666666666666,
+            "subject_share": 0.6666666666666666
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 6,
+        "singleton_buckets": 0
+      }
+    },
+    {
+      "exact": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 0.6666666666666666,
+            "subject_share": 0.6666666666666666
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 6,
+        "singleton_buckets": 0
+      },
+      "fixture": "fixtures/frem/one_compartment_oral_frem_categorical.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 60
       },
       "kind_counts": {
         "extravascular_dose": 6,
@@ -17557,7 +17743,7 @@
       }
     }
   ],
-  "fixtures_found": 188,
+  "fixtures_found": 190,
   "fixtures_unreadable": 0,
   "issue": 17,
   "lane_widths": [

@@ -57,7 +57,7 @@
   "issue": 17,
   "kernels": [
     {
-      "checked_in_models": 198,
+      "checked_in_models": 199,
       "doses_in_lanes": [
         "bolus_dose",
         "extravascular_dose",
@@ -152,7 +152,7 @@
       "second_order_in_lanes": false
     },
     {
-      "checked_in_models": 29,
+      "checked_in_models": 30,
       "doses_in_lanes": [],
       "kernel": "generic_ode",
       "plans": "proved affine in its state (the matrix-exponential backend, issue #139)",
@@ -160,7 +160,7 @@
       "second_order_in_lanes": false
     }
   ],
-  "models_found": 319,
+  "models_found": 321,
   "models_not_compiled": 15,
   "passes": [
     {

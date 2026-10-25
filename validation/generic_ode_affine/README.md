@@ -56,10 +56,10 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | verdict | packages |
 |:--|--:|
 | affine | 14 |
-| affine, with constant input | 19 |
+| affine, with constant input | 20 |
 | not affine | 43 |
 | does not compile | 2 |
-| **total** | 78 |
+| **total** | 79 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
@@ -80,6 +80,7 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 <!-- generated:affine-survey-packages:begin -->
 | package | compartments | verdict | detail |
 |:--|--:|:--|:--|
+| `fixtures/frem/linear_ordinal.model.json` | 2 | affine, with constant input | 0 rates, 2 constant terms |
 | `fixtures/generic_ode_multi_route.model.json` | 3 | affine | 6 rates, 0 constant terms |
 | `fixtures/generic_ode_multi_route_transit.model.json` | 1 | not affine | transit input |
 | `fixtures/generic_ode_transit_fixed_n.model.json` | 1 | not affine | transit input |

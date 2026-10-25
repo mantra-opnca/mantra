@@ -271,6 +271,8 @@ validation/execution/reports/shape_census.json
 validation/explore/reports/cl_held.report.json
 validation/explore/reports/cl_materialized.report.json
 validation/explore/reports/cl_profile.report.json
+validation/frem/categorical/exactness/reports/exactness.json
+validation/frem/categorical/reports/recovery_smoke.json
 validation/frem/exactness/reports/exactness.json
 validation/frem/longitudinal/exactness/reports/exactness.json
 validation/frem/longitudinal/reports/recovery_smoke.json
