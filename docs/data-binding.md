@@ -194,9 +194,15 @@ unsupported semantic column and is rejected rather than interpreted.
 A covariate a model's `frem` section names is scored, not read: the joint block gives it a
 density, so its declaration may admit explicit missing states (a missing value is marginalized
 out exactly) where a covariate an expression reads may not (issue #187). It must be a
-time-invariant numeric `covariates` declaration with one `covariate_value` record per subject; a
-log-transformed one must declare a positive lower bound. A value recorded in another unit of the
-same dimension is converted, and its density is per recorded unit. `docs/frem.md`.
+time-invariant `covariates` declaration with one `covariate_value` record per subject:
+
+- **Continuous.** Numeric. A log-transformed one must declare a positive lower bound. A value
+  recorded in another unit of the same dimension is converted, and its density is per recorded unit.
+- **Categorical (issue #302).** Categorical, with exactly the levels the model names, whether it is
+  modelled under the general location model or, if ordinal, the threshold model. A missing category
+  is the exact mixture over the levels the subject's other categories allow.
+
+`docs/frem.md` has both.
 
 ## Covariates measured with error (issue #212, Stage 2)
 

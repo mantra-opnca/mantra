@@ -7,7 +7,8 @@ calculations give each covariate subset's coefficients and the variability it le
 associations the model is conditioned on, not causal effects, and the subset each number is
 conditional on is always named.
 
-The baseline stage is most of this page. The longitudinal stage (covariate trajectories measured
+The baseline stage is most of this page, its categorical covariates (issue #302) a
+[section of their own](#categorical-covariates). The longitudinal stage (covariate trajectories measured
 with error) is [its own section](#longitudinal-frem-trajectories-measured-with-error), with its
 evidence in `validation/frem/longitudinal/`.
 
@@ -221,8 +222,9 @@ predictive.
 - `sir`, under its own rules: it refuses a structural-zero natural cell, as for any block-diagonal
   Omega;
 - `explore`;
-- `information --kind population_observed_hessian`;
-- `frem construct`, `report` and `simulate`;
+- `information --kind population_observed_hessian`, or for a model with a categorical cell table
+  (issue #302) `--kind population_mixture_laplace_nll_observed_hessian`;
+- `frem construct`, `report`, `simulate` and `predict`;
 - `inspect-model` and `lower-model`, which carry the section.
 
 **Refused by name:**
@@ -236,6 +238,159 @@ predictive.
 - the PharmPy export, since no PharmPy model holds the exact covariate density.
 
 `crates/mantra-cli/tests/frem_cli.rs` runs the matrix.
+
+## Categorical covariates
+
+Issue #302. A FREM section can model baseline categorical covariates: binary, nominal with any
+number of levels, and ordinal. The user declares a covariate once, with its levels and a reference
+level, and `frem construct` generates every parameter the model needs. Nobody writes indicator
+columns, their means or their covariance rows.
+
+A categorical covariate is not modelled as one or more Gaussian columns (the 0/1 surrogate of the
+Pharmpy and PMXFrem tutorials). Indicators of one covariate are mutually exclusive and exhaustive.
+A Gaussian, or independent per-indicator, model of them puts probability on two levels at once, or
+none. Its likelihood is then not the likelihood of the data.
+
+### The general location model
+
+The default, for any categorical covariate (Olkin & Tate 1961; Schafer 1997). With levels `1..K`
+and reference `r`:
+
+```text
+P(c = k) = pi_k,          (eta, z) | c = k ~ N((delta_k^eta, mu + delta_k^z), Omega),   delta_r = 0.
+```
+
+Within a level, the response effects and the continuous coordinates share the joint block. Only
+their mean depends on the level.
+
+- **Probabilities.** `pi` is given by relative logits: `ln(pi_k / pi_r)`, the reference's zero, the
+  convention of `mixed_likelihood` and the hidden Markov likelihood.
+- **Several categorical covariates.** They form a cell table, the product of their levels.
+  - **Cell probabilities are saturated:** one logit per cell but the reference cell (every
+    covariate at its reference). No independence between the covariates is assumed.
+  - **Shifts are additive:** a main effect per covariate and level, plus the `interactions` the
+    section declares. A cell's shift is the sum of the terms it matches.
+- **An observed category.** The subject's term is `-ln pi_k` plus its term with the cell's means.
+- **A missing category.** It is the exact finite mixture over the cells the subject's observed
+  categories allow, weighted by their probabilities. It is never imputed. A subject is evaluated
+  under its allowed cells only: one where every category is recorded, all of them where none is.
+- **How it compiles.**
+  - The cells are the classes of a synthetic population mixture, with the reference cell last.
+    So the mixture's additive-log-ratio chart coordinates are exactly the logits, and the mixture
+    machinery (issue #175: the Louis-identity derivatives, the weight block, uncertainty) is the
+    categorical covariate's.
+  - Each per-class loop runs over a subject's allowed cells only. Elsewhere its posterior is zero,
+    which is the exact derivative there.
+  - A user's own `population_mixture` beside a FREM section stays refused.
+- **The response effects' shift is a change of variable.** With `eta' = eta - delta_k^eta`, the
+  prior of the effects the engine integrates stays `N(0, Omega_eta)`. Every read of a shifted
+  effect in the model becomes `eta' + delta_k^eta`, inside any random-effect transform. The shift
+  parameters are then fixed effects of the compiled model, whose derivatives every closure already
+  takes. Laplace is invariant under a translation, so this is the same objective.
+  - **A subject's reported conditional mode of a shifted effect is `eta'`, its effect within its
+    cell.** The objective declaration says so, and `frem predict` names the cell its reported mode
+    is in (`mode_cell`). The absolute effect is `eta'` plus that cell's shift.
+  - A residual-effect binding on a shifted effect is refused, since it reads the effect by position.
+- **The continuous coordinates' shifts** move the mean of the FREM term, and are FREM chart
+  coordinates beside the means.
+
+```json
+"frem": {
+  "covariates": [{"effect": "Z_WT", "covariate": "WT", "transform": {"kind": "log", "reference": 70.0},
+                  "unit": {"symbol": "kg"}, "mean": "MU_WT"}],
+  "categorical": [{"covariate": "RACE", "levels": ["W", "B", "A"], "reference": "W",
+    "model": {"kind": "general_location", "shifts": [
+      {"level": "B", "parameters": {"ETA_CL": "D_RACE_B_ETA_CL", "Z_WT": "D_RACE_B_Z_WT"}},
+      {"level": "A", "parameters": {"ETA_CL": "D_RACE_A_ETA_CL"}}]}}],
+  "cells": {"logits": [{"levels": {"RACE": "B"}, "parameter": "LOGIT_RACE_B"},
+                       {"levels": {"RACE": "A"}, "parameter": "LOGIT_RACE_A"}]}
+}
+```
+
+- **Parameter roles.** Shift parameters have role `covariate_level_shift` (domain `real`; a shift
+  of a coordinate is in its mean's unit). Logits have role `covariate_cell_logit`. An expression
+  that reads either is refused, since the section alone applies them.
+- **What the event document must declare.** Each categorical covariate is a time-invariant
+  `categorical` declaration with exactly the model's levels. Missing states are allowed.
+
+### The latent threshold model, for ordinal covariates
+
+A declared alternative for an ordinal covariate whose levels are in their order. Level `k` is
+observed exactly when a latent Gaussian coordinate `l` lies in `(tau_{k-1}, tau_k]`.
+
+- **Its place in the block.** The latent coordinate is a trailing row of the joint block, after the
+  continuous covariates' rows. Its mean is zero and its joint factor diagonal is one, which is what
+  identifies the thresholds. Declare the block by `covariance_cholesky` with that entry one.
+- **The thresholds.** They are `K - 1` increasing `covariate_threshold` parameters. Their chart is
+  the first threshold, then the log of each gap.
+- **The subject term.** Given the response effects and the observed continuous coordinates, the
+  latents of a subject's recorded ordinal covariates are Gaussian. The term is the probability of
+  the recorded levels' rectangle: one interval, or a bivariate rectangle for two ordinal
+  covariates. Three or more ordinal covariates under the threshold model are refused by name. A
+  missing level leaves its row out, marginalized exactly.
+- **Two implementations of the same probability.**
+  - The closures differentiate Genz's bivariate normal (Gauss-Legendre quadrature of the Plackett
+    integral, fixed nodes) on their own derivative type.
+  - The engine evaluates the same value with closed-form derivatives in the conditional means.
+  - [`validation/frem/categorical/exactness/`](../validation/frem/categorical/exactness/README.md)
+    compares both with an adaptive quadrature.
+- **Laplace is not exact here.** With a rectangle probability in the integrand, `LaplaceContinuous`
+  is no longer exact, even for a linear-Gaussian response. The exactness page measures its gap to
+  the exact density, which shrinks as the subject's response records grow.
+
+### Fitting, reporting, simulating, predicting
+
+- **`frem construct`** takes `categorical` entries:
+
+  ```json
+  {"covariate": "RACE", "reference": "W", "model": "general_location", "shifts": ["ETA_CL", "WT"]}
+  ```
+
+  `model` is `general_location` (the default) or `threshold`. `shifts` defaults to the response
+  targets and every continuous covariate. The request also takes `interactions` and
+  `minimum_cell_subjects` (default 5).
+  - **Refusals.** A cell, or an ordinal level, recorded in fewer subjects than
+    `minimum_cell_subjects` is refused by name. It is never pooled with another.
+  - **Starting point.** The logits come from the cell frequencies. Each level's shift of a
+    coordinate is its mean there less the reference level's, and the response shifts start at
+    zero. The continuous block is the within-cell one. The thresholds are `Phi^-1` of the
+    cumulative level frequencies.
+- **Fitting.** Every single-level optimizer the FREM block's metric is assembled for fits it.
+  - **The metric of a cell table.** Each fixed-effect, Omega and residual block is the
+    complete-data information over the cells: each subject in its observed cell, or over its
+    allowed cells weighted by the cell probabilities renormalized over them. The logits take the
+    BHHH weight block. The fit's `metric` says so.
+  - **Thresholds** take the expected information of the levels under the latent's marginal law.
+  - **Held parameters.** The logits are held all together or not at all, as are an ordinal
+    covariate's thresholds.
+- **`frem report`** adds a `categorical` section:
+  - each cell's probability and each level's;
+  - each level's contrast against the reference and against every other level, on each response
+    effect (with its ratio under a log link) and on each continuous coordinate;
+  - each contrast adjusted for every reported subset of continuous covariates,
+    `delta^eta - B_S delta^z_S`;
+  - each continuous covariate's effect *not* adjusted for the categorical ones, named a mixture
+    over the cells: `sum_k P(k | z) (delta_k + B (z - mu - delta_k^z))`;
+  - each subject with a missing category, with its cells' posterior probabilities.
+
+  An ordinal covariate reports its thresholds, its level probabilities, and each level's contrast
+  through the truncated latent's means. Every subset's continuous coefficients are within a cell,
+  so they are adjusted for the categorical covariates.
+- **`frem simulate`.** The joint experiment draws each subject's cell from the probabilities and cuts
+  each latent at its thresholds. The conditional experiment keeps a recorded cell. It draws a
+  missing one from its posterior given the recorded continuous covariates, and draws the response
+  effects given a recorded ordinal level exactly, by rejection.
+- **`frem predict`.** Each replicate draws its cell from the subject's posterior, then the response
+  effects from that cell's Laplace posterior.
+- **`information`.** `--kind population_mixture_laplace_nll_observed_hessian` is the observed Hessian
+  of a model with a cell table. One with ordinal covariates alone takes
+  `population_observed_hessian`.
+
+`validation/frem/categorical/` is the evidence. It recovers a four-level nominal covariate with a
+sparse level beside two naive controls, Gaussian dummies and independent per-dummy thresholds, and
+measures the mass each puts on impossible combinations, with an ordinal arm alongside.
+[`validation/frem/categorical/example/`](../validation/frem/categorical/example/README.md) works
+the tutorials' binary case against Pharmpy's post-processing of their surrogate.
 
 ## Longitudinal FREM: trajectories measured with error
 
@@ -358,9 +513,10 @@ covariates in the same section bring the baseline stage's rules.
 
 ## What it is not
 
-FREM here is not a claim of NONMEM or PsN compatibility. Categorical covariates (issue #302 proposes a general location model for binary and nominal levels and a latent threshold for ordinal ones), censored
-covariates, occasion-level FREM, fitted transforms and MNAR mechanisms are out of scope, and a
-Gaussian surrogate for a binary covariate is not accepted. `validation/frem/README.md` is the
+FREM here is not a claim of NONMEM or PsN compatibility. Censored covariates, occasion-level FREM,
+fitted transforms and MNAR mechanisms are out of scope. A Gaussian surrogate for a categorical
+covariate is not accepted: categorical covariates have their own distribution
+([Categorical covariates](#categorical-covariates)). `validation/frem/README.md` is the
 baseline stage's evidence: the oracle, the adversarial checks, the fixed-effect identity, the
 small-residual limit, recovery and the Pharmpy comparison. `validation/frem/longitudinal/` is the
 longitudinal stage's.

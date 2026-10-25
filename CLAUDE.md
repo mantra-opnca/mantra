@@ -385,7 +385,20 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   predicted, never read) or on all of them (retrospective), by the Laplace posterior with
   optional parameter draws. `validation/frem/longitudinal/` is the evidence (the weight/paracetamol
   example after Krzyzanski et al. 2019, built as a composition, with baseline, interpolation and
-  frozen plug-in controls).
+  frozen plug-in controls). Categorical baseline covariates (#302, `frem.categorical`) take the
+  **general location model**: relative-logit cell probabilities (a saturated cell table over several
+  categoricals, additive level shifts plus declared `interactions`), and a shared within-cell Omega
+  whose mean the level shifts. The cells compile to a synthetic `population_mixture` (reference cell
+  last, so its ALR coordinates are the logits) whose per-class loops run over each subject's
+  admissible cells only (`mantra_engine::frem::admissible_classes`: one when observed, the mixture when
+  missing). The response-effect shift is a change of variable, every read of a shifted effect rewritten
+  to `eta' + delta` after the transforms desugar (`frem_categorical::rewrite_response_shifts`), so no
+  basis changes and a reported mode is `eta'`. An ordinal covariate may take the **latent threshold
+  model** instead: a trailing latent row (mean 0, factor diagonal 1) cut at thresholds, its interval
+  probability on the subject term (`frem_ordinal.rs`: Genz's BVND on duals, closed-form derivatives in
+  f64; three or more refused), where Laplace is no longer exact. A cell table's metric is the
+  complete-data information over the cells (`mantra-fit`'s `frem_cells.rs`); sparse cells are refused
+  by `minimum_cell_subjects`, never pooled. `validation/frem/categorical/` is the evidence.
 - Lua model-structure macros (#19) and arbitrary user-supplied code remain explicit
   unsupported cases. Do not add partial shortcuts: implement the full capability and
   derivative contract or preserve the rejection.
