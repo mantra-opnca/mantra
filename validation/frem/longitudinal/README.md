@@ -33,8 +33,8 @@ reading weight as data, is the control.
 
 - **Constant rates.** The paper's input and loss rates vary with time (a delayed, exponentially
   growing `k_in(t)` and a saturating `k_out(t)`, giving the postnatal weight dip and regain).
-  Here they are constant: the grammar has no time leaf, and a clock state would be another state
-  the trajectory reads, which a trajectory may not. `KIN` and `KOUT` are chosen for a gain of
+  Here they are constant: the grammar has no time leaf (issue #303 adds one), and a clock state
+  would be another state the trajectory reads, which a trajectory may not. `KIN` and `KOUT` are chosen for a gain of
   about 30 g a day.
 - **No covariates on the weight model.** The paper's gestational age, sex and delivery mode are
   left out.
@@ -64,7 +64,10 @@ Scenarios:
 - **sparse:** birth and the first dose, the paper's design. With two weights per subject, the
   weight variances and the measurement error are not identified apart (the exactness page's
   identification section). The sparse scenario therefore holds the input rate's variance at its
-  value, as the paper did.
+  value, as the paper did. Its interpolation arm is its baseline arm: with no weight after the
+  first dose, the interpolated weight is the first-dose weight over every concentration. The two
+  arms fit the same model by different paths (a constant against a series), and their mean
+  estimates agree to within `1e-5`, relative.
 
 Tolerances were declared before the first run and apply to the joint arm: relative bias of a fixed
 effect or residual within 10% (rich) or 15% (sparse), of a variance within 25% or 30%, and coverage
@@ -91,6 +94,15 @@ deviation of the estimates shows whether the interval carries the trajectory's u
 
 <!-- uncertainty:start -->
 <!-- uncertainty:end -->
+
+## Variance intervals
+
+The declared interval for a variance is symmetric on the natural scale. A variance estimate from 60
+subjects is skewed, so the same fits' intervals on the variance's chart (the log of its Cholesky
+diagonal) are reported beside it. They do not enter a verdict.
+
+<!-- variance_coverage:start -->
+<!-- variance_coverage:end -->
 
 <!-- figures:start -->
 <!-- figures:end -->

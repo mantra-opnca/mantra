@@ -19,8 +19,8 @@ nothing of the engine generates data) and fits each replicate four ways, as a us
 
 Every fit is the default `Rtr` with its default uncertainty. Per scenario and arm it reports, for
 each estimand, the bias, relative bias, RMSE, the coverage of the 95% interval (on the
-coordinate's chart for a fixed effect or residual, on the natural scale for a variance), and the
-mean reported standard error beside the empirical standard deviation of the estimates: an interval
+coordinate's chart for a fixed effect or residual, on the natural scale for a variance; a
+variance's interval on its chart is reported beside it, outside the verdicts), and the mean reported standard error beside the empirical standard deviation of the estimates: an interval
 that does not carry the trajectory's uncertainty is narrower than the spread. Failed and
 unconverged fits stay in the denominators. Tolerances, declared before the run, apply to the joint
 arm; the controls are reported without a verdict.
@@ -152,22 +152,33 @@ def estimates(fit_json, prefix):
         natural = summary.get("natural") or {}
         coordinate = summary.get("coordinate") or {}
         interval = None
+        chart_interval = None
         if d["kind"] == "omega_variance":
             sd = natural.get("standard_deviation")
             if sd is not None:
                 interval = (natural["estimate"] - 1.96 * sd, natural["estimate"] + 1.96 * sd)
+            # Reported beside the declared interval, never in a verdict: the same fit's interval on
+            # its chart, where a variance of this diagonal Omega is `exp(2 c)` of its log-Cholesky
+            # diagonal coordinate `c`.
+            c_sd = coordinate.get("standard_deviation")
+            if c_sd is not None:
+                assert re.fullmatch(r"omega_log_cholesky_(\d+)_\1", d["coordinate_parameter"]), d
+                c = coordinate["estimate"]
+                assert abs(np.exp(2 * c) / natural["estimate"] - 1) < 1e-9, (name, c)
+                chart_interval = (float(np.exp(2 * (c - 1.96 * c_sd))), float(np.exp(2 * (c + 1.96 * c_sd))))
         else:
             sd = coordinate.get("standard_deviation")
             if sd is not None:
                 lo, hi = coordinate["estimate"] - 1.96 * sd, coordinate["estimate"] + 1.96 * sd
                 interval = (np.exp(lo), np.exp(hi)) if d["chart"] == "log_positive" else (lo, hi)
         out[bare] = {"estimate": natural.get("estimate"), "standard_error": natural.get("standard_deviation"),
-                     "interval": interval}
+                     "interval": interval, "chart_interval": chart_interval}
     # A parameter with no summary (no uncertainty report): its fitted value alone.
     for p in fit_json["model"]["parameters"]:
         bare = p["id"].split(".")[-1]
         if bare in TRUTH and bare not in out:
-            out[bare] = {"estimate": p["value"], "standard_error": None, "interval": None}
+            out[bare] = {"estimate": p["value"], "standard_error": None, "interval": None,
+                         "chart_interval": None}
     return out
 
 
@@ -244,7 +255,7 @@ def summarize(scenario, outcomes):
             if scenario == "sparse" and estimand == "omega_variance[ETA_KIN]":
                 continue
             truth = TRUTH[estimand]
-            values, covered, intervals, errors = [], 0, 0, []
+            values, covered, intervals, errors, chart_covered = [], 0, 0, [], 0
             for f in fits:
                 if f["status"] != "ok" or estimand not in f["estimates"]:
                     continue
@@ -253,6 +264,8 @@ def summarize(scenario, outcomes):
                 if e["interval"] is not None:
                     intervals += 1
                     covered += e["interval"][0] <= truth <= e["interval"][1]
+                if e.get("chart_interval") is not None:
+                    chart_covered += e["chart_interval"][0] <= truth <= e["chart_interval"][1]
                 if e["standard_error"] is not None:
                     errors.append(e["standard_error"])
             values = np.array(values, dtype=float)
@@ -270,6 +283,8 @@ def summarize(scenario, outcomes):
                     # miss, never left out.
                     "coverage": covered / n, "intervals": intervals,
                 })
+                if estimand.startswith("omega_variance"):
+                    row["chart_coverage"] = chart_covered / n
             if arm == "joint":
                 tol = TOLERANCES[scenario]
                 variance = estimand.startswith("omega_variance")

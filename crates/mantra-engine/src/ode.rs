@@ -779,6 +779,30 @@ fn watch_output<V: diffsol::Vector<T = f64>>(y: &V, time: f64) {
     }
 }
 
+/// Whether a run's target at `target` is read from the step a solver stopped on at `reached`
+/// (`step` its step size). diffsol reports its stop time reached once the solver is within
+/// `100 eps (|t| + |h|)` of it (`handle_tstop`), so a step shortened to land on the stop time can
+/// stop an ulp short of it, and a target there lies past the step: diffsol refuses to interpolate
+/// at it. Such a target is the stop time to rounding and is read at `reached`; a target past that
+/// allowance was not reached, which is an error, never a value read off the step.
+fn read_at_stop(target: f64, reached: f64, step: f64) -> Result<bool> {
+    if target < reached {
+        return Ok(false);
+    }
+    let allowance = 100.0 * f64::EPSILON * (reached.abs() + step.abs());
+    if target - reached <= allowance {
+        Ok(true)
+    } else {
+        Err(MantraError::OdeSolverFailure {
+            kind: mantra_types::OdeSolverFailureKind::Other,
+            message: format!(
+                "generic_ode solve failed: the solver stopped at t = {reached}, short of the \
+                 target t = {target} by more than rounding"
+            ),
+        })
+    }
+}
+
 /// Drives `solver` from its current state to `dt` via diffsol's manual step loop, shared across
 /// every `GenericOdeSolverMethod` whose concrete diffsol type differs (`Bdf<LS>`/`Sdirk<LS>`/
 /// `ExplicitRk`) but which all implement `OdeSolverMethod` (issue #137 phase 2). Used by the
@@ -948,7 +972,8 @@ where
                 // this via `Tsit45`, which panicked the `debug_assert_eq!` this comment replaces).
                 while next_idx < remaining_targets.len() {
                     let dt_target = remaining_targets[next_idx] - base_time;
-                    let value = if dt_target == solver.state().t {
+                    let state = solver.state();
+                    let value = if read_at_stop(dt_target, state.t, state.h)? {
                         watch_output(&*y_step, remaining_targets[next_idx]);
                         unpack(&y_step, remaining_targets[next_idx])
                     } else {
@@ -1049,12 +1074,22 @@ where
             }
             ControlFlow::Continue(stopped) => stopped,
         };
-        while col < t_eval.len() && t_eval[col] <= solver.state().t {
+        // At the stop time, a target the solver stopped short of by rounding is read where it
+        // stopped (`read_at_stop`); diffsol's own loop asserts there is none.
+        while col < t_eval.len() {
+            let state = solver.state();
+            let at = if t_eval[col] <= state.t {
+                t_eval[col]
+            } else if matches!(stopped, diffsol::OdeSolverStopReason::TstopReached)
+                && read_at_stop(t_eval[col], state.t, state.h)?
+            {
+                state.t
+            } else {
+                break;
+            };
+            solver.interpolate_inplace(at, &mut y).map_err(failure)?;
             solver
-                .interpolate_inplace(t_eval[col], &mut y)
-                .map_err(failure)?;
-            solver
-                .interpolate_sens_inplace(t_eval[col], &mut s)
+                .interpolate_sens_inplace(at, &mut s)
                 .map_err(failure)?;
             states.column_mut(col).copy_from(&y);
             for (matrix, s_j) in sensitivities.iter_mut().zip(&s) {
@@ -12475,6 +12510,87 @@ mod tests {
             let value = higher[i].dual.value;
             assert!((value - exact(t)).abs() < 1e-4, "{value} at {t}");
         }
+    }
+
+    /// diffsol reports its stop time reached once the solver is within rounding of it
+    /// (`100 eps (|t| + |h|)`), and an explicit step shortened to land there can stop an ulp short.
+    /// A target at the stop time is then read from the step the solver stopped on: interpolating
+    /// at it asked diffsol for a time past the step (which it refuses, wording the refusal as a
+    /// state modified without a step), and the sensitivity run left its last column unwritten.
+    /// Found under issue #212, where the sparse weight/paracetamol design failed 97 fits in 100.
+    #[test]
+    fn a_target_at_a_stop_time_reached_short_by_rounding_is_read_from_the_last_step() {
+        let problem = OdeBuilder::<M>::new()
+            .rtol(1e-4)
+            .atol(vec![1e-8])
+            .p(vec![0.003])
+            .rhs_sens_implicit(
+                |x: &V, p: &V, _t: f64, y: &mut V| y[0] = -p[0] * x[0],
+                |_x: &V, p: &V, _t: f64, v: &V, y: &mut V| y[0] = -p[0] * v[0],
+                |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| y[0] = -x[0] * v[0],
+            )
+            .sens_rtol(1e-4)
+            .sens_atol(vec![1e-8])
+            .init_sens(
+                |_p: &V, _t: f64, y: &mut V| y[0] = 2.0,
+                |_p: &V, _t: f64, _v: &V, y: &mut V| y[0] = 0.0,
+                1,
+            )
+            .build()
+            .unwrap();
+        // Where a solver's last step stops short of `stop`.
+        fn stops_short<'a, Eqn, S>(mut solver: S, stop: f64) -> bool
+        where
+            Eqn: diffsol::OdeEquations<T = f64> + 'a,
+            S: OdeSolverMethod<'a, Eqn>,
+        {
+            solver.set_stop_time(stop).unwrap();
+            while !matches!(
+                solver.step().unwrap(),
+                diffsol::OdeSolverStopReason::TstopReached
+            ) {}
+            solver.state().t != stop
+        }
+        // A stop inside the first step makes that step the shortened one, and long against the
+        // stop time: `0 + h (stop / h)` can round away from `stop`.
+        let first_step = problem.tsit45().unwrap().state().h;
+        let grid = (1..4000).map(move |k| first_step * k as f64 / 4000.0);
+        let stop = grid
+            .clone()
+            .find(|&stop| stops_short(problem.tsit45().unwrap(), stop))
+            .expect("no stop time in the grid is reached short");
+        let sensitivity_stop = grid
+            .clone()
+            .find(|&stop| stops_short(problem.tsit45_sens().unwrap(), stop))
+            .expect("no stop time in the grid is reached short with sensitivities");
+        let exact = |t: f64| 2.0 * math::exp(-0.003 * t);
+
+        let values = drive_generic_ode_run(
+            &mut problem.tsit45().unwrap(),
+            &[stop],
+            0.0,
+            stop,
+            |y: &V, _t: f64| y[0],
+        )
+        .unwrap();
+        assert!((values[0] / exact(stop) - 1.0).abs() < 1e-5, "{values:?}");
+
+        let (y, s) = drive_generic_ode_sensitivity_run(
+            &mut problem.tsit45_sens().unwrap(),
+            &[sensitivity_stop],
+        )
+        .unwrap();
+        let t = sensitivity_stop;
+        assert!(
+            (y.get_index(0, 0) / exact(t) - 1.0).abs() < 1e-5,
+            "{}",
+            y.get_index(0, 0)
+        );
+        let sensitivity = s[0].get_index(0, 0);
+        assert!(
+            (sensitivity / (-t * exact(t)) - 1.0).abs() < 1e-5,
+            "{sensitivity}"
+        );
     }
 
     /// Issue #14: a restart rebuilds the sensitivity rates `J s + f_p` exactly as diffsol builds

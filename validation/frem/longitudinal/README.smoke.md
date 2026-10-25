@@ -65,6 +65,11 @@
 | plug-in (ipp) | BWV | 0.289 | 0.267 | 1.08 |
 <!-- uncertainty:end -->
 
+<!-- variance_coverage:start -->
+| scenario | arm | estimand | natural scale (declared) | chart |
+|---|---|---|---:|---:|
+<!-- variance_coverage:end -->
+
 <!-- runtime:start -->
 | scenario | arm | median wall seconds | median peak RSS (MiB) |
 |---|---|---:|---:|

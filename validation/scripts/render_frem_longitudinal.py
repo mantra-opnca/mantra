@@ -149,6 +149,15 @@ def recovery_blocks(report, mode):
                           ["arm", "estimand", "truth", "mean", "relative bias", "RMSE",
                            "95% coverage", "failed / unconverged"], rows, left=2))
     blocks["recovery"] = "\n\n".join(tables)
+    for scenario in report["scenarios"]:
+        if scenario["scenario"] != "sparse":
+            continue
+        means = {arm: {row["estimand"]: row.get("mean") for row in scenario["rows"] if row["arm"] == arm}
+                 for arm in ("baseline", "interpolation")}
+        need(means["baseline"].keys() == means["interpolation"].keys()
+             and all(b is not None and abs(means["interpolation"][k] / b - 1) < 1e-5
+                     for k, b in means["baseline"].items()),
+             "the page states the sparse interpolation and baseline arms' mean estimates agree to 1e-5")
     tables = []
     for scenario in report["scenarios"]:
         rows = []
@@ -161,6 +170,11 @@ def recovery_blocks(report, mode):
         tables.append(f"**{scenario['scenario']}**\n\n" + table(
             ["arm", "estimand", "mean reported SE", "empirical SD", "ratio"], rows, left=2))
     blocks["uncertainty"] = "\n\n".join(tables)
+    rows = [[scenario["scenario"], ARM_LABELS[row["arm"]], row["estimand"], g(row.get("coverage"), ".2f"),
+             g(row.get("chart_coverage"), ".2f")]
+            for scenario in report["scenarios"] for row in scenario["rows"] if "chart_coverage" in row]
+    blocks["variance_coverage"] = table(
+        ["scenario", "arm", "estimand", "natural scale (declared)", "chart"], rows, left=3)
     rows = []
     for scenario in report["scenarios"]:
         for arm, t in scenario["runtime"].items():
