@@ -882,5 +882,6 @@ pub(crate) fn finalize_result(
         lanes: None,
         execution: None,
         conditional_hessian_audit,
+        pathway_overlap: None,
     })
 }

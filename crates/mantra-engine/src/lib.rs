@@ -1137,6 +1137,33 @@ pub fn simulate_subject(
     simulate_subject_predictions(model, subject, eta, generic_ode_solver)
 }
 
+/// Whether `record` is the observation-class record a prediction or a simulated record at
+/// `source_row` on endpoint index `endpoint` was made for. A source row alone does not name a
+/// record: one row of a CSV can carry a response and a covariate measurement (issue #212), two
+/// records on two endpoints under one row.
+pub fn is_record_at(
+    plan: &ExecutableModelPlan,
+    record: &mantra_data::EventRecord,
+    source_row: usize,
+    endpoint: usize,
+) -> bool {
+    record.source_row == source_row
+        && plan
+            .endpoint_index(record.endpoint.as_ref())
+            .is_ok_and(|index| index == endpoint)
+}
+
+/// [`is_record_at`] for a simulated record, which names its endpoint by id (or not at all, on a
+/// single-endpoint plan).
+pub fn is_simulated_record_of(
+    plan: &ExecutableModelPlan,
+    record: &mantra_data::EventRecord,
+    simulated: &simulate::SimulatedRecord,
+) -> bool {
+    plan.endpoint_index(simulated.endpoint.as_ref())
+        .is_ok_and(|endpoint| is_record_at(plan, record, simulated.source_row, endpoint))
+}
+
 /// The mean-prediction core of [`simulate_subject`], without its residual-effect-binding guard: a
 /// residual-effect binding only ever perturbs a downstream residual *scale* (issue #81 axis 3),
 /// never the mean prediction computed here, so `simulate::simulate_subject_stochastic` (phase 3)

@@ -58,7 +58,7 @@ fn simulated(truth: &ExecutableModelPlan, seed: u64) -> SegmentedPopulation {
                 .records,
         );
     }
-    construct_replicate_population(&template, &records).unwrap()
+    construct_replicate_population(truth, &template, &records).unwrap()
 }
 
 #[test]

@@ -321,10 +321,34 @@ pub(crate) fn simulate_and_estimate(
                         .iter_mut()
                         .filter(|r| r.subject == subject.subject)
                     {
-                        if let EventKind::Observation { value } = &mut record.event {
+                        // A covariate measurement (issue #212) names its endpoint by its
+                        // covariate, and may share its source row with a response.
+                        let endpoint = match &record.event {
+                            EventKind::CovariateMeasurement { covariate, .. } => {
+                                Some(mantra_types::SemanticId(covariate.clone()))
+                            }
+                            _ => record.endpoint.clone(),
+                        };
+                        let source_row = record.source_row;
+                        let value = match &mut record.event {
+                            EventKind::Observation { value } => value,
+                            EventKind::CovariateMeasurement {
+                                value: Some(value), ..
+                            } => value,
+                            _ => continue,
+                        };
+                        {
+                            let endpoint = truth.endpoint_index(endpoint.as_ref());
                             match records
                                 .iter()
-                                .find(|s| s.source_row == record.source_row)
+                                .find(|s| {
+                                    s.source_row == source_row
+                                        && endpoint.as_ref().is_ok_and(|endpoint| {
+                                            truth
+                                                .endpoint_index(s.endpoint.as_ref())
+                                                .is_ok_and(|index| index == *endpoint)
+                                        })
+                                })
                                 .and_then(|s| s.simulated_observation)
                             {
                                 Some(y) => *value = y,

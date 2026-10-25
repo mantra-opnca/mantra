@@ -1434,6 +1434,7 @@ mod tests {
             laplace_gradient_backend: None,
             stopped_at_noise_floor: false,
             stopping_policy: None,
+            pathway_overlap: None,
         };
         let request = ParameterUncertaintyRequest {
             metric_operator: MetricOperator::ExpectedBlockProductInformation,
@@ -1524,6 +1525,7 @@ mod tests {
             laplace_gradient_backend: None,
             stopped_at_noise_floor: false,
             stopping_policy: None,
+            pathway_overlap: None,
         };
         let request = ParameterUncertaintyRequest {
             metric_operator: MetricOperator::ExpectedBlockProductInformation,

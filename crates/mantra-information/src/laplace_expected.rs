@@ -159,6 +159,7 @@ fn virtual_id(subject: &SubjectId, draw: usize) -> SubjectId {
 
 /// `subject` with each observed or censored record's value replaced by its simulated one.
 fn virtual_subject(
+    model: &ExecutableModelPlan,
     template: &SubjectEvents,
     draw: usize,
     records: &[mantra_engine::simulate::SimulatedRecord],
@@ -172,7 +173,7 @@ fn virtual_subject(
         ) {
             let simulated = records
                 .iter()
-                .find(|r| r.source_row == record.source_row)
+                .find(|r| mantra_engine::is_simulated_record_of(model, &record, r))
                 .ok_or_else(|| {
                     MantraError::Numerical(format!(
                         "no simulated value for row {} of {}",
@@ -318,7 +319,7 @@ fn expected_information(
     for (index, subject) in template.subjects.iter().enumerate() {
         for draw in 0..draws.virtual_subjects {
             let simulated = simulate_subject_stochastic_record_keyed(model, subject, draw, &config)
-                .and_then(|records| virtual_subject(subject, draw, &records));
+                .and_then(|records| virtual_subject(model, subject, draw, &records));
             match simulated {
                 Ok(virtual_subject) => {
                     virtual_subjects.push(virtual_subject);

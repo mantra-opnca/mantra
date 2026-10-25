@@ -176,6 +176,12 @@ pub struct FitResult {
     /// result is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conditional_hessian_audit: Option<crate::ConditionalHessianAudit>,
+    /// Whether each longitudinal FREM trajectory's structural and covariance pathways are
+    /// identifiable apart, checked at the fit's starting point (issue #212, `docs/frem.md`). A
+    /// null refuses the fit, so a result carries only a separable or an indeterminate check.
+    /// Omitted for a model with no trajectory declaring both pathways.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pathway_overlap: Option<mantra_information::PathwayOverlapCheck>,
 }
 
 /// What a request for lanes amounted to (issue #17). Lanes change how a kernel pass is computed

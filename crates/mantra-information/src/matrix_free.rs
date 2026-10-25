@@ -109,7 +109,14 @@ where
             if included {
                 let row = base
                     .iter()
-                    .position(|prediction| prediction.source_row == record.source_row)
+                    .position(|prediction| {
+                        mantra_engine::is_record_at(
+                            model,
+                            record,
+                            prediction.source_row,
+                            prediction.endpoint,
+                        )
+                    })
                     .ok_or_else(|| {
                         MantraError::Numerical(format!(
                             "missing prediction for included source row {}",

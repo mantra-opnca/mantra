@@ -68,6 +68,7 @@ pub struct MonteCarloInformationResult {
 
 /// Reconstructs a `SegmentedPopulation` representing a single simulated replicate dataset.
 pub fn construct_replicate_population(
+    model: &ExecutableModelPlan,
     template: &SegmentedPopulation,
     replicate_records: &[SimulatedRecord],
 ) -> Result<SegmentedPopulation> {
@@ -86,7 +87,7 @@ pub fn construct_replicate_population(
                 EventKind::Observation { .. } | EventKind::CensoredObservation { .. } => {
                     let sim = subject_sims
                         .iter()
-                        .find(|s| s.source_row == event_rec.source_row)
+                        .find(|s| mantra_engine::is_simulated_record_of(model, event_rec, s))
                         .ok_or_else(|| {
                             MantraError::Validation(format!(
                                 "missing simulated record for subject {} source row {}",
@@ -163,6 +164,7 @@ const REPLICATE_CHUNK: usize = 256;
 /// of a range of replicates, which are rebuilt into one population per replicate and handed to
 /// `score`. Streams are keyed by replicate, so the chunking moves no record and no result.
 fn for_each_replicate_chunk(
+    model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     samples: usize,
     chunk: usize,
@@ -184,7 +186,7 @@ fn for_each_replicate_chunk(
         }
         let populations = by_replicate
             .iter()
-            .map(|records| construct_replicate_population(population, records))
+            .map(|records| construct_replicate_population(model, population, records))
             .collect::<Result<Vec<_>>>()?;
         mantra_exec::progress::nested(|| score(populations))?;
         for _ in start..end {
@@ -281,6 +283,7 @@ fn expected_fim(
     let mut sum_sq_outer = zero_matrix(p);
     let mut replicate_scores: Vec<Vec<f64>> = Vec::new();
     for_each_replicate_chunk(
+        model,
         population,
         config.samples,
         chunk,
@@ -452,6 +455,7 @@ pub fn monte_carlo_score_information(
     // state carries between them), so this is a pure reordering: no replicate's evaluation depends
     // on another's outcome.
     for_each_replicate_chunk(
+        model,
         population,
         samples,
         REPLICATE_CHUNK,
@@ -610,6 +614,7 @@ pub fn monte_carlo_occasion_score_information(
     // Issue #229: each chunk's replicates are scored as one batched dispatch (see
     // `monte_carlo_score_information`'s own comment for the general rationale).
     for_each_replicate_chunk(
+        model,
         population,
         samples,
         REPLICATE_CHUNK,
@@ -752,6 +757,7 @@ pub fn monte_carlo_group_score_information(
     // groups (see `monte_carlo_score_information`'s own comment for the general rationale).
     let mut blocks = crate::BlockEvaluations::default();
     for_each_replicate_chunk(
+        model,
         population,
         samples,
         REPLICATE_CHUNK,
@@ -891,6 +897,7 @@ pub fn monte_carlo_group_chain_score_information(
     // units (see `monte_carlo_score_information`'s own comment for the general rationale).
     let mut blocks = crate::BlockEvaluations::default();
     for_each_replicate_chunk(
+        model,
         population,
         samples,
         REPLICATE_CHUNK,
@@ -1050,6 +1057,7 @@ pub fn monte_carlo_group_occasion_score_information(
     // groups (see `monte_carlo_score_information`'s own comment for the general rationale).
     let mut blocks = crate::BlockEvaluations::default();
     for_each_replicate_chunk(
+        model,
         population,
         samples,
         REPLICATE_CHUNK,
@@ -1333,7 +1341,7 @@ mod tests {
         };
         let whole = {
             let mut populations = Vec::new();
-            for_each_replicate_chunk(&population, 7, 7, simulate, |chunk| {
+            for_each_replicate_chunk(&model, &population, 7, 7, simulate, |chunk| {
                 populations.extend(chunk);
                 Ok(())
             })
@@ -1343,6 +1351,7 @@ mod tests {
         let mut requested = Vec::new();
         let mut chunked = Vec::new();
         for_each_replicate_chunk(
+            &model,
             &population,
             7,
             3,

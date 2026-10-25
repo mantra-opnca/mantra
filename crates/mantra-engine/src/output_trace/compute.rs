@@ -2611,7 +2611,12 @@ fn record_log_likelihood(
             "a time row is not a source record, so it has no record log-likelihood",
         ));
     };
-    let Some(prediction) = predictions.iter().find(|p| p.source_row == source_row) else {
+    // A source row can carry records on two endpoints (issue #212); the row's endpoint names it.
+    let endpoint_index = plan.endpoint_index(Some(endpoint)).ok();
+    let Some(prediction) = predictions
+        .iter()
+        .find(|p| p.source_row == source_row && Some(p.endpoint) == endpoint_index)
+    else {
         return Err(unavailable(
             "the source record is not an observation-class record",
         ));

@@ -57,6 +57,16 @@ pub fn resolve_gradient_backend(
     }
 }
 
+/// The virtual subjects the pathway-overlap check's expected score information averages over:
+/// a null shows in every virtual subject's score, so a few suffice, and the seed is fixed so a
+/// fit is reproducible. Both are recorded in the check.
+pub const PATHWAY_OVERLAP_DRAWS: mantra_information::LaplaceDraws =
+    mantra_information::LaplaceDraws {
+        virtual_subjects: 8,
+        seed: 20_261_024,
+        run_id: None,
+    };
+
 /// Dispatches to the chosen population optimizer algorithm.
 pub fn fit_with_optimizer(
     optimizer: OptimizerKind,
@@ -180,8 +190,37 @@ pub fn fit_with_optimizer(
     // Counters are per thread and `pool.install` may hop threads: reset inside the closure that
     // actually runs the fit.
     let run = || {
+        // Issue #212: a trajectory declaring both a structural and a covariance pathway is fitted
+        // only where the two are identifiable apart, checked at the starting point; a null
+        // refuses the fit by name.
+        let overlap = mantra_information::pathway_overlap(
+            initial,
+            population,
+            &PATHWAY_OVERLAP_DRAWS,
+            "the fit's starting point",
+            policy,
+        );
+        if let Some(refusal) = overlap
+            .as_ref()
+            .and_then(mantra_information::pathway_overlap_refusal)
+        {
+            return Err(refusal);
+        }
         mantra_engine::eval_counts::reset();
         run_optimizer().map(|mut fit| {
+            if let Some(check) = &overlap {
+                for trajectory in check.trajectories.iter().filter(|t| {
+                    t.outcome == mantra_information::PathwayOverlapOutcome::Indeterminate
+                }) {
+                    fit.boundary_diagnostics.push(format!(
+                        "pathway_overlap: whether trajectory {}'s structural and covariance \
+                         pathways are identifiable apart was not decided: {}",
+                        trajectory.covariate.0,
+                        trajectory.reason.as_deref().unwrap_or("no reason recorded")
+                    ));
+                }
+            }
+            fit.pathway_overlap = overlap.clone();
             fit.laplace_gradient_backend = Some(resolved_backend);
             fit.lanes = crate::result::LaneUse::over(lanes, &fit.iterations);
             fit.execution = (!policy.execution.is_default()).then(|| policy.execution.provenance());

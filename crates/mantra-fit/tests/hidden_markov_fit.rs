@@ -60,7 +60,7 @@ fn simulated(truth: &ExecutableModelPlan, subjects: usize, seed: u64) -> Segment
     let policy = RuntimePolicy::default();
     let report =
         simulate_population_stochastic(truth, &template, &config, &policy, "hmm-fit").unwrap();
-    construct_replicate_population(&template, &report.records).unwrap()
+    construct_replicate_population(truth, &template, &report.records).unwrap()
 }
 
 /// The truth chain with its fixed effects and residual coordinates moved off the truth.

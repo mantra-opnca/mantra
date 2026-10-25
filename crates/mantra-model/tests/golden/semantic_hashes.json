@@ -125,6 +125,7 @@
   "validation/explore/fixtures/confounded.model.json": "85678025b462b3b17de00bb511ed1e4cd9a8af7a4bec0068af7d38a804309303",
   "validation/explore/fixtures/simple.model.json": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
   "validation/frem/fixtures/base.model.json": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+  "validation/frem/longitudinal/fixtures/flat_trajectory.model.json": "5149655af08dd5188d5174944ab0f2bd11a9fa90e5f8ae8731f58506e6b2ed60",
   "validation/frem/longitudinal/fixtures/linear_trajectory.model.json": "9dc381a87acc25ddbb9474bad1d7cc6ebc4f370a263c2e9df9df16e417f15e41",
   "validation/geometric_uncertainty/fixtures/mixed_domain_initial.model.json": "1463c70b1ad9927657e6c572e235c1d86f1ccd367932e0aa3627c6d5540b7c87",
   "validation/geometric_uncertainty/fixtures/positive_initial.model.json": "e70039985cbc68f080a1126bf6ae167fcdb2bb7876a8f337fa2f698a81072ab5",

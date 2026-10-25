@@ -1045,7 +1045,7 @@ fn scaling_point(subjects_n: usize, occasions: usize, max_iterations: usize) -> 
                     .records,
             );
         }
-        let population = construct_replicate_population(&template, &sim_records).unwrap();
+        let population = construct_replicate_population(&truth, &template, &sim_records).unwrap();
         let fit = match fit_trust_region_occasion_experimental(
             &initial,
             &population,

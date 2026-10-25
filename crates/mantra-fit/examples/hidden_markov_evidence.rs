@@ -698,7 +698,7 @@ fn simulated(
     .unwrap();
     let states: Vec<Value> = report.records.iter().filter_map(|r| r.hidden_state.as_ref().map(|s| json!({"subject": r.subject.0, "source_row": r.source_row, "time": r.time, "state": s.0, "prediction": r.prediction, "count": r.simulated_observation}))).collect();
     (
-        construct_replicate_population(template, &report.records).unwrap(),
+        construct_replicate_population(truth, template, &report.records).unwrap(),
         states,
     )
 }
@@ -755,7 +755,7 @@ fn information() -> Value {
             .filter(|r| r.replicate == replicate)
             .cloned()
             .collect();
-        let population = construct_replicate_population(&template, &records).unwrap();
+        let population = construct_replicate_population(&truth, &template, &records).unwrap();
         let closure =
             population_laplace_nll_implicit_function_theorem_closure(&truth, &population, &policy)
                 .unwrap();
@@ -1394,7 +1394,7 @@ fn generality_evidence() -> Value {
                 .records,
             );
         }
-        let population = construct_replicate_population(&template, &sim_records).unwrap();
+        let population = construct_replicate_population(&truth, &template, &sim_records).unwrap();
         let started = Instant::now();
         let fit = fit_trust_region_occasion_experimental(&initial, &population, &policy, &config)
             .unwrap();

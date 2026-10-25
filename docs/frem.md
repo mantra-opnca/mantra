@@ -286,6 +286,32 @@ A trajectory that declares both overlaps, and its fit checks that the two are id
 (`pathway_overlap`). The response may never read a trajectory effect directly, which would count
 the covariate's effect twice.
 
+**The overlap check.** At the fit's starting point, every fit of a trajectory declaring both
+pathways reads one named operator, the Laplace expected score information. That is each virtual
+subject's exact score on the data's own design, eight per subject under a fixed seed, both
+recorded.
+
+- **What it tests.** The tested coordinates are the structural parameters' chart coordinates and
+  the Omega log-Cholesky coordinates between the trajectory's effects and its associated effects.
+  Every other coordinate is profiled out (the efficient information, a Schur complement).
+- **The statistic.** The smallest eigenvalue of that efficient information scaled to unit
+  diagonal: an efficiency in `[0, 1]`, recorded with its eigenvector in the fit result's
+  `pathway_overlap`.
+- **Refusal.** Below `1e-10`, the repository's null cutoff, the fit is refused by name.
+- **Why the null is reliable.** A null of the model leaves every subject's law unchanged, so
+  every virtual subject's score is orthogonal to it: it shows as rounding, never as Monte Carlo
+  error.
+- **The textbook null.** A trajectory with no time course, `q_i = a + b_i`, read linearly by the
+  response: the response then depends on `eta_i + gamma b_i` only, and `gamma` trades against
+  `Cov(eta, b)`. In `validation/frem/longitudinal/fixtures/flat_trajectory.model.json` the
+  statistic is `1e-14`, along equal and opposite parts of the two pathways. With a random slope
+  the response's records sample the trajectory's movement within a subject, and the statistic
+  is `0.22`.
+- **Undecided.** Where the operator or the profiling cannot be formed (a virtual subject failed,
+  or a null outside the pathways leaves the profiled coordinates uninformed), the check is
+  `indeterminate`. The fit runs, and a boundary diagnostic names the trajectory and the
+  reason.
+
 **What compilation refuses, by name:**
 - Dynamics that read another state (response-to-covariate feedback).
 - A dose into the trajectory (a treatment-driven covariate).

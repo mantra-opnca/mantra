@@ -90,7 +90,7 @@ fn the_refit_dataset_derives_the_chain_the_simulation_used() {
     let subject = template(60);
     let records = simulate_subject_stochastic(&plan, &subject, 0, &config()).unwrap();
     let template_population = compile_events(&subject.events).unwrap();
-    let replicate = construct_replicate_population(&template_population, &records).unwrap();
+    let replicate = construct_replicate_population(&plan, &template_population, &records).unwrap();
     let derived = observed_lags(&plan, &replicate.subjects[0]).unwrap();
 
     let mut previous: Option<(f64, f64)> = None;

@@ -167,6 +167,7 @@ pub use laplace_expected::{
     laplace_expected_information, laplace_expected_score_information, LaplaceDrawFailure,
     LaplaceDraws, LaplaceExpectedInformation, LaplaceInformationForm, LaplaceSubjectInformation,
 };
+pub mod pathway_overlap;
 pub use monte_carlo::{
     construct_replicate_population, monte_carlo_expected_fim, monte_carlo_expected_fim_with_scores,
     monte_carlo_group_chain_score_information, monte_carlo_group_occasion_score_information,
@@ -174,6 +175,10 @@ pub use monte_carlo::{
     monte_carlo_occasion_score_information, monte_carlo_score_information,
     MonteCarloInformationConfig, MonteCarloInformationResult, MonteCarloMetricBlocks,
     MonteCarloScoreInformation,
+};
+pub use pathway_overlap::{
+    pathway_overlap, pathway_overlap_refusal, PathwayOverlapCheck, PathwayOverlapOutcome,
+    TrajectoryPathwayOverlap, PATHWAY_OVERLAP_NULL_BELOW,
 };
 
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
@@ -544,10 +549,9 @@ pub(crate) fn fixed_effect_subject_record_decomposition(
     for record in &subject.events {
         let mut scored = false;
         let (record_state, included) = classify_record_state(&record.event);
-        if let Some((prediction, gradient)) = predictions
-            .iter()
-            .find(|(prediction, _)| prediction.source_row == record.source_row)
-        {
+        if let Some((prediction, gradient)) = predictions.iter().find(|(prediction, _)| {
+            mantra_engine::is_record_at(model, record, prediction.source_row, prediction.endpoint)
+        }) {
             if matches!(
                 prediction.record_state,
                 PredictionRecordState::Observed
@@ -755,7 +759,14 @@ where
                 if included {
                     let row = base
                         .iter()
-                        .position(|prediction| prediction.source_row == record.source_row)
+                        .position(|prediction| {
+                            mantra_engine::is_record_at(
+                                model,
+                                record,
+                                prediction.source_row,
+                                prediction.endpoint,
+                            )
+                        })
                         .ok_or_else(|| {
                             MantraError::Numerical(format!(
                                 "missing prediction for included source row {}",
@@ -1546,6 +1557,12 @@ fn variance_component_information_contribution(
 ) -> Result<(Vec<Vec<f64>>, f64)> {
     let m = covariance.len();
     let dimension = derivatives.len();
+    // A subject with no observed record has an empty marginal covariance: its records carry no
+    // information on the block, and its contribution is zero (it was refused as a factor that
+    // does not exist, and failed the default fit of any population holding such a subject).
+    if m == 0 {
+        return Ok((vec![vec![0.0; dimension]; dimension], 0.0));
+    }
     let mut damping = 0.0_f64;
     let lower = mantra_model::cholesky_with_damping_floor_in_units(
         covariance,
