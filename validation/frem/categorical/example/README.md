@@ -43,6 +43,25 @@ to rounding, so what differs is the convention, not the arithmetic. Nothing NONM
 objective is compared.
 
 <!-- example:start -->
+Revision `c27fa1ff2355`. pharmpy-core 2.2.0, 300 subjects (227 sexes recorded), 500 draws; fits converged: general location True, surrogate True.
+
+| CL ratio | estimate | 95% interval |
+|---|---:|---:|
+| truth: F against M | 1.35 |  |
+| truth: F against M, adjusted for weight | 1.477 |  |
+| this population's drawn effects: F against M | 1.235 |  |
+| general location: F against M | 1.23 | 1.14 to 1.327 |
+| general location: adjusted for weight | 1.412 | 1.329 to 1.499 |
+| surrogate, Pharmpy (draw mean of the ratio) | 1.23 |  |
+| surrogate, the same draws by formula | 1.23 |  |
+| surrogate at its estimate | 1.231 |  |
+
+| quantity | value |
+|---|---:|
+| P(F), general location | 0.3762 |
+| mean of the 0/1 column, surrogate | 0.3728 |
+| surrogate's mass below -0.5 or above 1.5 | 0.0484 |
+| Pharmpy's mode and other value | 0, 1 |
 <!-- example:end -->
 
 ## How the surrogate differs from the general location model

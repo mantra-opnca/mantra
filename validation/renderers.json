@@ -649,5 +649,16 @@
   "needs": [
    "validation/frem/categorical/reports/recovery.json"
   ]
+ },
+ {
+  "script": "render_frem_categorical.py",
+  "args": [
+   "--page",
+   "example"
+  ],
+  "write": true,
+  "needs": [
+   "validation/frem/categorical/example/reports/comparison.json"
+  ]
  }
 ]

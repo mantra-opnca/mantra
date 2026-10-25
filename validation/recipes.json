@@ -670,6 +670,13 @@
    "reports": [],
    "seconds": 22.1
   },
+  "frem-categorical-example": {
+   "head": "c27fa1ff23552600335c885a264134bf9dc02a96",
+   "reports": [
+    "validation/frem/categorical/example/reports/comparison.json"
+   ],
+   "seconds": 6.0
+  },
   "frem-categorical-recovery": {
    "head": "958edc96f2bdbed7589b658867dff501a5e58787",
    "reports": [
