@@ -623,31 +623,43 @@ pub fn minimize_on_manifold(
         let mut accepted = false;
         let mut note = None;
         let mut trial_state: Option<(ProductPoint, Vec<f64>, ObjectiveEvaluation)> = None;
-        let trial_point = point.retract(manifold, &step, 1.0)?;
-        let trial_natural = natural_of(manifold, &trial_point)?;
-        let trial_record = trial_natural.clone();
-        evaluations += 1;
-        match objective.evaluate(&trial_natural) {
-            Ok(trial) => match (trial.value, trial.feasible) {
-                (Some(value), true) if value.is_finite() => {
-                    let actual = pulled.value - value;
-                    rho = Some(if predicted > 0.0 {
-                        actual / predicted
-                    } else if actual > 0.0 {
-                        1.0
-                    } else {
-                        -1.0
-                    });
-                    accepted =
-                        rho.is_some_and(|r| r > crate::DEFAULT_ACCEPTANCE_RATIO) && actual > 0.0;
-                    if accepted {
-                        trial_state = Some((trial_point, trial_natural, trial));
-                    }
+        // A step the chart cannot carry (a retraction or its natural values refused) is a refused
+        // trial, as an objective that fails at the trial is: the radius shrinks, the search goes on.
+        let formed = point
+            .retract(manifold, &step, 1.0)
+            .and_then(|p| natural_of(manifold, &p).map(|natural| (p, natural)));
+        let trial_record = formed.as_ref().ok().map(|(_, natural)| natural.clone());
+        match formed {
+            Err(error) => note = Some(format!("trial point not formed: {error}")),
+            Ok((trial_point, trial_natural)) => {
+                evaluations += 1;
+                match objective.evaluate(&trial_natural) {
+                    Ok(trial) => match (trial.value, trial.feasible) {
+                        (Some(value), true) if value.is_finite() => {
+                            let actual = pulled.value - value;
+                            rho = Some(if predicted > 0.0 {
+                                actual / predicted
+                            } else if actual > 0.0 {
+                                1.0
+                            } else {
+                                -1.0
+                            });
+                            accepted = rho.is_some_and(|r| r > crate::DEFAULT_ACCEPTANCE_RATIO)
+                                && actual > 0.0;
+                            if accepted {
+                                trial_state = Some((trial_point, trial_natural, trial));
+                            }
+                        }
+                        (_, false) => {
+                            note = Some(trial.note.unwrap_or_else(|| "infeasible trial".into()))
+                        }
+                        _ => {
+                            note = Some(trial.note.unwrap_or_else(|| "trial not evaluable".into()))
+                        }
+                    },
+                    Err(error) => note = Some(format!("trial failed: {error}")),
                 }
-                (_, false) => note = Some(trial.note.unwrap_or_else(|| "infeasible trial".into())),
-                _ => note = Some(trial.note.unwrap_or_else(|| "trial not evaluable".into())),
-            },
-            Err(error) => note = Some(format!("trial failed: {error}")),
+            }
         }
         let actual_reduction = trial_state
             .as_ref()
@@ -664,7 +676,7 @@ pub fn minimize_on_manifold(
             hit_boundary,
             subproblem: subproblem.into(),
             note,
-            trial_natural: Some(trial_record),
+            trial_natural: trial_record,
         };
         // Issue #76: the finalized iteration, as the trace stores it.
         mantra_exec::progress::iteration(
@@ -819,6 +831,57 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// A step the chart cannot carry is a refused trial, never the end of the search. Three
+    /// times in windows `[0, 10]` with gaps of one, pushed toward their upper ends: a first step
+    /// of chart length 100 saturates every logistic coordinate, the second time lands within an
+    /// ulp of its end and the third has no representable time left inside its window, so the
+    /// retraction refuses the point. That trial is refused by name, the radius shrinks, and the
+    /// search goes on to accept a step.
+    #[test]
+    fn a_trial_point_the_chart_cannot_form_is_a_refused_trial() {
+        use mantra_manifolds::windowed_sequence::WindowedSequenceSpec;
+        struct Later;
+        impl ManifoldObjective for Later {
+            fn evaluate(&mut self, t: &[f64]) -> Result<ObjectiveEvaluation> {
+                Ok(ObjectiveEvaluation {
+                    value: Some(-(t[0] + t[1] + t[2])),
+                    feasible: true,
+                    gradient: vec![-1.0; 3],
+                    hessian: Some(vec![vec![0.0; 3]; 3]),
+                    metric: None,
+                    note: None,
+                })
+            }
+        }
+        let m = ProductManifold::new(vec![ManifoldFactor::WindowedSequence {
+            spec: WindowedSequenceSpec {
+                lower: vec![0.0; 3],
+                upper: vec![10.0; 3],
+                gaps: vec![1.0, 1.0],
+            },
+        }]);
+        let start = ProductPoint::from_coordinates(&m, &[0.0; 3]).unwrap();
+        let config = RtrCoreConfig {
+            initial_radius: 100.0,
+            maximum_radius: 100.0,
+            max_iterations: 20,
+            metric_frame: MetricFrame::Chart,
+            ..RtrCoreConfig::default()
+        };
+        let result = minimize_on_manifold(&m, &mut Later, &start, &config).unwrap();
+        let first = &result.iterations[0];
+        assert!(!first.accepted);
+        assert!(first.trial_natural.is_none());
+        let note = first.note.as_deref().unwrap();
+        assert!(
+            note.starts_with("trial point not formed:") && note.contains("strictly inside"),
+            "{note}"
+        );
+        assert!(result.iterations[1].radius < first.radius);
+        assert!(result.iterations.iter().any(|i| i.accepted));
+        assert!(result.value < -(0.0 + 1.0 + 2.0) - 1.0, "{}", result.value);
     }
 
     #[test]
