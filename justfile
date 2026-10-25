@@ -931,6 +931,32 @@ frem-coverage-follow-up:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/frem_evidence.py . --mode full --follow-up rich_complete --replicates 300
     python3 validation/scripts/render_frem.py . --page recovery --mode full
 
+# Longitudinal FREM exactness (issue #212, Stage 2), every commit: the linear trajectory oracle,
+# history-conditioned prediction and its no-leakage check, the coupled weight/PK solve against an
+# independent integration and its derivatives, overlapping pathways, sparse-design identification,
+# the refusals; writes validation/frem/longitudinal/exactness/. About 100 s.
+frem-longitudinal-exactness:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/frem_longitudinal_exactness_evidence.py .
+    python3 validation/scripts/render_frem_longitudinal.py . --page exactness
+
+# Longitudinal FREM recovery (issue #212, Stage 2), the every-commit slice: two replicates of 24
+# subjects of the weight/paracetamol example on rich weights, every arm; writes
+# validation/frem/longitudinal/README.smoke.md. The full study is `just frem-longitudinal-recovery`
+# (on demand). About 110 s.
+frem-longitudinal-recovery-smoke:
+    cargo build --release -p mantra-cli
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/frem_longitudinal_evidence.py . --mode smoke
+    python3 validation/scripts/render_frem_longitudinal.py . --page recovery --mode smoke
+
+# On demand (issue #212, Stage 2): longitudinal FREM recovery, the full tier (100 replicates of 60
+# subjects on rich and sparse weights, four arms each), validation/frem/longitudinal/README.md.
+# Several hours. Run it on a clean tree (`just on-demand frem-longitudinal-recovery`) and commit the
+# reports.
+frem-longitudinal-recovery:
+    cargo build --release -p mantra-cli
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/frem_longitudinal_evidence.py . --mode full
+    python3 validation/scripts/render_frem_longitudinal.py . --page recovery --mode full
+
 # On demand (issue #212): FREM against Pharmpy's FREM post-processing at matched inputs,
 # validation/frem/pharmpy/README.md. Needs the PharmPy adapter's environment.
 frem-pharmpy:
@@ -1363,6 +1389,9 @@ validation-serial:
     # FREM (issue #212): the exactness checks and the recovery slice, validation/frem/.
     just frem-exactness
     just frem-recovery-smoke
+    # Longitudinal FREM (issue #212, Stage 2): validation/frem/longitudinal/.
+    just frem-longitudinal-exactness
+    just frem-longitudinal-recovery-smoke
     python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/evidence_age.py . --record-validation

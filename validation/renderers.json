@@ -587,5 +587,23 @@
   "needs": [
    "validation/frem/pharmpy/reports/comparison.json"
   ]
+ },
+ {
+  "script": "render_frem_longitudinal.py",
+  "args": [
+   "--page",
+   "exactness"
+  ],
+  "write": true
+ },
+ {
+  "script": "render_frem_longitudinal.py",
+  "args": [
+   "--page",
+   "recovery",
+   "--mode",
+   "smoke"
+  ],
+  "write": true
  }
 ]

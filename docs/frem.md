@@ -304,9 +304,12 @@ recorded.
 - **The textbook null.** A trajectory with no time course, `q_i = a + b_i`, read linearly by the
   response: the response then depends on `eta_i + gamma b_i` only, and `gamma` trades against
   `Cov(eta, b)`. In `validation/frem/longitudinal/fixtures/flat_trajectory.model.json` the
-  statistic is `1e-14`, along equal and opposite parts of the two pathways. With a random slope
-  the response's records sample the trajectory's movement within a subject, and the statistic
-  is `0.22`.
+  statistic is at rounding (about `1e-14`), along equal and opposite parts of the two pathways.
+  With a random slope the response's records sample the trajectory's movement within a subject,
+  and the statistic is well away from zero. That value is a Monte Carlo estimate and moves with
+  the seed and the design; the null does not.
+  [`validation/frem/longitudinal/exactness/`](../validation/frem/longitudinal/exactness/README.md)
+  has both.
 - **Undecided.** Where the operator or the profiling cannot be formed (a virtual subject failed,
   or a null outside the pathways leaves the profiled coordinates uninformed), the check is
   `indeterminate`. The fit runs, and a boundary diagnostic names the trajectory and the
@@ -332,10 +335,32 @@ have a trajectory. Each measurement must lie inside the declared observation `wi
 beyond its endpoints, so every command that supports its other features supports it. Baseline
 covariates in the same section bring the baseline stage's rules.
 
+- **Simulation.** `mantra simulate --with-variability` is the joint experiment: it draws the
+  response and trajectory effects together and simulates the measurements and the responses
+  (each record on its endpoint, the measurements on the trajectory's). `mantra frem predict` is
+  the history-conditional one.
+- **Diagnostics.** `mantra diagnostics` reports the trajectory's measurements beside the
+  responses, each on its own endpoint, so a measurement's individual prediction and residual are
+  the trajectory's.
+- **Sparse designs.** A design may not identify what the trajectory declares. With one
+  measurement per subject, the intercept variance trades against the measurement error, and a
+  random slope is not informed at all. With two measurement times, the two variances, their
+  covariance and the error are four unknowns against three moments. A repeat or a third time
+  identifies them. The identification section of
+  [`validation/frem/longitudinal/exactness/`](../validation/frem/longitudinal/exactness/README.md)
+  shows each null, and `mantra identifiability` assesses a design before it is fitted.
+- **The worked example.**
+  [`validation/frem/longitudinal/`](../validation/frem/longitudinal/README.md) is a neonatal
+  weight/paracetamol model after Krzyzanski et al. (2019), built as a composition (issue #34)
+  whose weight child drives the PK child. It is fitted jointly, and beside three controls: the
+  weight at the first dose, the measured weights interpolated, and each subject's weight
+  trajectory frozen at its modes from a weight-only fit (`compose-stage ipp`).
+
 ## What it is not
 
 FREM here is not a claim of NONMEM or PsN compatibility. Categorical covariates (issue #302 proposes a general location model for binary and nominal levels and a latent threshold for ordinal ones), censored
 covariates, occasion-level FREM, fitted transforms and MNAR mechanisms are out of scope, and a
 Gaussian surrogate for a binary covariate is not accepted. `validation/frem/README.md` is the
-evidence: the oracle, the adversarial checks, the fixed-effect identity, the small-residual limit,
-recovery and the Pharmpy comparison.
+baseline stage's evidence: the oracle, the adversarial checks, the fixed-effect identity, the
+small-residual limit, recovery and the Pharmpy comparison. `validation/frem/longitudinal/` is the
+longitudinal stage's.

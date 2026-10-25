@@ -1,0 +1,196 @@
+{
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": {
+  "id": "neonate-weight-turnover",
+  "parameters": [
+   {
+    "id": "W0",
+    "value": 3.61,
+    "unit": {
+     "symbol": "kg"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "KIN",
+    "value": 0.0085,
+    "unit": {
+     "symbol": "kg/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "KOUT",
+    "value": 0.002,
+    "unit": {
+     "symbol": "1/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "SIGMA_BW",
+    "value": 0.135,
+    "unit": {
+     "symbol": "kg"
+    },
+    "domain": "positive",
+    "role": "residual"
+   }
+  ],
+  "random_effects": [
+   {
+    "id": "IIV",
+    "effects": [
+     "ETA_BW0",
+     "ETA_KIN"
+    ],
+    "covariance": [
+     [
+      0.00962,
+      0.0
+     ],
+     [
+      0.0,
+      0.0841
+     ]
+    ],
+    "structure": {
+     "kind": "block_diagonal",
+     "blocks": [
+      [
+       "ETA_BW0"
+      ],
+      [
+       "ETA_KIN"
+      ]
+     ]
+    }
+   }
+  ],
+  "individual_parameters": [
+   {
+    "id": "BW0_i",
+    "unit": {
+     "symbol": "kg"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "W0"
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "ETA_BW0"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "KIN_i",
+    "unit": {
+     "symbol": "kg/h"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "KIN"
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "ETA_KIN"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "components": [
+   {
+    "kind": "generic_ode",
+    "id": "WTM",
+    "compartments": [
+     "BW"
+    ],
+    "derivatives": [
+     {
+      "op": "subtract",
+      "left": {
+       "op": "individual",
+       "id": "KIN_i"
+      },
+      "right": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "KOUT"
+        },
+        {
+         "op": "state",
+         "id": "BW"
+        }
+       ]
+      }
+     }
+    ],
+    "initial_state": {
+     "BW": {
+      "source": "individual",
+      "id": "BW0_i"
+     }
+    },
+    "dosing": {
+     "mode": "direct",
+     "dose_compartment": "BW"
+    }
+   }
+  ],
+  "endpoints": [
+   {
+    "id": "BW_OBS",
+    "component": "WTM",
+    "prediction": {
+     "compartment": {
+      "id": "BW"
+     }
+    },
+    "likelihood": {
+     "kind": "additive_normal",
+     "sigma_add": "SIGMA_BW"
+    }
+   }
+  ],
+  "interface": {
+   "inputs": [],
+   "outputs": [
+    {
+     "id": "BWO",
+     "unit": {
+      "symbol": "kg"
+     },
+     "expression": {
+      "op": "state",
+      "id": "BW"
+     }
+    }
+   ]
+  }
+ },
+ "data_bindings": [],
+ "capability_requirements": [
+  "pk.generic_ode"
+ ],
+ "extensions": {}
+}

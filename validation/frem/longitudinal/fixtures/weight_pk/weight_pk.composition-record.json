@@ -1,0 +1,93 @@
+{
+  "schema_version": "mantra.composition-record/v1alpha1",
+  "composition": "neonate-weight-paracetamol",
+  "composition_hash": "2066378c8e5b2303c407c536b826ebe95b828393ca56aaec2b91ae28a2cd1b32",
+  "flattened_hash": "97d7779f66c651b5c6cb39d2f36c63350d0c65b4efc4c5a53bd085a71641ccc5",
+  "children": [
+    {
+      "namespace": "wt",
+      "semantic_hash": "ffbf42c8d749942797ae94e2292b42bfa96806a718bb76f2ae20125f160d329c",
+      "lowering": {
+        "kind": "generic_ode",
+        "compartments": [
+          "BW"
+        ],
+        "accepted_shapes": [
+          "intravenous bolus",
+          "intravenous finite-duration",
+          "extravascular finite-duration"
+        ]
+      },
+      "ids": {
+        "BW": "wt.BW",
+        "BW0_i": "wt.BW0_i",
+        "BWO": "wt.BWO",
+        "BW_OBS": "wt.BW_OBS",
+        "ETA_BW0": "wt.ETA_BW0",
+        "ETA_KIN": "wt.ETA_KIN",
+        "IIV": "wt.IIV",
+        "KIN": "wt.KIN",
+        "KIN_i": "wt.KIN_i",
+        "KOUT": "wt.KOUT",
+        "SIGMA_BW": "wt.SIGMA_BW",
+        "W0": "wt.W0"
+      },
+      "inlined_individual_parameters": [],
+      "dosing_dropped": true,
+      "data_bindings_dropped": 0
+    },
+    {
+      "namespace": "pk",
+      "semantic_hash": "300477a0bb48caaebe177449dd0a4fe4966a9082ec287b15803ad40d35ffa0ae",
+      "lowering": {
+        "kind": "generic_ode",
+        "compartments": [
+          "A"
+        ],
+        "accepted_shapes": [
+          "intravenous bolus",
+          "intravenous finite-duration"
+        ]
+      },
+      "ids": {
+        "A": "pk.A",
+        "BWCL": "pk.BWCL",
+        "BWREF": "pk.BWREF",
+        "BWV": "pk.BWV",
+        "BW_IN": "pk.BW_IN",
+        "CL0": "pk.CL0",
+        "CL_i": "pk.CL_i",
+        "CONC": "pk.CONC",
+        "CP": "pk.CP",
+        "ETA_CL": "pk.ETA_CL",
+        "ETA_V": "pk.ETA_V",
+        "IIV": "pk.IIV",
+        "SIGMA_PROP": "pk.SIGMA_PROP",
+        "V0": "pk.V0",
+        "V_i": "pk.V_i"
+      },
+      "inlined_individual_parameters": [
+        "pk.CL_i",
+        "pk.V_i"
+      ],
+      "dosing_dropped": false,
+      "data_bindings_dropped": 0
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "child": "wt",
+        "port": "BWO"
+      },
+      "to": {
+        "child": "pk",
+        "port": "BW_IN"
+      },
+      "covariate": "BW"
+    }
+  ],
+  "dose_owner": "pk",
+  "disconnected": [],
+  "feedback": []
+}

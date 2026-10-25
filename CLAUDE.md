@@ -367,7 +367,25 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   of the moving basis): the Laplace value is then the joint observed-data likelihood `p(y, c_O)`
   with missing covariates marginalized, never imputed, and no small-residual construction. A
   command not taught the joint objective refuses a FREM model by name (`mantra-cli`'s
-  `FREM_COMMANDS`); `validation/frem/README.md` is the evidence.
+  `FREM_COMMANDS`); `validation/frem/README.md` is the evidence. Stage 2 adds **trajectories**
+  (`frem.trajectories`, `mantra-model`'s `frem_trajectory.rs`): a covariate measured with error
+  over time is a `generic_ode` state with its own random effects. Its `covariate_measurement`
+  records (`measured_covariates` in the event document; a CSV measurement column emits one per
+  row) are lowered to observations of the trajectory's endpoint, keeping their rows, and
+  `LaplaceContinuous` integrates the response and trajectory effects together. A record is named
+  by its row **and** endpoint (`mantra_engine::is_record_at`), since one CSV row can carry a
+  response and a measurement. The trajectory declares its structural pathway
+  (`structural_parameters`) and its covariance pathway (`associated_effects`, exactly the free
+  Omega cells). A fit of one declaring both first checks they are identifiable apart
+  (`mantra-information`'s `pathway_overlap.rs`: the efficient Laplace expected score information
+  over the two pathways at the starting point), refuses an exact null by name and records the
+  check in `FitResult::pathway_overlap`. Feedback, a dose into the trajectory, a measured
+  covariate read as data and a response reading a trajectory effect are compile errors. `mantra
+  frem predict` conditions on the records up to a cutoff (prospective: later ones kept, excluded,
+  predicted, never read) or on all of them (retrospective), by the Laplace posterior with
+  optional parameter draws. `validation/frem/longitudinal/` is the evidence (the weight/paracetamol
+  example after Krzyzanski et al. 2019, built as a composition, with baseline, interpolation and
+  frozen plug-in controls).
 - Lua model-structure macros (#19) and arbitrary user-supplied code remain explicit
   unsupported cases. Do not add partial shortcuts: implement the full capability and
   derivative contract or preserve the rejection.

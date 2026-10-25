@@ -304,6 +304,15 @@
   "frem-exactness": {
    "class": "core"
   },
+  "frem-longitudinal-exactness": {
+   "class": "core"
+  },
+  "frem-longitudinal-recovery": {
+   "class": "heavy"
+  },
+  "frem-longitudinal-recovery-smoke": {
+   "class": "core"
+  },
   "frem-pharmpy": {
    "class": "core"
   },

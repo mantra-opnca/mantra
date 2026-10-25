@@ -1,0 +1,419 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "neonate-weight-paracetamol",
+    "parameters": [
+      {
+        "id": "wt.W0",
+        "value": 3.61,
+        "unit": {
+          "symbol": "kg"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "wt.KIN",
+        "value": 0.0085,
+        "unit": {
+          "symbol": "kg/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "wt.KOUT",
+        "value": 0.002,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "wt.SIGMA_BW",
+        "value": 0.135,
+        "unit": {
+          "symbol": "kg"
+        },
+        "domain": "positive",
+        "role": "residual"
+      },
+      {
+        "id": "pk.CL0",
+        "value": 0.556,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "pk.V0",
+        "value": 3.51,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "pk.BWCL",
+        "value": 1.67,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "real",
+        "role": "structural"
+      },
+      {
+        "id": "pk.BWV",
+        "value": 1.11,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "real",
+        "role": "structural"
+      },
+      {
+        "id": "pk.BWREF",
+        "value": 3.226,
+        "unit": {
+          "symbol": "kg"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "pk.SIGMA_PROP",
+        "value": 0.166,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "wt.ETA_BW0",
+          "wt.ETA_KIN",
+          "pk.ETA_CL",
+          "pk.ETA_V"
+        ],
+        "covariance": [
+          [
+            0.00962,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0841,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0925,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0315
+          ]
+        ],
+        "structure": {
+          "kind": "block_diagonal",
+          "blocks": [
+            [
+              "wt.ETA_BW0"
+            ],
+            [
+              "wt.ETA_KIN"
+            ],
+            [
+              "pk.ETA_CL"
+            ],
+            [
+              "pk.ETA_V"
+            ]
+          ]
+        }
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "wt.BW0_i",
+        "unit": {
+          "symbol": "kg"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "wt.W0"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "wt.ETA_BW0"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "wt.KIN_i",
+        "unit": {
+          "symbol": "kg/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "wt.KIN"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "wt.ETA_KIN"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "neonate-weight-paracetamol",
+        "compartments": [
+          "wt.BW",
+          "pk.A"
+        ],
+        "derivatives": [
+          {
+            "op": "subtract",
+            "left": {
+              "op": "individual",
+              "id": "wt.KIN_i"
+            },
+            "right": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "wt.KOUT"
+                },
+                {
+                  "op": "state",
+                  "id": "wt.BW"
+                }
+              ]
+            }
+          },
+          {
+            "op": "negate",
+            "arg": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "divide",
+                  "numerator": {
+                    "op": "multiply",
+                    "args": [
+                      {
+                        "op": "fixed",
+                        "id": "pk.CL0"
+                      },
+                      {
+                        "op": "pow",
+                        "base": {
+                          "op": "divide",
+                          "numerator": {
+                            "op": "state",
+                            "id": "wt.BW"
+                          },
+                          "denominator": {
+                            "op": "fixed",
+                            "id": "pk.BWREF"
+                          }
+                        },
+                        "exponent": {
+                          "op": "fixed",
+                          "id": "pk.BWCL"
+                        }
+                      },
+                      {
+                        "op": "exp",
+                        "arg": {
+                          "op": "random_effect",
+                          "id": "pk.ETA_CL"
+                        }
+                      }
+                    ]
+                  },
+                  "denominator": {
+                    "op": "multiply",
+                    "args": [
+                      {
+                        "op": "fixed",
+                        "id": "pk.V0"
+                      },
+                      {
+                        "op": "pow",
+                        "base": {
+                          "op": "divide",
+                          "numerator": {
+                            "op": "state",
+                            "id": "wt.BW"
+                          },
+                          "denominator": {
+                            "op": "fixed",
+                            "id": "pk.BWREF"
+                          }
+                        },
+                        "exponent": {
+                          "op": "fixed",
+                          "id": "pk.BWV"
+                        }
+                      },
+                      {
+                        "op": "exp",
+                        "arg": {
+                          "op": "random_effect",
+                          "id": "pk.ETA_V"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "state",
+                  "id": "pk.A"
+                }
+              ]
+            }
+          }
+        ],
+        "dosing": {
+          "mode": "routes",
+          "iv": {
+            "compartment": "pk.A"
+          }
+        },
+        "initial_state": {
+          "wt.BW": {
+            "source": "individual",
+            "id": "wt.BW0_i"
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "wt.BW_OBS",
+        "component": "neonate-weight-paracetamol",
+        "prediction": {
+          "compartment": {
+            "id": "wt.BW"
+          }
+        },
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "wt.SIGMA_BW"
+        }
+      },
+      {
+        "id": "pk.CONC",
+        "component": "neonate-weight-paracetamol",
+        "prediction": {
+          "output": {
+            "id": "pk.CP"
+          }
+        },
+        "likelihood": {
+          "kind": "proportional_normal",
+          "sigma_prop": "pk.SIGMA_PROP"
+        }
+      }
+    ],
+    "interface": {
+      "outputs": [
+        {
+          "id": "wt.BWO",
+          "unit": {
+            "symbol": "kg"
+          },
+          "expression": {
+            "op": "state",
+            "id": "wt.BW"
+          }
+        },
+        {
+          "id": "pk.CP",
+          "unit": {
+            "symbol": "mg/L"
+          },
+          "expression": {
+            "op": "divide",
+            "numerator": {
+              "op": "state",
+              "id": "pk.A"
+            },
+            "denominator": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "pk.V0"
+                },
+                {
+                  "op": "pow",
+                  "base": {
+                    "op": "divide",
+                    "numerator": {
+                      "op": "state",
+                      "id": "wt.BW"
+                    },
+                    "denominator": {
+                      "op": "fixed",
+                      "id": "pk.BWREF"
+                    }
+                  },
+                  "exponent": {
+                    "op": "fixed",
+                    "id": "pk.BWV"
+                  }
+                },
+                {
+                  "op": "exp",
+                  "arg": {
+                    "op": "random_effect",
+                    "id": "pk.ETA_V"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.generic_ode"
+  ],
+  "extensions": {}
+}
