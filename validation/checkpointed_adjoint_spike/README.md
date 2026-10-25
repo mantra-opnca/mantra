@@ -70,36 +70,28 @@ Production code (additive, `generic_ode` only):
 - `crates/mantra-engine/src/lib.rs`: `conditional_nll_adjoint_gradient`.
 - `crates/mantra-engine/src/telemetry.rs`: a `SolveOrder::Adjoint` bucket.
 
-**Events.** `simulate_subject_ode_forward_adjoint` handles multiple boluses and infusions through
-diffsol's own `root_adjoint_implicit`/`reset_adjoint_implicit` builder API rather than hand-rolled
-segment chaining: diffsol 0.16.2's source and test suite
-(`exponential_decay_with_single_reset_root_problem_adjoint`) confirm that
-`solve_dense_with_checkpointing` splits checkpoints at registered reset events and
-`solve_adjoint_backwards_pass` carries the costate across each boundary via
-`apply_reset_with_adjoint`.
+**Events.** `simulate_subject_ode_forward_adjoint` splits a subject at every dose boundary after
+`t=0` (a bolus, an infusion start or stop) and at every reset, into chunks that are each one
+continuous solve, chained by their end states (issues #105, #261). diffsol itself is given no
+event: no root and no reset.
 
-- Every boundary the codebase executes (`BolusDose`, `InfusionStart`, `InfusionStop`) is an affine
-  jump with identity state-Jacobian and zero parameter-Jacobian (`apply_ode_boundary_effect`'s
-  semantics: a dose amount or infusion rate is subject data, never a model parameter). So every
-  boundary strictly after `t=0` becomes one time-only root (`y[k] = t - t_event_k`, zero root
-  Jacobian/adjoint/sens-adjoint) paired with one shared reset (identity/negated-identity/zero for
-  `reset_jac`/`reset_adjoint`/`reset_sens_adjoint`, following diffsol's
-  `exponential_decay_reset_y_plus_2r_*` precedent for an identity-shaped reset).
-- A boundary at exactly `t=0` is folded into the initial condition (`y0` for a bolus,
-  `initial_infusion_rate` for an infusion start/stop) instead of becoming a root. A root registered
-  exactly at the start of integration breaks diffsol's root detection (History, `1a936ce6`), so
-  this is a genuine restriction on where a root may be placed. Because dose amounts are data, the initial state is parameter-independent
-  (`dy0/dtheta = 0`) and `init_sens_adjoint` is the zero closure.
-- The active infusion rate is a piecewise-constant function of `t` inside `rhs`/`jac`
-  (`initial_infusion_rate` plus every `InfusionStart`/`InfusionStop` delta at or before `t`), since
-  one diffsol solve spans every segment; `rhs_adjoint`/`rhs_sens_adjoint` need no equivalent
-  change, since an additive state-/parameter-independent term contributes zero to any
-  Jacobian-transpose action.
-- Rejected as `MantraError::Unsupported`: two boundary events within `1e-9` (relative to the
-  subject's time scale) of each other (simultaneous root firing is a deliberate non-goal, not a
-  silently approximated case); `ExtravascularDose` (unsupported for `generic_ode` regardless); and
-  every solver method except `bdf` (diffsol's adjoint machinery is not available for
-  `esdirk34`/`tsit45`, and `rodas4` is the repository's own integrator with no adjoint capability).
+- A boundary opens its chunk at the chunk's `t=0`, where it is folded into the initial condition
+  (`y0` for a bolus, the chunk's constant inflow rates for an infusion). Infusions in force across
+  a split carry into the next chunk, each into its own route's compartment, and so do the transit
+  doses given since the last reset, which go on absorbing.
+- A chunk is chained to the next through the compartments that survive the boundary between them
+  (all of them for a dose): a forward-only pass collects each chunk's end state, and the backward
+  passes seed the cotangent of the next chunk's initial state on that end state.
+- The forward pass is the engine's own loop (`drive_checkpointed_forward_run`), which records
+  diffsol's checkpoints and reads a target at a stop time the solver reached a rounding short of
+  where it stopped (the rule the engine's other loops follow); the backward pass is given that
+  time. The backward solver is built as diffsol builds it (`bdf_adjoint_solver`), except on a chunk
+  too short for diffsol's first-step estimate, which reads the forward solution before the chunk's
+  start; there it starts from the forward pass's last step.
+- Rejected as `MantraError::Unsupported`: `ExtravascularDose` (unsupported for `generic_ode`
+  regardless) and every solver method except `bdf` (diffsol's adjoint machinery is not available
+  for `esdirk34`/`tsit45`, and `rodas4` is the repository's own integrator with no adjoint
+  capability).
 
 **Residual parameters and the eta prior** are handled as in
 `conditional_nll_directional_derivative`: residual parameters never enter the `generic_ode` RHS,
@@ -144,10 +136,9 @@ Multi-segment fixtures, `checkpointed_adjoint_multisegment_oracle_validation`
 Both are inside the 1e-4 gate, comparable to the single-segment fixtures.
 <!-- multisegment:end -->
 
-The single-segment examples reproduce their numbers exactly with multi-segment support in place, confirming that the
-`nroots=0` case (no boundary after `t=0`) degenerates to the single-segment behavior; they also
-reproduce them exactly with the batched-probe closures, confirming that change is a pure
-algorithmic restructuring.
+The single-segment examples reproduce their numbers exactly with multi-segment support in place, confirming that a
+subject with no boundary after `t=0` is the single-segment solve; they also reproduce them exactly
+with the batched-probe closures, confirming that change is a pure algorithmic restructuring.
 
 **Tolerance.** All examples run at diffsol tolerances `rtol=1e-10`/`atol=1e-12`, tighter than the
 module's usual `1e-8`/`1e-10` (`solve_ode_segment`'s choice). The accuracy gap between the two
@@ -211,6 +202,16 @@ cargo run --release -p mantra-fit --example checkpointed_adjoint_benchmark
 On demand; not part of `just validation`.
 
 ## History
+
+- 2026-10-25: infusion boundaries after `t=0` split the subject as boluses do, and diffsol is given
+  no root or reset. Three faults went with that: diffsol's own forward loop panicked where BDF
+  stopped a rounding short of its stop time and its root finder panicked on a transit design with
+  an infusion after `t=0`; a chunk did not carry the transit doses given before it (the gradient
+  after an iv bolus following a transit dose was off by about fifteen times its own size); and
+  diffsol's own constructor of the backward pass panicked on a short chunk starting with drug on
+  board (boluses 0.01 apart). The engine tests
+  `the_checkpointed_adjoint_carries_transit_absorption_and_infusion_boundaries_across_its_splits`
+  and `the_checkpointed_forward_pass_reads_a_stop_reached_short_by_rounding` hold them.
 
 - 2026-09-12 (`7b5e7016`): adjoint VJP primitive, single continuous segment (at most one bolus at
   `t=0`), oracle/FD/composability checks, and a benchmark with per-(row, column) probe closures;

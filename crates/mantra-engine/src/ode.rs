@@ -1108,6 +1108,185 @@ where
     Ok((states, sensitivities))
 }
 
+/// The checkpointed adjoint's forward pass (issue #129): diffsol's own
+/// `solve_dense_with_checkpointing` as this file's loop, for a problem with no root (the adjoint
+/// splits a subject at every dose boundary after t = 0). It records the same checkpoints, one
+/// every 500 steps as diffsol's default, with the samples since the last one for the final
+/// segment's Hermite interpolant, and writes the same columns, the problem's outputs at each of
+/// `times` (sorted ascending, none before the solver's time). A drive whose stop time is reached
+/// exactly returns what diffsol's returned, bit for bit.
+///
+/// It differs where the solver stops a rounding short of the stop time (`read_at_stop`): a target
+/// there is read where it stopped. diffsol's loop asserts no target is left and panics, which a
+/// BDF solve does for some stop times. Returns, beside the checkpoints and the columns, the time
+/// the solver reached, which the backward pass must be given for such a target: it applies a
+/// time's seed only at or before the end of the forward solve.
+#[allow(clippy::type_complexity)]
+fn drive_checkpointed_forward_run<'a, Eqn, S>(
+    solver: &mut S,
+    times: &[f64],
+) -> Result<(
+    diffsol::CheckpointingPath<Eqn, S::State>,
+    Vec<Vec<f64>>,
+    f64,
+)>
+where
+    Eqn: diffsol::OdeEquations + diffsol::Op<T = f64> + 'a,
+    S: diffsol::OdeSolverMethod<'a, Eqn>,
+{
+    use diffsol::{NonLinearOp, Op, Vector};
+    const STEPS_BETWEEN_CHECKPOINTS: usize = 500;
+    let failure = |e| ode_solver_failure("generic_ode adjoint forward solve failed", e);
+    if solver.problem().integrate_out || solver.problem().eqn.root().is_some() {
+        return Err(MantraError::Numerical(
+            "checkpointed adjoint: the forward pass drives a problem with no root and \
+outputs read from the state"
+                .into(),
+        ));
+    }
+    let Some(&stop) = times.last() else {
+        return Err(MantraError::Numerical(
+            "checkpointed adjoint: a forward pass needs a time to stop at".into(),
+        ));
+    };
+    let ctx = solver.problem().context().clone();
+    let nstates = solver.problem().eqn.rhs().nstates();
+    let mut y = Eqn::V::zeros(nstates, ctx.clone());
+    let mut output = solver
+        .problem()
+        .eqn
+        .out()
+        .map(|out| Eqn::V::zeros(out.nout(), ctx));
+    let mut columns: Vec<Vec<f64>> = Vec::with_capacity(times.len());
+
+    solver.set_stop_time(stop).map_err(failure)?;
+    // The samples since the last checkpoint: `(t, y, dy)` at each accepted step.
+    let sample = |solver: &S, ts: &mut Vec<f64>, ys: &mut Vec<Eqn::V>, ydots: &mut Vec<Eqn::V>| {
+        ts.push(solver.state().t);
+        ys.push(solver.state().y.clone());
+        ydots.push(solver.state().dy.clone());
+    };
+    let mut checkpoints = vec![solver.state_clone()];
+    let (mut ts, mut ys, mut ydots) = (Vec::new(), Vec::new(), Vec::new());
+    sample(solver, &mut ts, &mut ys, &mut ydots);
+    let mut steps_since_checkpoint = 0;
+    loop {
+        let stopped = solver.step().map_err(failure)?;
+        match stopped {
+            diffsol::OdeSolverStopReason::InternalTimestep => {
+                sample(solver, &mut ts, &mut ys, &mut ydots);
+                steps_since_checkpoint += 1;
+                if steps_since_checkpoint > STEPS_BETWEEN_CHECKPOINTS {
+                    checkpoints.push(solver.checkpoint());
+                    (ts, ys, ydots) = (Vec::new(), Vec::new(), Vec::new());
+                    sample(solver, &mut ts, &mut ys, &mut ydots);
+                    steps_since_checkpoint = 0;
+                }
+            }
+            diffsol::OdeSolverStopReason::TstopReached => {}
+            diffsol::OdeSolverStopReason::RootFound(..) => {
+                unreachable!("the checkpointed adjoint's forward problem has no root")
+            }
+        }
+        let at_stop = matches!(stopped, diffsol::OdeSolverStopReason::TstopReached);
+        while columns.len() < times.len() {
+            let state = solver.state();
+            let target = times[columns.len()];
+            let at = if target <= state.t {
+                target
+            } else if at_stop && read_at_stop(target, state.t, state.h)? {
+                state.t
+            } else {
+                break;
+            };
+            solver.interpolate_inplace(at, &mut y).map_err(failure)?;
+            let read = match (solver.problem().eqn.out(), output.as_mut()) {
+                (Some(out), Some(output)) => {
+                    out.call_inplace(&y, at, output);
+                    &*output
+                }
+                _ => &y,
+            };
+            columns.push((0..read.len()).map(|i| read.get_index(i)).collect());
+        }
+        if at_stop {
+            break;
+        }
+    }
+    sample(solver, &mut ts, &mut ys, &mut ydots);
+    checkpoints.push(solver.state_clone());
+    let last_segment = diffsol::HermiteInterpolator::new(ys, ydots, ts);
+    let start = checkpoints.len() - 2;
+    let checkpointing =
+        diffsol::Checkpointing::new::<S>(None, start, checkpoints, Some(last_segment));
+    Ok((vec![checkpointing], columns, solver.state().t))
+}
+
+/// diffsol's `bdf_solver_adjoint` (issue #129) with its first step chosen where diffsol's own
+/// choice would leave the forward solve. diffsol starts the backward pass from the forward pass's
+/// last step and replaces it by its step-size estimate, which evaluates the adjoint equations once
+/// at `h0` before the backward pass's start (`h0 = 0.01 |y|/|y'|`, about a hundredth of the
+/// adjoint's fastest time constant, or `1e-6`): on a forward solve shorter than that, the forward
+/// solution is read before its start, and diffsol unwraps the refusal and panics. That happens
+/// to a chunk the adjoint splits short, as a one-minute infusion is. There the backward pass
+/// starts from the forward pass's last step, the step diffsol assigns before its estimate, which
+/// lies within the solve; everywhere else the estimate is diffsol's, bit for bit.
+#[allow(clippy::type_complexity)]
+fn bdf_adjoint_solver<'a, Eqn, S>(
+    problem: &'a OdeSolverProblem<Eqn>,
+    checkpointer: diffsol::CheckpointingPath<Eqn, S::State>,
+    forward: S,
+    nout: usize,
+) -> std::result::Result<
+    diffsol::Bdf<'a, Eqn, LS, M, diffsol::AdjointEquations<'a, Eqn, S>>,
+    diffsol::DiffsolError,
+>
+where
+    Eqn: diffsol::OdeEquationsImplicitAdjoint<T = f64, V = V, M = M, C = diffsol::NalgebraContext>
+        + 'a,
+    S: OdeSolverMethod<'a, Eqn>,
+{
+    use diffsol::OdeSolverState;
+    let mut augmented = problem.adjoint_equations(checkpointer, Some(forward), Some(nout));
+    let last_h = augmented.last_h();
+    let t = augmented.last_t();
+    let mut newton = diffsol::NewtonNonlinearSolver::new(LS::default(), diffsol::NoLineSearch);
+    let mut state =
+        diffsol::BdfState::new_without_initialise_augmented_at(problem, &mut augmented, t)?;
+    *state.as_mut().t = t;
+    if let Some(h) = last_h {
+        *state.as_mut().h = -h;
+    }
+    state.as_mut().set_consistent(problem, &mut newton)?;
+    state
+        .as_mut()
+        .set_consistent_augmented(problem, &mut augmented, &mut newton)?;
+    // The point diffsol's estimate evaluates at, as `set_step_size` computes it.
+    let probe = {
+        let current = state.as_ref();
+        let d0 = current
+            .y
+            .squared_norm(current.y, &problem.atol, problem.rtol)
+            .sqrt();
+        let d1 = current
+            .dy
+            .squared_norm(current.y, &problem.atol, problem.rtol)
+            .sqrt();
+        if d0 < 1e-5 || d1 < 1e-5 {
+            1e-6
+        } else {
+            0.01 * (d0 / d1)
+        }
+    };
+    if last_h.is_none() || t - probe >= problem.t0 {
+        let h = state.as_ref().h;
+        state
+            .as_mut()
+            .set_step_size(h, &problem.atol, problem.rtol, &augmented, 1);
+    }
+    problem.bdf_solver_adjoint_from_state::<LS, _>(state, augmented)
+}
+
 /// Hands one solve's diffsol-side counters to [`crate::telemetry`], whether it finished or failed
 /// (issue #14: a failed solve's work was lost), and returns its result.
 ///
@@ -1364,16 +1543,6 @@ pub(crate) fn stop_inflow(infusion_rates: &mut [f64], index: usize, rate: f64) -
     }
     infusion_rates[index] = (infusion_rates[index] - rate).max(0.0);
     Ok(())
-}
-
-/// An infusion boundary of one checkpointed-adjoint chunk after `t = 0` (issue #129 round 2): a
-/// diffsol root paired with a shared identity reset. The state is unchanged and a rate is subject
-/// data, never a model parameter. A bolus jump is not a boundary: the adjoint wrapper splits the
-/// subject at it (issue #261).
-#[derive(Clone, Copy)]
-enum AdjointBoundary {
-    InflowStart { index: usize, rate: f64 },
-    InflowStop { index: usize, rate: f64 },
 }
 
 /// Where a dose of `shape` lands, or the route table's rejection of it.
@@ -6275,6 +6444,11 @@ struct AdjointChunkLink {
     /// derive a lag that crosses a reset. `None` for a plan whose likelihoods read no lag leaf.
     lags:
         Option<std::collections::BTreeMap<crate::observed_lag::LagKey, mantra_types::ObservedLag>>,
+    /// Transit-absorbed doses given before this chunk (since the last reset), as `(time, amount)`
+    /// in the chunk's own shifted time, so negative: their absorption continues into it. A chunk
+    /// holds only its own records, so without them a split after a transit dose dropped its
+    /// forcing from every later chunk.
+    transit_history: Vec<(f64, f64)>,
 }
 
 struct AdjointTerminal {
@@ -6329,7 +6503,12 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
     // below carries the end state across it exactly as for a reset. Handing the jump to diffsol as
     // a root + reset instead left the post-jump checkpoint segment mis-resolved whenever an
     // observation lay long after the dose (a depot bolus after t = 0: adjoint gradient off by up to
-    // 100%). Simultaneous boundaries share one chunk (the later ones fold into its initial state).
+    // 100%). An infusion start or stop after t = 0 is a split point too (it changes no amount, so
+    // every compartment survives it): handed to diffsol as a root + identity reset, the forward
+    // pass ran in diffsol's own loop, which panics where its root finder interpolates past its
+    // step or the solver stops a rounding short of its stop time. Split, every chunk is one
+    // continuous solve with no root, driven by `drive_checkpointed_forward_run`. Simultaneous
+    // boundaries share one chunk (the later ones fold into its initial state).
     let mut split_at: Vec<usize> = Vec::new();
     for (index, record) in events.iter().enumerate() {
         if record.time <= 0.0 {
@@ -6337,9 +6516,12 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
         }
         let splits = match record.event {
             EventKind::Reset { .. } => true,
-            EventKind::BolusDose { .. } | EventKind::ExtravascularDose { .. } => matches!(
+            EventKind::BolusDose { .. }
+            | EventKind::ExtravascularDose { .. }
+            | EventKind::InfusionStart { .. }
+            | EventKind::InfusionStop { .. } => !matches!(
                 static_dose_effect(ode, &record.event)?,
-                Some(OdeDoseEffect::Jump { .. })
+                Some(OdeDoseEffect::Transit { .. })
             ),
             _ => false,
         };
@@ -6396,6 +6578,7 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
     let mut origins = Vec::with_capacity(chunk_count);
     let mut end_times: Vec<Option<f64>> = Vec::with_capacity(chunk_count);
     let mut chunk_subjects = Vec::with_capacity(chunk_count);
+    let mut chunk_transit: Vec<Vec<(f64, f64)>> = Vec::with_capacity(chunk_count);
     for (chunk_index, window) in bounds.windows(2).enumerate() {
         let (start, end) = (window[0], window[1]);
         // A split at the very first record (a bolus after t = 0 with nothing before it) leaves chunk
@@ -6407,6 +6590,23 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
         };
         origins.push(origin);
         end_times.push((end < events.len()).then(|| events[end].time - origin));
+        // A reset clears the transit history (a transit-dosed model resets every compartment or
+        // none), so only the transit doses after the last reset before this chunk carry into it.
+        let after_reset = events[..start]
+            .iter()
+            .rposition(|earlier| matches!(earlier.event, EventKind::Reset { .. }))
+            .map_or(0, |index| index + 1);
+        let mut carried_transit = Vec::new();
+        if chunk_index != 0 {
+            for earlier in &events[after_reset..start] {
+                if let Some(OdeDoseEffect::Transit { amount }) =
+                    static_dose_effect(ode, &earlier.event)?
+                {
+                    carried_transit.push((earlier.time - origin, amount));
+                }
+            }
+        }
+        chunk_transit.push(carried_transit);
         let mut chunk: Vec<mantra_data::EventRecord> = Vec::with_capacity(end - start + 1);
         for (offset, record) in events[start..end].iter().enumerate() {
             let mut shifted = record.clone();
@@ -6470,6 +6670,7 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
             }),
             forward_only: true,
             lags: lags.clone(),
+            transit_history: chunk_transit[k].clone(),
         };
         let result = simulate_subject_ode_forward_adjoint_chunk(
             model,
@@ -6496,6 +6697,7 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
             }),
             forward_only: false,
             lags: lags.clone(),
+            transit_history: chunk_transit[k].clone(),
         };
         let result = simulate_subject_ode_forward_adjoint_chunk(
             model,
@@ -6535,9 +6737,10 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
 /// `conditional_nll_adjoint_gradient`'s caller supplies `d(conditional_nll)/d(prediction_i)` per
 /// record via `crate::record_nll_joint_derivatives` — with respect to the joint
 /// `[fixed_log_coordinates(); eta_ids]` coordinate in **one backward diffsol solve**, independent
-/// of parameter count, using diffsol's native `rhs_adjoint_implicit`/`bdf_solver_adjoint`
-/// machinery and its own built-in trajectory checkpointing (`solve_dense_with_checkpointing`)
-/// rather than a hand-rolled checkpoint/replay buffer.
+/// of parameter count, using diffsol's native `rhs_adjoint_implicit` adjoint equations and its
+/// checkpoint types (`Checkpointing`, `HermiteInterpolator`), recorded by this file's own forward
+/// loop (`drive_checkpointed_forward_run`) and solved backwards from a state built by
+/// `bdf_adjoint_solver`, rather than a hand-rolled checkpoint/replay buffer.
 ///
 /// **Scope (round 1):** subjects whose event sequence, after `lower_doses_for_execution`, reduces
 /// to a single continuous integration span — at most one `BolusDose` at time `0.0`, followed only
@@ -6602,9 +6805,9 @@ fn simulate_subject_ode_forward_adjoint_chunk(
     let transit_index = transit_target_index(ode);
     // Issue #93: unlike bolus/infusion, a transit-routed dose never jumps `y0` — it enters
     // continuously through the forcing term, starting at exactly zero at its own nominal time — so
-    // it needs none of the root/reset diffsol machinery below (built exclusively for bolus/
-    // infusion's instantaneous, state-independent jumps). Doses are instead collected into a plain
-    // `(time, amount)` history below, alongside the event loop that already walks every record.
+    // it opens no chunk (the wrapper splits only at a bolus, an infusion boundary or a reset).
+    // Doses are instead collected into a plain `(time, amount)` history below, alongside the event
+    // loop that already walks every record, after the earlier chunks' doses still absorbing.
     let is_transit = matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. });
 
     let lowered = crate::dose_events::lowered_events(subject)?;
@@ -6613,16 +6816,10 @@ fn simulate_subject_ode_forward_adjoint_chunk(
     // issue #129 round 2: a subject's events may freely interleave observation-like records with
     // `BolusDose`/`InfusionStart`/`InfusionStop` boundaries. A dose amount or infusion rate is
     // subject data, never a model parameter, so every such boundary has a zero parameter-Jacobian.
-    // A bolus after t = 0 never reaches this function as a boundary: the wrapper splits the subject
-    // there (issue #261), so its jump is a t = 0 jump of the next chunk and is folded into `y0`
-    // below. An infusion start/stop after t = 0 leaves the state unchanged and becomes one diffsol
-    // root (a pure time-crossing trigger, forcing the solver to stop exactly there) paired with one
-    // shared identity reset — see the `root`/`reset` closures below. A boundary at exactly `t = 0`
-    // is folded directly into the initial condition: registering a root exactly at the start of
-    // integration was tried and empirically breaks diffsol's own root detection (no prior point to
-    // detect a sign change against). More than one boundary event at the same timestamp after
-    // t = 0 is an explicit error (simultaneous root firing is a non-goal, not a
-    // silently-approximated case).
+    // No boundary after t = 0 reaches this function: the wrapper splits the subject at every bolus
+    // (issue #261) and every infusion start or stop, so each opens a chunk and is a t = 0 boundary
+    // of it, folded into `y0` and the chunk's constant inflow rates below. A chunk is then one
+    // continuous solve with no diffsol root or reset.
     // Declared baseline (issue #105) and its exact derivatives in the `[fixed_log; eta]` chart:
     // `baseline_value[i]`/`baseline_sens[i][k]` are compartment `i`'s starting (and reset) amount and
     // `d(amount)/d(theta_k)`. A parameter-valued baseline makes `dy0/dtheta` nonzero, which the
@@ -6655,13 +6852,12 @@ fn simulate_subject_ode_forward_adjoint_chunk(
         None => (baseline_value.clone(), baseline_sens.clone()),
     };
     let mut initial_infusion_rates = vec![0.0; n];
-    let mut boundary_events: Vec<(f64, AdjointBoundary)> = Vec::new();
     let mut observation_records: Vec<&mantra_data::EventRecord> = Vec::new();
     // Issue #93: every transit dose in this chunk, regardless of timing — `t=0` and later doses
     // are treated identically (both just entries in the same flat history), unlike bolus/infusion
-    // above which must special-case `t=0` as a `y0` jump. No root/reset needed (see this
-    // function's preamble comment).
-    let mut transit_history: Vec<(f64, f64)> = Vec::new();
+    // above which must special-case `t=0` as a `y0` jump. The history starts with the transit
+    // doses of earlier chunks, still absorbing (`AdjointChunkLink::transit_history`).
+    let mut transit_history: Vec<(f64, f64)> = link.transit_history.clone();
     for record in events {
         if is_observation_like(&record.event) {
             observation_records.push(record);
@@ -6708,22 +6904,16 @@ compartment (no compartment names): absorption-history state cannot be partially
                     OdeDoseEffect::InflowStop { index, rate } if record.time == 0.0 => {
                         initial_infusion_rates[index] -= rate;
                     }
-                    // The wrapper splits the subject at every bolus after t = 0, so its jump opens
-                    // a chunk and is folded into `y0` above.
-                    OdeDoseEffect::Jump { .. } => {
+                    // The wrapper splits the subject at every bolus and infusion boundary after
+                    // t = 0, so each opens a chunk and is folded in above.
+                    OdeDoseEffect::Jump { .. }
+                    | OdeDoseEffect::InflowStart { .. }
+                    | OdeDoseEffect::InflowStop { .. } => {
                         return Err(MantraError::Numerical(
-                            "checkpointed adjoint: a bolus after t = 0 reached a chunk unsplit \
-(issue #261)"
+                            "checkpointed adjoint: a dose boundary after t = 0 reached a chunk \
+unsplit (issues #129, #261)"
                                 .into(),
                         ));
-                    }
-                    OdeDoseEffect::InflowStart { index, rate } => {
-                        boundary_events
-                            .push((record.time, AdjointBoundary::InflowStart { index, rate }));
-                    }
-                    OdeDoseEffect::InflowStop { index, rate } => {
-                        boundary_events
-                            .push((record.time, AdjointBoundary::InflowStop { index, rate }));
                     }
                 }
             }
@@ -6774,7 +6964,6 @@ compartment (no compartment names): absorption-history state cannot be partially
 
     let time_scale = times
         .iter()
-        .chain(boundary_events.iter().map(|(t, _)| t))
         .chain(link.terminal.iter().map(|terminal| &terminal.time))
         .fold(1.0_f64, |acc, &t| acc.max(t.abs()));
     let boundary_epsilon = 1e-9 * time_scale;
@@ -6792,16 +6981,6 @@ compartment (no compartment names): absorption-history state cannot be partially
     // `dL/dy0` is read from `n` extra identity parameters on the initial condition.
     let extra_params = if link.carried_state.is_some() { n } else { 0 };
     let parameter_count = dimension + extra_params;
-    for pair in boundary_events.windows(2) {
-        if (pair[1].0 - pair[0].0).abs() <= boundary_epsilon {
-            return Err(MantraError::Unsupported(
-                "checkpointed adjoint (issue #129) does not support two boundary events \
-(bolus/infusion) at the same timestamp"
-                    .into(),
-            ));
-        }
-    }
-    let nroots = boundary_events.len();
 
     let param_id_at: Vec<SemanticId> = model
         .fixed_parameter_ids
@@ -6824,30 +7003,6 @@ compartment (no compartment names): absorption-history state cannot be partially
     let plan = Rc::new(model.clone());
     let compartment_ids = ode.compartments.clone();
 
-    // issue #129 round 2: the active infusion rate is a piecewise-constant function of `t` (the
-    // rate active at `t=0`, plus the sum of every `InfusionStart`/`InfusionStop` rate delta at or
-    // before `t` from `boundary_events`, the same schedule the root/reset closures below use) —
-    // mirroring the non-adjoint solve orders' `y[i] = base + infusion_rates[i]` pattern (e.g. `solve_ode_segment`'s own `rhs`), but as a function of `t` instead
-    // of a per-segment captured constant, since one diffsol solve now spans every segment.
-    fn active_infusion_rates_at(
-        initial_infusion_rates: &[f64],
-        boundary_events: &[(f64, AdjointBoundary)],
-        t: f64,
-        epsilon: f64,
-    ) -> Vec<f64> {
-        let mut rates = initial_infusion_rates.to_vec();
-        for (time, event) in boundary_events {
-            if *time > t + epsilon {
-                break;
-            }
-            match event {
-                AdjointBoundary::InflowStart { index, rate } => rates[*index] += rate,
-                AdjointBoundary::InflowStop { index, rate } => rates[*index] -= rate,
-            }
-        }
-        rates
-    }
-
     // Issue #93: resolved once for the whole chunk solve — `t` below is already chunk-relative
     // (matching `active_infusion_rate_at`'s own convention, since every event in this chunk was
     // shifted by `- origin` before reaching this function), so no `segment_start` offset is
@@ -6867,7 +7022,6 @@ compartment (no compartment names): absorption-history state cannot be partially
 
     let rhs_plan = plan.clone();
     let rhs_compartments = compartment_ids.clone();
-    let rhs_boundary_events = boundary_events.clone();
     // Issue #136 decision-gate profiling: independent of `x`/`t`, so build once (see the
     // identical optimization on `solve_ode_segment`'s own `rhs` closure).
     let fixed_map: BTreeMap<SemanticId, ForwardValue> = fixed
@@ -6888,12 +7042,8 @@ compartment (no compartment names): absorption-history state cannot be partially
         for (i, id) in rhs_compartments.iter().enumerate() {
             set_state_leaf(&mut state_map, id, x[i], None);
         }
-        let rhs_infusion_rates = active_infusion_rates_at(
-            &rhs_initial_infusion_rates,
-            &rhs_boundary_events,
-            t,
-            boundary_epsilon,
-        );
+        // Constant over the chunk: every infusion boundary after t = 0 opens a chunk.
+        let rhs_infusion_rates = &rhs_initial_infusion_rates;
         let mut scratch = rhs_scratch.borrow_mut();
         let ok = tape_forward(&rhs_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok();
         // A domain violation inside `transit_input_rate` propagates as NaN, matching
@@ -7240,63 +7390,6 @@ compartment (no compartment names): absorption-history state cannot be partially
         }
     };
 
-    // issue #129 round 2: one time-only root per boundary event (`y[k] = t - t_event_k`) forces
-    // diffsol to stop exactly at each dose/infusion boundary rather than integrating through the
-    // discontinuity — the same reason the non-adjoint solve orders restart a fresh solve at every
-    // event record. A pure time trigger has zero derivative with respect to state or parameters, so
-    // `root_jac`/`root_adjoint`/`root_sens_adjoint` are all the zero map (`nroots == 0` when the
-    // subject has no boundary events after t=0, degenerating to round 1's single-segment shape).
-    let root_times: Vec<f64> = boundary_events.iter().map(|(t, _)| *t).collect();
-    let root = move |_x: &V, _p: &V, t: f64, y: &mut V| {
-        for (k, event_time) in root_times.iter().enumerate() {
-            y[k] = t - event_time;
-        }
-    };
-    let root_jac = move |_x: &V, _p: &V, _t: f64, _v: &V, y: &mut V| {
-        for k in 0..nroots {
-            y[k] = 0.0;
-        }
-    };
-    let root_adjoint = move |_x: &V, _p: &V, _t: f64, _v: &V, y: &mut V| {
-        for i in 0..n {
-            y[i] = 0.0;
-        }
-    };
-    let root_sens_adjoint = move |_x: &V, _p: &V, _t: f64, _v: &V, y: &mut V| {
-        for k in 0..parameter_count {
-            y[k] = 0.0;
-        }
-    };
-
-    // A single shared identity reset applies at every boundary — `InfusionStart`/`InfusionStop`
-    // change nothing in `y` itself (only `active_infusion_rate_at` above, via `t`), and are
-    // registered as roots solely to force the exact stop. (A bolus, whose reset would add its amount
-    // to a compartment, is a chunk split instead: issue #261 measured the diffsol reset-with-jump
-    // adjoint wrong by up to 100% where the identity reset is exact.) The reset has identity
-    // state-Jacobian and zero parameter-Jacobian, so `reset_jac`/`reset_adjoint`/`reset_sens_adjoint`
-    // are fixed shapes — identity, negated identity, and zero respectively — matching diffsol's own
-    // `exponential_decay_reset_y_plus_2r_{jac,adj,sens_adj}` precedent for an identity-shaped reset.
-    let reset = move |x: &V, _p: &V, _t: f64, y: &mut V| {
-        for i in 0..n {
-            y[i] = x[i];
-        }
-    };
-    let reset_jac = move |_x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
-        for i in 0..n {
-            y[i] = v[i];
-        }
-    };
-    let reset_adjoint = move |_x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
-        for i in 0..n {
-            y[i] = -v[i];
-        }
-    };
-    let reset_sens_adjoint = move |_x: &V, _p: &V, _t: f64, _v: &V, y: &mut V| {
-        for k in 0..parameter_count {
-            y[k] = 0.0;
-        }
-    };
-
     // Issue #93: transit forcing's own *derivative* in ktr/n is far more sharply peaked (in time)
     // than the state trajectory it feeds — the state is a smoothed integral of that forcing, so
     // diffsol's forward step-size control (driven by the state's own error estimate) can pass
@@ -7321,8 +7414,6 @@ compartment (no compartment names): absorption-history state cannot be partially
         .rhs_adjoint_implicit(rhs, jac, rhs_adjoint, rhs_sens_adjoint)
         .init_adjoint(init, init_sens_adjoint, n)
         .out_adjoint_implicit(out, out_jac_mul, out_adj_mul, out_sens_adj, output_count)
-        .root_adjoint_implicit(root, root_jac, root_adjoint, root_sens_adjoint, nroots)
-        .reset_adjoint_implicit(reset, reset_jac, reset_adjoint, reset_sens_adjoint)
         .build()
         .map_err(|e| {
             MantraError::Numerical(format!("generic_ode adjoint solver setup failed: {e}"))
@@ -7333,9 +7424,8 @@ compartment (no compartment names): absorption-history state cannot be partially
         MantraError::Numerical(format!("generic_ode adjoint solver setup failed: {e}"))
     })?;
     let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-    let (checkpointer, forward_soln, _stop) = recorded(
-        s.solve_dense_with_checkpointing(&times, None)
-            .map_err(|e| ode_solver_failure("generic_ode adjoint forward solve failed", e)),
+    let (checkpointer, forward_soln, reached) = recorded(
+        drive_checkpointed_forward_run(&mut s, &times),
         telemetry::SolveOrder::Adjoint,
         n,
         times.len(),
@@ -7346,7 +7436,7 @@ compartment (no compartment names): absorption-history state cannot be partially
 
     let terminal_state = terminal_column.map(|column| {
         (0..n)
-            .map(|i| forward_soln.get_index(endpoint_count + i, column))
+            .map(|i| forward_soln[column][endpoint_count + i])
             .collect::<Vec<f64>>()
     });
     if link.forward_only {
@@ -7363,7 +7453,7 @@ compartment (no compartment names): absorption-history state cannot be partially
     let mut dgdu_mat = ctx.dense_mat_zeros::<V>(output_count, times.len());
     for (record, &column) in observation_records.iter().copied().zip(&record_columns) {
         let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
-        let pred = forward_soln.get_index(endpoint, column);
+        let pred = forward_soln[column][endpoint];
         let Some(mut prediction) = value_only_prediction(subject, record, endpoint, pred) else {
             continue;
         };
@@ -7383,11 +7473,14 @@ compartment (no compartment names): absorption-history state cannot be partially
         }
     }
 
-    let adjoint_solver = problem
-        .bdf_solver_adjoint::<LS, _>(checkpointer, Some(s), Some(1))
-        .map_err(|e| {
-            MantraError::Numerical(format!("generic_ode adjoint backward solve failed: {e}"))
-        })?;
+    let adjoint_solver = bdf_adjoint_solver(&problem, checkpointer, s, 1).map_err(|e| {
+        MantraError::Numerical(format!("generic_ode adjoint backward solve failed: {e}"))
+    })?;
+    // The backward pass applies a time's seed only at or before the forward solve's end, so a
+    // last time read where the solver stopped a rounding short of it is given as that time.
+    if let Some(last) = times.last_mut() {
+        *last = last.min(reached);
+    }
     let (state, _) = adjoint_solver
         .solve_adjoint_backwards_pass(&times, &[&dgdu_mat])
         .map_err(|e| ode_solver_failure("generic_ode adjoint backward solve failed", e))?;
@@ -12590,6 +12683,137 @@ mod tests {
         assert!(
             (sensitivity / (-t * exact(t)) - 1.0).abs() < 1e-5,
             "{sensitivity}"
+        );
+
+        // BDF stops short too, and the same loops read its targets.
+        let first_step = problem.bdf::<LS>().unwrap().state().h;
+        let grid = (1..4000).map(move |k| first_step * k as f64 / 4000.0);
+        let stop = grid
+            .clone()
+            .find(|&stop| stops_short(problem.bdf::<LS>().unwrap(), stop))
+            .expect("no stop time in the grid is reached short by bdf");
+        let values = drive_generic_ode_run(
+            &mut problem.bdf::<LS>().unwrap(),
+            &[stop],
+            0.0,
+            stop,
+            |y: &V, _t: f64| y[0],
+        )
+        .unwrap();
+        assert!((values[0] / exact(stop) - 1.0).abs() < 1e-5, "{values:?}");
+        let sensitivity_stop = grid
+            .clone()
+            .find(|&stop| stops_short(problem.bdf_sens::<LS>().unwrap(), stop))
+            .expect("no stop time in the grid is reached short by bdf with sensitivities");
+        let (y, s) = drive_generic_ode_sensitivity_run(
+            &mut problem.bdf_sens::<LS>().unwrap(),
+            &[sensitivity_stop],
+        )
+        .unwrap();
+        let t = sensitivity_stop;
+        assert!((y.get_index(0, 0) / exact(t) - 1.0).abs() < 1e-5);
+        let sensitivity = s[0].get_index(0, 0);
+        assert!(
+            (sensitivity / (-t * exact(t)) - 1.0).abs() < 1e-5,
+            "{sensitivity}"
+        );
+    }
+
+    /// The checkpointed adjoint's forward pass at a stop time BDF reaches a rounding short of
+    /// (issue #129; found after issue #212's fix of the forward loops): diffsol's own
+    /// `solve_dense_with_checkpointing` panics there, as no target may be left at the stop, and
+    /// its backward pass applies a time's seed only at or before the end of the forward solve, so
+    /// given the stop time itself it drops the seed and returns a zero gradient. The forward pass
+    /// reads the target where the solver stopped and the backward pass is given that time; the
+    /// gradient of `y(T)` for `y' = -p y` is then `-T y(T)`. A stop BDF reaches short lies in its
+    /// first step, a solve too short for diffsol's own constructor of the backward pass
+    /// (`bdf_adjoint_solver`), which the test holds too.
+    #[test]
+    fn the_checkpointed_forward_pass_reads_a_stop_reached_short_by_rounding() {
+        let problem = OdeBuilder::<M>::new()
+            .rtol(1e-10)
+            .atol(vec![1e-12])
+            .p(vec![0.003])
+            .sens_rtol(1e-10)
+            .sens_atol(vec![1e-12])
+            .rhs_adjoint_implicit(
+                |x: &V, p: &V, _t: f64, y: &mut V| y[0] = -p[0] * x[0],
+                |_x: &V, p: &V, _t: f64, v: &V, y: &mut V| y[0] = -p[0] * v[0],
+                |_x: &V, p: &V, _t: f64, v: &V, y: &mut V| y[0] = p[0] * v[0],
+                |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| y[0] = x[0] * v[0],
+            )
+            .init_adjoint(
+                |_p: &V, _t: f64, y: &mut V| y[0] = 2.0,
+                |_p: &V, _t: f64, _v: &V, y: &mut V| y[0] = 0.0,
+                1,
+            )
+            .out_adjoint_implicit(
+                |x: &V, _p: &V, _t: f64, y: &mut V| y[0] = x[0],
+                |_x: &V, _p: &V, _t: f64, v: &V, y: &mut V| y[0] = v[0],
+                |_x: &V, _p: &V, _t: f64, v: &V, y: &mut V| y[0] = -v[0],
+                |_x: &V, _p: &V, _t: f64, _v: &V, y: &mut V| y[0] = 0.0,
+                1,
+            )
+            .build()
+            .unwrap();
+        let reached = |stop: f64| {
+            let mut solver = problem.bdf::<LS>().unwrap();
+            solver.set_stop_time(stop).unwrap();
+            while !matches!(
+                solver.step().unwrap(),
+                diffsol::OdeSolverStopReason::TstopReached
+            ) {}
+            solver.state().t
+        };
+        let first_step = problem.bdf::<LS>().unwrap().state().h;
+        let stop = (1..4000)
+            .map(|k| first_step * k as f64 / 4000.0)
+            .find(|&stop| reached(stop) < stop)
+            .expect("no stop time in the grid is reached short by bdf");
+        let exact = 2.0 * math::exp(-0.003 * stop);
+
+        // diffsol's own loop refuses the stop by panicking.
+        let refused = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _ = problem
+                .bdf::<LS>()
+                .unwrap()
+                .solve_dense_with_checkpointing(&[stop], None);
+        }));
+        assert!(refused.is_err());
+
+        let gradient = |backward_time: Option<f64>| {
+            let mut solver = problem.bdf::<LS>().unwrap();
+            let (checkpointer, columns, reached) =
+                drive_checkpointed_forward_run(&mut solver, &[stop]).unwrap();
+            assert!(reached < stop);
+            assert!((columns[0][0] / exact - 1.0).abs() < 1e-5, "{columns:?}");
+            let mut dgdu = problem.context().dense_mat_zeros::<V>(1, 1);
+            dgdu.set_index(0, 0, 1.0);
+            let (state, _) = bdf_adjoint_solver(&problem, checkpointer, solver, 1)
+                .unwrap()
+                .solve_adjoint_backwards_pass(&[backward_time.unwrap_or(reached)], &[&dgdu])
+                .unwrap();
+            state.into_common().sg[0][0]
+        };
+        // diffsol's own constructor of the backward pass panics on so short a solve: its
+        // step-size estimate reads the forward solution before its start.
+        let refused = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut solver = problem.bdf::<LS>().unwrap();
+            let (checkpointer, _, _) =
+                drive_checkpointed_forward_run(&mut solver, &[stop]).unwrap();
+            let _ = problem.bdf_solver_adjoint::<LS, _>(checkpointer, Some(solver), Some(1));
+        }));
+        assert!(refused.is_err());
+        let truth = -stop * exact;
+        let read = gradient(None);
+        // diffsol's backward pass at the adjoint's tolerances (`1e-10`, `1e-12`) carries an
+        // absolute error near `4e-8` in this gradient on every horizon from `1e-3` to `10`.
+        assert!((read - truth).abs() < 1e-7, "{read} vs {truth}");
+        // Given the stop time itself, the backward pass drops the seed.
+        let dropped = gradient(Some(stop));
+        assert!(
+            (dropped - truth).abs() > 0.5 * truth.abs(),
+            "{dropped} vs {truth}"
         );
     }
 

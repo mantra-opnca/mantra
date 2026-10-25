@@ -690,3 +690,85 @@ fn the_matrix_free_directional_derivative_follows_both_inflows() {
         );
     }
 }
+
+#[test]
+fn the_checkpointed_adjoint_carries_transit_absorption_and_infusion_boundaries_across_its_splits() {
+    // The adjoint splits a subject at every dose boundary after t = 0 into chunks that are each
+    // one continuous solve. Wrong implementations caught: a chunk that does not carry the transit
+    // doses given before it (the gradient after an iv bolus at t = 2 was off by 15 times its own
+    // size), an infusion boundary handed to diffsol as a root (its root finder panicked on the
+    // transit design below), and diffsol's own constructor of the backward pass on a short chunk
+    // that starts with drug on board (boluses 0.01 apart into Central, 0.001 into Depot: its
+    // step-size estimate read the forward solution before the chunk's start, and it panicked).
+    let transit = plan_of(&fixture("generic_ode_multi_route_transit.model.json"));
+    let routed = plan_of(&fixture("generic_ode_multi_route.model.json"));
+    let into_central = plan_of(&direct_into("Central"));
+    let into_depot = plan_of(&direct_into("Depot"));
+    type Doses = Vec<(f64, DoseAdministration, Option<f64>)>;
+    let one_minute = Some(100.0 * 60.0);
+    let cases: [(&str, &ExecutableModelPlan, Doses); 7] = [
+        ("transit dose only", &transit, vec![(0.0, Ev, None)]),
+        (
+            "transit dose, then an iv bolus at t=2",
+            &transit,
+            vec![(0.0, Ev, None), (2.0, Iv, None)],
+        ),
+        (
+            "transit dose, then an iv infusion from t=2",
+            &transit,
+            vec![(0.0, Ev, None), (2.0, Iv, Some(30.0))],
+        ),
+        (
+            "transit doses at t=0 and t=4 across an iv bolus at t=2",
+            &transit,
+            vec![(0.0, Ev, None), (2.0, Iv, None), (4.0, Ev, None)],
+        ),
+        (
+            "one-minute iv infusion at t=2",
+            &routed,
+            vec![(0.0, Iv, None), (2.0, Iv, one_minute)],
+        ),
+        (
+            "central boluses at t=2 and 0.01 later",
+            &into_central,
+            vec![(0.0, Iv, None), (2.0, Iv, None), (2.01, Iv, None)],
+        ),
+        (
+            "depot boluses at t=2 and 0.001 later",
+            &into_depot,
+            vec![(0.0, Iv, None), (2.0, Iv, None), (2.001, Iv, None)],
+        ),
+    ];
+    let mut failures = Vec::new();
+    for (name, plan, doses) in &cases {
+        let subject = fitted_design(plan, doses);
+        let error = adjoint_error(plan, &subject);
+        if error.is_nan() || error > 1e-4 {
+            failures.push(format!("{name}: {error:.3e}"));
+        }
+    }
+    // Two infusions starting together after t = 0 (once refused: two roots at one time). Doses
+    // at one time need their own orders, which `design` does not give.
+    let mut together = fitted_design(
+        &routed,
+        &[
+            (0.0, Iv, None),
+            (2.0, Iv, Some(30.0)),
+            (4.0, Ev, Some(25.0)),
+        ],
+    );
+    for record in &mut together.events {
+        if record.time == 4.0 && matches!(record.event, EventKind::InfusionStart { .. }) {
+            record.time = 2.0;
+            record.order = Some(1);
+        }
+    }
+    together.events.sort_by(|a, b| a.time.total_cmp(&b.time));
+    let error = adjoint_error(&routed, &together);
+    if error.is_nan() || error > 1e-4 {
+        failures.push(format!(
+            "two infusions starting together after t=0: {error:.3e}"
+        ));
+    }
+    assert!(failures.is_empty(), "{failures:?}");
+}
