@@ -133,6 +133,57 @@ def exactness_blocks(r):
     return blocks
 
 
+def findings(report):
+    """The page's reading of the full run, each claim checked against the report."""
+    rows = {(s["scenario"], r["arm"], r["estimand"]): r for s in report["scenarios"] for r in s["rows"]}
+    exponents = ("BWCL", "BWV")
+    fixed = ("CL0", "V0", "BWCL", "BWV")
+
+    def ratio(r):
+        return r["mean_standard_error"] / r["empirical_sd"]
+
+    verdicts = [(s, e, r) for (s, a, e), r in rows.items() if a == "joint"]
+    misses = [(s, e, r) for s, e, r in verdicts
+              if not (r["verdict"]["relative_bias_ok"] and r["verdict"]["coverage_ok"])]
+    need(len(misses) == 1 and misses[0][:2] == ("rich", "omega_variance[ETA_KIN]")
+         and misses[0][2]["verdict"]["relative_bias_ok"],
+         "the page states the one joint-arm miss is the rich input-rate variance's coverage")
+    miss = misses[0][2]
+    low = miss["verdict"]["coverage_within"][0]
+    need(miss["chart_coverage"] >= low, "the page states that variance's chart interval covers")
+    joint_bias = max(abs(rows[(s, "joint", e)]["relative_bias"]) for s in ("rich", "sparse") for e in fixed)
+    need(joint_bias <= 0.02, "the page states the joint arm's PK fixed effects are within 2%")
+    baseline = [rows[(s, "baseline", e)]["relative_bias"] for s in ("rich", "sparse") for e in exponents]
+    need(all(b <= -0.10 for b in baseline), "the page states baseline weight understates both exponents by 10% or more")
+    interp = rows[("rich", "interpolation", "BWCL")]
+    need(interp["relative_bias"] <= -0.30 and interp["coverage"] <= 0.25,
+         "the page states rich interpolation attenuates BWCL by 30% or more and covers it at most 0.25")
+    plug_bias = max(abs(rows[(s, "plug_in", e)]["relative_bias"]) for s in ("rich", "sparse") for e in fixed)
+    plug_ratio = [ratio(rows[(s, "plug_in", e)]) for s in ("rich", "sparse") for e in fixed]
+    plug_cover = [rows[(s, "plug_in", e)]["coverage"] for s in ("rich", "sparse") for e in fixed]
+    need(plug_bias <= 0.01 and all(0.85 <= x <= 1.15 for x in plug_ratio) and min(plug_cover) >= 0.88,
+         "the page states the plug-in arm matches the joint arm on this design")
+    return "\n".join([
+        f"- **Joint (FREM).** {len(verdicts) - 1} of {len(verdicts)} verdicts hold, and every PK fixed "
+        f"effect is within {100 * joint_bias:.1f}% of its truth in both designs. The one miss is the "
+        f"coverage of the rich design's input-rate variance by the declared natural-scale interval "
+        f"({miss['coverage']:.2f}); its interval on the chart covers {miss['chart_coverage']:.2f}.",
+        f"- **Baseline weight** understates both weight exponents in both designs (relative bias "
+        f"{100 * min(baseline):+.0f}% to {100 * max(baseline):+.0f}%): the baseline is one weight "
+        f"measured with error, and the weight keeps changing after it.",
+        f"- **Interpolated weight** reads measurement error as weight. In the rich design it "
+        f"attenuates the clearance exponent by {-100 * interp['relative_bias']:.0f}%, and its interval "
+        f"covers the truth in {interp['coverage']:.2f} of replicates.",
+        f"- **The frozen plug-in matches the joint model on this design.** Its PK fixed effects are "
+        f"within {100 * plug_bias:.1f}%, its standard errors are {min(plug_ratio):.2f} to "
+        f"{max(plug_ratio):.2f} of the estimates' spread, and its coverage is at least "
+        f"{min(plug_cover):.2f}. Weight is measured precisely here (an error SD of "
+        f"{report['truth']['SIGMA_BW']:g} kg on a birth weight of {report['truth']['W0']:g} kg), so each subject's weight curve is well determined from the weights alone and "
+        f"freezing it costs little. On this design the joint model's gain over a two-stage plug-in is "
+        f"one fit and history-conditioned prediction, not better PK estimates.",
+    ])
+
+
 def recovery_blocks(report, mode):
     blocks = {}
     root = Path(report["_root"])
@@ -196,6 +247,7 @@ def recovery_blocks(report, mode):
     blocks["verdicts"] = (f"{held} of {len(verdicts)} joint-arm verdicts hold.\n\n" + table(
         ["scenario", "estimand", "relative bias", "tolerance", "coverage", "tolerance", "verdict"], rows,
         left=2)) if mode == "full" else "The smoke tier declares no verdicts."
+    blocks["findings"] = findings(report) if mode == "full" else "The smoke tier states no findings."
     figures = []
     for stem, caption in [("recovery-bias", "Relative bias of the PK estimates by arm."),
                           ("recovery-uncertainty", "Mean reported standard error over the empirical "

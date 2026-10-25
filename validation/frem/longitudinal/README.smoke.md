@@ -87,6 +87,10 @@ No fit failed.
 The smoke tier declares no verdicts.
 <!-- verdicts:end -->
 
+<!-- findings:start -->
+The smoke tier states no findings.
+<!-- findings:end -->
+
 <!-- figures:start -->
 ![Relative bias of the PK estimates by arm.](assets/recovery-bias-smoke.svg)
 

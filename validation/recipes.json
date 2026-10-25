@@ -678,11 +678,11 @@
    "seconds": 152.3
   },
   "frem-longitudinal-recovery": {
-   "head": "9fb7ea537f62374fa88cc318ce3319bad31054eb",
+   "head": "e2b496ae142aceee65d5e9bc8184c3b76160ec04",
    "reports": [
     "validation/frem/longitudinal/reports/recovery.json"
    ],
-   "seconds": 12984.2
+   "seconds": 16946.9
   },
   "frem-pharmpy": {
    "head": "01ba1c810b9695795ce51bde9cb2de9d19b5fc0d",

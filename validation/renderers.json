@@ -605,5 +605,18 @@
    "smoke"
   ],
   "write": true
+ },
+ {
+  "script": "render_frem_longitudinal.py",
+  "args": [
+   "--page",
+   "recovery",
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/frem/longitudinal/reports/recovery.json"
+  ]
  }
 ]
