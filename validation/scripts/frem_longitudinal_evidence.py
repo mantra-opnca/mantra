@@ -3,7 +3,7 @@
 controls, uncertainty propagation, history-conditioned prediction and runtime.
 
 `python3 validation/scripts/frem_longitudinal_evidence.py . --mode smoke|full` simulates
-populations with `frem_weight_pk.py` (closed-form weight, scipy Radau for the concentrations;
+populations with `frem_weight_pk.py` (closed-form weight, scipy DOP853 for the concentrations;
 nothing of the engine generates data) and fits each replicate four ways, as a user would:
 
 - **joint**: the FREM package (`fixtures/weight_pk/weight_pk_frem.model.json`, the composition of

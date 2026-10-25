@@ -45,8 +45,10 @@ reading weight as data, is the control.
   held.
 
 The data are synthetic, from `validation/scripts/frem_weight_pk.py`. Weight comes from its closed
-form; the concentrations come from scipy's Radau method at a relative tolerance of `1e-10`. No
-code is shared with the engine.
+form; the concentrations come from scipy's DOP853 method at a relative tolerance of `1e-12`. No
+code is shared with the engine. The full run on this page (at `e2b496ae`) integrated them with
+scipy's Radau method at `1e-10`, which moved its results in the last digits from one process to
+the next; the two agree to about `1e-10` relative.
 
 ## The arms
 

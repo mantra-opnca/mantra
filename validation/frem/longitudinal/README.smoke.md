@@ -14,11 +14,11 @@
 | joint (FREM) | SIGMA_PROP | 0.166 | 0.1705 | +2.7% | 0.00781 | 1.00 | 0 / 0 |
 | joint (FREM) | omega_variance[ETA_CL] | 0.0925 | 0.1009 | +9.1% | 0.0244 | 1.00 | 0 / 0 |
 | joint (FREM) | omega_variance[ETA_V] | 0.0315 | 0.0247 | -21.6% | 0.0101 | 0.50 | 0 / 0 |
-| joint (FREM) | W0 | 3.61 | 3.607 | -0.1% | 0.0471 | 1.00 | 0 / 0 |
+| joint (FREM) | W0 | 3.61 | 3.607 | -0.1% | 0.047 | 1.00 | 0 / 0 |
 | joint (FREM) | KIN | 0.0085 | 0.008045 | -5.4% | 0.00061 | 1.00 | 0 / 0 |
 | joint (FREM) | SIGMA_BW | 0.135 | 0.1191 | -11.8% | 0.0179 | 0.50 | 0 / 0 |
 | joint (FREM) | omega_variance[ETA_BW0] | 0.00962 | 0.004339 | -54.9% | 0.00566 | 0.50 | 0 / 0 |
-| joint (FREM) | omega_variance[ETA_KIN] | 0.0841 | 0.1751 | +108.3% | 0.0913 | 1.00 | 0 / 0 |
+| joint (FREM) | omega_variance[ETA_KIN] | 0.0841 | 0.1751 | +108.3% | 0.0914 | 1.00 | 0 / 0 |
 | baseline only | CL0 | 0.556 | 0.5762 | +3.6% | 0.0297 | 1.00 | 0 / 0 |
 | baseline only | V0 | 3.51 | 3.435 | -2.1% | 0.169 | 1.00 | 0 / 0 |
 | baseline only | BWCL | 1.67 | 1.43 | -14.4% | 0.328 | 1.00 | 0 / 0 |
@@ -49,7 +49,7 @@
 |---|---|---:|---:|---:|
 | joint (FREM) | CL0 | 0.0448 | 0.0403 | 1.11 |
 | joint (FREM) | V0 | 0.178 | 0.124 | 1.44 |
-| joint (FREM) | BWCL | 0.37 | 0.0206 | 18.00 |
+| joint (FREM) | BWCL | 0.37 | 0.0206 | 17.99 |
 | joint (FREM) | BWV | 0.288 | 0.273 | 1.05 |
 | baseline only | CL0 | 0.0676 | 0.0308 | 2.20 |
 | baseline only | V0 | 0.212 | 0.215 | 0.98 |
@@ -83,10 +83,10 @@
 <!-- runtime:start -->
 | scenario | arm | median wall seconds | median peak RSS (MiB) |
 |---|---|---:|---:|
-| rich | joint (FREM) | 106 | 30 |
-| rich | baseline only | 1.05 | 22 |
-| rich | interpolation | 27.5 | 22 |
-| rich | plug-in (ipp) | 51.5 | 25 |
+| rich | joint (FREM) | 35.3 | 64 |
+| rich | baseline only | 0.595 | 33 |
+| rich | interpolation | 10.3 | 35 |
+| rich | plug-in (ipp) | 17.3 | 54 |
 <!-- runtime:end -->
 
 <!-- failures:start -->

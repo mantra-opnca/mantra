@@ -5,9 +5,15 @@ The simulator shares nothing with the engine. Body weight follows the turnover m
 `dBW/dt = KIN_i - KOUT BW` from `BW(0) = BW0_i`, whose closed form
 `BW(t) = KIN_i/KOUT + (BW0_i - KIN_i/KOUT) exp(-KOUT t)` is evaluated directly; paracetamol
 follows `dA/dt = I(t) - CL(t)/V(t) A` with `CL(t) = CL0 (BW(t)/BWREF)^BWCL exp(eta_CL)` and
-`V(t) = V0 (BW(t)/BWREF)^BWV exp(eta_V)`, integrated by scipy's Radau method at a relative
-tolerance of 1e-10 from one infusion boundary to the next, and observed as `A/V(t)` with
+`V(t) = V0 (BW(t)/BWREF)^BWV exp(eta_V)`, integrated by scipy's DOP853 method at a relative
+tolerance of 1e-12 from one infusion boundary to the next, and observed as `A/V(t)` with
 proportional error. Weights are observed with additive error.
+
+The integrator is explicit so that a population is the same in every process. scipy's Radau,
+used until 2026-10-25, moved its results in the last digits from one process to the next (its
+small matrix products and factorizations go through OpenBLAS, whose rounding there depends on
+where the arrays sit in memory), so the every-commit recovery slice did not rerun exactly. The
+problem is not stiff, and the two agree to about 1e-10 relative.
 
 What the paper has and this does not: time-varying input and loss rates (a delayed, exponentially
 growing `k_in(t)` and a saturating `k_out(t)`, giving the postnatal weight dip and regain), the
@@ -42,7 +48,7 @@ def weight(t, bw0, kin, kout):
 
 
 def concentrations(times, first_dose, bw0, kin, theta, eta_cl, eta_v):
-    """`A(t)/V(t)` at `times` (all at or after `first_dose`), by Radau across every infusion
+    """`A(t)/V(t)` at `times` (all at or after `first_dose`), by DOP853 across every infusion
     boundary."""
     kout = theta["wt.KOUT"]
     ref = theta["pk.BWREF"]
@@ -68,8 +74,8 @@ def concentrations(times, first_dose, bw0, kin, theta, eta_cl, eta_v):
     for boundary in boundaries:
         if boundary > previous:
             # The interval's infusion state is that of its midpoint: boundaries split every change.
-            solution = solve_ivp(rhs, (previous, boundary), [a], method="Radau",
-                                 rtol=1e-10, atol=1e-12, first_step=1e-6)
+            solution = solve_ivp(rhs, (previous, boundary), [a], method="DOP853",
+                                 rtol=1e-12, atol=1e-14)
             a = float(solution.y[0, -1])
         amount[boundary] = a
         previous = boundary
