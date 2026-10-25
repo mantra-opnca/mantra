@@ -2801,7 +2801,7 @@ impl Ctx<'_> {
         if model
             .frem
             .as_ref()
-            .is_some_and(|frem| !frem.covariates.is_empty())
+            .is_some_and(model::frem::FremDeclaration::models_baseline_covariates)
             && !FREM_COMMANDS
                 .iter()
                 .any(|command| self.command == *command || self.command.starts_with("frem-"))
@@ -4685,13 +4685,31 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             // Issue #212: of the declared operators, only the observed Hessian of the population
             // objective differentiates a FREM plan's joint objective; every expected-information
             // operator is of the response model alone.
-            if plan.frem().is_some()
-                && kind != information::InformationKind::PopulationObservedHessian
-            {
+            // A FREM model with categorical covariates (issue #302) is a mixture over their
+            // cells, whose observed Hessian is the class-marginalized one.
+            let cell_table = plan.frem().is_some_and(|block| block.categories.is_some());
+            let observed = if cell_table {
+                information::InformationKind::PopulationMixtureLaplaceNllObservedHessian
+            } else {
+                information::InformationKind::PopulationObservedHessian
+            };
+            if plan.frem().is_some() && kind != observed {
                 anyhow::bail!(
-                    "information kind {kind:?} does not support a FREM model (issue #212): it is \
-                     an expected information of the response model without the covariate \
-                     density; use population_observed_hessian"
+                    "information kind {kind:?} does not support a FREM model (issue #212): {}; \
+                     use {}",
+                    if cell_table {
+                        "a FREM model with categorical covariates is a mixture over their cells \
+                         (issue #302), and only its class-marginalized observed Hessian \
+                         differentiates the joint objective"
+                    } else {
+                        "it is an expected information of the response model without the \
+                         covariate density"
+                    },
+                    if cell_table {
+                        "population_mixture_laplace_nll_observed_hessian"
+                    } else {
+                        "population_observed_hessian"
+                    }
                 );
             }
             let policy = model::RuntimePolicy {

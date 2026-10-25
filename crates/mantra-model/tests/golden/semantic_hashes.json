@@ -1,6 +1,7 @@
 {
   "fixtures/frem/one_compartment_oral_frem.constructed.model.json": "d3dc6354c97649b008f6ebeea237c0cbd8d46f23765cf14ca4d4f5ef67e0df8f",
   "fixtures/frem/one_compartment_oral_frem.model.json": "8fad819729f7cb89b55c65c7c8fd4fbfa7a281abfd37c97c0f992fbd0a44d9b5",
+  "fixtures/frem/one_compartment_oral_frem_categorical.model.json": "47406f3c02a74e789504da2be0ea353a1978fdbba4390f4e3e7447f253e86dda",
   "fixtures/generic_ode_multi_route.model.json": "6c0ba5cde716ac7286c95258d9c8ce0cd54136a398f7c13669dba7775da053cd",
   "fixtures/generic_ode_multi_route_transit.model.json": "b221e17e7dd5a75cc325d37130303e1fc27c1b1f34010e0d2e6e098abf24e0c7",
   "fixtures/generic_ode_transit_fixed_n.model.json": "79677c9f86b6432d069d7390e8e70b2eda91af56dc4e0378e46ff8fdd27c10d4",

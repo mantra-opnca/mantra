@@ -73,6 +73,38 @@
         }
       ]
     },
+    "SimulatedFremCell": {
+      "additionalProperties": false,
+      "description": "One simulated subject's cell of a FREM plan's categorical covariates (issue #302): drawn\nfrom the cell probabilities in the joint experiment, and in the conditional one the recorded\ncell, or where a category is missing, a draw from the cells its recorded covariates allow\nwith their posterior probabilities given its recorded covariates.",
+      "properties": {
+        "drawn": {
+          "description": "Whether the cell was drawn (as against read from the subject's records).",
+          "type": "boolean"
+        },
+        "levels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Each categorical covariate's level.",
+          "type": "object"
+        },
+        "replicate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "replicate",
+        "subject",
+        "levels",
+        "drawn"
+      ],
+      "type": "object"
+    },
     "SimulatedFremCovariate": {
       "additionalProperties": false,
       "description": "One simulated covariate value of a joint FREM simulation.",
@@ -352,6 +384,13 @@
   "additionalProperties": false,
   "description": "A FREM simulation: the experiment it ran, the response records, and for the joint experiment\nthe covariates drawn with them.",
   "properties": {
+    "cells": {
+      "description": "Each simulated subject's cell of the categorical covariates (issue #302).",
+      "items": {
+        "$ref": "#/$defs/SimulatedFremCell"
+      },
+      "type": "array"
+    },
     "covariates": {
       "items": {
         "$ref": "#/$defs/SimulatedFremCovariate"

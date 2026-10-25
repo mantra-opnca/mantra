@@ -52,6 +52,9 @@ pub enum NaturalParameterKind {
     OmegaCovariance,
     /// A FREM covariate coordinate's mean (issue #212), on the identity chart.
     FremMean,
+    /// A categorical FREM level's shift of a covariate coordinate's mean (issue #302), on the
+    /// identity chart.
+    FremLevelShift,
     /// A FREM covariate coordinate's variance, a cell of the joint block (issue #212).
     FremVariance,
     /// A FREM covariate coordinate's covariance with a response effect or another covariate
@@ -1155,8 +1158,15 @@ impl<'a> PopulationMetricField<'a> {
                             format!("mixture_weight_phi_{index}"),
                         )
                     };
+                    // A FREM cell table's weights are its cells' probabilities (issue #302).
+                    let parameter = match self.model.frem().and_then(|b| b.categories.as_ref()) {
+                        Some(cells) => {
+                            format!("frem_cell_probability[{}]", cells.cell_label(index))
+                        }
+                        None => format!("mixture_weight[{}]", class.id.0),
+                    };
                     descriptors.push(NaturalParameterDescriptor {
-                        parameter: format!("mixture_weight[{}]", class.id.0),
+                        parameter,
                         coordinate_parameter,
                         kind: NaturalParameterKind::MixtureWeight,
                         chart: "additive_log_ratio_probability_simplex".into(),
@@ -1959,12 +1969,22 @@ crate::uncertainty_pipeline::impl_metric_field_adapter!(
     stationary_reference
 );
 
-/// The number of natural entries a FREM block reports (issue #212): each covariate's mean, then
-/// the lower triangle of each covariate row of the joint block.
+/// The number of natural entries a FREM block reports (issue #212): each covariate's mean, each
+/// categorical level's shift of a covariate coordinate (issue #302), then the lower triangle of
+/// each covariate row of the joint block.
 fn frem_natural_count(block: &mantra_model::frem::CompiledFremBlock) -> usize {
     let q = block.response_dimension;
     let k = block.dimension();
-    k + (0..k).map(|row| q + row + 1).sum::<usize>()
+    k + frem_coordinate_shifts(block).len() + (0..k).map(|row| q + row + 1).sum::<usize>()
+}
+
+/// A FREM block's covariate-coordinate shifts (issue #302), as indices into its cell table's
+/// shifts.
+fn frem_coordinate_shifts(block: &mantra_model::frem::CompiledFremBlock) -> Vec<usize> {
+    block
+        .categories
+        .as_ref()
+        .map_or_else(Vec::new, |categories| categories.coordinate_shifts())
 }
 
 /// The joint block's effect id at joint index `index`.
@@ -2005,6 +2025,28 @@ fn frem_natural_descriptors(
             },
             endpoint: None,
         });
+    }
+    if let Some(categories) = &block.categories {
+        for index in categories.coordinate_shifts() {
+            let shift = &categories.shifts[index];
+            descriptors.push(NaturalParameterDescriptor {
+                parameter: shift.parameter.0.clone(),
+                coordinate_parameter: format!("frem_shift_{}", shift.parameter.0),
+                kind: NaturalParameterKind::FremLevelShift,
+                chart: "identity".into(),
+                lower_bound: None,
+                upper_bound: None,
+                percent_rse_meaningful: false,
+                derivation: if categories.held_shifts.contains(&index) {
+                    ParameterDerivation::HeldFixed {
+                        declared_value: shift.value,
+                    }
+                } else {
+                    ParameterDerivation::Independent
+                },
+                endpoint: None,
+            });
+        }
     }
     for row in 0..block.dimension() {
         let i = q + row;
@@ -2085,9 +2127,15 @@ fn frem_natural_block(
     }
     let frem_offset = omega_coord_offset + plan.omega_coordinate_dimension();
     let free_means = block.free_means();
+    let free_shifts = block.free_shifts();
     for (position, &(i, j)) in block.factor_entries.iter().enumerate() {
         let rate = if i == j { joint[i][j] } else { 1.0 };
-        moves.push((frem_offset + free_means.len() + position, i, j, rate));
+        moves.push((
+            frem_offset + free_means.len() + free_shifts.len() + position,
+            i,
+            j,
+            rate,
+        ));
     }
     let mut values = Vec::new();
     let mut jacobian = Vec::new();
@@ -2100,6 +2148,17 @@ fn frem_natural_block(
         }
         values.push(*mean);
         jacobian.push(row);
+    }
+    if let Some(categories) = &block.categories {
+        for index in categories.coordinate_shifts() {
+            let mut row = vec![0.0; columns];
+            if let Some(position) = free_shifts.iter().position(|&s| s == index) {
+                row[frem_offset + free_means.len() + position] = 1.0;
+                owning_rows.push(values.len());
+            }
+            values.push(categories.shifts[index].value);
+            jacobian.push(row);
+        }
     }
     let mut entry_rows = vec![0usize; block.factor_entries.len()];
     for i in q..n {
@@ -2146,7 +2205,8 @@ fn frem_coordinates_from_natural(
     for i in 0..q {
         joint[i][..q].copy_from_slice(&omega[i][..q]);
     }
-    let mut cursor = k;
+    let shifts = frem_coordinate_shifts(block);
+    let mut cursor = k + shifts.len();
     for i in q..n {
         for j in 0..=i {
             // A structural zero is corrected, never fed through.
@@ -2163,6 +2223,11 @@ fn frem_coordinates_from_natural(
     let lower = mantra_model::cholesky(&joint)?;
     let mut moved = block.clone();
     moved.means.copy_from_slice(&natural[..k]);
+    if let Some(categories) = moved.categories.as_mut() {
+        for (position, &index) in shifts.iter().enumerate() {
+            categories.shifts[index].value = natural[k + position];
+        }
+    }
     moved.rows = lower[q..].to_vec();
     Ok(moved.coordinates())
 }

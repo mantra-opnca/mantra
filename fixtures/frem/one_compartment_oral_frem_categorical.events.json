@@ -1,0 +1,563 @@
+{
+  "schema_version": "mantra.events/v1alpha5",
+  "units": {
+    "time": "h",
+    "amount": "mg",
+    "concentration": "mg/L"
+  },
+  "covariates": [
+    {
+      "id": "WT",
+      "value": {
+        "type": "numeric",
+        "unit": "kg",
+        "lower": 0.5,
+        "upper": 400.0
+      },
+      "missingness": {
+        "policy": "explicit_states",
+        "states": [
+          "not_recorded"
+        ]
+      }
+    },
+    {
+      "id": "AGE",
+      "value": {
+        "type": "numeric",
+        "unit": "a",
+        "lower": 0.0,
+        "upper": 120.0
+      },
+      "missingness": {
+        "policy": "explicit_states",
+        "states": [
+          "not_recorded"
+        ]
+      }
+    },
+    {
+      "id": "RACE",
+      "value": {
+        "type": "categorical",
+        "levels": [
+          "W",
+          "B",
+          "A"
+        ]
+      },
+      "missingness": {
+        "policy": "explicit_states",
+        "states": [
+          "not_recorded"
+        ]
+      }
+    }
+  ],
+  "records": [
+    {
+      "subject": "S01",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "covariate_value",
+      "covariate": "RACE",
+      "value": "W"
+    },
+    {
+      "subject": "S01",
+      "time": 0.0,
+      "order": null,
+      "source_row": 1,
+      "kind": "covariate_value",
+      "covariate": "WT",
+      "value": 82.0
+    },
+    {
+      "subject": "S01",
+      "time": 0.0,
+      "order": null,
+      "source_row": 2,
+      "kind": "covariate_value",
+      "covariate": "AGE",
+      "value": 35.0
+    },
+    {
+      "subject": "S01",
+      "time": 0.0,
+      "order": null,
+      "source_row": 3,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "S01",
+      "time": 0.5,
+      "order": null,
+      "source_row": 4,
+      "kind": "observation",
+      "value": 1.2932
+    },
+    {
+      "subject": "S01",
+      "time": 1.0,
+      "order": null,
+      "source_row": 5,
+      "kind": "observation",
+      "value": 1.8898
+    },
+    {
+      "subject": "S01",
+      "time": 2.0,
+      "order": null,
+      "source_row": 6,
+      "kind": "observation",
+      "value": 2.9699
+    },
+    {
+      "subject": "S01",
+      "time": 4.0,
+      "order": null,
+      "source_row": 7,
+      "kind": "observation",
+      "value": 2.7284
+    },
+    {
+      "subject": "S01",
+      "time": 8.0,
+      "order": null,
+      "source_row": 8,
+      "kind": "observation",
+      "value": 1.8466
+    },
+    {
+      "subject": "S01",
+      "time": 12.0,
+      "order": null,
+      "source_row": 9,
+      "kind": "observation",
+      "value": 1.646
+    },
+    {
+      "subject": "S02",
+      "time": 0.0,
+      "order": null,
+      "source_row": 10,
+      "kind": "covariate_value",
+      "covariate": "RACE",
+      "value": "B"
+    },
+    {
+      "subject": "S02",
+      "time": 0.0,
+      "order": null,
+      "source_row": 11,
+      "kind": "covariate_value",
+      "covariate": "WT",
+      "value": 61.5
+    },
+    {
+      "subject": "S02",
+      "time": 0.0,
+      "order": null,
+      "source_row": 12,
+      "kind": "covariate_value",
+      "covariate": "AGE",
+      "value": 52.0
+    },
+    {
+      "subject": "S02",
+      "time": 0.0,
+      "order": null,
+      "source_row": 13,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "S02",
+      "time": 0.5,
+      "order": null,
+      "source_row": 14,
+      "kind": "observation",
+      "value": 1.8368
+    },
+    {
+      "subject": "S02",
+      "time": 1.0,
+      "order": null,
+      "source_row": 15,
+      "kind": "observation",
+      "value": 2.5724
+    },
+    {
+      "subject": "S02",
+      "time": 2.0,
+      "order": null,
+      "source_row": 16,
+      "kind": "observation",
+      "value": 2.4744
+    },
+    {
+      "subject": "S02",
+      "time": 4.0,
+      "order": null,
+      "source_row": 17,
+      "kind": "observation",
+      "value": 1.7853
+    },
+    {
+      "subject": "S02",
+      "time": 8.0,
+      "order": null,
+      "source_row": 18,
+      "kind": "observation",
+      "value": 0.6065
+    },
+    {
+      "subject": "S02",
+      "time": 12.0,
+      "order": null,
+      "source_row": 19,
+      "kind": "observation",
+      "value": 0.2167
+    },
+    {
+      "subject": "S03",
+      "time": 0.0,
+      "order": null,
+      "source_row": 20,
+      "kind": "covariate_value",
+      "covariate": "RACE",
+      "missing": "not_recorded"
+    },
+    {
+      "subject": "S03",
+      "time": 0.0,
+      "order": null,
+      "source_row": 21,
+      "kind": "covariate_value",
+      "covariate": "WT",
+      "value": 74.0
+    },
+    {
+      "subject": "S03",
+      "time": 0.0,
+      "order": null,
+      "source_row": 22,
+      "kind": "covariate_value",
+      "covariate": "AGE",
+      "missing": "not_recorded"
+    },
+    {
+      "subject": "S03",
+      "time": 0.0,
+      "order": null,
+      "source_row": 23,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "S03",
+      "time": 0.5,
+      "order": null,
+      "source_row": 24,
+      "kind": "observation",
+      "value": 3.9284
+    },
+    {
+      "subject": "S03",
+      "time": 1.0,
+      "order": null,
+      "source_row": 25,
+      "kind": "observation",
+      "value": 3.7656
+    },
+    {
+      "subject": "S03",
+      "time": 2.0,
+      "order": null,
+      "source_row": 26,
+      "kind": "observation",
+      "value": 4.9405
+    },
+    {
+      "subject": "S03",
+      "time": 4.0,
+      "order": null,
+      "source_row": 27,
+      "kind": "observation",
+      "value": 3.8911
+    },
+    {
+      "subject": "S03",
+      "time": 8.0,
+      "order": null,
+      "source_row": 28,
+      "kind": "observation",
+      "value": 1.6165
+    },
+    {
+      "subject": "S03",
+      "time": 12.0,
+      "order": null,
+      "source_row": 29,
+      "kind": "observation",
+      "value": 0.6392
+    },
+    {
+      "subject": "S04",
+      "time": 0.0,
+      "order": null,
+      "source_row": 30,
+      "kind": "covariate_value",
+      "covariate": "RACE",
+      "value": "A"
+    },
+    {
+      "subject": "S04",
+      "time": 0.0,
+      "order": null,
+      "source_row": 31,
+      "kind": "covariate_value",
+      "covariate": "WT",
+      "missing": "not_recorded"
+    },
+    {
+      "subject": "S04",
+      "time": 0.0,
+      "order": null,
+      "source_row": 32,
+      "kind": "covariate_value",
+      "covariate": "AGE",
+      "value": 28.0
+    },
+    {
+      "subject": "S04",
+      "time": 0.0,
+      "order": null,
+      "source_row": 33,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "S04",
+      "time": 0.5,
+      "order": null,
+      "source_row": 34,
+      "kind": "observation",
+      "value": 1.8519
+    },
+    {
+      "subject": "S04",
+      "time": 1.0,
+      "order": null,
+      "source_row": 35,
+      "kind": "observation",
+      "value": 3.2663
+    },
+    {
+      "subject": "S04",
+      "time": 2.0,
+      "order": null,
+      "source_row": 36,
+      "kind": "observation",
+      "value": 3.2107
+    },
+    {
+      "subject": "S04",
+      "time": 4.0,
+      "order": null,
+      "source_row": 37,
+      "kind": "observation",
+      "value": 2.9563
+    },
+    {
+      "subject": "S04",
+      "time": 8.0,
+      "order": null,
+      "source_row": 38,
+      "kind": "observation",
+      "value": 1.6521
+    },
+    {
+      "subject": "S04",
+      "time": 12.0,
+      "order": null,
+      "source_row": 39,
+      "kind": "observation",
+      "value": 0.9065
+    },
+    {
+      "subject": "S05",
+      "time": 0.0,
+      "order": null,
+      "source_row": 40,
+      "kind": "covariate_value",
+      "covariate": "RACE",
+      "value": "B"
+    },
+    {
+      "subject": "S05",
+      "time": 0.0,
+      "order": null,
+      "source_row": 41,
+      "kind": "covariate_value",
+      "covariate": "WT",
+      "missing": "not_recorded"
+    },
+    {
+      "subject": "S05",
+      "time": 0.0,
+      "order": null,
+      "source_row": 42,
+      "kind": "covariate_value",
+      "covariate": "AGE",
+      "missing": "not_recorded"
+    },
+    {
+      "subject": "S05",
+      "time": 0.0,
+      "order": null,
+      "source_row": 43,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "S05",
+      "time": 0.5,
+      "order": null,
+      "source_row": 44,
+      "kind": "observation",
+      "value": 3.3116
+    },
+    {
+      "subject": "S05",
+      "time": 1.0,
+      "order": null,
+      "source_row": 45,
+      "kind": "observation",
+      "value": 3.4994
+    },
+    {
+      "subject": "S05",
+      "time": 2.0,
+      "order": null,
+      "source_row": 46,
+      "kind": "observation",
+      "value": 3.5291
+    },
+    {
+      "subject": "S05",
+      "time": 4.0,
+      "order": null,
+      "source_row": 47,
+      "kind": "observation",
+      "value": 2.8471
+    },
+    {
+      "subject": "S05",
+      "time": 8.0,
+      "order": null,
+      "source_row": 48,
+      "kind": "observation",
+      "value": 1.1778
+    },
+    {
+      "subject": "S05",
+      "time": 12.0,
+      "order": null,
+      "source_row": 49,
+      "kind": "observation",
+      "value": 0.6562
+    },
+    {
+      "subject": "S06",
+      "time": 0.0,
+      "order": null,
+      "source_row": 50,
+      "kind": "covariate_value",
+      "covariate": "RACE",
+      "missing": "not_recorded"
+    },
+    {
+      "subject": "S06",
+      "time": 0.0,
+      "order": null,
+      "source_row": 51,
+      "kind": "covariate_value",
+      "covariate": "WT",
+      "value": 95.0
+    },
+    {
+      "subject": "S06",
+      "time": 0.0,
+      "order": null,
+      "source_row": 52,
+      "kind": "covariate_value",
+      "covariate": "AGE",
+      "value": 61.0
+    },
+    {
+      "subject": "S06",
+      "time": 0.0,
+      "order": null,
+      "source_row": 53,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "S06",
+      "time": 0.5,
+      "order": null,
+      "source_row": 54,
+      "kind": "observation",
+      "value": 4.4599
+    },
+    {
+      "subject": "S06",
+      "time": 1.0,
+      "order": null,
+      "source_row": 55,
+      "kind": "observation",
+      "value": 5.5721
+    },
+    {
+      "subject": "S06",
+      "time": 2.0,
+      "order": null,
+      "source_row": 56,
+      "kind": "observation",
+      "value": 5.3557
+    },
+    {
+      "subject": "S06",
+      "time": 4.0,
+      "order": null,
+      "source_row": 57,
+      "kind": "observation",
+      "value": 4.0514
+    },
+    {
+      "subject": "S06",
+      "time": 8.0,
+      "order": null,
+      "source_row": 58,
+      "kind": "observation",
+      "value": 1.4435
+    },
+    {
+      "subject": "S06",
+      "time": 12.0,
+      "order": null,
+      "source_row": 59,
+      "kind": "observation",
+      "value": 0.5542
+    }
+  ]
+}

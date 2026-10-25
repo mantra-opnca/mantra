@@ -1029,9 +1029,20 @@ pub fn estimate_sir_uncertainty(
             .iter()
             .any(|descriptor| !matches!(descriptor.derivation, ParameterDerivation::Independent))
     {
-        return Err(MantraError::Validation(
-            "SIR is not supported for a model with held, covariance-replicated or simplex-reference parameters: its natural-space proposal requires every natural parameter to own one free coordinate".into(),
-        ));
+        let reference_cell = parameters.iter().any(|descriptor| {
+            matches!(
+                descriptor.derivation,
+                ParameterDerivation::MixtureWeightReference { .. }
+            ) && descriptor.parameter.starts_with("frem_cell_probability")
+        });
+        return Err(MantraError::Validation(format!(
+            "SIR is not supported for a model with held, covariance-replicated or simplex-reference parameters: its natural-space proposal requires every natural parameter to own one free coordinate{}",
+            if reference_cell {
+                " (a FREM model's categorical cell probabilities are such a simplex: the reference cell's probability owns no coordinate, issue #302)"
+            } else {
+                ""
+            }
+        )));
     }
     let coordinate_covariance = inverse_metric(&metric)?;
     let initial_covariance =

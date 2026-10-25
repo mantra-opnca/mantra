@@ -1458,6 +1458,8 @@ fn truth_values(package: &ModelPackage) -> BTreeMap<String, Estimate> {
             ParameterRole::Structural => "fixed",
             ParameterRole::Residual => "residual",
             ParameterRole::CovariateMean => "covariate_mean",
+            ParameterRole::CovariateLevelShift => "covariate_level_shift",
+            ParameterRole::CovariateCellLogit => "covariate_cell_logit",
         };
         out.insert(
             p.id.0.clone(),

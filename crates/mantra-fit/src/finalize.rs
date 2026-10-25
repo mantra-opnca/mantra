@@ -829,6 +829,21 @@ pub(crate) fn finalize_result(
             config.fixed_effect_metric.description()
         )
     };
+    // A FREM cell table's blocks (issue #302) are each the complete-data information over the
+    // cells: the statement says so rather than name a single-plan operator alone.
+    let metric = if model.frem().is_some_and(|block| block.categories.is_some())
+        && monte_carlo_assemblies == 0
+    {
+        format!(
+            "{metric}; on a FREM cell table (issue #302) each fixed-effect, Omega and residual \
+             block is the complete-data information over the cells, a subject taken in its \
+             observed cell or over the cells its observed categories allow, weighted by the cell \
+             probabilities renormalized over them, and the cell logits take the BHHH weight-block \
+             metric"
+        )
+    } else {
+        metric
+    };
     let conditional_hessian_audit = crate::conditional_hessian_audit::attach(
         crate::conditional_hessian_audit::audit_blocks(
             &mantra_engine::prior_whitened_curvature::single_level_block_curvatures(
@@ -842,7 +857,11 @@ pub(crate) fn finalize_result(
                 policy,
                 config.marginal_approximation,
                 &population_evaluation.objective_name,
-                population_evaluation.failures.len(),
+                crate::frem_cells::blocks_of_failed_subjects(
+                    &model,
+                    &active_population,
+                    &population_evaluation.failures,
+                )?,
             ),
             config.conditional_hessian_flag_below()?,
         ),

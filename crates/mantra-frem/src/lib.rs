@@ -13,6 +13,7 @@
 //! (retrospective), with the random effects' Laplace posterior and the parameters' uncertainty.
 
 pub mod construct;
+pub mod construct_categorical;
 pub mod predict;
 pub mod report;
 pub mod request;
@@ -29,5 +30,6 @@ pub use report::{
     report, FremReport, FremReportRequest, FREM_REPORT_REQUEST_SCHEMA, FREM_REPORT_SCHEMA,
 };
 pub use request::{
-    FremConstructionRequest, FremCovariateRequest, FREM_CONSTRUCTION_REQUEST_SCHEMA,
+    FremCategoricalRequest, FremConstructionRequest, FremCovariateRequest,
+    DEFAULT_MINIMUM_CELL_SUBJECTS, FREM_CONSTRUCTION_REQUEST_SCHEMA,
 };

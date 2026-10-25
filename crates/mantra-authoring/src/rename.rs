@@ -198,6 +198,22 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
         ["scientific_model", "frem", "trajectories", "structural_parameters"] => {
             return Position::Id(IdClass::Parameter)
         }
+        // Categorical FREM covariates (issue #302): the covariate, its levels and reference (the
+        // data's labels), each shift's parameter (under the effect it shifts), the interactions'
+        // covariates, and each cell's logit parameter (its cell's levels are labels).
+        ["scientific_model", "frem", "categorical", "covariate"]
+        | ["scientific_model", "frem", "interactions", "covariates"] => {
+            return Position::Id(IdClass::Covariate)
+        }
+        ["scientific_model", "frem", "categorical", "levels" | "reference"]
+        | ["scientific_model", "frem", "categorical", "model", "shifts", "level"]
+        | ["scientific_model", "frem", "interactions", "shifts", "levels", _]
+        | ["scientific_model", "frem", "cells", "logits", "levels", _] => return Position::Known,
+        ["scientific_model", "frem", "categorical", "model", "shifts", "parameters", _]
+        | ["scientific_model", "frem", "interactions", "shifts", "parameters", _]
+        | ["scientific_model", "frem", "cells", "logits", "parameter"] => {
+            return Position::Id(IdClass::Parameter)
+        }
         _ => {}
     }
     if last == "id" {
@@ -273,6 +289,20 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
 /// The class of the keys of an object at `keys` (array levels marked `[]`), where the object is
 /// a map keyed by ids; an array's item is never one.
 fn map_key_position(keys: &[&str]) -> Option<Position> {
+    // A categorical FREM section's maps (issue #302): a shift's parameters by the effect they
+    // shift, and a cell's or an interaction's levels by covariate.
+    let named: Vec<&str> = keys.iter().copied().filter(|k| *k != "[]").collect();
+    match named.as_slice() {
+        ["scientific_model", "frem", "categorical", "model", "shifts", "parameters"]
+        | ["scientific_model", "frem", "interactions", "shifts", "parameters"] => {
+            return Some(Position::Id(IdClass::RandomEffect))
+        }
+        ["scientific_model", "frem", "interactions", "shifts", "levels"]
+        | ["scientific_model", "frem", "cells", "logits", "levels"] => {
+            return Some(Position::Id(IdClass::Covariate))
+        }
+        _ => {}
+    }
     match keys.last().copied() {
         Some("initial_state" | "state_units") => Some(Position::Id(IdClass::State)),
         Some(
@@ -352,7 +382,18 @@ impl Renamer<'_> {
                     for (mut key, mut child) in entries {
                         self.string(&mut key, key_position, &format!("{path}.<key>"))?;
                         keys.push(key.clone());
-                        self.walk(&mut child, keys, &format!("{path}.{key}"))?;
+                        // A string value of an id-keyed map is classified by its own path where
+                        // that path is a known position (a categorical FREM shift's parameter,
+                        // issue #302); elsewhere such a value is a label, as it always was.
+                        if let Value::String(text) = &mut child {
+                            let key_refs: Vec<&str> = keys.iter().map(String::as_str).collect();
+                            let value_position = position(&key_refs, None);
+                            if !matches!(value_position, Position::Unknown) {
+                                self.string(text, value_position, &format!("{path}.{key}"))?;
+                            }
+                        } else {
+                            self.walk(&mut child, keys, &format!("{path}.{key}"))?;
+                        }
                         keys.pop();
                         map.insert(key, child);
                     }

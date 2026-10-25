@@ -379,8 +379,21 @@ pub(crate) fn evaluate_subject_mixture_agq(
     rule: &AgqRule,
     factor: GridFactor,
 ) -> std::result::Result<SubjectEvaluation, SubjectFailure> {
-    let mut classes = Vec::with_capacity(mixture.classes.len());
-    for (class, &weight) in mixture.classes.iter().zip(mixture.weights.values()) {
+    let admissible = crate::frem::admissible_classes(model, subject).map_err(|err| {
+        subject_failure(
+            subject,
+            EvaluationStage::Predictions,
+            classify_subject_error(&err),
+            err.to_string(),
+            0,
+            Vec::new(),
+        )
+    })?;
+    let mut classes = Vec::with_capacity(admissible.len());
+    for (class, &weight) in admissible
+        .iter()
+        .map(|&index| (&mixture.classes[index], &mixture.weights.values()[index]))
+    {
         let class_model = crate::bind_mixture_class(model, class).map_err(|err| {
             subject_failure(
                 subject,

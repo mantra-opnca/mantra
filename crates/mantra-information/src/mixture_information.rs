@@ -179,6 +179,12 @@ struct SubjectMixtureClosure {
     /// (`SubjectLaplaceImplicitFunctionTheoremClosure::eta_theta_sensitivity`), previously discarded
     /// here.
     per_class_sensitivity: Vec<Vec<Vec<f64>>>,
+    /// The classes the subject was evaluated under, as indices into `mixture.classes`, in the
+    /// order of `per_class_eta_hat` and `per_class_sensitivity`: every class, except on a FREM
+    /// cell table, where a subject is evaluated under the cells its observed categories allow
+    /// (issue #302). Every other per-class field is `K`-long, zero at a class it cannot be in,
+    /// which is the exact derivative there (its posterior is zero).
+    classes: Vec<usize>,
     /// The classes' joint passes offered to a lane pass and how many it computed (issue #17);
     /// zero with no lanes asked for.
     class_passes_offered: usize,
@@ -202,12 +208,16 @@ fn subject_mixture_closure(
     marginal: Marginal<'_>,
     with_hessian: bool,
 ) -> Result<SubjectMixtureClosure> {
-    let weights = mixture.weights.values();
-    let mut nll = Vec::with_capacity(mixture.classes.len());
-    let mut gradients: Vec<Vec<f64>> = Vec::with_capacity(mixture.classes.len());
-    let mut hessians: Vec<Vec<Vec<f64>>> = Vec::with_capacity(mixture.classes.len());
-    let mut per_class_eta_hat: Vec<Vec<f64>> = Vec::with_capacity(mixture.classes.len());
-    let mut per_class_sensitivity: Vec<Vec<Vec<f64>>> = Vec::with_capacity(mixture.classes.len());
+    let all_weights = mixture.weights.values();
+    let admissible = mantra_engine::frem::admissible_classes(model, subject)?;
+    let admitted: Vec<&mantra_model::MixtureClass> =
+        admissible.iter().map(|&k| &mixture.classes[k]).collect();
+    let weights: Vec<f64> = admissible.iter().map(|&k| all_weights[k]).collect();
+    let mut nll = Vec::with_capacity(admitted.len());
+    let mut gradients: Vec<Vec<f64>> = Vec::with_capacity(admitted.len());
+    let mut hessians: Vec<Vec<Vec<f64>>> = Vec::with_capacity(admitted.len());
+    let mut per_class_eta_hat: Vec<Vec<f64>> = Vec::with_capacity(admitted.len());
+    let mut per_class_sensitivity: Vec<Vec<Vec<f64>>> = Vec::with_capacity(admitted.len());
     let mut converged = true;
     let mut damping = 0.0_f64;
 
@@ -319,7 +329,7 @@ fn subject_mixture_closure(
             laplace_at_mode, laplace_closure_at_mode, laplace_joint_pass,
         };
         use crate::subject_axis::AtJointPass;
-        let held: Vec<Result<ClassAtMode>> = mixture.classes.iter().map(at_mode).collect();
+        let held: Vec<Result<ClassAtMode>> = admitted.iter().map(|class| at_mode(class)).collect();
         let at_modes: Vec<Option<Result<_>>> = held
             .iter()
             .map(|held| {
@@ -378,8 +388,8 @@ fn subject_mixture_closure(
         }
         classes
     } else {
-        let mut terms = Vec::with_capacity(mixture.classes.len());
-        for class in &mixture.classes {
+        let mut terms = Vec::with_capacity(admitted.len());
+        for class in &admitted {
             let held = at_mode(class)?;
             let term = term(&held)?;
             terms.push((held, term));
@@ -387,7 +397,7 @@ fn subject_mixture_closure(
         terms
     };
 
-    for (class, (held, term)) in mixture.classes.iter().zip(classes) {
+    for (class, (held, term)) in admitted.iter().copied().zip(classes) {
         let evaluation = held.evaluation;
         let (
             class_nll,
@@ -461,11 +471,14 @@ fn subject_mixture_closure(
         class_hessians.push(share);
     }
 
-    // `P_ik / w_k` recurs in every weight-block formula below (this module's own doc comment).
-    let posterior_over_weight: Vec<f64> =
-        posterior.iter().zip(weights).map(|(p, w)| p / w).collect();
+    // `P_ik / w_k` recurs in every weight-block formula below (this module's own doc comment),
+    // over all `K` classes: zero at a class the subject cannot be in.
+    let k = all_weights.len();
+    let mut posterior_over_weight = vec![0.0; k];
+    for (&class, (p, w)) in admissible.iter().zip(posterior.iter().zip(&weights)) {
+        posterior_over_weight[class] = p / w;
+    }
     let weight_gradient: Vec<f64> = posterior_over_weight.iter().map(|pw| -pw).collect();
-    let k = weights.len();
     let mut weight_hessian = zero_matrix(if with_hessian { k } else { 0 });
     let mut weight_theta_cross = vec![vec![0.0; theta_dim]; if with_hessian { k } else { 0 }];
     if with_hessian {
@@ -474,13 +487,30 @@ fn subject_mixture_closure(
                 weight_hessian[a][b] = posterior_over_weight[a] * posterior_over_weight[b];
             }
         }
-        for (class_index, class_gradient) in gradients.iter().enumerate() {
+        for (&class_index, class_gradient) in admissible.iter().zip(&gradients) {
             for c in 0..theta_dim {
                 weight_theta_cross[class_index][c] =
                     posterior_over_weight[class_index] * (class_gradient[c] - g_bar[c]);
             }
         }
     }
+    let (posterior, class_hessians) = if admissible.len() == k {
+        (posterior, class_hessians)
+    } else {
+        let mut full_posterior = vec![0.0; k];
+        let mut full_shares = if with_hessian {
+            vec![zero_matrix(theta_dim); k]
+        } else {
+            Vec::new()
+        };
+        for (position, &class) in admissible.iter().enumerate() {
+            full_posterior[class] = posterior[position];
+        }
+        for (&class, share) in admissible.iter().zip(class_hessians) {
+            full_shares[class] = share;
+        }
+        (full_posterior, full_shares)
+    };
 
     Ok(SubjectMixtureClosure {
         gradient: g_bar,
@@ -494,6 +524,7 @@ fn subject_mixture_closure(
         weight_theta_cross,
         per_class_eta_hat,
         per_class_sensitivity,
+        classes: admissible,
         class_passes_offered,
         class_passes_in_lanes,
     })
@@ -714,6 +745,18 @@ pub fn mixture_weight_coordinate_names(model: &ExecutableModelPlan) -> Vec<Strin
     };
     if !matches!(mixture.weights, MixtureWeights::Fit { .. }) {
         return Vec::new();
+    }
+    // A FREM cell table's coordinates are its cells' relative logits (issue #302).
+    if let Some(cells) = model.frem().and_then(|block| block.categories.as_ref()) {
+        let reference = cells.cell_label(cells.cells.len() - 1);
+        return (0..cells.cells.len() - 1)
+            .map(|class| {
+                format!(
+                    "frem_cell_logit[{}]_vs_[{reference}]",
+                    cells.cell_label(class)
+                )
+            })
+            .collect();
     }
     let reference = &mixture.classes[mixture.classes.len() - 1].id.0;
     mixture
@@ -1321,12 +1364,17 @@ fn mixture_closure_with_sensitivities(
         .collect();
 
     for (subject_id, subject_closure) in &results {
-        for (class, (eta_hat, sensitivity)) in mixture.classes.iter().zip(
-            subject_closure
-                .per_class_eta_hat
-                .iter()
-                .zip(&subject_closure.per_class_sensitivity),
-        ) {
+        for (class, (eta_hat, sensitivity)) in subject_closure
+            .classes
+            .iter()
+            .map(|&k| &mixture.classes[k])
+            .zip(
+                subject_closure
+                    .per_class_eta_hat
+                    .iter()
+                    .zip(&subject_closure.per_class_sensitivity),
+            )
+        {
             eta_hats
                 .get_mut(&class.id)
                 .expect("populated above from mixture.classes")
@@ -1367,13 +1415,15 @@ fn subject_mixture_adjoint_closure(
     policy: &RuntimePolicy,
     theta_dim: usize,
 ) -> Result<SubjectMixtureAdjointClosure> {
-    let weights = mixture.weights.values();
-    let mut nll = Vec::with_capacity(mixture.classes.len());
-    let mut gradients: Vec<Vec<f64>> = Vec::with_capacity(mixture.classes.len());
+    let all_weights = mixture.weights.values();
+    let admissible = mantra_engine::frem::admissible_classes(model, subject)?;
+    let weights: Vec<f64> = admissible.iter().map(|&k| all_weights[k]).collect();
+    let mut nll = Vec::with_capacity(admissible.len());
+    let mut gradients: Vec<Vec<f64>> = Vec::with_capacity(admissible.len());
     let mut converged = true;
     let mut damping = 0.0_f64;
 
-    for class in &mixture.classes {
+    for class in admissible.iter().map(|&k| &mixture.classes[k]) {
         let class_model = bind_mixture_class(model, class)?;
         let evaluation = evaluate_subject_detailed_seeded(&class_model, subject, policy, None)
             .map_err(|failure| {
@@ -1428,11 +1478,10 @@ fn subject_mixture_adjoint_closure(
         }
     }
 
-    let weight_gradient: Vec<f64> = posterior
-        .iter()
-        .zip(weights)
-        .map(|(p, w)| -(p / w))
-        .collect();
+    let mut weight_gradient = vec![0.0; all_weights.len()];
+    for (&class, (p, w)) in admissible.iter().zip(posterior.iter().zip(&weights)) {
+        weight_gradient[class] = -(p / w);
+    }
 
     Ok(SubjectMixtureAdjointClosure {
         gradient: g_bar,
@@ -1774,12 +1823,17 @@ for this operator"
         .map(|class| (class.id.clone(), std::collections::BTreeMap::new()))
         .collect();
     for (subject_id, subject_closure) in &results {
-        for (class, (eta_hat, sensitivity)) in mixture.classes.iter().zip(
-            subject_closure
-                .per_class_eta_hat
-                .iter()
-                .zip(&subject_closure.per_class_sensitivity),
-        ) {
+        for (class, (eta_hat, sensitivity)) in subject_closure
+            .classes
+            .iter()
+            .map(|&k| &mixture.classes[k])
+            .zip(
+                subject_closure
+                    .per_class_eta_hat
+                    .iter()
+                    .zip(&subject_closure.per_class_sensitivity),
+            )
+        {
             eta_hats
                 .get_mut(&class.id)
                 .expect("populated above from mixture.classes")

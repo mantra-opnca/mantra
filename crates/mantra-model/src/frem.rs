@@ -44,6 +44,24 @@ pub struct FremDeclaration {
     /// [`crate::frem_trajectory`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub trajectories: Vec<crate::frem_trajectory::FremTrajectory>,
+    /// Categorical covariates under the general location model (issue #302;
+    /// [`crate::frem_categorical`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub categorical: Vec<crate::frem_categorical::FremCategorical>,
+    /// Declared interactions of the categorical covariates' mean shifts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub interactions: Vec<crate::frem_categorical::FremInteraction>,
+    /// The categorical covariates' cell table: one relative logit per non-reference cell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cells: Option<crate::frem_categorical::FremCells>,
+}
+
+impl FremDeclaration {
+    /// Whether the section models baseline covariates (continuous or categorical), whose density
+    /// the joint objective scores, as opposed to trajectories alone.
+    pub fn models_baseline_covariates(&self) -> bool {
+        !self.covariates.is_empty() || !self.categorical.is_empty()
+    }
 }
 
 /// One modelled covariate.
@@ -152,6 +170,8 @@ pub struct CompiledFremBlock {
     pub factor_entries: Vec<(usize, usize)>,
     /// The covariates whose mean is held (a held-parameter request): not chart coordinates.
     pub held_means: BTreeSet<usize>,
+    /// The categorical covariates' cell table (issue #302), when the section declares any.
+    pub categories: Option<crate::frem_categorical::CompiledFremCategories>,
 }
 
 impl CompiledFremBlock {
@@ -178,16 +198,32 @@ impl CompiledFremBlock {
             .collect()
     }
 
-    /// The number of chart coordinates: the free means, then the factor entries.
-    pub fn coordinate_dimension(&self) -> usize {
-        self.free_means().len() + self.factor_entries.len()
+    /// The covariate-coordinate shifts of categorical levels that are chart coordinates (issue
+    /// #302), as indices into the cell table's shifts.
+    pub fn free_shifts(&self) -> Vec<usize> {
+        self.categories
+            .as_ref()
+            .map_or_else(Vec::new, |categories| categories.free_coordinate_shifts())
     }
 
-    /// The chart point: each free mean as it is, then each factor entry, its log on the
-    /// diagonal (the joint log-Cholesky chart's own coordinates).
+    /// The number of chart coordinates: the free means, the free coordinate shifts, then the
+    /// factor entries.
+    pub fn coordinate_dimension(&self) -> usize {
+        self.free_means().len() + self.free_shifts().len() + self.factor_entries.len()
+    }
+
+    /// The chart point: each free mean as it is, each free coordinate shift as it is, then each
+    /// factor entry, its log on the diagonal (the joint log-Cholesky chart's own coordinates).
     pub fn coordinates(&self) -> Vec<f64> {
         let q = self.response_dimension;
         let mut coordinates: Vec<f64> = self.free_means().iter().map(|&k| self.means[k]).collect();
+        if let Some(categories) = &self.categories {
+            coordinates.extend(
+                self.free_shifts()
+                    .iter()
+                    .map(|&index| categories.shifts[index].value),
+            );
+        }
         for &(i, j) in &self.factor_entries {
             let value = self.rows[i - q][j];
             coordinates.push(if i == j { math::ln(value) } else { value });
@@ -203,6 +239,13 @@ impl CompiledFremBlock {
             .iter()
             .map(|&k| format!("frem_mean_{}", self.covariates[k].covariate.0))
             .collect();
+        if let Some(categories) = &self.categories {
+            labels.extend(
+                self.free_shifts()
+                    .iter()
+                    .map(|&index| format!("frem_shift_{}", categories.shifts[index].parameter.0)),
+            );
+        }
         labels.extend(
             self.factor_entries
                 .iter()
@@ -226,7 +269,14 @@ impl CompiledFremBlock {
         for (&k, value) in free.iter().zip(coordinates) {
             block.means[k] = *value;
         }
-        for (&(i, j), value) in self.factor_entries.iter().zip(&coordinates[free.len()..]) {
+        let shifts = self.free_shifts();
+        if let Some(categories) = block.categories.as_mut() {
+            for (&index, value) in shifts.iter().zip(&coordinates[free.len()..]) {
+                categories.shifts[index].value = *value;
+            }
+        }
+        let offset = free.len() + shifts.len();
+        for (&(i, j), value) in self.factor_entries.iter().zip(&coordinates[offset..]) {
             block.rows[i - q][j] = if i == j { math::exp(*value) } else { *value };
         }
         Ok(block)
@@ -327,7 +377,7 @@ impl ScientificModel {
             return Ok((std::borrow::Cow::Borrowed(self), None));
         };
         let k = frem.covariates.len();
-        if k == 0 && frem.trajectories.is_empty() {
+        if !frem.models_baseline_covariates() && frem.trajectories.is_empty() {
             return Err(invalid(
                 "a `frem` section must name at least one covariate or trajectory".into(),
             ));
@@ -357,7 +407,7 @@ impl ScientificModel {
                     .into(),
             ));
         }
-        if k == 0 {
+        if !frem.models_baseline_covariates() {
             // Trajectories only: the subject block is the response block as it stands, and the
             // trajectories compile against the plan (`crate::frem_trajectory`).
             let mut model = self.clone();
@@ -404,10 +454,14 @@ impl ScientificModel {
                 block.id.0
             )));
         }
-        let covariate_ids: BTreeSet<&SemanticId> =
-            frem.covariates.iter().map(|c| &c.covariate).collect();
+        let covariate_ids: BTreeSet<&SemanticId> = frem
+            .covariates
+            .iter()
+            .map(|c| &c.covariate)
+            .chain(frem.categorical.iter().map(|c| &c.covariate))
+            .collect();
         let effect_ids: BTreeSet<&SemanticId> = frem.covariates.iter().map(|c| &c.effect).collect();
-        if covariate_ids.len() != k {
+        if covariate_ids.len() != k + frem.categorical.len() {
             return Err(invalid(
                 "a `frem` section names a covariate more than once".into(),
             ));
@@ -534,6 +588,44 @@ impl ScientificModel {
                 }
             }
         }
+        let categories = crate::frem_categorical::compile_categories(
+            self,
+            &frem.categorical,
+            &frem.interactions,
+            frem.cells.as_ref(),
+            &crate::frem_categorical::BlockContext {
+                response_effects: &block.effects[..q],
+                coordinates: frem
+                    .covariates
+                    .iter()
+                    .map(|c| {
+                        (
+                            &c.effect,
+                            match c.transform {
+                                FremTransform::Identity { .. } => c.unit.clone(),
+                                FremTransform::Log { .. } => Unit { symbol: "1".into() },
+                            },
+                        )
+                    })
+                    .collect(),
+                continuous_covariates: frem.covariates.iter().map(|c| &c.covariate).collect(),
+            },
+        )?;
+        if categories.is_some() {
+            self.refuse_reads_of_categorical_parameters()?;
+            if self
+                .residual_effects
+                .iter()
+                .any(|binding| block.effects[..q].contains(&binding.effect))
+            {
+                return Err(unsupported(
+                    "a FREM model with categorical covariates shifts its response effects' \
+                     means by category, and a residual-effect binding reads an effect by \
+                     position, where no shift reaches it (issue #302)"
+                        .into(),
+                ));
+            }
+        }
         let compiled = CompiledFremBlock {
             covariates: frem
                 .covariates
@@ -552,10 +644,14 @@ impl ScientificModel {
             rows: joint[q..].to_vec(),
             factor_entries,
             held_means: BTreeSet::new(),
+            categories,
         };
 
         let mut model = self.clone();
         model.frem = None;
+        if let Some(categories) = &compiled.categories {
+            model.population_mixture = Some(categories.mixture(self)?);
+        }
         let reduced = model
             .random_effects
             .iter_mut()
@@ -579,6 +675,37 @@ impl ScientificModel {
             blocks.retain(|group| !group.is_empty());
         }
         Ok((std::borrow::Cow::Owned(model), Some(compiled)))
+    }
+
+    /// A categorical FREM section's shift and logit parameters are read by the section alone: an
+    /// expression that reads one would count it twice (issue #302).
+    fn refuse_reads_of_categorical_parameters(&self) -> Result<()> {
+        let mut model = self.clone();
+        model.frem = None;
+        let value = serde_json::to_value(&model)
+            .map_err(|error| MantraError::Serialization(error.to_string()))?;
+        let mut reads = Vec::new();
+        collect_reads(&value, &mut reads);
+        for (op, field, id) in reads {
+            if (op, field) != ("fixed", "id") {
+                continue;
+            }
+            if let Some(parameter) = self.parameters.iter().find(|p| {
+                p.id.0 == id
+                    && matches!(
+                        p.role,
+                        ParameterRole::CovariateLevelShift | ParameterRole::CovariateCellLogit
+                    )
+            }) {
+                return Err(unsupported(format!(
+                    "the model reads parameter {} (a `fixed` expression), but it is a \
+                     categorical FREM covariate's shift or cell logit, which the `frem` section \
+                     alone applies (issue #302)",
+                    parameter.id.0
+                )));
+            }
+        }
+        Ok(())
     }
 
     /// A FREM covariate reaches the response only through the joint block: a direct read of
@@ -714,6 +841,17 @@ impl ExecutableModelPlan {
                 .expect("compiled FREM mean is declared");
             parameter.value = *mean;
         }
+        if let Some(categories) = &block.categories {
+            for index in categories.coordinate_shifts() {
+                let shift = &categories.shifts[index];
+                model
+                    .parameters
+                    .iter_mut()
+                    .find(|p| p.id == shift.parameter)
+                    .expect("compiled FREM shift is declared")
+                    .value = shift.value;
+            }
+        }
         let subject = model
             .random_effects
             .iter_mut()
@@ -726,6 +864,30 @@ impl ExecutableModelPlan {
         }
         set_joint_factor(subject, joint, None)?;
         Ok(self.carry_held_into(model.compile()?))
+    }
+
+    /// The categorical shifts of covariate coordinates a held-parameter request holds (issue
+    /// #302): not chart coordinates.
+    pub(crate) fn hold_frem_shifts(&mut self, held: &BTreeSet<SemanticId>) {
+        if let Some(categories) = self.frem.as_mut().and_then(|b| b.categories.as_mut()) {
+            categories.held_shifts = categories
+                .shifts
+                .iter()
+                .enumerate()
+                .filter(|(_, shift)| held.contains(&shift.parameter))
+                .map(|(index, _)| index)
+                .collect();
+        }
+    }
+
+    /// The cell table's weights held where its logits put them (issue #302): `Fixed`, which no
+    /// fitter moves.
+    pub(crate) fn hold_frem_cell_logits(&mut self) {
+        if let Some(mixture) = self.population_mixture.as_mut() {
+            mixture.weights = crate::MixtureWeights::Fixed {
+                values: mixture.weights.values().to_vec(),
+            };
+        }
     }
 
     /// The FREM block itself, as the model's means would be at the given values; the means a
@@ -823,6 +985,27 @@ pub struct FremObjectiveDeclaration {
     /// The sum over evaluated subjects of their covariate marginal density terms.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub covariate_density_nll: Option<f64>,
+    /// The categorical covariates (issue #302), with their levels and reference levels.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub categorical: Vec<FremCategoricalDeclaration>,
+    /// How a missing category enters, where the section has categorical covariates.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub missing_categories: Option<String>,
+    /// What a subject's conditional mode of a shifted response effect is, where the section
+    /// shifts any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub response_effects: Option<String>,
+}
+
+/// One categorical covariate of a [`FremObjectiveDeclaration`] (issue #302).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremCategoricalDeclaration {
+    pub covariate: SemanticId,
+    pub levels: Vec<String>,
+    pub reference: String,
+    /// `"general_location"`.
+    pub model: String,
 }
 
 /// One covariate of a [`FremObjectiveDeclaration`].
@@ -859,6 +1042,44 @@ impl CompiledFremBlock {
                  conversion's Jacobians"
                 .into(),
             covariate_density_nll: None,
+            categorical: self
+                .categories
+                .as_ref()
+                .map_or_else(Vec::new, |categories| {
+                    categories
+                        .covariates
+                        .iter()
+                        .map(|c| FremCategoricalDeclaration {
+                            covariate: c.covariate.clone(),
+                            levels: c.levels.clone(),
+                            reference: c.levels[c.reference].clone(),
+                            model: "general_location".into(),
+                        })
+                        .collect()
+                }),
+            missing_categories: self.categories.as_ref().map(|_| {
+                "the exact finite mixture over the cells a subject's observed categories allow, \
+                 weighted by the cell probabilities; valid where missingness is ignorable (MCAR \
+                 or MAR), never imputed"
+                    .into()
+            }),
+            response_effects: self.categories.as_ref().and_then(|categories| {
+                categories
+                    .shifts
+                    .iter()
+                    .any(|shift| {
+                        matches!(
+                            shift.target,
+                            crate::frem_categorical::ShiftTarget::Response(_)
+                        )
+                    })
+                    .then(|| {
+                        "a subject's conditional mode of a shifted response effect is eta' = eta - \
+                         delta_cell, its effect within its cell; the absolute effect adds the \
+                         cell's shift back"
+                            .into()
+                    })
+            }),
         }
     }
 }
@@ -1015,6 +1236,52 @@ impl ExecutableModelPlan {
         self.binding.frem.as_ref()
     }
 
+    /// The class of the cell table this plan is bound to (issue #302): `None` on a plan without
+    /// categorical FREM covariates, and an error by name on one evaluated without its cell bound.
+    pub fn frem_bound_class(&self) -> Result<Option<usize>> {
+        let Some(categories) = self.frem().and_then(|block| block.categories.as_ref()) else {
+            return Ok(None);
+        };
+        let mixture = SemanticId(crate::frem_categorical::CELL_MIXTURE.into());
+        categories
+            .class_ids
+            .iter()
+            .position(|class| {
+                self.binding
+                    .resolved_mixture_class
+                    .get(&crate::mixture_class_equality_synthetic_id(&mixture, class))
+                    == Some(&1.0)
+            })
+            .map(Some)
+            .ok_or_else(|| {
+                MantraError::Validation(
+                    "a FREM plan with categorical covariates was evaluated without a cell of its \
+                     cell table bound; a subject's term is that of its cell, or the mixture over \
+                     the cells its observed categories allow (issue #302)"
+                        .into(),
+                )
+            })
+    }
+
+    /// The covariate coordinates' means under the bound cell: `mu + delta^z_cell` (issue #302),
+    /// or `mu` on a plan without categorical covariates. `None` on a plan without FREM.
+    pub fn frem_cell_means(&self) -> Result<Option<Vec<f64>>> {
+        self.frem()
+            .map(|block| self.frem_bound_means(block))
+            .transpose()
+    }
+
+    /// [`Self::frem_cell_means`] of `block`.
+    fn frem_bound_means(&self, block: &CompiledFremBlock) -> Result<Vec<f64>> {
+        let mut means = block.means.clone();
+        if let (Some(categories), Some(class)) = (&block.categories, self.frem_bound_class()?) {
+            for (row, mean) in means.iter_mut().enumerate() {
+                *mean += categories.coordinate_shift(class, row);
+            }
+        }
+        Ok(means)
+    }
+
     /// The bound subject's covariate term (`None` on a plan without FREM). A FREM plan that was
     /// never bound to a subject's covariates has no term to give, and fails by name rather than
     /// score the response alone.
@@ -1029,6 +1296,7 @@ impl ExecutableModelPlan {
                     .into(),
             )
         })?;
+        let means = self.frem_bound_means(block)?;
         if binding.observed.is_empty() {
             return Ok(Some(FremSubjectTerm {
                 observed: Vec::new(),
@@ -1044,7 +1312,7 @@ impl ExecutableModelPlan {
             .observed
             .iter()
             .zip(&binding.coordinates)
-            .map(|(&k, z)| z - block.means[k])
+            .map(|(&k, z)| z - means[k])
             .collect();
         let b = forward_solve(&lower, &centred);
         let mut m = vec![vec![0.0; q]; binding.observed.len()];
@@ -1079,6 +1347,7 @@ impl ExecutableModelPlan {
                     .into(),
             )
         })?;
+        let means = self.frem_bound_means(block)?;
         if binding.observed.is_empty() {
             return Ok(Some(-binding.log_jacobian));
         }
@@ -1087,7 +1356,7 @@ impl ExecutableModelPlan {
             .observed
             .iter()
             .zip(&binding.coordinates)
-            .map(|(&k, z)| z - block.means[k])
+            .map(|(&k, z)| z - means[k])
             .collect();
         let whitened = forward_solve(&lower, &centred);
         let log_determinant: f64 = (0..lower.len()).map(|i| math::ln(lower[i][i])).sum();

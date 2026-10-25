@@ -2283,6 +2283,100 @@
         }
       ]
     },
+    "FremCategorical": {
+      "additionalProperties": false,
+      "description": "One categorical covariate of a FREM section.",
+      "properties": {
+        "covariate": {
+          "description": "The time-invariant categorical covariate it models (the event document's id).",
+          "type": "string"
+        },
+        "levels": {
+          "description": "Its levels, which must be the event document's declared levels.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "model": {
+          "$ref": "#/$defs/FremCategoricalModel"
+        },
+        "reference": {
+          "description": "The level every shift is measured from: its shift is zero.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "covariate",
+        "levels",
+        "reference",
+        "model"
+      ],
+      "type": "object"
+    },
+    "FremCategoricalModel": {
+      "description": "How a categorical covariate enters the joint block.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The general location model: a cell probability and an additive mean shift per level.",
+          "properties": {
+            "kind": {
+              "const": "general_location",
+              "type": "string"
+            },
+            "shifts": {
+              "description": "One entry per non-reference level that shifts anything; a level, or a target of a\nlevel, left out has a declared shift of zero.",
+              "items": {
+                "$ref": "#/$defs/FremLevelShift"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "FremCellLogit": {
+      "additionalProperties": false,
+      "properties": {
+        "levels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The cell: one level of every general-location categorical covariate.",
+          "type": "object"
+        },
+        "parameter": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "levels",
+        "parameter"
+      ],
+      "type": "object"
+    },
+    "FremCells": {
+      "additionalProperties": false,
+      "description": "The saturated cell table's relative logits.",
+      "properties": {
+        "logits": {
+          "description": "One `covariate_cell_logit` parameter per cell other than the reference cell:\n`logit = ln(pi_cell / pi_reference)`.",
+          "items": {
+            "$ref": "#/$defs/FremCellLogit"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "logits"
+      ],
+      "type": "object"
+    },
     "FremCovariate": {
       "additionalProperties": false,
       "description": "One modelled covariate.",
@@ -2320,9 +2414,34 @@
       "additionalProperties": false,
       "description": "A model's FREM declaration: the covariates its subject block models jointly with the\nresponse random effects, in the order of the block's trailing rows.",
       "properties": {
+        "categorical": {
+          "description": "Categorical covariates under the general location model (issue #302;\n[`crate::frem_categorical`]).",
+          "items": {
+            "$ref": "#/$defs/FremCategorical"
+          },
+          "type": "array"
+        },
+        "cells": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FremCells"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The categorical covariates' cell table: one relative logit per non-reference cell."
+        },
         "covariates": {
           "items": {
             "$ref": "#/$defs/FremCovariate"
+          },
+          "type": "array"
+        },
+        "interactions": {
+          "description": "Declared interactions of the categorical covariates' mean shifts.",
+          "items": {
+            "$ref": "#/$defs/FremInteraction"
           },
           "type": "array"
         },
@@ -2334,6 +2453,73 @@
           "type": "array"
         }
       },
+      "type": "object"
+    },
+    "FremInteraction": {
+      "additionalProperties": false,
+      "description": "A declared interaction between general-location categorical covariates: shifts of the cells\nthat match a combination of their levels, beyond the sum of the main effects.",
+      "properties": {
+        "covariates": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "shifts": {
+          "items": {
+            "$ref": "#/$defs/FremInteractionShift"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "covariates",
+        "shifts"
+      ],
+      "type": "object"
+    },
+    "FremInteractionShift": {
+      "additionalProperties": false,
+      "properties": {
+        "levels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "One non-reference level of each of the interaction's covariates.",
+          "type": "object"
+        },
+        "parameters": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "levels",
+        "parameters"
+      ],
+      "type": "object"
+    },
+    "FremLevelShift": {
+      "additionalProperties": false,
+      "description": "The mean shift of one non-reference level.",
+      "properties": {
+        "level": {
+          "type": "string"
+        },
+        "parameters": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Target (a response effect of the FREM block, or a continuous covariate coordinate) to its\n`covariate_level_shift` parameter.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "level",
+        "parameters"
+      ],
       "type": "object"
     },
     "FremMeasurementScale": {
@@ -4791,6 +4977,16 @@
         {
           "const": "covariate_mean",
           "description": "The mean of a FREM covariate coordinate (issue #212): read by the `frem` section alone,\nnever by an expression, and a coordinate of the FREM block's chart, not of the structural\nor residual one.",
+          "type": "string"
+        },
+        {
+          "const": "covariate_level_shift",
+          "description": "The mean shift of one level (or one interaction) of a categorical FREM covariate on one\ntarget (issue #302): read by the `frem` section alone. A shift of a response effect is a\nfixed effect of the compiled model; a shift of a covariate coordinate is a FREM chart\ncoordinate beside the means.",
+          "type": "string"
+        },
+        {
+          "const": "covariate_cell_logit",
+          "description": "The relative logit `ln(pi_cell / pi_reference)` of one cell of a FREM section's\ncategorical covariates (issue #302): read by the `frem` section alone, a coordinate of the\ncell table's simplex chart.",
           "type": "string"
         }
       ]

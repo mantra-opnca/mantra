@@ -11,6 +11,7 @@ pub mod distributions;
 mod fixed_jet;
 mod flat_square;
 pub mod frem;
+pub mod frem_categorical;
 pub mod frem_trajectory;
 pub mod gauss_hermite;
 pub mod held;
@@ -367,6 +368,15 @@ pub enum ParameterRole {
     /// never by an expression, and a coordinate of the FREM block's chart, not of the structural
     /// or residual one.
     CovariateMean,
+    /// The mean shift of one level (or one interaction) of a categorical FREM covariate on one
+    /// target (issue #302): read by the `frem` section alone. A shift of a response effect is a
+    /// fixed effect of the compiled model; a shift of a covariate coordinate is a FREM chart
+    /// coordinate beside the means.
+    CovariateLevelShift,
+    /// The relative logit `ln(pi_cell / pi_reference)` of one cell of a FREM section's
+    /// categorical covariates (issue #302): read by the `frem` section alone, a coordinate of the
+    /// cell table's simplex chart.
+    CovariateCellLogit,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -6338,6 +6348,25 @@ fitter never touches"
         plan.population_mixture.as_mut().unwrap().weights = MixtureWeights::Fit {
             initial: weights.clone(),
         };
+        // A FREM cell table's mixture (issue #302) is synthesized from its logit parameters at
+        // every compile, so the weights are written there, as relative logits.
+        if let Some(ids) = plan
+            .frem
+            .as_ref()
+            .and_then(|block| block.categories.as_ref())
+            .map(|categories| categories.logits.clone())
+        {
+            let logits = frem_categorical::CompiledFremCategories::logits_of(&weights);
+            for (id, logit) in ids.iter().zip(logits) {
+                plan.model
+                    .parameters
+                    .iter_mut()
+                    .find(|p| p.id == *id)
+                    .expect("compiled FREM cell logit is declared")
+                    .value = logit;
+            }
+            return Ok(plan);
+        }
         plan.model.population_mixture.as_mut().unwrap().weights =
             MixtureWeights::Fit { initial: weights };
         Ok(plan)
@@ -15453,6 +15482,15 @@ model-sourced {name} would make event times depend on them (issue #99)"
         // random-effect transform then rewrites, so this pass runs first (issue #109).
         let desugared_bounded = desugared_tbs.desugar_bounded_variability()?;
         let desugared = desugared_bounded.desugar_random_effect_transforms()?;
+        // A categorical FREM section's response-effect shifts (issue #302) rewrite every read of
+        // a shifted effect, inside any transform the pass above wrapped it in.
+        let desugared = match frem_block
+            .as_ref()
+            .and_then(|block| block.categories.as_ref())
+        {
+            Some(categories) => frem_categorical::rewrite_response_shifts(&desugared, categories)?,
+            None => desugared,
+        };
         let mut plan = desugared.compile_desugared()?;
         // Restore the ORIGINAL, undesugared model on the plan (matches every other declarative
         // sugar's precedent — e.g. `iov_lumped`/`same` are likewise stored un-expanded) and

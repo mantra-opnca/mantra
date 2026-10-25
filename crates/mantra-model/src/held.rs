@@ -124,6 +124,12 @@ pub struct HeldParameters {
     pub rho: Vec<CompiledHeldGroup>,
     /// Held FREM covariate means (issue #212): their chart coordinates are not free.
     pub covariate_mean: BTreeSet<SemanticId>,
+    /// Held categorical FREM shifts of covariate coordinates (issue #302); a held shift of a
+    /// response effect is a held fixed effect of the compiled model, in `structural`.
+    pub covariate_level_shift: BTreeSet<SemanticId>,
+    /// Whether the cell table's logits are held (issue #302): all of them or none, since the
+    /// cell probabilities are one simplex.
+    pub cell_logits: bool,
 }
 
 /// Resolves a [`HeldParameterRequest`] against a [`ScientificModel`], validating every target and
@@ -158,6 +164,42 @@ pub fn resolve_held_parameters(
         .filter(|p| p.role == ParameterRole::CovariateMean)
         .map(|p| &p.id)
         .collect();
+    // A categorical FREM shift (issue #302) of a continuous covariate's coordinate, as against a
+    // response effect's.
+    let coordinate_effects: BTreeSet<&SemanticId> = model
+        .frem
+        .iter()
+        .flat_map(|frem| frem.covariates.iter().map(|c| &c.effect))
+        .collect();
+    let mut coordinate_shift_ids: BTreeSet<&SemanticId> = BTreeSet::new();
+    let mut response_shift_ids: BTreeSet<&SemanticId> = BTreeSet::new();
+    if let Some(frem) = &model.frem {
+        let main = frem.categorical.iter().flat_map(|c| match &c.model {
+            crate::frem_categorical::FremCategoricalModel::GeneralLocation { shifts } => {
+                shifts.iter().map(|s| &s.parameters).collect::<Vec<_>>()
+            }
+        });
+        let interactions = frem
+            .interactions
+            .iter()
+            .flat_map(|i| i.shifts.iter().map(|s| &s.parameters));
+        for parameters in main.chain(interactions) {
+            for (target, id) in parameters {
+                if coordinate_effects.contains(target) {
+                    coordinate_shift_ids.insert(id);
+                } else {
+                    response_shift_ids.insert(id);
+                }
+            }
+        }
+    }
+    let cell_logit_ids: BTreeSet<&SemanticId> = model
+        .parameters
+        .iter()
+        .filter(|p| p.role == ParameterRole::CovariateCellLogit)
+        .map(|p| &p.id)
+        .collect();
+    let mut held_logits: BTreeSet<&SemanticId> = BTreeSet::new();
 
     let mut resolved = HeldParameters::default();
     let mut claimed_scalar: BTreeSet<SemanticId> = BTreeSet::new();
@@ -178,6 +220,12 @@ pub fn resolve_held_parameters(
                     resolved.residual.insert(id.clone());
                 } else if covariate_mean_ids.contains(id) {
                     resolved.covariate_mean.insert(id.clone());
+                } else if response_shift_ids.contains(id) {
+                    resolved.structural.insert(id.clone());
+                } else if coordinate_shift_ids.contains(id) {
+                    resolved.covariate_level_shift.insert(id.clone());
+                } else if cell_logit_ids.contains(id) {
+                    held_logits.insert(id);
                 } else {
                     return Err(MantraError::Validation(format!(
                         "held-parameter request names {}, which is not a structural or residual parameter of this model",
@@ -241,6 +289,18 @@ pub fn resolve_held_parameters(
         }
     }
 
+    if !held_logits.is_empty() {
+        if held_logits.len() != cell_logit_ids.len() {
+            return Err(MantraError::Unsupported(format!(
+                "held-parameter request holds {} of the FREM cell table's {} logits; the cell \
+                 probabilities are one simplex, so its logits are held all together or not at \
+                 all (issue #302)",
+                held_logits.len(),
+                cell_logit_ids.len()
+            )));
+        }
+        resolved.cell_logits = true;
+    }
     Ok(resolved)
 }
 
@@ -383,13 +443,20 @@ impl ExecutableModelPlan {
         plan.omega_held = held.omega.clone();
         plan.pi_held = held.pi.clone();
         plan.rho_held = held.rho.clone();
-        if !held.covariate_mean.is_empty() {
+        if !held.covariate_mean.is_empty()
+            || !held.covariate_level_shift.is_empty()
+            || held.cell_logits
+        {
             if plan.frem.is_none() {
                 return Err(MantraError::Validation(
-                    "held covariate means need a FREM plan".into(),
+                    "held covariate means, shifts or cell logits need a FREM plan".into(),
                 ));
             }
             plan.hold_frem_means(&held.covariate_mean);
+            plan.hold_frem_shifts(&held.covariate_level_shift);
+            if held.cell_logits {
+                plan.hold_frem_cell_logits();
+            }
         }
         Ok(plan)
     }
@@ -450,10 +517,27 @@ impl ExecutableModelPlan {
         // Which FREM means a request holds (issue #212) is an annotation like the groups above.
         if let (Some(old), Some(new)) = (&self.frem, &mut recompiled.frem) {
             new.held_means.clone_from(&old.held_means);
+            // And which categorical shifts (issue #302) it holds.
+            if let (Some(old), Some(new)) = (&old.categories, &mut new.categories) {
+                new.held_shifts.clone_from(&old.held_shifts);
+            }
             // As are the recorded-unit scales a population's declarations gave.
             for (new, old) in new.covariates.iter_mut().zip(&old.covariates) {
                 new.recorded_scale = old.recorded_scale;
             }
+        }
+        // Held cell logits (issue #302) fix the cell table's weights, which a fresh `compile()`
+        // synthesizes as fitted again.
+        if self
+            .frem
+            .as_ref()
+            .is_some_and(|block| block.categories.is_some())
+            && self
+                .population_mixture
+                .as_ref()
+                .is_some_and(|m| matches!(m.weights, crate::MixtureWeights::Fixed { .. }))
+        {
+            recompiled.hold_frem_cell_logits();
         }
         // The execution backend a plan was set to (`with_mammillary_backend`,
         // `with_generic_ode_backend`) outlives a value update too: a fresh `compile()` resolves the

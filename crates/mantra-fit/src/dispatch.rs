@@ -83,11 +83,14 @@ pub fn fit_with_optimizer(
     // Binding here makes the two the same; a plan already bound is not bound again.
     let bound;
     // A FREM plan's covariates (issue #212) are checked against the declarations the same way.
+    // A section of categorical covariates alone (issue #302) records no unit scale to tell, and
+    // is checked every time: the check reads only the declarations.
     let unbound_frem = initial.frem().is_some_and(|block| {
         block
             .covariates
             .iter()
             .any(|covariate| covariate.recorded_scale.is_none())
+            || (block.covariates.is_empty() && block.categories.is_some())
     });
     let initial = if unbound_frem
         || initial.covariate_ids().iter().any(|id| {

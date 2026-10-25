@@ -8816,8 +8816,12 @@ fn evaluate_subject_seeded_mixture(
     target_theta: Option<&[f64]>,
 ) -> Result<SubjectEvaluation> {
     let weights = mixture.weights.values();
-    let mut classes = Vec::with_capacity(mixture.classes.len());
-    for (class, &weight) in mixture.classes.iter().zip(weights) {
+    let admissible = frem::admissible_classes(model, subject)?;
+    let mut classes = Vec::with_capacity(admissible.len());
+    for (class, &weight) in admissible
+        .iter()
+        .map(|&index| (&mixture.classes[index], &weights[index]))
+    {
         let class_model = bind_mixture_class(model, class)?;
         // Issue #175: each class has its own independent conditional mode, so it warm-starts from
         // its own predicted/last-accepted seed in `mixture_cache` (when the caller has one),
@@ -8884,6 +8888,18 @@ pub(crate) fn combine_mixture_classes(
     let map = &mixture_classes[map_index];
     let mut outer = map.evaluation.clone();
     outer.laplace_nll = marginal_laplace_nll;
+    // A FREM cell table's covariate density (issue #302) is the mixture's own:
+    // `-ln sum_k pi_k p(z_O | cell k)` over the classes evaluated, not the MAP class's.
+    outer.covariate_density_nll = mixture_classes
+        .iter()
+        .map(|class| {
+            class
+                .evaluation
+                .covariate_density_nll
+                .map(|density| math::ln(class.weight) - density)
+        })
+        .collect::<Option<Vec<f64>>>()
+        .map(|terms| -logsumexp_f64(&terms));
     outer.converged = mixture_classes.iter().all(|c| c.evaluation.converged);
     // The MAP class's grid byproducts describe that class's marginal, not the mixture's: they stay
     // on the class evaluations and the subject-level field is left empty.

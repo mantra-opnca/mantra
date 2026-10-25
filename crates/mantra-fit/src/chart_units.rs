@@ -78,9 +78,29 @@ pub fn unit_free(count: usize) -> Vec<ChartUnit> {
 
 /// The units of the plan's free fixed-effect coordinates, each in its declared domain's chart.
 pub fn fixed_chart_units(plan: &ExecutableModelPlan) -> Vec<ChartUnit> {
+    // A categorical FREM level's shift of a response effect (issue #302) is a fixed effect of
+    // the compiled model in the units of the effect it shifts: its prior standard deviation.
+    let response_shift = |id: &mantra_types::SemanticId| {
+        let categories = plan.frem()?.categories.as_ref()?;
+        let shift = categories
+            .shifts
+            .iter()
+            .find(|shift| shift.parameter == *id)?;
+        match shift.target {
+            mantra_model::frem_categorical::ShiftTarget::Response(effect) => {
+                Some(ChartUnit::Scale {
+                    squared: plan.omega[effect][effect],
+                })
+            }
+            mantra_model::frem_categorical::ShiftTarget::Coordinate(_) => None,
+        }
+    };
     plan.free_fixed_parameter_ids()
         .iter()
         .map(|id| {
+            if let Some(unit) = response_shift(id) {
+                return unit;
+            }
             let domain = plan
                 .model
                 .parameters
@@ -147,6 +167,19 @@ pub fn frem_chart_units(plan: &ExecutableModelPlan) -> Vec<ChartUnit> {
             squared: variance(k),
         })
         .collect();
+    // A categorical level's shift of a coordinate (issue #302) is in that coordinate's units.
+    if let Some(categories) = &block.categories {
+        units.extend(block.free_shifts().into_iter().map(|index| {
+            match categories.shifts[index].target {
+                mantra_model::frem_categorical::ShiftTarget::Coordinate(row) => ChartUnit::Scale {
+                    squared: variance(row),
+                },
+                mantra_model::frem_categorical::ShiftTarget::Response(_) => {
+                    unreachable!("a free coordinate shift targets a coordinate")
+                }
+            }
+        }));
+    }
     units.extend(block.factor_entries.iter().map(|&(i, j)| {
         if i == j {
             ChartUnit::ONE

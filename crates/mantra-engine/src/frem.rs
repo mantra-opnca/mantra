@@ -31,6 +31,9 @@ pub fn bind_frem_declarations(
     let Some(block) = plan.frem() else {
         return Ok(plan);
     };
+    if let Some(categories) = &block.categories {
+        bind_categorical_declarations(categories, declarations)?;
+    }
     let mut scales = Vec::with_capacity(block.dimension());
     for covariate in &block.covariates {
         let name = &covariate.covariate.0;
@@ -48,10 +51,11 @@ pub fn bind_frem_declarations(
             ))
         })?;
         let DeclaredValueType::Numeric { unit, lower, .. } = &declaration.value else {
-            return Err(MantraError::Unsupported(format!(
-                "FREM covariate {name} is declared {}: a FREM covariate has a Gaussian \
-                 coordinate, so it must be numeric (a categorical covariate needs its own \
-                 distribution, which issue #212 leaves out)",
+            return Err(MantraError::Validation(format!(
+                "FREM covariate {name} is declared {}: a continuous FREM covariate has a \
+                 Gaussian coordinate, so it must be numeric; model a categorical covariate in \
+                 the section's `categorical` list, whose levels have their own probabilities \
+                 (issue #302), never as a Gaussian surrogate",
                 match declaration.value {
                     DeclaredValueType::Categorical { .. } => "categorical",
                     _ => "a marker",
@@ -89,6 +93,129 @@ pub fn bind_frem_declarations(
         scales.push(recorded.scale() / declared.scale());
     }
     plan.with_frem_recorded_scales(scales)
+}
+
+/// Each categorical FREM covariate (issue #302) against the event document: a time-invariant
+/// `categorical` declaration with exactly the levels the model names (missing states allowed,
+/// since a missing category is marginalized exactly).
+fn bind_categorical_declarations(
+    categories: &mantra_model::frem_categorical::CompiledFremCategories,
+    declarations: &EventDeclarations,
+) -> Result<()> {
+    for covariate in &categories.covariates {
+        let name = &covariate.covariate.0;
+        if declarations.series(name).is_some() {
+            return Err(MantraError::Unsupported(format!(
+                "categorical FREM covariate {name} is declared as a time-varying series; a \
+                 baseline FREM covariate is a time-invariant `covariates` declaration with one \
+                 value per subject (issue #302)"
+            )));
+        }
+        let declaration = declarations.covariate(name).ok_or_else(|| {
+            MantraError::Validation(format!(
+                "categorical FREM covariate {name} is modelled, but the event document declares \
+                 no such covariate"
+            ))
+        })?;
+        let DeclaredValueType::Categorical { levels } = &declaration.value else {
+            return Err(MantraError::Validation(format!(
+                "FREM covariate {name} is modelled as categorical, but the event document \
+                 declares it {}",
+                match declaration.value {
+                    DeclaredValueType::Numeric { .. } => "numeric",
+                    _ => "a marker",
+                }
+            )));
+        };
+        let declared: std::collections::BTreeSet<&String> = levels.iter().collect();
+        let modelled: std::collections::BTreeSet<&String> = covariate.levels.iter().collect();
+        if declared != modelled {
+            return Err(MantraError::Validation(format!(
+                "categorical FREM covariate {name} models levels {:?}, but the event document \
+                 declares {:?}; a model's levels are the data's, neither more nor fewer",
+                covariate.levels, levels
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// The classes of a plan's `population_mixture` one subject is evaluated under (issue #302):
+/// on a plan with categorical FREM covariates, the cells the subject's observed categories
+/// allow (its own cell when every category is observed, every cell when none is), so a class it
+/// cannot be in is never evaluated and carries posterior probability zero. Every class of any
+/// other mixture.
+pub fn admissible_classes(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+) -> Result<Vec<usize>> {
+    let Some(mixture) = plan.population_mixture.as_ref() else {
+        return Ok(Vec::new());
+    };
+    let Some(categories) = plan.frem().and_then(|block| block.categories.as_ref()) else {
+        return Ok((0..mixture.classes.len()).collect());
+    };
+    let observed = subject_categories(categories, subject)?;
+    Ok((0..categories.cells.len())
+        .filter(|&class| {
+            observed
+                .iter()
+                .zip(&categories.cells[class])
+                .all(|(observed, level)| observed.is_none_or(|observed| observed == *level))
+        })
+        .collect())
+}
+
+/// One subject's level of each categorical FREM covariate, `None` where it is a declared missing
+/// state: from its one `covariate_value` record for each.
+pub fn subject_categories(
+    categories: &mantra_model::frem_categorical::CompiledFremCategories,
+    subject: &SubjectEvents,
+) -> Result<Vec<Option<usize>>> {
+    categories
+        .covariates
+        .iter()
+        .map(|covariate| {
+            let mut records = subject
+                .events
+                .iter()
+                .filter_map(|record| match &record.event {
+                    EventKind::CovariateValue {
+                        covariate: id,
+                        value,
+                        missing,
+                    } if *id == covariate.covariate.0 => Some((value, missing)),
+                    _ => None,
+                });
+            let (Some(record), None) = (records.next(), records.next()) else {
+                return Err(MantraError::Validation(format!(
+                    "subject {} must carry exactly one covariate_value record for categorical \
+                     FREM covariate {}",
+                    subject.subject.0, covariate.covariate.0
+                )));
+            };
+            match record {
+                (Some(SeriesValue::Level(level)), None) => covariate
+                    .levels
+                    .iter()
+                    .position(|l| l == level)
+                    .map(Some)
+                    .ok_or_else(|| {
+                        MantraError::Validation(format!(
+                            "subject {}'s categorical FREM covariate {} is {level}, which is \
+                             not one of its modelled levels",
+                            subject.subject.0, covariate.covariate.0
+                        ))
+                    }),
+                (None, Some(_)) => Ok(None),
+                _ => Err(MantraError::Validation(format!(
+                    "subject {}'s categorical FREM covariate {} must be a level or a declared \
+                     missing state",
+                    subject.subject.0, covariate.covariate.0
+                ))),
+            }
+        })
+        .collect()
 }
 
 /// A plan's FREM trajectories against the event document's declarations (issue #212, Stage 2):
@@ -318,6 +445,21 @@ pub struct SimulatedFremCovariate {
     pub coordinate: f64,
 }
 
+/// One simulated subject's cell of a FREM plan's categorical covariates (issue #302): drawn
+/// from the cell probabilities in the joint experiment, and in the conditional one the recorded
+/// cell, or where a category is missing, a draw from the cells its recorded covariates allow
+/// with their posterior probabilities given its recorded covariates.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SimulatedFremCell {
+    pub replicate: usize,
+    pub subject: SubjectId,
+    /// Each categorical covariate's level.
+    pub levels: std::collections::BTreeMap<String, String>,
+    /// Whether the cell was drawn (as against read from the subject's records).
+    pub drawn: bool,
+}
+
 /// A FREM simulation: the experiment it ran, the response records, and for the joint experiment
 /// the covariates drawn with them.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -329,12 +471,100 @@ pub struct FremSimulationReport {
     pub simulation: SimulationReport,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub covariates: Vec<SimulatedFremCovariate>,
+    /// Each simulated subject's cell of the categorical covariates (issue #302).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cells: Vec<SimulatedFremCell>,
 }
 
 type SubjectDraw = (
     Vec<crate::simulate::SimulatedRecord>,
     Vec<SimulatedFremCovariate>,
+    Option<SimulatedFremCell>,
 );
+
+/// The cell a simulated subject is in (issue #302): the plan bound to it, and its record. A
+/// plan without categorical covariates is returned as it is.
+fn simulated_cell(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    replicate: usize,
+    config: &SimulationConfig,
+    experiment: FremSimulationExperiment,
+) -> Result<(ExecutableModelPlan, Option<SimulatedFremCell>)> {
+    let (Some(categories), Some(mixture)) = (
+        model.frem().and_then(|block| block.categories.as_ref()),
+        model.population_mixture.as_ref(),
+    ) else {
+        return Ok((model.clone(), None));
+    };
+    let weights = mixture.weights.values();
+    let candidates: Vec<usize> = match experiment {
+        FremSimulationExperiment::Joint => (0..mixture.classes.len()).collect(),
+        FremSimulationExperiment::ConditionalOnRecordedCovariates => {
+            admissible_classes(model, subject)?
+        }
+    };
+    // Each candidate's weight: its probability, and in the conditional experiment times the
+    // density of the subject's recorded continuous covariates in it.
+    let mut log_weights = Vec::with_capacity(candidates.len());
+    for &class in &candidates {
+        let mut log_weight = math::ln(weights[class]);
+        if experiment == FremSimulationExperiment::ConditionalOnRecordedCovariates
+            && candidates.len() > 1
+        {
+            let bound = crate::bind_mixture_class(model, &mixture.classes[class])?;
+            let bound =
+                crate::covariates::bind_subject_covariates(&bound, subject)?.unwrap_or(bound);
+            log_weight -= bound
+                .frem_covariate_density_nll()?
+                .expect("a FREM plan has a covariate density");
+        }
+        log_weights.push(log_weight);
+    }
+    let chosen = if candidates.len() == 1 {
+        candidates[0]
+    } else {
+        let max = log_weights
+            .iter()
+            .cloned()
+            .fold(f64::NEG_INFINITY, f64::max);
+        let probabilities: Vec<f64> = log_weights.iter().map(|l| math::exp(l - max)).collect();
+        let total: f64 = probabilities.iter().sum();
+        let mut rng = KeyedRng::new(
+            config.seed,
+            config.run_id.as_deref(),
+            replicate,
+            &subject.subject.0,
+            "frem_cell",
+        );
+        let u = rng.sample_uniform() * total;
+        let mut cumulative = 0.0;
+        let mut chosen = candidates[candidates.len() - 1];
+        for (&class, p) in candidates.iter().zip(&probabilities) {
+            cumulative += p;
+            if u < cumulative {
+                chosen = class;
+                break;
+            }
+        }
+        chosen
+    };
+    let record = SimulatedFremCell {
+        replicate,
+        subject: subject.subject.clone(),
+        levels: categories
+            .covariates
+            .iter()
+            .zip(&categories.cells[chosen])
+            .map(|(c, &level)| (c.covariate.0.clone(), c.levels[level].clone()))
+            .collect(),
+        drawn: candidates.len() > 1,
+    };
+    Ok((
+        crate::bind_mixture_class(model, &mixture.classes[chosen])?,
+        Some(record),
+    ))
+}
 
 /// One subject's replicate of a FREM simulation.
 fn simulate_frem_subject(
@@ -357,6 +587,10 @@ fn simulate_frem_subject(
     );
     let lee = model.omega_lower()?.to_vec();
     let draws = config.with_random_effects;
+    // A categorical section's cell (issue #302): every draw below is the cell's, whose means the
+    // shifts move; the response effects drawn are within the cell, `eta'`.
+    let (cell_model, cell) = simulated_cell(model, subject, replicate, config, experiment)?;
+    let model = &cell_model;
     match experiment {
         FremSimulationExperiment::Joint => {
             let w = if draws {
@@ -381,9 +615,12 @@ fn simulate_frem_subject(
                 .map(|i| (0..=i).map(|j| lee[i][j] * w[j]).sum())
                 .collect();
             let mut covariates = Vec::with_capacity(k);
+            let means = model
+                .frem_cell_means()?
+                .expect("a FREM plan has covariate means");
             for (index, covariate) in block.covariates.iter().enumerate() {
                 let row = &block.rows[index];
-                let coordinate = block.means[index]
+                let coordinate = means[index]
                     + (0..q).map(|j| row[j] * w[j]).sum::<f64>()
                     + (0..k).map(|c| row[q + c] * u[c]).sum::<f64>();
                 covariates.push(SimulatedFremCovariate {
@@ -397,7 +634,7 @@ fn simulate_frem_subject(
             }
             let records =
                 crate::simulate::simulate_subject_at_eta(model, subject, replicate, config, &eta)?;
-            Ok((records, covariates))
+            Ok((records, covariates, cell))
         }
         FremSimulationExperiment::ConditionalOnRecordedCovariates => {
             let bound = crate::covariates::bind_subject_covariates(model, subject)?
@@ -435,7 +672,7 @@ fn simulate_frem_subject(
                 .collect();
             let records =
                 crate::simulate::simulate_subject_at_eta(&bound, subject, replicate, config, &eta)?;
-            Ok((records, Vec::new()))
+            Ok((records, Vec::new(), cell))
         }
     }
 }
@@ -479,12 +716,14 @@ pub fn simulate_frem(
     let outcomes = crate::prepared::region(&population.subjects, policy.num_threads, run)?;
     let mut records = Vec::new();
     let mut covariates = Vec::new();
+    let mut cells = Vec::new();
     let mut failures = Vec::new();
     for outcome in outcomes {
         match outcome {
-            Ok((subject_records, subject_covariates)) => {
+            Ok((subject_records, subject_covariates, cell)) => {
                 records.extend(subject_records);
                 covariates.extend(subject_covariates);
+                cells.extend(cell);
             }
             Err((replicate, subject, error)) => {
                 if !capture {
@@ -529,5 +768,6 @@ pub fn simulate_frem(
             simulation_failure,
         },
         covariates,
+        cells,
     })
 }

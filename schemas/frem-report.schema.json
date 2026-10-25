@@ -1,5 +1,149 @@
 {
   "$defs": {
+    "FremAdjustedShift": {
+      "additionalProperties": false,
+      "properties": {
+        "shift": {
+          "$ref": "#/$defs/FremEstimate"
+        },
+        "subset": {
+          "description": "The continuous covariates conditioned on.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "subset",
+        "shift"
+      ],
+      "type": "object"
+    },
+    "FremCategoricalCovariateReport": {
+      "additionalProperties": false,
+      "properties": {
+        "contrasts": {
+          "description": "Each non-reference level against the reference, then each pair of non-reference levels.",
+          "items": {
+            "$ref": "#/$defs/FremLevelContrast"
+          },
+          "type": "array"
+        },
+        "covariate": {
+          "type": "string"
+        },
+        "level_probabilities": {
+          "description": "Each level's marginal probability, summed over the cells it is in.",
+          "items": {
+            "$ref": "#/$defs/FremLevelProbability"
+          },
+          "type": "array"
+        },
+        "levels": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "reference": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "covariate",
+        "levels",
+        "reference",
+        "level_probabilities",
+        "contrasts"
+      ],
+      "type": "object"
+    },
+    "FremCategoricalReport": {
+      "additionalProperties": false,
+      "description": "What a fitted FREM model says about its categorical covariates (issue #302).",
+      "properties": {
+        "cells": {
+          "description": "Each cell's probability.",
+          "items": {
+            "$ref": "#/$defs/FremCellProbability"
+          },
+          "type": "array"
+        },
+        "covariates": {
+          "items": {
+            "$ref": "#/$defs/FremCategoricalCovariateReport"
+          },
+          "type": "array"
+        },
+        "interpretation": {
+          "description": "What the numbers are conditional on.",
+          "type": "string"
+        },
+        "missing_category_subjects": {
+          "description": "Each subject whose cell is not fully observed, with its cells' posterior probabilities at\nthe fitted point.",
+          "items": {
+            "$ref": "#/$defs/FremCategoryPosterior"
+          },
+          "type": "array"
+        },
+        "unadjusted_effects": {
+          "description": "Each continuous covariate's effect not adjusted for the categorical covariates: the\nresponse effect's mean given the covariate alone, a mixture over the cells weighted by\ntheir probability given it, from the reference value to each contrast value.",
+          "items": {
+            "$ref": "#/$defs/FremUnadjustedEffect"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "interpretation",
+        "cells",
+        "covariates",
+        "unadjusted_effects",
+        "missing_category_subjects"
+      ],
+      "type": "object"
+    },
+    "FremCategoryPosterior": {
+      "additionalProperties": false,
+      "properties": {
+        "cells": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "description": "Each cell the subject's observed categories allow, by its label, and its posterior\nprobability.",
+          "type": "object"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "cells"
+      ],
+      "type": "object"
+    },
+    "FremCellProbability": {
+      "additionalProperties": false,
+      "properties": {
+        "levels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "probability": {
+          "$ref": "#/$defs/FremEstimate"
+        }
+      },
+      "required": [
+        "levels",
+        "probability"
+      ],
+      "type": "object"
+    },
     "FremContrast": {
       "additionalProperties": false,
       "properties": {
@@ -52,6 +196,22 @@
       "required": [
         "covariate",
         "value",
+        "shift"
+      ],
+      "type": "object"
+    },
+    "FremCoordinateContrast": {
+      "additionalProperties": false,
+      "properties": {
+        "covariate": {
+          "type": "string"
+        },
+        "shift": {
+          "$ref": "#/$defs/FremEstimate"
+        }
+      },
+      "required": [
+        "covariate",
         "shift"
       ],
       "type": "object"
@@ -132,6 +292,89 @@
       },
       "required": [
         "estimate"
+      ],
+      "type": "object"
+    },
+    "FremLevelContrast": {
+      "additionalProperties": false,
+      "properties": {
+        "against": {
+          "type": "string"
+        },
+        "coordinates": {
+          "description": "The difference of the two levels' means of each continuous covariate's coordinate.",
+          "items": {
+            "$ref": "#/$defs/FremCoordinateContrast"
+          },
+          "type": "array"
+        },
+        "effects": {
+          "items": {
+            "$ref": "#/$defs/FremLevelEffect"
+          },
+          "type": "array"
+        },
+        "level": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "level",
+        "against",
+        "effects",
+        "coordinates"
+      ],
+      "type": "object"
+    },
+    "FremLevelEffect": {
+      "additionalProperties": false,
+      "properties": {
+        "adjusted": {
+          "description": "The same difference adjusted for each subset of continuous covariates:\n`E[eta | level, z_S] - E[eta | against, z_S]`, which does not depend on `z_S`.",
+          "items": {
+            "$ref": "#/$defs/FremAdjustedShift"
+          },
+          "type": "array"
+        },
+        "effect": {
+          "type": "string"
+        },
+        "ratio": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FremEstimate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`exp(shift)` under a log link: the ratio of the parameter's conditional medians."
+        },
+        "shift": {
+          "$ref": "#/$defs/FremEstimate",
+          "description": "`delta_level - delta_against` on the random-effect scale: the difference of the effect's\nmeans between the two levels, not adjusted for the continuous covariates."
+        }
+      },
+      "required": [
+        "effect",
+        "shift",
+        "adjusted"
+      ],
+      "type": "object"
+    },
+    "FremLevelProbability": {
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "type": "string"
+        },
+        "probability": {
+          "$ref": "#/$defs/FremEstimate"
+        }
+      },
+      "required": [
+        "level",
+        "probability"
       ],
       "type": "object"
     },
@@ -358,6 +601,33 @@
         }
       ]
     },
+    "FremUnadjustedEffect": {
+      "additionalProperties": false,
+      "properties": {
+        "covariate": {
+          "type": "string"
+        },
+        "effect": {
+          "type": "string"
+        },
+        "shift": {
+          "$ref": "#/$defs/FremEstimate",
+          "description": "`E[eta | z = h(value)] - E[eta | z = 0]`, each a mixture over the cells."
+        },
+        "value": {
+          "description": "In the covariate's declared unit.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "covariate",
+        "effect",
+        "value",
+        "shift"
+      ],
+      "type": "object"
+    },
     "Status": {
       "enum": [
         "ok",
@@ -373,6 +643,17 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "categorical": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FremCategoricalReport"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The categorical covariates under the general location model (issue #302)."
+    },
     "covariates": {
       "items": {
         "$ref": "#/$defs/FremReportCovariate"

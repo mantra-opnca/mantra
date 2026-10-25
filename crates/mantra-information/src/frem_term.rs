@@ -25,12 +25,15 @@ use mantra_model::{DualNumber, ExecutableModelPlan, GradingPolicy, HigherOrderDu
 use mantra_types::{MantraError, Result};
 
 /// `g` on any derivative type, from the FREM block's chart coordinates `coordinates` (its own
-/// order: the free means, then the factor entries, a diagonal as its logarithm) and the latent
-/// coordinates `w`. `constant` makes a constant of the type.
+/// order: the free means, the free coordinate shifts of categorical levels, then the factor
+/// entries, a diagonal as its logarithm) and the latent coordinates `w`. `class` is the cell of a
+/// categorical section the subject is bound to (issue #302), whose shifts move the means.
+/// `constant` makes a constant of the type.
 #[allow(clippy::needless_range_loop)] // a rotation reads two rows at the same column
 pub(crate) fn covariate_term<T: DualNumber>(
     block: &CompiledFremBlock,
     binding: &SubjectFremBinding,
+    class: Option<usize>,
     coordinates: &[T],
     w: &[T],
     constant: &dyn Fn(f64) -> T,
@@ -47,6 +50,22 @@ pub(crate) fn covariate_term<T: DualNumber>(
     for (&index, value) in free_means.iter().zip(coordinates) {
         means[index] = value.clone();
     }
+    let free_shifts = block.free_shifts();
+    if let (Some(categories), Some(class)) = (&block.categories, class) {
+        for (index, shift) in categories.shifts.iter().enumerate() {
+            let mantra_model::frem_categorical::ShiftTarget::Coordinate(row) = shift.target else {
+                continue;
+            };
+            if !categories.matches(&shift.term, class) {
+                continue;
+            }
+            let value = match free_shifts.iter().position(|&free| free == index) {
+                Some(position) => coordinates[free_means.len() + position].clone(),
+                None => constant(shift.value),
+            };
+            means[row] = means[row].add(&value);
+        }
+    }
     let mut rows: Vec<Vec<T>> = block
         .rows
         .iter()
@@ -55,7 +74,7 @@ pub(crate) fn covariate_term<T: DualNumber>(
     for (&(i, j), value) in block
         .factor_entries
         .iter()
-        .zip(&coordinates[free_means.len()..])
+        .zip(&coordinates[free_means.len() + free_shifts.len()..])
     {
         rows[i - q][j] = if i == j { value.exp() } else { value.clone() };
     }
@@ -192,7 +211,8 @@ pub(crate) fn covariate_term_in_layout(
     let constant = |value: f64| {
         HigherOrderDual::constant_through_order_graded(value, local, order, m_f, policy)
     };
-    let term = covariate_term(block, binding, &coordinates, &latent, &constant)?;
+    let class = model.frem_bound_class()?;
+    let term = covariate_term(block, binding, class, &coordinates, &latent, &constant)?;
     let offset = theta_count + omega_coordinates;
     let mut slots: Vec<usize> = (0..m_f).map(|i| offset + i).collect();
     slots.extend((0..q).map(|j| offset + m_f + j));

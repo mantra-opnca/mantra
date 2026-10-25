@@ -91,6 +91,14 @@
     },
     "FremSubjectPrediction": {
       "properties": {
+        "cells": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "description": "Each cell the subject's records allow and its posterior probability at the fitted\nparameters (issue #302); a replicate draws its cell from these before its random effects.",
+          "type": "object"
+        },
         "error": {
           "type": [
             "string",
@@ -104,12 +112,19 @@
           "type": "integer"
         },
         "mode": {
-          "description": "The conditional mode of the random effects at the fitted parameters, in the plan's order.",
+          "description": "The conditional mode of the random effects at the fitted parameters, in the plan's order.\nWith categorical covariates (issue #302), the mode within the most probable cell\n(`mode_cell`), the effects within that cell.",
           "items": {
             "format": "double",
             "type": "number"
           },
           "type": "array"
+        },
+        "mode_cell": {
+          "description": "The cell `mode` is in, where the model has categorical covariates.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "posterior_covariance": {
           "description": "The Laplace posterior covariance there, `H^-1`.",

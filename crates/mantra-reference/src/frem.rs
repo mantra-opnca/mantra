@@ -106,6 +106,73 @@ pub fn reference_frem_subject_loglik(
     reference_gaussian_marginal_loglik(&y, &mean, &residual, &loading, omega) + log_jacobian
 }
 
+/// One cell of a categorical FREM cell table (issue #302): its level of each categorical
+/// covariate, its probability, and the means of the response effects and the covariate
+/// coordinates in it, relative to the reference cell.
+pub struct ReferenceFremCell<'a> {
+    pub levels: &'a [usize],
+    pub probability: f64,
+    pub eta_shift: &'a [f64],
+    pub z_shift: &'a [f64],
+}
+
+/// The exact joint log-density `ln p(y_i, c_iO, k_iO)` of a linear-Gaussian FREM subject with
+/// categorical covariates under the general location model: the finite sum over the cells the
+/// subject's observed categories (`categories[j]`, `None` where missing) allow, of the cell's
+/// probability times the stacked Gaussian density of `(y, z_O)` whose mean the cell shifts,
+/// `loading delta^eta` on the responses and `delta^z` on the covariate coordinates. Each term is
+/// [`reference_frem_subject_loglik`] at the shifted means, so nothing here changes a variable or
+/// reads a mixture's posterior.
+pub fn reference_frem_categorical_subject_loglik(
+    subject: &ReferenceFremSubject<'_>,
+    categories: &[Option<usize>],
+    cells: &[ReferenceFremCell<'_>],
+    omega: &[Vec<f64>],
+    mu: &[f64],
+    transforms: &[ReferenceCovariateTransform],
+) -> f64 {
+    let terms: Vec<f64> = cells
+        .iter()
+        .filter(|cell| {
+            categories
+                .iter()
+                .zip(cell.levels)
+                .all(|(observed, level)| observed.is_none_or(|observed| observed == *level))
+        })
+        .map(|cell| {
+            let mean: Vec<f64> = subject
+                .mean
+                .iter()
+                .zip(subject.loading)
+                .map(|(mean, row)| {
+                    mean + row
+                        .iter()
+                        .zip(cell.eta_shift)
+                        .map(|(l, d)| l * d)
+                        .sum::<f64>()
+                })
+                .collect();
+            let shifted_mu: Vec<f64> = mu.iter().zip(cell.z_shift).map(|(m, d)| m + d).collect();
+            let shifted = ReferenceFremSubject {
+                y: subject.y,
+                mean: &mean,
+                residual_variance: subject.residual_variance,
+                loading: subject.loading,
+                covariates: subject.covariates,
+                unit_scale: subject.unit_scale,
+            };
+            math::ln(cell.probability)
+                + reference_frem_subject_loglik(&shifted, omega, &shifted_mu, transforms)
+        })
+        .collect();
+    assert!(
+        !terms.is_empty(),
+        "no cell is compatible with the subject's categories"
+    );
+    let max = terms.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+    max + math::ln(terms.iter().map(|t| math::exp(t - max)).sum::<f64>())
+}
+
 /// Goodnight's sweep of a symmetric matrix on pivot `k`.
 pub(crate) fn sweep(matrix: &mut [Vec<f64>], k: usize) {
     let n = matrix.len();

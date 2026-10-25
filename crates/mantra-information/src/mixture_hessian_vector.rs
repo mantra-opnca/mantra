@@ -104,19 +104,26 @@ struct SubjectMixtureHessianVectorOperator {
 }
 
 fn build_subject_operator(
-    templates: &[MixtureClassOperatorTemplate],
-    weights: &[f64],
+    all_templates: &[MixtureClassOperatorTemplate],
+    all_weights: &[f64],
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
     theta_dim: usize,
 ) -> Result<SubjectMixtureHessianVectorOperator> {
+    // A FREM cell table's subject is a mixture over the cells its observed categories allow
+    // (issue #302); the per-class fields below are over those, the weight blocks over all `K`,
+    // zero at a class it cannot be in.
+    let admissible = mantra_engine::frem::admissible_classes(&all_templates[0].model, subject)?;
+    let templates: Vec<&MixtureClassOperatorTemplate> =
+        admissible.iter().map(|&k| &all_templates[k]).collect();
+    let weights: Vec<f64> = admissible.iter().map(|&k| all_weights[k]).collect();
     let mut nll = Vec::with_capacity(templates.len());
     let mut gradients: Vec<Vec<f64>> = Vec::with_capacity(templates.len());
     let mut class_operators = Vec::with_capacity(templates.len());
     let mut converged = true;
     let mut damping = 0.0_f64;
 
-    for template in templates {
+    for template in templates.iter().copied() {
         let evaluation = evaluate_subject_detailed_seeded(&template.model, subject, policy, None)
             .map_err(|failure| {
             MantraError::Numerical(format!(
@@ -184,10 +191,12 @@ PopulationMixtureLaplaceHessianVectorOperator construction ({:?}): {}",
         }
     }
 
-    let posterior_over_weight: Vec<f64> =
-        posterior.iter().zip(weights).map(|(p, w)| p / w).collect();
+    let k = all_weights.len();
+    let mut posterior_over_weight = vec![0.0; k];
+    for (&class, (p, w)) in admissible.iter().zip(posterior.iter().zip(&weights)) {
+        posterior_over_weight[class] = p / w;
+    }
     let weight_gradient: Vec<f64> = posterior_over_weight.iter().map(|pw| -pw).collect();
-    let k = weights.len();
     let mut weight_hessian = vec![vec![0.0; k]; k];
     for a in 0..k {
         for b in 0..k {
@@ -195,7 +204,7 @@ PopulationMixtureLaplaceHessianVectorOperator construction ({:?}): {}",
         }
     }
     let mut weight_theta_cross = vec![vec![0.0; theta_dim]; k];
-    for (class_index, class_gradient) in gradients.iter().enumerate() {
+    for (&class_index, class_gradient) in admissible.iter().zip(&gradients) {
         for c in 0..theta_dim {
             weight_theta_cross[class_index][c] =
                 posterior_over_weight[class_index] * (class_gradient[c] - g_bar[c]);

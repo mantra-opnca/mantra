@@ -183,8 +183,115 @@ pub struct FremReport {
     pub interpretation: String,
     pub covariates: Vec<FremReportCovariate>,
     pub subsets: Vec<FremSubsetReport>,
+    /// The categorical covariates under the general location model (issue #302).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub categorical: Option<FremCategoricalReport>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uncertainty: Option<FremReportUncertainty>,
+}
+
+/// What a fitted FREM model says about its categorical covariates (issue #302).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremCategoricalReport {
+    /// What the numbers are conditional on.
+    pub interpretation: String,
+    /// Each cell's probability.
+    pub cells: Vec<FremCellProbability>,
+    pub covariates: Vec<FremCategoricalCovariateReport>,
+    /// Each continuous covariate's effect not adjusted for the categorical covariates: the
+    /// response effect's mean given the covariate alone, a mixture over the cells weighted by
+    /// their probability given it, from the reference value to each contrast value.
+    pub unadjusted_effects: Vec<FremUnadjustedEffect>,
+    /// Each subject whose cell is not fully observed, with its cells' posterior probabilities at
+    /// the fitted point.
+    pub missing_category_subjects: Vec<FremCategoryPosterior>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremCellProbability {
+    pub levels: BTreeMap<String, String>,
+    pub probability: FremEstimate,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremCategoricalCovariateReport {
+    pub covariate: String,
+    pub levels: Vec<String>,
+    pub reference: String,
+    /// Each level's marginal probability, summed over the cells it is in.
+    pub level_probabilities: Vec<FremLevelProbability>,
+    /// Each non-reference level against the reference, then each pair of non-reference levels.
+    pub contrasts: Vec<FremLevelContrast>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremLevelProbability {
+    pub level: String,
+    pub probability: FremEstimate,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremLevelContrast {
+    pub level: String,
+    pub against: String,
+    pub effects: Vec<FremLevelEffect>,
+    /// The difference of the two levels' means of each continuous covariate's coordinate.
+    pub coordinates: Vec<FremCoordinateContrast>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremLevelEffect {
+    pub effect: String,
+    /// `delta_level - delta_against` on the random-effect scale: the difference of the effect's
+    /// means between the two levels, not adjusted for the continuous covariates.
+    pub shift: FremEstimate,
+    /// `exp(shift)` under a log link: the ratio of the parameter's conditional medians.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ratio: Option<FremEstimate>,
+    /// The same difference adjusted for each subset of continuous covariates:
+    /// `E[eta | level, z_S] - E[eta | against, z_S]`, which does not depend on `z_S`.
+    pub adjusted: Vec<FremAdjustedShift>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremAdjustedShift {
+    /// The continuous covariates conditioned on.
+    pub subset: Vec<String>,
+    pub shift: FremEstimate,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremCoordinateContrast {
+    pub covariate: String,
+    pub shift: FremEstimate,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremUnadjustedEffect {
+    pub covariate: String,
+    pub effect: String,
+    /// In the covariate's declared unit.
+    pub value: f64,
+    /// `E[eta | z = h(value)] - E[eta | z = 0]`, each a mixture over the cells.
+    pub shift: FremEstimate,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremCategoryPosterior {
+    pub subject: String,
+    /// Each cell the subject's observed categories allow, by its label, and its posterior
+    /// probability.
+    pub cells: BTreeMap<String, f64>,
 }
 
 /// The recognized link of response effect `effect`.
@@ -263,6 +370,10 @@ struct Layout {
     means: Vec<Option<usize>>,
     /// Coordinate index and domain of each fixed effect a link reads.
     thetas: BTreeMap<String, (Option<usize>, ParameterDomain, f64)>,
+    /// Coordinate index of each categorical shift (issue #302), where it is one.
+    shifts: Vec<Option<usize>>,
+    /// Coordinate index of each cell's relative logit, where the cell weights are fitted.
+    logits: Vec<Option<usize>>,
 }
 
 fn layout(plan: &ExecutableModelPlan, labels: &[String]) -> Result<Layout> {
@@ -297,12 +408,34 @@ fn layout(plan: &ExecutableModelPlan, labels: &[String]) -> Result<Layout> {
             (index_of(&label), parameter.domain, parameter.value),
         );
     }
+    let (shifts, logits) = match &block.categories {
+        Some(categories) => (
+            categories
+                .shifts
+                .iter()
+                .map(|shift| match shift.target {
+                    mantra_model::frem_categorical::ShiftTarget::Response(_) => {
+                        index_of(&shift.parameter.0)
+                    }
+                    mantra_model::frem_categorical::ShiftTarget::Coordinate(_) => {
+                        index_of(&format!("frem_shift_{}", shift.parameter.0))
+                    }
+                })
+                .collect(),
+            (0..categories.cells.len() - 1)
+                .map(|a| index_of(&format!("mixture_weight_phi_{a}")))
+                .collect(),
+        ),
+        None => (Vec::new(), Vec::new()),
+    };
     Ok(Layout {
         q,
         k,
         cells,
         means,
         thetas,
+        shifts,
+        logits,
     })
 }
 
@@ -414,6 +547,7 @@ fn evaluate<T: DualNumber>(
     };
     let mut out = Vec::new();
     out.extend(means.iter().cloned());
+    let mut subset_rows: Vec<Vec<Vec<T>>> = Vec::with_capacity(subsets.len());
     for subset in subsets {
         let s = subset.len();
         let omega_ss: Vec<Vec<T>> = subset
@@ -477,8 +611,251 @@ fn evaluate<T: DualNumber>(
                 out.push(value);
             }
         }
+        subset_rows.push(rows);
+    }
+    if let Some(categories) = &block.categories {
+        categorical_quantities(
+            plan,
+            layout,
+            coordinates,
+            subsets,
+            &subset_rows,
+            links,
+            contrast_values,
+            &means,
+            &omega,
+            &constant,
+            &mut out,
+        )?;
+        let _ = categories;
     }
     Ok(out)
+}
+
+/// The categorical covariates' quantities (issue #302), appended to `out` in the order
+/// [`report`] reads them: each cell's probability; each covariate's level probabilities; each
+/// contrast of two of its levels, per response effect its shift, its ratio under a log link and
+/// its adjustment for each nonempty subset, then per continuous covariate its coordinate's shift;
+/// then each continuous covariate's unadjusted effect on each response effect at each contrast
+/// value.
+#[allow(clippy::too_many_arguments)]
+fn categorical_quantities<T: DualNumber>(
+    plan: &ExecutableModelPlan,
+    layout: &Layout,
+    coordinates: &[T],
+    subsets: &[Vec<usize>],
+    subset_rows: &[Vec<Vec<T>>],
+    links: &[FremParameterLink],
+    contrast_values: &[Vec<f64>],
+    means: &[T],
+    omega: &dyn Fn(usize, usize) -> T,
+    constant: &dyn Fn(f64) -> T,
+    out: &mut Vec<T>,
+) -> Result<()> {
+    use mantra_model::frem_categorical::ShiftTarget;
+    let block = plan.frem().expect("a FREM plan");
+    let categories = block.categories.as_ref().expect("a cell table");
+    let (q, k) = (layout.q, layout.k);
+    let shift_value = |index: usize| -> T {
+        match layout.shifts[index] {
+            Some(at) => coordinates[at].clone(),
+            None => constant(categories.shifts[index].value),
+        }
+    };
+    // Cell probabilities: softmax of the relative logits, the reference cell's zero.
+    let fitted = plan
+        .population_mixture
+        .as_ref()
+        .map(|m| m.weights.values().to_vec())
+        .unwrap_or_default();
+    let cells = categories.cells.len();
+    let probabilities: Vec<T> = if layout.logits.iter().all(Option::is_some) {
+        let logits: Vec<T> = layout
+            .logits
+            .iter()
+            .map(|at| coordinates[at.expect("checked")].clone())
+            .chain(std::iter::once(constant(0.0)))
+            .collect();
+        let max = logits
+            .iter()
+            .map(DualNumber::value)
+            .fold(f64::NEG_INFINITY, f64::max);
+        let terms: Vec<T> = logits
+            .iter()
+            .map(|l| l.subtract(&constant(max)).exp())
+            .collect();
+        let mut total = constant(0.0);
+        for term in &terms {
+            total = total.add(term);
+        }
+        terms.iter().map(|t| t.divide(&total)).collect()
+    } else {
+        fitted.iter().map(|&p| constant(p)).collect()
+    };
+    out.extend(probabilities.iter().cloned());
+    for (c, covariate) in categories.covariates.iter().enumerate() {
+        for level in 0..covariate.levels.len() {
+            let mut total = constant(0.0);
+            for cell in 0..cells {
+                if categories.cells[cell][c] == level {
+                    total = total.add(&probabilities[cell]);
+                }
+            }
+            out.push(total);
+        }
+    }
+    // A level's main-effect shift of a target.
+    let main = |c: usize, level: usize, target: ShiftTarget| -> T {
+        let mut total = constant(0.0);
+        for (index, shift) in categories.shifts.iter().enumerate() {
+            if shift.target == target && shift.term == [(c, level)] {
+                total = total.add(&shift_value(index));
+            }
+        }
+        total
+    };
+    for (c, covariate) in categories.covariates.iter().enumerate() {
+        for (level, against) in level_pairs(covariate) {
+            for r in 0..q {
+                let shift = main(c, level, ShiftTarget::Response(r)).subtract(&main(
+                    c,
+                    against,
+                    ShiftTarget::Response(r),
+                ));
+                out.push(shift.clone());
+                if matches!(links[r], FremParameterLink::Log { .. }) {
+                    out.push(shift.exp());
+                }
+                for (subset, rows) in subsets.iter().zip(subset_rows) {
+                    if subset.is_empty() {
+                        continue;
+                    }
+                    let mut adjusted = shift.clone();
+                    for (position, &a) in subset.iter().enumerate() {
+                        let coordinate = main(c, level, ShiftTarget::Coordinate(a))
+                            .subtract(&main(c, against, ShiftTarget::Coordinate(a)));
+                        adjusted = adjusted.subtract(&rows[r][position].multiply(&coordinate));
+                    }
+                    out.push(adjusted);
+                }
+            }
+            for a in 0..k {
+                out.push(main(c, level, ShiftTarget::Coordinate(a)).subtract(&main(
+                    c,
+                    against,
+                    ShiftTarget::Coordinate(a),
+                )));
+            }
+        }
+    }
+    // A cell's whole shift of a target, interactions included.
+    let cell_shift = |cell: usize, target: ShiftTarget| -> T {
+        let mut total = constant(0.0);
+        for (index, shift) in categories.shifts.iter().enumerate() {
+            if shift.target == target && categories.matches(&shift.term, cell) {
+                total = total.add(&shift_value(index));
+            }
+        }
+        total
+    };
+    for a in 0..k {
+        let variance = omega(q + a, q + a);
+        // `E[eta_r | z_a = z]`, a mixture over the cells by `P(cell | z_a = z)`.
+        let mixture_mean = |r: usize, z: f64| -> Result<T> {
+            let coefficient = omega(r, q + a).divide(&variance);
+            let exponents: Vec<T> = (0..cells)
+                .map(|cell| {
+                    let centred = constant(z)
+                        .subtract(&means[a])
+                        .subtract(&cell_shift(cell, ShiftTarget::Coordinate(a)));
+                    probabilities[cell].log().map(|log| {
+                        log.subtract(&centred.multiply(&centred).divide(&variance).scale(0.5))
+                    })
+                })
+                .collect::<Result<_>>()?;
+            let max = exponents
+                .iter()
+                .map(DualNumber::value)
+                .fold(f64::NEG_INFINITY, f64::max);
+            let weights: Vec<T> = exponents
+                .iter()
+                .map(|e| e.subtract(&constant(max)).exp())
+                .collect();
+            let (mut numerator, mut total) = (constant(0.0), constant(0.0));
+            for cell in 0..cells {
+                let centred = constant(z)
+                    .subtract(&means[a])
+                    .subtract(&cell_shift(cell, ShiftTarget::Coordinate(a)));
+                let mean =
+                    cell_shift(cell, ShiftTarget::Response(r)).add(&coefficient.multiply(&centred));
+                numerator = numerator.add(&weights[cell].multiply(&mean));
+                total = total.add(&weights[cell]);
+            }
+            Ok(numerator.divide(&total))
+        };
+        let transform = block.covariates[a].transform;
+        for r in 0..q {
+            let at_reference = mixture_mean(r, 0.0)?;
+            for &value in &contrast_values[a] {
+                let z = transform.coordinate(value)?;
+                out.push(mixture_mean(r, z)?.subtract(&at_reference));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Each subject whose cell is not fully observed, with its allowed cells' posterior
+/// probabilities at the fitted point (issue #302).
+fn category_posteriors(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    categories: &mantra_model::frem_categorical::CompiledFremCategories,
+) -> Result<Vec<FremCategoryPosterior>> {
+    let evaluation = mantra_engine::evaluate_population(
+        plan,
+        population,
+        &mantra_model::RuntimePolicy::default(),
+    )?;
+    Ok(evaluation
+        .subjects
+        .iter()
+        .filter_map(|subject| {
+            let mixture = subject.mixture.as_ref()?;
+            (mixture.classes.len() > 1).then(|| FremCategoryPosterior {
+                subject: subject.subject.0.clone(),
+                cells: mixture
+                    .classes
+                    .iter()
+                    .map(|class| {
+                        let index = categories
+                            .class_ids
+                            .iter()
+                            .position(|id| *id == class.class)
+                            .expect("a cell of the table");
+                        (categories.cell_label(index), class.posterior_probability)
+                    })
+                    .collect(),
+            })
+        })
+        .collect())
+}
+
+/// The contrasts of a categorical covariate's levels: each non-reference level against the
+/// reference, then each pair of non-reference levels.
+fn level_pairs(
+    covariate: &mantra_model::frem_categorical::CompiledFremCategorical,
+) -> Vec<(usize, usize)> {
+    let others: Vec<usize> = (0..covariate.levels.len())
+        .filter(|&l| l != covariate.reference)
+        .collect();
+    let mut pairs: Vec<(usize, usize)> = others.iter().map(|&l| (l, covariate.reference)).collect();
+    for (i, &a) in others.iter().enumerate() {
+        for &b in &others[i + 1..] {
+            pairs.push((b, a));
+        }
+    }
+    pairs
 }
 
 /// The 5th and 95th percentiles of a covariate's recorded values, in its declared unit.
@@ -751,6 +1128,120 @@ pub fn report(
             remaining_covariance,
         });
     }
+    let categorical = match &block.categories {
+        Some(categories) => {
+            let mut estimate = || {
+                let e = estimate_at(cursor);
+                cursor += 1;
+                e
+            };
+            let label_map = |cell: &[usize]| -> BTreeMap<String, String> {
+                categories
+                    .covariates
+                    .iter()
+                    .zip(cell)
+                    .map(|(c, &l)| (c.covariate.0.clone(), c.levels[l].clone()))
+                    .collect()
+            };
+            let cells: Vec<FremCellProbability> = categories
+                .cells
+                .iter()
+                .map(|cell| FremCellProbability {
+                    levels: label_map(cell),
+                    probability: estimate(),
+                })
+                .collect();
+            let level_probabilities: Vec<Vec<FremLevelProbability>> = categories
+                .covariates
+                .iter()
+                .map(|c| {
+                    c.levels
+                        .iter()
+                        .map(|level| FremLevelProbability {
+                            level: level.clone(),
+                            probability: estimate(),
+                        })
+                        .collect()
+                })
+                .collect();
+            let mut covariates_report = Vec::new();
+            for (c, covariate) in categories.covariates.iter().enumerate() {
+                let mut contrasts = Vec::new();
+                for (level, against) in level_pairs(covariate) {
+                    let mut effects = Vec::new();
+                    for r in 0..q {
+                        let shift = estimate();
+                        let ratio =
+                            matches!(links[r], FremParameterLink::Log { .. }).then(&mut estimate);
+                        let adjusted = subsets
+                            .iter()
+                            .filter(|(subset, _)| !subset.is_empty())
+                            .map(|(subset, _)| FremAdjustedShift {
+                                subset: subset.iter().map(|&a| names[a].clone()).collect(),
+                                shift: estimate(),
+                            })
+                            .collect();
+                        effects.push(FremLevelEffect {
+                            effect: plan.eta_ids[r].0.clone(),
+                            shift,
+                            ratio,
+                            adjusted,
+                        });
+                    }
+                    let coordinates = names
+                        .iter()
+                        .map(|name| FremCoordinateContrast {
+                            covariate: name.clone(),
+                            shift: estimate(),
+                        })
+                        .collect();
+                    contrasts.push(FremLevelContrast {
+                        level: covariate.levels[level].clone(),
+                        against: covariate.levels[against].clone(),
+                        effects,
+                        coordinates,
+                    });
+                }
+                covariates_report.push(FremCategoricalCovariateReport {
+                    covariate: covariate.covariate.0.clone(),
+                    levels: covariate.levels.clone(),
+                    reference: covariate.levels[covariate.reference].clone(),
+                    level_probabilities: level_probabilities[c].clone(),
+                    contrasts,
+                });
+            }
+            let mut unadjusted_effects = Vec::new();
+            for (a, name) in names.iter().enumerate() {
+                for r in 0..q {
+                    for &value in &contrast_values[a] {
+                        unadjusted_effects.push(FremUnadjustedEffect {
+                            covariate: name.clone(),
+                            effect: plan.eta_ids[r].0.clone(),
+                            value,
+                            shift: estimate(),
+                        });
+                    }
+                }
+            }
+            Some(FremCategoricalReport {
+                interpretation: "the general location model: within a cell the response effects \
+                    and the continuous coordinates share one covariance, so every subset above is \
+                    also conditional on the categorical covariates (a continuous coefficient is \
+                    adjusted for them); a level contrast is the difference of the effect's means \
+                    between two levels, the other categorical covariates at their reference \
+                    levels, unadjusted for the continuous covariates unless it names the subset \
+                    it is adjusted for; an unadjusted effect of a continuous covariate is a \
+                    mixture over the cells, not a coefficient; a reported conditional mode of a \
+                    shifted effect is its value within the subject's cell"
+                    .into(),
+                cells,
+                covariates: covariates_report,
+                unadjusted_effects,
+                missing_category_subjects: category_posteriors(&plan, population, categories)?,
+            })
+        }
+        None => None,
+    };
     debug_assert_eq!(cursor, values.len());
     Ok(FremReport {
         schema_version: FREM_REPORT_SCHEMA.into(),
@@ -763,6 +1254,7 @@ pub fn report(
             .into(),
         covariates,
         subsets: subset_reports,
+        categorical,
         uncertainty: uncertainty.map(|report| FremReportUncertainty {
             status: report.status,
             qualified: report.qualification.qualified,
@@ -796,6 +1288,113 @@ mod tests {
             document["scientific_model"]["random_effects"][0]["covariance"].clone(),
         )
         .unwrap()
+    }
+
+    const CATEGORICAL: &str =
+        include_str!("../../../fixtures/frem/one_compartment_oral_frem_categorical.model.json");
+    const CATEGORICAL_EVENTS: &str =
+        include_str!("../../../fixtures/frem/one_compartment_oral_frem_categorical.events.json");
+
+    fn categorical_population() -> SegmentedPopulation {
+        compile_event_document(
+            &load_event_document(CATEGORICAL_EVENTS.as_bytes())
+                .unwrap()
+                .document,
+        )
+        .unwrap()
+    }
+
+    /// Issue #302: the categorical section against the package's own numbers and the sweep.
+    #[test]
+    fn the_categorical_section_is_the_general_location_models_own_algebra() {
+        let report = report(
+            CATEGORICAL.as_bytes(),
+            &categorical_population(),
+            None,
+            &FremReportRequest::default(),
+        )
+        .unwrap();
+        let section = report.categorical.as_ref().unwrap();
+        // Logits -0.4 (B) and -0.9 (A) against the reference W.
+        let total = 1.0 + mantra_types::math::exp(-0.4) + mantra_types::math::exp(-0.9);
+        let pi = |level: &str| match level {
+            "B" => mantra_types::math::exp(-0.4) / total,
+            "A" => mantra_types::math::exp(-0.9) / total,
+            _ => 1.0 / total,
+        };
+        for cell in &section.cells {
+            assert!((cell.probability.estimate - pi(&cell.levels["RACE"])).abs() < 1e-14);
+        }
+        let race = &section.covariates[0];
+        assert_eq!(race.reference, "W");
+        let omega = joint();
+        // The joint covariance's WT row is index 3 (after the three response effects).
+        let (b, _) = reference_frem_conditional_moments(&omega, 3, &[0]);
+        let shifts = |level: &str| -> ([f64; 3], [f64; 2]) {
+            match level {
+                "B" => ([0.2, 0.0, 0.0], [-0.1, 0.0]),
+                "A" => ([0.0, -0.15, 0.0], [0.0, 5.0]),
+                _ => ([0.0; 3], [0.0; 2]),
+            }
+        };
+        let pairs: Vec<(&str, &str)> = race
+            .contrasts
+            .iter()
+            .map(|c| (c.level.as_str(), c.against.as_str()))
+            .collect();
+        assert_eq!(pairs, [("B", "W"), ("A", "W"), ("A", "B")]);
+        for contrast in &race.contrasts {
+            let (eta_a, z_a) = shifts(&contrast.level);
+            let (eta_b, z_b) = shifts(&contrast.against);
+            for (r, effect) in contrast.effects.iter().enumerate() {
+                let shift = eta_a[r] - eta_b[r];
+                assert!((effect.shift.estimate - shift).abs() < 1e-14);
+                // Adjusted for WT alone: `delta^eta - B_WT delta^z_WT`.
+                let adjusted = effect.adjusted.iter().find(|a| a.subset == ["WT"]).unwrap();
+                let expected = shift - b[r][0] * (z_a[0] - z_b[0]);
+                assert!((adjusted.shift.estimate - expected).abs() < 1e-12);
+            }
+            assert!((contrast.coordinates[1].shift.estimate - (z_a[1] - z_b[1])).abs() < 1e-14);
+        }
+        // The unadjusted effect of WT on ETA_CL: a mixture over the cells by `P(cell | z_WT)`.
+        let (mu, variance) = (0.02, omega[3][3]);
+        let mixture = |z: f64| {
+            let cells = ["W", "B", "A"];
+            let weights: Vec<f64> = cells
+                .iter()
+                .map(|c| {
+                    let centred = z - mu - shifts(c).1[0];
+                    pi(c) * mantra_types::math::exp(-0.5 * centred * centred / variance)
+                })
+                .collect();
+            let total: f64 = weights.iter().sum();
+            cells
+                .iter()
+                .zip(&weights)
+                .map(|(c, w)| {
+                    let centred = z - mu - shifts(c).1[0];
+                    w / total * (shifts(c).0[0] + b[0][0] * centred)
+                })
+                .sum::<f64>()
+        };
+        let effect = section
+            .unadjusted_effects
+            .iter()
+            .find(|e| e.covariate == "WT" && e.effect == "ETA_CL")
+            .unwrap();
+        let z = mantra_types::math::ln(effect.value / 70.0);
+        assert!((effect.shift.estimate - (mixture(z) - mixture(0.0))).abs() < 1e-12);
+        // The subjects with a missing race, each with every cell's posterior probability.
+        let subjects: Vec<&str> = section
+            .missing_category_subjects
+            .iter()
+            .map(|s| s.subject.as_str())
+            .collect();
+        assert_eq!(subjects, ["S03", "S06"]);
+        for subject in &section.missing_category_subjects {
+            assert_eq!(subject.cells.len(), 3);
+            assert!((subject.cells.values().sum::<f64>() - 1.0).abs() < 1e-12);
+        }
     }
 
     #[test]
@@ -862,8 +1461,18 @@ mod tests {
 
     #[test]
     fn the_delta_methods_derivatives_are_those_of_the_reported_quantities() {
-        let package = load_model_package(MODEL.as_bytes()).unwrap().package;
-        let population = population();
+        derivatives_match_differences(MODEL, &population());
+    }
+
+    /// Issue #302: the categorical quantities' derivatives too.
+    #[test]
+    fn the_categorical_quantities_derivatives_match_differences() {
+        derivatives_match_differences(CATEGORICAL, &categorical_population());
+    }
+
+    fn derivatives_match_differences(model: &str, population: &SegmentedPopulation) {
+        let package = load_model_package(model.as_bytes()).unwrap().package;
+        let population = population.clone();
         let plan = mantra_engine::covariates::bind_series_backed_covariates(
             package.compile().unwrap(),
             &population.declarations,
@@ -882,6 +1491,15 @@ mod tests {
         let labels = field.parameter_names().unwrap();
         let point = field.coordinates().unwrap();
         let layout = layout(&plan, &labels).unwrap();
+        // A cell table's shifts and logits are all coordinates the derivatives are taken in.
+        assert!(layout.shifts.iter().all(Option::is_some));
+        assert!(layout.logits.iter().all(Option::is_some));
+        assert_eq!(
+            layout.logits.len(),
+            plan.frem()
+                .and_then(|b| b.categories.as_ref())
+                .map_or(0, |c| c.cells.len() - 1)
+        );
         let subsets = vec![vec![0], vec![1], vec![0, 1]];
         let links: Vec<FremParameterLink> =
             plan.eta_ids.iter().map(|e| link_of(&plan, &e.0)).collect();

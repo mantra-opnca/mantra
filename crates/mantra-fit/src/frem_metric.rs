@@ -16,6 +16,12 @@
 //!
 //! every product a triangular solve. It shapes a fitter's step and trust region; nothing
 //! reports it as an information about the population.
+//!
+//! A shift of a covariate coordinate by a categorical level (issue #302) moves the mean of the
+//! subjects in the cells its term matches, so its tangent is a mean tangent there and zero
+//! elsewhere. A subject is taken in its observed cell, or, where a category is missing, in each
+//! cell its observed categories allow, weighted by the cell probabilities renormalized over them:
+//! the complete-data information with the missing category's expectation taken.
 
 use mantra_data::SegmentedPopulation;
 use mantra_model::frem::CompiledFremBlock;
@@ -42,7 +48,7 @@ struct Tangent {
     covariance: Vec<Vec<f64>>,
 }
 
-fn tangents(block: &CompiledFremBlock, observed: &[usize]) -> Vec<Tangent> {
+fn tangents(block: &CompiledFremBlock, observed: &[usize], class: Option<usize>) -> Vec<Tangent> {
     let q = block.response_dimension;
     let k = block.dimension();
     let p = observed.len();
@@ -59,6 +65,24 @@ fn tangents(block: &CompiledFremBlock, observed: &[usize]) -> Vec<Tangent> {
             cross: vec![vec![0.0; q]; p],
             covariance: vec![vec![0.0; p]; p],
         });
+    }
+    if let Some(categories) = &block.categories {
+        for index in block.free_shifts() {
+            let shift = &categories.shifts[index];
+            let mut mean = vec![0.0; p];
+            if let mantra_model::frem_categorical::ShiftTarget::Coordinate(row) = shift.target {
+                if let (Some(at), Some(class)) = (position(row), class) {
+                    if categories.matches(&shift.term, class) {
+                        mean[at] = 1.0;
+                    }
+                }
+            }
+            out.push(Tangent {
+                mean,
+                cross: vec![vec![0.0; q]; p],
+                covariance: vec![vec![0.0; p]; p],
+            });
+        }
     }
     for &(i, j) in &block.factor_entries {
         let row = i - q;
@@ -103,20 +127,37 @@ pub(crate) fn frem_complete_data_metric(
     let n = block.coordinate_dimension();
     let q = block.response_dimension;
     let mut metric = vec![vec![0.0; n]; n];
-    // Subjects share an observed pattern's block; it is computed once per pattern.
-    let mut patterns: std::collections::BTreeMap<Vec<usize>, usize> = Default::default();
+    // Subjects share an observed pattern's block in a cell; it is computed once per pattern and
+    // cell, with the subjects' summed weight.
+    let mut patterns: std::collections::BTreeMap<(Vec<usize>, Option<usize>), f64> =
+        Default::default();
+    let weights = model
+        .population_mixture
+        .as_ref()
+        .map(|mixture| mixture.weights.values().to_vec());
     for subject in &population.subjects {
         let binding = mantra_engine::frem::subject_frem_binding(model, subject)?
             .ok_or_else(|| MantraError::Validation("a FREM plan without a FREM block".into()))?;
-        *patterns.entry(binding.observed).or_default() += 1;
+        match (&block.categories, &weights) {
+            (Some(_), Some(weights)) => {
+                let admissible = mantra_engine::frem::admissible_classes(model, subject)?;
+                let total: f64 = admissible.iter().map(|&k| weights[k]).sum();
+                for k in admissible {
+                    *patterns
+                        .entry((binding.observed.clone(), Some(k)))
+                        .or_default() += weights[k] / total;
+                }
+            }
+            _ => *patterns.entry((binding.observed, None)).or_default() += 1.0,
+        }
     }
-    for (observed, count) in patterns {
+    for ((observed, class), count) in patterns {
         if observed.is_empty() {
             continue;
         }
         let lower = block.conditional_factor(&observed)?;
         let p = observed.len();
-        let whitened: Vec<Whitened> = tangents(block, &observed)
+        let whitened: Vec<Whitened> = tangents(block, &observed, class)
             .into_iter()
             .map(|tangent| {
                 let mean = forward(&lower, &tangent.mean);
@@ -156,7 +197,7 @@ pub(crate) fn frem_complete_data_metric(
                         .zip(sb.iter().flatten())
                         .map(|(x, y)| x * y)
                         .sum::<f64>();
-                metric[a][b] += count as f64 * value;
+                metric[a][b] += count * value;
                 metric[b][a] = metric[a][b];
             }
         }

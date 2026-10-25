@@ -55,6 +55,16 @@ pub struct FremConstructionRecord {
     /// sample covariance.
     pub initial_covariance: Vec<Vec<f64>>,
     pub diagnostics: Vec<String>,
+    /// The categorical covariates (issue #302): their levels and how many subjects record each.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub categorical: Vec<crate::construct_categorical::FremCategoricalRecord>,
+    /// Their cell table: each cell's subjects with every category observed, and its initial
+    /// probability.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cells: Vec<crate::construct_categorical::FremCellRecord>,
+    /// The shifts the construction declared, with their initial values.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shifts: Vec<crate::construct_categorical::FremShiftRecord>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -296,6 +306,50 @@ pub fn construct(
         .collect::<Result<_>>()?;
     let n_subjects = population.subjects.len();
     let mut diagnostics = Vec::new();
+    // Categorical covariates (issue #302): their cell table, its support, the shifts' starting
+    // values, and each continuous coordinate within its cell, which the means and covariance
+    // below are read from.
+    let raw_observed: Vec<Vec<bool>> = data
+        .iter()
+        .map(|d| d.coordinates.iter().map(Option::is_some).collect())
+        .collect();
+    let taken: BTreeSet<String> = model
+        .parameters
+        .iter()
+        .map(|p| p.id.0.clone())
+        .chain(request.covariates.iter().map(|c| c.mean_id()))
+        .collect();
+    let response_targets: Vec<String> = targets
+        .iter()
+        .map(|&i| block.effects[i].0.clone())
+        .collect();
+    let categories = crate::construct_categorical::categories(
+        population,
+        request,
+        &response_targets,
+        &request
+            .covariates
+            .iter()
+            .zip(&data)
+            .map(|(c, d)| crate::construct_categorical::Continuous {
+                covariate: &c.covariate,
+                effect: c.effect_id(),
+                unit: match c.transform {
+                    FremTransform::Log { .. } => "1".into(),
+                    FremTransform::Identity { .. } => d.unit.clone(),
+                },
+                coordinates: &d.coordinates,
+            })
+            .collect::<Vec<_>>(),
+        &taken,
+        &mut diagnostics,
+    )?;
+    let mut data = data;
+    if let Some(categories) = &categories {
+        for (index, d) in data.iter_mut().enumerate() {
+            d.coordinates = categories.within_cell(index, &d.coordinates);
+        }
+    }
     let mut means = Vec::with_capacity(k);
     for (c, d) in request.covariates.iter().zip(&data) {
         let observed: Vec<f64> = d.coordinates.iter().flatten().copied().collect();
@@ -353,14 +407,18 @@ pub fn construct(
             )));
         }
     }
-    let covariate_lower = cholesky(&covariance).map_err(|_| {
-        refuse(
-            "the covariates' sample covariance is not positive definite: a covariate is a \
+    let covariate_lower = if k == 0 {
+        Vec::new()
+    } else {
+        cholesky(&covariance).map_err(|_| {
+            refuse(
+                "the covariates' sample covariance is not positive definite: a covariate is a \
              combination of the others (duplicated, or determined by them on the subjects \
              that record them), which the joint block refuses rather than repairs"
-                .into(),
-        )
-    })?;
+                    .into(),
+            )
+        })?
+    };
     for a in 0..k {
         for b in 0..a {
             let correlation = covariance[a][b] / (covariance[a][a] * covariance[b][b]).sqrt();
@@ -418,8 +476,18 @@ pub fn construct(
     if let Some(structure) = structure {
         new_block["structure"] = structure;
     }
+    let (categorical, interactions, cells) = match &categories {
+        Some(categories) => {
+            let (categorical, interactions, cells) = categories.declaration();
+            (categorical, interactions, Some(cells))
+        }
+        None => (Vec::new(), Vec::new(), None),
+    };
     let frem = FremDeclaration {
         trajectories: Vec::new(),
+        categorical,
+        interactions,
+        cells,
         covariates: request
             .covariates
             .iter()
@@ -451,14 +519,40 @@ pub fn construct(
             role: ParameterRole::CovariateMean,
         })
         .collect();
-    operations.push(TransformOperation::JsonPatch {
-        patch: vec![
+    if let Some(categories) = &categories {
+        operations.extend(
+            categories
+                .shifts
+                .iter()
+                .map(|shift| TransformOperation::AddParameter {
+                    id: shift.parameter.clone(),
+                    value: shift.initial,
+                    unit: shift.unit.clone(),
+                    domain: ParameterDomain::Real,
+                    role: ParameterRole::CovariateLevelShift,
+                }),
+        );
+        operations.extend(categories.logits.iter().map(|(id, value)| {
+            TransformOperation::AddParameter {
+                id: id.clone(),
+                value: *value,
+                unit: "1".into(),
+                domain: ParameterDomain::Real,
+                role: ParameterRole::CovariateCellLogit,
+            }
+        }));
+    }
+    let mut patch = Vec::new();
+    // Categorical covariates alone leave the subject block as it is.
+    if k > 0 {
+        patch.push(
             json!({"op": "replace", "path": format!("/scientific_model/random_effects/{block_index}"),
                    "value": new_block}),
-            json!({"op": "add", "path": "/scientific_model/frem",
-                   "value": serde_json::to_value(&frem).map_err(|e| MantraError::Serialization(e.to_string()))?}),
-        ],
-    });
+        );
+    }
+    patch.push(json!({"op": "add", "path": "/scientific_model/frem",
+        "value": serde_json::to_value(&frem).map_err(|e| MantraError::Serialization(e.to_string()))?}));
+    operations.push(TransformOperation::JsonPatch { patch });
     let transformed = apply_operations(base_bytes, &operations, Gate::Compile)
         .map_err(|error| refuse(format!("the FREM package does not compile: {error}")))?;
 
@@ -480,8 +574,9 @@ pub fn construct(
             .covariates
             .iter()
             .zip(&data)
-            .filter(|(_, d)| d.coordinates[s].is_some())
-            .map(|(c, _)| c.covariate.clone())
+            .enumerate()
+            .filter(|(index, _)| raw_observed[*index][s])
+            .map(|(_, (c, _))| c.covariate.clone())
             .collect();
         *patterns.entry(observed).or_default() += 1;
     }
@@ -507,7 +602,7 @@ pub fn construct(
                 transform: c.transform,
                 unit: d.unit.clone(),
                 recorded_unit: d.recorded_unit.clone(),
-                observed: d.coordinates.iter().flatten().count(),
+                observed: raw_observed[a].iter().filter(|o| **o).count(),
                 missing: d.missing.clone(),
                 coordinate_mean: means[a],
                 coordinate_standard_deviation: covariance[a][a].sqrt(),
@@ -520,7 +615,14 @@ pub fn construct(
         co_observed,
         initial_covariance: covariance,
         diagnostics,
+        categorical: Vec::new(),
+        cells: Vec::new(),
+        shifts: Vec::new(),
     };
+    let mut record = record;
+    if let Some(categories) = &categories {
+        (record.categorical, record.cells, record.shifts) = categories.records();
+    }
     Ok(FremConstruction {
         package: transformed.bytes,
         diff: transformed.diff,
@@ -565,7 +667,157 @@ mod tests {
             targets: targets.map(|t| t.into_iter().map(String::from).collect()),
             hold_response_covariance: true,
             hold_means: false,
+            categorical: Vec::new(),
+            interactions: Vec::new(),
+            minimum_cell_subjects: crate::request::DEFAULT_MINIMUM_CELL_SUBJECTS,
         }
+    }
+
+    /// Thirty subjects, `RACE` cycling W, B, B, A, W (A and W less frequent than B), weight
+    /// rising with the subject and shifted by level, the fourth subject's weight and the
+    /// seventh's race missing.
+    fn categorical_population() -> SegmentedPopulation {
+        let levels = ["W", "B", "B", "A", "W"];
+        let shift = |level: &str| match level {
+            "B" => 1.15,
+            "A" => 0.9,
+            _ => 1.0,
+        };
+        let mut records = Vec::new();
+        for i in 0..30usize {
+            let subject = format!("S{i:02}");
+            let level = levels[i % 5];
+            let mut push = |mut record: serde_json::Value| {
+                record["subject"] = json!(subject);
+                record["order"] = serde_json::Value::Null;
+                record["source_row"] = json!(records.len());
+                records.push(record);
+            };
+            let mut wt = json!({"time": 0.0, "kind": "covariate_value", "covariate": "WT"});
+            if i == 3 {
+                wt["missing"] = json!("not_recorded");
+            } else {
+                wt["value"] = json!((60.0 + i as f64) * shift(level));
+            }
+            push(wt);
+            let mut race = json!({"time": 0.0, "kind": "covariate_value", "covariate": "RACE"});
+            if i == 6 {
+                race["missing"] = json!("not_recorded");
+            } else {
+                race["value"] = json!(level);
+            }
+            push(race);
+            push(
+                json!({"time": 0.0, "kind": "dose", "administration": "extravascular", "amount": 100.0}),
+            );
+            push(json!({"time": 2.0, "kind": "observation", "value": 2.0 + 0.01 * i as f64}));
+        }
+        let document = json!({
+            "schema_version": "mantra.events/v1alpha5",
+            "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+            "covariates": [
+                {"id": "WT", "value": {"type": "numeric", "unit": "kg", "lower": 0.5},
+                 "missingness": {"policy": "explicit_states", "states": ["not_recorded"]}},
+                {"id": "RACE", "value": {"type": "categorical", "levels": ["W", "B", "A"]},
+                 "missingness": {"policy": "explicit_states", "states": ["not_recorded"]}}
+            ],
+            "records": records
+        });
+        compile_event_document(
+            &load_event_document(&serde_json::to_vec(&document).unwrap())
+                .unwrap()
+                .document,
+        )
+        .unwrap()
+    }
+
+    fn categorical_request(minimum: usize) -> FremConstructionRequest {
+        let mut request = request(Some(vec!["ETA_CL", "ETA_V"]));
+        request.covariates.truncate(1);
+        request.hold_response_covariance = false;
+        request.categorical = vec![crate::request::FremCategoricalRequest {
+            covariate: "RACE".into(),
+            reference: "W".into(),
+            shifts: None,
+        }];
+        request.minimum_cell_subjects = minimum;
+        request
+    }
+
+    /// Issue #302: a categorical covariate's cell table, its support and its starting point.
+    #[test]
+    fn a_categorical_construction_starts_at_the_cell_frequencies_and_refuses_a_sparse_cell() {
+        let population = categorical_population();
+        // Race observed: W 11, B 12, A 6 (subject 6, a B, is missing).
+        let refused = construct(BASE.as_bytes(), &population, &categorical_request(7))
+            .unwrap_err()
+            .to_string();
+        assert!(
+            refused.contains("cell RACE=A is observed in 6 subject(s)"),
+            "{refused}"
+        );
+        let built = construct(BASE.as_bytes(), &population, &categorical_request(5)).unwrap();
+        let plan = load_model_package(&built.package)
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let categories = plan.frem().unwrap().categories.as_ref().unwrap();
+        assert_eq!(categories.cells.len(), 3);
+        let weights = plan.population_mixture.as_ref().unwrap().weights.values();
+        // Cells B, A, then the reference W.
+        for (weight, expected) in weights.iter().zip([11.0 / 29.0, 6.0 / 29.0, 12.0 / 29.0]) {
+            assert!((weight - expected).abs() < 1e-14, "{weight} vs {expected}");
+        }
+        let record = &built.record;
+        assert_eq!(record.categorical[0].observed["B"], 11);
+        assert_eq!(record.categorical[0].missing["not_recorded"], 1);
+        // Each non-reference level shifts both response targets and the weight coordinate.
+        assert_eq!(record.shifts.len(), 2 * 3);
+        let shift = |parameter: &str| {
+            record
+                .shifts
+                .iter()
+                .find(|s| s.parameter == parameter)
+                .unwrap()
+                .initial
+        };
+        assert_eq!(shift("D_RACE_B_ETA_CL"), 0.0);
+        // The B shift of the log-weight coordinate is the B subjects' mean less W's.
+        let z = |i: usize| {
+            mantra_types::math::ln((60.0 + i as f64) * [1.0, 1.15, 1.15, 0.9, 1.0][i % 5] / 70.0)
+        };
+        let mean = |pick: &dyn Fn(usize) -> bool| {
+            let values: Vec<f64> = (0..30).filter(|&i| i != 3 && pick(i)).map(z).collect();
+            values.iter().sum::<f64>() / values.len() as f64
+        };
+        let expected =
+            mean(&|i| matches!(i % 5, 1 | 2) && i != 6) - mean(&|i| matches!(i % 5, 0 | 4));
+        assert!((shift("D_RACE_B_Z_WT") - expected).abs() < 1e-14);
+        // The weight's mean and variance are within-cell: the B and A subjects less their shift.
+        let within: Vec<f64> = (0..30)
+            .filter(|&i| i != 3 && i != 6)
+            .map(|i| {
+                z(i) - match i % 5 {
+                    1 | 2 => shift("D_RACE_B_Z_WT"),
+                    3 => shift("D_RACE_A_Z_WT"),
+                    _ => 0.0,
+                }
+            })
+            .collect();
+        let within_mean = within.iter().sum::<f64>() / within.len() as f64;
+        assert!((record.covariates[0].coordinate_mean - within_mean).abs() < 1e-14);
+        // A categorical covariate alone leaves the subject block as it was.
+        let mut alone = categorical_request(1);
+        alone.covariates.clear();
+        let built = construct(BASE.as_bytes(), &population, &alone).unwrap();
+        let plan = load_model_package(&built.package)
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        assert_eq!(plan.frem().unwrap().dimension(), 0);
+        assert_eq!(plan.eta_dimension(), 3);
     }
 
     #[test]

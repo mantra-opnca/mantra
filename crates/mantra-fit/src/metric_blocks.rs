@@ -295,6 +295,24 @@ fn fixed_effect_metric_in_region(
     config: &FitConfig,
     evaluation: Option<&PopulationEvaluation>,
 ) -> Result<Vec<Vec<f64>>> {
+    // A FREM cell table (issue #302): the complete-data block over its cells.
+    if let Some(parts) = crate::frem_cells::cell_parts(model, population)? {
+        return crate::frem_cells::weighted_block(&parts, |plan, cell_population| {
+            let part = parts
+                .iter()
+                .find(|part| std::ptr::eq(&part.population, cell_population))
+                .expect("a part's own population");
+            let cell_evaluation =
+                evaluation.map(|evaluation| crate::frem_cells::cell_evaluation(evaluation, part));
+            fixed_effect_metric_in_region(
+                plan,
+                cell_population,
+                policy,
+                config,
+                cell_evaluation.as_ref(),
+            )
+        });
+    }
     if model.uses_monte_carlo_information() {
         if !config.fixed_effect_metric.is_default() {
             return Err(MantraError::Validation(format!(
@@ -444,6 +462,19 @@ pub(crate) fn omega_expected_information_metric(
     step: f64,
     cache: Option<&SubjectModeCache>,
 ) -> Result<Vec<Vec<f64>>> {
+    // A FREM cell table (issue #302): the complete-data block over its cells.
+    if let Some(parts) = crate::frem_cells::cell_parts(model, population)? {
+        return crate::frem_cells::weighted_block(&parts, |plan, cell_population| {
+            omega_expected_information_metric(
+                plan,
+                cell_population,
+                policy,
+                approximation,
+                step,
+                None,
+            )
+        });
+    }
     if model.uses_monte_carlo_information() {
         return Ok(monte_carlo_metric(model, population, policy)?.omega);
     }
@@ -770,6 +801,19 @@ pub(crate) fn residual_expected_information_metric(
     step: f64,
     cache: Option<&SubjectModeCache>,
 ) -> Result<Vec<Vec<f64>>> {
+    // A FREM cell table (issue #302): the complete-data block over its cells.
+    if let Some(parts) = crate::frem_cells::cell_parts(model, population)? {
+        return crate::frem_cells::weighted_block(&parts, |plan, cell_population| {
+            residual_expected_information_metric(
+                plan,
+                cell_population,
+                policy,
+                approximation,
+                step,
+                None,
+            )
+        });
+    }
     if model.uses_monte_carlo_information() {
         return Ok(monte_carlo_metric(model, population, policy)?.residual);
     }

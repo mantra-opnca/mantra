@@ -107,7 +107,16 @@ pub struct FremSubjectPrediction {
     /// Requested (time, endpoint) pairs outside a trajectory's observation window, not predicted.
     pub requested_outside_window: usize,
     /// The conditional mode of the random effects at the fitted parameters, in the plan's order.
+    /// With categorical covariates (issue #302), the mode within the most probable cell
+    /// (`mode_cell`), the effects within that cell.
     pub mode: Vec<f64>,
+    /// The cell `mode` is in, where the model has categorical covariates.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode_cell: Option<String>,
+    /// Each cell the subject's records allow and its posterior probability at the fitted
+    /// parameters (issue #302); a replicate draws its cell from these before its random effects.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub cells: BTreeMap<String, f64>,
     /// The Laplace posterior covariance there, `H^-1`.
     pub posterior_covariance: Vec<Vec<f64>>,
     pub predictions: Vec<FremPredictedPoint>,
@@ -279,6 +288,61 @@ fn posterior(
 
 /// A conditional mode and the lower factor of its posterior covariance.
 type Posterior = (Vec<f64>, Vec<Vec<f64>>);
+
+/// One cell's posterior (issue #302): the plan bound to it, its posterior probability, and its
+/// mode and covariance. A plan without categorical covariates is one cell of probability one.
+struct CellPosterior {
+    plan: ExecutableModelPlan,
+    label: Option<String>,
+    probability: f64,
+    mode: Vec<f64>,
+    covariance: Vec<Vec<f64>>,
+}
+
+fn cell_posteriors(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+) -> Result<Vec<CellPosterior>> {
+    let (Some(categories), Some(mixture)) = (
+        plan.frem().and_then(|block| block.categories.as_ref()),
+        plan.population_mixture.as_ref(),
+    ) else {
+        let (mode, covariance) = posterior(plan, subject, policy)?;
+        return Ok(vec![CellPosterior {
+            plan: plan.clone(),
+            label: None,
+            probability: 1.0,
+            mode,
+            covariance,
+        }]);
+    };
+    let bound = mantra_engine::covariates::bind_subject_covariates(plan, subject)?;
+    let evaluation = evaluate_subject(bound.as_ref().unwrap_or(plan), subject, policy)?;
+    let detail = evaluation.mixture.ok_or_else(|| {
+        MantraError::Numerical("a cell table's evaluation carries no cell detail".into())
+    })?;
+    detail
+        .classes
+        .iter()
+        .map(|class| {
+            let index = mixture
+                .classes
+                .iter()
+                .position(|declared| declared.id == class.class)
+                .expect("an evaluated cell is declared");
+            let cell = mantra_engine::bind_mixture_class(plan, &mixture.classes[index])?;
+            let (mode, covariance) = posterior(&cell, subject, policy)?;
+            Ok(CellPosterior {
+                plan: cell,
+                label: Some(categories.cell_label(index)),
+                probability: class.posterior_probability,
+                mode,
+                covariance,
+            })
+        })
+        .collect()
+}
 
 fn factor(covariance: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
     mantra_model::cholesky(covariance).map_err(|_| {
@@ -522,17 +586,32 @@ fn predict_subject(
         records_after_cutoff: conditioned.after,
         requested_outside_window: conditioned.outside_window,
         mode: Vec::new(),
+        mode_cell: None,
+        cells: BTreeMap::new(),
         posterior_covariance: Vec::new(),
         predictions: Vec::new(),
         failed_replicates: request.replicates,
     };
     let events = &conditioned.subject;
-    let (mode, covariance) = match posterior(plan, events, policy) {
+    let cells = match cell_posteriors(plan, events, policy) {
         Ok(found) => found,
         Err(error) => return Ok(failed(error)),
     };
-    let at_mode = match simulate_subject_predictions(plan, events, &mode, policy.generic_ode_solver)
-    {
+    // The most probable cell's mode (the only one without categorical covariates).
+    let map = cells.iter().enumerate().fold(0, |best, (index, cell)| {
+        if cell.probability > cells[best].probability {
+            index
+        } else {
+            best
+        }
+    });
+    let (mode, covariance) = (cells[map].mode.clone(), cells[map].covariance.clone());
+    let at_mode = match simulate_subject_predictions(
+        &cells[map].plan,
+        events,
+        &mode,
+        policy.generic_ode_solver,
+    ) {
         Ok(predictions) => predictions,
         Err(error) => return Ok(failed(error)),
     };
@@ -542,26 +621,68 @@ fn predict_subject(
     } else {
         parameter_sets.iter().collect()
     };
-    let set_posteriors: Vec<Option<Posterior>> = if parameter_sets.is_empty() {
-        vec![factor(&covariance).ok().map(|f| (mode.clone(), f))]
-    } else {
-        sets.iter()
-            .map(|set| {
-                posterior(set, events, policy)
-                    .and_then(|(m, c)| factor(&c).map(|f| (m, f)))
-                    .ok()
-            })
-            .collect()
-    };
+    // Each set's cells, each with its probability, plan, mode and posterior factor.
+    let factored =
+        |cells: Vec<CellPosterior>| -> Option<Vec<(f64, ExecutableModelPlan, Posterior)>> {
+            cells
+                .into_iter()
+                .map(|cell| {
+                    factor(&cell.covariance)
+                        .ok()
+                        .map(|f| (cell.probability, cell.plan, (cell.mode, f)))
+                })
+                .collect()
+        };
+    let cell_summary: BTreeMap<String, f64> = cells
+        .iter()
+        .filter_map(|cell| Some((cell.label.clone()?, cell.probability)))
+        .collect();
+    let mode_cell = cells[map].label.clone();
+    let set_posteriors: Vec<Option<Vec<(f64, ExecutableModelPlan, Posterior)>>> =
+        if parameter_sets.is_empty() {
+            vec![factored(cells)]
+        } else {
+            sets.iter()
+                .map(|set| {
+                    cell_posteriors(set, events, policy)
+                        .ok()
+                        .and_then(&factored)
+                })
+                .collect()
+        };
     let q = mode.len();
     let mut columns: Vec<Vec<f64>> = vec![Vec::new(); at_mode.len()];
     let mut failed_replicates = 0;
     for replicate in 0..request.replicates {
         let index = replicate % sets.len();
-        let Some((center, lower)) = &set_posteriors[index] else {
+        let Some(set_cells) = &set_posteriors[index] else {
             failed_replicates += 1;
             continue;
         };
+        // The replicate's cell, drawn from the posterior where there is more than one.
+        let chosen = if set_cells.len() == 1 {
+            0
+        } else {
+            let mut cell_rng = KeyedRng::new(
+                request.seed,
+                None,
+                replicate,
+                &subject.subject.0,
+                "frem_cell",
+            );
+            let u = cell_rng.sample_uniform();
+            let mut cumulative = 0.0;
+            let mut chosen = set_cells.len() - 1;
+            for (position, (probability, _, _)) in set_cells.iter().enumerate() {
+                cumulative += probability;
+                if u < cumulative {
+                    chosen = position;
+                    break;
+                }
+            }
+            chosen
+        };
+        let (_, cell_plan, (center, lower)) = &set_cells[chosen];
         let mut rng = KeyedRng::new(
             request.seed,
             None,
@@ -573,7 +694,7 @@ fn predict_subject(
         let eta: Vec<f64> = (0..q)
             .map(|i| center[i] + (0..=i).map(|j| lower[i][j] * xi[j]).sum::<f64>())
             .collect();
-        match simulate_subject_predictions(sets[index], events, &eta, policy.generic_ode_solver) {
+        match simulate_subject_predictions(cell_plan, events, &eta, policy.generic_ode_solver) {
             Ok(predictions) if predictions.len() == at_mode.len() => {
                 for (column, prediction) in columns.iter_mut().zip(&predictions) {
                     column.push(prediction.prediction);
@@ -603,6 +724,8 @@ fn predict_subject(
         records_after_cutoff: conditioned.after,
         requested_outside_window: conditioned.outside_window,
         mode,
+        mode_cell,
+        cells: cell_summary,
         posterior_covariance: covariance,
         predictions,
         failed_replicates,
@@ -669,6 +792,69 @@ mod tests {
             seed: 7,
             quantile_probabilities: vec![0.5],
         }
+    }
+
+    /// Issue #302: a subject with a missing category is predicted as a mixture over its cells,
+    /// each replicate's cell drawn from their posterior, and one with an observed category under
+    /// its own cell alone.
+    #[test]
+    fn a_missing_category_is_predicted_over_its_cells_posterior() {
+        let model = include_bytes!(
+            "../../../fixtures/frem/one_compartment_oral_frem_categorical.model.json"
+        );
+        let events = include_bytes!(
+            "../../../fixtures/frem/one_compartment_oral_frem_categorical.events.json"
+        );
+        let population =
+            compile_event_document(&load_event_document(events).unwrap().document).unwrap();
+        let plan = mantra_engine::covariates::bind_series_backed_covariates(
+            mantra_model::load_model_package(model)
+                .unwrap()
+                .package
+                .compile()
+                .unwrap(),
+            &population.declarations,
+        )
+        .unwrap();
+        let mut request = request(FremPredictionMode::Retrospective, None);
+        request.times = vec![4.0];
+        request.replicates = 200;
+        let report = predict(
+            &plan,
+            "hash",
+            &population,
+            None,
+            &request,
+            &RuntimePolicy::default(),
+        )
+        .unwrap();
+        let subject = |name: &str| report.subjects.iter().find(|s| s.subject == name).unwrap();
+        let observed = subject("S01");
+        assert_eq!(observed.cells.len(), 1);
+        assert_eq!(observed.mode_cell.as_deref(), Some("RACE=W"));
+        let missing = subject("S03");
+        assert_eq!(missing.status, Status::Ok);
+        assert_eq!(missing.cells.len(), 3);
+        assert!((missing.cells.values().sum::<f64>() - 1.0).abs() < 1e-12);
+        let most_probable = missing
+            .cells
+            .iter()
+            .max_by(|a, b| a.1.total_cmp(b.1))
+            .unwrap()
+            .0;
+        assert_eq!(missing.mode_cell.as_deref(), Some(most_probable.as_str()));
+        assert_eq!(missing.failed_replicates, 0);
+        // Another run is the same bits.
+        let again = predict(
+            &plan,
+            "hash",
+            &population,
+            None,
+            &request,
+            &RuntimePolicy::default(),
+        )
+        .unwrap();
+        assert_eq!(report, again);
     }
 
     type Records = (Vec<(f64, Option<f64>)>, Vec<(f64, Option<f64>)>);

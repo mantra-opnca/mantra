@@ -185,3 +185,174 @@ fn every_command_not_taught_the_joint_objective_refuses_a_frem_model_by_name() {
     let evaluation = json(&run(&["evaluate-population", FREM, EVENTS]));
     assert_eq!(evaluation["frem"]["objective"], "joint_observed_data");
 }
+
+const CATEGORICAL: &str = "fixtures/frem/one_compartment_oral_frem_categorical.model.json";
+const CATEGORICAL_EVENTS: &str = "fixtures/frem/one_compartment_oral_frem_categorical.events.json";
+
+/// Issue #302: a FREM model with a categorical covariate is supported where a FREM model is,
+/// through the same refusals.
+#[test]
+fn a_categorical_frem_model_runs_where_a_frem_model_does() {
+    for args in [
+        vec!["simulate", CATEGORICAL, CATEGORICAL_EVENTS],
+        vec!["diagnostics", CATEGORICAL, CATEGORICAL_EVENTS],
+        vec!["classify", CATEGORICAL, CATEGORICAL_EVENTS],
+    ] {
+        let output = run(&args);
+        assert!(!output.status.success(), "{args:?} ran on a FREM model");
+        assert!(
+            stderr(&output).contains("does not support a FREM model"),
+            "{args:?}: {}",
+            stderr(&output)
+        );
+    }
+    let evaluation = json(&run(&[
+        "evaluate-population",
+        CATEGORICAL,
+        CATEGORICAL_EVENTS,
+    ]));
+    assert_eq!(evaluation["frem"]["categorical"][0]["covariate"], "RACE");
+    // A subject with a missing category is the mixture over its cells; one with an observed
+    // category is its cell's term alone.
+    let classes = |subject: &str| {
+        evaluation["subjects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["subject"] == subject)
+            .unwrap()["mixture"]["classes"]
+            .as_array()
+            .unwrap()
+            .len()
+    };
+    assert_eq!((classes("S01"), classes("S03")), (1, 3));
+    let fixed_only = run(&[
+        "information",
+        CATEGORICAL,
+        CATEGORICAL_EVENTS,
+        "--kind",
+        "population_observed_hessian",
+    ]);
+    assert!(stderr(&fixed_only).contains("population_mixture_laplace_nll_observed_hessian"));
+    let information = json(&run(&[
+        "information",
+        CATEGORICAL,
+        CATEGORICAL_EVENTS,
+        "--kind",
+        "population_mixture_laplace_nll_observed_hessian",
+    ]));
+    assert!(information["parameters"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|name| name.as_str().unwrap().contains("D_RACE_B_CL")));
+    let fit = json(&run(&[
+        "fit",
+        CATEGORICAL,
+        CATEGORICAL_EVENTS,
+        "--max-iterations",
+        "5",
+    ]));
+    assert_eq!(
+        fit["population_evaluation"]["frem"]["categorical"][0]["reference"],
+        "W"
+    );
+}
+
+/// Issue #302: the workflow with a categorical covariate alone, end to end.
+#[test]
+fn a_categorical_construction_fits_reports_simulates_and_predicts() {
+    let directory = std::env::temp_dir().join(format!(
+        "mantra-frem-categorical-cli-{}",
+        std::process::id()
+    ));
+    std::fs::create_dir_all(&directory).unwrap();
+    let write = |name: &str, value: serde_json::Value| {
+        let path = directory.join(name);
+        std::fs::write(&path, serde_json::to_vec(&value).unwrap()).unwrap();
+        path.to_str().unwrap().to_string()
+    };
+    let request = write(
+        "construction.json",
+        serde_json::json!({
+            "schema_version": "mantra.frem-construction-request/v1alpha1",
+            "covariates": [],
+            "categorical": [{"covariate": "RACE", "reference": "W"}],
+            "minimum_cell_subjects": 1
+        }),
+    );
+    let package = directory.join("frem.model.json");
+    let package = package.to_str().unwrap();
+    let constructed = json(&run(&[
+        "frem",
+        "construct",
+        BASE,
+        CATEGORICAL_EVENTS,
+        "--request",
+        &request,
+        "--package",
+        package,
+        "--overwrite",
+    ]));
+    assert_eq!(constructed["record"]["cells"].as_array().unwrap().len(), 3);
+    let fit = run(&["fit", package, CATEGORICAL_EVENTS, "--max-iterations", "5"]);
+    json(&fit);
+    let fit_path = directory.join("fit.json");
+    std::fs::write(&fit_path, &fit.stdout).unwrap();
+    let fit_path = fit_path.to_str().unwrap();
+    let report = json(&run(&[
+        "frem",
+        "report",
+        package,
+        CATEGORICAL_EVENTS,
+        "--fit-result",
+        fit_path,
+    ]));
+    let race = &report["categorical"]["covariates"][0];
+    assert_eq!(race["reference"], "W");
+    assert_eq!(race["contrasts"].as_array().unwrap().len(), 3);
+    assert_eq!(
+        report["categorical"]["missing_category_subjects"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    let simulated = json(&run(&[
+        "frem",
+        "simulate",
+        package,
+        CATEGORICAL_EVENTS,
+        "--experiment",
+        "joint",
+        "--fit-result",
+        fit_path,
+    ]));
+    assert_eq!(simulated["cells"].as_array().unwrap().len(), 6);
+    let prediction = write(
+        "prediction.json",
+        serde_json::json!({
+            "schema_version": "mantra.frem-prediction-request/v1alpha1",
+            "mode": "retrospective",
+            "times": [24.0],
+            "replicates": 20,
+            "seed": 3
+        }),
+    );
+    let predicted = json(&run(&[
+        "frem",
+        "predict",
+        package,
+        CATEGORICAL_EVENTS,
+        "--fit-result",
+        fit_path,
+        "--request",
+        &prediction,
+    ]));
+    assert!(predicted["subjects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|s| s["status"] == "ok" && s["cells"].is_object()));
+    std::fs::remove_dir_all(&directory).ok();
+}

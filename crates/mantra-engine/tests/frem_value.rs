@@ -9,7 +9,8 @@
 //!   minus its covariate density is the response-only Laplace term with the prior `N(0, V)` and
 //!   each response effect shifted by `B (z - mu)` (the conditional moments computed by the
 //!   oracle's sweep), since the two integrands are one affine change of variable apart.
-//! - Refusals: an unbound plan, an undeclared covariate, a categorical covariate, a series.
+//! - Refusals: an unbound plan, an undeclared covariate. A continuous covariate the events record
+//!   as categorical is refused in `frem_categorical_value.rs` (issue #302).
 
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
 use mantra_engine::covariates::bind_series_backed_covariates;

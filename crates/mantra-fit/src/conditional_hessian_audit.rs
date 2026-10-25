@@ -196,7 +196,11 @@ impl AuditContext {
         };
         // A subject the evaluation failed has no class terms; it stays in the denominator as
         // every class it would have had.
+        // A FREM cell table's caller counts each failed subject's allowed cells itself (issue
+        // #302): a subject is never a block of a cell its observed categories rule out.
+        let cell_table = model.frem().is_some_and(|block| block.categories.is_some());
         let (block_kind, blocks_without_evaluation) = match &model.population_mixture {
+            Some(_) if cell_table => (BlockKind::SubjectMixtureClass, blocks_without_evaluation),
             Some(mixture) => (
                 BlockKind::SubjectMixtureClass,
                 blocks_without_evaluation * mixture.classes.len(),

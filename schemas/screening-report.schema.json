@@ -10770,6 +10770,16 @@
           "const": "covariate_mean",
           "description": "The mean of a FREM covariate coordinate (issue #212): read by the `frem` section alone,\nnever by an expression, and a coordinate of the FREM block's chart, not of the structural\nor residual one.",
           "type": "string"
+        },
+        {
+          "const": "covariate_level_shift",
+          "description": "The mean shift of one level (or one interaction) of a categorical FREM covariate on one\ntarget (issue #302): read by the `frem` section alone. A shift of a response effect is a\nfixed effect of the compiled model; a shift of a covariate coordinate is a FREM chart\ncoordinate beside the means.",
+          "type": "string"
+        },
+        {
+          "const": "covariate_cell_logit",
+          "description": "The relative logit `ln(pi_cell / pi_reference)` of one cell of a FREM section's\ncategorical covariates (issue #302): read by the `frem` section alone, a coordinate of the\ncell table's simplex chart.",
+          "type": "string"
         }
       ]
     },

@@ -26,6 +26,48 @@ pub struct FremConstructionRequest {
     /// Holds each covariate's mean at its initial value, the sample mean of its coordinate.
     #[serde(default)]
     pub hold_means: bool,
+    /// Categorical covariates under the general location model (issue #302): each level has a
+    /// cell probability and shifts the means of the joint block.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub categorical: Vec<FremCategoricalRequest>,
+    /// Interactions of the categorical covariates' shifts: each a set of two or more of them,
+    /// whose combinations of non-reference levels shift the targets every member shifts, beyond
+    /// the sum of the main effects. Omitted, the shifts are additive.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub interactions: Vec<Vec<String>>,
+    /// The fewest subjects with every category observed that each cell of the categorical
+    /// covariates must have; a sparser cell is refused, never pooled.
+    #[serde(
+        default = "default_minimum_cell_subjects",
+        skip_serializing_if = "is_default_minimum_cell_subjects"
+    )]
+    pub minimum_cell_subjects: usize,
+}
+
+/// The default of [`FremConstructionRequest::minimum_cell_subjects`].
+pub const DEFAULT_MINIMUM_CELL_SUBJECTS: usize = 5;
+
+fn default_minimum_cell_subjects() -> usize {
+    DEFAULT_MINIMUM_CELL_SUBJECTS
+}
+
+fn is_default_minimum_cell_subjects(value: &usize) -> bool {
+    *value == DEFAULT_MINIMUM_CELL_SUBJECTS
+}
+
+/// One categorical covariate (issue #302).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremCategoricalRequest {
+    /// The event document's time-invariant categorical covariate; its levels are the
+    /// declaration's.
+    pub covariate: String,
+    /// The level every shift is measured from. Declared, never chosen from the data.
+    pub reference: String,
+    /// What each level shifts: response effects and continuous covariates (by covariate or
+    /// coordinate id). Omitted, the response targets and every continuous covariate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shifts: Option<Vec<String>>,
 }
 
 /// One modelled covariate.
@@ -55,17 +97,21 @@ impl FremConstructionRequest {
                 self.schema_version
             )));
         }
-        if self.covariates.is_empty() {
+        if self.covariates.is_empty() && self.categorical.is_empty() {
             return Err(MantraError::Validation(
                 "a FREM construction request names at least one covariate".into(),
             ));
         }
         let mut seen = std::collections::BTreeSet::new();
-        for covariate in &self.covariates {
-            if !seen.insert(&covariate.covariate) {
+        for covariate in self
+            .covariates
+            .iter()
+            .map(|c| &c.covariate)
+            .chain(self.categorical.iter().map(|c| &c.covariate))
+        {
+            if !seen.insert(covariate) {
                 return Err(MantraError::Validation(format!(
-                    "a FREM construction request names covariate {} twice",
-                    covariate.covariate
+                    "a FREM construction request names covariate {covariate} twice"
                 )));
             }
         }

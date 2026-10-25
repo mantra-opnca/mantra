@@ -1,5 +1,34 @@
 {
   "$defs": {
+    "FremCategoricalRequest": {
+      "additionalProperties": false,
+      "description": "One categorical covariate (issue #302).",
+      "properties": {
+        "covariate": {
+          "description": "The event document's time-invariant categorical covariate; its levels are the\ndeclaration's.",
+          "type": "string"
+        },
+        "reference": {
+          "description": "The level every shift is measured from. Declared, never chosen from the data.",
+          "type": "string"
+        },
+        "shifts": {
+          "description": "What each level shifts: response effects and continuous covariates (by covariate or\ncoordinate id). Omitted, the response targets and every continuous covariate.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "covariate",
+        "reference"
+      ],
+      "type": "object"
+    },
     "FremCovariateRequest": {
       "additionalProperties": false,
       "description": "One modelled covariate.",
@@ -89,6 +118,13 @@
   "additionalProperties": false,
   "description": "What to model jointly with a base model's random effects. Every transform and reference is\ndeclared; nothing is read off the data silently (the record says what the data held).",
   "properties": {
+    "categorical": {
+      "description": "Categorical covariates under the general location model (issue #302): each level has a\ncell probability and shifts the means of the joint block.",
+      "items": {
+        "$ref": "#/$defs/FremCategoricalRequest"
+      },
+      "type": "array"
+    },
     "covariates": {
       "items": {
         "$ref": "#/$defs/FremCovariateRequest"
@@ -104,6 +140,22 @@
       "default": false,
       "description": "Holds the base model's response block where it is: the fit estimates the covariate block\nwith the response effects' marginal covariance fixed (the PsN FREM's intermediate model).",
       "type": "boolean"
+    },
+    "interactions": {
+      "description": "Interactions of the categorical covariates' shifts: each a set of two or more of them,\nwhose combinations of non-reference levels shift the targets every member shifts, beyond\nthe sum of the main effects. Omitted, the shifts are additive.",
+      "items": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "minimum_cell_subjects": {
+      "description": "The fewest subjects with every category observed that each cell of the categorical\ncovariates must have; a sparser cell is refused, never pooled.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
     },
     "schema_version": {
       "const": "mantra.frem-construction-request/v1alpha1"

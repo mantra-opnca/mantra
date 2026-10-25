@@ -20,6 +20,7 @@ mod dispatch;
 mod finalize;
 #[doc(hidden)]
 pub mod fixed_point;
+mod frem_cells;
 mod frem_metric;
 #[doc(hidden)]
 pub mod geometric_uncertainty;

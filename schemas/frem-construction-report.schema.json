@@ -28,6 +28,112 @@
       ],
       "type": "object"
     },
+    "FremCategoricalRecord": {
+      "additionalProperties": false,
+      "description": "What a construction's record says of its categorical covariates.",
+      "properties": {
+        "covariate": {
+          "type": "string"
+        },
+        "levels": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "missing": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "The subjects carrying each declared missing state.",
+          "type": "object"
+        },
+        "observed": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "The subjects recording each level.",
+          "type": "object"
+        },
+        "reference": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "covariate",
+        "levels",
+        "reference",
+        "observed",
+        "missing"
+      ],
+      "type": "object"
+    },
+    "FremCategoricalRequest": {
+      "additionalProperties": false,
+      "description": "One categorical covariate (issue #302).",
+      "properties": {
+        "covariate": {
+          "description": "The event document's time-invariant categorical covariate; its levels are the\ndeclaration's.",
+          "type": "string"
+        },
+        "reference": {
+          "description": "The level every shift is measured from. Declared, never chosen from the data.",
+          "type": "string"
+        },
+        "shifts": {
+          "description": "What each level shifts: response effects and continuous covariates (by covariate or\ncoordinate id). Omitted, the response targets and every continuous covariate.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "covariate",
+        "reference"
+      ],
+      "type": "object"
+    },
+    "FremCellRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "initial_probability": {
+          "format": "double",
+          "type": "number"
+        },
+        "levels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "logit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "observed_subjects": {
+          "description": "The subjects whose every category is observed and is this cell's.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "levels",
+        "observed_subjects",
+        "initial_probability"
+      ],
+      "type": "object"
+    },
     "FremConstructionRecord": {
       "additionalProperties": false,
       "description": "What a construction read from the data and wrote.",
@@ -38,6 +144,20 @@
         "block": {
           "description": "The subject block the covariate rows were added to.",
           "type": "string"
+        },
+        "categorical": {
+          "description": "The categorical covariates (issue #302): their levels and how many subjects record each.",
+          "items": {
+            "$ref": "#/$defs/FremCategoricalRecord"
+          },
+          "type": "array"
+        },
+        "cells": {
+          "description": "Their cell table: each cell's subjects with every category observed, and its initial\nprobability.",
+          "items": {
+            "$ref": "#/$defs/FremCellRecord"
+          },
+          "type": "array"
         },
         "co_observed": {
           "description": "`co_observed[k][l]`: the subjects observing covariates `k` and `l` together.",
@@ -90,6 +210,13 @@
         "schema_version": {
           "type": "string"
         },
+        "shifts": {
+          "description": "The shifts the construction declared, with their initial values.",
+          "items": {
+            "$ref": "#/$defs/FremShiftRecord"
+          },
+          "type": "array"
+        },
         "targets": {
           "description": "The response effects the covariates are associated with.",
           "items": {
@@ -117,6 +244,13 @@
       "additionalProperties": false,
       "description": "What to model jointly with a base model's random effects. Every transform and reference is\ndeclared; nothing is read off the data silently (the record says what the data held).",
       "properties": {
+        "categorical": {
+          "description": "Categorical covariates under the general location model (issue #302): each level has a\ncell probability and shifts the means of the joint block.",
+          "items": {
+            "$ref": "#/$defs/FremCategoricalRequest"
+          },
+          "type": "array"
+        },
         "covariates": {
           "items": {
             "$ref": "#/$defs/FremCovariateRequest"
@@ -132,6 +266,22 @@
           "default": false,
           "description": "Holds the base model's response block where it is: the fit estimates the covariate block\nwith the response effects' marginal covariance fixed (the PsN FREM's intermediate model).",
           "type": "boolean"
+        },
+        "interactions": {
+          "description": "Interactions of the categorical covariates' shifts: each a set of two or more of them,\nwhose combinations of non-reference levels shift the targets every member shifts, beyond\nthe sum of the main effects. Omitted, the shifts are additive.",
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "minimum_cell_subjects": {
+          "description": "The fewest subjects with every category observed that each cell of the categorical\ncovariates must have; a sparser cell is refused, never pooled.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
         },
         "schema_version": {
           "type": "string"
@@ -271,6 +421,34 @@
       "required": [
         "observed",
         "subjects"
+      ],
+      "type": "object"
+    },
+    "FremShiftRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "initial": {
+          "format": "double",
+          "type": "number"
+        },
+        "levels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "parameter",
+        "levels",
+        "target",
+        "initial"
       ],
       "type": "object"
     },

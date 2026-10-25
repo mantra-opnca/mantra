@@ -1001,6 +1001,11 @@
           "type": "string"
         },
         {
+          "const": "frem_level_shift",
+          "description": "A categorical FREM level's shift of a covariate coordinate's mean (issue #302), on the\nidentity chart.",
+          "type": "string"
+        },
+        {
           "const": "frem_variance",
           "description": "A FREM covariate coordinate's variance, a cell of the joint block (issue #212).",
           "type": "string"
