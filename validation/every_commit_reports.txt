@@ -272,6 +272,8 @@ validation/explore/reports/cl_held.report.json
 validation/explore/reports/cl_materialized.report.json
 validation/explore/reports/cl_profile.report.json
 validation/frem/exactness/reports/exactness.json
+validation/frem/longitudinal/exactness/reports/exactness.json
+validation/frem/longitudinal/reports/recovery_smoke.json
 validation/frem/reports/recovery_smoke.json
 validation/generic_ode_affine/reports/affine_survey.json
 validation/generic_ode_affine/reports/backend/authored_twin.json

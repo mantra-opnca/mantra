@@ -55,11 +55,11 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 <!-- generated:affine-survey-summary:begin -->
 | verdict | packages |
 |:--|--:|
-| affine | 13 |
-| affine, with constant input | 16 |
-| not affine | 40 |
+| affine | 14 |
+| affine, with constant input | 19 |
+| not affine | 43 |
 | does not compile | 2 |
-| **total** | 71 |
+| **total** | 78 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
@@ -67,7 +67,8 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 |:--|--:|
 | product of state-reading factors | 8 |
 | state in a denominator | 22 |
-| coefficient reads a smooth covariate | 4 |
+| nonlinear operation on the state | 2 |
+| coefficient reads a smooth covariate | 5 |
 | transit input | 9 |
 <!-- generated:affine-survey-reasons:end -->
 
@@ -115,6 +116,13 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `validation/ferx/cases/tier0_random_slope/mantra/model.template.json` | 1 | affine, with constant input | 0 rates, 1 constant terms |
 | `validation/ferx/cases/warfarin_ode_laplace/mantra/model.template.json` | 2 | affine | 3 rates, 0 constant terms |
 | `validation/ferx/cases/warfarin_ode_laplace_as_shipped/mantra/model.template.json` | 2 | affine | 3 rates, 0 constant terms |
+| `validation/frem/longitudinal/fixtures/flat_trajectory.model.json` | 2 | affine, with constant input | 0 rates, 2 constant terms |
+| `validation/frem/longitudinal/fixtures/linear_trajectory.model.json` | 2 | affine, with constant input | 0 rates, 2 constant terms |
+| `validation/frem/longitudinal/fixtures/weight_pk/pk.model.json` | 1 | affine | 1 rates, 0 constant terms |
+| `validation/frem/longitudinal/fixtures/weight_pk/pk_interpolated.model.json` | 1 | not affine | coefficient reads a smooth covariate (`CL_i`) in dA/dt; coefficient reads a smooth covariate (`V_i`) in dA/dt |
+| `validation/frem/longitudinal/fixtures/weight_pk/weight.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
+| `validation/frem/longitudinal/fixtures/weight_pk/weight_pk.composed.model.json` | 2 | not affine | `pow` of the state in dpk.A/dt |
+| `validation/frem/longitudinal/fixtures/weight_pk/weight_pk_frem.model.json` | 2 | not affine | `pow` of the state in dpk.A/dt |
 | `validation/hidden_markov_likelihoods/fixtures/seizure_chain.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
 | `validation/mbma/fixtures/biomarker_meta_analysis.model.json` | 2 | not affine | state in a denominator in dBiomarker/dt |
 | `validation/mbma/fixtures/biomarker_meta_analysis.naive.model.json` | 2 | not affine | state in a denominator in dBiomarker/dt |

@@ -536,6 +536,97 @@
       "constant_terms": 0
     },
     {
+      "path": "validation/frem/longitudinal/fixtures/flat_trajectory.model.json",
+      "model": "flat-trajectory-frem",
+      "compartments": 2,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 0,
+      "constant_terms": 2
+    },
+    {
+      "path": "validation/frem/longitudinal/fixtures/linear_trajectory.model.json",
+      "model": "linear-trajectory-frem",
+      "compartments": 2,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 0,
+      "constant_terms": 2
+    },
+    {
+      "path": "validation/frem/longitudinal/fixtures/weight_pk/pk.model.json",
+      "model": "paracetamol-neonate-pk",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/frem/longitudinal/fixtures/weight_pk/pk_interpolated.model.json",
+      "model": "paracetamol-neonate-pk-interpolated-weight",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "A",
+          "reason": {
+            "kind": "smooth_covariate_coefficient",
+            "through": "CL_i"
+          }
+        },
+        {
+          "compartment": "A",
+          "reason": {
+            "kind": "smooth_covariate_coefficient",
+            "through": "V_i"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/frem/longitudinal/fixtures/weight_pk/weight.model.json",
+      "model": "neonate-weight-turnover",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/frem/longitudinal/fixtures/weight_pk/weight_pk.composed.model.json",
+      "model": "neonate-weight-paracetamol",
+      "compartments": 2,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "pk.A",
+          "reason": {
+            "kind": "nonlinear_operation",
+            "op": "pow"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/frem/longitudinal/fixtures/weight_pk/weight_pk_frem.model.json",
+      "model": "neonate-weight-paracetamol-frem",
+      "compartments": 2,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "pk.A",
+          "reason": {
+            "kind": "nonlinear_operation",
+            "op": "pow"
+          }
+        }
+      ]
+    },
+    {
       "path": "validation/hidden_markov_likelihoods/fixtures/seizure_chain.model.json",
       "model": "weekly-seizure-hidden-chain",
       "compartments": 1,
