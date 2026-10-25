@@ -771,3 +771,119 @@ fn rejection_detail_is_optional_on_the_wire_and_truncated() {
         "numerical failure: short"
     );
 }
+
+/// The occasion-level covariance `Pi` takes Omega's three model-only checks (issue #52 Stage 4):
+/// a non-positive eigenvalue, an eigenvalue ratio above `1e4`, a correlation above `0.95`, each
+/// named with its kappas, and silence for a well-conditioned block.
+#[test]
+fn boundary_diagnostics_check_the_occasion_covariance_as_they_check_omega() {
+    let compiled = mantra_model::load_model_package(include_bytes!(
+        "../../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+    ))
+    .unwrap()
+    .package
+    .compile()
+    .unwrap();
+    let with_pi = |pi: [[f64; 2]; 2]| {
+        let mut plan = compiled.clone();
+        let block = plan.occasion_block.as_mut().unwrap();
+        block.kappa_ids = vec![
+            mantra_types::SemanticId("KAPPA_CL".into()),
+            mantra_types::SemanticId("KAPPA_V".into()),
+        ];
+        block.pi = pi.iter().map(|row| row.to_vec()).collect();
+        covariance_boundary_diagnostics(&plan)
+            .unwrap()
+            .into_iter()
+            .filter(|line| line.contains("Pi") || line.contains("IOV"))
+            .collect::<Vec<_>>()
+    };
+    assert!(with_pi([[0.04, 0.01], [0.01, 0.09]]).is_empty());
+    let correlated = with_pi([[0.04, 0.0396], [0.0396, 0.04]]);
+    assert_eq!(
+        correlated,
+        vec!["near-boundary IOV correlation 0.990 between KAPPA_CL and KAPPA_V".to_string()]
+    );
+    let near_singular = with_pi([[1.0, 0.0], [0.0, 1e-5]]);
+    assert_eq!(
+        near_singular,
+        vec![
+            "Pi is near-singular: eigenvalue ratio 1.000e5 exceeds 1e4 (min 1.000e-5, max 1.000e0)"
+                .to_string()
+        ]
+    );
+    let indefinite = with_pi([[0.04, 0.05], [0.05, 0.04]]);
+    assert!(
+        indefinite[0].starts_with(
+            "Pi is at the boundary of the positive-definite cone: minimum eigenvalue -1.000e-2"
+        ),
+        "{indefinite:?}"
+    );
+    // Its correlation exceeds one, which is reported too.
+    assert!(indefinite[1].starts_with("near-boundary IOV correlation 1.250"));
+    // Omega's own non-positive eigenvalue is named the same way.
+    let mut plan = compiled.clone();
+    let q = plan.eta_dimension();
+    plan.omega = (0..q)
+        .map(|i| (0..q).map(|j| if i == j { 0.04 } else { 0.05 }).collect())
+        .collect();
+    let lines = covariance_boundary_diagnostics(&plan).unwrap();
+    assert!(
+        lines[0].starts_with(
+            "Omega is at the boundary of the positive-definite cone: minimum eigenvalue"
+        ),
+        "{lines:?}"
+    );
+}
+
+/// On a FREM cell table (issue #302) a failed subject stands for one Laplace block per cell its
+/// observed categories allow: one where its category is recorded, every cell where it is missing,
+/// and one for a subject the population does not hold. Any other plan counts one per failure.
+#[test]
+fn a_failed_subject_on_a_cell_table_counts_one_block_per_admissible_cell() {
+    let plan = mantra_model::load_model_package(include_bytes!(
+        "../../../../fixtures/frem/one_compartment_oral_frem_categorical.model.json"
+    ))
+    .unwrap()
+    .package
+    .compile()
+    .unwrap();
+    let document = mantra_data::load_event_document(include_bytes!(
+        "../../../../fixtures/frem/one_compartment_oral_frem_categorical.events.json"
+    ))
+    .unwrap()
+    .document;
+    let population = mantra_data::compile_event_document(&document).unwrap();
+    let plan =
+        mantra_engine::covariates::bind_series_backed_covariates(plan, &population.declarations)
+            .unwrap();
+    let failure = |subject: &str| mantra_engine::SubjectFailure {
+        subject: mantra_types::SubjectId(subject.into()),
+        stage: mantra_engine::EvaluationStage::ConditionalModeSearch,
+        error_kind: mantra_engine::SubjectErrorKind::NumericalDivergence,
+        message: String::new(),
+        partial_state: None,
+    };
+    let count = |plan: &ExecutableModelPlan, names: &[&str]| {
+        let failures: Vec<_> = names.iter().map(|name| failure(name)).collect();
+        crate::frem_cells::blocks_of_failed_subjects(plan, &population, &failures).unwrap()
+    };
+    // S02 records RACE B; S03's RACE is missing, so all three cells; S99 is not in the population.
+    assert_eq!(count(&plan, &["S02"]), 1);
+    assert_eq!(count(&plan, &["S03"]), 3);
+    assert_eq!(count(&plan, &["S02", "S03", "S99"]), 5);
+    // A plan with no categorical covariate counts its failures.
+    let plain = iv_model(TRUTH_CL, TRUTH_V, TRUTH_OMEGA, TRUTH_SIGMA_ADD);
+    assert_eq!(count(&plain, &["S02", "S03", "S99"]), 3);
+    // A cell table whose mixture went missing is refused by name, never read as one cell.
+    let mut broken = plan.clone();
+    broken.population_mixture = None;
+    let error = crate::frem_cells::cell_parts(&broken, &population)
+        .map(|_| ())
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("FREM cell table compiled without its cell mixture"),
+        "{error}"
+    );
+}

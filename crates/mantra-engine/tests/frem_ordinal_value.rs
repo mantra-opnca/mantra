@@ -516,3 +516,196 @@ fn simulation_cuts_the_latents_and_conditions_on_recorded_levels() {
         "{mean} vs {expected} (se {se})"
     );
 }
+
+#[test]
+fn a_subject_s_ordinal_record_is_one_modelled_level_or_a_declared_missing_state() {
+    use mantra_data::{EventKind, SeriesValue};
+    use mantra_engine::frem::subject_frem_binding;
+    let (plan, population) = setup(&subjects()[..1], false);
+    let subject = population.subjects[0].clone();
+    // Subject `a` records severity `severe`: covariate 1 (after WT) at level 2.
+    let binding = subject_frem_binding(&plan, &subject).unwrap().unwrap();
+    assert_eq!(binding.ordinal, vec![(1, 2)]);
+    assert_eq!(binding.observed, vec![0]);
+    let sev_record = |subject: &mantra_data::SubjectEvents| {
+        subject
+            .events
+            .iter()
+            .position(|r| {
+                matches!(&r.event, EventKind::CovariateValue { covariate, .. } if covariate == "SEV")
+            })
+            .unwrap()
+    };
+    let with_value = |value: SeriesValue| {
+        let mut edited = subject.clone();
+        let index = sev_record(&edited);
+        if let EventKind::CovariateValue { value: slot, .. } = &mut edited.events[index].event {
+            *slot = Some(value);
+        }
+        subject_frem_binding(&plan, &edited)
+            .unwrap_err()
+            .to_string()
+    };
+    let error = with_value(SeriesValue::Level("critical".into()));
+    assert!(
+        error.contains("subject a's ordinal FREM covariate SEV is critical, which is not one of its modelled levels"),
+        "{error}"
+    );
+    let error = with_value(SeriesValue::Number(2.0));
+    assert!(
+        error.contains(
+            "subject a's ordinal FREM covariate SEV must be a level or a declared missing state"
+        ),
+        "{error}"
+    );
+    let mut doubled = subject.clone();
+    let copy = doubled.events[sev_record(&doubled)].clone();
+    doubled.events.push(copy);
+    let error = subject_frem_binding(&plan, &doubled)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains(
+            "subject a must carry exactly one covariate_value record for FREM covariate SEV"
+        ),
+        "{error}"
+    );
+}
+
+/// Two recorded ordinal covariates: the conditional draw accepts `w` where both latents fall in
+/// their recorded levels' rectangle, so a subject with no continuous covariate recorded has
+/// `E[eta_1 | rectangle] = Omega_1L Omega_LL^-1 E[L | rectangle]`, the truncated bivariate mean
+/// computed here by quadrature.
+#[test]
+fn two_recorded_levels_condition_the_draw_on_their_bivariate_rectangle() {
+    use mantra_engine::frem::{simulate_frem, FremSimulationExperiment};
+    // Subject `b`: WT missing, severity mild (`l_sev <= tau_1`), grade high (`l_grade > tau`).
+    let subjects: Vec<Subject> = subjects().into_iter().filter(|s| s.name == "b").collect();
+    let (plan, population) = setup(&subjects, true);
+    let config = mantra_engine::simulate::SimulationConfig {
+        replicates: 3_000,
+        with_residual_noise: false,
+        ..Default::default()
+    };
+    let conditional = simulate_frem(
+        &plan,
+        &population,
+        &config,
+        &policy(),
+        "hash",
+        FremSimulationExperiment::ConditionalOnRecordedCovariates,
+    )
+    .unwrap();
+    let mut etas: std::collections::BTreeMap<usize, f64> = std::collections::BTreeMap::new();
+    for record in &conditional.simulation.records {
+        if record.endpoint.as_ref().map(|e| e.0.as_str()) == Some("DV1") {
+            etas.insert(
+                record.replicate,
+                (record.prediction - DOSE) / record.time - R[0],
+            );
+        }
+    }
+    let draws: Vec<f64> = etas.into_values().collect();
+    assert_eq!(draws.len(), 3_000);
+    let n = draws.len() as f64;
+    let mean = draws.iter().sum::<f64>() / n;
+    let variance = draws.iter().map(|d| (d - mean) * (d - mean)).sum::<f64>() / n;
+    // The truncated bivariate normal's mean, by a midpoint rule over the rectangle.
+    let omega = omega();
+    let (a, b, d) = (omega[3][3], omega[3][4], omega[4][4]);
+    let determinant = a * d - b * b;
+    let density =
+        |x: f64, y: f64| exp(-0.5 * (d * x * x - 2.0 * b * x * y + a * y * y) / determinant);
+    let steps = 1_200;
+    let (x0, x1) = (TAU_SEV[0] - 12.0, TAU_SEV[0]);
+    let (y0, y1) = (TAU_GRADE, TAU_GRADE + 12.0);
+    let (hx, hy) = ((x1 - x0) / steps as f64, (y1 - y0) / steps as f64);
+    let (mut mass, mut mx, mut my) = (0.0, 0.0, 0.0);
+    for i in 0..steps {
+        let x = x0 + (i as f64 + 0.5) * hx;
+        for j in 0..steps {
+            let y = y0 + (j as f64 + 0.5) * hy;
+            let p = density(x, y);
+            mass += p;
+            mx += p * x;
+            my += p * y;
+        }
+    }
+    let latent = [mx / mass, my / mass];
+    // `Omega_1L Omega_LL^-1`.
+    let gain = [
+        (omega[0][3] * d - omega[0][4] * b) / determinant,
+        (omega[0][4] * a - omega[0][3] * b) / determinant,
+    ];
+    let expected = gain[0] * latent[0] + gain[1] * latent[1];
+    let se = (variance / n).sqrt();
+    assert!(
+        (mean - expected).abs() < 4.0 * se,
+        "{mean} vs {expected} (se {se})"
+    );
+    // Conditioning on the second level moves the mean off the one-level answer.
+    let sd = a.sqrt();
+    let beta = TAU_SEV[0] / sd;
+    let phi = |x: f64| exp(-0.5 * x * x) / (2.0 * std::f64::consts::PI).sqrt();
+    let one_level = omega[0][3] / a
+        * (-sd * phi(beta) / mantra_reference::likelihood::reference_normal_cdf(beta));
+    assert!(
+        (expected - one_level).abs() > 8.0 * se,
+        "{expected} vs {one_level}"
+    );
+}
+
+/// A recorded level the latent essentially never reaches exhausts the rejection draws: the
+/// subject fails by name, counted in the report where failures are captured.
+#[test]
+fn an_unreachable_recorded_level_fails_the_subject_by_name() {
+    use mantra_engine::frem::{simulate_frem, FremSimulationExperiment};
+    let subjects: Vec<Subject> = subjects().into_iter().filter(|s| s.name == "a").collect();
+    let plan = load_model_package(
+        &serde_json::to_vec(&{
+            let mut document = model(false);
+            // `severe` is now `l_sev > 12`, some ten latent standard deviations out.
+            document["scientific_model"]["parameters"][6]["value"] = json!(12.0);
+            document
+        })
+        .unwrap(),
+    )
+    .unwrap()
+    .package
+    .compile()
+    .unwrap();
+    let loaded =
+        load_event_document(&serde_json::to_vec(&events(&subjects, false)).unwrap()).unwrap();
+    let population = compile_event_document(&loaded.document).unwrap();
+    let plan = bind_series_backed_covariates(plan, &population.declarations).unwrap();
+    let config = mantra_engine::simulate::SimulationConfig {
+        replicates: 1,
+        with_residual_noise: false,
+        capture_failures: true,
+        ..Default::default()
+    };
+    let report = simulate_frem(
+        &plan,
+        &population,
+        &config,
+        &policy(),
+        "hash",
+        FremSimulationExperiment::ConditionalOnRecordedCovariates,
+    )
+    .unwrap();
+    assert!(report.simulation.records.is_empty());
+    assert_eq!(report.simulation.failures.len(), 1);
+    let failure = &report.simulation.failures[0];
+    assert_eq!(failure.subject.0, "a");
+    assert!(
+        failure
+            .message
+            .contains("no draw of subject a's random effects reached its recorded ordinal levels"),
+        "{}",
+        failure.message
+    );
+    assert_eq!(
+        report.simulation.simulation_failure.as_deref(),
+        Some("all 1 simulation tasks failed")
+    );
+}

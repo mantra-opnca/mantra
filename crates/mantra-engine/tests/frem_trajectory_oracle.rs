@@ -218,3 +218,77 @@ fn measurements_are_checked_against_their_trajectory_and_declarations() {
     }
     assert!(evaluate(&renamed).contains("declares no measured covariate WT"));
 }
+
+#[test]
+fn a_measured_covariate_s_declaration_must_bound_and_unit_its_trajectory() {
+    use mantra_engine::frem::bind_frem_declarations;
+    let declarations = |edit: &dyn Fn(&mut serde_json::Value)| {
+        let mut events: serde_json::Value = serde_json::from_slice(EVENTS).unwrap();
+        edit(&mut events);
+        let document = load_event_document(&serde_json::to_vec(&events).unwrap())
+            .unwrap()
+            .document;
+        compile_event_document(&document).unwrap().declarations
+    };
+    let bind = |plan: ExecutableModelPlan, edit: &dyn Fn(&mut serde_json::Value)| {
+        bind_frem_declarations(plan, &declarations(edit))
+            .map(|_| String::new())
+            .unwrap_or_else(|error| error.to_string())
+    };
+    // A positive trajectory's declaration must bound it below by zero or more.
+    for lower in [serde_json::Value::Null, serde_json::json!(-1.0)] {
+        let error = bind(plan(), &|events| {
+            events["measured_covariates"][0]["value"]["lower"] = lower.clone();
+        });
+        assert!(
+            error.contains("measured covariate WT's trajectory is positive"),
+            "{lower}: {error}"
+        );
+    }
+    // With a unit on the trajectory's endpoint, the measurements are recorded in exactly it.
+    let united = || {
+        let mut model: serde_json::Value = serde_json::from_slice(MODEL).unwrap();
+        for endpoint in model["scientific_model"]["endpoints"]
+            .as_array_mut()
+            .unwrap()
+        {
+            if endpoint["id"] == "WT_OBS" {
+                endpoint["unit"] = serde_json::json!({"symbol": "kg"});
+            }
+        }
+        load_model_package(&serde_json::to_vec(&model).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap()
+    };
+    assert_eq!(bind(united(), &|_| {}), "");
+    let unit = |unit: &'static str| {
+        move |events: &mut serde_json::Value| {
+            events["measured_covariates"][0]["value"]["unit"] = serde_json::json!(unit);
+        }
+    };
+    let error = bind(united(), &unit("g"));
+    assert!(
+        error.contains(
+            "measured covariate WT is recorded in g, but its trajectory's endpoint WT_OBS is in kg"
+        ),
+        "{error}"
+    );
+    // An event document's own compiler refuses an unparsed unit; declarations built in code
+    // reach the binding with one.
+    let mut unparsed = declarations(&|_| {});
+    unparsed.measured_covariates[0].value = mantra_data::DeclaredValueType::Numeric {
+        unit: "not_a_unit!".into(),
+        lower: Some(0.0),
+        upper: None,
+    };
+    let error = bind_frem_declarations(united(), &unparsed)
+        .map(|_| ())
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("measured covariate WT's unit not_a_unit!"),
+        "{error}"
+    );
+}

@@ -890,3 +890,121 @@ fn simulation_draws_cells_from_their_probabilities_and_their_posteriors() {
         );
     }
 }
+
+#[test]
+fn a_categorical_covariate_s_declaration_is_refused_by_name_where_it_has_no_levels() {
+    use mantra_data::{DeclaredValueType, MissingnessDeclaration, SeriesDeclaration};
+    let design = race();
+    let subjects = vec![Subject {
+        name: "s1",
+        observations: observations(0),
+        continuous: [Some(80.0), Some(40.0)],
+        categories: vec![Some("B")],
+    }];
+    let declarations = population(&events(&design, &subjects)).declarations;
+    let bind = |declarations: &mantra_data::EventDeclarations| {
+        mantra_engine::frem::bind_frem_declarations(compile(&model(&design)).unwrap(), declarations)
+            .map(|_| ())
+            .unwrap_err()
+            .to_string()
+    };
+    let mut series = declarations.clone();
+    series.series.push(SeriesDeclaration {
+        id: "RACE".into(),
+        value: DeclaredValueType::Categorical {
+            levels: vec!["W".into(), "B".into(), "A".into(), "O".into()],
+        },
+        missingness: MissingnessDeclaration::Forbidden,
+    });
+    let error = bind(&series);
+    assert!(
+        error.contains("categorical FREM covariate RACE is declared as a time-varying series"),
+        "{error}"
+    );
+    let mut undeclared = declarations.clone();
+    undeclared.covariates.retain(|c| c.id != "RACE");
+    let error = bind(&undeclared);
+    assert!(
+        error.contains("categorical FREM covariate RACE is modelled, but the event document"),
+        "{error}"
+    );
+    let mut marker = declarations.clone();
+    marker
+        .covariates
+        .iter_mut()
+        .find(|c| c.id == "RACE")
+        .unwrap()
+        .value = DeclaredValueType::Marker;
+    let error = bind(&marker);
+    assert!(
+        error.contains(
+            "RACE is modelled as categorical, but the event document declares it a marker"
+        ),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_subject_s_category_is_one_modelled_level_or_a_declared_missing_state() {
+    use mantra_data::{EventKind, SeriesValue};
+    use mantra_engine::frem::{admissible_classes, subject_categories};
+    let design = race();
+    let subjects = vec![Subject {
+        name: "s1",
+        observations: observations(0),
+        continuous: [Some(80.0), Some(40.0)],
+        categories: vec![Some("A")],
+    }];
+    let population = population(&events(&design, &subjects));
+    let plan =
+        bind_series_backed_covariates(compile(&model(&design)).unwrap(), &population.declarations)
+            .unwrap();
+    let categories = plan.frem().unwrap().categories.clone().unwrap();
+    let subject = population.subjects[0].clone();
+    // The intact record: level A is index 2, and the only admissible class is its cell.
+    assert_eq!(
+        subject_categories(&categories, &subject).unwrap(),
+        vec![Some(2)]
+    );
+    let classes = admissible_classes(&plan, &subject).unwrap();
+    assert_eq!(classes.len(), 1);
+    assert_eq!(categories.cells[classes[0]], vec![2]);
+    let race_record = |subject: &mut mantra_data::SubjectEvents| -> usize {
+        subject
+            .events
+            .iter()
+            .position(|r| {
+                matches!(&r.event, EventKind::CovariateValue { covariate, .. } if covariate == "RACE")
+            })
+            .unwrap()
+    };
+    let with_value = |value: SeriesValue| {
+        let mut edited = subject.clone();
+        let index = race_record(&mut edited);
+        if let EventKind::CovariateValue { value: slot, .. } = &mut edited.events[index].event {
+            *slot = Some(value);
+        }
+        subject_categories(&categories, &edited)
+            .unwrap_err()
+            .to_string()
+    };
+    let error = with_value(SeriesValue::Level("Z".into()));
+    assert!(
+        error.contains("subject s1's categorical FREM covariate RACE is Z, which is not one of its modelled levels"),
+        "{error}"
+    );
+    let error = with_value(SeriesValue::Number(2.0));
+    assert!(
+        error.contains("RACE must be a level or a declared missing state"),
+        "{error}"
+    );
+    let mut doubled = subject.clone();
+    let index = race_record(&mut doubled);
+    let copy = doubled.events[index].clone();
+    doubled.events.push(copy);
+    let error = admissible_classes(&plan, &doubled).unwrap_err().to_string();
+    assert!(
+        error.contains("subject s1 must carry exactly one covariate_value record for categorical FREM covariate RACE"),
+        "{error}"
+    );
+}

@@ -337,4 +337,30 @@ mod tests {
         assert_eq!(ChartUnit::OwnEntry.in_chart_units(12.0), None);
         assert_eq!(ChartUnit::OwnEntry.information_floor(), 0.0);
     }
+
+    /// A group tier's units are its `Sigma_group`'s covariance units; a tier the plan does not
+    /// have is refused by name, never read as an empty block.
+    #[test]
+    fn a_group_tier_the_plan_does_not_have_is_refused() {
+        let plan = mantra_model::load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        assert!(plan.group_chain.is_empty());
+        let error = chart_units_in(
+            &plan,
+            &[ChartBlock::Omega, ChartBlock::GroupSigma { tier: 0 }],
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("the plan has no such group tier"), "{error}");
+        // Omega's units alone are its covariance chart's.
+        assert_eq!(
+            chart_units_in(&plan, &[ChartBlock::Omega]).unwrap(),
+            covariance_chart_units(&plan.omega)
+        );
+    }
 }

@@ -584,3 +584,312 @@ fn both_simulation_experiments_reproduce_the_oracles_moments() {
         "{error}"
     );
 }
+
+// ---- declaration and record refusals, deterministic simulation --------------------------------
+
+/// The event declarations of the linear model's events, with `edit` applied.
+fn edited_declarations(
+    edit: impl FnOnce(&mut mantra_data::EventDeclarations),
+) -> mantra_data::EventDeclarations {
+    let mut declarations = population(&linear_events("kg", 1.0)).declarations;
+    edit(&mut declarations);
+    declarations
+}
+
+fn bind_error(declarations: &mantra_data::EventDeclarations) -> String {
+    mantra_engine::frem::bind_frem_declarations(linear_frem_plan(), declarations)
+        .map(|_| ())
+        .unwrap_err()
+        .to_string()
+}
+
+fn wt(declarations: &mut mantra_data::EventDeclarations) -> &mut mantra_data::CovariateDeclaration {
+    declarations
+        .covariates
+        .iter_mut()
+        .find(|c| c.id == "WT")
+        .unwrap()
+}
+
+#[test]
+fn a_continuous_covariate_s_declaration_is_refused_by_name_where_it_cannot_carry_a_coordinate() {
+    use mantra_data::{DeclaredValueType, MissingnessDeclaration, SeriesDeclaration};
+    // A time-varying series is not a baseline covariate.
+    let series = edited_declarations(|d| {
+        d.series.push(SeriesDeclaration {
+            id: "WT".into(),
+            value: DeclaredValueType::Numeric {
+                unit: "kg".into(),
+                lower: Some(0.001),
+                upper: None,
+            },
+            missingness: MissingnessDeclaration::Forbidden,
+        })
+    });
+    let error = bind_error(&series);
+    assert!(
+        error.contains("FREM covariate WT is declared as a time-varying series"),
+        "{error}"
+    );
+    // A marker has no value at all.
+    let marker = edited_declarations(|d| wt(d).value = DeclaredValueType::Marker);
+    let error = bind_error(&marker);
+    assert!(
+        error.contains("FREM covariate WT is declared a marker"),
+        "{error}"
+    );
+    // A log coordinate needs a positive lower bound.
+    for lower in [None, Some(0.0)] {
+        let unbounded = edited_declarations(|d| {
+            wt(d).value = DeclaredValueType::Numeric {
+                unit: "kg".into(),
+                lower,
+                upper: None,
+            }
+        });
+        let error = bind_error(&unbounded);
+        assert!(
+            error.contains("FREM covariate WT is log-transformed"),
+            "{lower:?}: {error}"
+        );
+    }
+    // The recorded unit must parse and share the model's dimension.
+    let numeric = |unit: &str| DeclaredValueType::Numeric {
+        unit: unit.into(),
+        lower: Some(0.001),
+        upper: None,
+    };
+    let unparsed = edited_declarations(|d| wt(d).value = numeric("not_a_unit!"));
+    let error = bind_error(&unparsed);
+    assert!(
+        error.contains("FREM covariate WT's declared unit not_a_unit!"),
+        "{error}"
+    );
+    let litres = edited_declarations(|d| wt(d).value = numeric("L"));
+    let error = bind_error(&litres);
+    assert!(
+        error.contains("WT is recorded in L, which is not a unit of the same dimension"),
+        "{error}"
+    );
+    // The same dimension in another scale binds, recording the scale (1000 g per kg).
+    let grams = edited_declarations(|d| wt(d).value = numeric("g"));
+    let plan = mantra_engine::frem::bind_frem_declarations(linear_frem_plan(), &grams).unwrap();
+    let scale = plan.frem().unwrap().covariates[0].recorded_scale.unwrap();
+    assert!((scale - 1e-3).abs() < 1e-15, "{scale}");
+}
+
+/// The linear population, bound, with `edit` applied to subject `s1`'s records after binding.
+fn edited_s1(
+    edit: impl FnOnce(&mut Vec<mantra_data::EventRecord>),
+) -> (ExecutableModelPlan, SegmentedPopulation) {
+    let mut population = population(&linear_events("kg", 1.0));
+    let plan = bind_series_backed_covariates(linear_frem_plan(), &population.declarations).unwrap();
+    let s1 = population
+        .subjects
+        .iter_mut()
+        .find(|s| s.subject.0 == "s1")
+        .unwrap();
+    edit(&mut s1.events);
+    (plan, population)
+}
+
+fn wt_record(events: &mut [mantra_data::EventRecord]) -> &mut mantra_data::EventRecord {
+    events
+        .iter_mut()
+        .find(|r| {
+            matches!(&r.event, mantra_data::EventKind::CovariateValue { covariate, .. }
+                if covariate == "WT")
+        })
+        .unwrap()
+}
+
+#[test]
+fn a_subject_s_continuous_covariate_record_is_one_number_or_a_declared_missing_state() {
+    use mantra_engine::frem::subject_frem_binding;
+    // Two records for one covariate.
+    let (plan, population) = edited_s1(|events| {
+        let copy = wt_record(events).clone();
+        events.push(copy);
+    });
+    let s1 = &population.subjects[0];
+    assert_eq!(s1.subject.0, "s1");
+    let error = subject_frem_binding(&plan, s1).unwrap_err().to_string();
+    assert!(
+        error.contains(
+            "subject s1 must carry exactly one covariate_value record for FREM covariate WT"
+        ),
+        "{error}"
+    );
+    // A level where a number belongs.
+    let (plan, population) = edited_s1(|events| {
+        if let mantra_data::EventKind::CovariateValue { value, .. } = &mut wt_record(events).event {
+            *value = Some(mantra_data::SeriesValue::Level("heavy".into()));
+        }
+    });
+    let error = subject_frem_binding(&plan, &population.subjects[0])
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains(
+            "subject s1's FREM covariate WT must be a number or a declared missing state"
+        ),
+        "{error}"
+    );
+    // The intact record binds to its log coordinate and its Jacobian.
+    let (plan, population) = edited_s1(|_| {});
+    let binding = subject_frem_binding(&plan, &population.subjects[0])
+        .unwrap()
+        .unwrap();
+    assert_eq!(binding.observed, vec![0, 1]);
+    assert!((binding.coordinates[0] - ln(82.0 / 70.0)).abs() < 1e-14);
+    assert!((binding.coordinates[1] - (35.0 - 40.0)).abs() < 1e-14);
+    // `ln |dz/dc|` of the log coordinate at 82 kg, the identity's is zero.
+    assert!((binding.log_jacobian + ln(82.0)).abs() < 1e-12);
+}
+
+#[test]
+fn a_failed_subject_stays_in_the_simulation_report_or_names_itself() {
+    use mantra_engine::frem::{simulate_frem, FremSimulationExperiment};
+    let (plan, population) = edited_s1(|events| {
+        if let mantra_data::EventKind::CovariateValue { value, .. } = &mut wt_record(events).event {
+            *value = Some(mantra_data::SeriesValue::Level("heavy".into()));
+        }
+    });
+    let config = mantra_engine::simulate::SimulationConfig {
+        replicates: 2,
+        with_residual_noise: false,
+        capture_failures: true,
+        ..Default::default()
+    };
+    let report = simulate_frem(
+        &plan,
+        &population,
+        &config,
+        &policy(),
+        "hash",
+        FremSimulationExperiment::ConditionalOnRecordedCovariates,
+    )
+    .unwrap();
+    assert_eq!(report.simulation.failures.len(), 2);
+    for (replicate, failure) in report.simulation.failures.iter().enumerate() {
+        assert_eq!(failure.subject.0, "s1");
+        assert_eq!(failure.replicate, replicate);
+        assert!(
+            failure.message.contains("must be a number"),
+            "{}",
+            failure.message
+        );
+    }
+    // The other three subjects still simulate every record in both replicates.
+    let records = linear_subjects()
+        .iter()
+        .filter(|s| s.name != "s1")
+        .map(|s| s.observations.len())
+        .sum::<usize>();
+    assert_eq!(report.simulation.records.len(), 2 * records);
+    assert!(report
+        .simulation
+        .records
+        .iter()
+        .all(|r| r.subject.0 != "s1"));
+    // Without capture the first failure ends the run and names its replicate and subject.
+    let config = mantra_engine::simulate::SimulationConfig {
+        capture_failures: false,
+        ..config
+    };
+    let error = simulate_frem(
+        &plan,
+        &population,
+        &config,
+        &policy(),
+        "hash",
+        FremSimulationExperiment::ConditionalOnRecordedCovariates,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("replicate 0 subject s1 failed FREM simulation"),
+        "{error}"
+    );
+    // A plan without FREM is not a FREM simulation.
+    let plain = load_model_package(include_bytes!(
+        "../../../fixtures/one_compartment_oral.model.json"
+    ))
+    .unwrap()
+    .package
+    .compile()
+    .unwrap();
+    let error = simulate_frem(
+        &plain,
+        &population,
+        &config,
+        &policy(),
+        "hash",
+        FremSimulationExperiment::Joint,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("needs a FREM plan"), "{error}");
+}
+
+/// Without random effects, the joint experiment's covariates sit at their means and the
+/// conditional experiment's response effects at the conditional mean `B (z_O - mu_O)`.
+#[test]
+fn without_random_effects_both_experiments_sit_at_their_means() {
+    use mantra_engine::frem::{simulate_frem, FremSimulationExperiment};
+    let population = population(&linear_events("kg", 1.0));
+    let plan = bind_series_backed_covariates(linear_frem_plan(), &population.declarations).unwrap();
+    let config = mantra_engine::simulate::SimulationConfig {
+        replicates: 1,
+        with_random_effects: false,
+        with_residual_noise: false,
+        ..Default::default()
+    };
+    let joint = simulate_frem(
+        &plan,
+        &population,
+        &config,
+        &policy(),
+        "hash",
+        FremSimulationExperiment::Joint,
+    )
+    .unwrap();
+    assert_eq!(joint.covariates.len(), 2 * linear_subjects().len());
+    for covariate in &joint.covariates {
+        let (mean, value) = match covariate.covariate.0.as_str() {
+            "WT" => (MU[0], 70.0 * mantra_types::math::exp(MU[0])),
+            "AGE" => (MU[1], 40.0 + MU[1]),
+            other => panic!("unexpected covariate {other}"),
+        };
+        assert_eq!(covariate.coordinate, mean);
+        assert!((covariate.value - value).abs() < 1e-12, "{covariate:?}");
+    }
+    for ((_, subject), eta) in simulated_etas(&joint) {
+        assert!(eta.iter().all(|e| e.abs() < 1e-9), "{subject}: {eta:?}");
+    }
+    let conditional = simulate_frem(
+        &plan,
+        &population,
+        &config,
+        &policy(),
+        "hash",
+        FremSimulationExperiment::ConditionalOnRecordedCovariates,
+    )
+    .unwrap();
+    let omega: Vec<Vec<f64>> = OMEGA.iter().map(|row| row.to_vec()).collect();
+    let (b, _) = reference_frem_conditional_moments(&omega, 2, &[0, 1]);
+    let z = [ln(82.0 / 70.0) - MU[0], (35.0 - 40.0) - MU[1]];
+    let etas = simulated_etas(&conditional);
+    let s1 = etas[&(0, "s1".to_string())];
+    for r in 0..2 {
+        let expected = b[r][0] * z[0] + b[r][1] * z[1];
+        assert!(
+            (s1[r] - expected).abs() < 1e-8,
+            "s1 eta {r}: {} vs {expected}",
+            s1[r]
+        );
+    }
+    // A subject with nothing recorded sits at the prior mean.
+    let s4 = etas[&(0, "s4".to_string())];
+    assert!(s4.iter().all(|e| e.abs() < 1e-9), "{s4:?}");
+}
