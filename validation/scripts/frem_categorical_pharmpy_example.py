@@ -163,6 +163,8 @@ def simulate():
             weight, {"id": "SEX", "value": {"type": "numeric", "unit": "1"}, "missingness": missing}]},
         pd.DataFrame(rows),
         int(seen.sum()),
+        # This population's own drawn effects: F's mean ETA_CL less M's, over every subject.
+        float(eta[female, 0].mean() - eta[~female, 0].mean()),
     )
 
 
@@ -171,7 +173,7 @@ def write(path, value):
 
 
 def main():
-    general, surrogate, df, recorded = simulate()
+    general, surrogate, df, recorded, drawn = simulate()
     weight = {"covariate": "WT", "transform": {"kind": "identity", "reference": 70.0}}
     targets = ["ETA_CL", "ETA_V"]
     work = WORK / "general_location"
@@ -242,7 +244,7 @@ def main():
         "draws": len(draws),
         "pharmpy_mode": mode,
         "pharmpy_other": other,
-        "truth": {"ratio": float(np.exp(SHIFT_F[0])),
+        "truth": {"ratio": float(np.exp(SHIFT_F[0])), "drawn_ratio": float(np.exp(drawn)),
                   "adjusted_ratio": float(np.exp(SHIFT_F[0] - b_wt * SHIFT_F[1]))},
         "general_location": {
             "converged": bool(general_fit.get("converged")),

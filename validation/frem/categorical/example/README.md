@@ -33,6 +33,11 @@ MANTRA fits it twice:
   identity transform at zero. It is drawn from 500 times. Its joint block and those draws go to
   Pharmpy's `calculate_results_from_samples` (`pharmpy-core` 2.2.0, `rescale=False`).
 
+One population's estimates follow its own draws, not the generating model's. So the table also
+gives this population's drawn effects (F's mean ETA_CL less M's, over every subject), which the
+estimates are set against. The recovery study ([`../README.md`](../README.md)) is the evidence on
+bias and coverage over many populations.
+
 Pharmpy's effect is set beside the same quantity computed here from the same draws. They must agree
 to rounding, so what differs is the convention, not the arithmetic. Nothing NONMEM runs, and no
 objective is compared.

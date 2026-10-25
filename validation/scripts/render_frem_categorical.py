@@ -108,6 +108,7 @@ def example_blocks(report):
     rows = [
         ["truth: F against M", g(truth["ratio"], ".4g"), ""],
         ["truth: F against M, adjusted for weight", g(truth["adjusted_ratio"], ".4g"), ""],
+        ["this population's drawn effects: F against M", g(truth["drawn_ratio"], ".4g"), ""],
         ["general location: F against M", g(math.exp(gl["shift"]), ".4g"), ci(gl["shift"], gl["shift_se"])],
         ["general location: adjusted for weight", g(math.exp(gl["adjusted_shift"]), ".4g"),
          ci(gl["adjusted_shift"], gl["adjusted_se"])],
