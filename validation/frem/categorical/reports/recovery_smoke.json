@@ -303,6 +303,32 @@
     }
    }
   },
+  "draw_control": {
+   "W": {
+    "truth": 0.5,
+    "mean": 0.51,
+    "coverage": 1.0,
+    "replicates": 2
+   },
+   "B": {
+    "truth": 0.3,
+    "mean": 0.316,
+    "coverage": 1.0,
+    "replicates": 2
+   },
+   "A": {
+    "truth": 0.15,
+    "mean": 0.11800000000000001,
+    "coverage": 0.5,
+    "replicates": 2
+   },
+   "O": {
+    "truth": 0.05,
+    "mean": 0.055999999999999994,
+    "coverage": 1.0,
+    "replicates": 2
+   }
+  },
   "impossible_mass": {
    "dummies": [
     0.030455,

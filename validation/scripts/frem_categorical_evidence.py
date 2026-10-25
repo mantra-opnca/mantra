@@ -213,6 +213,7 @@ def simulate_nominal(replicate):
             {"id": f"D_{n}", "value": {"type": "categorical", "levels": ["0", "1"]}, "missingness": MISSINGNESS}
             for n in LEVELS[1:]]),
     }
+    out["levels"] = levels
     return out
 
 
@@ -303,7 +304,10 @@ def impossible_mass_gaussian(fit):
 def nominal_replicate(index):
     work = WORK / "nominal" / f"r{index:03d}"
     documents = simulate_nominal(index)
-    outcome = {"replicate": index, "status": "ok", "estimates": {}, "controls": {}}
+    # The draws themselves: each level's proportion among all the subjects, as an ideal estimator
+    # that saw every category would estimate it.
+    outcome = {"replicate": index, "status": "ok", "estimates": {}, "controls": {},
+               "drawn": {name: float((documents["levels"] == k).mean()) for k, name in enumerate(LEVELS)}}
     fitted, error = workflow(work / "general_location", documents["general_location"], request(
         [WEIGHT], [{"covariate": "RACE", "reference": "W"}]))
     if fitted is None:
@@ -436,6 +440,21 @@ def summarize(outcomes, truth, estimates_of, verdict):
             "estimands": rows}
 
 
+def draw_control(outcomes):
+    """How the simulated draws themselves sit against the truth: each level's proportion among
+    all of a replicate's subjects (every category, none missing), its mean over the replicates and
+    the coverage of its binomial Wald interval. A coverage short of nominal here is the draws', and
+    an estimator that sees a fifth fewer categories cannot do better."""
+    rows = {}
+    for name, p in zip(LEVELS, PI):
+        drawn = np.array([o["drawn"][name] for o in outcomes])
+        se = np.sqrt(drawn * (1 - drawn) / SUBJECTS)
+        rows[name] = {"truth": float(p), "mean": float(drawn.mean()),
+                      "coverage": float(np.mean(np.abs(drawn - p) <= 1.96 * se)),
+                      "replicates": int(len(drawn))}
+    return rows
+
+
 def main():
     if not MANTRA.exists():
         raise SystemExit(f"{MANTRA} is missing: cargo build --release -p mantra-cli")
@@ -456,6 +475,7 @@ def main():
                                   if o["status"] == "ok"], truth, lambda o: o["estimates"], False),
             "per_dummy": summarize([o["controls"].get("per_dummy", {"status": "failed"}) for o in nominal
                                     if o["status"] == "ok"], truth, lambda o: o["estimates"], False),
+            "draw_control": draw_control(nominal),
             "impossible_mass": {
                 key: [o["controls"][key]["impossible_mass"] for o in nominal
                       if o["status"] == "ok" and o["controls"].get(key, {}).get("status") == "ok"]

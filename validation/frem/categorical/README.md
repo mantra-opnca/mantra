@@ -82,5 +82,17 @@ The controls carry no verdict: they are what the issue rules out.
 <!-- impossible:start -->
 <!-- impossible:end -->
 
+### The draws themselves
+
+A coverage short of nominal can come from the estimator or from the simulated draws. To tell them
+apart, the study records each level's proportion among all of a replicate's subjects: every
+category, none missing, as an ideal estimator that saw them all would estimate it. It reports that
+proportion's mean over the replicates and the coverage of its binomial 95% interval. Where the
+draws alone cover short of nominal, an estimator that sees a fifth fewer categories cannot do
+better, and a missed coverage verdict for that level is the draws', not the model's.
+
+<!-- draws:start -->
+<!-- draws:end -->
+
 <!-- figures:start -->
 <!-- figures:end -->

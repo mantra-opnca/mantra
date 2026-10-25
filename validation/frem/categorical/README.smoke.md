@@ -54,6 +54,15 @@
 | per-dummy thresholds (independent marginals) | 0.0551 | 2 |
 <!-- impossible:end -->
 
+<!-- draws:start -->
+| level | probability | mean drawn proportion (every subject) | binomial 95% coverage |
+|---|---:|---:|---:|
+| W | 0.5 | 0.51 | 1.00 |
+| B | 0.3 | 0.316 | 1.00 |
+| A | 0.15 | 0.118 | 0.50 |
+| O | 0.05 | 0.056 | 1.00 |
+<!-- draws:end -->
+
 <!-- figures:start -->
 ![Level contrasts and impossible mass](assets/recovery-smoke.png)
 <!-- figures:end -->

@@ -128,6 +128,12 @@ def recovery_blocks(report, mode):
         ["Gaussian dummies (rounded at one half)", g(mean(masses["dummies"]), ".3g"), len(masses["dummies"])],
         ["per-dummy thresholds (independent marginals)", g(mean(masses["per_dummy"]), ".3g"), len(masses["per_dummy"])],
     ])
+    control = nominal.get("draw_control")
+    if control:
+        blocks["draws"] = table(
+            ["level", "probability", "mean drawn proportion (every subject)", "binomial 95% coverage"],
+            [[name, g(row["truth"], ".3g"), g(row["mean"], ".4g"), g(row["coverage"], ".2f")]
+             for name, row in control.items()])
     blocks["figures"] = f"![Level contrasts and impossible mass]({'assets/' + asset_name('recovery', 'png', mode)})"
     if mode == "full":
         missed = [(model, name) for model, summary in (("general location", nominal["general_location"]),
