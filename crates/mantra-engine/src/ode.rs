@@ -4146,6 +4146,24 @@ fn smooth_covariate_fixed_map<T: DualNumber>(
     map
 }
 
+/// `fixed` with every `Smooth`-imputed covariate at its interpolated value at `t`, for reading a
+/// record at `t`: an endpoint that observes a declared output (issue #34) may read such a
+/// covariate (through an individual parameter, a concentration `A / V_i` with `V_i` a function of
+/// weight), which only the right-hand side's own closures otherwise evaluate. Borrowed, at no
+/// cost, when the subject has none.
+fn fixed_at_record<'a, T: DualNumber>(
+    fixed: &'a BTreeMap<SemanticId, T>,
+    smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+    t: f64,
+    dimension: usize,
+) -> std::borrow::Cow<'a, BTreeMap<SemanticId, T>> {
+    if smooth.is_empty() {
+        std::borrow::Cow::Borrowed(fixed)
+    } else {
+        std::borrow::Cow::Owned(smooth_covariate_fixed_map(fixed, smooth, t, dimension))
+    }
+}
+
 /// One value-only segment; when `integral` is `Some` and the segment lies inside its window, the
 /// segment is solved with diffsol's output integration and its integral added to `integral.value`.
 #[allow(clippy::too_many_arguments)]
@@ -4425,7 +4443,7 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                 record,
                 &state,
                 model,
-                &fixed,
+                &fixed_at_record(&fixed, &smooth, record.time, dimension),
                 random,
             )?;
             i += 1;
@@ -4547,7 +4565,7 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
             record,
             &state,
             model,
-            &fixed,
+            &fixed_at_record(&fixed, &smooth, record.time, dimension),
             random,
         )?;
         i += 1;
@@ -4870,7 +4888,7 @@ per occasion group, not per (occasion, period) pair"
                 record,
                 &state,
                 model,
-                &fixed,
+                &fixed_at_record(&fixed, &smooth, record.time, 0),
                 &random,
             )?;
         }
@@ -8937,7 +8955,7 @@ compartment (no compartment names): absorption-history state cannot be partially
                     record,
                     &state,
                     model,
-                    &fixed,
+                    &fixed_at_record(&fixed, &smooth, record.time, dimension),
                     random,
                 )?;
             }
@@ -9803,7 +9821,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
                     record,
                     &state,
                     model,
-                    &fixed,
+                    &fixed_at_record(&fixed, &smooth, record.time, width),
                     &random,
                 )? {
                     prediction_live_groups.push(
@@ -11462,7 +11480,7 @@ compartment (no compartment names): absorption-history state cannot be partially
                     record,
                     model,
                     &state.compartments,
-                    &fixed,
+                    &fixed_at_record(&fixed, &smooth, record.time, dimension),
                     random,
                 )?;
             }

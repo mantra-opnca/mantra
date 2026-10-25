@@ -1,0 +1,274 @@
+{
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": {
+  "id": "paracetamol-neonate-pk-interpolated-weight",
+  "parameters": [
+   {
+    "id": "CL0",
+    "value": 0.556,
+    "unit": {
+     "symbol": "L/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "V0",
+    "value": 3.51,
+    "unit": {
+     "symbol": "L"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "BWCL",
+    "value": 1.67,
+    "unit": {
+     "symbol": "1"
+    },
+    "domain": "real",
+    "role": "structural"
+   },
+   {
+    "id": "BWV",
+    "value": 1.11,
+    "unit": {
+     "symbol": "1"
+    },
+    "domain": "real",
+    "role": "structural"
+   },
+   {
+    "id": "BWREF",
+    "value": 3.226,
+    "unit": {
+     "symbol": "kg"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "SIGMA_PROP",
+    "value": 0.166,
+    "unit": {
+     "symbol": "1"
+    },
+    "domain": "positive",
+    "role": "residual"
+   }
+  ],
+  "random_effects": [
+   {
+    "id": "IIV",
+    "effects": [
+     "ETA_CL",
+     "ETA_V"
+    ],
+    "covariance": [
+     [
+      0.0925,
+      0.0
+     ],
+     [
+      0.0,
+      0.0315
+     ]
+    ],
+    "structure": {
+     "kind": "block_diagonal",
+     "blocks": [
+      [
+       "ETA_CL"
+      ],
+      [
+       "ETA_V"
+      ]
+     ]
+    }
+   }
+  ],
+  "individual_parameters": [
+   {
+    "id": "CL_i",
+    "unit": {
+     "symbol": "L/h"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "CL0"
+      },
+      {
+       "op": "pow",
+       "base": {
+        "op": "divide",
+        "numerator": {
+         "op": "covariate",
+         "id": "BW"
+        },
+        "denominator": {
+         "op": "fixed",
+         "id": "BWREF"
+        }
+       },
+       "exponent": {
+        "op": "fixed",
+        "id": "BWCL"
+       }
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "ETA_CL"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "V_i",
+    "unit": {
+     "symbol": "L"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "V0"
+      },
+      {
+       "op": "pow",
+       "base": {
+        "op": "divide",
+        "numerator": {
+         "op": "covariate",
+         "id": "BW"
+        },
+        "denominator": {
+         "op": "fixed",
+         "id": "BWREF"
+        }
+       },
+       "exponent": {
+        "op": "fixed",
+        "id": "BWV"
+       }
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "ETA_V"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "components": [
+   {
+    "kind": "generic_ode",
+    "id": "PK",
+    "compartments": [
+     "A"
+    ],
+    "derivatives": [
+     {
+      "op": "negate",
+      "arg": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "divide",
+         "numerator": {
+          "op": "individual",
+          "id": "CL_i"
+         },
+         "denominator": {
+          "op": "individual",
+          "id": "V_i"
+         }
+        },
+        {
+         "op": "state",
+         "id": "A"
+        }
+       ]
+      }
+     }
+    ],
+    "dosing": {
+     "mode": "routes",
+     "iv": {
+      "compartment": "A"
+     }
+    }
+   }
+  ],
+  "endpoints": [
+   {
+    "id": "CONC",
+    "component": "PK",
+    "prediction": {
+     "output": {
+      "id": "CP"
+     }
+    },
+    "likelihood": {
+     "kind": "proportional_normal",
+     "sigma_prop": "SIGMA_PROP"
+    }
+   }
+  ],
+  "interface": {
+   "inputs": [
+    {
+     "id": "BW_IN",
+     "covariate": "BW",
+     "unit": {
+      "symbol": "kg"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "id": "CP",
+     "unit": {
+      "symbol": "mg/L"
+     },
+     "expression": {
+      "op": "divide",
+      "numerator": {
+       "op": "state",
+       "id": "A"
+      },
+      "denominator": {
+       "op": "individual",
+       "id": "V_i"
+      }
+     }
+    }
+   ]
+  },
+  "covariates": [
+   {
+    "id": "BW",
+    "imputation": {
+     "smooth": {
+      "curve": "linear"
+     }
+    }
+   }
+  ]
+ },
+ "data_bindings": [],
+ "capability_requirements": [
+  "pk.generic_ode"
+ ],
+ "extensions": {}
+}
