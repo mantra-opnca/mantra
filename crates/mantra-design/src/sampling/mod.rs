@@ -441,6 +441,16 @@ fn run_inner(
         )
     });
     let baseline = space.baseline();
+    // Simulation-estimation runs the baseline as an exact design after the search; a baseline that
+    // cannot run (its groups' sizes not the allocation's total, say) is refused now, not after it.
+    if request.simulation_estimation.is_some() {
+        space.materialize_exact(&baseline).map_err(|error| {
+            MantraError::Validation(format!(
+                "simulation-estimation runs the baseline design, which is not an exact design: \
+                 {error}"
+            ))
+        })?;
+    }
     let mut reference_optima = Vec::new();
     let search_spec = &request.search;
 
