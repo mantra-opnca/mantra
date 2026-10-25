@@ -1563,4 +1563,233 @@ test cannot distinguish the fix from the bug it targets"
             blocks_few.rho[0][0]
         );
     }
+
+    /// `period_iov_plan` with a `combined_normal` error (`SIGMA_ADD`, `SIGMA_PROP`), so the
+    /// residual block has two coordinates against Rho's one: a cross block whose two dimensions
+    /// differ.
+    fn period_iov_plan_combined() -> ExecutableModelPlan {
+        let mut value =
+            serde_json::to_value(&period_iov_plan(4.0, 20.0, 0.09, 0.04, 0.05, 0.2).model).unwrap();
+        value["parameters"].as_array_mut().unwrap().push(json!({
+            "id": "SIGMA_PROP", "value": 0.1, "unit": {"symbol": "1"},
+            "domain": "nonnegative", "role": "residual"
+        }));
+        value["endpoints"][0]["likelihood"] = json!({
+            "kind": "combined_normal", "sigma_add": "SIGMA_ADD", "sigma_prop": "SIGMA_PROP"
+        });
+        let model: mantra_model::ScientificModel = serde_json::from_value(value).unwrap();
+        model.compile().unwrap()
+    }
+
+    /// The occasion-only arm of `VarianceComponentExpectedInformationLogCholesky` is pure assembly
+    /// of `occasion_expected_information_blocks_cached`'s named blocks in `[omega; pi; rho;
+    /// residual]` order: every block and cross block lands at its own offsets, mirrored, with the
+    /// labels in that same order. The residual block has two coordinates and Rho one, so a cross
+    /// block read with its rows and columns swapped is caught (it would index out of range).
+    #[test]
+    fn variance_component_kind_assembles_the_occasion_blocks_in_declared_order() {
+        let truth = period_iov_plan_combined();
+        let population = period_synthetic_cohort(&truth, 4, 1);
+        let policy = policy();
+        let blocks =
+            occasion_expected_information_blocks_cached(&truth, &population, &policy, 1e-4, None)
+                .unwrap();
+        let decomposition = crate::information_decomposition(
+            crate::InformationKind::VarianceComponentExpectedInformationLogCholesky,
+            &truth,
+            &population,
+            &policy,
+            1e-4,
+        )
+        .unwrap();
+        let info = &decomposition.information;
+        assert_eq!(
+            info.parameters,
+            vec![
+                "omega_log_cholesky_0_0",
+                "pi_log_cholesky_0_0",
+                "rho_log_cholesky_0_0",
+                "log_SIGMA_ADD",
+                "log_SIGMA_PROP",
+            ],
+            "labels"
+        );
+        let v = &info.values;
+        assert_eq!(v.len(), 5);
+        // [omega=0; pi=1; rho=2; residual=3..5]
+        assert_eq!(v[0][0], blocks.omega[0][0]);
+        assert_eq!(v[1][1], blocks.pi[0][0]);
+        assert_eq!(v[2][2], blocks.rho[0][0]);
+        for i in 0..2 {
+            for j in 0..2 {
+                assert_eq!(v[3 + i][3 + j], blocks.residual[i][j]);
+            }
+        }
+        assert_eq!(v[0][1], blocks.omega_pi_cross[0][0]);
+        assert_eq!(v[1][0], blocks.omega_pi_cross[0][0]);
+        assert_eq!(v[0][2], blocks.omega_rho_cross[0][0]);
+        assert_eq!(v[1][2], blocks.pi_rho_cross[0][0]);
+        for i in 0..2 {
+            assert_eq!(v[0][3 + i], blocks.omega_residual_cross[0][i]);
+            assert_eq!(v[3 + i][0], blocks.omega_residual_cross[0][i]);
+            assert_eq!(v[1][3 + i], blocks.pi_residual_cross[0][i]);
+            // `residual_rho_cross` is residual rows by Rho columns.
+            assert_eq!(v[3 + i][2], blocks.residual_rho_cross[i][0]);
+            assert_eq!(v[2][3 + i], blocks.residual_rho_cross[i][0]);
+        }
+        assert_eq!(info.regularization, blocks.regularization);
+        assert!(
+            info.random_effect_treatment
+                .contains("occasion/period nesting has no cross-subject coupling"),
+            "{}",
+            info.random_effect_treatment
+        );
+        assert!(decomposition.subjects.is_empty() && decomposition.records.is_empty());
+    }
+
+    /// A plain eta-only plan has neither an occasion nor a group block: the variance-component
+    /// kind refuses it by name and points at the eta-only kind.
+    #[test]
+    fn variance_component_kind_refuses_an_eta_only_plan() {
+        let truth = eta_only_plan(4.0, 20.0, 0.09, 0.2);
+        let iov = iov_plan(4.0, 20.0, 0.09, 0.04, 0.2);
+        let population = synthetic_cohort(&iov, 2, &[1]);
+        let error = crate::information_decomposition(
+            crate::InformationKind::VarianceComponentExpectedInformationLogCholesky,
+            &truth,
+            &population,
+            &policy(),
+            1e-4,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains("needs an occasion-level or group-level random-effect block")
+                && error.contains("OmegaExpectedInformationLogCholesky"),
+            "{error}"
+        );
+    }
+
+    /// The public single-subject occasion closure is the population closure's own per-subject
+    /// term: on a period-block cohort, each subject's value, gradients and mode from
+    /// `subject_occasion_laplace_closure` are the ones the population closure summed, bit for bit.
+    #[test]
+    fn the_subject_occasion_closure_is_the_population_closures_subject_term() {
+        let truth = period_iov_plan(4.0, 20.0, 0.09, 0.04, 0.05, 0.2);
+        let population = period_synthetic_cohort(&truth, 3, 1);
+        let policy = policy();
+        let settings = crate::OccasionClosureSettings::default();
+        let total = crate::population_occasion_laplace_nll_closure(
+            &truth,
+            &population,
+            &policy,
+            &settings,
+            None,
+        )
+        .unwrap();
+        let omega = crate::OmegaPrecomputedDerivatives::for_omega(&truth).unwrap();
+        let pi =
+            crate::OmegaPrecomputedDerivatives::new(&truth.occasion_block.as_ref().unwrap().pi)
+                .unwrap();
+        let rho =
+            crate::OmegaPrecomputedDerivatives::new(&truth.period_block.as_ref().unwrap().rho)
+                .unwrap();
+        let mut sum = 0.0;
+        for (subject, summed) in population.subjects.iter().zip(&total.subjects) {
+            let (schedule, period_schedule) =
+                mantra_engine::occasions::build_subject_schedules_with_period(&truth, subject)
+                    .unwrap();
+            let alone = crate::subject_occasion_laplace_closure(
+                &truth,
+                subject,
+                &schedule,
+                period_schedule.as_ref(),
+                &policy,
+                &settings,
+                &omega,
+                &pi,
+                Some(&rho),
+                None,
+            )
+            .unwrap();
+            assert_eq!(alone.subject, summed.subject);
+            assert_eq!(alone.laplace_nll, summed.laplace_nll);
+            assert_eq!(alone.conditional_gradient, summed.conditional_gradient);
+            assert_eq!(alone.logdet_gradient, summed.logdet_gradient);
+            assert_eq!(alone.mode, summed.mode);
+            sum += alone.laplace_nll;
+        }
+        assert!((sum - total.objective.unwrap()).abs() <= 1e-12 * sum.abs());
+
+        // Without its Rho derivatives a subject with period groups is refused by name.
+        let subject = &population.subjects[0];
+        let (schedule, period_schedule) =
+            mantra_engine::occasions::build_subject_schedules_with_period(&truth, subject).unwrap();
+        let error = crate::subject_occasion_laplace_closure(
+            &truth,
+            subject,
+            &schedule,
+            period_schedule.as_ref(),
+            &policy,
+            &settings,
+            &omega,
+            &pi,
+            None,
+            None,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains("has period groups but no rho_precomputed"),
+            "{error}"
+        );
+    }
+
+    /// The occasion closures refuse a plan with no occasion block by name, and the chart move a
+    /// fit applies refuses a theta of the wrong length, naming both lengths.
+    #[test]
+    fn the_occasion_closures_refuse_a_plan_without_an_occasion_block() {
+        let iov = iov_plan(4.0, 20.0, 0.09, 0.04, 0.2);
+        let population = synthetic_cohort(&iov, 2, &[1]);
+        let eta_only = eta_only_plan(4.0, 20.0, 0.09, 0.2);
+        let settings = crate::OccasionClosureSettings::default();
+        let error = crate::population_occasion_laplace_nll_closure(
+            &eta_only,
+            &population,
+            &policy(),
+            &settings,
+            None,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains("population_occasion_laplace_nll_closure needs an occasion-level block"),
+            "{error}"
+        );
+        let error = crate::population_occasion_laplace_nll_closure_batched(
+            &eta_only,
+            std::slice::from_ref(&population),
+            &policy(),
+            &settings,
+            None,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains(
+                "population_occasion_laplace_nll_closure_batched needs an occasion-level block"
+            ),
+            "{error}"
+        );
+        let theta = crate::occasion_theta_coordinates(&iov).unwrap();
+        // [log CL, log V, log SIGMA_ADD, omega, pi]
+        assert_eq!(theta.len(), 5);
+        let error = crate::occasion_model_at_theta(&iov, &theta[..4])
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("theta has 4 coordinates; the plan needs 5"),
+            "{error}"
+        );
+    }
 }

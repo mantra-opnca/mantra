@@ -2277,7 +2277,7 @@ fn variance_component_expected_information_decomposition(
             set_cross(0, o, residual_start, r, &blocks.omega_residual_cross);
             set_cross(pi_start, k, rho_start, u, &blocks.pi_rho_cross);
             set_cross(pi_start, k, residual_start, r, &blocks.pi_residual_cross);
-            set_cross(rho_start, u, residual_start, r, &blocks.residual_rho_cross);
+            set_cross(residual_start, r, rho_start, u, &blocks.residual_rho_cross);
             // Occasion/period nesting is within-subject only, so this sandwich is mathematically
             // well-defined per subject (unlike every group-bearing family below, where a shared
             // group/tier hub genuinely couples members). `occasion_expected_information_blocks_

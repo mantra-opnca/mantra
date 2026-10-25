@@ -1704,4 +1704,192 @@ mod tests {
             }
         }
     }
+
+    /// `group_occasion_plan` with a period block under the occasion block: occasions every second
+    /// dose, periods at every dose, so `subject`'s two doses make one occasion and two periods —
+    /// `CL_i = CL * exp(ETA_CL + KAPPA_CL + KAPPA_PERIOD [+ KAPPA_SITE])`. With `site_variance`
+    /// `None` the group block is absent: the occasion/period-only oracle on the same data.
+    fn period_plan(site_variance: Option<f64>) -> ExecutableModelPlan {
+        let mut random_effects = vec![
+            json!({"id": "IIV", "effects": ["ETA_CL"], "covariance": [[0.09]]}),
+            json!({"id": "IOV", "effects": ["KAPPA_CL"], "covariance": [[0.04]],
+                   "level": {"occasion": {"trigger": {"kind": "dose", "every_nth": 2},
+                             "sharing": {"mode": "independent"},
+                             "before_first_boundary": "own_occasion"}}}),
+            json!({"id": "IOP", "effects": ["KAPPA_PERIOD"], "covariance": [[0.05]],
+                   "level": {"period": {"trigger": {"kind": "dose"},
+                             "sharing": {"mode": "independent"},
+                             "before_first_boundary": "own_occasion"}}}),
+        ];
+        let mut exponent = vec![
+            json!({"op": "random_effect", "id": "ETA_CL"}),
+            json!({"op": "random_effect", "id": "KAPPA_CL"}),
+            json!({"op": "random_effect", "id": "KAPPA_PERIOD"}),
+        ];
+        if let Some(variance) = site_variance {
+            random_effects.push(json!({"id": "IOG", "effects": ["KAPPA_SITE"],
+                "covariance": [[variance]], "level": {"group": {"covariate": "SITE"}}}));
+            exponent.push(json!({"op": "random_effect", "id": "KAPPA_SITE"}));
+        }
+        let package = json!({
+            "schema_version": "mantra.model-package/v1alpha5",
+            "scientific_model": {
+                "id": "group-occasion-period-information-test",
+                "parameters": [
+                    {"id": "CL", "value": 4.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                    {"id": "V", "value": 20.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                    {"id": "SIGMA_ADD", "value": 0.2, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"}
+                ],
+                "random_effects": random_effects,
+                "individual_parameters": [
+                    {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                        {"op": "fixed", "id": "CL"},
+                        {"op": "exp", "arg": {"op": "add", "args": exponent}}]}},
+                    {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
+                ],
+                "components": [
+                    {"kind": "one_compartment_linear", "id": "PK", "administration": "iv_bolus",
+                     "clearance": "CL_i", "volume": "V_i"}
+                ],
+                "endpoints": [
+                    {"id": "DV", "component": "PK", "prediction": "central_concentration",
+                     "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}}
+                ]
+            },
+            "data_bindings": [], "capability_requirements": [], "extensions": {}
+        });
+        load_model_package(&serde_json::to_vec(&package).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap()
+    }
+
+    /// The group+occasion+period blocks against the occasion/period-only oracle on the same data
+    /// as the group variance vanishes: Omega, Pi, Rho and the residual block, and their crosses
+    /// with Rho, converge to what `occasion_expected_information_blocks_cached` computes without
+    /// the group block. Catches a period loop that reads a member's period effects at the wrong
+    /// offset (after its occasion effects) or forgets them in the marginal covariance.
+    #[test]
+    fn period_blocks_converge_to_the_occasion_only_oracle_when_sigma_group_variance_is_negligible()
+    {
+        let (_, population) = fixture(0.04, 0.04, 3);
+        let model = period_plan(Some(1e-9));
+        let oracle = period_plan(None);
+        assert!(model.period_block.is_some() && oracle.period_block.is_some());
+        let policy = policy();
+        let blocks =
+            group_occasion_expected_information_blocks_cached(&model, &population, &policy, 1e-4)
+                .unwrap();
+        let oracle_blocks =
+            occasion_expected_information_blocks_cached(&oracle, &population, &policy, 1e-4, None)
+                .unwrap();
+        assert_eq!(blocks.rho.len(), 1);
+        assert!(blocks.rho[0][0] > 0.0);
+        let close = |label: &str, a: f64, b: f64| {
+            assert!(
+                (a - b).abs() < 5e-2 * b.abs().max(1.0),
+                "{label}: {a} vs occasion-only oracle {b}"
+            );
+        };
+        close("omega", blocks.omega[0][0], oracle_blocks.omega[0][0]);
+        close("pi", blocks.pi[0][0], oracle_blocks.pi[0][0]);
+        close("rho", blocks.rho[0][0], oracle_blocks.rho[0][0]);
+        close(
+            "residual",
+            blocks.residual[0][0],
+            oracle_blocks.residual[0][0],
+        );
+        close(
+            "omega x rho",
+            blocks.omega_rho_cross[0][0],
+            oracle_blocks.omega_rho_cross[0][0],
+        );
+        close(
+            "pi x rho",
+            blocks.pi_rho_cross[0][0],
+            oracle_blocks.pi_rho_cross[0][0],
+        );
+        close(
+            "rho x residual",
+            blocks.rho_residual_cross[0][0],
+            oracle_blocks.residual_rho_cross[0][0],
+        );
+        for (a, b) in blocks
+            .fixed
+            .iter()
+            .flatten()
+            .zip(oracle_blocks.fixed.iter().flatten())
+        {
+            close("fixed", *a, *b);
+        }
+
+        // The variance-component kind lays the same blocks out as `[omega; pi; rho; sigma_group;
+        // residual]`.
+        let decomposition = crate::information_decomposition(
+            crate::InformationKind::VarianceComponentExpectedInformationLogCholesky,
+            &model,
+            &population,
+            &policy,
+            1e-4,
+        )
+        .unwrap();
+        let v = &decomposition.information.values;
+        assert_eq!(v.len(), 5);
+        assert_eq!(v[2][2], blocks.rho[0][0]);
+        assert_eq!(v[2][4], blocks.rho_residual_cross[0][0]);
+        assert_eq!(v[3][3], blocks.sigma_group[0][0]);
+        assert_eq!(v[2][3], blocks.rho_sigma_group_cross[0][0]);
+        assert_eq!(v[3][2], blocks.rho_sigma_group_cross[0][0]);
+        assert_eq!(
+            decomposition.information.parameters[2],
+            "rho_log_cholesky_0_0"
+        );
+    }
+
+    /// Each half of the group+occasion pair missing is refused by name, pointing at the family
+    /// that does cover the plan.
+    #[test]
+    fn the_group_occasion_blocks_refuse_a_plan_missing_either_level() {
+        let (_, population) = fixture(0.04, 0.04, 2);
+        let policy = policy();
+        let occasion_only = occasion_only_plan(0.04);
+        let error = group_occasion_expected_information_blocks_cached(
+            &occasion_only,
+            &population,
+            &policy,
+            1e-4,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains("needs a group-level random-effect block")
+                && error.contains("occasion_expected_information_blocks_cached"),
+            "{error}"
+        );
+        let mut group_only = serde_json::to_value(&group_occasion_plan(0.04, 0.04).model).unwrap();
+        group_only["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|block| block["id"] != "IOV");
+        let exponent =
+            &mut group_only["individual_parameters"][0]["expression"]["args"][1]["arg"]["args"][0];
+        *exponent = json!({"op": "random_effect", "id": "ETA_CL"});
+        let group_only: mantra_model::ScientificModel = serde_json::from_value(group_only).unwrap();
+        let group_only = group_only.compile().unwrap();
+        assert!(group_only.occasion_block.is_none() && !group_only.group_chain.is_empty());
+        let error = group_occasion_expected_information_blocks_cached(
+            &group_only,
+            &population,
+            &policy,
+            1e-4,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains("needs an occasion-level random-effect block")
+                && error.contains("group_expected_information_blocks_cached"),
+            "{error}"
+        );
+    }
 }

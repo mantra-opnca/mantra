@@ -318,3 +318,211 @@ fn a_plan_with_coupled_subjects_is_refused() {
     .to_string();
     assert!(error.contains("group"), "{error}");
 }
+
+/// `oral_combined` with its endpoint's likelihood replaced, and any extra residual parameters it
+/// names added.
+fn oral_with_likelihood(
+    likelihood: serde_json::Value,
+    extra: &[(&str, f64, &str)],
+) -> (ExecutableModelPlan, SegmentedPopulation) {
+    let mut value: serde_json::Value = serde_json::from_slice(include_bytes!(
+        "../../../validation/design_information/fixtures/oral_combined.model.json"
+    ))
+    .unwrap();
+    for (id, v, domain) in extra {
+        value["scientific_model"]["parameters"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "id": id, "value": v, "unit": {"symbol": "1"}, "domain": domain, "role": "residual"
+            }));
+    }
+    value["scientific_model"]["endpoints"][0]["likelihood"] = likelihood;
+    load(
+        &serde_json::to_vec(&value).unwrap(),
+        include_bytes!("../../../validation/design_information/fixtures/oral.events.json"),
+    )
+}
+
+/// The power and SD-additive combined members of the normal family (issue #188) have their own
+/// variance and its derivatives in the operator's forward-mode law: both agree with the central
+/// difference reference on every block, `POWER` (a real-domain residual coordinate) included.
+#[test]
+fn the_power_and_sd_combined_residuals_are_the_fisher_information_of_their_law() {
+    let (plan, population) = oral_with_likelihood(
+        serde_json::json!({"kind": "power_normal", "sigma_prop": "SIGMA_PROP", "power": "POWER"}),
+        &[("POWER", 1.3, "real")],
+    );
+    assert_agrees("power_normal", &plan, &population);
+    let (plan, population) = oral_with_likelihood(
+        serde_json::json!({
+            "kind": "combined_sd_normal", "sigma_add": "SIGMA_ADD", "sigma_prop": "SIGMA_PROP"
+        }),
+        &[],
+    );
+    assert_agrees("combined_sd_normal", &plan, &population);
+}
+
+/// At `power = 1` the power law is the proportional one: the two operators agree on every block
+/// the two models share (the fixed effects, `SIGMA_PROP` and Omega), so the power law's own
+/// variance formula is checked against a different residual kind, not only against itself.
+#[test]
+fn the_power_law_at_power_one_is_the_proportional_law() {
+    let (power, population) = oral_with_likelihood(
+        serde_json::json!({"kind": "power_normal", "sigma_prop": "SIGMA_PROP", "power": "POWER"}),
+        &[("POWER", 1.0, "real")],
+    );
+    let (proportional, _) = oral_with_likelihood(
+        serde_json::json!({"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}),
+        &[],
+    );
+    let policy = RuntimePolicy::default();
+    let info = |plan: &ExecutableModelPlan| {
+        first_order_fisher_rao_information(
+            plan,
+            &population,
+            FirstOrderInformationVariant::Full,
+            &policy,
+        )
+        .unwrap()
+        .information
+    };
+    let (a, b) = (info(&power), info(&proportional));
+    // Shared labels, mapped by name (the power operator carries one more residual coordinate).
+    for (i, name_i) in b.parameters.iter().enumerate() {
+        let pi = a.parameters.iter().position(|n| n == name_i).unwrap();
+        for (j, name_j) in b.parameters.iter().enumerate() {
+            let pj = a.parameters.iter().position(|n| n == name_j).unwrap();
+            let (x, y) = (a.values[pi][pj], b.values[i][j]);
+            assert!(
+                (x - y).abs() <= 1e-9 * (1.0 + y.abs()),
+                "{name_i} x {name_j}: power {x} proportional {y}"
+            );
+        }
+    }
+    assert_eq!(a.parameters.len(), b.parameters.len() + 1);
+}
+
+/// The information dispatcher's first-order kind is the operator itself, with one record entry for
+/// each record of the subjects that contributed.
+#[test]
+fn the_dispatcher_returns_the_first_order_operator_with_its_records() {
+    let (plan, population) = oral("proportional");
+    let policy = RuntimePolicy::default();
+    for variant in [
+        FirstOrderInformationVariant::Full,
+        FirstOrderInformationVariant::BlockDiagonal,
+    ] {
+        let direct =
+            first_order_fisher_rao_information(&plan, &population, variant, &policy).unwrap();
+        let dispatched = mantra_information::information_decomposition(
+            mantra_information::InformationKind::FirstOrderFisherRao { variant },
+            &plan,
+            &population,
+            &policy,
+            1e-4,
+        )
+        .unwrap();
+        assert_eq!(dispatched.information.values, direct.information.values);
+        assert_eq!(dispatched.subjects.len(), population.subjects.len());
+        // One entry per record of every contributing subject, doses included.
+        let records: usize = population.subjects.iter().map(|s| s.events.len()).sum();
+        assert_eq!(dispatched.records.len(), records);
+        assert_eq!(
+            dispatched.records[0].subject,
+            population.subjects[0].subject
+        );
+    }
+}
+
+/// A censored record has no Gaussian law: the law leaves it out and counts it, and the
+/// information refuses the subject that holds it by row.
+#[test]
+fn a_censored_record_is_counted_by_the_law_and_refused_by_the_information() {
+    let (plan, population) = load(
+        include_bytes!("../../../fixtures/one_compartment_oral.model.json"),
+        include_bytes!("../../../fixtures/one_compartment_oral.events.json"),
+    );
+    let subject = population
+        .subjects
+        .iter()
+        .find(|s| {
+            s.events
+                .iter()
+                .any(|e| matches!(e.event, mantra_data::EventKind::CensoredObservation { .. }))
+        })
+        .unwrap();
+    let law = first_order_marginal_law(&plan, subject, GenericOdeSolverPolicy::default()).unwrap();
+    assert_eq!(law.skipped.censored, 1);
+    let censored_row = subject
+        .events
+        .iter()
+        .find(|e| matches!(e.event, mantra_data::EventKind::CensoredObservation { .. }))
+        .unwrap()
+        .source_row;
+    assert!(law.keys.iter().all(|(row, _)| *row != censored_row));
+    let observed = subject
+        .events
+        .iter()
+        .filter(|e| matches!(e.event, mantra_data::EventKind::Observation { .. }))
+        .count();
+    assert_eq!(law.mean.len(), observed);
+    assert_eq!(law.covariance.len(), observed);
+    let error = first_order_fisher_rao_information(
+        &plan,
+        &population,
+        FirstOrderInformationVariant::Full,
+        &RuntimePolicy::default(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("is censored") && error.contains("no censored-record treatment"),
+        "{error}"
+    );
+}
+
+/// A custom likelihood's variance is not a Gaussian one: the law names the record, and the
+/// information refuses the endpoint by name.
+#[test]
+fn a_custom_likelihood_has_no_first_order_law() {
+    let residual = serde_json::json!({
+        "op": "divide",
+        "numerator": {"op": "subtract", "left": {"op": "observation"}, "right": {"op": "prediction"}},
+        "denominator": {"op": "fixed", "id": "SIGMA_ADD"}
+    });
+    let (plan, population) = oral_with_likelihood(
+        serde_json::json!({
+            "kind": "custom",
+            "parameters": ["SIGMA_ADD"],
+            "observed_nll": {"op": "multiply", "args": [
+                {"op": "constant", "value": 0.5}, residual.clone(), residual
+            ]}
+        }),
+        &[],
+    );
+    let error = first_order_marginal_law(
+        &plan,
+        &population.subjects[0],
+        GenericOdeSolverPolicy::default(),
+    )
+    .unwrap_err();
+    let text = error.to_string();
+    assert!(
+        text.starts_with("subject_simulation_failed:")
+            && text.contains("has a custom likelihood, which has no first-order Gaussian law"),
+        "{text}"
+    );
+    let error = first_order_fisher_rao_information(
+        &plan,
+        &population,
+        FirstOrderInformationVariant::Full,
+        &RuntimePolicy::default(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("endpoint DV has a custom likelihood"),
+        "{error}"
+    );
+}

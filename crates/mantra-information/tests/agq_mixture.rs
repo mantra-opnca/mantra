@@ -682,3 +682,53 @@ fn the_other_grid_factor_is_integrated_inside_each_class_marginal() {
         }
     }
 }
+
+/// The information dispatcher's adaptive mixture kind is the closure's observed Hessian of the
+/// same node count, with the fitted weight's additive-log-ratio coordinate trailing: the theta
+/// block, the theta/weight cross curvature and the weight curvature each in place, mirrored.
+#[test]
+fn the_dispatched_mixture_agq_hessian_is_the_closures_with_its_weight_block() {
+    let people = population();
+    let model = plan(false, true);
+    let nodes = std::num::NonZeroUsize::new(3).unwrap();
+    let dispatched = mantra_information::information_decomposition(
+        InformationKind::PopulationMixtureAgqNllObservedHessian {
+            nodes_per_dimension: nodes,
+            grid_factor: Default::default(),
+        },
+        &model,
+        &people,
+        &policy(),
+        1e-4,
+    )
+    .unwrap();
+    let parts = closure(&model, &people, 3);
+    let theta = &parts.hessian.information.values;
+    let weight = parts.weight.as_ref().unwrap();
+    let d = theta.len();
+    let values = &dispatched.information.values;
+    assert_eq!(values.len(), d + 1);
+    for i in 0..d {
+        for j in 0..d {
+            assert_eq!(values[i][j], theta[i][j], "theta block [{i}][{j}]");
+        }
+        assert_eq!(values[d][i], weight.theta_cross[0][i], "cross [{i}]");
+        assert_eq!(
+            values[i][d], weight.theta_cross[0][i],
+            "cross [{i}] mirrored"
+        );
+    }
+    assert_eq!(values[d][d], weight.hessian[0][0]);
+    assert_eq!(
+        dispatched.information.kind,
+        InformationKind::PopulationMixtureAgqNllObservedHessian {
+            nodes_per_dimension: nodes,
+            grid_factor: Default::default()
+        }
+    );
+    assert_eq!(dispatched.information.parameters.len(), d + 1);
+    assert_eq!(
+        &dispatched.information.parameters[..d],
+        &parts.hessian.information.parameters[..]
+    );
+}

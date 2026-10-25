@@ -2637,4 +2637,139 @@ mod tests {
         .unwrap();
         assert!(operator.failed_subjects().is_empty());
     }
+
+    /// A dense matrix as a [`MatrixFreeOperator`], for the conjugate-gradient solver's own cases.
+    struct DenseMatrix(Vec<Vec<f64>>);
+    impl MatrixFreeOperator for DenseMatrix {
+        fn dimension(&self) -> usize {
+            self.0.len()
+        }
+        fn apply(&self, vector: &[f64]) -> Result<Vec<f64>> {
+            Ok(self
+                .0
+                .iter()
+                .map(|row| row.iter().zip(vector).map(|(a, b)| a * b).sum())
+                .collect())
+        }
+    }
+
+    /// The trust region of `matrix_free_conjugate_gradient_solve` truncates exactly as Steihaug's
+    /// does: on a direction of zero or negative curvature it goes to the ball's boundary along
+    /// it; on a step that would leave the ball it stops on the boundary; with the radius not
+    /// binding it is plain CG; a zero right-hand side takes no `apply` at all.
+    #[test]
+    fn conjugate_gradient_trust_region_truncates_at_the_ball_boundary() {
+        // Indefinite: the first direction (1, 1) has curvature 1 - 1 = 0, so the iterate goes to
+        // the boundary along it, at radius 2: (sqrt 2, sqrt 2).
+        let indefinite = DenseMatrix(vec![vec![1.0, 0.0], vec![0.0, -1.0]]);
+        let (x, iterations) = matrix_free_conjugate_gradient_solve(
+            &indefinite,
+            &[1.0, 1.0],
+            1e-12,
+            10,
+            None,
+            Some(2.0),
+        )
+        .unwrap();
+        assert_eq!(iterations, 1);
+        let root2 = 2.0_f64.sqrt();
+        assert!(
+            (x[0] - root2).abs() < 1e-14 && (x[1] - root2).abs() < 1e-14,
+            "{x:?}"
+        );
+
+        // Positive definite, but the Newton point (10, 0) lies outside a unit ball: the first
+        // step is cut to the boundary, (1, 0).
+        let identity = DenseMatrix(vec![vec![1.0, 0.0], vec![0.0, 1.0]]);
+        let (x, iterations) = matrix_free_conjugate_gradient_solve(
+            &identity,
+            &[10.0, 0.0],
+            1e-12,
+            10,
+            None,
+            Some(1.0),
+        )
+        .unwrap();
+        assert_eq!(iterations, 1);
+        assert!((x[0] - 1.0).abs() < 1e-14 && x[1].abs() < 1e-14, "{x:?}");
+
+        // A second step leaves the ball: diag(1, 4) against (1, 1) solves to (1, 0.25), of norm
+        // 1.03, so a radius of 1 stops on the boundary after the second direction.
+        let diagonal = DenseMatrix(vec![vec![1.0, 0.0], vec![0.0, 4.0]]);
+        let (unbounded, _) =
+            matrix_free_conjugate_gradient_solve(&diagonal, &[1.0, 1.0], 1e-14, 10, None, None)
+                .unwrap();
+        assert!((unbounded[0] - 1.0).abs() < 1e-12 && (unbounded[1] - 0.25).abs() < 1e-12);
+        let (x, iterations) = matrix_free_conjugate_gradient_solve(
+            &diagonal,
+            &[1.0, 1.0],
+            1e-14,
+            10,
+            None,
+            Some(1.0),
+        )
+        .unwrap();
+        assert_eq!(iterations, 2);
+        let norm = (x[0] * x[0] + x[1] * x[1]).sqrt();
+        assert!((norm - 1.0).abs() < 1e-12, "{x:?} has norm {norm}");
+        // A radius larger than the solution's norm leaves CG's answer unchanged.
+        let (x, _) = matrix_free_conjugate_gradient_solve(
+            &diagonal,
+            &[1.0, 1.0],
+            1e-14,
+            10,
+            Some(&[1.0, 0.25]),
+            Some(5.0),
+        )
+        .unwrap();
+        assert!(
+            (x[0] - 1.0).abs() < 1e-12 && (x[1] - 0.25).abs() < 1e-12,
+            "{x:?}"
+        );
+
+        let (x, iterations) =
+            matrix_free_conjugate_gradient_solve(&diagonal, &[0.0, 0.0], 1e-12, 10, None, None)
+                .unwrap();
+        assert_eq!(iterations, 0);
+        assert_eq!(x, vec![0.0, 0.0]);
+    }
+
+    /// A direction of the wrong length is refused by both operators, naming the length each
+    /// expects and the layout of the joint one, never padded or truncated.
+    #[test]
+    fn a_direction_of_the_wrong_length_is_refused_with_the_expected_dimension() {
+        let (model, subject, policy) = generic_ode_fixture();
+        let p = model.fixed_parameter_ids.len();
+        let operator =
+            SubjectLaplaceHessianVectorOperator::new(&model, &subject, &policy, None).unwrap();
+        let error = operator.apply(&vec![0.1; p + 1]).unwrap_err().to_string();
+        assert!(
+            error.contains(&format!(
+                "direction dimension mismatch: expected {p} fixed effects, got {}",
+                p + 1
+            )),
+            "{error}"
+        );
+        let d = operator.joint_dimension();
+        assert!(d > p);
+        let error = operator.apply_joint(&vec![0.1; p]).unwrap_err().to_string();
+        assert!(
+            error.contains(&format!("joint direction dimension mismatch: expected {d}"))
+                && error.ends_with(&format!("got {p}")),
+            "{error}"
+        );
+        let population = mantra_data::SegmentedPopulation {
+            declarations: Default::default(),
+            subjects: vec![subject],
+            total_records: 0,
+        };
+        let operator =
+            PopulationLaplaceHessianVectorOperator::new(&model, &population, &policy, None)
+                .unwrap();
+        let error = operator.apply(&[0.1]).unwrap_err().to_string();
+        assert!(
+            error.contains(&format!("vector dimension mismatch: expected {p}, got 1")),
+            "{error}"
+        );
+    }
 }

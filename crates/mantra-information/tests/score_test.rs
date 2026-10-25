@@ -761,3 +761,120 @@ fn an_identical_class_mixture_scores_as_the_single_level_model() {
         }
     }
 }
+
+/// Issue #300: a declared approximation or policy the null's closure does not have is refused by
+/// name before anything is evaluated: AGQ for an occasion-level null (it has a Laplace closure
+/// only), and an unidentifiable-eta policy that projects random effects off their modes.
+#[test]
+fn an_approximation_or_eta_policy_outside_the_closure_is_refused_by_name() {
+    let occasion = load_model_package(include_bytes!(
+        "../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+    ))
+    .unwrap()
+    .package
+    .compile()
+    .unwrap();
+    let message = score_test(
+        &occasion,
+        &population(),
+        &policy(),
+        &tested(),
+        &ScoreInformationForm::ObservedHessian,
+        &MarginalApproximation::from_nodes(3).unwrap(),
+        None,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        message.contains("AdaptiveGaussHermiteContinuous has no occasion-level closure"),
+        "{message}"
+    );
+    let projecting = RuntimePolicy {
+        unidentifiable_eta_policy: mantra_model::UnidentifiableEtaPolicy::ShrinkToPriorMean,
+        ..policy()
+    };
+    let message = laplace_score_test(
+        &plan_for(70.0),
+        &population(),
+        &projecting,
+        &tested(),
+        &ScoreInformationForm::ObservedHessian,
+        None,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        message.contains("unidentifiable-eta policy other than `ignore`")
+            && message.contains(SCORE_TEST_OBJECTIVE),
+        "{message}"
+    );
+}
+
+/// Issue #300: under adaptive Gauss-Hermite quadrature a mixture of two identical classes at fixed
+/// weights is the single-level model too, through the class-marginalized AGQ closure; and the
+/// informations a mixture null does not have are refused by name (first-order, and the Monte Carlo
+/// score outer product under AGQ).
+#[test]
+fn an_identical_class_mixture_under_agq_scores_as_the_single_level_model() {
+    let reference = 70.0;
+    let at = null_point(reference);
+    let mut mixed = document(reference, at);
+    mixed["scientific_model"]["population_mixture"] = json!({
+        "id": "COHORT",
+        "classes": [{"id": "CLASS_A"}, {"id": "CLASS_B"}],
+        "weights": {"kind": "fixed", "values": [0.3, 0.7]}
+    });
+    let mixture = bound(compile_document(mixed));
+    let single = plan_at(reference, at);
+    let agq = MarginalApproximation::from_nodes(3).unwrap();
+    let run = |plan: &ExecutableModelPlan, form: &ScoreInformationForm| {
+        score_test(plan, &population(), &policy(), &tested(), form, &agq, None)
+    };
+    let a = run(&mixture, &ScoreInformationForm::ObservedHessian)
+        .unwrap()
+        .result
+        .unwrap();
+    let b = run(&single, &ScoreInformationForm::ObservedHessian)
+        .unwrap()
+        .result
+        .unwrap();
+    assert!(a
+        .declaration
+        .objective
+        .starts_with("AdaptiveGaussHermiteContinuous"));
+    assert!(
+        relative(a.score[0], b.score[0]) < 1e-9,
+        "{:?} {:?}",
+        a.score,
+        b.score
+    );
+    assert!(relative(a.statistic.unwrap(), b.statistic.unwrap()) < 1e-7);
+
+    let message = run(&mixture, &mantra_screening_default_form())
+        .unwrap_err()
+        .to_string();
+    assert!(
+        message.contains("population-mixture null")
+            && message
+                .contains("Monte Carlo score information over its fitted weights or under AGQ"),
+        "{message}"
+    );
+    let first_order = ScoreInformationForm::FirstOrderFisherRao {
+        variant: mantra_information::FirstOrderInformationVariant::Full,
+    };
+    let message = laplace_score_test(
+        &mixture,
+        &population(),
+        &policy(),
+        &tested(),
+        &first_order,
+        None,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        message.contains("population-mixture null under LaplaceContinuous")
+            && message.contains("has no Laplace expected Hessian or first-order information"),
+        "{message}"
+    );
+}

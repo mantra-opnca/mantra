@@ -228,3 +228,32 @@ fn a_draw_near_a_fold_of_its_conditional_mode_is_a_failed_draw() {
         "{with_draw} vs {without_draw}"
     );
 }
+
+/// A threshold that is not a nonnegative number, or fewer than two virtual subjects per template
+/// subject (no Monte Carlo error could be reported), is refused by name before anything is drawn.
+#[test]
+fn a_bad_flag_threshold_or_too_few_draws_is_refused_by_name() {
+    let (plan, population) = lmm();
+    let policy = RuntimePolicy::default();
+    let draws = |virtual_subjects| LaplaceDraws {
+        virtual_subjects,
+        seed: 49,
+        run_id: None,
+    };
+    for flag in [-0.1, f64::NAN] {
+        let error = laplace_expected_information(&plan, &population, &draws(4), flag, &policy)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("conditional_hessian_flag_below must be finite and nonnegative"),
+            "{error}"
+        );
+    }
+    let error = laplace_expected_information(&plan, &population, &draws(1), 0.3, &policy)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("needs at least two virtual subjects per template subject"),
+        "{error}"
+    );
+}

@@ -23,6 +23,29 @@ fn population(bytes: &[u8]) -> SegmentedPopulation {
 const ORAL_EVENTS: &[u8] =
     include_bytes!("../../../validation/design_information/fixtures/oral.events.json");
 
+fn json_power() -> serde_json::Value {
+    serde_json::json!({"kind": "power_normal", "sigma_prop": "SIGMA_PROP", "power": "POWER"})
+}
+
+/// `oral_combined` with its endpoint's likelihood replaced (issue #188's power and SD-additive
+/// members of the normal family), and the extra residual parameters it names.
+fn oral_with(likelihood: serde_json::Value, extra: &[(&str, f64, &str)]) -> ModelPackage {
+    let mut value: serde_json::Value = serde_json::from_slice(include_bytes!(
+        "../../../validation/design_information/fixtures/oral_combined.model.json"
+    ))
+    .unwrap();
+    for (id, v, domain) in extra {
+        value["scientific_model"]["parameters"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "id": id, "value": v, "unit": {"symbol": "1"}, "domain": domain, "role": "residual"
+            }));
+    }
+    value["scientific_model"]["endpoints"][0]["likelihood"] = likelihood;
+    package(&serde_json::to_vec(&value).unwrap())
+}
+
 fn cases() -> Vec<(&'static str, ModelPackage, SegmentedPopulation)> {
     vec![
         (
@@ -44,6 +67,21 @@ fn cases() -> Vec<(&'static str, ModelPackage, SegmentedPopulation)> {
             package(include_bytes!(
                 "../../../validation/design_information/fixtures/oral_lognormal.model.json"
             )),
+            population(ORAL_EVENTS),
+        ),
+        (
+            "power",
+            oral_with(json_power(), &[("POWER", 1.3, "real")]),
+            population(ORAL_EVENTS),
+        ),
+        (
+            "combined_sd",
+            oral_with(
+                serde_json::json!({
+                    "kind": "combined_sd_normal", "sigma_add": "SIGMA_ADD", "sigma_prop": "SIGMA_PROP"
+                }),
+                &[],
+            ),
             population(ORAL_EVENTS),
         ),
         (
@@ -219,4 +257,101 @@ fn an_observation_during_an_infusion_has_no_exact_derivative() {
     .unwrap_err()
     .to_string();
     assert!(error.contains("infusion"), "{error}");
+}
+
+/// The readout a lowered package's endpoint `DV` reads, as JSON.
+fn lowered_readout(lowered: &ModelPackage) -> serde_json::Value {
+    let model = serde_json::to_value(&lowered.scientific_model).unwrap();
+    let id = model["endpoints"][0]["prediction"]["output"]["id"].clone();
+    model["interface"]["outputs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|o| o["id"] == id)
+        .unwrap()["expression"]
+        .clone()
+}
+
+/// `package` lowered, with endpoint `DV` reading a new output port `READOUT` holding `expression`.
+fn reading(package: &ModelPackage, expression: serde_json::Value) -> ModelPackage {
+    let lowered = mantra_model::composition::lower::lower_package(package)
+        .unwrap()
+        .package;
+    let mut model = serde_json::to_value(&lowered.scientific_model).unwrap();
+    model["interface"]["outputs"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({"id": "READOUT", "expression": expression}));
+    model["endpoints"][0]["prediction"] = serde_json::json!({"output": {"id": "READOUT"}});
+    let mut out = lowered;
+    out.scientific_model = serde_json::from_value(model).unwrap();
+    out
+}
+
+/// The rate of an endpoint `DV` reads in the observation-rate package, as JSON.
+fn rate_expression(rate: &ModelPackage) -> serde_json::Value {
+    let model = serde_json::to_value(&rate.scientific_model).unwrap();
+    model["interface"]["outputs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|o| o["id"] == "__observation_rate_DV")
+        .unwrap()["expression"]
+        .clone()
+}
+
+/// The observation-rate rewrite is the time derivative of a readout built from sums, scalings and
+/// negations of a state readout: `d/dt -(2 (c + 1)) = -(2 c')`, the constant's rate dropped and
+/// the state replaced by its right-hand side; a readout that multiplies two state readouts is not
+/// linear in one state and is refused by name.
+#[test]
+fn the_rate_of_a_linear_readout_differentiates_sums_scalings_and_negations() {
+    let (_, package, _) = cases().into_iter().next().unwrap();
+    let lowered = mantra_model::composition::lower::lower_package(&package)
+        .unwrap()
+        .package;
+    let readout = lowered_readout(&lowered);
+    let base_rate = rate_expression(&observation_rate_package(&package).unwrap());
+    let composite = serde_json::json!({"op": "negate", "arg": {"op": "multiply", "args": [
+        {"op": "constant", "value": 2.0},
+        {"op": "add", "args": [readout.clone(), {"op": "constant", "value": 1.0}]}
+    ]}});
+    let rate = observation_rate_package(&reading(&package, composite)).unwrap();
+    let expected = serde_json::json!({"op": "negate", "arg": {"op": "multiply", "args": [
+        {"op": "constant", "value": 2.0},
+        {"op": "add", "args": [base_rate]}
+    ]}});
+    assert_eq!(rate_expression(&rate), expected);
+
+    let product = serde_json::json!({"op": "multiply", "args": [readout.clone(), readout]});
+    let error = observation_rate_package(&reading(&package, product))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("endpoint DV's readout is not a linear function of one state")
+            && error.contains("declare time_derivative central_difference"),
+        "{error}"
+    );
+}
+
+/// What the observation-rate rewrite cannot hold is refused by name: a model reading covariates
+/// (one may move an individual parameter between records), and transit dosing (its forcing term is
+/// not in the right-hand side).
+#[test]
+fn the_observation_rate_package_refuses_covariates_and_transit_dosing() {
+    let covariates = package(include_bytes!(
+        "../../../validation/covariates_time_varying/fixtures/initial_covariate_smooth.model.json"
+    ));
+    let error = observation_rate_package(&covariates)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("the model reads covariates"), "{error}");
+    let transit = package(include_bytes!(
+        "../../../fixtures/generic_ode_transit_fixed_n.model.json"
+    ));
+    let error = observation_rate_package(&transit).unwrap_err().to_string();
+    assert!(
+        error.contains("transit dosing feeds a compartment"),
+        "{error}"
+    );
 }
