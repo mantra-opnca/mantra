@@ -211,26 +211,26 @@
    "working_tree_dirty": false
   },
   "validation/checkpointed_adjoint_spike/reports/adjoint_gradient_finite_difference.json": {
-   "finished": "2026-10-17T19:11:47Z",
-   "head": "481abee47e03ce715093116454c278642b030291",
+   "finished": "2026-10-25T15:14:28Z",
+   "head": "8dc5b4c0b1327bd92386e9938c7fb105f8331540",
    "recipe": "checkpointed-adjoint-spike",
    "working_tree_dirty": false
   },
   "validation/checkpointed_adjoint_spike/reports/adjoint_gradient_multisegment_oracle.json": {
-   "finished": "2026-10-17T19:11:47Z",
-   "head": "481abee47e03ce715093116454c278642b030291",
+   "finished": "2026-10-25T15:14:28Z",
+   "head": "8dc5b4c0b1327bd92386e9938c7fb105f8331540",
    "recipe": "checkpointed-adjoint-spike",
    "working_tree_dirty": false
   },
   "validation/checkpointed_adjoint_spike/reports/adjoint_gradient_oracle.json": {
-   "finished": "2026-10-17T19:11:47Z",
-   "head": "481abee47e03ce715093116454c278642b030291",
+   "finished": "2026-10-25T15:14:28Z",
+   "head": "8dc5b4c0b1327bd92386e9938c7fb105f8331540",
    "recipe": "checkpointed-adjoint-spike",
    "working_tree_dirty": false
   },
   "validation/checkpointed_adjoint_spike/reports/checkpointed_adjoint_benchmark.json": {
-   "finished": "2026-10-17T19:11:47Z",
-   "head": "481abee47e03ce715093116454c278642b030291",
+   "finished": "2026-10-25T15:14:28Z",
+   "head": "8dc5b4c0b1327bd92386e9938c7fb105f8331540",
    "recipe": "checkpointed-adjoint-spike",
    "working_tree_dirty": false
   },

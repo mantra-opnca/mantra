@@ -198,7 +198,7 @@ def benchmark_block(bench):
             if crossover
             else "it is never faster on this axis; "
         )
-        + f"at `n_fixed={top['n_fixed']}` (`n={top['n']}`) the dense path costs **{top['dense_joint_wall_time_us'] / 1e6:.1f} seconds** per call against\n"
+        + f"at `n_fixed={top['n_fixed']}` (`n={top['n']}`) the dense path costs **{ms(top['dense_joint_wall_time_us'])}** per call against\n"
         f"  the adjoint's **{ms(top['adjoint_wall_time_us'])}**, a {top['dense_joint_wall_time_us'] / top['adjoint_wall_time_us']:.0f}x win."
     )
     return jvp + "\n" + dense

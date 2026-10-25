@@ -159,14 +159,14 @@
    "seconds": 12.7
   },
   "checkpointed-adjoint-spike": {
-   "head": "481abee47e03ce715093116454c278642b030291",
+   "head": "8dc5b4c0b1327bd92386e9938c7fb105f8331540",
    "reports": [
     "validation/checkpointed_adjoint_spike/reports/adjoint_gradient_finite_difference.json",
     "validation/checkpointed_adjoint_spike/reports/adjoint_gradient_multisegment_oracle.json",
     "validation/checkpointed_adjoint_spike/reports/adjoint_gradient_oracle.json",
     "validation/checkpointed_adjoint_spike/reports/checkpointed_adjoint_benchmark.json"
    ],
-   "seconds": 290.9
+   "seconds": 289.8
   },
   "cli-progress": {
    "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
