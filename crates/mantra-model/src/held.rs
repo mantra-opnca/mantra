@@ -1538,4 +1538,252 @@ mod tests {
             );
         }
     }
+
+    fn group(block: &str, effects: &[&str]) -> HeldTarget {
+        HeldTarget::RandomEffectGroup {
+            block: SemanticId(block.into()),
+            effects: effects.iter().map(|e| SemanticId((*e).into())).collect(),
+        }
+    }
+
+    fn parameter(id: &str) -> HeldTarget {
+        HeldTarget::Parameter {
+            id: SemanticId(id.into()),
+        }
+    }
+
+    #[track_caller]
+    fn assert_names(error: MantraError, expected: &str) {
+        let message = error.to_string();
+        assert!(message.contains(expected), "`{message}` lacks `{expected}`");
+    }
+
+    #[test]
+    fn a_request_is_refused_where_it_is_not_well_formed() {
+        let model = base_model();
+        let mut wrong = HeldParameterRequest::new(vec![parameter("CL")]);
+        wrong.schema_version = "mantra.held-parameter-request/v0".into();
+        assert_names(
+            resolve_held_parameters(&model, &wrong).unwrap_err(),
+            "unsupported held-parameter request schema mantra.held-parameter-request/v0",
+        );
+        assert_names(
+            resolve_held_parameters(&model, &HeldParameterRequest::new(Vec::new())).unwrap_err(),
+            "held-parameter request declares no held targets",
+        );
+        assert_names(
+            resolve_held_parameters(
+                &model,
+                &HeldParameterRequest::new(vec![group("OMEGA", &[])]),
+            )
+            .unwrap_err(),
+            "held random-effect group cannot be empty",
+        );
+        assert_names(
+            resolve_held_parameters(
+                &model,
+                &HeldParameterRequest::new(vec![group("OMEGA", &["ETA_V", "ETA_V"])]),
+            )
+            .unwrap_err(),
+            "held random-effect group repeats effect ETA_V",
+        );
+    }
+
+    #[test]
+    fn a_held_group_names_a_declared_block_and_each_of_its_own_effects_once() {
+        let model = base_model();
+        let refuse = |held: Vec<HeldTarget>| {
+            resolve_held_parameters(&model, &HeldParameterRequest::new(held)).unwrap_err()
+        };
+        assert_names(
+            refuse(vec![group("PI", &["ETA_CL"])]),
+            "names random-effect block PI, which this model does not declare",
+        );
+        assert_names(
+            refuse(vec![group("OMEGA", &["ETA_KA"])]),
+            "held random-effect group names ETA_KA, which is not one of block OMEGA's own effects",
+        );
+        assert_names(
+            refuse(vec![
+                group("OMEGA", &["ETA_CL"]),
+                group("OMEGA", &["ETA_V", "ETA_CL"]),
+            ]),
+            "names effect ETA_CL more than once across all held groups",
+        );
+        let mut zero = base_model();
+        zero.random_effects[0].covariance[1][1] = 0.0;
+        assert_names(
+            resolve_held_parameters(
+                &zero,
+                &HeldParameterRequest::new(vec![group("OMEGA", &["ETA_CL", "ETA_V"])]),
+            )
+            .unwrap_err(),
+            "held random-effect group on block OMEGA mixes exactly-zero and nonzero declared variance",
+        );
+        // A group-level block cannot be held yet.
+        let grouped = crate::load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_iv_bolus_group_only.model.json"
+        ))
+        .unwrap()
+        .package
+        .scientific_model;
+        assert_names(
+            resolve_held_parameters(
+                &grouped,
+                &HeldParameterRequest::new(vec![group("IOG", &["KAPPA_SITE"])]),
+            )
+            .unwrap_err(),
+            "held-parameter requests do not yet support group-level random effects",
+        );
+    }
+
+    /// A resolved hold is applied to the plan of the model it was resolved against; applied to
+    /// another plan, an index it does not have is refused by the tier it names.
+    #[test]
+    fn a_resolved_hold_is_refused_by_a_plan_without_its_indices() {
+        let base = base_model().compile().unwrap();
+        let occasion = occasion_model();
+        let pi = resolve_held_parameters(
+            &occasion,
+            &HeldParameterRequest::new(vec![group("OMEGA", &["ETA_CL_OCC3"])]),
+        )
+        .unwrap();
+        assert_names(
+            base.with_held_parameters(&pi).unwrap_err(),
+            "held Pi group index out of bounds",
+        );
+        let period = period_model();
+        let rho = resolve_held_parameters(
+            &period,
+            &HeldParameterRequest::new(vec![group("RHO", &["KAPPA_PERIOD2"])]),
+        )
+        .unwrap();
+        assert_names(
+            occasion
+                .compile()
+                .unwrap()
+                .with_held_parameters(&rho)
+                .unwrap_err(),
+            "held Rho group index out of bounds",
+        );
+        // ETA_V is index 1; the occasion model's subject block has one effect.
+        let omega = resolve_held_parameters(
+            &base_model(),
+            &HeldParameterRequest::new(vec![group("OMEGA", &["ETA_V"])]),
+        )
+        .unwrap();
+        assert_names(
+            occasion
+                .compile()
+                .unwrap()
+                .with_held_parameters(&omega)
+                .unwrap_err(),
+            "held Omega group index out of bounds",
+        );
+        // A replica's index on the plan that ties it.
+        let mut three = base_model();
+        three.random_effects[0]
+            .effects
+            .push(SemanticId("ETA_CL2".into()));
+        three.random_effects[0].covariance = vec![
+            vec![0.09, 0.0, 0.0],
+            vec![0.0, 0.16, 0.0],
+            vec![0.0, 0.0, 0.09],
+        ];
+        let replica = resolve_held_parameters(
+            &three,
+            &HeldParameterRequest::new(vec![group("OMEGA", &["ETA_CL2"])]),
+        )
+        .unwrap();
+        let mut tied = three.clone();
+        tied.random_effects[0].same = vec![CovarianceReplicationGroup {
+            source: vec![SemanticId("ETA_CL".into())],
+            replicas: vec![vec![SemanticId("ETA_CL2".into())]],
+        }];
+        assert_names(
+            tied.compile()
+                .unwrap()
+                .with_held_parameters(&replica)
+                .unwrap_err(),
+            "held Omega group overlaps a `same`-replicated index",
+        );
+        // Held covariate means on a plan with no FREM block.
+        let frem = crate::load_model_package(include_bytes!(
+            "../../../fixtures/frem/one_compartment_oral_frem.model.json"
+        ))
+        .unwrap()
+        .package
+        .scientific_model;
+        let means =
+            resolve_held_parameters(&frem, &HeldParameterRequest::new(vec![parameter("MU_WT")]))
+                .unwrap();
+        assert!(means.covariate_mean.contains(&SemanticId("MU_WT".into())));
+        assert_names(
+            base.with_held_parameters(&means).unwrap_err(),
+            "held covariate means, shifts or cell logits need a FREM plan",
+        );
+    }
+
+    /// A held Pi group and a held structural parameter are carried through a coordinate setter's
+    /// recompile and read back as the request that made them.
+    #[test]
+    fn a_held_pi_group_round_trips_through_a_recompile() {
+        let model = occasion_model();
+        let request = HeldParameterRequest::new(vec![
+            parameter("CL"),
+            group("OMEGA", &["ETA_CL_OCC2", "ETA_CL_OCC3"]),
+        ]);
+        let held = resolve_held_parameters(&model, &request).unwrap();
+        assert_eq!(held.pi[0].indices, vec![1, 2]);
+        let plan = model
+            .compile()
+            .unwrap()
+            .with_held_parameters(&held)
+            .unwrap();
+        assert_eq!(plan.held_parameter_request().unwrap(), request);
+        // `V` is the one free structural parameter: move it, and only it.
+        let moved = plan.with_free_fixed_coordinates(&[math::ln(30.0)]).unwrap();
+        let value = |plan: &ExecutableModelPlan, id: &str| {
+            plan.model
+                .parameters
+                .iter()
+                .find(|p| p.id.0 == id)
+                .unwrap()
+                .value
+        };
+        assert!((value(&moved, "V") - 30.0).abs() < 1e-12);
+        assert_eq!(value(&moved, "CL"), 4.0);
+        assert_eq!(moved.held_parameter_request().unwrap(), request);
+        assert_eq!(moved.pi_free_indices(), vec![0]);
+        assert_names(
+            plan.with_free_fixed_coordinates(&[1.0, 2.0]).unwrap_err(),
+            "free fixed-effect coordinate dimension mismatch",
+        );
+        assert_names(
+            plan.with_free_residual_log_coordinates(&[]).unwrap_err(),
+            "free residual-error coordinate dimension mismatch",
+        );
+    }
+
+    #[test]
+    fn a_structured_omega_is_refused_by_the_consumer_that_names_itself() {
+        let mut model = base_model();
+        model.random_effects[0].structure = Some(crate::CovarianceStructure::BlockDiagonal {
+            blocks: vec![
+                vec![SemanticId("ETA_CL".into())],
+                vec![SemanticId("ETA_V".into())],
+            ],
+        });
+        let plan = model.compile().unwrap();
+        assert_names(
+            plan.reject_structured_omega("the occasion fitter")
+                .unwrap_err(),
+            "the occasion fitter does not support a block-diagonal Omega structure",
+        );
+        assert!(base_model()
+            .compile()
+            .unwrap()
+            .reject_structured_omega("the occasion fitter")
+            .is_ok());
+    }
 }

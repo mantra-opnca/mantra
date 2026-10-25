@@ -444,6 +444,25 @@ impl ScientificModel {
     /// to the response effects and its `frem` section removed, and the compiled covariate
     /// block. A model with no `frem` section is returned as it is, after checking that it
     /// declares no `covariate_mean` parameter.
+    /// A FREM section models subject-level variability only. Checked where the section desugars
+    /// and, first, in `validate`, whose occasion pass would otherwise merge an occasion block into
+    /// the subject block and refuse the model for a misplaced covariate row instead.
+    pub(crate) fn refuse_frem_beyond_subject_level(&self) -> Result<()> {
+        if self.frem.is_some()
+            && self
+                .random_effects
+                .iter()
+                .any(|block| !block.level.is_subject())
+        {
+            return Err(unsupported(
+                "FREM models only subject-level variability (issue #212): occasion, period and \
+                 group blocks are out of scope"
+                    .into(),
+            ));
+        }
+        Ok(())
+    }
+
     pub(crate) fn desugar_frem(
         &self,
     ) -> Result<(std::borrow::Cow<'_, Self>, Option<CompiledFremBlock>)> {
@@ -498,17 +517,7 @@ impl ScientificModel {
                     .into(),
             ));
         }
-        if self
-            .random_effects
-            .iter()
-            .any(|block| !block.level.is_subject())
-        {
-            return Err(unsupported(
-                "FREM models only subject-level variability (issue #212): occasion, period and \
-                 group blocks are out of scope"
-                    .into(),
-            ));
-        }
+        self.refuse_frem_beyond_subject_level()?;
         if !frem.models_baseline_covariates() {
             // Trajectories only: the subject block is the response block as it stands, and the
             // trajectories compile against the plan (`crate::frem_trajectory`).

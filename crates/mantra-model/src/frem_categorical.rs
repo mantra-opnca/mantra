@@ -585,8 +585,13 @@ pub(crate) fn compile_categories(
         }
         if logits[class].is_some() {
             return Err(invalid(format!(
-                "FREM cell {:?} has more than one logit",
-                logit.levels
+                "FREM cell {} has more than one logit",
+                logit
+                    .levels
+                    .iter()
+                    .map(|(covariate, level)| format!("{}={level}", covariate.0))
+                    .collect::<Vec<_>>()
+                    .join(",")
             )));
         }
         claim(&logit.parameter)?;

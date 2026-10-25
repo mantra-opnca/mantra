@@ -14740,6 +14740,7 @@ impl ScientificModel {
     }
 
     pub fn validate(&self) -> Result<()> {
+        self.refuse_frem_beyond_subject_level()?;
         let occasion = self.occasion_block()?;
         self.period_block()?; // validated for its own sake; folded in below when present
         self.group_blocks()?; // validated for its own sake; always errors in phase 1 (issue #81)
