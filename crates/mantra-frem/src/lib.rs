@@ -8,15 +8,22 @@
 //! package is fitted by `mantra fit` like any other; the joint objective is the engine's.
 //! Reporting ([`report`]) reads a fit, and optionally its uncertainty report, and gives for each
 //! requested covariate subset the conditional coefficients, the remaining variability and the
-//! contrasts, with their uncertainty.
+//! contrasts, with their uncertainty. Prediction ([`predict`]) conditions a subject's trajectory
+//! and response predictions on its records up to a cutoff (prospective) or on all of them
+//! (retrospective), with the random effects' Laplace posterior and the parameters' uncertainty.
 
 pub mod construct;
+pub mod predict;
 pub mod report;
 pub mod request;
 
 pub use construct::{
     construct, FremConstruction, FremConstructionRecord, FremConstructionReport,
     FREM_CONSTRUCTION_RECORD_SCHEMA, FREM_CONSTRUCTION_REPORT_SCHEMA,
+};
+pub use predict::{
+    predict, FremPredictedPoint, FremPredictionMode, FremPredictionReport, FremPredictionRequest,
+    FremSubjectPrediction, FREM_PREDICTION_REPORT_SCHEMA, FREM_PREDICTION_REQUEST_SCHEMA,
 };
 pub use report::{
     report, FremReport, FremReportRequest, FREM_REPORT_REQUEST_SCHEMA, FREM_REPORT_SCHEMA,

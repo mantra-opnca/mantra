@@ -1,0 +1,604 @@
+{
+  "schema_version": "mantra.frem-prediction-report/v1alpha1",
+  "model_hash": "9dc381a87acc25ddbb9474bad1d7cc6ebc4f370a263c2e9df9df16e417f15e41",
+  "method": "laplace_posterior",
+  "method_description": "each replicate draws the subject's random effects from N(mode, H^-1), the Laplace approximation of their posterior at the conditional mode under its parameter set, and propagates them through the model's own solve, without residual noise; exact only where the model is linear-Gaussian in the random effects",
+  "mode": "prospective",
+  "mode_description": "prospective: conditioned on the records at or before time 4; every later observation-class record is kept, excluded and predicted, and every model action is kept",
+  "cutoff": 4.0,
+  "random_effects": [
+    "ETA_Y",
+    "ETA_B0",
+    "ETA_B1"
+  ],
+  "parameter_uncertainty": "the random effects' Laplace posterior at the fitted point only: no parameter uncertainty",
+  "parameter_draws_used": 0,
+  "parameter_draws_failed": 0,
+  "replicates": 200,
+  "seed": 20261024,
+  "quantile_probabilities": [
+    0.05,
+    0.5,
+    0.95
+  ],
+  "subjects": [
+    {
+      "subject": "s1",
+      "status": "ok",
+      "records_read": 4,
+      "records_after_cutoff": 3,
+      "requested_outside_window": 0,
+      "mode": [
+        0.10186082751029313,
+        0.08724907201078708,
+        0.0012292121447842446
+      ],
+      "posterior_covariance": [
+        [
+          0.0161254942528293,
+          -0.0012880460207388143,
+          0.0001317545888035016
+        ],
+        [
+          -0.0012880460207388143,
+          0.004914536354338638,
+          -0.0003666509556987525
+        ],
+        [
+          0.0001317545888035016,
+          -0.0003666509556987525,
+          0.0006954523622070252
+        ]
+      ],
+      "predictions": [
+        {
+          "time": 0.0,
+          "endpoint": "WT_OBS",
+          "covariate": "WT",
+          "source_row": 0,
+          "kind": "observed",
+          "at_mode": 3.287249072010787,
+          "mean": 3.290370494794307,
+          "standard_deviation": 0.0679006697490066,
+          "quantiles": [
+            3.1698892064761988,
+            3.2912299558990723,
+            3.4009926348684334
+          ],
+          "replicates": 200
+        },
+        {
+          "time": 0.25,
+          "endpoint": "Y",
+          "source_row": 2,
+          "kind": "observed",
+          "at_mode": 2.4218833775290864,
+          "mean": 2.4205496358602647,
+          "standard_deviation": 0.13439172209732936,
+          "quantiles": [
+            2.210354427123128,
+            2.4228840863976853,
+            2.618757144174364
+          ],
+          "replicates": 200
+        },
+        {
+          "time": 0.5,
+          "endpoint": "WT_OBS",
+          "covariate": "WT",
+          "source_row": 1,
+          "kind": "observed",
+          "at_mode": 3.3128636780831795,
+          "mean": 3.316590710966719,
+          "standard_deviation": 0.06677980668351413,
+          "quantiles": [
+            3.2031138834068824,
+            3.313649022585631,
+            3.422464085730514
+          ],
+          "replicates": 200
+        },
+        {
+          "time": 2.0,
+          "endpoint": "WT_OBS",
+          "covariate": "WT",
+          "kind": "requested",
+          "at_mode": 3.389707496300356,
+          "mean": 3.3952513594839506,
+          "standard_deviation": 0.07882544246428798,
+          "quantiles": [
+            3.2606607919437454,
+            3.3967584375813384,
+            3.5222184469367708
+          ],
+          "replicates": 200
+        },
+        {
+          "time": 2.0,
+          "endpoint": "Y",
+          "kind": "requested",
+          "at_mode": 2.4577438260304354,
+          "mean": 2.45725793850164,
+          "standard_deviation": 0.13392801061919224,
+          "quantiles": [
+            2.235463532520802,
+            2.454851498845197,
+            2.6631437845608157
+          ],
+          "replicates": 200
+        },
+        {
+          "time": 3.0,
+          "endpoint": "WT_OBS",
+          "covariate": "WT",
+          "source_row": 3,
+          "kind": "missing",
+          "at_mode": 3.44093670844514,
+          "mean": 3.4476917918287686,
+          "standard_deviation": 0.09602972460330195,
+          "quantiles": [
+            3.2835730957367724,
+            3.4541665269018993,
+            3.6001723777856673
+          ],
+          "replicates": 200
+        },
+        {
+          "time": 4.0,
+          "endpoint": "Y",
+          "source_row": 4,
+          "kind": "observed",
+          "at_mode": 2.498727195746263,
+          "mean": 2.499210284377498,
+          "standard_deviation": 0.13666465361775115,
+          "quantiles": [
+            2.2753591044426695,
+            2.5005865155585503,
+            2.7286186438828204
+          ],
+          "replicates": 200
+        },
+        {
+          "time": 6.0,
+          "endpoint": "Y",
+          "source_row": 5,
+          "kind": "excluded_after_cutoff",
+          "at_mode": 2.53971056546209,
+          "mean": 2.5411626302533543,
+          "standard_deviation": 0.14268603217726733,
+          "quantiles": [
+            2.3166439835542394,
+            2.5391335390952565,
+            2.7844118897800882
+          ],
+          "replicates": 200
+        },
+        {
+          "time": 7.0,
+          "endpoint": "WT_OBS",
+          "covariate": "WT",
+          "source_row": 6,
+          "kind": "excluded_after_cutoff",
+          "at_mode": 3.6458535570242767,
+          "mean": 3.657453521208052,
+          "standard_deviation": 0.18964868734507898,
+          "quantiles": [
+            3.3499624944699304,
+            3.6633596685999423,
+            3.955407504569706
+          ],
+          "replicates": 200
+        },
+        {
+          "time": 7.0,
+          "endpoint": "WT_OBS",
+          "covariate": "WT",
+          "source_row": 7,
+          "kind": "excluded_after_cutoff",
+          "at_mode": 3.6458535570242767,
+          "mean": 3.657453521208052,
+          "standard_deviation": 0.18964868734507898,
+          "quantiles": [
+            3.3499624944699304,
+            3.6633596685999423,
+            3.955407504569706
+          ],
+          "replicates": 200
+        },
+        {
+          "time": 9.0,
+          "endpoint": "WT_OBS",
+          "covariate": "WT",
+          "kind": "requested",
+          "at_mode": 3.748311981313845,
+          "mean": 3.7623343858976925,
+          "standard_deviation": 0.2411767289147131,
+          "quantiles": [
+            3.365038615988372,
+            3.7697162255170524,
+            4.1259171471914975
+          ],
+          "replicates": 200
+        },
+        {
+          "time": 9.0,
+          "endpoint": "Y",
+          "kind": "requested",
+          "at_mode": 2.601185620035831,
+          "mean": 2.604091149067139,
+          "standard_deviation": 0.1569963198765052,
+          "quantiles": [
+            2.348601582474023,
+            2.6020249265145523,
+            2.8802904653637564
+          ],
+          "replicates": 200
+        }
+      ],
+      "failed_replicates": 0
+    },
+    {
+      "subject": "s2",
+      "status": "ok",
+      "records_read": 1,
+      "records_after_cutoff": 1,
+      "requested_outside_window": 0,
+      "mode": [
+        -0.05294117647058833,
+        -0.28235294117647086,
+        0.007058823529411768
+      ],
+      "posterior_covariance": [
+        [
+          0.08470588235294114,
+          0.0017647058823529402,
+          0.002705882352941176
+        ],
+        [
+          0.0017647058823529402,
+          0.009411764705882356,
+          -0.00023529411764705894
+        ],
+        [
+          0.002705882352941176,
+          -0.00023529411764705894,
+          0.0008058823529411765
+        ]
+      ],
+      "predictions": [
+        {
+          "time": 0.0,
+          "endpoint": "WT_OBS",
+          "covariate": "WT",
+          "source_row": 8,
+          "kind": "observed",
+          "at_mode": 2.9176470588235293,
+          "mean": 2.9128169511982818,
+          "standard_deviation": 0.08656796117529034,
+          "quantiles": [
+            2.763562363031443,
+            2.906366222828275,
+            3.0557985232133573
+          ],
+          "replicates": 200
+        },
+        {
+          "time": 2.0,
+          "endpoint": "WT_OBS",
+          "covariate": "WT",
+          "kind": "requested",
+          "at_mode": 3.031764705882353,
+          "mean": 3.029394401010657,
+          "standard_deviation": 0.09645988238567837,
+          "quantiles": [
+            2.869972856004673,
+            3.0247468671171127,
+            3.199155240228467
+          ],
+          "replicates": 200
+        },
+        {
+          "time": 2.0,
+          "endpoint": "Y",
+          "kind": "requested",
+          "at_mode": 2.159764705882353,
+          "mean": 2.180113407112356,
+          "standard_deviation": 0.2869795648577641,
+          "quantiles": [
+            1.7284047719377142,
+            2.191998053602341,
+            2.6247876585276355
+          ],
+          "replicates": 200
+        },
+        {
+          "time": 9.0,
+          "endpoint": "WT_OBS",
+          "covariate": "WT",
+          "kind": "requested",
+          "at_mode": 3.4311764705882353,
+          "mean": 3.4374154753539843,
+          "standard_deviation": 0.24992351220513828,
+          "quantiles": [
+            3.0465343069525375,
+            3.441776873967025,
+            3.8335226493841628
+          ],
+          "replicates": 200
+        },
+        {
+          "time": 9.0,
+          "endpoint": "Y",
+          "kind": "requested",
+          "at_mode": 2.3195294117647056,
+          "mean": 2.343321836849685,
+          "standard_deviation": 0.32156708476272955,
+          "quantiles": [
+            1.8329209936979942,
+            2.3630220803946402,
+            2.8224852241346223
+          ],
+          "replicates": 200
+        },
+        {
+          "time": 10.0,
+          "endpoint": "WT_OBS",
+          "covariate": "WT",
+          "source_row": 9,
+          "kind": "excluded_after_cutoff",
+          "at_mode": 3.488235294117647,
+          "mean": 3.4957042002601746,
+          "standard_deviation": 0.2756830014320222,
+          "quantiles": [
+            3.067718341907679,
+            3.4980904247989324,
+            3.947649406652195
+          ],
+          "replicates": 200
+        }
+      ],
+      "failed_replicates": 0
+    },
+    {
+      "subject": "s3",
+      "status": "ok",
+      "records_read": 1,
+      "records_after_cutoff": 1,
+      "requested_outside_window": 0,
+      "mode": [
+        -0.05709081215567778,
+        -0.05131508796872204,
+        -0.0004220721521236882
+      ],
+      "posterior_covariance": [
+        [
+          0.031310645103963045,
+          -0.02275191043184646,
+          0.0015661098276168479
+        ],
+        [
+          -0.02275191043184646,
+          0.11258485871690069,
+          -0.00438999466856229
+        ],
+        [
+          0.0015661098276168479,
+          -0.00438999466856229,
+          0.0008967922516438598
+        ]
+      ],
+      "predictions": [
+        {
+          "time": 1.0,
+          "endpoint": "Y",
+          "source_row": 10,
+          "kind": "observed",
+          "at_mode": 2.2222143237959844,
+          "mean": 2.22429557771177,
+          "standard_deviation": 0.16778290170871785,
+          "quantiles": [
+            1.9579532564934834,
+            2.2235954231627852,
+            2.5003953241965573
+          ],
+          "replicates": 200
+        },
+        {
+          "time": 2.0,
+          "endpoint": "WT_OBS",
+          "covariate": "WT",
+          "kind": "requested",
+          "at_mode": 3.2478407677270313,
+          "mean": 3.2357069946402186,
+          "standard_deviation": 0.33613150882208337,
+          "quantiles": [
+            2.6864847366735365,
+            3.23491661496002,
+            3.7669021727865015
+          ],
+          "replicates": 200
+        },
+        {
+          "time": 2.0,
+          "endpoint": "Y",
+          "kind": "requested",
+          "at_mode": 2.2420454949351347,
+          "mean": 2.2439086393404017,
+          "standard_deviation": 0.1686526644451684,
+          "quantiles": [
+            1.976215644795625,
+            2.244500030548008,
+            2.52927036938447
+          ],
+          "replicates": 200
+        },
+        {
+          "time": 8.0,
+          "endpoint": "Y",
+          "source_row": 11,
+          "kind": "excluded_after_cutoff",
+          "at_mode": 2.361032521770038,
+          "mean": 2.361587009112188,
+          "standard_deviation": 0.18977837304435233,
+          "quantiles": [
+            2.050045407769477,
+            2.367909391958345,
+            2.695950649297203
+          ],
+          "replicates": 200
+        },
+        {
+          "time": 9.0,
+          "endpoint": "WT_OBS",
+          "covariate": "WT",
+          "kind": "requested",
+          "at_mode": 3.5948862626621656,
+          "mean": 3.5789355731412593,
+          "standard_deviation": 0.34547443678724776,
+          "quantiles": [
+            3.0187271077267552,
+            3.5883920968241734,
+            4.174297813247234
+          ],
+          "replicates": 200
+        },
+        {
+          "time": 9.0,
+          "endpoint": "Y",
+          "kind": "requested",
+          "at_mode": 2.3808636929091884,
+          "mean": 2.3812000707408187,
+          "standard_deviation": 0.19556903718893318,
+          "quantiles": [
+            2.0560029386545913,
+            2.387397081103361,
+            2.719990619439195
+          ],
+          "replicates": 200
+        }
+      ],
+      "failed_replicates": 0
+    },
+    {
+      "subject": "s4",
+      "status": "ok",
+      "records_read": 0,
+      "records_after_cutoff": 0,
+      "requested_outside_window": 0,
+      "mode": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "posterior_covariance": [
+        [
+          0.09,
+          0.03,
+          0.002
+        ],
+        [
+          0.03,
+          0.16000000000000003,
+          -0.004
+        ],
+        [
+          0.002,
+          -0.004,
+          0.0009
+        ]
+      ],
+      "predictions": [
+        {
+          "time": 2.0,
+          "endpoint": "WT_OBS",
+          "covariate": "WT",
+          "source_row": 12,
+          "kind": "missing",
+          "at_mode": 3.3000000000000003,
+          "mean": 3.282713521710378,
+          "standard_deviation": 0.3804639467674962,
+          "quantiles": [
+            2.7115710428969093,
+            3.2459121092742853,
+            3.9205467049670406
+          ],
+          "replicates": 200
+        },
+        {
+          "time": 2.0,
+          "endpoint": "Y",
+          "source_row": 13,
+          "kind": "missing",
+          "at_mode": 2.3200000000000003,
+          "mean": 2.3077139283007915,
+          "standard_deviation": 0.36239109710829115,
+          "quantiles": [
+            1.7008178306647386,
+            2.315889326920049,
+            2.849916859756233
+          ],
+          "replicates": 200
+        },
+        {
+          "time": 2.0,
+          "endpoint": "WT_OBS",
+          "covariate": "WT",
+          "kind": "requested",
+          "at_mode": 3.3000000000000003,
+          "mean": 3.282713521710378,
+          "standard_deviation": 0.3804639467674962,
+          "quantiles": [
+            2.7115710428969093,
+            3.2459121092742853,
+            3.9205467049670406
+          ],
+          "replicates": 200
+        },
+        {
+          "time": 2.0,
+          "endpoint": "Y",
+          "kind": "requested",
+          "at_mode": 2.3200000000000003,
+          "mean": 2.3077139283007915,
+          "standard_deviation": 0.36239109710829115,
+          "quantiles": [
+            1.7008178306647386,
+            2.315889326920049,
+            2.849916859756233
+          ],
+          "replicates": 200
+        },
+        {
+          "time": 9.0,
+          "endpoint": "WT_OBS",
+          "covariate": "WT",
+          "kind": "requested",
+          "at_mode": 3.6500000000000004,
+          "mean": 3.6091990798024303,
+          "standard_deviation": 0.40203859452104806,
+          "quantiles": [
+            2.9429125410761183,
+            3.6190264037468207,
+            4.299840275570725
+          ],
+          "replicates": 200
+        },
+        {
+          "time": 9.0,
+          "endpoint": "Y",
+          "kind": "requested",
+          "at_mode": 2.46,
+          "mean": 2.438308151537614,
+          "standard_deviation": 0.3922435561922056,
+          "quantiles": [
+            1.7621247616256066,
+            2.429914453766517,
+            3.009174763498869
+          ],
+          "replicates": 200
+        }
+      ],
+      "failed_replicates": 0
+    }
+  ]
+}

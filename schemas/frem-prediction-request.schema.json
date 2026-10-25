@@ -1,0 +1,83 @@
+{
+  "$defs": {
+    "FremPredictionMode": {
+      "description": "Which records a prediction is conditioned on.",
+      "oneOf": [
+        {
+          "const": "prospective",
+          "description": "Only the records at or before the cutoff: what was known then.",
+          "type": "string"
+        },
+        {
+          "const": "retrospective",
+          "description": "Every record: the subject's whole history smooths every time.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.frem-prediction-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "cutoff": {
+      "description": "The last time whose records a prospective prediction reads, in the events' time unit;\nrequired for a prospective prediction, and not read by a retrospective one.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "mode": {
+      "$ref": "#/$defs/FremPredictionMode"
+    },
+    "quantile_probabilities": {
+      "default": [
+        0.05,
+        0.5,
+        0.95
+      ],
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "type": "array"
+    },
+    "replicates": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "schema_version": {
+      "const": "mantra.frem-prediction-request/v1alpha1"
+    },
+    "seed": {
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "subjects": {
+      "description": "The subjects to predict; every subject when empty.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "times": {
+      "description": "Times to predict at beyond the subject's own records, on every endpoint.",
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "mode",
+    "replicates",
+    "seed"
+  ],
+  "title": "MANTRA FREM prediction request",
+  "type": "object"
+}

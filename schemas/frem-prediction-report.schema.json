@@ -1,0 +1,270 @@
+{
+  "$defs": {
+    "FremPredictedPoint": {
+      "properties": {
+        "at_mode": {
+          "description": "The prediction at the fitted parameters and the conditional mode.",
+          "format": "double",
+          "type": "number"
+        },
+        "covariate": {
+          "description": "The measured covariate, where the endpoint is a trajectory's.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "endpoint": {
+          "description": "The endpoint predicted.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "The record's state as read (`observed`, `censored`, `missing`, `excluded`, ...),\n`excluded_after_cutoff` for a record a prospective prediction kept and did not read, or\n`requested` for a requested time.",
+          "type": "string"
+        },
+        "mean": {
+          "description": "Over the successful replicates; absent with none (with fewer than two, the standard\ndeviation).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "quantiles": {
+          "description": "At the request's probabilities; empty with no successful replicate.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "replicates": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source_row": {
+          "description": "The record's source row; absent for a requested time.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "standard_deviation": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "time",
+        "endpoint",
+        "kind",
+        "at_mode",
+        "quantiles",
+        "replicates"
+      ],
+      "type": "object"
+    },
+    "FremPredictionMode": {
+      "description": "Which records a prediction is conditioned on.",
+      "oneOf": [
+        {
+          "const": "prospective",
+          "description": "Only the records at or before the cutoff: what was known then.",
+          "type": "string"
+        },
+        {
+          "const": "retrospective",
+          "description": "Every record: the subject's whole history smooths every time.",
+          "type": "string"
+        }
+      ]
+    },
+    "FremSubjectPrediction": {
+      "properties": {
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "failed_replicates": {
+          "description": "Replicates whose parameter set had no posterior for this subject or whose solve failed;\nthey are in every point's denominator `replicates + failed_replicates`.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mode": {
+          "description": "The conditional mode of the random effects at the fitted parameters, in the plan's order.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "posterior_covariance": {
+          "description": "The Laplace posterior covariance there, `H^-1`.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "predictions": {
+          "items": {
+            "$ref": "#/$defs/FremPredictedPoint"
+          },
+          "type": "array"
+        },
+        "records_after_cutoff": {
+          "description": "Observation-class records after the cutoff, kept and not read (prospective only).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "records_read": {
+          "description": "Observed, censored and aggregate records the prediction read.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "requested_outside_window": {
+          "description": "Requested (time, endpoint) pairs outside a trajectory's observation window, not predicted.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "status",
+        "records_read",
+        "records_after_cutoff",
+        "requested_outside_window",
+        "mode",
+        "posterior_covariance",
+        "predictions",
+        "failed_replicates"
+      ],
+      "type": "object"
+    },
+    "Status": {
+      "enum": [
+        "ok",
+        "warning",
+        "failed",
+        "unsupported",
+        "not_identifiable"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "mantra.frem-prediction-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "cutoff": {
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "method": {
+      "type": "string"
+    },
+    "method_description": {
+      "type": "string"
+    },
+    "mode": {
+      "$ref": "#/$defs/FremPredictionMode"
+    },
+    "mode_description": {
+      "type": "string"
+    },
+    "model_hash": {
+      "type": "string"
+    },
+    "parameter_draws_failed": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "parameter_draws_used": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "parameter_uncertainty": {
+      "description": "What the spread is: the random effects' posterior alone, or with parameter draws.",
+      "type": "string"
+    },
+    "quantile_probabilities": {
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "type": "array"
+    },
+    "random_effects": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "replicates": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "schema_version": {
+      "const": "mantra.frem-prediction-report/v1alpha1"
+    },
+    "seed": {
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "subjects": {
+      "items": {
+        "$ref": "#/$defs/FremSubjectPrediction"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "model_hash",
+    "method",
+    "method_description",
+    "mode",
+    "mode_description",
+    "random_effects",
+    "parameter_uncertainty",
+    "parameter_draws_used",
+    "parameter_draws_failed",
+    "replicates",
+    "seed",
+    "quantile_probabilities",
+    "subjects"
+  ],
+  "title": "MANTRA FREM prediction report",
+  "type": "object"
+}

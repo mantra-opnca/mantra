@@ -2,7 +2,7 @@
 //!
 //! The workflow end to end on the committed fixtures: `frem construct` from the base model and
 //! declared covariates, `fit` on the package it writes, `frem report` of the fit and both
-//! `frem simulate` experiments. Then every command that is not taught a FREM model's joint
+//! `frem simulate` experiments and a prospective `frem predict`. Then every command that is not taught a FREM model's joint
 //! objective refuses one by name, and the ones that are run.
 
 use std::path::PathBuf;
@@ -103,6 +103,42 @@ fn construct_fit_report_and_simulate_run_end_to_end() {
         );
         assert_eq!(simulated["covariates"].is_array(), experiment == "joint");
     }
+    // A baseline FREM fit predicts each subject from its records up to a cutoff.
+    let prediction_request = directory.join("prediction-request.json");
+    std::fs::write(
+        &prediction_request,
+        serde_json::to_vec(&serde_json::json!({
+            "schema_version": "mantra.frem-prediction-request/v1alpha1",
+            "mode": "prospective",
+            "cutoff": 2.0,
+            "times": [24.0],
+            "replicates": 20,
+            "seed": 3
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let predicted = json(&run(&[
+        "frem",
+        "predict",
+        package,
+        EVENTS,
+        "--fit-result",
+        fit_path.to_str().unwrap(),
+        "--request",
+        prediction_request.to_str().unwrap(),
+    ]));
+    assert_eq!(predicted["method"], "laplace_posterior");
+    let subjects = predicted["subjects"].as_array().unwrap();
+    assert!(subjects.iter().all(|s| s["status"] == "ok"));
+    assert!(subjects
+        .iter()
+        .any(|s| s["records_after_cutoff"].as_u64().unwrap() > 0));
+    assert!(subjects.iter().all(|s| s["predictions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|p| p["kind"] == "requested")));
     std::fs::remove_dir_all(&directory).ok();
 }
 

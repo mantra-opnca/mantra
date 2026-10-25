@@ -107,6 +107,7 @@ mantra frem construct base.model.json events.json --request construction.json --
 mantra fit frem.model.json events.json > fit.json
 mantra frem report frem.model.json events.json --fit-result fit.json --request report.json
 mantra frem simulate frem.model.json events.json --experiment joint --fit-result fit.json
+mantra frem predict frem.model.json events.json --fit-result fit.json --request prediction.json
 ```
 
 ### `frem construct`
@@ -182,6 +183,34 @@ Simulation names its experiment; neither is a default.
   covariates drawn are reported, and the recorded ones are not read.
 - **`conditional`** draws the response effects from their conditional distribution given each
   subject's recorded covariates, or from the marginal where none is recorded.
+
+### `frem predict`
+
+History-conditioned prediction from a `mantra.frem-prediction-request/v1alpha1`. The request
+names its conditioning, and neither mode is a default:
+
+- **`prospective`** reads only the records at or before the request's `cutoff`. Every later
+  observation-class record, whether a covariate measurement or a response, is kept as an excluded
+  record. It is predicted and labelled `excluded_after_cutoff`, but never read, so changing any
+  value after the cutoff leaves the report bit-identical. Doses and the other model actions after
+  the cutoff are kept, as the regimen the prediction is made under.
+- **`retrospective`** reads every record (smoothing) and takes no cutoff.
+
+The method is named `laplace_posterior`. At each parameter set, the subject's random effects,
+response and trajectory effects alike, are drawn from `N(mode, H^-1)` at their conditional mode
+and propagated through the model's own solve, without residual noise. That is the posterior
+exactly only where the model is linear-Gaussian in the random effects.
+
+With an uncertainty report that has draws (the fit's own, or `--uncertainty`), replicate `r`
+takes the `r mod n`-th successful draw, so the spread is posterior and parameter uncertainty
+together. Without draws, the spread is the posterior at the fitted point, and the report says
+which. Failed draws and replicates are counted.
+
+Requested `times` are predicted on every endpoint, except on a trajectory's endpoint outside its
+observation window, where the trajectory is not declared; those are counted per subject.
+
+`validation/frem/longitudinal/` compares both modes with the linear oracle's posterior
+predictive.
 
 ## What supports a FREM model
 

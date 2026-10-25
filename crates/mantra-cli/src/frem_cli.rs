@@ -1,14 +1,15 @@
 //! `mantra frem` (issue #212, `docs/frem.md`): the FREM workflow. `construct` turns a base
 //! model and declared baseline covariates into a FREM package (fitted by `mantra fit` like any
-//! other), `report` reads a fit of one and reports covariate subsets, and `simulate` runs one of
-//! the two named simulation experiments.
+//! other), `report` reads a fit of one and reports covariate subsets, `simulate` runs one of
+//! the two named simulation experiments, and `predict` conditions each subject's predictions on
+//! its records up to a cutoff, or on all of them.
 
 use super::{read_json, Ctx, Exit};
 use anyhow::{bail, Context, Result};
 use clap::Subcommand;
 use mantra_api::engine;
 use mantra_api::fit::FitResult;
-use mantra_api::frem::{self, FremConstructionRequest, FremReportRequest};
+use mantra_api::frem::{self, FremConstructionRequest, FremPredictionRequest, FremReportRequest};
 use mantra_api::jobs::write_file_atomically;
 use mantra_api::model;
 use std::fs;
@@ -85,6 +86,28 @@ pub enum FremCommand {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Predict each subject's trajectories and responses from its history
+    /// (`mantra.frem-prediction-request/v1alpha1`): `prospective` reads only the records at or
+    /// before the request's cutoff (every later measurement and response is kept, excluded and
+    /// predicted, never read), `retrospective` reads every record. The method is
+    /// `laplace_posterior`: each replicate draws the random effects from their Laplace posterior
+    /// at the conditional mode and propagates them through the model, at the fitted point or, with
+    /// an uncertainty report that has draws, at each draw in turn.
+    Predict {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        request: PathBuf,
+        /// The `mantra fit` result; the package's own values without one.
+        #[arg(long)]
+        fit_result: Option<PathBuf>,
+        /// A `mantra uncertainty` report of the fit, in place of the fit's own; its draws carry
+        /// the parameters' uncertainty into the prediction.
+        #[arg(long)]
+        uncertainty: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
 }
 
 impl FremCommand {
@@ -93,6 +116,7 @@ impl FremCommand {
             Self::Construct { .. } => "frem-construct",
             Self::Report { .. } => "frem-report",
             Self::Simulate { .. } => "frem-simulate",
+            Self::Predict { .. } => "frem-predict",
         }
     }
 }
@@ -224,6 +248,46 @@ pub(crate) fn run(ctx: &Ctx<'_>, action: FremCommand) -> Result<Exit> {
                     &model::RuntimePolicy::default(),
                     &hash,
                     experiment,
+                )
+                .map_err(anyhow::Error::msg)?
+            };
+            ctx.write_json(&report, output.as_deref())?;
+        }
+        FremCommand::Predict {
+            model: source,
+            events,
+            request,
+            fit_result,
+            uncertainty,
+            output,
+        } => {
+            let (package, population) = ctx.load(&source, &events)?;
+            let request: FremPredictionRequest = read_json(&request)?;
+            let (package, fit_uncertainty) = match fit_result {
+                Some(path) => {
+                    let fit: FitResult = read_json(&path)?;
+                    let package = model::load_model_package(&fitted_package(&package, &fit)?)
+                        .map_err(anyhow::Error::msg)?
+                        .package;
+                    (package, fit.uncertainty)
+                }
+                None => (package, None),
+            };
+            let uncertainty = match uncertainty {
+                Some(path) => Some(read_json(&path)?),
+                None => fit_uncertainty,
+            };
+            let plan = ctx.compile_checked(&package, &population)?;
+            let hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
+            let report = {
+                let _phase = ctx.progress.phase("predict");
+                frem::predict(
+                    &plan,
+                    &hash,
+                    &population,
+                    uncertainty.as_ref(),
+                    &request,
+                    &model::RuntimePolicy::default(),
                 )
                 .map_err(anyhow::Error::msg)?
             };

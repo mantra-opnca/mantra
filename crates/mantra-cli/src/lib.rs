@@ -2042,6 +2042,20 @@ PFIM; issue #49)",
             )?,
         ),
         (
+            "frem-prediction-request.schema.json",
+            contract_schema::<mantra_api::frem::FremPredictionRequest>(
+                mantra_api::frem::FREM_PREDICTION_REQUEST_SCHEMA,
+                "MANTRA FREM prediction request",
+            )?,
+        ),
+        (
+            "frem-prediction-report.schema.json",
+            contract_schema::<mantra_api::frem::FremPredictionReport>(
+                mantra_api::frem::FREM_PREDICTION_REPORT_SCHEMA,
+                "MANTRA FREM prediction report",
+            )?,
+        ),
+        (
             "frem-simulation-report.schema.json",
             contract_schema::<engine::frem::FremSimulationReport>(
                 engine::frem::FREM_SIMULATION_REPORT_SCHEMA,
@@ -2183,7 +2197,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 60] = [
+        let cases: [(&str, &[&str]); 62] = [
             (
                 "model-package.schema.json",
                 &[
@@ -2468,6 +2482,14 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "frem-simulation-report.schema.json",
                 &["fixtures/frem/one_compartment_oral_frem.simulation-report.json"],
+            ),
+            (
+                "frem-prediction-request.schema.json",
+                &["validation/frem/longitudinal/fixtures/linear_trajectory.prediction-request.json"],
+            ),
+            (
+                "frem-prediction-report.schema.json",
+                &["validation/frem/longitudinal/fixtures/linear_trajectory.prediction-report.json"],
             ),
             (
                 "project-archive.schema.json",

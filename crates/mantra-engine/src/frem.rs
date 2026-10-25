@@ -162,7 +162,11 @@ pub fn check_trajectory_measurements(
         let Some(endpoint) = &record.endpoint else {
             continue;
         };
-        let Some(trajectory) = plan.frem_trajectory(&endpoint.0) else {
+        // A measurement names its covariate; a record built in code may name the trajectory's
+        // endpoint itself, and is checked the same.
+        let Some(trajectory) = plan.frem_trajectories().iter().find(|trajectory| {
+            trajectory.covariate == *endpoint || trajectory.endpoint_id == *endpoint
+        }) else {
             continue;
         };
         let window = trajectory.window;
