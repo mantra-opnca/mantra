@@ -186,6 +186,10 @@ fn fit_trust_region_group_chain_experimental_in_region(
         config.fit.marginal_approximation,
         "fit_trust_region_group_chain_experimental",
     )?;
+    crate::saddle_audit::reject_for_entry_point(
+        &config.fit,
+        "fit_trust_region_group_chain_experimental",
+    )?;
     mantra_engine::group_membership::require_connected_group_tree(
         initial,
         "fit_trust_region_group_chain_experimental",

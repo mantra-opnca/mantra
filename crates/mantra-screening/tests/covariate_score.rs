@@ -123,6 +123,7 @@ fn the_simulated_weight_effect_passes_and_its_projection_and_envelope_agree() {
             stopping: Default::default(),
             conditional_hessian_flag_below: None,
             covariance_pivot_floor: None,
+            saddle_audit: Default::default(),
         },
     });
     let screen = screen_covariates(

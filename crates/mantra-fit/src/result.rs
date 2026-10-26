@@ -182,6 +182,10 @@ pub struct FitResult {
     /// Omitted for a model with no trajectory declaring both pathways.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pathway_overlap: Option<mantra_information::PathwayOverlapCheck>,
+    /// The saddle audit's every audit, escape trial and reset (issue #286), when one was
+    /// requested. Omitted otherwise, so a fit without one is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saddle_audit: Option<crate::SaddleAuditReport>,
 }
 
 /// What a request for lanes amounted to (issue #17). Lanes change how a kernel pass is computed

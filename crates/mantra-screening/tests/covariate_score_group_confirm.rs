@@ -141,6 +141,7 @@ fn request() -> CovariateScreeningRequest {
                 stopping: Default::default(),
                 conditional_hessian_flag_below: None,
                 covariance_pivot_floor: None,
+                saddle_audit: Default::default(),
             },
         }),
     }

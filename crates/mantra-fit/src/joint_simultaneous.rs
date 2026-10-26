@@ -2247,6 +2247,10 @@ pub fn fit_joint_simultaneous_experimental(
         config.fit.marginal_approximation,
         OptimizerKind::JointSimultaneous.spec().entry_point,
     )?;
+    crate::saddle_audit::reject_for_entry_point(
+        &config.fit,
+        OptimizerKind::JointSimultaneous.spec().entry_point,
+    )?;
     if population.subjects.is_empty() {
         return Err(MantraError::Validation(
             "the population has no subjects".into(),

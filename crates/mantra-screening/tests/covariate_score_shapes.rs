@@ -277,6 +277,7 @@ fn the_screen_takes_an_occasion_fit_as_its_null_and_confirms_with_its_fitter() {
                 stopping: Default::default(),
                 conditional_hessian_flag_below: None,
                 covariance_pivot_floor: None,
+                saddle_audit: Default::default(),
             },
         }),
     };

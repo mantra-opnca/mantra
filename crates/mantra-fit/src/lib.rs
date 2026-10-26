@@ -17,6 +17,7 @@ mod coordinates;
 mod derivatives;
 mod descent;
 mod dispatch;
+mod episode;
 mod finalize;
 #[doc(hidden)]
 pub mod fixed_point;
@@ -54,6 +55,7 @@ mod result;
 mod rtr;
 pub mod rtr_core;
 mod run_context;
+pub mod saddle_audit;
 mod simulate_occasion_uncertainty;
 mod simulate_uncertainty;
 pub mod sir;
@@ -140,6 +142,7 @@ pub(crate) use derivatives::*;
 pub(crate) use descent::*;
 pub use descent::{fit_euclidean, fit_fisher, fit_natural_gradient};
 pub use dispatch::{fit_with_optimizer, resolve_gradient_backend};
+pub use episode::EpisodeStop;
 pub(crate) use finalize::*;
 pub(crate) use metric_blocks::*;
 pub use metric_blocks::{
@@ -147,6 +150,10 @@ pub use metric_blocks::{
 };
 pub(crate) use result::*;
 pub use result::{FitIteration, FitResult, IterationRejectionReason, LaneUse};
+pub use saddle_audit::{
+    CurvatureClassification, SaddleAudit, SaddleAuditReport, SaddleAuditRequest, SaddleMetric,
+    SaddleOutcome, SaddlePolicy,
+};
 pub use stopping_policy::{
     PlateauObjective, PlateauStepGate, StoppingPolicy, DEFAULT_ACCEPTANCE_RATIO,
     DEFAULT_PLATEAU_STEP_GATE, DEFAULT_RADIUS_MAX, DEFAULT_RADIUS_MIN,

@@ -21,6 +21,7 @@ use mantra_engine::{
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
+use crate::episode::{EpisodeEnd, EpisodeStop};
 use crate::line_search::{armijo_backtrack, LineSearchPolicy};
 use crate::metric_assembly::{place_blocks, ridge_cholesky, RidgeSchedule};
 use crate::run_context::FitRunContext;
@@ -60,35 +61,78 @@ supported"
         OptimizerKind::Rbfgs.spec().entry_point,
     )?;
     let line_search = LineSearchPolicy::QUASI_NEWTON.declared(&config.stopping);
-    let mut run = FitRunContext::start(initial, population, policy, config)?;
+    let run = FitRunContext::start(initial, population, policy, config)?;
+    let mut driver = crate::episode::LineSearchDriver {
+        run,
+        episode: |run: &mut FitRunContext<'_>, budget: usize| {
+            rbfgs_episode(run, budget, &line_search)
+        },
+    };
+    let driven = crate::saddle_audit::drive(&mut driver)?;
+    crate::saddle_audit::finish(
+        driver.run,
+        (
+            "damped_rbfgs_product_manifold",
+            "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric)",
+        ),
+        driven,
+    )
+}
+
+/// The gradient, metric and Riemannian gradient an [`rbfgs_episode`] starts from.
+type EpisodeStart = (Vec<f64>, Vec<Vec<f64>>, Vec<Vec<f64>>, Vec<f64>);
+
+/// One R-BFGS episode from the run's current point, with the inverse-Hessian operator reset to
+/// the identity.
+fn rbfgs_episode(
+    run: &mut FitRunContext<'_>,
+    budget: usize,
+    line_search: &LineSearchPolicy,
+) -> Result<EpisodeEnd> {
+    let config = run.config;
+    let policy = run.policy;
     let mut coordinates = read_coordinates(&run.model)?;
     let mut x_k = coordinates.to_vec();
     let d = x_k.len();
 
     // Issue #142: `run.gradient` records this (already-accepted) point's mode sensitivity for the
     // first outer iteration's line-search trials below, as in `run_descent`/`bfgs.rs`.
-    let mut grad_coords = run.gradient(&coordinates)?.to_vec();
-
-    // Assemble initial Riemannian metric tensor G(x_0) and Cholesky factor L_0
-    let (g_0, mut lower_k) = assemble_metric(
-        &run.model,
-        &run.active_population,
-        policy,
-        config,
-        Some(&run.cache),
-        Some(&run.evaluation),
-    )?;
-    let mut grad_riemann = solve_cholesky(&lower_k, &grad_coords)?;
+    let start = (|| -> Result<EpisodeStart> {
+        let grad_coords = run.gradient(&coordinates)?.to_vec();
+        // Assemble initial Riemannian metric tensor G(x_0) and Cholesky factor L_0
+        let (g_0, lower_k) = assemble_metric(
+            &run.model,
+            &run.active_population,
+            policy,
+            config,
+            Some(&run.cache),
+            Some(&run.evaluation),
+        )?;
+        let grad_riemann = solve_cholesky(&lower_k, &grad_coords)?;
+        Ok((grad_coords, g_0, lower_k, grad_riemann))
+    })();
+    let (mut grad_coords, g_0, mut lower_k, mut grad_riemann) = match start {
+        Ok(start) => start,
+        // At a point the saddle audit accepted (issue #286) the fit ends there.
+        Err(error) if run.is_resumed() => {
+            run.stop_at_accepted_point(None, &error);
+            return Ok(EpisodeEnd::new(
+                false,
+                None,
+                EpisodeStop::StoppedAtAcceptedPoint,
+            ));
+        }
+        Err(error) => return Err(error),
+    };
     let mut grad_norm = riemannian_norm(&g_0, &grad_riemann);
 
     // Inverse Hessian operator H_0: T_{x_0}M -> T_{x_0}M initialized to identity
     let mut h_k = identity_matrix(d);
 
-    let mut converged = grad_norm < config.gradient_tolerance;
-    let mut stopped_at_noise_floor = false;
+    let mut converged = (grad_norm < config.gradient_tolerance).then_some(EpisodeStop::Gradient);
 
-    for iteration in 0..config.max_iterations {
-        if converged {
+    for iteration in 0..budget {
+        if let Some(stop) = converged {
             run.push(FitIteration {
                 iteration,
                 objective: run.objective,
@@ -96,10 +140,14 @@ supported"
                 step: 0.0,
                 ..Default::default()
             });
-            break;
+            return Ok(EpisodeEnd::new(true, None, stop));
         }
         if run.stops_on_a_nearly_singular_block(iteration, grad_norm) {
-            break;
+            return Ok(EpisodeEnd::new(
+                false,
+                None,
+                EpisodeStop::ConditionalHessianStop,
+            ));
         }
 
         // Search direction p_k = -H_k grad_riemann in T_{x_k}M
@@ -128,7 +176,7 @@ supported"
         }
 
         // Backtracking line search with Armijo condition along retraction R_{x_k}(alpha * p_k)
-        let search = armijo_backtrack(&run, &line_search, config.initial_step, g_dot_p, |alpha| {
+        let search = armijo_backtrack(run, line_search, config.initial_step, g_dot_p, |alpha| {
             let mut candidate_x = axpy_add(&x_k, &p_k, alpha);
             crate::canonicalize_fixed_coordinates(&run.model, &mut candidate_x);
             (coordinates.with_vec(&candidate_x), candidate_x)
@@ -145,10 +193,13 @@ supported"
                     ..Default::default()
                 });
                 if search.stopped_without_step(config, grad_norm) {
-                    converged = true;
-                    stopped_at_noise_floor = true;
+                    return Ok(EpisodeEnd::new(
+                        true,
+                        Some(crate::acceptance::ResolutionStop::LineSearch),
+                        EpisodeStop::NoiseFloor,
+                    ));
                 }
-                break;
+                return Ok(EpisodeEnd::new(false, None, EpisodeStop::NoStep));
             }
         };
 
@@ -174,7 +225,11 @@ supported"
             Ok(gradient) => gradient.to_vec(),
             Err(error) => {
                 run.stop_at_accepted_point(Some(next), &error);
-                break;
+                return Ok(EpisodeEnd::new(
+                    false,
+                    None,
+                    EpisodeStop::StoppedAtAcceptedPoint,
+                ));
             }
         };
 
@@ -197,7 +252,11 @@ supported"
             Ok(pair) => pair,
             Err(error) => {
                 run.stop_at_accepted_point(Some(next), &error);
-                break;
+                return Ok(EpisodeEnd::new(
+                    false,
+                    None,
+                    EpisodeStop::StoppedAtAcceptedPoint,
+                ));
             }
         };
 
@@ -205,7 +264,11 @@ supported"
             Ok(gradient) => gradient,
             Err(error) => {
                 run.stop_at_accepted_point(Some(next), &error);
-                break;
+                return Ok(EpisodeEnd::new(
+                    false,
+                    None,
+                    EpisodeStop::StoppedAtAcceptedPoint,
+                ));
             }
         };
         let next_grad_norm = riemannian_norm(&next_g, &next_grad_riemann);
@@ -221,11 +284,12 @@ supported"
             PlateauObjective::Absolute => objective_change < config.objective_tolerance,
             _ => objective_change / (current_common_obj.abs() + 1.0) < config.objective_tolerance,
         };
-        if next_grad_norm < config.gradient_tolerance
-            || (objective_plateau
-                && next_grad_norm < config.gradient_tolerance * config.plateau_gradient_multiplier)
+        if next_grad_norm < config.gradient_tolerance {
+            converged = Some(EpisodeStop::Gradient);
+        } else if objective_plateau
+            && next_grad_norm < config.gradient_tolerance * config.plateau_gradient_multiplier
         {
-            converged = true;
+            converged = Some(EpisodeStop::Plateau);
         }
 
         // --- Riemannian BFGS Update via Isometric Vector Transport ---
@@ -236,13 +300,19 @@ supported"
         let s_k = match transport_forward(&lower_k, &next_lower, &step_k) {
             Ok(s) => s,
             Err(error) => {
-                if converged {
+                return Ok(match converged {
                     // Converged at the new point: the transport was for a step it will not take.
-                    run.model = next.model;
-                } else {
-                    run.stop_at_accepted_point(Some(next), &error);
-                }
-                break;
+                    Some(stop) => {
+                        run.model = next.model;
+                        run.objective = next.objective;
+                        run.evaluation = next.evaluation;
+                        EpisodeEnd::new(true, None, stop)
+                    }
+                    None => {
+                        run.stop_at_accepted_point(Some(next), &error);
+                        EpisodeEnd::new(false, None, EpisodeStop::StoppedAtAcceptedPoint)
+                    }
+                });
             }
         };
 
@@ -250,13 +320,19 @@ supported"
         let g_trans = match transport_forward(&lower_k, &next_lower, &grad_riemann) {
             Ok(g) => g,
             Err(error) => {
-                if converged {
+                return Ok(match converged {
                     // Converged at the new point: the transport was for a step it will not take.
-                    run.model = next.model;
-                } else {
-                    run.stop_at_accepted_point(Some(next), &error);
-                }
-                break;
+                    Some(stop) => {
+                        run.model = next.model;
+                        run.objective = next.objective;
+                        run.evaluation = next.evaluation;
+                        EpisodeEnd::new(true, None, stop)
+                    }
+                    None => {
+                        run.stop_at_accepted_point(Some(next), &error);
+                        EpisodeEnd::new(false, None, EpisodeStop::StoppedAtAcceptedPoint)
+                    }
+                });
             }
         };
 
@@ -347,14 +423,10 @@ supported"
         lower_k = next_lower;
     }
 
-    run.finish(
-        (
-            "damped_rbfgs_product_manifold",
-            "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric)",
-        ),
-        converged,
-        stopped_at_noise_floor.then_some(crate::acceptance::ResolutionStop::LineSearch),
-    )
+    Ok(match converged {
+        Some(stop) => EpisodeEnd::new(true, None, stop),
+        None => EpisodeEnd::new(false, None, EpisodeStop::Budget),
+    })
 }
 
 /// Assembles the product manifold metric tensor $G(x) \succ 0$ and its Cholesky factor $L$ ($G = L L^T$).
@@ -372,6 +444,23 @@ pub(crate) fn assemble_metric(
     cache: Option<&SubjectModeCache>,
     evaluation: Option<&PopulationEvaluation>,
 ) -> Result<(Vec<Vec<f64>>, Vec<Vec<f64>>)> {
+    let (g, units) = assemble_metric_values(model, population, policy, config, cache, evaluation)?;
+    let floors = crate::chart_units::metric_floors(&units, g.len())?;
+    ridge_cholesky(&g, &RidgeSchedule::fit_metric(config.metric_ridge), &floors).ok_or_else(|| {
+        MantraError::Numerical("failed to Cholesky factorize Riemannian metric tensor".into())
+    })
+}
+
+/// [`assemble_metric`]'s matrix before any ridge, with the chart units of its coordinates: a
+/// saddle audit reads it as it is (issue #286).
+pub(crate) fn assemble_metric_values(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+    cache: Option<&SubjectModeCache>,
+    evaluation: Option<&PopulationEvaluation>,
+) -> Result<(Vec<Vec<f64>>, Vec<crate::chart_units::ChartUnit>)> {
     mantra_engine::eval_counts::bump_metric();
     let step = config.finite_difference_step;
     let fixed_metric = fixed_effect_metric(model, population, policy, config, evaluation)?;
@@ -444,10 +533,7 @@ pub(crate) fn assemble_metric(
         &model.free_fixed_coordinate_labels(),
         "fixed-effect metric",
     )?;
-    let floors = crate::chart_units::metric_floors(&units, g.len())?;
-    ridge_cholesky(&g, &RidgeSchedule::fit_metric(config.metric_ridge), &floors).ok_or_else(|| {
-        MantraError::Numerical("failed to Cholesky factorize Riemannian metric tensor".into())
-    })
+    Ok((g, units))
 }
 
 /// Isometric vector transport from $T_{x_k}\mathcal{M}$ to $T_{x_{k+1}}\mathcal{M}$:

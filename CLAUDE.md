@@ -176,6 +176,18 @@ variance by more than `1e15`, delivered a sliver of the predicted decrease, was 
 `Rbfgs` and `Fisher` where the information matrix is numerically singular (the test
 `a_step_that_delivers_a_sliver_of_the_predicted_decrease_is_refused` holds both thresholds).
 `validation/positive_definiteness/README.md` is the evidence.
+A fit's convergence test reads the gradient, so it stops at a saddle (`validation/uncertainty_failure`
+S3). The opt-in saddle audit (issue #286, `docs/saddle-audit.md`; `FitConfig::saddle_audit`,
+`--saddle-policy audit|escape`, off by default and byte-identical when off) reads every converged
+exit of a single-level `LaplaceContinuous` fit: the exact observed pullback Hessian `K` against a
+declared metric `G = L L^T` (`unit_reference`, the chart's own units, a declared scale where a chart
+has none; or `information`, unridged, inconclusive by name when singular; never defaulted), through
+`L^-1 K L^-T`, classified against the uncertainty reports' stationary reference (#297). Under
+`escape` reliable negative curvature at a stationary point is followed by a bounded eigenstep accepted
+on a decrease the objective resolves, and the optimizer resumes from it with fresh state in the same
+run and the one iteration budget (`episode.rs`: every single-level loop is an episode). A clear audit
+is never a minimum certificate; negative curvature left when the resets run out un-converges an
+`escape` fit by name. `validation/saddle_reset` is the evidence.
 
 ## The grammar boundary
 

@@ -253,6 +253,76 @@ pub(crate) fn clear_closure_cache() {
     crate::chart::reset_pivot_floor_refusals();
 }
 
+/// The per-fit records of how metric blocks were assembled (damped blocks, Auto switches, which
+/// block a replaced coordinate took), taken so an assembly made outside the fit's own iterations
+/// (a saddle audit's, issue #286) can be put back out of them.
+pub(crate) struct MetricAssemblyRecords {
+    damped: Vec<(&'static str, f64)>,
+    auto_fixed: (usize, usize),
+    residual: BlockMetricAssemblies,
+    omega: BlockMetricAssemblies,
+    pi: BlockMetricAssemblies,
+    rho: BlockMetricAssemblies,
+}
+
+impl MetricAssemblyRecords {
+    pub(crate) fn take() -> Self {
+        Self {
+            damped: DAMPED_METRIC_BLOCKS.with(|c| c.borrow().clone()),
+            auto_fixed: AUTO_FIXED_METRIC_ASSEMBLIES.with(|c| *c.borrow()),
+            residual: RESIDUAL_METRIC_ASSEMBLIES.with(|c| *c.borrow()),
+            omega: OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow()),
+            pi: PI_METRIC_ASSEMBLIES.with(|c| *c.borrow()),
+            rho: RHO_METRIC_ASSEMBLIES.with(|c| *c.borrow()),
+        }
+    }
+
+    /// What was recorded since `self` was taken, in words; the records are put back as they
+    /// were.
+    pub(crate) fn restore(self) -> Vec<String> {
+        let now = Self::take();
+        let mut notes = Vec::new();
+        for (block, ridge) in now.damped.iter().skip(self.damped.len()) {
+            notes.push(format!("{block} was damped by {ridge:e}"));
+        }
+        let switched = now.auto_fixed.1 - self.auto_fixed.1;
+        let kept = now.auto_fixed.0 - self.auto_fixed.0;
+        if switched > 0 {
+            notes.push(
+                "fixed-effect block: fixed_effect_metric auto switched to the conditional                  Gauss-Newton block (issue #190)"
+                    .into(),
+            );
+        } else if kept > 0 {
+            notes.push(
+                "fixed-effect block: fixed_effect_metric auto kept the eta-zero block".into(),
+            );
+        }
+        for (name, before, after) in [
+            ("residual", self.residual, now.residual),
+            ("Omega", self.omega, now.omega),
+        ] {
+            if after.empirical > before.empirical {
+                notes.push(format!(
+                    "{name} block: the empirical-score block, which informs a coordinate the                      expected block does not (issue #272)"
+                ));
+            } else if after.expected_uninformed > before.expected_uninformed {
+                notes.push(format!(
+                    "{name} block: expected information with an uninformed coordinate"
+                ));
+            } else if after.expected > before.expected {
+                notes.push(format!("{name} block: expected information"));
+            }
+        }
+        DAMPED_METRIC_BLOCKS.with(|c| *c.borrow_mut() = self.damped);
+        AUTO_FIXED_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = self.auto_fixed);
+        RESIDUAL_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = self.residual);
+        OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = self.omega);
+        PI_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = self.pi);
+        RHO_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = self.rho);
+        notes
+    }
+}
+
 pub(crate) fn record_auto_fixed_metric_assembly(switched: bool) {
     AUTO_FIXED_METRIC_ASSEMBLIES.with(|c| {
         let mut counts = c.borrow_mut();

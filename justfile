@@ -282,6 +282,28 @@ uncertainty-failure-full:
     python3 validation/scripts/render_uncertainty_failure.py . --mode full
     python3 validation/scripts/verify_uncertainty_failure.py . --mode full
 
+# Issue #286: saddle audits and curvature-guided resets. The production controller on analytic objectives with
+# known stationary points, the exchange-symmetric saddle of validation/uncertainty_failure (S3) escaped under every
+# supported optimizer against independently started reference fits, the S0/S1/S2 controls, an independent NumPy
+# oracle, the figure and validation/saddle_reset/README.smoke.md. About 4 s; needs the release example (`just
+# validation` builds it). It writes validation/saddle_reset/fixtures/s3_tied_start.model.json, the S3 start the
+# CLI and R reproduce.
+saddle-reset:
+    ./target/release/examples/saddle_reset_study --mode smoke
+    python3 validation/scripts/verify_saddle_reset_oracle.py . --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_saddle_reset.py . --mode smoke
+    python3 validation/scripts/render_saddle_reset.py . --mode smoke
+    python3 validation/scripts/verify_saddle_reset.py . --mode smoke
+
+# Issue #286, full tier (on demand): the smoke study with the S4 control (a generic_ode fit). Commit the code, run on
+# a clean tree, commit the report.
+saddle-reset-full:
+    cargo run -q --release -p mantra-fit --example saddle_reset_study -- --mode full
+    python3 validation/scripts/verify_saddle_reset_oracle.py . --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_saddle_reset.py . --mode full
+    python3 validation/scripts/render_saddle_reset.py . --mode full
+    python3 validation/scripts/verify_saddle_reset.py . --mode full
+
 # Issue #50: the population screening campaign (Tier 8). Simulated populations from declared truths,
 # screened from a base package over a declared candidate space and decided by the geometric research
 # policy and its two baselines; every planned replicate in every denominator, Wilson intervals on every
@@ -1257,6 +1279,7 @@ validation-serial:
     just uncertainty-failure
     python3 validation/scripts/render_uncertainty_failure.py . --mode full --check
     python3 validation/scripts/verify_uncertainty_failure.py . --mode full
+    just saddle-reset
     just population-screening
     python3 validation/scripts/render_population_screening.py . --mode full --check
     python3 validation/scripts/verify_population_screening.py . --mode full

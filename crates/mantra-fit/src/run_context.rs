@@ -58,6 +58,12 @@ pub(crate) struct FitRunContext<'a> {
     /// Why a line-search fit ended at a point it had accepted, when it did
     /// ([`Self::stop_at_accepted_point`]).
     stopped_at_accepted_point: Option<String>,
+    /// The number the current episode's first iteration has in the trace (issue #286): zero for
+    /// the first episode, so a fit of one episode numbers its iterations as it always did.
+    iteration_offset: usize,
+    /// Whether the current episode continues the run from a point the saddle audit moved to,
+    /// rather than from the fit's start point (issue #286).
+    resumed: bool,
 }
 
 impl<'a> FitRunContext<'a> {
@@ -124,6 +130,8 @@ impl<'a> FitRunContext<'a> {
             objective,
             trace: Vec::new(),
             stopped_at_accepted_point: None,
+            iteration_offset: 0,
+            resumed: false,
         })
     }
 
@@ -400,9 +408,38 @@ impl<'a> FitRunContext<'a> {
         self.stopped_at_accepted_point = Some(crate::rejection_detail(error));
     }
 
-    /// Appends a trace entry, stamped with the evaluations spent since the previous one.
+    /// Appends a trace entry, numbered in the run (an episode counts its own iterations from
+    /// zero) and stamped with the evaluations spent since the previous one.
     pub(crate) fn push(&mut self, entry: FitIteration) {
+        let entry = FitIteration {
+            iteration: entry.iteration + self.iteration_offset,
+            ..entry
+        };
         self.trace.push(stamped(entry));
+    }
+
+    /// The number of iterations the run has recorded, over every episode.
+    pub(crate) fn iterations_recorded(&self) -> usize {
+        self.trace.len()
+    }
+
+    /// Starts an episode that continues the run from a point the saddle audit moved to (issue
+    /// #286): its iterations are numbered after the ones recorded, and the derivatives at its
+    /// first point are those of a point the run accepted, so a failure to compute them ends the
+    /// fit there instead of failing it ([`Self::is_resumed`]).
+    pub(crate) fn resume_episode(&mut self) {
+        self.iteration_offset = self.trace.len();
+        self.resumed = true;
+    }
+
+    /// Whether the current episode continues the run from a point the saddle audit adopted.
+    pub(crate) fn is_resumed(&self) -> bool {
+        self.resumed
+    }
+
+    /// The number the current episode's iteration `local` has in the trace.
+    pub(crate) fn run_iteration(&self, local: usize) -> usize {
+        local + self.iteration_offset
     }
 
     /// The Laplace blocks of the accepted point with their prior-whitened curvature (issue #271).

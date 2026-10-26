@@ -10,7 +10,7 @@ use mantra_authoring::TransformOperation;
 use mantra_data::DoseAdministration;
 use mantra_fit::{
     FitConfig, FixedEffectMetric, LatentCoordinates, OptimizerKind, ParameterUncertaintyRequest,
-    StoppingPolicy,
+    SaddleAuditRequest, StoppingPolicy,
 };
 use mantra_geometry::GeometryRequest;
 use mantra_identifiability::{AssessmentMode, IdentifiabilityRequest, OperatorSpec};
@@ -540,6 +540,10 @@ pub struct FitRequest {
     pub conditional_hessian_flag_below: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub covariance_pivot_floor: Option<f64>,
+    /// The saddle audit of every candidate's fit (issue #286); off by default. A fitter with no
+    /// audit refuses a non-default request by name.
+    #[serde(default, skip_serializing_if = "SaddleAuditRequest::is_default")]
+    pub saddle_audit: SaddleAuditRequest,
 }
 
 impl FitRequest {
@@ -551,6 +555,7 @@ impl FitRequest {
             stopping: self.stopping.clone(),
             conditional_hessian_flag_below: self.conditional_hessian_flag_below,
             covariance_pivot_floor: self.covariance_pivot_floor,
+            saddle_audit: self.saddle_audit.clone(),
             marginal_approximation,
             ..FitConfig::default()
         }

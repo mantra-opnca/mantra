@@ -3287,6 +3287,10 @@
           "minimum": 0,
           "type": "integer"
         },
+        "saddle_audit": {
+          "$ref": "#/$defs/SaddleAuditRequest",
+          "description": "The saddle audit of every candidate's fit (issue #286); off by default. A fitter with no\naudit refuses a non-default request by name."
+        },
         "stopping": {
           "$ref": "#/$defs/StoppingPolicy"
         }
@@ -8282,6 +8286,137 @@
         }
       },
       "type": "object"
+    },
+    "SaddleAuditRequest": {
+      "additionalProperties": false,
+      "description": "An opt-in analysis request (issue #286): audit a fit's convergence for negative observed\ncurvature, and optionally escape it. Default `off` adds no evaluation and no serialized field.",
+      "properties": {
+        "curvature_tolerance": {
+          "description": "The curvature, in the metric's units, below which a negative eigenvalue is not acted on;\ndefault `4 delta_f / r^2`, the curvature whose step of the initial radius cannot change the\nobjective by more than twice what it resolves (`delta_f`).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "gradient_tolerance": {
+          "description": "The stationarity gate `sqrt(g' G^-1 g)`, in the metric's units; default the plateau bound\n`gradient_tolerance * plateau_gradient_multiplier` the fitters already accept. Outside it\nan exit is reported as not stationary and is never escaped.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "initial_radius": {
+          "description": "The first trial radius of an escape step, in the metric's units (default\n[`DEFAULT_SADDLE_INITIAL_RADIUS`]).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "max_resets": {
+          "description": "How many resets an `escape` audit may attempt over the whole fit (default\n[`DEFAULT_SADDLE_MAX_RESETS`]). An attempt whose every trial is refused counts.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "max_trials": {
+          "description": "Trial radii per escape attempt (default [`DEFAULT_SADDLE_MAX_TRIALS`]); each refused trial\nquarters the radius.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "metric": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SaddleMetric"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Required unless `policy` is `off`."
+        },
+        "min_radius": {
+          "description": "The radius below which no trial is made (default [`DEFAULT_SADDLE_MIN_RADIUS`]).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "policy": {
+          "$ref": "#/$defs/SaddlePolicy"
+        }
+      },
+      "type": "object"
+    },
+    "SaddleMetric": {
+      "description": "The positive-definite metric that measures an audit's curvature and the length of an escape\nstep. Declared, never defaulted: an information metric is singular exactly where an\nexchange symmetry puts a saddle, and the unit-reference metric carries no information.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`G = D^-2`, `D` the chart's own coordinate units (`chart_units.rs`): one for a logged or\nlogit coordinate, the row effect's prior standard deviation for a strict-lower\nlog-Cholesky coordinate. A `real`-domain fixed effect on the identity chart and a\n`nonnegative` one on the square chart have no unit of their own; each needs a declared\nscale in `scales` (by parameter id), or the audit is refused by name. A length, not\ninformation.",
+          "properties": {
+            "kind": {
+              "const": "unit_reference",
+              "type": "string"
+            },
+            "scales": {
+              "additionalProperties": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The fit's Fisher-type search metric at the audited point (`rbfgs::assemble_metric`'s\nblocks, cross blocks dropped), with no ridge: a metric that is not numerically positive\ndefinite makes the audit inconclusive by name.",
+          "properties": {
+            "kind": {
+              "const": "information",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SaddlePolicy": {
+      "description": "Whether a fit audits its convergence for negative curvature, and whether it acts on it.",
+      "oneOf": [
+        {
+          "const": "off",
+          "description": "No audit: the fit reports what its optimizer's convergence test says, as it always did.",
+          "type": "string"
+        },
+        {
+          "const": "audit",
+          "description": "Audit every converged exit and report it; never move the point.",
+          "type": "string"
+        },
+        {
+          "const": "escape",
+          "description": "Audit, and at a stationary point with reliable negative curvature take a bounded eigenstep\nand resume the optimizer, up to `max_resets` times.",
+          "type": "string"
+        }
+      ]
     },
     "ScientificModel": {
       "additionalProperties": false,

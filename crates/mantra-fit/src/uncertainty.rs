@@ -1435,6 +1435,7 @@ mod tests {
             stopped_at_noise_floor: false,
             stopping_policy: None,
             pathway_overlap: None,
+            saddle_audit: None,
         };
         let request = ParameterUncertaintyRequest {
             metric_operator: MetricOperator::ExpectedBlockProductInformation,
@@ -1526,6 +1527,7 @@ mod tests {
             stopped_at_noise_floor: false,
             stopping_policy: None,
             pathway_overlap: None,
+            saddle_audit: None,
         };
         let request = ParameterUncertaintyRequest {
             metric_operator: MetricOperator::ExpectedBlockProductInformation,

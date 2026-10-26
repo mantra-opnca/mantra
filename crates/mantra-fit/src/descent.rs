@@ -2,6 +2,7 @@
 //! They share one loop and differ in how a direction is built from the gradient.
 
 use crate::chart_units::ChartUnit;
+use crate::episode::{EpisodeEnd, EpisodeStop};
 use crate::line_search::{armijo_backtrack, LineSearchPolicy};
 use crate::run_context::FitRunContext;
 use crate::*;
@@ -169,29 +170,57 @@ pub(crate) fn run_descent(
     validate_eta_predictor_backend(policy)?;
     config.validate_for(OptimizerFamily::LineSearch, method.0)?;
     let line_search = LineSearchPolicy::DESCENT.declared(&config.stopping);
-    let mut run = FitRunContext::start(initial, population, policy, config)?;
-    let mut converged = false;
-    let mut stopped_at_noise_floor = false;
+    let run = FitRunContext::start(initial, population, policy, config)?;
+    let mut driver = crate::episode::LineSearchDriver {
+        run,
+        episode: |run: &mut FitRunContext<'_>, budget: usize| {
+            descent_episode(run, budget, &line_search, &direction_of)
+        },
+    };
+    let driven = crate::saddle_audit::drive(&mut driver)?;
+    crate::saddle_audit::finish(driver.run, method, driven)
+}
 
-    for iteration in 0..config.max_iterations {
+/// One episode of [`run_descent`] from the run's current point.
+fn descent_episode(
+    run: &mut FitRunContext<'_>,
+    budget: usize,
+    line_search: &LineSearchPolicy,
+    direction_of: &impl Fn(
+        &ExecutableModelPlan,
+        &JointCoordinates,
+        &JointCoordinates,
+        &SegmentedPopulation,
+        &SubjectModeCache,
+        &PopulationEvaluation,
+    ) -> Result<JointCoordinates>,
+) -> Result<EpisodeEnd> {
+    let config = run.config;
+    let resumed = run.is_resumed();
+
+    for iteration in 0..budget {
         // `coordinates` is the last accepted point (`initial`, or last iteration's accepted
         // candidate), so the sensitivities `run.gradient` records are the accepted base this
         // iteration's line-search trials predict from (issue #138).
         let coordinates = read_coordinates(&run.model)?;
         // Issue #270: after the first iteration this point is one a line search accepted. A
         // gradient or a direction that cannot be computed there ends the fit at it, with the
-        // reason in the report; at the start point it is the caller's error.
+        // reason in the report; at the start point it is the caller's error. An episode the
+        // saddle audit resumed (issue #286) starts at a point the audit accepted.
         let gradient = match run.gradient(&coordinates) {
             Ok(gradient) => gradient,
-            Err(error) if iteration > 0 => {
+            Err(error) if iteration > 0 || resumed => {
                 run.stop_at_accepted_point(None, &error);
-                break;
+                return Ok(EpisodeEnd::new(
+                    false,
+                    None,
+                    EpisodeStop::StoppedAtAcceptedPoint,
+                ));
             }
             Err(error) => return Err(error),
         };
         let norm = joint_norm(&gradient);
         if norm < config.gradient_tolerance {
-            converged = true;
             run.push(FitIteration {
                 iteration,
                 objective: run.objective,
@@ -199,10 +228,14 @@ pub(crate) fn run_descent(
                 step: 0.0,
                 ..Default::default()
             });
-            break;
+            return Ok(EpisodeEnd::new(true, None, EpisodeStop::Gradient));
         }
         if run.stops_on_a_nearly_singular_block(iteration, norm) {
-            break;
+            return Ok(EpisodeEnd::new(
+                false,
+                None,
+                EpisodeStop::ConditionalHessianStop,
+            ));
         }
 
         mantra_engine::eval_counts::bump_metric();
@@ -215,9 +248,13 @@ pub(crate) fn run_descent(
             &run.evaluation,
         ) {
             Ok(direction) => direction,
-            Err(error) if iteration > 0 => {
+            Err(error) if iteration > 0 || resumed => {
                 run.stop_at_accepted_point(None, &error);
-                break;
+                return Ok(EpisodeEnd::new(
+                    false,
+                    None,
+                    EpisodeStop::StoppedAtAcceptedPoint,
+                ));
             }
             Err(error) => return Err(error),
         };
@@ -249,7 +286,7 @@ pub(crate) fn run_descent(
         } else {
             (direction, g_dot_p)
         };
-        let search = armijo_backtrack(&run, &line_search, config.initial_step, g_dot_p, |alpha| {
+        let search = armijo_backtrack(run, line_search, config.initial_step, g_dot_p, |alpha| {
             let mut candidate = step_joint(&coordinates, &direction, alpha);
             canonicalize_fixed_coordinates(&run.model, candidate.fixed_mut());
             (candidate, ())
@@ -286,22 +323,20 @@ pub(crate) fn run_descent(
             if diff <= objective_bound
                 && norm < config.gradient_tolerance * config.plateau_gradient_multiplier
             {
-                converged = true;
-                break;
+                return Ok(EpisodeEnd::new(true, None, EpisodeStop::Plateau));
             }
         } else {
             if search.stopped_without_step(config, norm) {
-                converged = true;
-                stopped_at_noise_floor = true;
+                return Ok(EpisodeEnd::new(
+                    true,
+                    Some(crate::acceptance::ResolutionStop::LineSearch),
+                    EpisodeStop::NoiseFloor,
+                ));
             }
-            break;
+            return Ok(EpisodeEnd::new(false, None, EpisodeStop::NoStep));
         }
     }
-    run.finish(
-        method,
-        converged,
-        stopped_at_noise_floor.then_some(crate::acceptance::ResolutionStop::LineSearch),
-    )
+    Ok(EpisodeEnd::new(false, None, EpisodeStop::Budget))
 }
 
 /// Ridge-regularizes a dense expected-information metric and solves for the natural-gradient

@@ -20,6 +20,8 @@ unless a crate is named.
 | Stopping policy | `stopping_policy.rs` | `StoppingPolicy`: the caller's declared plateau form, step gate, acceptance ratio, radius bounds and Armijo constants, their defaults, and the check that rejects a rule an optimizer family never reads |
 | Result | `result.rs`, `finalize.rs` | `FitResult`, `FitIteration`; the closing evaluation and diagnostics |
 | Conditional-Hessian audit | `conditional_hessian_audit.rs` | the audit of a fit's Laplace blocks at its final point (`audit_blocks`, one function for every fitter), its threshold, and the opt-in stop on a nearly singular block (`stop_detail`) |
+| Episodes | `episode.rs` | `EpisodeDriver`, `EpisodeEnd`, `EpisodeStop`: a fitter's loop as an episode over its run, from the run's current point with fresh optimizer state, within a budget; a fit is one episode unless a saddle audit resumes it (issue #286) |
+| Saddle audit | `saddle_audit/` | the opt-in audit of every converged exit for negative observed curvature in a declared metric, the bounded eigenstep that escapes it and the resumed episodes (`drive`, `finish`, one controller for every single-level fitter; `docs/saddle-audit.md`) |
 | Block evaluations | `block_evaluations.rs` | what every evaluation a structured fit used said of its Laplace blocks (a mode search that stopped short, an elimination through a shifted factor): the per-fit collector, and `report`, one function for the four fitters |
 
 `joint_simultaneous.rs` and `rtr_core.rs` run different state machines (random effects as
@@ -104,6 +106,25 @@ A carrier that computes a Laplace term reads it through `ModeLinearAlgebra::curv
 which returns the matrix's own terms or `None`, and turns `None` into `no_laplace_term`; it never
 factors a shifted matrix for a result. `tests/block_evaluations.rs` holds each of the four
 fitters to a block built to have no factor where a capped search stops.
+
+## Episodes and the saddle audit
+
+A single-level fitter opens its `FitRunContext`, runs its loop as an episode and finishes the run
+once, through `saddle_audit::drive` and `saddle_audit::finish` (issue #286). An episode starts from
+the run's current point with fresh optimizer state and at most the iterations the budget has left;
+it never resets the run's caches, exclusions, diagnostics or trace numbering (`FitRunContext::push`
+numbers an entry in the run). It returns an `EpisodeEnd`, which says why it stopped
+(`EpisodeStop`): the saddle audit reads only the stops a fit reports as converged. A new
+single-level loop therefore:
+
+- takes `&mut FitRunContext` and a budget, and returns `EpisodeEnd` instead of calling `finish`;
+- treats a derivative it cannot compute at its first point as `stop_at_accepted_point` when
+  `run.is_resumed()` (the audit moved the run to a point it accepted), never as the caller's error;
+- implements `EpisodeDriver` (`LineSearchDriver` wraps a closure; a trust-region problem implements
+  it, with `adopted` refreshing what it holds about the current point).
+
+A fitter with no audit refuses a non-default `saddle_audit` by name
+(`saddle_audit::reject_for_entry_point`, beside the marginal-approximation refusal).
 
 ## Adding a capability restriction
 

@@ -78,6 +78,8 @@ pub(crate) struct TrustRegionOutcome {
     /// #34; the line search's counterpart is issue #268's): `converged` is then `true` with the
     /// gradient norm above `gradient_tolerance` and inside the plateau bound.
     pub(crate) stopped_at_noise_floor: bool,
+    /// Which test ended the loop (issue #286).
+    pub(crate) stop: crate::episode::EpisodeStop,
 }
 
 fn riemannian_gradient(problem: &impl TrustRegionProblem) -> Result<(Vec<f64>, f64)> {
@@ -106,6 +108,17 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
     problem: &mut P,
     config: &FitConfig,
 ) -> Result<TrustRegionOutcome> {
+    run_trust_region_for(problem, config, config.max_iterations)
+}
+
+/// [`run_trust_region`] for at most `budget` iterations: one episode of a fit the saddle audit
+/// may continue (issue #286), from a fresh radius.
+pub(crate) fn run_trust_region_for<P: TrustRegionProblem>(
+    problem: &mut P,
+    config: &FitConfig,
+    budget: usize,
+) -> Result<TrustRegionOutcome> {
+    use crate::episode::EpisodeStop;
     config.validate_for(OptimizerFamily::TrustRegion, "run_trust_region")?;
     let (mut grad_riemann, mut grad_norm) = riemannian_gradient(problem)?;
 
@@ -122,8 +135,13 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
     let mut resolution = problem.objective_noise_floor();
     let mut resolved_since_step = true;
     let mut stopped_at_noise_floor = false;
+    let mut stop = if converged {
+        EpisodeStop::Gradient
+    } else {
+        EpisodeStop::Budget
+    };
 
-    for iteration in 0..config.max_iterations {
+    for iteration in 0..budget {
         if converged {
             problem.record(FitIteration {
                 iteration,
@@ -148,6 +166,7 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
                 Some(delta),
                 detail,
             ));
+            stop = EpisodeStop::ConditionalHessianStop;
             break;
         }
 
@@ -358,10 +377,12 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
         if at_resolution {
             converged = true;
             stopped_at_noise_floor = true;
+            stop = EpisodeStop::NoiseFloor;
             break;
         }
         if grad_norm < config.gradient_tolerance {
             converged = true;
+            stop = EpisodeStop::Gradient;
             break;
         }
 
@@ -378,6 +399,7 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
         );
         if on_plateau {
             converged = true;
+            stop = EpisodeStop::Plateau;
             break;
         }
 
@@ -385,6 +407,9 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
             if resolved_since_step && grad_norm < plateau_bound {
                 converged = true;
                 stopped_at_noise_floor = true;
+                stop = EpisodeStop::NoiseFloor;
+            } else {
+                stop = EpisodeStop::RadiusCollapsed;
             }
             break;
         }
@@ -393,6 +418,7 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
     Ok(TrustRegionOutcome {
         converged,
         stopped_at_noise_floor,
+        stop,
     })
 }
 

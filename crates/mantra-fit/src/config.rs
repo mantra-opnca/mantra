@@ -68,6 +68,11 @@ pub struct FitConfig {
     /// optimizer: none of them carries the random effects as a state.
     #[serde(default, skip_serializing_if = "LatentCoordinates::is_default")]
     pub latent_coordinates: LatentCoordinates,
+    /// The saddle audit and its curvature-guided resets (issue #286): an analysis request, off by
+    /// default, when it adds no evaluation and serializes to nothing. A non-default request is
+    /// refused by name where it has no implementation.
+    #[serde(default, skip_serializing_if = "crate::SaddleAuditRequest::is_default")]
+    pub saddle_audit: crate::SaddleAuditRequest,
 }
 
 /// The default of [`FitConfig::covariance_pivot_floor`]: the fraction at or below which
@@ -93,6 +98,7 @@ impl Default for FitConfig {
             conditional_hessian_flag_below: None,
             covariance_pivot_floor: None,
             latent_coordinates: LatentCoordinates::default(),
+            saddle_audit: crate::SaddleAuditRequest::default(),
         }
     }
 }

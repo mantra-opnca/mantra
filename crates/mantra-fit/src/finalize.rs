@@ -902,5 +902,6 @@ pub(crate) fn finalize_result(
         execution: None,
         conditional_hessian_audit,
         pathway_overlap: None,
+        saddle_audit: None,
     })
 }

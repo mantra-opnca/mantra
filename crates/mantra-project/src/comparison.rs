@@ -322,6 +322,10 @@ pub struct Settings {
     /// fit, with its inner treatment (issue #50).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub latent_treatment: Option<String>,
+    /// The saddle audit the fit was run under (issue #286), when one was declared: a fit that
+    /// escaped a saddle is a different attempt from one that stopped at it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saddle_audit: Option<mantra_fit::SaddleAuditRequest>,
 }
 
 /// The quadrature declaration of an adaptive Gauss-Hermite objective.
@@ -1391,6 +1395,7 @@ pub fn settings(fit: &LoadedFit, marginal: &str) -> Settings {
                 r.optimizer
             )
         }),
+        saddle_audit: config.and_then(|c| c.saddle_audit.recorded()),
     }
 }
 

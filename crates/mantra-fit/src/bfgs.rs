@@ -3,6 +3,7 @@
 
 #![allow(clippy::needless_range_loop)]
 
+use crate::episode::{EpisodeEnd, EpisodeStop};
 use crate::line_search::{armijo_backtrack, LineSearchPolicy};
 use crate::run_context::FitRunContext;
 use crate::{read_coordinates, validate_eta_predictor_backend, FitConfig, FitIteration, FitResult};
@@ -136,10 +137,27 @@ pub(crate) fn run_quasi_newton(
     validate_eta_predictor_backend(policy)?;
     config.validate_for(OptimizerFamily::LineSearch, method.0)?;
     let line_search = LineSearchPolicy::QUASI_NEWTON.declared(&config.stopping);
-    let mut run = FitRunContext::start(initial, population, policy, config)?;
-    let mut converged = false;
-    let mut stopped_at_noise_floor = false;
+    let run = FitRunContext::start(initial, population, policy, config)?;
+    let mut driver = crate::episode::LineSearchDriver {
+        run,
+        episode: |run: &mut FitRunContext<'_>, budget: usize| {
+            quasi_newton_episode(run, budget, &line_search, is_limited_memory, history_size)
+        },
+    };
+    let driven = crate::saddle_audit::drive(&mut driver)?;
+    crate::saddle_audit::finish(driver.run, method, driven)
+}
 
+/// One episode of [`run_quasi_newton`] from the run's current point, with a fresh (identity)
+/// inverse-Hessian approximation and an empty limited-memory history.
+fn quasi_newton_episode(
+    run: &mut FitRunContext<'_>,
+    budget: usize,
+    line_search: &LineSearchPolicy,
+    is_limited_memory: bool,
+    history_size: usize,
+) -> Result<EpisodeEnd> {
+    let config = run.config;
     let coordinates = read_coordinates(&run.model)?;
     let mut x_k = coordinates.to_vec();
     let dim = x_k.len();
@@ -149,13 +167,24 @@ pub(crate) fn run_quasi_newton(
     let mut lbfgs_history: Vec<(Vec<f64>, Vec<f64>, f64)> = Vec::new();
 
     // Issue #138: `run.gradient` records this (already-accepted) point's mode sensitivity for the
-    // first outer iteration's line-search trials below, as in `run_descent`.
-    let mut g_k = run.gradient(&coordinates)?.to_vec();
+    // first outer iteration's line-search trials below, as in `run_descent`. At a point the
+    // saddle audit accepted (issue #286) a gradient that cannot be computed ends the fit there.
+    let mut g_k = match run.gradient(&coordinates) {
+        Ok(gradient) => gradient.to_vec(),
+        Err(error) if run.is_resumed() => {
+            run.stop_at_accepted_point(None, &error);
+            return Ok(EpisodeEnd::new(
+                false,
+                None,
+                EpisodeStop::StoppedAtAcceptedPoint,
+            ));
+        }
+        Err(error) => return Err(error),
+    };
     let mut norm = l2_norm(&g_k);
 
-    for iteration in 0..config.max_iterations {
+    for iteration in 0..budget {
         if norm < config.gradient_tolerance {
-            converged = true;
             run.push(FitIteration {
                 iteration,
                 objective: run.objective,
@@ -163,10 +192,14 @@ pub(crate) fn run_quasi_newton(
                 step: 0.0,
                 ..Default::default()
             });
-            break;
+            return Ok(EpisodeEnd::new(true, None, EpisodeStop::Gradient));
         }
         if run.stops_on_a_nearly_singular_block(iteration, norm) {
-            break;
+            return Ok(EpisodeEnd::new(
+                false,
+                None,
+                EpisodeStop::ConditionalHessianStop,
+            ));
         }
 
         // Determine descent direction p_k such that candidate is x_k + alpha * p_k
@@ -187,7 +220,7 @@ pub(crate) fn run_quasi_newton(
         };
 
         // Backtracking line search with Armijo condition
-        let search = armijo_backtrack(&run, &line_search, config.initial_step, g_dot_p, |alpha| {
+        let search = armijo_backtrack(run, line_search, config.initial_step, g_dot_p, |alpha| {
             let mut candidate_x = axpy_add(&x_k, &p_k, alpha);
             crate::canonicalize_fixed_coordinates(&run.model, &mut candidate_x);
             (coordinates.with_vec(&candidate_x), candidate_x)
@@ -221,9 +254,12 @@ pub(crate) fn run_quasi_newton(
             if diff <= objective_bound
                 && norm < config.gradient_tolerance * config.plateau_gradient_multiplier
             {
-                converged = true;
+                // The accepted point is the current one, objective and evaluation included (the
+                // run's finish re-evaluates the model either way; a saddle audit reads them).
                 run.model = next.model;
-                break;
+                run.objective = next.objective;
+                run.evaluation = next.evaluation;
+                return Ok(EpisodeEnd::new(true, None, EpisodeStop::Plateau));
             }
 
             let s_k: Vec<f64> = next_x.iter().zip(&x_k).map(|(nx, x)| nx - x).collect();
@@ -235,7 +271,11 @@ pub(crate) fn run_quasi_newton(
                 Ok(gradient) => gradient.to_vec(),
                 Err(error) => {
                     run.stop_at_accepted_point(Some(next), &error);
-                    break;
+                    return Ok(EpisodeEnd::new(
+                        false,
+                        None,
+                        EpisodeStop::StoppedAtAcceptedPoint,
+                    ));
                 }
             };
             let y_k: Vec<f64> = next_g.iter().zip(&g_k).map(|(ng, g)| ng - g).collect();
@@ -292,18 +332,16 @@ pub(crate) fn run_quasi_newton(
             norm = l2_norm(&g_k);
         } else {
             if search.stopped_without_step(config, norm) {
-                converged = true;
-                stopped_at_noise_floor = true;
+                return Ok(EpisodeEnd::new(
+                    true,
+                    Some(crate::acceptance::ResolutionStop::LineSearch),
+                    EpisodeStop::NoiseFloor,
+                ));
             }
-            break;
+            return Ok(EpisodeEnd::new(false, None, EpisodeStop::NoStep));
         }
     }
-
-    run.finish(
-        method,
-        converged,
-        stopped_at_noise_floor.then_some(crate::acceptance::ResolutionStop::LineSearch),
-    )
+    Ok(EpisodeEnd::new(false, None, EpisodeStop::Budget))
 }
 
 /// Fits a population model using dense Euclidean BFGS with Powell damping

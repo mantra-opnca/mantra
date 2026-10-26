@@ -75,9 +75,9 @@ use crate::rbfgs::assemble_metric;
 #[cfg(test)]
 use crate::rbfgs::riemannian_inner_product;
 use crate::run_context::{FitRunContext, PreviousPoint, Trial};
+use crate::trust_region::TrustRegionProblem;
 #[cfg(test)]
 use crate::trust_region::{refresh_fault, CommitProbe};
-use crate::trust_region::{run_trust_region, TrustRegionProblem};
 use crate::PlateauObjective;
 use crate::{
     apply_coordinates, read_coordinates, record_damped_closure_subjects,
@@ -184,7 +184,7 @@ the closure returned no weight block (issue #175)"
 /// `population_mixture` weight block (issue #175), which is not part of theta, filled in from the
 /// closure's separate `weight` output: its own gradient and Hessian, and its cross term against
 /// every theta coordinate.
-fn chart_gradient_and_hessian(
+pub(crate) fn chart_gradient_and_hessian(
     layout: &CoordinateLayout,
     theta_gradient: &[f64],
     theta_hessian: &[Vec<f64>],
@@ -1188,7 +1188,7 @@ impl<'a> RtrProblem<'a> {
             }
             if switch_to_exact {
                 self.curvature_policy.logdet_hessian = LogDetHessianModel::Exact;
-                self.curvature_switched_at = Some(iteration);
+                self.curvature_switched_at = Some(self.run.run_iteration(iteration));
                 let (exact_grad, exact_action) = self.exact_backend_derivatives()?;
                 next_grad = exact_grad;
                 next_hessian_action = self.masked(exact_action)?;
@@ -1322,6 +1322,50 @@ impl TrustRegionProblem for RtrProblem<'_> {
     }
 }
 
+impl<'a> crate::episode::EpisodeDriver<'a> for RtrProblem<'a> {
+    fn run(&self) -> &FitRunContext<'a> {
+        &self.run
+    }
+    fn run_mut(&mut self) -> &mut FitRunContext<'a> {
+        &mut self.run
+    }
+    fn episode(&mut self, budget: usize) -> Result<crate::episode::EpisodeEnd> {
+        let config = self.run.config;
+        let outcome = crate::trust_region::run_trust_region_for(self, config, budget)?;
+        Ok(crate::episode::EpisodeEnd::new(
+            outcome.converged,
+            outcome
+                .stopped_at_noise_floor
+                .then_some(crate::acceptance::ResolutionStop::TrustRegion),
+            outcome.stop,
+        ))
+    }
+    /// The run's model moved to a point the saddle audit accepted: the chart point, gradient,
+    /// Hessian action and metric there. Nothing is replaced until all of them exist.
+    fn adopted(&mut self) -> Result<()> {
+        let coordinates = read_coordinates(&self.run.model)?;
+        let previous_coordinates = std::mem::replace(&mut self.coordinates, coordinates);
+        let refreshed = self.derivatives().and_then(|(gradient, hessian_action)| {
+            let metric = self.metric_at_current_point()?;
+            Ok((gradient, hessian_action, metric))
+        });
+        match refreshed {
+            Ok((gradient, hessian_action, (metric, metric_factor))) => {
+                self.point = self.coordinates.to_vec();
+                self.gradient = gradient;
+                self.hessian_action = hessian_action;
+                self.metric = metric;
+                self.metric_factor = metric_factor;
+                Ok(())
+            }
+            Err(error) => {
+                self.coordinates = previous_coordinates;
+                Err(error)
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 impl CommitProbe for RtrProblem<'_> {
     fn hidden_state(&self) -> String {
@@ -1364,19 +1408,17 @@ fn fit_rtr_with_hessian_action(
         mask_cross_block_curvature,
     )?;
     let adaptive_curvature = problem.adaptive_curvature;
-    let outcome = run_trust_region(&mut problem, config)?;
+    let driven = crate::saddle_audit::drive(&mut problem)?;
     let curvature_switched_at = problem.curvature_switched_at;
     let run = problem.run;
 
-    let mut result = run.finish(
+    let mut result = crate::saddle_audit::finish(
+        run,
         (
             "riemannian_trust_region_product_manifold",
             "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
         ),
-        outcome.converged,
-        outcome
-            .stopped_at_noise_floor
-            .then_some(crate::acceptance::ResolutionStop::TrustRegion),
+        driven,
     )?;
     if adaptive_curvature {
         result.boundary_diagnostics.push(match curvature_switched_at {

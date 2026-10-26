@@ -1,0 +1,234 @@
+{
+  "schema": "mantra.validation.saddle-reset-oracle/v1",
+  "mode": "smoke",
+  "checks": [
+    {
+      "check": "strict_saddle (escape): eigenvalues at the start",
+      "value": 0.0,
+      "expected": "<= 1e-12",
+      "pass": true
+    },
+    {
+      "check": "strict_saddle (escape): ends at a minimum (0, +-1/sqrt 2)",
+      "value": 0.0,
+      "expected": "<= 1e-9",
+      "pass": true
+    },
+    {
+      "check": "strict_saddle (escape): final value",
+      "value": -0.25,
+      "expected": -0.25,
+      "pass": true
+    },
+    {
+      "check": "strict_saddle (audit): eigenvalues at the start",
+      "value": 0.0,
+      "expected": "<= 1e-12",
+      "pass": true
+    },
+    {
+      "check": "strict_saddle (audit): the point does not move",
+      "value": 0.0,
+      "expected": "0",
+      "pass": true
+    },
+    {
+      "check": "strict_saddle (escape, observed Hessian replaced by the identity (wrong implementation)): the point does not move",
+      "value": 0.0,
+      "expected": "0",
+      "pass": true
+    },
+    {
+      "check": "positive_quadratic (escape): eigenvalues at the start",
+      "value": 0.0,
+      "expected": "<= 1e-12",
+      "pass": true
+    },
+    {
+      "check": "positive_quadratic (escape): the point does not move",
+      "value": 0.0,
+      "expected": "0",
+      "pass": true
+    },
+    {
+      "check": "null_direction (escape): eigenvalues at the start",
+      "value": 0.0,
+      "expected": "<= 1e-12",
+      "pass": true
+    },
+    {
+      "check": "null_direction (escape): the point does not move",
+      "value": 0.0,
+      "expected": "0",
+      "pass": true
+    },
+    {
+      "check": "higher_order_saddle (escape): eigenvalues at the start",
+      "value": 0.0,
+      "expected": "<= 1e-12",
+      "pass": true
+    },
+    {
+      "check": "higher_order_saddle (escape): the point does not move",
+      "value": 0.0,
+      "expected": "0",
+      "pass": true
+    },
+    {
+      "check": "repeated_eigenvalue (escape): eigenvalues at the start",
+      "value": 0.0,
+      "expected": "<= 1e-12",
+      "pass": true
+    },
+    {
+      "check": "repeated_eigenvalue (escape): ends on the ring of minima |x| = 1/sqrt 2",
+      "value": 0.7071067811865476,
+      "expected": "1/sqrt 2",
+      "pass": true
+    },
+    {
+      "check": "repeated_eigenvalue (escape): final value",
+      "value": -0.25,
+      "expected": -0.25,
+      "pass": true
+    },
+    {
+      "check": "chain (escape, max_resets 0): eigenvalues at the start",
+      "value": 0.0,
+      "expected": "<= 1e-12",
+      "pass": true
+    },
+    {
+      "check": "chain (escape, max_resets 0): ends at the stationary point the resets free",
+      "value": 0.0,
+      "expected": "<= 1e-9",
+      "pass": true
+    },
+    {
+      "check": "chain (escape, max_resets 0): final value",
+      "value": 0.0,
+      "expected": 0,
+      "pass": true
+    },
+    {
+      "check": "chain (escape, max_resets 1): eigenvalues at the start",
+      "value": 0.0,
+      "expected": "<= 1e-12",
+      "pass": true
+    },
+    {
+      "check": "chain (escape, max_resets 1): ends at the stationary point the resets free",
+      "value": 1.7763568394002505e-15,
+      "expected": "<= 1e-9",
+      "pass": true
+    },
+    {
+      "check": "chain (escape, max_resets 1): final value",
+      "value": -2.2500000000000004,
+      "expected": -2.25,
+      "pass": true
+    },
+    {
+      "check": "chain (escape, max_resets 3): eigenvalues at the start",
+      "value": 0.0,
+      "expected": "<= 1e-12",
+      "pass": true
+    },
+    {
+      "check": "chain (escape, max_resets 3): ends at the stationary point the resets free",
+      "value": 0.0,
+      "expected": "<= 1e-9",
+      "pass": true
+    },
+    {
+      "check": "chain (escape, max_resets 3): final value",
+      "value": -3.4999999999999996,
+      "expected": -3.5,
+      "pass": true
+    },
+    {
+      "check": "orthogonal_gradient (escape from (0.01, 0), stationarity gate 1): eigenvalues at the start",
+      "value": 0.0,
+      "expected": "<= 1e-12",
+      "pass": true
+    },
+    {
+      "check": "orthogonal_gradient (escape from (0.01, 0), stationarity gate 1): ends at a minimum (0, +-1/sqrt 2)",
+      "value": 0.0,
+      "expected": "<= 1e-9",
+      "pass": true
+    },
+    {
+      "check": "orthogonal_gradient (escape from (0.01, 0), stationarity gate 1): final value",
+      "value": -0.25,
+      "expected": -0.25,
+      "pass": true
+    },
+    {
+      "check": "S3: objective-only curvature along the witness, extrapolated to zero step, vs the observed Hessian's",
+      "value": 6.909814966818654e-09,
+      "expected": "<= 1e-4",
+      "pass": true
+    },
+    {
+      "check": "S3: the second-difference error shrinks with the step (consistent, not rounding)",
+      "value": [
+        9.250575715213927e-05,
+        0.0008206320571275683,
+        0.009102762901989081,
+        0.08190363919823085,
+        0.908879499780312,
+        8.091373896544042
+      ],
+      "expected": "decreasing over steps >= 0.003",
+      "pass": true
+    },
+    {
+      "check": "S3: the witness has no component off (log KA, log KE)",
+      "value": 0.0,
+      "expected": "<= 1e-9",
+      "pass": true
+    },
+    {
+      "check": "S3: the witness is the antisymmetric direction (+-1, -+1)/sqrt 2",
+      "value": 1.1102230246251565e-16,
+      "expected": "<= 1e-9",
+      "pass": true
+    },
+    {
+      "check": "S3: the objective falls on both sides of the start along the witness (a saddle)",
+      "value": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "check": "S3: the independent reference fits agree on the minimum",
+      "value": 1.2051323783019508e-14,
+      "expected": "<= 1e-9",
+      "pass": true
+    },
+    {
+      "check": "S3: the references include both flip-flop twins (KA and KE exchanged)",
+      "value": [
+        [
+          0.102543,
+          1.082812
+        ],
+        [
+          1.082812,
+          0.102543
+        ],
+        [
+          1.082812,
+          0.102543
+        ]
+      ],
+      "expected": "both orders",
+      "pass": true
+    }
+  ],
+  "passed": true,
+  "extrapolated_curvature": -270.2098339871168,
+  "head": "35bec8e7b934dcd17dd602e8e5f3ebfeefbd12a5",
+  "working_tree_dirty": true
+}

@@ -1899,6 +1899,14 @@
    "command": "just frem-categorical-recovery-smoke",
    "seconds": 20.0,
    "after": []
+  },
+  {
+   "command": "just saddle-reset",
+   "seconds": 3.8,
+   "after": [
+    130,
+    196
+   ]
   }
  ],
  "epilogue": [

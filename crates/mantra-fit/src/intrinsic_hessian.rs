@@ -356,6 +356,7 @@ pub fn fit_rtr_intrinsic_experimental(
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<FitResult> {
+    crate::saddle_audit::reject_for_entry_point(config, "fit_rtr_intrinsic_experimental")?;
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_rtr_intrinsic_experimental")?;
     mantra_engine::reject_group_level_random_effects(initial, "fit_rtr_intrinsic_experimental")?;
     mantra_engine::reject_residual_effect_bindings(initial, "fit_rtr_intrinsic_experimental")?;

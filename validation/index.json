@@ -756,6 +756,12 @@
     "runs": "`just validation` (writes `golden_bundle` with `mantra fit --bundle` and checks it with `mantra verify-bundle`)"
   },
   {
+    "dir": "saddle_reset",
+    "evidence": "Saddle audits and curvature-guided resets (issue #286): the opt-in audit of every converged exit for negative observed curvature in a declared metric, and the bounded eigenstep that escapes it, on analytic objectives with known stationary points (strict, higher-order and repeated-eigenvalue saddles, a null, a chain needing three resets, a positive-definite stand-in for the Hessian that must fail), on the exchange-symmetric saddle of uncertainty_failure S3 under every supported optimizer against independently started reference fits, and on the S0/S1/S2 controls; an independent NumPy oracle with objective-only second differences along the witness.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-fit --lib saddle_audit`, `--test saddle_reset`, `-p mantra-cli --test saddle_audit_cli`); `just saddle-reset` (smoke, about 4 s, run by `just validation`); the full study on demand (`just saddle-reset-full`)"
+  },
+  {
     "dir": "simulation",
     "evidence": "Bitwise reproducible keyed ChaCha8 stochastic simulation and empirical moment recovery.",
     "tier": "every commit",

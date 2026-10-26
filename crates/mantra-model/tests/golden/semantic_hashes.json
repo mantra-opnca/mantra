@@ -281,6 +281,7 @@
   "validation/random_effect_transforms/reports/shash_skew_only.declared_box_cox.fitted.model.json": "ad3c083013b8758abf06794090829b2faa341c65fa6d5a8cda8bc308aff62b73",
   "validation/random_effect_transforms/reports/shash_skew_only.declared_box_cox.perturbed_start.model.json": "fce1b80a785b3ca9a2ce5f69f8ac2e2f6a67d634ca82ec57bc575b7863d4bf5c",
   "validation/random_effect_transforms/reports/shash_skew_only.identity.fitted.model.json": "9d8b82f697790a1fc414371cf02dc51a0a6d90baca292e5f90505f1abd818349",
+  "validation/saddle_reset/fixtures/s3_tied_start.model.json": "52c5db1e2238d7d27a6efd43d908ec219df602bb86cc0de567c849ee41209f49",
   "validation/state_dependent_dosing/fixtures/iv_state_dependent_dose.model.json": "147db681d496bec0f5aa81a2a3d72650b82adac3624fb96844a40a064afb2c25",
   "validation/tbs_likelihoods/fixtures/one_compartment_tbs_box_cox.model.json": "1a3f6ccc1f4c434dd85af1b573faed493a039e86d9dceb7e0b2ef1cface510af",
   "validation/transit_absorption/fixtures/transit_population_control.model.json": "be19eeadf462cbe42784ce9e9f093fa9bbbfcae29f815f0816f95a20885ed98a",

@@ -216,6 +216,10 @@ fn fit_trust_region_group_experimental_in_region(
         config.fit.marginal_approximation,
         "fit_trust_region_group_experimental",
     )?;
+    crate::saddle_audit::reject_for_entry_point(
+        &config.fit,
+        "fit_trust_region_group_experimental",
+    )?;
     if initial.group_chain.len() != 1 || initial.group_chain[0].parent.is_some() {
         return Err(MantraError::Validation(
             "fit_trust_region_group_experimental needs a compiled plan with exactly one, \

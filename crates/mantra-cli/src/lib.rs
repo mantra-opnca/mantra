@@ -312,6 +312,97 @@ struct ConditionalHessianAuditArgs {
     covariance_pivot_floor: Option<f64>,
 }
 
+// The saddle audit of a plain `fit` (issue #286, `docs/saddle-audit.md`): an analysis request,
+// so a `FitConfig` choice. Omitting every flag is today's fit, bit for bit. A plain comment so
+// clap does not use it as the `about` of the flattening subcommand.
+#[derive(clap::Args, Debug, Clone, Default)]
+struct SaddleAuditArgs {
+    /// Audit every exit the fit reports as converged for negative observed curvature: `audit`
+    /// reports it; `escape` also takes a bounded eigenstep along it at a stationary point and
+    /// resumes the optimizer, within the fit's one iteration budget. Needs `--saddle-metric`.
+    #[arg(long, value_name = "POLICY", value_parser = ["off", "audit", "escape"])]
+    saddle_policy: Option<String>,
+    /// The metric curvature and step lengths are measured in, never defaulted: `unit-reference`
+    /// (the chart's own coordinate units, a length with no information; a real-domain or
+    /// nonnegative fixed effect needs `--saddle-scale`) or `information` (the fit's Fisher-type
+    /// metric with no ridge; singular at an exchange-symmetric saddle, which it then reports).
+    #[arg(long, value_name = "METRIC", value_parser = ["unit-reference", "information"])]
+    saddle_metric: Option<String>,
+    /// A unit-reference length for a fixed effect whose chart coordinate has no unit of its own,
+    /// `NAME=LENGTH`; repeatable.
+    #[arg(long, value_name = "NAME=LENGTH")]
+    saddle_scale: Vec<String>,
+    /// Resets an `escape` audit may attempt over the fit (default 1).
+    #[arg(long, value_name = "N")]
+    saddle_max_resets: Option<usize>,
+    /// The stationarity gate on the metric gradient norm (default the plateau bound,
+    /// gradient tolerance times the plateau multiplier).
+    #[arg(long, value_name = "NORM")]
+    saddle_gradient_tolerance: Option<f64>,
+    /// The curvature below which a negative eigenvalue is not acted on (default four times what
+    /// the objective resolves over the initial radius squared).
+    #[arg(long, value_name = "CURVATURE")]
+    saddle_curvature_tolerance: Option<f64>,
+    /// The first escape trial's radius in the metric's units (default 1).
+    #[arg(long, value_name = "RADIUS")]
+    saddle_radius: Option<f64>,
+    /// The radius below which no escape trial is made (default 1e-6).
+    #[arg(long, value_name = "RADIUS")]
+    saddle_min_radius: Option<f64>,
+    /// Trial radii per escape attempt, each refusal quartering the radius (default 8).
+    #[arg(long, value_name = "N")]
+    saddle_max_trials: Option<usize>,
+}
+
+impl SaddleAuditArgs {
+    fn request(&self) -> Result<fit::SaddleAuditRequest> {
+        let policy = match &self.saddle_policy {
+            Some(text) => text.parse().map_err(anyhow::Error::msg)?,
+            None => fit::SaddlePolicy::Off,
+        };
+        let mut scales = std::collections::BTreeMap::new();
+        for entry in &self.saddle_scale {
+            let (name, value) = entry.split_once('=').ok_or_else(|| {
+                anyhow::anyhow!("--saddle-scale expects NAME=LENGTH, got `{entry}`")
+            })?;
+            let value: f64 = value
+                .parse()
+                .map_err(|_| anyhow::anyhow!("--saddle-scale {name}: `{value}` is not a number"))?;
+            if scales.insert(name.to_string(), value).is_some() {
+                anyhow::bail!("--saddle-scale names {name} twice");
+            }
+        }
+        let metric = match self.saddle_metric.as_deref() {
+            Some("unit-reference") => Some(fit::SaddleMetric::UnitReference { scales }),
+            Some("information") => {
+                if !scales.is_empty() {
+                    anyhow::bail!("--saddle-scale applies to --saddle-metric unit-reference only");
+                }
+                Some(fit::SaddleMetric::Information)
+            }
+            Some(other) => anyhow::bail!("unknown --saddle-metric `{other}`"),
+            None => {
+                if !scales.is_empty() {
+                    anyhow::bail!("--saddle-scale needs --saddle-metric unit-reference");
+                }
+                None
+            }
+        };
+        let request = fit::SaddleAuditRequest {
+            policy,
+            metric,
+            max_resets: self.saddle_max_resets,
+            gradient_tolerance: self.saddle_gradient_tolerance,
+            curvature_tolerance: self.saddle_curvature_tolerance,
+            initial_radius: self.saddle_radius,
+            min_radius: self.saddle_min_radius,
+            max_trials: self.saddle_max_trials,
+        };
+        request.validate()?;
+        Ok(request)
+    }
+}
+
 // The marginal approximation of a plain `fit` (issue #252): an analysis request, so it is a
 // `FitConfig` choice (`--agq-nodes`), while its resource guard is runtime policy
 // (`--max-quadrature-points`). Omitting both is today's `LaplaceContinuous` fit, bit for bit;
@@ -1028,6 +1119,8 @@ enum Command {
         audit: ConditionalHessianAuditArgs,
         #[command(flatten)]
         marginal: MarginalApproximationArgs,
+        #[command(flatten)]
+        saddle: SaddleAuditArgs,
         /// `joint-simultaneous` (issue #21) is opt-in only — `rtr` remains the default. It has a
         /// measured convergence-budget gap on Tier-2-like regimes (correlated multi-eta Omega
         /// combined with sparse per-subject sampling, roughly <=3 observations/subject); prefer
@@ -5133,6 +5226,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             stopping,
             audit,
             marginal,
+            saddle,
             optimizer,
             runtime,
             fixed_effect_metric,
@@ -5162,6 +5256,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 conditional_hessian_flag_below: audit.conditional_hessian_flag_below,
                 covariance_pivot_floor: audit.covariance_pivot_floor,
                 marginal_approximation: marginal.approximation()?,
+                saddle_audit: saddle.request()?,
                 ..fit::FitConfig::default()
             };
             let opt_kind: fit::OptimizerKind = optimizer.parse().map_err(anyhow::Error::msg)?;

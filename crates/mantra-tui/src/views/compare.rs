@@ -632,6 +632,22 @@ pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
             KEY,
             theme,
         ));
+        if let Some(audit) = &result.settings.saddle_audit {
+            out.push(kv(
+                &format!("{letter} saddle audit"),
+                format!(
+                    "{}{}",
+                    audit.policy.label(),
+                    audit
+                        .metric
+                        .as_ref()
+                        .map(|metric| format!(" ({} metric)", metric.label()))
+                        .unwrap_or_default()
+                ),
+                KEY,
+                theme,
+            ));
+        }
         if let Some(s) = &result.spectrum {
             out.push(kv(&format!("{letter} chart"), s.chart.clone(), KEY, theme));
         }

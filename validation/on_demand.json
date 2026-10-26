@@ -679,6 +679,12 @@
   "rodas4-jet-engine-tables": {
    "class": "default"
   },
+  "saddle-reset": {
+   "class": "core"
+  },
+  "saddle-reset-full": {
+   "class": "core"
+  },
   "sir-full": {
    "class": "core"
   },
