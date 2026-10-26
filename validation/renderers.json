@@ -676,5 +676,13 @@
   "needs": [
    "validation/frem/categorical/example/reports/comparison.json"
   ]
+ },
+ {
+  "script": "render_global_start.py",
+  "args": [
+   "--mode",
+   "smoke"
+  ],
+  "write": true
  }
 ]

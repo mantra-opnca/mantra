@@ -308,6 +308,30 @@ saddle-reset-full:
     python3 validation/scripts/render_saddle_reset.py . --mode full
     python3 validation/scripts/verify_saddle_reset.py . --mode full
 
+# Issue #306: the population searches (`gage`, `cma-es`). Every recorded update of eight analytic searches
+# replayed by an independent NumPy oracle (verify_global_start_oracle.py), the analytic surfaces (Himmelblau,
+# a rotated Rastrigin) under both algorithms over seeded runs, S3 of validation/uncertainty_failure searched
+# through the catalog with an rtr polish of the two best basins, thread invariance, the figure and
+# validation/global_start/README.smoke.md. Needs the release examples (`just validation` builds them).
+global-start:
+    ./target/release/examples/global_start_oracle --mode smoke --output target/global_start_oracle_steps_smoke.json
+    python3 validation/scripts/verify_global_start_oracle.py . --mode smoke --steps target/global_start_oracle_steps_smoke.json
+    ./target/release/examples/global_start_study --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_global_start.py . --mode smoke
+    python3 validation/scripts/render_global_start.py . --mode smoke
+    python3 validation/scripts/verify_global_start.py . --mode smoke
+
+# Issue #306, full tier (on demand): the oracle at four times the budgets, twenty seeded runs per analytic surface
+# with a five-dimensional rotated Rastrigin, and S3 at three times the budget. Commit the code, run on a clean
+# tree, commit the reports.
+global-start-full:
+    cargo run -q --release -p mantra-fit --example global_start_oracle -- --mode full --output target/global_start_oracle_steps.json
+    python3 validation/scripts/verify_global_start_oracle.py . --mode full --steps target/global_start_oracle_steps.json
+    cargo run -q --release -p mantra-fit --example global_start_study -- --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_global_start.py . --mode full
+    python3 validation/scripts/render_global_start.py . --mode full
+    python3 validation/scripts/verify_global_start.py . --mode full
+
 # Issue #50: the population screening campaign (Tier 8). Simulated populations from declared truths,
 # screened from a base package over a declared candidate space and decided by the geometric research
 # policy and its two baselines; every planned replicate in every denominator, Wilson intervals on every
@@ -1286,6 +1310,7 @@ validation-serial:
     just saddle-reset
     python3 validation/scripts/render_saddle_reset.py . --mode full --check
     python3 validation/scripts/verify_saddle_reset.py . --mode full
+    just global-start
     just population-screening
     python3 validation/scripts/render_population_screening.py . --mode full --check
     python3 validation/scripts/verify_population_screening.py . --mode full

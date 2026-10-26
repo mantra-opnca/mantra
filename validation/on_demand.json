@@ -409,6 +409,12 @@
   "geometric-uncertainty-full": {
    "class": "core"
   },
+  "global-start": {
+   "class": "core"
+  },
+  "global-start-full": {
+   "class": "core"
+  },
   "group-hub-mbma-recovery-full": {
    "class": "core"
   },

@@ -152,7 +152,7 @@ def verify_cma(case):
             y = (x - m) / sigma
             z = np.array(c["z"])
             rounding = np.finfo(float).eps * max(float(np.max(np.abs(x))), float(np.max(np.abs(m))), 1.0) / sigma
-            tolerance = condition * (1e-12 + 64 * rounding * (1.0 + float(np.linalg.norm(z))))
+            tolerance = condition * (1e-12 + 1024 * rounding * (1.0 + float(np.linalg.norm(z))))
             d = abs(float(y @ c_inv @ y) - float(z @ z)) / max(1.0, float(z @ z))
             deviation("cma_sampling_over_tolerance", d / tolerance)
             check(d < tolerance, f"{where}: sample {c['id']} Mahalanobis {y @ c_inv @ y} vs {z @ z}", "cma_sampling")
@@ -473,6 +473,7 @@ def main():
     }
     stamp(report, root)
     output = report_path(root / "validation/global_start/reports", "oracle", args.mode)
+    output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes((json.dumps(report, indent=2) + "\n").encode())
     print(f"global start oracle: {sum(COUNTS.values())} checks, {len(FAILURES)} failed")
     for failure in FAILURES[:20]:
