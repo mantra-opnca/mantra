@@ -421,6 +421,9 @@
   "global-start-identifiability": {
    "class": "core"
   },
+  "global-start-pilot": {
+   "class": "record"
+  },
   "group-hub-mbma-recovery-full": {
    "class": "core"
   },

@@ -63,7 +63,9 @@ fn args() -> Args {
         }
     }
     Args {
-        phase: phase.expect("--phase calibrate|held_out|ablation|seed_quality|stage_6 is required"),
+        phase: phase.expect(
+            "--phase prover|pilot|calibrate|held_out|ablation|seed_quality|stage_6 is required",
+        ),
         fixture,
         threads,
         limit,
@@ -502,19 +504,23 @@ fn search_request(
 }
 
 /// One run's record: outcome against the reference and the work it took.
-fn outcome(
-    fixture: &Fixture,
-    fit: &mantra_types::Result<FitResult>,
-    recorder: &telemetry::Recorder,
-    wall: f64,
-    runtime: &RuntimePolicy,
-) -> Value {
+/// The work unit (protocol `work_unit`): conditional-objective calls of every order.
+fn work_of(recorder: &telemetry::Recorder) -> u64 {
     let execution = recorder.execution();
-    let work = execution.conditional_nll_value_calls
+    execution.conditional_nll_value_calls
         + execution.conditional_nll_gradient_calls
         + execution.conditional_nll_hessian_calls
         + execution.conditional_nll_joint_calls
-        + execution.conditional_nll_joint_higher_calls;
+        + execution.conditional_nll_joint_higher_calls
+}
+
+fn outcome(
+    fixture: &Fixture,
+    fit: &mantra_types::Result<FitResult>,
+    work: u64,
+    wall: f64,
+    runtime: &RuntimePolicy,
+) -> Value {
     match fit {
         Err(error) => {
             json!({"failed": error.to_string(), "work": work, "wall_seconds": wall, "success": false})
@@ -657,7 +663,446 @@ fn run_arm(
         }
     });
     let wall = started.elapsed().as_secs_f64();
-    outcome(fixture, &fit, &recorder, wall, runtime)
+    outcome(fixture, &fit, work_of(&recorder), wall, runtime)
+}
+
+/// A fit's iterations as `(work, objective)` points, its measured work spread evenly over them
+/// (the work of one iteration is not recorded), starting at `offset`.
+fn fit_trace(fit: &FitResult, work: f64, offset: f64) -> Vec<(f64, f64)> {
+    let n = fit.iterations.len().max(1) as f64;
+    let mut points: Vec<(f64, f64)> = fit
+        .iterations
+        .iter()
+        .enumerate()
+        .map(|(i, it)| (offset + work * (i + 1) as f64 / n, it.objective))
+        .collect();
+    if points.is_empty() {
+        points.push((offset + work, fit.objective));
+    }
+    points
+}
+
+/// The best objective so far along a trace; non-finite values never lower it.
+fn best_so_far(points: Vec<(f64, f64)>) -> Vec<[f64; 2]> {
+    let mut best = f64::INFINITY;
+    points
+        .into_iter()
+        .map(|(w, v)| {
+            if v.is_finite() && v < best {
+                best = v;
+            }
+            [w, best]
+        })
+        .collect()
+}
+
+/// A pilot scenario's search box in chart coordinates: its centre and half-width per coordinate,
+/// and the initial CMA-ES step it gives.
+struct SearchBox {
+    centre: Vec<f64>,
+    half: Vec<f64>,
+    cma_step: f64,
+    /// The searches' candidate budget: 200 in the preregistered box, 600 in the wide one, so the
+    /// searches reach at least the work of Sobol' multistart's eight fits there.
+    budget: usize,
+}
+
+impl SearchBox {
+    /// The preregistered box: the truth +- the protocol radius.
+    fn near(fixture: &Fixture, radius: f64) -> Self {
+        Self {
+            centre: fixture.centre.clone(),
+            half: vec![radius; fixture.centre.len()],
+            cma_step: 1.0,
+            budget: 200,
+        }
+    }
+
+    /// The truth-blind box: each fixed-effect coordinate +- 3 decades about a centre 1.5 decades
+    /// from the truth, each residual and Omega diagonal coordinate +- 1 decade about a centre half a
+    /// decade off, each Omega off-diagonal coordinate +- 1 chart unit about a centre 0.5 off; every
+    /// direction a fair keyed draw. A decade is ln 10 chart units on a log coordinate. The box holds
+    /// the truth; its centre is the start a user would type. CMA-ES starts at 0.3 of the widest
+    /// half-width (Hansen's tutorial).
+    fn wide(fixture: &Fixture) -> Self {
+        let decade = math::ln(10.0);
+        let plan = fixture.package.compile().unwrap();
+        let residual = plan.free_residual_coordinate_labels();
+        let (mut centre, mut half) = (Vec::new(), Vec::new());
+        for (j, (label, truth)) in fixture.labels.iter().zip(&fixture.centre).enumerate() {
+            let mut rng = KeyedRng::new(
+                306,
+                Some(&format!("global_start/wide/{}", fixture.name)),
+                0,
+                &j.to_string(),
+                "wide",
+            );
+            let sign = if rng.sample_uniform() < 0.5 {
+                -1.0
+            } else {
+                1.0
+            };
+            let (offset, width) = if let Some(cell) = label.strip_prefix("omega_log_cholesky_") {
+                let mut ab = cell.split('_');
+                if ab.next() == ab.next() {
+                    (0.5 * decade, decade)
+                } else {
+                    (0.5, 1.0)
+                }
+            } else if residual.contains(label) {
+                (0.5 * decade, decade)
+            } else {
+                (1.5 * decade, 3.0 * decade)
+            };
+            centre.push(truth + sign * offset);
+            half.push(width);
+        }
+        Self {
+            centre,
+            half,
+            cma_step: 0.3 * 3.0 * decade,
+            budget: 600,
+        }
+    }
+
+    fn boxes(&self, fixture: &Fixture) -> Vec<CoordinateBox> {
+        fixture
+            .labels
+            .iter()
+            .zip(self.centre.iter().zip(&self.half))
+            .map(|(label, (c, h))| CoordinateBox {
+                label: label.clone(),
+                range: CoordinateRange::Absolute([c - h, c + h]),
+                scale: None,
+            })
+            .collect()
+    }
+}
+
+/// One arm of the visual pilot: its outcome, the best objective against work, and the fitted
+/// package. A search runs once without its polish, so the search's own work is measured, and once
+/// with it (the search stage is the same draws, so the same candidates); the polish fits share the
+/// difference in proportion to their iterations.
+fn pilot_arm(
+    fixture: &Fixture,
+    start: &[f64],
+    arm: &str,
+    runtime: &RuntimePolicy,
+    search_box: &SearchBox,
+) -> (Value, Vec<[f64; 2]>, Option<mantra_model::ScientificModel>) {
+    let plan = plan_at(fixture, start, runtime);
+    let started = Instant::now();
+    let (fit, work, points) = match arm {
+        "direct" => {
+            let (fit, recorder) =
+                telemetry::record(|| rtr(&plan, &fixture.population, runtime, 200));
+            let work = work_of(&recorder);
+            let points = fit
+                .as_ref()
+                .map(|f| fit_trace(f, work as f64, 0.0))
+                .unwrap_or_default();
+            (fit, work, points)
+        }
+        "sobol_multistart" => {
+            let n = fixture.centre.len();
+            let sequence = ScrambledSobol::new(n, 306, 0, true).unwrap();
+            let (mut best, mut first_error): (Option<FitResult>, _) = (None, None);
+            let (mut work, mut points) = (0u64, Vec::new());
+            for k in 0..8 {
+                let point: Vec<f64> = if k == 0 {
+                    start.to_vec()
+                } else {
+                    sequence
+                        .point(k as u64 - 1)
+                        .iter()
+                        .zip(search_box.centre.iter().zip(&search_box.half))
+                        .map(|(u, (c, h))| c - h + 2.0 * h * u)
+                        .collect()
+                };
+                let (fit, recorder) = telemetry::record(|| {
+                    rtr(
+                        &plan_at(fixture, &point, runtime),
+                        &fixture.population,
+                        runtime,
+                        100,
+                    )
+                });
+                let w = work_of(&recorder);
+                match fit {
+                    Ok(fit) => {
+                        points.extend(fit_trace(&fit, w as f64, work as f64));
+                        let better = best.as_ref().is_none_or(|b| {
+                            (fit.converged, -fit.objective) > (b.converged, -b.objective)
+                        });
+                        if better {
+                            best = Some(fit);
+                        }
+                    }
+                    Err(error) => {
+                        points.push(((work + w) as f64, f64::INFINITY));
+                        first_error = first_error.or(Some(error));
+                    }
+                }
+                work += w;
+            }
+            (best.ok_or_else(|| first_error.unwrap()), work, points)
+        }
+        search_arm => {
+            let run = |polish: bool| {
+                let mut request = search_request(
+                    fixture,
+                    algorithm_of(search_arm),
+                    search_box.budget,
+                    306,
+                    polish,
+                    1.0,
+                );
+                request.coordinates = search_box.boxes(fixture);
+                if let SearchAlgorithm::CmaEs(spec) = &mut request.algorithm {
+                    spec.initial_step = search_box.cma_step;
+                }
+                telemetry::record(|| {
+                    fit_with_optimizer(
+                        request.algorithm.optimizer(),
+                        &plan,
+                        &fixture.population,
+                        runtime,
+                        &FitConfig {
+                            global_search: Some(Box::new(request.clone())),
+                            ..FitConfig::default()
+                        },
+                    )
+                })
+            };
+            let (unpolished, search_recorder) = run(false);
+            let search_work = work_of(&search_recorder) as f64;
+            let (fit, recorder) = run(true);
+            let work = work_of(&recorder);
+            let mut points = Vec::new();
+            if let Ok(report) = unpolished
+                .as_ref()
+                .map(|f| f.global_search.as_deref().unwrap())
+            {
+                let total = report.totals.evaluated.max(1) as f64;
+                let mut evaluated = 0usize;
+                for generation in &report.generations {
+                    evaluated += generation.evaluated;
+                    points.push((
+                        search_work * evaluated as f64 / total,
+                        generation.best_ever.unwrap_or(f64::INFINITY),
+                    ));
+                }
+            }
+            if let Some(polish) = fit
+                .as_ref()
+                .ok()
+                .and_then(|f| f.global_search.as_deref())
+                .and_then(|g| g.polish.as_ref())
+            {
+                let fits: Vec<&FitResult> = polish
+                    .fits
+                    .iter()
+                    .filter_map(|f| f.result.as_deref())
+                    .collect();
+                let iterations: usize = fits.iter().map(|f| f.iterations.len().max(1)).sum();
+                let polish_work = (work as f64 - search_work).max(0.0);
+                let mut offset = search_work;
+                for polished in fits {
+                    let share = polish_work * polished.iterations.len().max(1) as f64
+                        / iterations.max(1) as f64;
+                    points.extend(fit_trace(polished, share, offset));
+                    offset += share;
+                }
+            }
+            (fit, work, points)
+        }
+    };
+    let wall = started.elapsed().as_secs_f64();
+    let model = fit.as_ref().ok().map(|f| f.model.clone());
+    (
+        outcome(fixture, &fit, work, wall, runtime),
+        best_so_far(points),
+        model,
+    )
+}
+
+/// The first dose amount of a subject: its dose stratum.
+fn dose_of(subject: &mantra_data::SubjectEvents) -> Option<f64> {
+    use mantra_data::EventKind;
+    subject
+        .events
+        .iter()
+        .find_map(|record| match &record.event {
+            EventKind::Dose { amount, .. } => *amount,
+            EventKind::ExtravascularDose { amount, .. } | EventKind::BolusDose { amount } => {
+                Some(*amount)
+            }
+            _ => None,
+        })
+}
+
+fn stratum_of(endpoint: Option<&str>, dose: Option<f64>) -> String {
+    format!(
+        "{}|{}",
+        endpoint.unwrap_or("DV"),
+        dose.map_or("none".into(), |d| format!("{d}"))
+    )
+}
+
+fn percentile(values: &mut [f64], q: f64) -> f64 {
+    values.sort_by(f64::total_cmp);
+    let position = q * (values.len() - 1) as f64;
+    let (low, high) = (position.floor() as usize, position.ceil() as usize);
+    values[low] + (values[high] - values[low]) * (position - low as f64)
+}
+
+/// The observed records by stratum (endpoint and dose), and each stratum's time bins: its
+/// distinct observation times where there are at most twenty, else eight bins of equal count.
+fn observed(fixture: &Fixture) -> (BTreeMap<String, Vec<Value>>, BTreeMap<String, Vec<f64>>) {
+    use mantra_data::EventKind;
+    let mut points: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+    for subject in &fixture.population.subjects {
+        let dose = dose_of(subject);
+        for record in &subject.events {
+            let endpoint = record.endpoint.as_ref().map(|e| e.0.as_str());
+            let point = match &record.event {
+                EventKind::Observation { value } => {
+                    json!({"time": record.time, "value": value, "censored": false})
+                }
+                EventKind::CensoredObservation { lloq, .. } => {
+                    json!({"time": record.time, "value": lloq, "censored": true})
+                }
+                _ => continue,
+            };
+            points
+                .entry(stratum_of(endpoint, dose))
+                .or_default()
+                .push(point);
+        }
+    }
+    let edges = points
+        .iter()
+        .map(|(stratum, records)| {
+            let mut times: Vec<f64> = records
+                .iter()
+                .map(|r| r["time"].as_f64().unwrap())
+                .collect();
+            times.sort_by(f64::total_cmp);
+            times.dedup();
+            let edges = if times.len() <= 20 {
+                times
+            } else {
+                // Upper edges of eight equal-count bins.
+                let mut all: Vec<f64> = records
+                    .iter()
+                    .map(|r| r["time"].as_f64().unwrap())
+                    .collect();
+                (1..=8)
+                    .map(|b| percentile(&mut all, b as f64 / 8.0))
+                    .collect()
+            };
+            (stratum.clone(), edges)
+        })
+        .collect();
+    (points, edges)
+}
+
+fn bin_of(edges: &[f64], time: f64) -> usize {
+    edges
+        .iter()
+        .position(|&e| time <= e + 1e-9)
+        .unwrap_or(edges.len() - 1)
+}
+
+/// A visual predictive check of a fitted package: 100 replicates of the data's own design with
+/// random effects and residual noise; per stratum and time bin, the 5th, 50th and 95th percentile
+/// of each replicate's simulated observations, summarized over replicates by their median and
+/// their 5th and 95th percentiles.
+fn prediction_bands(
+    fixture: &Fixture,
+    package: &mantra_model::ScientificModel,
+    runtime: &RuntimePolicy,
+    edges: &BTreeMap<String, Vec<f64>>,
+) -> Value {
+    let plan = match package.compile() {
+        Ok(plan) => plan,
+        Err(error) => return json!({"failed": error.to_string()}),
+    };
+    let config = mantra_engine::simulate::SimulationConfig {
+        seed: 306,
+        replicates: 100,
+        capture_failures: true,
+        ..Default::default()
+    };
+    let report = match mantra_engine::simulate::simulate_population_stochastic(
+        &plan,
+        &fixture.population,
+        &config,
+        runtime,
+        "pilot",
+    ) {
+        Ok(report) => report,
+        Err(error) => return json!({"failed": error.to_string()}),
+    };
+    // A simulated record is the template record of its source row: its stratum is that record's.
+    let strata: BTreeMap<usize, String> = fixture
+        .population
+        .subjects
+        .iter()
+        .flat_map(|s| {
+            let dose = dose_of(s);
+            s.events.iter().map(move |r| {
+                (
+                    r.source_row,
+                    stratum_of(r.endpoint.as_ref().map(|e| e.0.as_str()), dose),
+                )
+            })
+        })
+        .collect();
+    // (stratum, bin) -> replicate -> values
+    let mut cells: BTreeMap<(String, usize), BTreeMap<usize, Vec<f64>>> = BTreeMap::new();
+    for record in &report.records {
+        let Some(value) = record.simulated_observation else {
+            continue;
+        };
+        let Some(stratum) = strata.get(&record.source_row).cloned() else {
+            continue;
+        };
+        let Some(edge) = edges.get(&stratum) else {
+            continue;
+        };
+        cells
+            .entry((stratum, bin_of(edge, record.time)))
+            .or_default()
+            .entry(record.replicate)
+            .or_default()
+            .push(value);
+    }
+    let mut bands: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+    for ((stratum, bin), replicates) in cells {
+        let mut summary = serde_json::Map::new();
+        summary.insert("bin".into(), json!(bin));
+        summary.insert("upper_edge".into(), json!(edges[&stratum][bin]));
+        for (name, q) in [("p05", 0.05), ("p50", 0.5), ("p95", 0.95)] {
+            let mut per_replicate: Vec<f64> = replicates
+                .values()
+                .map(|values| percentile(&mut values.clone(), q))
+                .collect();
+            summary.insert(
+                name.into(),
+                json!({
+                    "low": percentile(&mut per_replicate, 0.05),
+                    "median": percentile(&mut per_replicate, 0.5),
+                    "high": percentile(&mut per_replicate, 0.95),
+                }),
+            );
+        }
+        bands
+            .entry(stratum)
+            .or_default()
+            .push(Value::Object(summary));
+    }
+    json!({"replicates": config.replicates, "seed": config.seed, "failed_subject_simulations": report.failures.len(), "strata": bands})
 }
 
 fn median(mut values: Vec<f64>) -> f64 {
@@ -1107,6 +1552,70 @@ fn main() {
             }
         }
         "stage_6" if !gage_passed(&args) => output.write(not_run_record("stage_6")),
+        "pilot" => {
+            // The visual pilot: development start 0 only, never a held-out start, each fixture
+            // fitted by the four main arms with their best objective against work and a visual
+            // predictive check of every fitted model.
+            let names = comparison_names(&protocol, &args.fixture);
+            let only: Vec<&str> = names.iter().map(String::as_str).collect();
+            let fixtures = load_fixtures(&protocol, &gate, &only, &runtime);
+            let (_, seed, kind) = set("development");
+            let mut report = BTreeMap::new();
+            for fixture in &fixtures {
+                let (points, edges) = observed(fixture);
+                let mut scenarios = BTreeMap::new();
+                // `near`: the preregistered box about the truth, from the adverse development
+                // start; `wide`: the truth-blind box, from its centre.
+                for scenario in ["near", "wide"] {
+                    let (search_box, start) = if scenario == "near" {
+                        (
+                            SearchBox::near(fixture, radius),
+                            start_point(fixture, &kind, seed, 0),
+                        )
+                    } else {
+                        let b = SearchBox::wide(fixture);
+                        let start = b.centre.clone();
+                        (b, start)
+                    };
+                    let mut arms = Vec::new();
+                    for arm in ["direct", "sobol_multistart", "gage_full", "cma_ipop"] {
+                        let (result, trace, model) =
+                            pilot_arm(fixture, &start, arm, &runtime, &search_box);
+                        eprintln!(
+                            "{} {scenario} {arm}: objective {:?} gap {:?} work {} wall {:.1} s",
+                            fixture.name,
+                            result["objective"],
+                            result["gap"],
+                            result["work"],
+                            result["wall_seconds"].as_f64().unwrap_or(0.0)
+                        );
+                        let bands = model.map(|m| prediction_bands(fixture, &m, &runtime, &edges));
+                        arms.push(
+                            json!({"arm": arm, "result": result, "trace": trace, "bands": bands}),
+                        );
+                    }
+                    scenarios.insert(
+                        scenario,
+                        json!({"start": start, "box_centre": search_box.centre, "box_half_width": search_box.half, "cma_initial_step": search_box.cma_step, "search_budget": search_box.budget, "arms": arms}),
+                    );
+                }
+                report.insert(
+                    fixture.name.clone(),
+                    json!({"reference": fixture.reference, "truth": fixture.centre, "labels": fixture.labels, "observed": points, "time_bins": edges, "scenarios": scenarios}),
+                );
+            }
+            let mut report = json!({"development_start": 0, "fixtures": report});
+            evidence_provenance::stamp(&mut report, &root());
+            let name = match &args.fixture {
+                Some(f) => format!("comparison_pilot_{f}.json"),
+                None => "comparison_pilot.json".into(),
+            };
+            std::fs::write(
+                root().join("validation/global_start/reports").join(name),
+                serde_json::to_string_pretty(&report).unwrap() + "\n",
+            )
+            .unwrap();
+        }
         "stage_6" => {
             // The (k, V) fixture, gage_full with and without proven scale profiling.
             let fixtures = load_fixtures(&protocol, &gate, &["one_compartment_k_v"], &runtime);

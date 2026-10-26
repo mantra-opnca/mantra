@@ -332,6 +332,16 @@ global-start-identifiability:
     python3 validation/global_start/generate_fixtures.py structural
     python3 validation/global_start/generate_fixtures.py gate
 
+# Issue #306 (on demand, minutes): the visual pilot before the comparison. One development start per comparison
+# fixture (never a held-out start) fitted by direct rtr, Sobol' multistart, gage and cma-es, each fit's best
+# objective against work, and 100 simulated replicates of every fitted model beside the data
+# (validation/global_start/README.md, "Visual pilot").
+global-start-pilot:
+    cargo build -q --release -p mantra-fit --example global_start_comparison
+    ./target/release/examples/global_start_comparison --phase pilot
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_global_start_pilot.py .
+    python3 validation/scripts/render_global_start.py . --mode full
+
 # Issue #306 (on demand, heavy: hours): the preregistered comparison of validation/global_start/PROTOCOL.md. Development
 # starts size the work-matched budgets (reports/comparison_calibration.json), then the held-out adverse and ordinary starts of
 # every arm and their analysis; the population-management ablation and stage 6 run only if a gage arm passed (amendment 3),
