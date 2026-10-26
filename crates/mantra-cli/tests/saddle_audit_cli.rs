@@ -94,8 +94,17 @@ fn the_bundle_configuration_records_the_audit_only_when_declared() {
     assert_eq!(declared["saddle_audit"]["metric"]["kind"], "information");
 }
 
-/// Fails under: a search metric silently defaulted, a knob silently ignored, and a fitter with
-/// no audit accepting the request.
+/// Fails under: an undeclared metric that is not the unit-reference one.
+#[test]
+fn an_undeclared_metric_is_the_unit_reference_one() {
+    let audited = result(&["--saddle-policy", "audit"]);
+    let report = &audited["saddle_audit"];
+    assert!(report["request"].get("metric").is_none());
+    assert_eq!(report["resolved"]["metric"]["kind"], "unit_reference");
+    assert_eq!(report["audits"][0]["metric"]["kind"], "unit_reference");
+}
+
+/// Fails under: a knob silently ignored, and a fitter with no audit accepting the request.
 #[test]
 fn a_request_the_fit_cannot_honour_is_refused_by_name() {
     let refused = |extra: &[&str], needle: &str| {
@@ -104,7 +113,6 @@ fn a_request_the_fit_cannot_honour_is_refused_by_name() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(stderr.contains(needle), "{extra:?}: {stderr}");
     };
-    refused(&["--saddle-policy", "escape"], "needs a declared metric");
     refused(
         &[
             "--saddle-policy",

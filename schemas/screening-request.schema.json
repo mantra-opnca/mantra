@@ -8342,7 +8342,7 @@
               "type": "null"
             }
           ],
-          "description": "Required unless `policy` is `off`."
+          "description": "The metric; unit-reference with no declared scales when absent ([`Self::resolved_metric`])."
         },
         "min_radius": {
           "description": "The radius below which no trial is made (default [`DEFAULT_SADDLE_MIN_RADIUS`]).",
@@ -8359,7 +8359,7 @@
       "type": "object"
     },
     "SaddleMetric": {
-      "description": "The positive-definite metric that measures an audit's curvature and the length of an escape\nstep. Declared, never defaulted: an information metric is singular exactly where an\nexchange symmetry puts a saddle, and the unit-reference metric carries no information.",
+      "description": "The positive-definite metric that measures an audit's curvature and the length of an escape\nstep. Unit-reference unless declared otherwise (issue #286, second decision gate): an\ninformation metric is singular exactly where an exchange symmetry puts a saddle\n(`validation/saddle_reset`), and the unit-reference metric carries no information.",
       "oneOf": [
         {
           "additionalProperties": false,

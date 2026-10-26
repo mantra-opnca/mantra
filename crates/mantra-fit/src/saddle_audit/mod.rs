@@ -87,8 +87,9 @@ impl std::str::FromStr for SaddlePolicy {
 }
 
 /// The positive-definite metric that measures an audit's curvature and the length of an escape
-/// step. Declared, never defaulted: an information metric is singular exactly where an
-/// exchange symmetry puts a saddle, and the unit-reference metric carries no information.
+/// step. Unit-reference unless declared otherwise (issue #286, second decision gate): an
+/// information metric is singular exactly where an exchange symmetry puts a saddle
+/// (`validation/saddle_reset`), and the unit-reference metric carries no information.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SaddleMetric {
@@ -124,7 +125,7 @@ impl SaddleMetric {
 pub struct SaddleAuditRequest {
     #[serde(default, skip_serializing_if = "SaddlePolicy::is_off")]
     pub policy: SaddlePolicy,
-    /// Required unless `policy` is `off`.
+    /// The metric; unit-reference with no declared scales when absent ([`Self::resolved_metric`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub metric: Option<SaddleMetric>,
     /// How many resets an `escape` audit may attempt over the whole fit (default
@@ -178,14 +179,7 @@ impl SaddleAuditRequest {
             }
             return Ok(());
         }
-        let Some(metric) = &self.metric else {
-            return invalid(format!(
-                "saddle_audit policy {} needs a declared metric (unit_reference or information): \
-                 the search metric is never defaulted (issue #286)",
-                self.policy.label()
-            ));
-        };
-        if let SaddleMetric::UnitReference { scales } = metric {
+        if let SaddleMetric::UnitReference { scales } = &self.resolved_metric() {
             for (name, scale) in scales {
                 if !(scale.is_finite() && *scale > 0.0) {
                     return invalid(format!(
@@ -247,9 +241,17 @@ impl SaddleAuditRequest {
         Ok(())
     }
 
+    /// The metric the audit uses: the declared one, or unit-reference with no declared scales.
+    pub fn resolved_metric(&self) -> SaddleMetric {
+        self.metric.clone().unwrap_or(SaddleMetric::UnitReference {
+            scales: BTreeMap::new(),
+        })
+    }
+
     /// Every rule with its default filled in, for `config`.
     pub(crate) fn resolved(&self, config: &crate::FitConfig) -> ResolvedSaddleAudit {
         ResolvedSaddleAudit {
+            metric: self.resolved_metric(),
             max_resets: self.max_resets.unwrap_or(match self.policy {
                 SaddlePolicy::Escape => DEFAULT_SADDLE_MAX_RESETS,
                 _ => 0,
@@ -270,6 +272,7 @@ impl SaddleAuditRequest {
 /// A request with every default filled in, as the report records it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ResolvedSaddleAudit {
+    pub metric: SaddleMetric,
     pub max_resets: usize,
     pub gradient_tolerance: f64,
     /// `None`: `4 delta_f / initial_radius^2` at each audit, recorded there.
@@ -591,12 +594,7 @@ fn diagnostics(report: &SaddleAuditReport) -> Vec<String> {
                 format!(
                     " (smallest eigenvalue {:.6e} in the {} metric's units)",
                     evidence.eigenvalues.last().copied().unwrap_or(f64::NAN),
-                    report
-                        .request
-                        .metric
-                        .as_ref()
-                        .map(SaddleMetric::label)
-                        .unwrap_or("declared")
+                    report.resolved.metric.label()
                 )
             })
             .unwrap_or_default()

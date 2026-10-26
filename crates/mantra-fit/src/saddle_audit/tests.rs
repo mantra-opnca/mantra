@@ -411,15 +411,18 @@ fn a_nonidentity_metric_gives_the_generalized_eigenpair() {
 
 #[test]
 fn a_request_is_validated_by_name() {
-    let missing_metric = SaddleAuditRequest {
+    // An undeclared metric is the unit-reference one (issue #286, second decision gate).
+    let undeclared_metric = SaddleAuditRequest {
         policy: SaddlePolicy::Escape,
         ..Default::default()
     };
-    assert!(missing_metric
-        .validate()
-        .unwrap_err()
-        .to_string()
-        .contains("needs a declared metric"));
+    assert!(undeclared_metric.validate().is_ok());
+    assert_eq!(
+        undeclared_metric.resolved(&FitConfig::default()).metric,
+        SaddleMetric::UnitReference {
+            scales: Default::default()
+        }
+    );
     let audit_with_resets = SaddleAuditRequest {
         max_resets: Some(2),
         ..request(SaddlePolicy::Audit, None)

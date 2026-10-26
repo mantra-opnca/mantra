@@ -1641,7 +1641,7 @@
       }
     }
   ],
-  "head": "35bec8e7b934dcd17dd602e8e5f3ebfeefbd12a5",
+  "head": "e43b41e4ab5008a651ce08ce2bf7a0aca4054d7e",
   "max_iterations": 200,
   "mode": "smoke",
   "s3": {

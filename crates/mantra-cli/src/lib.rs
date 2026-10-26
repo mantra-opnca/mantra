@@ -319,13 +319,13 @@ struct ConditionalHessianAuditArgs {
 struct SaddleAuditArgs {
     /// Audit every exit the fit reports as converged for negative observed curvature: `audit`
     /// reports it; `escape` also takes a bounded eigenstep along it at a stationary point and
-    /// resumes the optimizer, within the fit's one iteration budget. Needs `--saddle-metric`.
+    /// resumes the optimizer, within the fit's one iteration budget.
     #[arg(long, value_name = "POLICY", value_parser = ["off", "audit", "escape"])]
     saddle_policy: Option<String>,
-    /// The metric curvature and step lengths are measured in, never defaulted: `unit-reference`
-    /// (the chart's own coordinate units, a length with no information; a real-domain or
-    /// nonnegative fixed effect needs `--saddle-scale`) or `information` (the fit's Fisher-type
-    /// metric with no ridge; singular at an exchange-symmetric saddle, which it then reports).
+    /// The metric curvature and step lengths are measured in: `unit-reference` (the default; the
+    /// chart's own coordinate units, a length with no information; a real-domain or nonnegative
+    /// fixed effect needs `--saddle-scale`) or `information` (the fit's Fisher-type metric with no
+    /// ridge; singular at an exchange-symmetric saddle, which it then reports).
     #[arg(long, value_name = "METRIC", value_parser = ["unit-reference", "information"])]
     saddle_metric: Option<String>,
     /// A unit-reference length for a fixed effect whose chart coordinate has no unit of its own,
@@ -381,12 +381,9 @@ impl SaddleAuditArgs {
                 Some(fit::SaddleMetric::Information)
             }
             Some(other) => anyhow::bail!("unknown --saddle-metric `{other}`"),
-            None => {
-                if !scales.is_empty() {
-                    anyhow::bail!("--saddle-scale needs --saddle-metric unit-reference");
-                }
-                None
-            }
+            // The default metric is unit-reference; a scale declares it.
+            None if !scales.is_empty() => Some(fit::SaddleMetric::UnitReference { scales }),
+            None => None,
         };
         let request = fit::SaddleAuditRequest {
             policy,

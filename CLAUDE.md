@@ -180,8 +180,8 @@ A fit's convergence test reads the gradient, so it stops at a saddle (`validatio
 S3). The opt-in saddle audit (issue #286, `docs/saddle-audit.md`; `FitConfig::saddle_audit`,
 `--saddle-policy audit|escape`, off by default and byte-identical when off) reads every converged
 exit of a single-level `LaplaceContinuous` fit: the exact observed pullback Hessian `K` against a
-declared metric `G = L L^T` (`unit_reference`, the chart's own units, a declared scale where a chart
-has none; or `information`, unridged, inconclusive by name when singular; never defaulted), through
+metric `G = L L^T` (`unit_reference`, the default, the chart's own units with a declared scale where
+a chart has none; or `information`, unridged, inconclusive by name when singular), through
 `L^-1 K L^-T`, classified against the uncertainty reports' stationary reference (#297). Under
 `escape` reliable negative curvature at a stationary point is followed by a bounded eigenstep accepted
 on a decrease the objective resolves, and the optimizer resumes from it with fresh state in the same

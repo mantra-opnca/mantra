@@ -246,6 +246,18 @@ The nonlinear `generic_ode` case:
 S4 did not converge within 200 iterations, so its audit never ran (`not_audited`); the reliability path it was meant
 to exercise is held by `--test saddle_reset` (`an_unreliable_conditional_curvature_makes_the_audit_inconclusive`).
 
+## What was decided from it (second decision gate)
+
+- **No exploration mode.** Metric-ball exploration stays a comparison arm.
+- **No HVP/Lanczos path.** The evidence's charts have at most nine coordinates, and the dense audit costs about two
+  Hessians there.
+- **No intrinsic-Hessian variant.** The additive-chart pullback Hessian found and escaped every saddle here, and #167
+  already measured the intrinsic RTR Hessian.
+- **The metric defaults to unit-reference.** The information metric reported `metric_singular` at every
+  exchange-symmetric saddle, as the issue predicted.
+
+[`docs/saddle-audit.md`](../../docs/saddle-audit.md) records the reasons.
+
 ## Independent checks
 
 <!-- checks:start -->

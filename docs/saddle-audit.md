@@ -34,7 +34,7 @@ measure is `‖L⁻¹ g‖ = sqrt(gᵀ G⁻¹ g)`. An expected information or a 
 `G`; it never stands in for `K`. The tests hold a positive-definite stand-in for `K` to failing the
 saddle test.
 
-### The metric, which is declared and never defaulted
+### The metric: unit-reference unless declared otherwise
 
 - `unit_reference`: `G = D⁻²`, where `D` holds the chart coordinates' own units
   (`chart_units.rs`).
@@ -143,7 +143,7 @@ computed at the reported point, as for any fit.
 | Field | Flag | Default |
 |---|---|---|
 | `policy` | `--saddle-policy off\|audit\|escape` | `off` |
-| `metric` | `--saddle-metric unit-reference\|information`, `--saddle-scale NAME=LENGTH` | required unless off |
+| `metric` | `--saddle-metric unit-reference\|information`, `--saddle-scale NAME=LENGTH` | `unit_reference` (recorded in `resolved.metric`) |
 | `max_resets` | `--saddle-max-resets` | 1 (escape only) |
 | `gradient_tolerance` | `--saddle-gradient-tolerance` | plateau bound |
 | `curvature_tolerance` | `--saddle-curvature-tolerance` | `4 δ_f / r²` |
@@ -151,8 +151,21 @@ computed at the reported point, as for any fit.
 | `min_radius` | `--saddle-min-radius` | `1e-6` (escape only) |
 | `max_trials` | `--saddle-max-trials` | 8 (escape only) |
 
-The defaults are provisional until the study's first decision gate. A knob that has no effect under
-the declared policy is refused by name, as are settings under `off`.
+The defaults were frozen at the study's first decision gate, before the full comparison ran.
+The metric's default was settled at its second gate: unit-reference, because an information metric
+is singular at an exchange-symmetric saddle. That held at every such saddle in the study. A knob
+that has no effect under the declared policy is refused by name, as are settings under `off`.
+
+## Decisions on the extensions (second decision gate)
+
+- **Exploration mode is not promoted.** From a saddle, metric-ball exploration matched chart-jitter
+  restarts at about ten times the escape's cost, and it never beat the escape there. Under `bfgs` it
+  reached the minimum slightly more often (30 against 21 of 400 natural starts) at about seven times
+  the cost, with overlapping intervals. It stays a comparison arm.
+- **No HVP/Lanczos path.** Every case in the evidence has at most nine chart coordinates, where the
+  dense audit costs about two Hessians. A chart that needs a matrix-free search is a new issue.
+- **No intrinsic-Hessian variant.** The additive-chart pullback Hessian found and escaped every
+  saddle in the study, and the intrinsic RTR Hessian was already measured and not adopted (#167).
 
 ## Scope
 

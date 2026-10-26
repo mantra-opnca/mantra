@@ -88,9 +88,7 @@ pub(crate) fn run_controller<P: SaddleProblem>(
     first: EpisodeEnd,
 ) -> Result<(EpisodeEnd, SaddleAuditReport)> {
     let resolved = request.resolved(config);
-    let metric = request.metric.clone().ok_or_else(|| {
-        MantraError::Validation("saddle_audit needs a declared metric (issue #286)".into())
-    })?;
+    let metric = resolved.metric.clone();
     // The first episode's work is in its trace; what follows is the audit's.
     let _ = problem.take_work();
     let mut end = first;

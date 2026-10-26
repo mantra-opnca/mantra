@@ -41,15 +41,13 @@ pub(crate) fn require_supported(
     if model.occasion_block.is_some() || !model.group_chain.is_empty() {
         return refuse("an occasion or group plan");
     }
-    match &config.saddle_audit.metric {
-        Some(SaddleMetric::Information) if model.uses_monte_carlo_information() => refuse(
+    match &config.saddle_audit.resolved_metric() {
+        SaddleMetric::Information if model.uses_monte_carlo_information() => refuse(
             "an information metric read by Monte Carlo (a seeded, noisy estimate); declare \
              unit_reference",
         ),
-        Some(SaddleMetric::UnitReference { scales }) => {
-            unit_reference_scales(model, scales).map(|_| ())
-        }
-        _ => Ok(()),
+        SaddleMetric::UnitReference { scales } => unit_reference_scales(model, scales).map(|_| ()),
+        SaddleMetric::Information => Ok(()),
     }
 }
 
