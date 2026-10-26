@@ -142,7 +142,7 @@ def main():
     root = Path(arguments.root).resolve()
     tool, profile, objects = parse_command(Path(arguments.report_command).read_text())
     result = merge(root, tool, profile, objects, arguments.jobs)
-    Path(arguments.out).write_text(json.dumps(result) + "\n")
+    Path(arguments.out).write_bytes((json.dumps(result) + "\n").encode())
     print(f"coverage_merge: {len(objects)} binaries merged into {arguments.out}")
 
 

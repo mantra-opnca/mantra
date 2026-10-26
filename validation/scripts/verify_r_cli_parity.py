@@ -73,9 +73,13 @@ def main():
     claim("every R bundle records the argv it ran", all(bundle["argv_recorded"] for bundle in bundles))
     claim("every R bundle verifies", all(bundle["r_bundle_valid"] for bundle in bundles))
     # A `mantra model` case edits a fixture into each side's own directory, so the two keys that
-    # name those paths (`model`, `output`) differ by construction and are masked; nothing else is.
-    claim("only wall-clock keys are masked, and a model case's own path keys",
-          all(key.endswith("_wall_seconds") or (case["command"].startswith("model ") and key in ("model", "output"))
+    # name those paths (`model`, `output`) differ by construction and are masked; `frem construct`
+    # writes its package into each side's own directory the same way (`package`). Nothing else is.
+    own_path_keys = lambda command: (
+        ("model", "output") if command.startswith("model ") else ("package",) if command == "frem construct" else ()
+    )
+    claim("only wall-clock keys are masked, and a case's own output-path keys",
+          all(key.endswith("_wall_seconds") or key in own_path_keys(case["command"])
               for case in cases for key in case["volatile_keys_removed"]))
     if failures:
         raise SystemExit("r_cli_parity claims that do not hold:\n  " + "\n  ".join(failures))
