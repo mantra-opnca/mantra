@@ -32,6 +32,8 @@ use mantra_model::{
 };
 
 const BENCHMARK_REPETITIONS: usize = 3;
+/// One generation of a population-search row: two candidates per thread at 14 threads.
+const SEARCH_POPULATION: usize = 28;
 
 #[cfg(feature = "memory-benchmark")]
 #[path = "support/heap.rs"]
@@ -401,6 +403,77 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ..optimizer_config.clone()
     };
 
+    // Issue #306's population searches: one generation each (the budget is the population, no
+    // polish), every coordinate in a box of half-width one chart unit around the start. The row
+    // times one generation of cold candidate evaluations run across `Axis::Candidate`, each of
+    // which fans its subjects out in turn, and checks it is the same on one thread and on all.
+    let search_labels = mantra_fit::geometric_uncertainty::PopulationMetricField::new(
+        &initial_plan,
+        &population,
+        &single_policy,
+        mantra_fit::geometric_uncertainty::ExperimentalMetricKind::ObservedLaplaceHessian,
+        1e-4,
+        0.0,
+    )?
+    .parameter_names()?;
+    let search_config = |algorithm: mantra_fit::global_search::SearchAlgorithm| {
+        use mantra_fit::global_search::*;
+        FitConfig {
+            global_search: Some(Box::new(GlobalSearchRequest {
+                schema_version: GLOBAL_SEARCH_REQUEST_SCHEMA.into(),
+                algorithm,
+                coordinates: search_labels
+                    .iter()
+                    .map(|label| CoordinateBox {
+                        label: label.clone(),
+                        range: CoordinateRange::Offset([-1.0, 1.0]),
+                        scale: None,
+                    })
+                    .collect(),
+                held: HeldCoordinates::PackageValues,
+                box_policy: BoxPolicy::Reflect,
+                budget: SearchBudget {
+                    evaluations: SEARCH_POPULATION,
+                },
+                seed: 306,
+                stops: SearchStops {
+                    sigma_tolerance: 1e-3,
+                    flat_window: 10,
+                    flat_resolution: 1e-3,
+                    max_consecutive_refusals: 5,
+                },
+                inventory: None,
+                polish: None,
+            })),
+            ..FitConfig::default()
+        }
+    };
+    let gage_config = search_config(mantra_fit::global_search::SearchAlgorithm::Gage(
+        mantra_fit::global_search::GageSpec {
+            population: SEARCH_POPULATION,
+            elite_fraction: 0.1,
+            max_parents: 3,
+            archive_size: 5,
+            initial_population: mantra_fit::global_search::InitialPopulation::Uniform,
+            include_package_start: true,
+            crossover: mantra_fit::global_search::Crossover::FixedFraction { split: 0.5 },
+            mutation: mantra_fit::global_search::Mutation::RandomReset {
+                per_gene_probability: 0.1,
+            },
+            engineering: Default::default(),
+        },
+    ));
+    let cma_es_config = search_config(mantra_fit::global_search::SearchAlgorithm::CmaEs(
+        mantra_fit::global_search::CmaEsSpec {
+            population: Some(SEARCH_POPULATION),
+            initial_step: 0.5,
+            initial_mean: mantra_fit::global_search::InitialMean::PackageStart,
+            constants: None,
+            restarts: mantra_fit::global_search::Restarts::None,
+            injection: Default::default(),
+        },
+    ));
+
     #[derive(Clone, Copy)]
     enum PolicyVariant {
         Default,
@@ -408,6 +481,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ConditionalGaussNewtonMetric,
         NonCenteredLatentCoordinates,
         SaddleAudit,
+        GageGeneration,
+        CmaEsGeneration,
     }
 
     let optimizers = [
@@ -451,14 +526,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "rtr-saddle-audit",
             PolicyVariant::SaddleAudit,
         ),
+        (
+            OptimizerKind::Gage,
+            "gage-generation",
+            PolicyVariant::GageGeneration,
+        ),
+        (
+            OptimizerKind::CmaEs,
+            "cma-es-generation",
+            PolicyVariant::CmaEsGeneration,
+        ),
     ];
-    OptimizerKind::require_accounted_for(
-        &optimizers.map(|(kind, _, _)| kind),
-        &[
-            (OptimizerKind::Gage, "a population search has no per-iteration step to compare; its cost per candidate and per generation is recorded in validation/global_start"),
-            (OptimizerKind::CmaEs, "a population search has no per-iteration step to compare; its cost per candidate and per generation is recorded in validation/global_start"),
-        ],
-    )
+    OptimizerKind::require_accounted_for(&optimizers.map(|(kind, _, _)| kind), &[])
         .expect("every catalog optimizer is run or explicitly excluded");
 
     let mut optimizer_scaling_results = Vec::new();
@@ -477,7 +556,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             PolicyVariant::Default
             | PolicyVariant::ConditionalGaussNewtonMetric
             | PolicyVariant::NonCenteredLatentCoordinates
-            | PolicyVariant::SaddleAudit => (&single_policy, &parallel_policy),
+            | PolicyVariant::SaddleAudit
+            | PolicyVariant::GageGeneration
+            | PolicyVariant::CmaEsGeneration => (&single_policy, &parallel_policy),
             PolicyVariant::RtrMatrixFree => (
                 &rtr_matrix_free_single_policy,
                 &rtr_matrix_free_parallel_policy,
@@ -487,6 +568,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             PolicyVariant::ConditionalGaussNewtonMetric => &conditional_gauss_newton_config,
             PolicyVariant::NonCenteredLatentCoordinates => &non_centered_config,
             PolicyVariant::SaddleAudit => &saddle_audit_config,
+            PolicyVariant::GageGeneration => &gage_config,
+            PolicyVariant::CmaEsGeneration => &cma_es_config,
             _ => &optimizer_config,
         };
         let start = Instant::now();
