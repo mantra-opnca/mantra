@@ -4,7 +4,8 @@
     coverage_summary.py ROOT LLVM_COV.json [--out validation/coverage/reports/coverage.json]
 
 `just coverage` runs the tests `just check` runs (library, binary and integration tests, and the one
-example with a test) under `cargo llvm-cov`, exports its summary as JSON and hands it here. This keeps
+example with a test) under `cargo llvm-cov`, merges every test binary's coverage (`coverage_merge.py`, so
+no binary's unused record of a function hides another's counts) and hands the merged summary here. This keeps
 the production sources of `crates/*/src`, groups them by crate, and writes lines, functions and regions
 (covered, total, percent) for each crate and each file, stamped with the revision it ran at
 (`evidence_provenance.py`).

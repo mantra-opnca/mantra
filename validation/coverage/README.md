@@ -7,9 +7,9 @@ floor and a ratchet, not a proof of correctness: a covered line says a test ran 
 ## The rule
 
 - **Measured** by `just coverage`: `cargo llvm-cov` over the tests `just check` runs (library, binary and
-  integration tests of every crate, and the one example with a test), reduced by
-  `validation/scripts/coverage_summary.py` to lines, regions and functions of `crates/*/src`, per crate and
-  per file ([`reports/coverage.json`](reports/coverage.json), stamped with its revision). Tests, examples and
+  integration tests of every crate, and the one example with a test), merged binary by binary by
+  `validation/scripts/coverage_merge.py` and reduced by `validation/scripts/coverage_summary.py` to lines,
+  regions and functions of `crates/*/src`, per crate and per file ([`reports/coverage.json`](reports/coverage.json), stamped with its revision). Tests, examples and
   `crates/support` are not counted. The heavy tests (`just check-heavy`) and the on-demand studies are not run,
   so a path only they reach reads as uncovered. Test modules inside `src/` files are counted as lines, which
   lifts the percentages a little.
@@ -20,6 +20,18 @@ floor and a ratchet, not a proof of correctness: a covered line says a test ran 
   never lowers one. Lowering a floor is an edit to `floors.json` that a reviewer sees.
 - **Not in `just check`**: the instrumented build is slow (about 45 minutes the first time). Run
   `just coverage` before closing work that adds or moves code, and commit the report and the floors.
+
+**Why the binaries are merged one by one.** `cargo llvm-cov report` hands every test binary to one `llvm-cov`
+call, and `llvm-cov` keeps the first record of a function it meets. A binary that links a crate without calling
+one of its inlinable functions (`#[inline]`, or small enough that rustc inlines it across crates) carries an
+unused record of it with no counts, and when that binary sorts first the function reads as never run: the TUI's
+`compare` test binary hid `transport_coordinate_tangent` from the manifolds test that calls it, so a crate's
+number moved with tests added to other crates (mantra-manifolds read 0.09 under its floor at `458544c9d4` and
+0.24 under it at `96fd97d7`, with no change of its own). The profile's counts are global, so a binary that used
+a function reports its whole count: `coverage_merge.py` asks `llvm-cov` for each binary alone and keeps, per
+function, its best-covered record, the rule `llvm-cov` applies to the instantiations of one function. For a single
+binary its numbers equal `llvm-cov`'s own, file by file. `target/llvm-cov/html` is still `cargo llvm-cov`'s
+single-call view and can show such a function as unrun.
 
 The instrumented tests run on one rayon thread (`RAYON_NUM_THREADS=1`): the profile counters are shared, and
 a multi-threaded instrumented fit contends on them (a 2-iteration fit took 44 s on one thread and 223 s on
