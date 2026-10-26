@@ -59,6 +59,11 @@ OPTIMIZER_SERIAL_TIME_WHEN_ADDED_S = {
     # the start, declared converged (the observed Hessian at the fit's modes and at its stationary
     # reference, cold evaluations). The rtr row's `a` in the same run was 0.1125.
     "rtr-saddle-audit": 0.1690,
+    # Issue #306, measured on the tree of 8e9fe28a (14 threads): one generation of each population
+    # search, 28 cold candidates in a box of one chart unit about the start, unpolished. The rtr
+    # row's `a` in the same run was 0.1081.
+    "gage-generation": 0.2151,
+    "cma-es-generation": 0.2144,
 }
 OPTIMIZER_SERIAL_TIME_MARGIN = 1.25
 
@@ -270,7 +275,6 @@ def main():
 
     optimizer_catalog.require_accounted_for(
         [opt["optimizer"] for opt in opt_scaling],
-        excluded=optimizer_catalog.search_exclusions(),
         what="the parallel scaling report",
     )
     for opt in opt_scaling:

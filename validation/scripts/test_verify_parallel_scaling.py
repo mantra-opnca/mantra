@@ -105,8 +105,7 @@ class AmdahlFitTests(unittest.TestCase):
         sys.path.insert(0, str(SCRIPT.parent))
         import optimizer_catalog
         optimizer_catalog.require_accounted_for(
-            list(MODULE.OPTIMIZER_SERIAL_TIME_AT_3A203992_S),
-            excluded=optimizer_catalog.search_exclusions(),
+            list(MODULE.OPTIMIZER_SERIAL_TIME_AT_3A203992_S) + list(MODULE.OPTIMIZER_SERIAL_TIME_WHEN_ADDED_S),
             what="the recorded serial times")
 
     def test_rejects_nonpositive_timings(self):
