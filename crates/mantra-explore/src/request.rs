@@ -457,9 +457,9 @@ impl ExplorationRequest {
         );
         let max_axes = if matches!(self.design, DesignSpec::SaltelliSobol { .. }) {
             // A and B are the two halves of one 2d-dimensional sequence.
-            crate::sobol::MAX_DIMENSIONS / 2
+            mantra_engine::sobol::MAX_DIMENSIONS / 2
         } else if sobol || radial {
-            crate::sobol::MAX_DIMENSIONS
+            mantra_engine::sobol::MAX_DIMENSIONS
         } else {
             2
         };

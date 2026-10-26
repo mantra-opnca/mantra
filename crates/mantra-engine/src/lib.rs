@@ -71,6 +71,7 @@ mod second_order_pass;
 mod shared_block_solver;
 pub mod shrink_to_prior_mean;
 pub mod simulate;
+pub mod sobol;
 mod staged_absorption;
 pub mod step_trace;
 pub mod structural_marginalization;

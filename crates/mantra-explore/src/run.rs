@@ -3,8 +3,8 @@ use crate::minimize::{minimize, MinimizeSettings};
 use crate::report::*;
 use crate::request::*;
 use crate::sensitivity::{aggregate, failure_indicator, mean_variance, pick_freeze};
-use crate::sobol::ScrambledSobol;
 use mantra_data::SegmentedPopulation;
+use mantra_engine::sobol::ScrambledSobol;
 use mantra_information::{
     population_agq_nll_gradient_cached, population_laplace_nll_implicit_adjoint_gradient_cached,
 };

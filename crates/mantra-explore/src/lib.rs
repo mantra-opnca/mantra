@@ -16,10 +16,10 @@ mod report;
 mod request;
 mod run;
 mod sensitivity;
-mod sobol;
 
 pub use directional::*;
 pub use local_sensitivity::*;
+pub use mantra_engine::sobol::{ScrambledSobol, MAX_DIMENSIONS as MAX_SOBOL_DIMENSIONS};
 pub use minimize::{least_squares, minimize, MinimizeResult, MinimizeSettings, StallReason};
 pub use report::*;
 pub use request::*;
@@ -28,4 +28,3 @@ pub use run::{
     run_exploration, run_exploration_with, BlockMemo, Exploration, ExploreOptions, SurfaceBlocks,
     SurfaceContext,
 };
-pub use sobol::{ScrambledSobol, MAX_DIMENSIONS as MAX_SOBOL_DIMENSIONS};

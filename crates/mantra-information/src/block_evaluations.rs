@@ -422,6 +422,8 @@ pub enum BlockReader {
     MonteCarloInformation,
     /// A score test (issue #85): the score and observed Hessian at the null point.
     ScoreTest,
+    /// A population search (issue #306): the evaluation behind each candidate of the search.
+    GlobalSearch,
 }
 
 impl BlockReader {
@@ -444,6 +446,9 @@ impl BlockReader {
                 "an evaluation of a simulated replicate's score for the Monte Carlo information"
             }
             Self::ScoreTest => "the evaluation of the score and observed Hessian at the null point",
+            Self::GlobalSearch => {
+                "the evaluation of the objective behind a candidate of this search"
+            }
         }
     }
 
@@ -473,6 +478,9 @@ impl BlockReader {
             Self::ScoreTest => {
                 "the score, the information and the statistics read from them may be inexact"
             }
+            Self::GlobalSearch => {
+                "the values of those candidates were not ranked; each is a failed candidate"
+            }
         }
     }
 
@@ -493,9 +501,11 @@ impl BlockReader {
             }
             // An objective reader records no elimination; the wording is there for a record
             // merged from one that does.
-            Self::UncertaintyDraws | Self::SirCandidates | Self::Exploration | Self::Geometry => {
-                "when an evaluation eliminated the latent vector"
-            }
+            Self::UncertaintyDraws
+            | Self::SirCandidates
+            | Self::Exploration
+            | Self::Geometry
+            | Self::GlobalSearch => "when an evaluation eliminated the latent vector",
         }
     }
 
@@ -505,9 +515,11 @@ impl BlockReader {
             Self::Fit => "to those steps",
             Self::MonteCarloInformation => "to those scores",
             Self::ScoreTest => "to the score test",
-            Self::UncertaintyDraws | Self::SirCandidates | Self::Exploration | Self::Geometry => {
-                "to those evaluations"
-            }
+            Self::UncertaintyDraws
+            | Self::SirCandidates
+            | Self::Exploration
+            | Self::Geometry
+            | Self::GlobalSearch => "to those evaluations",
         }
     }
 
@@ -520,6 +532,7 @@ impl BlockReader {
             Self::Geometry => Some("the analysed point"),
             Self::MonteCarloInformation => None,
             Self::ScoreTest => Some("the null point"),
+            Self::GlobalSearch => Some("the reported point"),
         }
     }
 }
@@ -737,13 +750,14 @@ mod tests {
         }
     }
 
-    const READERS: [BlockReader; 6] = [
+    const READERS: [BlockReader; 7] = [
         BlockReader::Fit,
         BlockReader::UncertaintyDraws,
         BlockReader::SirCandidates,
         BlockReader::Exploration,
         BlockReader::Geometry,
         BlockReader::MonteCarloInformation,
+        BlockReader::GlobalSearch,
     ];
 
     fn three_evaluations() -> (BlockEvaluations, [BlockEvaluation; 3]) {
@@ -886,6 +900,13 @@ mod tests {
                 "during an evaluation of a simulated replicate's score for the Monte Carlo \
                  information:",
                 None,
+            ),
+            (
+                BlockReader::GlobalSearch,
+                "during the evaluation of the objective behind a candidate of this search: b (2 \
+                 evaluations), odd (1 evaluation); 3 of 9 block evaluations in all; the values \
+                 of those candidates were not ranked; each is a failed candidate",
+                Some("at the reported point"),
             ),
         ] {
             let record = report(&evaluations, BlockKind::Group, 3, &reported, reader).unwrap();
