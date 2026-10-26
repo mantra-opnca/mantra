@@ -1340,6 +1340,8 @@ validation-serial:
     python3 validation/scripts/render_saddle_reset.py . --mode full --check
     python3 validation/scripts/verify_saddle_reset.py . --mode full
     just global-start
+    python3 validation/scripts/render_global_start.py . --mode full --check
+    python3 validation/scripts/verify_global_start.py . --mode full
     just population-screening
     python3 validation/scripts/render_population_screening.py . --mode full --check
     python3 validation/scripts/verify_population_screening.py . --mode full

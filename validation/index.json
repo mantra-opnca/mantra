@@ -339,7 +339,7 @@
     "dir": "global_start",
     "evidence": "Population searches gage and cma-es (issue #306): an independent NumPy oracle re-deriving every recorded update of eight analytic searches (CMA-ES constants, ranking, recombination, step-size and covariance updates, Hansen 2011 injection clipping, refusals and IPOP; gage's elite set, both fitness-diversity rules, culling, hypermutation, spread-adaptive mutation, breeding, immigrants, both reinsertion triggers, seeds, centroids, archive and pilot/refused initial populations), with five planted production defects each caught; Himmelblau and rotated Rastrigin surfaces over seeded runs; S3 of uncertainty_failure searched through the optimizer catalog with an rtr polish; bitwise thread invariance.",
     "tier": "every commit",
-    "runs": "Tests every commit (`cargo test -p mantra-fit --test global_search`, `--test global_search_fit`); `just global-start` (smoke, run by `just validation`); the full study on demand (`just global-start-full`)"
+    "runs": "Tests every commit (`cargo test -p mantra-fit --test global_search`, `--test global_search_fit`); `just global-start` (smoke, run by `just validation`); the full study on demand (`just global-start-full`: the oracle at four times the budgets, twenty seeded runs per analytic surface with a five-dimensional rotated Rastrigin, S3 at three times the budget; its page is checked by `just validation`)"
   },
   {
     "dir": "group_uncertainty",

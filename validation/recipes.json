@@ -769,6 +769,14 @@
    ],
    "seconds": 143.9
   },
+  "global-start-full": {
+   "head": "61b9e4d6cf628d32ac95551ba1bee72efbbd8308",
+   "reports": [
+    "validation/global_start/reports/oracle.json",
+    "validation/global_start/reports/study.json"
+   ],
+   "seconds": 23.4
+  },
   "global-start-identifiability": {
    "head": "150d648d3ae7654db3442f25c8ba783762c6130b",
    "reports": [
@@ -1222,14 +1230,14 @@
    "seconds": 881.8
   },
   "validation-large-scale": {
-   "head": "0a3196326ac9095dac10d80c8b08b9f6c8557221",
+   "head": "61b9e4d6cf628d32ac95551ba1bee72efbbd8308",
    "reports": [
     "validation/large_scale/reports/large_scale_validation_benchmark.json",
     "validation/large_scale/reports/large_scale_verification_summary.json",
     "validation/parallel/reports/parallel_scaling_report.json",
     "validation/parallel/reports/parallel_verification_summary.json"
    ],
-   "seconds": 232.2
+   "seconds": 41.2
   }
  }
 }

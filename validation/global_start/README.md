@@ -1,7 +1,7 @@
 # Population searches: gage and cma-es (issue #306)
 
 <!-- provenance:start -->
-The study was computed at `9c54572b46` (`full` tier).
+The study was computed at `61b9e4d6cf` (`full` tier).
 <!-- provenance:end -->
 
 `gage` (a real-coded genetic algorithm with the owner's population-management operators) and
@@ -35,7 +35,7 @@ unweighted means, no step-size update, a hypermutation exponent of `d`, and a re
 that never fires.
 
 <!-- oracle:start -->
-The NumPy oracle re-derived every recorded update of 9 searches (13397 candidates): 49306 checks, 0 failed. Computed at `9c54572b46`.
+The NumPy oracle re-derived every recorded update of 9 searches (13397 candidates): 49306 checks, 0 failed. Computed at `61b9e4d6cf`.
 
 | Check | Count |
 |---|---:|

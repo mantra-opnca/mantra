@@ -684,5 +684,13 @@
    "smoke"
   ],
   "write": true
+ },
+ {
+  "script": "render_global_start.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true
  }
 ]

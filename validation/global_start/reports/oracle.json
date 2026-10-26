@@ -1,0 +1,117 @@
+{
+  "mode": "full",
+  "passed": true,
+  "cases": [
+    {
+      "name": "cma_es",
+      "steps": 84,
+      "candidates": 504,
+      "stop": "objective_flat",
+      "failures": 0
+    },
+    {
+      "name": "cma_es_ipop_injection_resample",
+      "steps": 172,
+      "candidates": 2403,
+      "stop": "budget_exhausted",
+      "failures": 0
+    },
+    {
+      "name": "cma_es_half_failing",
+      "steps": 86,
+      "candidates": 516,
+      "stop": "objective_flat",
+      "failures": 0
+    },
+    {
+      "name": "cma_es_refused",
+      "steps": 84,
+      "candidates": 504,
+      "stop": "objective_flat",
+      "failures": 0
+    },
+    {
+      "name": "gage_prototype_uniform",
+      "steps": 80,
+      "candidates": 2400,
+      "stop": "budget_exhausted",
+      "failures": 0
+    },
+    {
+      "name": "gage_sharing_pilot_sobol",
+      "steps": 123,
+      "candidates": 3600,
+      "stop": "budget_exhausted",
+      "failures": 0
+    },
+    {
+      "name": "gage_uniform_crossover",
+      "steps": 53,
+      "candidates": 1600,
+      "stop": "budget_exhausted",
+      "failures": 0
+    },
+    {
+      "name": "gage_failures",
+      "steps": 53,
+      "candidates": 1600,
+      "stop": "budget_exhausted",
+      "failures": 0
+    },
+    {
+      "name": "gage_refused",
+      "steps": 9,
+      "candidates": 270,
+      "stop": "insufficient_finite_candidates",
+      "failures": 0
+    }
+  ],
+  "checks": {
+    "archive": 13054,
+    "cma_carry": 419,
+    "cma_clipped": 1,
+    "cma_constants": 4264,
+    "cma_ipop": 6,
+    "cma_rank": 426,
+    "cma_refusal": 428,
+    "cma_sampling": 3644,
+    "cma_update": 2544,
+    "gage_archive": 318,
+    "gage_breeding": 15086,
+    "gage_diversity": 1500,
+    "gage_hypermutation": 632,
+    "gage_initial": 119,
+    "gage_injection": 4270,
+    "gage_pilot": 28,
+    "gage_pool": 318,
+    "gage_refusal": 318,
+    "gage_reinitial": 60,
+    "gage_reinsertion": 300,
+    "gage_size": 634,
+    "gage_sobol": 402,
+    "gage_spread": 534,
+    "mode": 1
+  },
+  "largest_deviation": {
+    "cma_C": 5.37848231588495e-16,
+    "cma_constants": 7.58438041707374e-16,
+    "cma_mean": 4.440892098500626e-16,
+    "cma_p_c": 6.57311845963666e-16,
+    "cma_p_sigma": 7.374558750833046e-16,
+    "cma_sampling_over_tolerance": 0.011356125925958522,
+    "cma_sigma": 2.300494187820956e-16,
+    "gage_archive_reinsertion": 0.0,
+    "gage_centroid": 2.952282453941211e-15,
+    "gage_diversity_weights": 5.937198090967892e-16,
+    "gage_immigrant": 0.0,
+    "gage_rates": 1.1102230246251565e-16,
+    "gage_seed": 0.0
+  },
+  "failures": [],
+  "not_rederived": [
+    "the keyed ChaCha streams (the oracle reads the recorded draws)",
+    "the scrambled Sobol' points (checked to lie in the box)"
+  ],
+  "head": "61b9e4d6cf628d32ac95551ba1bee72efbbd8308",
+  "working_tree_dirty": false
+}

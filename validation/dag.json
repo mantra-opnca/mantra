@@ -1929,6 +1929,20 @@
     130,
     196
    ]
+  },
+  {
+   "command": "python3 validation/scripts/render_global_start.py . --mode full --check",
+   "seconds": 0.1,
+   "after": [
+    300
+   ]
+  },
+  {
+   "command": "python3 validation/scripts/verify_global_start.py . --mode full",
+   "seconds": 0.0,
+   "after": [
+    301
+   ]
   }
  ],
  "epilogue": [
