@@ -91,38 +91,95 @@ row's best case at once, and the box is decided there, with no sampling.
 
 ## `gage`
 
-The owner's R prototype's genetic algorithm, with its population-management ("genetic
-engineering") operators named by their standard terms. A generation is `population` candidates, and
-every injection is charged inside it:
+The owner's R prototype (`GABranch` and its helpers `BreedVects`, `MutationCoef` and `TestCoefs`)
+is a genetic algorithm with population-management ("genetic engineering") operators. `gage` is that
+algorithm, each operator named by its standard term and declared in the request.
+
+A generation is `population` candidates, and every injection is charged inside it.
 
 1. Evaluate, archive every candidate, and keep the best-ever archive (`archive_size` distinct finite
    candidates).
 2. The elite set is the best `ceil(elite_fraction * population)` finite candidates.
-3. **Fitness-diversity weighted parent selection** (optional): `sample` draws without replacement
-   from the finite candidates outside the elite set. Weights are
-   `exp(-(f - mean f) / (T sd f)) * Phi(mean_j |z_j|)` (`prototype_product`), or the fitness term
-   over the niche count `sum_k sh(d_ik)` (`sharing`, Goldberg & Richardson 1987, radius in chart
-   units). A zero-spread coordinate contributes nothing and is counted.
+3. **Fitness-diversity weighted parent selection** (optional). `sample` draws are made without
+   replacement from the finite candidates outside the elite set. Weights are
+   `exp(-(f - mean f) / (T sd f)) * Phi(mean_j |z_j|)` (`prototype_product`); the mean runs over the
+   coordinates with a spread, as the prototype's `rowMeans(abs(scale(.SD)), na.rm = TRUE)` does.
+   The alternative, `sharing`, uses the fitness term over the niche count `sum_k sh(d_ik)`
+   (Goldberg & Richardson 1987, radius in chart units).
 4. The pool `E ∪ S` is culled uniformly to `max_parents`. Fewer than two distinct parents refuses the
-   update (`insufficient_finite_candidates`) and keeps the last pool.
-5. **Diversity-triggered hypermutation** (optional): `d` parents equal to an earlier one raise the
-   per-gene rate to `1 - (1 - p)^(1 + d)`. **Spread-adaptive mutation** (optional) raises a
-   coordinate's rate once a declared share of the budget is spent.
-6. Offspring: two distinct parents drawn uniformly, uniform crossover with the declared split,
-   random-reset mutation in the box.
-7. Injections for the next generation, each optional and counted:
+   update (`insufficient_finite_candidates`), and the last pool is kept.
+5. **Diversity-triggered hypermutation** (optional). When `d` parents equal an earlier one, the
+   per-gene rate rises to `1 - (1 - p)^(1 + d)`.
+6. Offspring. Two distinct parents are drawn uniformly. Crossover is either:
+   - `fixed_fraction`, the prototype's: genes at or below the `split` quantile (type 7) of the
+     child's uniforms come from the first parent; or
+   - `uniform`: an independent draw per gene.
+
+   Then random-reset mutation in the box.
+7. **Spread-adaptive mutation** (optional, the prototype's `stadj`). Once a declared share of the
+   budget is spent:
+   - each coordinate's variance over the run's distinct finite candidates after its first
+     generation is standardized across the coordinates;
+   - a coordinate with `Prob = 1 - Phi(z) < 1/2` keeps the multiplier `multiplier / Prob`;
+   - a selected coordinate gets a second mutation pass at `1 - (1 - p)^multiplier`.
+
+   A coordinate scale profiling replaces is left out, as the prototype leaves out a volume `vadj`
+   adjusts.
+8. Injections for the next generation, in the prototype's order, each optional and counted:
    - **random immigrants** (uniform or Sobol');
-   - **elitist archive reinsertion**, periodic and on regression, each trigger recorded;
    - **seeded injection**, never clipped;
-   - **fitness-weighted centroids** at log-uniform temperatures in objective units, over the
-     finite history. They are not invariant to rescaling the objective, which is stated here
-     rather than hidden.
-8. **Pilot-run initialization** (optional): short pilot runs whose winners define the initial
-   population.
+   - **elitist archive reinsertion**, periodic and on regression, each trigger recorded;
+   - **fitness-weighted centroids**, at log-uniform temperatures in objective units, over the run's
+     distinct finite candidates. These are not invariant to rescaling the objective, and that is
+     stated rather than hidden.
+9. **Pilot-run initialization** (optional, the prototype's `bootboost`). Short core-GA runs (no
+   population-management operator) at their own size produce winners. The initial population is
+   those winners plus `N(mean, sd)` draws from them.
+10. **Proven scale profiling** (optional, stage 6; `scale_profile`). Every sampled candidate's value
+    of a coordinate the compiler proves a pure output scale is replaced before scoring, with
+    `median_ratio` (the prototype's `vadj`) or the likelihood's closed-form `eta = 0` profile. It is
+    refused by name where the separation is not proven.
 
 The step `sigma_collapsed` reads is the largest standard deviation of a coordinate over the pool's
-distinct points. Uniform crossover and random reset find basins well and refine within one poorly,
-which is the published experience (Pillai et al. 2017) and why a polish exists.
+distinct points. Random-reset mutation and crossover find basins well and refine within one poorly.
+That matches the published experience (Pillai et al. 2017) and is why a polish exists.
+
+### The prototype's arguments
+
+| Prototype | Request |
+|---|---|
+| `gsize`, plus `fpg`, `recm`, seed copies and `ttnum` | `population` (injections are charged inside it) |
+| `reprate` | `elite_fraction` (of `population`) |
+| `strat`, `stratm` | `diversity_selection { rule: prototype_product { temperature: 1 }, sample: floor(elite / stratm) }` |
+| the cull to `floor(reprate * gsize)` | `max_parents` = the elite's size |
+| `split` | `crossover: fixed_fraction { split }` |
+| `mrate`, `rnge` | `mutation: random_reset { per_gene_probability }`, the box |
+| `unstag` | `hypermutation_on_duplicates` |
+| `fpg` | `random_immigrants { per_generation, source: uniform }` |
+| `injval`, `injm`, `injgen` (current generation, 1-based) | `seeded_injection { generations: injgen, copies }` (the generation entered, 0-based) |
+| `recy`, `recm`, `recw`, `recyovr` | `archive_reinsertion { copies: recm, every_generations: floor(gens * recw), on_regression: recyovr, source: best_ever }` |
+| `trythis`, `ttnum` (`r = 10^U(-0.3, 0.3)`) | `centroid_injection { per_generation: ttnum, temperature_range: [0.5, 2.0] }` |
+| `stadj`, `stchk`, `stmut` | `spread_adaptive_mutation { after_budget_fraction: stchk, multiplier: stmut }` |
+| `bootboost` (5 runs of 100 × 10) | `pilot_runs { runs: 5, population: 100, generations: 10 }` |
+| `vadj` | `scale_profile { coordinate, rule: median_ratio }`, only where the separation is proven |
+| `fixed` | the coordinates the request does not name, held at the package's values |
+| `gens` | `budget.evaluations` |
+
+### Deliberate deviations, from the issue's contract
+
+- **Injections.** They are charged inside `population` rather than added to `gsize`, so a
+  generation's size is fixed and its offspring count varies.
+- **Failures.** A failed candidate has no value and ranks below every finite one. The prototype
+  gives it `failrun = 1e10`.
+- **No sole parents.** A generation with fewer than two distinct parents is refused and the last
+  pool kept. The prototype restarts the whole run once (`redo`) when every non-elite candidate
+  fails.
+- **Pilot draws.** They stay in the box (the declared box policy). The prototype's `rnorm` draws
+  can leave it, and the prototype puts the winners at random positions rather than first.
+- **Fitness.** It is the fit's own declared objective, not the prototype's AICc on a naive pooled
+  residual sum of squares.
+- **Centroid overflow.** The centroid weights are shifted by the best value. The prototype's
+  unshifted `exp(-aicc * r)` overflows at large negative AICc.
 
 ## `cma-es`
 

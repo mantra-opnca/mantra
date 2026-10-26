@@ -3,7 +3,7 @@
 > **Smoke slice.** This page is the reduced run of this study at the current tree, rewritten by `just validation`. The full study is [`README.md`](README.md), regenerated on demand by `just global-start-full`; a smoke run never writes it.
 
 <!-- provenance:start -->
-The study was computed at `dfc4154800` (`smoke` tier).
+The study was computed at a working tree based at `fc09d01065` with uncommitted changes to the code (`smoke` tier).
 <!-- provenance:end -->
 
 <!-- figure:start -->
@@ -11,11 +11,11 @@ The study was computed at `dfc4154800` (`smoke` tier).
 <!-- figure:end -->
 
 <!-- oracle:start -->
-The NumPy oracle re-derived every recorded update of 8 searches (3170 candidates): 12654 checks, 0 failed. Computed at a working tree based at `dfc4154800` with uncommitted changes to the code.
+The NumPy oracle re-derived every recorded update of 9 searches (3870 candidates): 15225 checks, 0 failed. Computed at a working tree based at `fc09d01065` with uncommitted changes to the code.
 
 | Check | Count |
 |---|---:|
-| `archive` | 2968 |
+| `archive` | 3673 |
 | `cma_carry` | 193 |
 | `cma_clipped` | 1 |
 | `cma_constants` | 1984 |
@@ -24,19 +24,20 @@ The NumPy oracle re-derived every recorded update of 8 searches (3170 candidates
 | `cma_refusal` | 200 |
 | `cma_sampling` | 1149 |
 | `cma_update` | 1176 |
-| `gage_archive` | 62 |
-| `gage_breeding` | 2958 |
-| `gage_diversity` | 265 |
-| `gage_hypermutation` | 120 |
-| `gage_initial` | 90 |
-| `gage_injection` | 720 |
+| `gage_archive` | 88 |
+| `gage_breeding` | 4124 |
+| `gage_diversity` | 350 |
+| `gage_hypermutation` | 172 |
+| `gage_initial` | 119 |
+| `gage_injection` | 1012 |
 | `gage_pilot` | 28 |
-| `gage_pool` | 62 |
-| `gage_refusal` | 62 |
+| `gage_pool` | 88 |
+| `gage_refusal` | 88 |
 | `gage_reinitial` | 60 |
-| `gage_reinsertion` | 53 |
-| `gage_size` | 122 |
-| `gage_sobol` | 180 |
+| `gage_reinsertion` | 70 |
+| `gage_size` | 174 |
+| `gage_sobol` | 132 |
+| `gage_spread` | 143 |
 | `mode` | 1 |
 
 | Quantity | Largest deviation from the independent recomputation |
@@ -49,8 +50,8 @@ The NumPy oracle re-derived every recorded update of 8 searches (3170 candidates
 | `cma_sampling_over_tolerance` | 0.0556 |
 | `cma_sigma` | 3.62e-16 |
 | `gage_archive_reinsertion` | 0 |
-| `gage_centroid` | 1.89e-15 |
-| `gage_diversity_weights` | 5.84e-16 |
+| `gage_centroid` | 1.21e-15 |
+| `gage_diversity_weights` | 5.94e-16 |
 | `gage_immigrant` | 0 |
 | `gage_rates` | 1.11e-16 |
 | `gage_seed` | 0 |
@@ -60,9 +61,9 @@ The NumPy oracle re-derived every recorded update of 8 searches (3170 candidates
 | Surface | Algorithm | Budget | Runs | Known minima in the inventory (mean) | Runs holding every minimum | Runs reaching a global minimum (value <= 0.05) | Best value (min) | Best value (max) | Stops |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
 | `himmelblau` | `cma_es_ipop` | 2000 | 4 | 2.00 of 4 | 0 / 4 | 4 / 4 | 1.893e-13 | 2.221e-12 | budget_exhausted |
-| `himmelblau` | `gage_full_engineering` | 2000 | 4 | 0.50 of 4 | 0 / 4 | 2 / 4 | 9.926e-04 | 0.09234 | budget_exhausted, objective_flat |
+| `himmelblau` | `gage_full_engineering` | 2000 | 4 | 0.50 of 4 | 0 / 4 | 2 / 4 | 0.0141 | 0.3374 | budget_exhausted |
 | `rotated_rastrigin_2` | `cma_es_ipop` | 3000 | 4 | 1.00 of 1 | 4 / 4 | 4 / 4 | 1.247e-12 | 2.186e-11 | budget_exhausted |
-| `rotated_rastrigin_2` | `gage_full_engineering` | 3000 | 4 | 0.00 of 1 | 0 / 4 | 0 / 4 | 1 | 3.142 | objective_flat |
+| `rotated_rastrigin_2` | `gage_full_engineering` | 3000 | 4 | 0.00 of 1 | 0 / 4 | 0 / 4 | 0.1067 | 0.9963 | budget_exhausted |
 <!-- analytic:end -->
 
 <!-- s3:start -->
@@ -71,14 +72,23 @@ Reference minimum 391.4926 (`validation/uncertainty_failure`). Each search ranks
 | Search | Candidates | Search's best | Search stop | Basins | Polished | Fit objective | Converged | Reaches the reference | Twins reached | Alternative optima | Same optimum |
 |---|---:|---:|---|---:|---:|---:|---|---|---|---:|---:|
 | `cma-es` | 400 | 403.3442 | `budget_exhausted` | 1 | 1 | 391.4925738 | yes | yes | KA > KE | 0 | 0 |
-| `gage` | 400 | 522.0847 | `budget_exhausted` | 14 | 2 | 391.4925738 | yes | yes | KA < KE | 0 | 1 |
+| `gage` | 400 | 640.4441 | `budget_exhausted` | 10 | 2 | 391.4925738 | yes | yes | KA < KE | 0 | 1 |
 <!-- s3:end -->
+
+<!-- unpolished:start -->
+The same searches with no polish: the result is the search's best candidate, and no local optimizer runs on it.
+
+| Search | Candidates | Fit objective | Above the reference | Stop | Converged | Local iterations | KA | KE | Log distance to the nearer twin |
+|---|---:|---:|---:|---|---|---:|---:|---:|---:|
+| `cma-es` | 400 | 403.3442 | 11.85 | `budget_exhausted` | no | 0 | 1.076 | 0.1014 | 0.0128 |
+| `gage` | 400 | 640.4441 | 249 | `budget_exhausted` | no | 0 | 0.06499 | 1.725 | 0.651 |
+<!-- unpolished:end -->
 
 <!-- threads:start -->
 | Search (S3, 120 candidates) | Threads | Result and archive bitwise equal | SHA-256 (prefix) |
 |---|---|---|---|
 | `cma-es` | 1 vs 4 | yes | `2cb7da3316aea70a` |
-| `gage` | 1 vs 4 | yes | `bfb0997d2d116764` |
+| `gage` | 1 vs 4 | yes | `c290c013e8e77135` |
 <!-- threads:end -->
 
 <!-- evidence-tier: smoke -->

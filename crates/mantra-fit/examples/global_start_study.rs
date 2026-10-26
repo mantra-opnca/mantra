@@ -73,22 +73,27 @@ fn cma(population: Option<usize>, initial_step: f64, restarts: Restarts) -> Sear
     })
 }
 
+/// gage configured as the owner's prototype maps onto the request: `reprate` the elite share, a
+/// diversity sample of ten times the elite (`stratm = 0.1`) culled back to the elite's size, the
+/// prototype's fixed-fraction crossover, `unstag`, `fpg`, `recy` with `recyovr`, and `trythis`
+/// at `r = 10^U(-0.3, 0.3)`.
 fn gage(population: usize) -> SearchAlgorithm {
+    let elite = (0.1 * population as f64).ceil() as usize;
     SearchAlgorithm::Gage(GageSpec {
         population,
         elite_fraction: 0.1,
-        max_parents: population / 3,
+        max_parents: elite,
         archive_size: 5,
         initial_population: InitialPopulation::Uniform,
         include_package_start: false,
-        crossover: Crossover::Uniform { split: 0.5 },
+        crossover: Crossover::FixedFraction { split: 0.5 },
         mutation: Mutation::RandomReset {
             per_gene_probability: 0.1,
         },
         engineering: Engineering {
             diversity_selection: Some(DiversitySelection {
                 rule: DiversityRule::PrototypeProduct { temperature: 1.0 },
-                sample: population / 5,
+                sample: 10 * elite,
             }),
             random_immigrants: Some(RandomImmigrants {
                 per_generation: population / 10,
@@ -108,6 +113,7 @@ fn gage(population: usize) -> SearchAlgorithm {
             hypermutation_on_duplicates: true,
             spread_adaptive_mutation: None,
             pilot_runs: None,
+            scale_profile: None,
         },
     })
 }
@@ -410,6 +416,49 @@ fn s3_arms(full: bool) -> Value {
     Value::Array(arms)
 }
 
+/// The searches as estimators on their own (the owner's framing, issue #306): the same requests
+/// with no polish. The result is the search's best candidate; nothing local runs on it.
+fn s3_unpolished(full: bool) -> Value {
+    let budget = if full { 1_200 } else { 400 };
+    // The twin minima `validation/uncertainty_failure` records: (KA, KE) and its exchange.
+    let twins = [[1.083_f64, 0.1025], [0.1025, 1.083]];
+    let mut arms = Vec::new();
+    for (optimizer, algorithm) in [
+        (
+            OptimizerKind::CmaEs,
+            cma(None, 1.0, Restarts::Ipop { max_restarts: 4 }),
+        ),
+        (OptimizerKind::Gage, gage(40)),
+    ] {
+        let (fitted, wall) = fit(optimizer, s3_request(algorithm, budget, false), 2);
+        let report = fitted.global_search.as_deref().unwrap();
+        let (ka, ke) = (parameter(&fitted, "KA"), parameter(&fitted, "KE"));
+        let nearest_twin_log_distance = twins
+            .iter()
+            .map(|t| {
+                ((mantra_types::math::ln(ka / t[0])).powi(2)
+                    + (mantra_types::math::ln(ke / t[1])).powi(2))
+                .sqrt()
+            })
+            .fold(f64::INFINITY, f64::min);
+        arms.push(json!({
+            "optimizer": optimizer.name(),
+            "evaluated": report.totals.evaluated,
+            "objective": fitted.objective,
+            "search_best": report.best.value,
+            "gap_to_reference": fitted.objective - S3_MINIMUM,
+            "stop": report.stop,
+            "converged": fitted.converged,
+            "local_iterations": fitted.iterations.len(),
+            "KA": ka,
+            "KE": ke,
+            "nearest_twin_log_distance": nearest_twin_log_distance,
+            "wall_seconds": wall,
+        }));
+    }
+    Value::Array(arms)
+}
+
 fn digest(fit: &FitResult) -> String {
     let report = fit.global_search.as_deref().unwrap();
     let mut text = serde_json::to_string(fit).unwrap();
@@ -458,6 +507,7 @@ fn main() {
         "s3": {
             "reference_objective": S3_MINIMUM,
             "arms": s3_arms(full),
+            "unpolished": s3_unpolished(full),
         },
         "thread_invariance": thread_invariance(),
     });

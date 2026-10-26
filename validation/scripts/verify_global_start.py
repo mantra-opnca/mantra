@@ -45,6 +45,13 @@ def main():
         claim(arm["reaches_reference"] and arm["converged"], f"S3 {arm['optimizer']} did not reach the reference")
         for p in arm["polished"]:
             claim(p["failure"] is None, f"S3 {arm['optimizer']}: a polish fit failed: {p['failure']}")
+    # Unpolished, a search is its own estimator: its result is its best candidate, no local step
+    # runs, and it is converged only on a declared stop test.
+    for arm in study["s3"]["unpolished"]:
+        claim(arm["objective"] == arm["search_best"], f"unpolished {arm['optimizer']}: the result is not the best candidate")
+        claim(arm["local_iterations"] == 0, f"unpolished {arm['optimizer']}: a local optimizer ran")
+        claim(arm["converged"] == (arm["stop"] in ("objective_flat", "sigma_collapsed")),
+              f"unpolished {arm['optimizer']}: converged does not follow the stop")
     # CMA-ES with IPOP reaches a global minimum in every run on every analytic surface the smoke
     # tier holds; no run's budget is exceeded.
     for row in study["analytic"]:

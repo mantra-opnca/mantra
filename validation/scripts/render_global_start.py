@@ -113,6 +113,22 @@ def s3_block(study):
     )
 
 
+def unpolished_block(study):
+    s3 = study["s3"]
+    rows = [[f"`{arm['optimizer']}`", str(arm["evaluated"]), number(arm["objective"], 7),
+             number(arm["gap_to_reference"], 4), f"`{arm['stop']}`", "yes" if arm["converged"] else "no",
+             str(arm["local_iterations"]), number(arm["KA"]), number(arm["KE"]),
+             number(arm["nearest_twin_log_distance"], 3)]
+            for arm in s3["unpolished"]]
+    return (
+        "The same searches with no polish: the result is the search's best candidate, and no local "
+        "optimizer runs on it.\n\n"
+        + table(["Search", "Candidates", "Fit objective", "Above the reference", "Stop", "Converged",
+                 "Local iterations", "KA", "KE", "Log distance to the nearer twin"],
+                ["---", "---:", "---:", "---:", "---", "---", "---:", "---:", "---:", "---:"], rows)
+    )
+
+
 def threads_block(study):
     rows = [[f"`{row['optimizer']}`", " vs ".join(str(t) for t in row["threads"]),
              "yes" if row["identical"] else "**no**", f"`{row['sha256'][:16]}`"]
@@ -132,6 +148,7 @@ def blocks(study, oracle, mode):
         "oracle": oracle_block(oracle),
         "analytic": analytic_block(study),
         "s3": s3_block(study),
+        "unpolished": unpolished_block(study),
         "threads": threads_block(study),
     }
 

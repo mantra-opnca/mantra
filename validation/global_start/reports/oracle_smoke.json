@@ -32,15 +32,22 @@
     },
     {
       "name": "gage_prototype_uniform",
-      "steps": 10,
-      "candidates": 300,
-      "stop": "objective_flat",
+      "steps": 20,
+      "candidates": 600,
+      "stop": "budget_exhausted",
       "failures": 0
     },
     {
       "name": "gage_sharing_pilot_sobol",
-      "steps": 30,
+      "steps": 33,
       "candidates": 900,
+      "stop": "budget_exhausted",
+      "failures": 0
+    },
+    {
+      "name": "gage_uniform_crossover",
+      "steps": 13,
+      "candidates": 400,
       "stop": "budget_exhausted",
       "failures": 0
     },
@@ -60,7 +67,7 @@
     }
   ],
   "checks": {
-    "archive": 2968,
+    "archive": 3673,
     "cma_carry": 193,
     "cma_clipped": 1,
     "cma_constants": 1984,
@@ -69,19 +76,20 @@
     "cma_refusal": 200,
     "cma_sampling": 1149,
     "cma_update": 1176,
-    "gage_archive": 62,
-    "gage_breeding": 2958,
-    "gage_diversity": 265,
-    "gage_hypermutation": 120,
-    "gage_initial": 90,
-    "gage_injection": 720,
+    "gage_archive": 88,
+    "gage_breeding": 4124,
+    "gage_diversity": 350,
+    "gage_hypermutation": 172,
+    "gage_initial": 119,
+    "gage_injection": 1012,
     "gage_pilot": 28,
-    "gage_pool": 62,
-    "gage_refusal": 62,
+    "gage_pool": 88,
+    "gage_refusal": 88,
     "gage_reinitial": 60,
-    "gage_reinsertion": 53,
-    "gage_size": 122,
-    "gage_sobol": 180,
+    "gage_reinsertion": 70,
+    "gage_size": 174,
+    "gage_sobol": 132,
+    "gage_spread": 143,
     "mode": 1
   },
   "largest_deviation": {
@@ -93,8 +101,8 @@
     "cma_sampling_over_tolerance": 0.05562588415484077,
     "cma_sigma": 3.615920215847784e-16,
     "gage_archive_reinsertion": 0.0,
-    "gage_centroid": 1.887379141862766e-15,
-    "gage_diversity_weights": 5.837231010745747e-16,
+    "gage_centroid": 1.2054724813956732e-15,
+    "gage_diversity_weights": 5.937198090967892e-16,
     "gage_immigrant": 0.0,
     "gage_rates": 1.1102230246251565e-16,
     "gage_seed": 0.0
@@ -104,6 +112,6 @@
     "the keyed ChaCha streams (the oracle reads the recorded draws)",
     "the scrambled Sobol' points (checked to lie in the box)"
   ],
-  "head": "dfc415480021d737951085a832bff82f13262409",
+  "head": "fc09d01065800fac9fd6055da70195291e1c8a54",
   "working_tree_dirty": true
 }

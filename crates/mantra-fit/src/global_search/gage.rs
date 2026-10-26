@@ -51,6 +51,10 @@ pub(crate) struct Gage<'a> {
     /// The draws behind the population `propose` last built from scratch, for the oracle's step
     /// record.
     initial_draws: Option<serde_json::Value>,
+    /// The prototype's `stadj` selection: each coordinate's latest multiplier, once selected.
+    boosted: Vec<Option<f64>>,
+    /// A coordinate left out of `stadj` (the prototype leaves out a volume `vadj` profiles).
+    spread_excluded: Option<usize>,
 }
 
 /// The sample standard deviation.
@@ -126,7 +130,16 @@ impl<'a> Gage<'a> {
             pilot_winners: None,
             pilot,
             initial_draws: None,
+            boosted: vec![None; n],
+            spread_excluded: None,
         })
+    }
+
+    /// Leaves `coordinate` out of spread-adaptive mutation (a profiled scale, as the prototype
+    /// leaves out a volume `vadj` adjusts).
+    pub(crate) fn without_spread_on(mut self, coordinate: Option<usize>) -> Self {
+        self.spread_excluded = coordinate;
+        self
     }
 
     pub(crate) fn with_pilot_winners(mut self, winners: Vec<Vec<f64>>) -> Self {
@@ -325,21 +338,25 @@ impl<'a> Gage<'a> {
                     .map(|j| sd(&remainder.iter().map(|c| c.point[j]).collect::<Vec<_>>()))
                     .collect();
                 let zero_spread = coordinate_sd.iter().filter(|s| **s == 0.0).count();
+                // The mean over the coordinates with a spread, as the prototype's
+                // `rowMeans(abs(scale(.SD)), na.rm = TRUE)` drops a column `scale` leaves NaN.
+                let spread = n - zero_spread;
                 let weights = remainder
                     .iter()
                     .zip(&fitness)
                     .map(|(candidate, fitness)| {
-                        let distance = (0..n)
-                            .map(|j| {
-                                if coordinate_sd[j] > 0.0 {
+                        let distance = if spread == 0 {
+                            0.0
+                        } else {
+                            (0..n)
+                                .filter(|&j| coordinate_sd[j] > 0.0)
+                                .map(|j| {
                                     ((candidate.point[j] - coordinate_mean[j]) / coordinate_sd[j])
                                         .abs()
-                                } else {
-                                    0.0
-                                }
-                            })
-                            .sum::<f64>()
-                            / n as f64;
+                                })
+                                .sum::<f64>()
+                                / spread as f64
+                        };
                         fitness + mantra_model::log_standard_normal_cdf_with_mills(distance).0
                     })
                     .collect();
@@ -542,6 +559,12 @@ impl Algorithm for Gage<'_> {
             }
             operators.insert("immigrants".into(), immigrants.per_generation as f64);
         }
+        // The prototype's order: immigrants, seeds, reinsertions, centroids.
+        let before = injected.len();
+        self.seeds_into(next_generation, &mut injected);
+        if injected.len() > before {
+            operators.insert("seeds".into(), (injected.len() - before) as f64);
+        }
         if let Some(reinsertion) = engineering.archive_reinsertion {
             let periodic = reinsertion.every_generations > 0
                 && next_generation.is_multiple_of(reinsertion.every_generations);
@@ -587,13 +610,21 @@ impl Algorithm for Gage<'_> {
                 }
             }
         }
-        let before = injected.len();
-        self.seeds_into(next_generation, &mut injected);
-        if injected.len() > before {
-            operators.insert("seeds".into(), (injected.len() - before) as f64);
-        }
         if let Some(centroids) = engineering.centroid_injection {
-            let history: Vec<&Candidate> = context.finite().collect();
+            // The run's own finite candidates, a point repeated within one generation once (the
+            // prototype averages over `unique(BigDT)`, its run's table).
+            let mut seen = std::collections::BTreeSet::new();
+            let history: Vec<&Candidate> = context
+                .finite()
+                .filter(|c| c.pilot == context.pilot)
+                .filter(|c| {
+                    let key: Vec<u64> = std::iter::once(c.restart as u64)
+                        .chain(std::iter::once(c.generation as u64))
+                        .chain(c.point.iter().map(|x| x.to_bits()))
+                        .collect();
+                    seen.insert(key)
+                })
+                .collect();
             if let Some(best) = history.iter().map(|c| c.value().unwrap()).reduce(f64::min) {
                 let [low, high] = centroids.temperature_range;
                 for i in 0..centroids.per_generation {
@@ -675,24 +706,22 @@ impl Algorithm for Gage<'_> {
         if duplicates > 0 {
             operators.insert("duplicates".into(), duplicates as f64);
         }
-        let mut rates = vec![rate; n];
+        let rates = vec![rate; n];
         if let Some(spread) = engineering.spread_adaptive_mutation {
-            if context.spent as f64 >= spread.after_budget_fraction * context.total_budget as f64
-                && finite.len() >= 2
-            {
-                let mut boosted = 0usize;
-                for (j, slot) in rates.iter_mut().enumerate() {
-                    let spread_j = sd(&finite.iter().map(|c| c.point[j]).collect::<Vec<_>>())
-                        / self.space.width(j);
-                    if spread_j >= spread.spread_threshold {
-                        *slot = slot.max(spread.boosted_probability);
-                        boosted += 1;
-                    }
-                }
-                operators.insert("spread_boosted_coordinates".into(), boosted as f64);
+            if context.spent as f64 >= spread.after_budget_fraction * context.total_budget as f64 {
+                self.select_spread_coordinates(context, spread.multiplier, &mut step);
+            }
+            let selected = self.boosted.iter().flatten().count();
+            if selected > 0 {
+                operators.insert("spread_boosted_coordinates".into(), selected as f64);
             }
         }
-        let Crossover::Uniform { split } = spec.crossover;
+        let boost: Vec<Option<f64>> = self
+            .boosted
+            .iter()
+            .map(|multiplier| multiplier.map(|c| 1.0 - math::powf(1.0 - rate, c)))
+            .collect();
+        let split = spec.crossover.split();
         let offspring = spec.population - injected.len();
         let count = parents.len();
         let mut next = Vec::with_capacity(spec.population);
@@ -713,19 +742,48 @@ impl Algorithm for Gage<'_> {
                 .streams
                 .uniforms(0, next_generation, o, "mutation", n);
             let reset = context.streams.uniforms(0, next_generation, o, "reset", n);
-            let child: Vec<f64> = (0..n)
+            // Crossover, then mutation (the prototype's `BreedVects`, then `MutationCoef`).
+            let threshold = match spec.crossover {
+                Crossover::Uniform { .. } => split,
+                Crossover::FixedFraction { .. } => quantile_type7(&crossover, split),
+            };
+            let mut child: Vec<f64> = (0..n)
                 .map(|j| {
                     if mutation[j] < rates[j] {
                         self.space.low[j] + reset[j] * self.space.width(j)
-                    } else if crossover[j] < split {
-                        parents[a][j]
                     } else {
-                        parents[b][j]
+                        let first = match spec.crossover {
+                            Crossover::Uniform { .. } => crossover[j] < threshold,
+                            Crossover::FixedFraction { .. } => crossover[j] <= threshold,
+                        };
+                        if first {
+                            parents[a][j]
+                        } else {
+                            parents[b][j]
+                        }
                     }
                 })
                 .collect();
+            // The second pass on the coordinates `stadj` selected.
+            let mut boost_draws = Vec::new();
+            if boost.iter().any(Option::is_some) {
+                let mutate = context
+                    .streams
+                    .uniforms(0, next_generation, o, "mutation_boost", n);
+                let draw = context
+                    .streams
+                    .uniforms(0, next_generation, o, "reset_boost", n);
+                for (j, probability) in boost.iter().enumerate() {
+                    if let Some(probability) = probability {
+                        if mutate[j] < *probability {
+                            child[j] = self.space.low[j] + draw[j] * self.space.width(j);
+                        }
+                    }
+                }
+                boost_draws = vec![mutate, draw];
+            }
             if context.record_steps {
-                breeding.push(json!({"parents": [a, b], "parent_uniforms": u, "crossover": crossover, "mutation": mutation, "reset": reset}));
+                breeding.push(json!({"parents": [a, b], "parent_uniforms": u, "crossover": crossover, "mutation": mutation, "reset": reset, "boost": boost_draws}));
             }
             next.push(Proposed::at(child, Origin::Offspring));
         }
@@ -734,6 +792,7 @@ impl Algorithm for Gage<'_> {
         if context.record_steps {
             step.insert("parents".into(), json!(parents));
             step.insert("rates".into(), json!(rates));
+            step.insert("boost".into(), json!(boost));
             step.insert("duplicates".into(), json!(duplicates));
             step.insert("breeding".into(), json!(breeding));
             step.insert(
@@ -762,7 +821,71 @@ impl Algorithm for Gage<'_> {
     }
 }
 
+/// R's default (type 7) sample quantile of `values` at `p`.
+fn quantile_type7(values: &[f64], p: f64) -> f64 {
+    let mut sorted = values.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    let h = (sorted.len() - 1) as f64 * p;
+    let low = h.floor() as usize;
+    let high = (low + 1).min(sorted.len() - 1);
+    sorted[low] + (h - low as f64) * (sorted[high] - sorted[low])
+}
+
 impl Gage<'_> {
+    /// The prototype's `stadj` selection: each coordinate's variance, in chart units, over the
+    /// run's distinct finite candidates after its first generation, standardized across the
+    /// coordinates; a coordinate with `Prob = 1 - Phi(z) < 1/2` takes multiplier
+    /// `multiplier / Prob` and keeps the latest one.
+    fn select_spread_coordinates(
+        &mut self,
+        context: &SearchContext<'_>,
+        multiplier: f64,
+        step: &mut serde_json::Map<String, serde_json::Value>,
+    ) {
+        let n = self.space.dimension();
+        let mut seen = std::collections::BTreeSet::new();
+        let history: Vec<&Candidate> = context
+            .finite()
+            .filter(|c| c.pilot == context.pilot && c.generation >= 1)
+            .filter(|c| seen.insert(c.point.iter().map(|x| x.to_bits()).collect::<Vec<u64>>()))
+            .collect();
+        let coordinates: Vec<usize> = (0..n)
+            .filter(|j| Some(*j) != self.spread_excluded)
+            .collect();
+        if history.len() < 2 || coordinates.len() < 2 {
+            return;
+        }
+        let variances: Vec<f64> = coordinates
+            .iter()
+            .map(|&j| {
+                let values: Vec<f64> = history
+                    .iter()
+                    .map(|c| c.point[j] / self.space.unit[j])
+                    .collect();
+                sd(&values).powi(2)
+            })
+            .collect();
+        let centre = mean(&variances);
+        let spread = sd(&variances);
+        if spread.is_nan() || spread <= 0.0 {
+            return;
+        }
+        let mut probabilities = Vec::new();
+        for (k, &j) in coordinates.iter().enumerate() {
+            let z = (variances[k] - centre) / spread;
+            let probability = mantra_model::frem_ordinal::normal_cdf(-z);
+            if probability < 0.5 {
+                self.boosted[j] = Some(multiplier / probability);
+            }
+            probabilities.push(probability);
+        }
+        if context.record_steps {
+            step.insert("spread_variances".into(), json!(variances));
+            step.insert("spread_probabilities".into(), json!(probabilities));
+            step.insert("spread_coordinates".into(), json!(coordinates));
+        }
+    }
+
     /// The best-ever archive's points, for the report's search spread.
     pub(crate) fn archive_points(&self) -> Vec<Vec<f64>> {
         self.archive.iter().map(|a| a.2.clone()).collect()
@@ -789,5 +912,87 @@ impl Gage<'_> {
                 .collect::<Vec<_>>()),
         );
         serde_json::Value::Object(step)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::global_search::candidate::{Outcome, Work};
+    use crate::global_search::request::*;
+
+    fn candidate(id: u64, value: f64, point: Vec<f64>) -> Candidate {
+        Candidate {
+            id,
+            pilot: None,
+            restart: 0,
+            generation: 0,
+            origin: Origin::Initial,
+            point,
+            outcome: Outcome::Finite { value },
+            work: Work::default(),
+        }
+    }
+
+    /// The prototype's `rowMeans(abs(scale(.SD)), na.rm = TRUE)`: a coordinate with no spread in
+    /// the remainder leaves the mean, so the distance is the mean over the others. The plausible
+    /// wrong rule divides by every coordinate.
+    #[test]
+    fn the_diversity_distance_averages_over_the_coordinates_with_a_spread() {
+        let space = SearchSpace::analytic(
+            vec!["a".into(), "b".into(), "c".into()],
+            vec![-5.0; 3],
+            vec![5.0; 3],
+            vec![0.0; 3],
+        );
+        let spec = GageSpec {
+            population: 4,
+            elite_fraction: 0.25,
+            max_parents: 4,
+            archive_size: 1,
+            initial_population: InitialPopulation::Uniform,
+            include_package_start: false,
+            crossover: Crossover::FixedFraction { split: 0.5 },
+            mutation: Mutation::RandomReset {
+                per_gene_probability: 0.1,
+            },
+            engineering: Engineering::default(),
+        };
+        let gage = Gage::new(&spec, &space, BoxPolicy::Reflect, Vec::new(), false).unwrap();
+        let remainder = [
+            candidate(0, 1.0, vec![0.0, 1.0, 2.0]),
+            candidate(1, 2.0, vec![1.0, 3.0, 2.0]),
+            candidate(2, 4.0, vec![3.0, 2.0, 2.0]),
+        ];
+        let refs: Vec<&Candidate> = remainder.iter().collect();
+        let (weights, zero_spread) =
+            gage.diversity_log_weights(DiversityRule::PrototypeProduct { temperature: 1.0 }, &refs);
+        assert_eq!(zero_spread, 1);
+        let f = [1.0, 2.0, 4.0];
+        let f_mean = 7.0 / 3.0;
+        let f_sd = sd(&f);
+        let columns = [[0.0, 1.0, 3.0], [1.0, 3.0, 2.0]];
+        for (i, weight) in weights.iter().enumerate() {
+            let distance = columns
+                .iter()
+                .map(|column| ((column[i] - mean(column)) / sd(column)).abs())
+                .sum::<f64>()
+                / 2.0;
+            let expected = -(f[i] - f_mean) / f_sd
+                + mantra_model::log_standard_normal_cdf_with_mills(distance).0;
+            assert!(
+                (weight - expected).abs() < 1e-14,
+                "{i}: {weight} vs {expected}"
+            );
+        }
+    }
+
+    /// R's type-7 quantile, which the prototype's `BreedVects` cuts the child's uniforms at.
+    #[test]
+    fn the_type_seven_quantile_is_rs() {
+        assert_eq!(quantile_type7(&[0.4, 0.1, 0.9], 0.5), 0.4);
+        assert!((quantile_type7(&[0.2, 0.6], 0.5) - 0.4).abs() < 1e-15);
+        assert!((quantile_type7(&[0.1, 0.2, 0.3, 0.9], 0.4) - 0.22).abs() < 1e-15);
+        assert_eq!(quantile_type7(&[0.7], 0.5), 0.7);
     }
 }

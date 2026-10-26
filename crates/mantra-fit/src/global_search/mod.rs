@@ -118,18 +118,26 @@ pub fn search(
             let mut winners = Vec::new();
             let mut pilot_stops = Vec::new();
             if let Some(pilot) = spec.engineering.pilot_runs {
+                // The prototype's `bootboost`: a core GA, no population-management operator, at
+                // its own size.
+                let pilot_spec = GageSpec {
+                    population: pilot.population,
+                    max_parents: pilot.population,
+                    engineering: Engineering::default(),
+                    ..spec.clone()
+                };
                 for run in 0..pilot.runs {
                     context.pilot = Some(run);
                     context.streams = base_streams.pilot(run);
                     let first = context.archive.len();
                     let mut algorithm =
-                        Gage::new(spec, space, request.box_policy, Vec::new(), true)?;
+                        Gage::new(&pilot_spec, space, request.box_policy, Vec::new(), true)?;
                     let end = drive(
                         &mut algorithm,
                         objective,
                         &mut context,
                         &request.stops,
-                        pilot.evaluations_each,
+                        pilot.population * pilot.generations,
                     )?;
                     pilot_stops.push(end.stop);
                     if let Some(winner) = context.archive[first..]
@@ -143,7 +151,13 @@ pub fn search(
                 context.pilot = None;
                 context.streams = base_streams.clone();
             }
-            let mut algorithm = Gage::new(spec, space, request.box_policy, seeds, false)?;
+            let profiled = spec
+                .engineering
+                .scale_profile
+                .as_ref()
+                .and_then(|profile| space.labels.iter().position(|l| *l == profile.coordinate));
+            let mut algorithm = Gage::new(spec, space, request.box_policy, seeds, false)?
+                .without_spread_on(profiled);
             if spec.engineering.pilot_runs.is_some() {
                 algorithm = algorithm.with_pilot_winners(winners.clone());
             }
@@ -340,6 +354,54 @@ fn failure_summary(archive: &[Candidate]) -> String {
         .join(", ")
 }
 
+/// Proven scale profiling's setup (issue #306, stage 6): the coordinate must be searched, and its
+/// parameter a proven pure output scale of one endpoint; refused by name otherwise.
+fn scale_profiler(
+    plan: &ExecutableModelPlan,
+    space: &SearchSpace,
+    profile: &ScaleProfileSpec,
+) -> Result<objective::ScaleProfiler> {
+    let coordinate = space
+        .labels
+        .iter()
+        .position(|label| *label == profile.coordinate)
+        .ok_or_else(|| {
+            MantraError::Validation(format!(
+                "global search: scale_profile names {}, which is not a searched coordinate",
+                profile.coordinate
+            ))
+        })?;
+    let parameter = profile.coordinate.strip_prefix("log_").ok_or_else(|| {
+        MantraError::Validation(format!(
+            "global search: scale_profile names {}, which is not the log chart of a positive \
+             parameter",
+            profile.coordinate
+        ))
+    })?;
+    let separation = mantra_model::scale_separation::prove_scale_separation(&plan.model, parameter)
+        .map_err(|reason| {
+            MantraError::Validation(format!(
+                "global search: scale_profile_not_proven: {parameter} is not a proven pure output \
+                 scale of one endpoint ({reason:?})"
+            ))
+        })?;
+    let endpoint =
+        plan.endpoint_index(Some(&mantra_types::SemanticId(separation.endpoint.clone())))?;
+    let sigma_parameter = match &plan.model.endpoints[endpoint].likelihood {
+        mantra_model::ObservationLikelihood::ProportionalNormal { sigma_prop } => {
+            Some(sigma_prop.clone())
+        }
+        _ => None,
+    };
+    Ok(objective::ScaleProfiler {
+        coordinate,
+        separation,
+        endpoint,
+        sigma_parameter,
+        rule: profile.rule,
+    })
+}
+
 /// Runs a population search as a fit: `fit_with_optimizer`'s arm for `gage` and `cma-es`.
 /// `caller_policy` is the policy the caller gave, which a polish fit resolves for itself.
 pub(crate) fn run(
@@ -389,6 +451,15 @@ pub(crate) fn run(
     )?;
     let floor = config.covariance_pivot_floor()?;
     let space = SearchSpace::resolve(&field, initial, request, floor)?;
+    let scale = match &request.algorithm {
+        SearchAlgorithm::Gage(spec) => spec
+            .engineering
+            .scale_profile
+            .as_ref()
+            .map(|profile| scale_profiler(initial, &space, profile))
+            .transpose()?,
+        SearchAlgorithm::CmaEs(_) => None,
+    };
     let objective = objective::PopulationObjective {
         field: &field,
         space: &space,
@@ -396,6 +467,7 @@ pub(crate) fn run(
         policy,
         approximation: config.marginal_approximation,
         covariance_pivot_floor: floor,
+        scale,
     };
     let outcome = search(
         &objective,

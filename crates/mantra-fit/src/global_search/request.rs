@@ -239,8 +239,22 @@ pub enum InitialPopulation {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Crossover {
-    /// Each gene from the first parent with probability `split`, else from the second.
+    /// Each gene from the first parent with probability `split`, independently, else from the
+    /// second (uniform crossover).
     Uniform { split: f64 },
+    /// The owner's prototype (`BreedVects`): each gene draws a uniform, and the genes whose
+    /// uniform is at or below the `split` quantile (R's type 7) of the child's uniforms come from
+    /// the first parent, the rest from the second: a random subset of a fixed share, not an
+    /// independent draw per gene (a child of one gene is its first parent's).
+    FixedFraction { split: f64 },
+}
+
+impl Crossover {
+    pub fn split(&self) -> f64 {
+        match self {
+            Self::Uniform { split } | Self::FixedFraction { split } => *split,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -280,6 +294,32 @@ pub struct Engineering {
     /// Pilot-run (estimation-of-distribution) initialization.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pilot_runs: Option<PilotRuns>,
+    /// Proven scale profiling (issue #306, stage 6): every sampled candidate's value of a
+    /// coordinate the compiler proves a pure output scale of one endpoint is replaced by its
+    /// closed-form `eta = 0` pooled profile before the candidate is scored. A research option:
+    /// refused by name where the separation is not proven.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scale_profile: Option<ScaleProfileSpec>,
+}
+
+/// The coordinate proven scale profiling replaces.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ScaleProfileSpec {
+    /// A searched coordinate on the log chart of a positive fixed parameter (`log_V`).
+    pub coordinate: String,
+    pub rule: ScaleProfileRule,
+}
+
+/// How the scale is profiled at `eta = 0`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ScaleProfileRule {
+    /// The maximizer of the endpoint's pooled likelihood (closed form for additive, proportional
+    /// and log-normal error).
+    LikelihoodProfile,
+    /// The prototype's `vadj`: the median ratio of observation to prediction.
+    MedianRatio,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -349,24 +389,34 @@ pub struct CentroidInjection {
     pub temperature_range: [f64; 2],
 }
 
+/// The prototype's `stadj` (spread-adaptive per-coordinate mutation). Once a declared share of
+/// the budget is spent, each coordinate's variance over the run's distinct finite candidates
+/// since its first generation is taken in chart units and standardized across the coordinates;
+/// a coordinate whose upper-tail probability `Prob = 1 - Phi(z)` is below one half is selected
+/// with multiplier `multiplier / Prob`, and stays selected, with its latest multiplier, for the
+/// rest of the run. A selected coordinate of every offspring gets a second mutation pass at
+/// `1 - (1 - p)^multiplier`, `p` the generation's mutation rate. A coordinate whose good fits
+/// span a wide range is the one the prototype found most likely to hold a local minimum.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SpreadAdaptiveMutation {
-    /// The rule applies once this fraction of the evaluation budget is spent.
+    /// The rule applies once this fraction of the evaluation budget is spent (`stchk`).
     pub after_budget_fraction: f64,
-    /// A coordinate whose standard deviation over the generation's finite candidates is at
-    /// least this fraction of its box width ...
-    pub spread_threshold: f64,
-    /// ... is mutated with this per-gene probability instead.
-    pub boosted_probability: f64,
+    /// The multiplier's numerator (`stmut`).
+    pub multiplier: f64,
 }
 
+/// The prototype's `bootboost`: short core-GA runs (no population-management operator) whose
+/// winners define the initial population, `N(mean, sd)` per coordinate plus the winners.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PilotRuns {
     pub runs: usize,
-    /// The evaluation budget of each pilot run, charged to the total.
-    pub evaluations_each: usize,
+    /// Candidates per generation of a pilot run (the prototype's 100).
+    pub population: usize,
+    /// Generations of a pilot run (the prototype's 10); `runs * population * generations`
+    /// evaluations are charged to the budget.
+    pub generations: usize,
 }
 
 // --- cma-es -----------------------------------------------------------------------------------
@@ -652,8 +702,7 @@ impl GageSpec {
                 "global search: gage.archive_size must be at least 1".into(),
             ));
         }
-        let Crossover::Uniform { split } = self.crossover;
-        probability(split, "gage.crossover.split")?;
+        probability(self.crossover.split(), "gage.crossover.split")?;
         let Mutation::RandomReset {
             per_gene_probability,
         } = self.mutation;
@@ -739,24 +788,20 @@ impl GageSpec {
                 spread.after_budget_fraction,
                 "spread_adaptive_mutation.after_budget_fraction",
             )?;
-            finite_positive(
-                spread.spread_threshold,
-                "spread_adaptive_mutation.spread_threshold",
-            )?;
-            probability(
-                spread.boosted_probability,
-                "spread_adaptive_mutation.boosted_probability",
-            )?;
+            finite_positive(spread.multiplier, "spread_adaptive_mutation.multiplier")?;
         }
         if let Some(pilot) = engineering.pilot_runs {
-            if pilot.runs == 0 || pilot.evaluations_each < self.population {
+            if pilot.runs == 0 || pilot.population < 2 || pilot.generations == 0 {
                 return Err(MantraError::Validation(format!(
                     "global search: pilot_runs needs at least one run of at least one generation \
-                     ({} evaluations), got {} runs of {}",
-                    self.population, pilot.runs, pilot.evaluations_each
+                     of at least two candidates, got {} runs of {} generations of {}",
+                    pilot.runs, pilot.generations, pilot.population
                 )));
             }
-            let charged = pilot.runs.saturating_mul(pilot.evaluations_each);
+            let charged = pilot
+                .runs
+                .saturating_mul(pilot.population)
+                .saturating_mul(pilot.generations);
             if charged >= budget {
                 return Err(MantraError::Validation(format!(
                     "global search: pilot runs take {charged} of the budget's {budget} \

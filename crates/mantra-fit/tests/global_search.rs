@@ -168,10 +168,10 @@ fn full_engineering() -> Engineering {
         hypermutation_on_duplicates: true,
         spread_adaptive_mutation: Some(SpreadAdaptiveMutation {
             after_budget_fraction: 0.5,
-            spread_threshold: 0.2,
-            boosted_probability: 0.3,
+            multiplier: 1.0,
         }),
         pilot_runs: None,
+        scale_profile: None,
     }
 }
 
@@ -444,11 +444,8 @@ fn duplicate_parents_raise_the_mutation_rate_by_the_declared_rule() {
         if d > 0 && step.get("rates").is_some() {
             let expected = 1.0 - (1.0 - 0.1f64).powi(1 + d);
             let rate = step["rates"][0].as_f64().unwrap();
-            // A spread-boosted coordinate takes the larger of the two.
-            assert!(
-                rate == expected || rate == expected.max(0.3),
-                "{rate} vs {expected}"
-            );
+            // The spread-adaptive boost is a second pass of its own, not this rate.
+            assert_eq!(rate, expected);
             seen = true;
         }
     }

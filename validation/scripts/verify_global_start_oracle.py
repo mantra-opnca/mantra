@@ -216,8 +216,13 @@ def diversity_log_weights(rule, remainder, unit):
     if rule["kind"] == "prototype_product":
         mean = points.mean(axis=0)
         sd = np.array([sample_sd(points[:, j]) for j in range(points.shape[1])])
-        z = np.where(sd > 0, np.abs(points - mean) / np.where(sd > 0, sd, 1.0), 0.0)
-        return fitness + np.array([log_ndtr(v) for v in z.mean(axis=1)])
+        # The mean over the coordinates with a spread (R's rowMeans(..., na.rm = TRUE)).
+        spread = sd > 0
+        if not spread.any():
+            distance = np.zeros(len(remainder))
+        else:
+            distance = (np.abs(points[:, spread] - mean[spread]) / sd[spread]).mean(axis=1)
+        return fitness + np.array([log_ndtr(v) for v in distance])
     radius, alpha = rule["niche_radius"], rule["alpha"]
     scaled = points / np.asarray(unit)
     niche = []
@@ -243,23 +248,36 @@ def same(a, b):
     return len(a) == len(b) and all(x == y for x, y in zip(a, b))
 
 
+def type7(values, p):
+    return float(np.quantile(np.asarray(values, dtype=float), p, method="linear"))
+
+
 def verify_gage(case):
     name = case["name"]
     request = case["request"]
-    spec = request["algorithm"]
-    engineering = spec.get("engineering", {})
+    main_spec = request["algorithm"]
+    main_engineering = main_spec.get("engineering", {})
     archive_rows = case["archive"]
     by_run = {}
     archives = {}
     for step in case["steps"]:
         by_run.setdefault(step["pilot"], []).append(step)
-    p_m = spec["mutation"]["per_gene_probability"]
-    split = spec["crossover"]["split"]
-    lam = spec["population"]
+    p_m = main_spec["mutation"]["per_gene_probability"]
+    split = main_spec["crossover"]["split"]
+    fixed_fraction = main_spec["crossover"]["kind"] == "fixed_fraction"
     seeds = {s["seed"]["provenance"]["label"]: (s, [v["value"] for v in s["seed"]["values"]])
-             for s in engineering.get("seeded_injection", [])}
+             for s in main_engineering.get("seeded_injection", [])}
     pilot_winners = []
     for run, steps in by_run.items():
+        # A pilot run is a core GA at its own size (the prototype's bootboost).
+        if run is None:
+            spec, engineering = main_spec, main_engineering
+        else:
+            pilot = main_engineering["pilot_runs"]
+            spec = dict(main_spec, population=pilot["population"], max_parents=pilot["population"])
+            engineering = {}
+        lam = spec["population"]
+        boosted = {}
         archive = []
         for index, step in enumerate(steps):
             where = f"{name} run {run} step {index}"
@@ -347,6 +365,9 @@ def verify_gage(case):
                     expected_injections.append(("immigrant", list(low + np.array(u) * width)))
                 if immigrants["source"] == "sobol":
                     expected_injections += [("immigrant", None)] * immigrants["per_generation"]
+            for label, (injection, point) in seeds.items():
+                if g + 1 in injection["generations"] and run is None:
+                    expected_injections += [("seed", point)] * injection["copies"]
             reinsertion = engineering.get("archive_reinsertion")
             if reinsertion:
                 periodic = reinsertion["every_generations"] > 0 and (g + 1) % reinsertion["every_generations"] == 0
@@ -359,12 +380,15 @@ def verify_gage(case):
                     else:
                         points = [a[2] for a in archive[: reinsertion["copies"]]]
                     expected_injections += [("archive_reinsertion", p) for p in points]
-            for label, (injection, point) in seeds.items():
-                if g + 1 in injection["generations"] and run is None:
-                    expected_injections += [("seed", point)] * injection["copies"]
             centroids = engineering.get("centroid_injection")
             last_id = max(c["id"] for c in candidates)
-            history = [c for c in archive_rows if c["id"] <= last_id and c["outcome"]["kind"] == "finite"]
+            history, seen = [], set()
+            for c in archive_rows:
+                if c["id"] <= last_id and c["outcome"]["kind"] == "finite" and c.get("pilot") == run:
+                    key = (c["restart"], c["generation"], tuple(c["point"]))
+                    if key not in seen:
+                        seen.add(key)
+                        history.append(c)
             if centroids and history:
                 f = np.array([c["outcome"]["value"] for c in history])
                 x = np.array([c["point"] for c in history])
@@ -401,14 +425,32 @@ def verify_gage(case):
             if engineering.get("hypermutation_on_duplicates") and duplicates > 0:
                 rate = 1 - (1 - p_m) ** (1 + duplicates)
             rates = [rate] * n
-            spread_rule = engineering.get("spread_adaptive_mutation")
-            if spread_rule and step["spent"] >= spread_rule["after_budget_fraction"] * step["total_budget"] and len(finite) >= 2:
-                for j in range(n):
-                    if sample_sd([c["point"][j] for c in finite]) / width[j] >= spread_rule["spread_threshold"]:
-                        rates[j] = max(rates[j], spread_rule["boosted_probability"])
             d = rel(step["rates"], rates)
             deviation("gage_rates", d)
             check(d < 1e-15, f"{where}: mutation rates {step['rates']} vs {rates}", "gage_hypermutation")
+            # The prototype's stadj: variances over the run's distinct finite candidates after its
+            # first generation, z-scored across coordinates; Prob = 1 - Phi(z) < 1/2 selects.
+            spread_rule = engineering.get("spread_adaptive_mutation")
+            if spread_rule and step["spent"] >= spread_rule["after_budget_fraction"] * step["total_budget"]:
+                pts, seen_pts = [], set()
+                for c in archive_rows:
+                    if (c["id"] <= last_id and c["outcome"]["kind"] == "finite" and c.get("pilot") == run
+                            and c["generation"] >= 1 and tuple(c["point"]) not in seen_pts):
+                        seen_pts.add(tuple(c["point"]))
+                        pts.append(np.array(c["point"]) / unit)
+                if len(pts) >= 2 and n >= 2:
+                    variances = np.var(np.array(pts), axis=0, ddof=1)
+                    if np.std(variances, ddof=1) > 0:
+                        z = (variances - variances.mean()) / np.std(variances, ddof=1)
+                        probs = 0.5 * np.array([math.erfc(v / math.sqrt(2.0)) for v in z])
+                        check(rel(step["spread_variances"], variances) < 1e-12, f"{where}: stadj variances", "gage_spread")
+                        for j in range(n):
+                            if probs[j] < 0.5:
+                                boosted[j] = spread_rule["multiplier"] / probs[j]
+            expected_boost = [1 - (1 - rate) ** boosted[j] if j in boosted else None for j in range(n)]
+            got_boost = step.get("boost", [None] * n)
+            check(all((a is None) == (b is None) and (a is None or abs(a - b) <= 1e-12) for a, b in zip(got_boost, expected_boost)),
+                  f"{where}: stadj boost {got_boost} vs {expected_boost}", "gage_spread")
             offspring = [e for e in nxt if e["origin"]["kind"] == "offspring"]
             count = len(parents)
             for e, b in zip(offspring, step["breeding"]):
@@ -418,8 +460,20 @@ def verify_gage(case):
                 if second >= a:
                     second += 1
                 check(b["parents"] == [a, second], f"{where}: parents {b['parents']} vs {[a, second]}", "gage_breeding")
+                # Crossover then mutation: BreedVects's fixed share (genes at or below the split
+                # quantile of the child's uniforms), or an independent draw per gene.
+                if fixed_fraction:
+                    q = type7(b["crossover"], split)
+                    first = [u <= q for u in b["crossover"]]
+                else:
+                    first = [u < split for u in b["crossover"]]
                 child = [low[j] + b["reset"][j] * width[j] if b["mutation"][j] < rates[j]
-                         else (parents[a][j] if b["crossover"][j] < split else parents[second][j]) for j in range(n)]
+                         else (parents[a][j] if first[j] else parents[second][j]) for j in range(n)]
+                if b.get("boost"):
+                    mutate, draw = b["boost"]
+                    for j in range(n):
+                        if expected_boost[j] is not None and mutate[j] < expected_boost[j]:
+                            child[j] = low[j] + draw[j] * width[j]
                 check(same(e["point"], child), f"{where}: child {e['point']} vs {child}", "gage_breeding")
             check(len(offspring) == lam - len(injected), f"{where}: offspring fill the generation", "gage_size")
         # The run's winner, for the main run's pilot initialization.

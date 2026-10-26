@@ -278,10 +278,29 @@
       "oneOf": [
         {
           "additionalProperties": false,
-          "description": "Each gene from the first parent with probability `split`, else from the second.",
+          "description": "Each gene from the first parent with probability `split`, independently, else from the\nsecond (uniform crossover).",
           "properties": {
             "kind": {
               "const": "uniform",
+              "type": "string"
+            },
+            "split": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "split"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The owner's prototype (`BreedVects`): each gene draws a uniform, and the genes whose\nuniform is at or below the `split` quantile (R's type 7) of the child's uniforms come from\nthe first parent, the rest from the second: a random subset of a fixed share, not an\nindependent draw per gene (a child of one gene is its first parent's).",
+          "properties": {
+            "kind": {
+              "const": "fixed_fraction",
               "type": "string"
             },
             "split": {
@@ -431,6 +450,17 @@
             }
           ],
           "description": "Random immigrants (Grefenstette 1992)."
+        },
+        "scale_profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScaleProfileSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Proven scale profiling (issue #306, stage 6): every sampled candidate's value of a\ncoordinate the compiler proves a pure output scale of one endpoint is replaced by its\nclosed-form `eta = 0` pooled profile before the candidate is scored. A research option:\nrefused by name where the separation is not proven."
         },
         "seeded_injection": {
           "description": "Seeded (informed) injection.",
@@ -583,9 +613,16 @@
     },
     "PilotRuns": {
       "additionalProperties": false,
+      "description": "The prototype's `bootboost`: short core-GA runs (no population-management operator) whose\nwinners define the initial population, `N(mean, sd)` per coordinate plus the winners.",
       "properties": {
-        "evaluations_each": {
-          "description": "The evaluation budget of each pilot run, charged to the total.",
+        "generations": {
+          "description": "Generations of a pilot run (the prototype's 10); `runs * population * generations`\nevaluations are charged to the budget.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "population": {
+          "description": "Candidates per generation of a pilot run (the prototype's 100).",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
@@ -598,7 +635,8 @@
       },
       "required": [
         "runs",
-        "evaluations_each"
+        "population",
+        "generations"
       ],
       "type": "object"
     },
@@ -683,6 +721,39 @@
           "type": "object"
         }
       ]
+    },
+    "ScaleProfileRule": {
+      "description": "How the scale is profiled at `eta = 0`.",
+      "oneOf": [
+        {
+          "const": "likelihood_profile",
+          "description": "The maximizer of the endpoint's pooled likelihood (closed form for additive, proportional\nand log-normal error).",
+          "type": "string"
+        },
+        {
+          "const": "median_ratio",
+          "description": "The prototype's `vadj`: the median ratio of observation to prediction.",
+          "type": "string"
+        }
+      ]
+    },
+    "ScaleProfileSpec": {
+      "additionalProperties": false,
+      "description": "The coordinate proven scale profiling replaces.",
+      "properties": {
+        "coordinate": {
+          "description": "A searched coordinate on the log chart of a positive fixed parameter (`log_V`).",
+          "type": "string"
+        },
+        "rule": {
+          "$ref": "#/$defs/ScaleProfileRule"
+        }
+      },
+      "required": [
+        "coordinate",
+        "rule"
+      ],
+      "type": "object"
     },
     "SearchAlgorithm": {
       "description": "The two search algorithms, on equal footing (neither is a default).",
@@ -963,27 +1034,22 @@
     },
     "SpreadAdaptiveMutation": {
       "additionalProperties": false,
+      "description": "The prototype's `stadj` (spread-adaptive per-coordinate mutation). Once a declared share of\nthe budget is spent, each coordinate's variance over the run's distinct finite candidates\nsince its first generation is taken in chart units and standardized across the coordinates;\na coordinate whose upper-tail probability `Prob = 1 - Phi(z)` is below one half is selected\nwith multiplier `multiplier / Prob`, and stays selected, with its latest multiplier, for the\nrest of the run. A selected coordinate of every offspring gets a second mutation pass at\n`1 - (1 - p)^multiplier`, `p` the generation's mutation rate. A coordinate whose good fits\nspan a wide range is the one the prototype found most likely to hold a local minimum.",
       "properties": {
         "after_budget_fraction": {
-          "description": "The rule applies once this fraction of the evaluation budget is spent.",
+          "description": "The rule applies once this fraction of the evaluation budget is spent (`stchk`).",
           "format": "double",
           "type": "number"
         },
-        "boosted_probability": {
-          "description": "... is mutated with this per-gene probability instead.",
-          "format": "double",
-          "type": "number"
-        },
-        "spread_threshold": {
-          "description": "A coordinate whose standard deviation over the generation's finite candidates is at\nleast this fraction of its box width ...",
+        "multiplier": {
+          "description": "The multiplier's numerator (`stmut`).",
           "format": "double",
           "type": "number"
         }
       },
       "required": [
         "after_budget_fraction",
-        "spread_threshold",
-        "boosted_probability"
+        "multiplier"
       ],
       "type": "object"
     }

@@ -186,12 +186,30 @@ pub(crate) fn drive(
                 }
             }
         }
+        // Proven scale profiling (issue #306, stage 6), where the search declares it: a sampled
+        // candidate is scored, and archived, at its profiled point, mirrored into the box.
         let evaluate = |index: usize| {
-            if proposed[index].outside {
-                not_evaluated()
-            } else {
-                objective.evaluate(&proposed[index].point)
+            let candidate = &proposed[index];
+            if candidate.outside {
+                return (None, not_evaluated());
             }
+            let sampled = matches!(
+                candidate.origin,
+                Origin::Initial | Origin::Offspring | Origin::Immigrant | Origin::PilotInitial
+            );
+            let profiled = sampled
+                .then(|| objective.profile(&candidate.point))
+                .flatten()
+                .map(|mut point| {
+                    super::box_policy::reflect_point(
+                        &mut point,
+                        &context.space.low,
+                        &context.space.high,
+                    );
+                    point
+                });
+            let evaluation = objective.evaluate(profiled.as_deref().unwrap_or(&candidate.point));
+            (profiled, evaluation)
         };
         // The search's first candidate is evaluated alone, so that every subject's execution
         // streams are built once before candidates run side by side (two passes building one
@@ -204,7 +222,8 @@ pub(crate) fn drive(
             proposed.len() - skip,
             |index| evaluate(index + skip),
         )?;
-        let evaluations: Vec<Evaluation> = warm.into_iter().chain(rest).collect();
+        let evaluations: Vec<(Option<Vec<f64>>, Evaluation)> =
+            warm.into_iter().chain(rest).collect();
         let first = context.archive.len();
         let mut record = GenerationRecord {
             pilot: context.pilot,
@@ -223,7 +242,12 @@ pub(crate) fn drive(
             diversity: None,
             operators: BTreeMap::new(),
         };
-        for (candidate, evaluation) in proposed.into_iter().zip(evaluations) {
+        let mut profiled_count = 0usize;
+        for (mut candidate, (profiled, evaluation)) in proposed.into_iter().zip(evaluations) {
+            if let Some(point) = profiled {
+                candidate.point = point;
+                profiled_count += 1;
+            }
             if evaluation.work.evaluated {
                 record.evaluated += 1;
                 context.spent += 1;
@@ -279,6 +303,11 @@ pub(crate) fn drive(
         let observation = algorithm.observe(context, generation, first)?;
         record.step = algorithm.step();
         record.operators = observation.operators;
+        if profiled_count > 0 {
+            record
+                .operators
+                .insert("scale_profiled".into(), profiled_count as f64);
+        }
         if let Some(reason) = observation.refused {
             record.refused = Some(reason);
             refusals += 1;

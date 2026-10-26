@@ -65,6 +65,18 @@ fn request(
 }
 
 fn gage(engineering: Engineering, initial_population: InitialPopulation) -> SearchAlgorithm {
+    gage_with(
+        engineering,
+        initial_population,
+        Crossover::FixedFraction { split: 0.4 },
+    )
+}
+
+fn gage_with(
+    engineering: Engineering,
+    initial_population: InitialPopulation,
+    crossover: Crossover,
+) -> SearchAlgorithm {
     SearchAlgorithm::Gage(GageSpec {
         population: 30,
         elite_fraction: 0.1,
@@ -72,7 +84,7 @@ fn gage(engineering: Engineering, initial_population: InitialPopulation) -> Sear
         archive_size: 4,
         initial_population,
         include_package_start: true,
-        crossover: Crossover::Uniform { split: 0.4 },
+        crossover,
         mutation: Mutation::RandomReset {
             per_gene_probability: 0.15,
         },
@@ -105,10 +117,10 @@ fn full_engineering(rule: DiversityRule, immigrants: ImmigrantSource) -> Enginee
         hypermutation_on_duplicates: true,
         spread_adaptive_mutation: Some(SpreadAdaptiveMutation {
             after_budget_fraction: 0.3,
-            spread_threshold: 0.15,
-            boosted_probability: 0.4,
+            multiplier: 1.0,
         }),
         pilot_runs: None,
+        scale_profile: None,
     }
 }
 
@@ -150,7 +162,8 @@ fn main() {
     let mut pilot = full_engineering(sharing, ImmigrantSource::Sobol);
     pilot.pilot_runs = Some(PilotRuns {
         runs: 3,
-        evaluations_each: 60,
+        population: 20,
+        generations: 3,
     });
     pilot.archive_reinsertion = Some(ArchiveReinsertion {
         copies: 3,
@@ -228,6 +241,19 @@ fn main() {
             request(
                 gage(pilot, InitialPopulation::Sobol),
                 900 * scale,
+                BoxPolicy::Reflect,
+            ),
+        ),
+        (
+            "gage_uniform_crossover",
+            Surface::Himmelblau,
+            request(
+                gage_with(
+                    full_engineering(prototype, ImmigrantSource::Uniform),
+                    InitialPopulation::Uniform,
+                    Crossover::Uniform { split: 0.4 },
+                ),
+                400 * scale,
                 BoxPolicy::Reflect,
             ),
         ),

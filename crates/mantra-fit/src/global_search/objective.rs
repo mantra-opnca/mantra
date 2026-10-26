@@ -25,6 +25,23 @@ pub trait SearchObjective: Sync {
     fn evaluate(&self, point: &[f64]) -> Evaluation;
     /// The objective's name, as the report and the archive's header carry it.
     fn name(&self) -> String;
+    /// `point` with its proven scale coordinate replaced by the closed-form `eta = 0` profile,
+    /// where the search declares scale profiling (issue #306, stage 6); `None` otherwise, or
+    /// where the profile cannot be computed (the point is then scored as it is).
+    fn profile(&self, _point: &[f64]) -> Option<Vec<f64>> {
+        None
+    }
+}
+
+/// What scale profiling needs: the searched coordinate, the proven separation and where its
+/// endpoint's records and residual scale are.
+pub(crate) struct ScaleProfiler {
+    pub coordinate: usize,
+    pub separation: mantra_model::scale_separation::ScaleSeparation,
+    pub endpoint: usize,
+    /// The proportional profile's residual parameter.
+    pub sigma_parameter: Option<mantra_types::SemanticId>,
+    pub rule: super::request::ScaleProfileRule,
 }
 
 /// The population objective of a single-level plan under the fit's approximation.
@@ -35,6 +52,7 @@ pub(crate) struct PopulationObjective<'a> {
     pub policy: &'a RuntimePolicy,
     pub approximation: MarginalApproximation,
     pub covariance_pivot_floor: f64,
+    pub scale: Option<ScaleProfiler>,
 }
 
 fn failed(reason: FailureReason, detail: impl Into<String>) -> Outcome {
@@ -76,6 +94,54 @@ impl PopulationObjective<'_> {
 impl SearchObjective for PopulationObjective<'_> {
     fn name(&self) -> String {
         self.field.objective_label()
+    }
+
+    fn profile(&self, point: &[f64]) -> Option<Vec<f64>> {
+        use mantra_model::scale_separation::{profile_scale, ScaleForm};
+        let scale = self.scale.as_ref()?;
+        let plan = self.plan_at(point).ok()?;
+        let zeros = vec![0.0; plan.eta_dimension()];
+        let mut observations = Vec::new();
+        let mut predictions = Vec::new();
+        for subject in &self.population.subjects {
+            let records = mantra_engine::simulate_subject(
+                &plan,
+                subject,
+                &zeros,
+                self.policy.generic_ode_solver,
+            )
+            .ok()?;
+            for record in records {
+                if record.endpoint == scale.endpoint
+                    && record.record_state == mantra_engine::PredictionRecordState::Observed
+                {
+                    if let Some(y) = record.observation {
+                        observations.push(y);
+                        predictions.push(record.prediction);
+                    }
+                }
+            }
+        }
+        let sigma = scale
+            .sigma_parameter
+            .as_ref()
+            .and_then(|id| plan.model.parameters.iter().find(|p| p.id == *id))
+            .map_or(f64::NAN, |p| p.value);
+        let lambda = match scale.rule {
+            super::request::ScaleProfileRule::LikelihoodProfile => {
+                profile_scale(scale.separation.profile, &observations, &predictions, sigma)?
+            }
+            super::request::ScaleProfileRule::MedianRatio => {
+                mantra_model::scale_separation::median_ratio(&observations, &predictions)?
+            }
+        };
+        let mut profiled = point.to_vec();
+        let shift = mantra_types::math::ln(lambda);
+        profiled[scale.coordinate] += match scale.separation.form {
+            ScaleForm::Divisor => -shift,
+            ScaleForm::Factor => shift,
+        };
+        profiled[scale.coordinate].is_finite().then_some(profiled)
     }
 
     fn evaluate(&self, point: &[f64]) -> Evaluation {

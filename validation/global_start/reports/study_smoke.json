@@ -23,7 +23,7 @@
           "runs": 4,
           "seed": 1000,
           "stop": "budget_exhausted",
-          "wall_seconds": 0.003877917
+          "wall_seconds": 0.00906125
         },
         {
           "basins": 2,
@@ -40,7 +40,7 @@
           "runs": 3,
           "seed": 1001,
           "stop": "budget_exhausted",
-          "wall_seconds": 0.00374625
+          "wall_seconds": 0.00376275
         },
         {
           "basins": 2,
@@ -57,7 +57,7 @@
           "runs": 3,
           "seed": 1002,
           "stop": "budget_exhausted",
-          "wall_seconds": 0.003628583
+          "wall_seconds": 0.003774917
         },
         {
           "basins": 1,
@@ -73,7 +73,7 @@
           "runs": 4,
           "seed": 1003,
           "stop": "budget_exhausted",
-          "wall_seconds": 0.003522333
+          "wall_seconds": 0.003630042
         }
       ],
       "runs_finding_every_minimum": 0,
@@ -88,8 +88,8 @@
       "mean_minima_found": 0.5,
       "runs": [
         {
-          "basins": 1,
-          "best": 0.045891773946934895,
+          "basins": 3,
+          "best": 0.039081050265721604,
           "best_origin": {
             "kind": "offspring"
           },
@@ -101,51 +101,51 @@
           "runs": 1,
           "seed": 1000,
           "stop": "budget_exhausted",
-          "wall_seconds": 0.006738666
+          "wall_seconds": 0.009621583
         },
         {
           "basins": 1,
-          "best": 0.09234032851536032,
+          "best": 0.06790318598091308,
           "best_origin": {
             "kind": "offspring"
           },
-          "converged": true,
-          "evaluated": 720,
+          "converged": false,
+          "evaluated": 2000,
           "minima_found": [],
           "runs": 1,
           "seed": 1001,
-          "stop": "objective_flat",
-          "wall_seconds": 0.002055958
+          "stop": "budget_exhausted",
+          "wall_seconds": 0.009292458
         },
         {
-          "basins": 1,
-          "best": 0.056101596118602604,
+          "basins": 5,
+          "best": 0.337440654385083,
           "best_origin": {
             "kind": "offspring"
           },
-          "converged": true,
-          "evaluated": 1040,
+          "converged": false,
+          "evaluated": 2000,
           "minima_found": [],
           "runs": 1,
           "seed": 1002,
-          "stop": "objective_flat",
-          "wall_seconds": 0.002951334
+          "stop": "budget_exhausted",
+          "wall_seconds": 0.009867167
         },
         {
           "basins": 1,
-          "best": 0.0009926220557100681,
+          "best": 0.01410172777580051,
           "best_origin": {
             "kind": "offspring"
           },
-          "converged": true,
-          "evaluated": 1880,
+          "converged": false,
+          "evaluated": 2000,
           "minima_found": [
-            0
+            1
           ],
           "runs": 1,
           "seed": 1003,
-          "stop": "objective_flat",
-          "wall_seconds": 0.006185334
+          "stop": "budget_exhausted",
+          "wall_seconds": 0.009734167
         }
       ],
       "runs_finding_every_minimum": 0,
@@ -173,7 +173,7 @@
           "runs": 4,
           "seed": 1000,
           "stop": "budget_exhausted",
-          "wall_seconds": 0.005461542
+          "wall_seconds": 0.006308208
         },
         {
           "basins": 1,
@@ -189,7 +189,7 @@
           "runs": 4,
           "seed": 1001,
           "stop": "budget_exhausted",
-          "wall_seconds": 0.005447917
+          "wall_seconds": 0.00617375
         },
         {
           "basins": 1,
@@ -205,7 +205,7 @@
           "runs": 4,
           "seed": 1002,
           "stop": "budget_exhausted",
-          "wall_seconds": 0.005255667
+          "wall_seconds": 0.006606208
         },
         {
           "basins": 1,
@@ -221,7 +221,7 @@
           "runs": 4,
           "seed": 1003,
           "stop": "budget_exhausted",
-          "wall_seconds": 0.005192875
+          "wall_seconds": 0.005874458
         }
       ],
       "runs_finding_every_minimum": 4,
@@ -236,60 +236,63 @@
       "mean_minima_found": 0.0,
       "runs": [
         {
-          "basins": 1,
-          "best": 1.0000893894424614,
+          "basins": 9,
+          "best": 0.7574726164045344,
           "best_origin": {
-            "kind": "offspring"
+            "kind": "centroid",
+            "temperature": 0.5157538639685785
           },
-          "converged": true,
-          "evaluated": 880,
+          "converged": false,
+          "evaluated": 3000,
           "minima_found": [],
           "runs": 1,
           "seed": 1000,
-          "stop": "objective_flat",
-          "wall_seconds": 0.00244725
+          "stop": "budget_exhausted",
+          "wall_seconds": 0.0167845
         },
         {
           "basins": 1,
-          "best": 3.1421592971624577,
+          "best": 0.9962590828435012,
           "best_origin": {
-            "kind": "offspring"
+            "kind": "centroid",
+            "temperature": 1.1792557693979355
           },
-          "converged": true,
-          "evaluated": 560,
+          "converged": false,
+          "evaluated": 3000,
           "minima_found": [],
           "runs": 1,
           "seed": 1001,
-          "stop": "objective_flat",
-          "wall_seconds": 0.001539084
+          "stop": "budget_exhausted",
+          "wall_seconds": 0.016737791
         },
         {
           "basins": 1,
-          "best": 2.0273257456121314,
+          "best": 0.20298616182228102,
           "best_origin": {
             "kind": "offspring"
           },
-          "converged": true,
-          "evaluated": 1000,
+          "converged": false,
+          "evaluated": 3000,
           "minima_found": [],
           "runs": 1,
           "seed": 1002,
-          "stop": "objective_flat",
-          "wall_seconds": 0.002807584
+          "stop": "budget_exhausted",
+          "wall_seconds": 0.016510667
         },
         {
           "basins": 1,
-          "best": 2.9907057870061777,
+          "best": 0.10674771980780307,
           "best_origin": {
-            "kind": "offspring"
+            "kind": "centroid",
+            "temperature": 1.9347313543877696
           },
-          "converged": true,
-          "evaluated": 520,
+          "converged": false,
+          "evaluated": 3000,
           "minima_found": [],
           "runs": 1,
           "seed": 1003,
-          "stop": "objective_flat",
-          "wall_seconds": 0.001423625
+          "stop": "budget_exhausted",
+          "wall_seconds": 0.017022125
         }
       ],
       "runs_finding_every_minimum": 0,
@@ -297,7 +300,7 @@
       "surface": "rotated_rastrigin_2"
     }
   ],
-  "head": "dfc415480021d737951085a832bff82f13262409",
+  "head": "fc09d01065800fac9fd6055da70195291e1c8a54",
   "mode": "smoke",
   "s3": {
     "arms": [
@@ -327,50 +330,81 @@
         "search_best": 403.34418378825484,
         "search_stop": "budget_exhausted",
         "subject_evaluations": 19200,
-        "wall_seconds": 0.559210458
+        "wall_seconds": 0.717523042
       },
       {
         "alternative_optima": 0,
-        "basins": 14,
+        "basins": 10,
         "both_twins": false,
         "converged": true,
         "evaluated": 400,
-        "objective": 391.49257379465394,
+        "objective": 391.49257379417054,
         "optimizer": "gage",
         "polished": [
           {
-            "KA": 0.10254332375178218,
-            "KE": 1.0828119350800627,
+            "KA": 0.10254332372367772,
+            "KE": 1.0828119355603174,
             "basin": 0,
             "converged": true,
             "failure": null,
-            "objective": 391.492573794655,
+            "objective": 391.49257379417054,
             "representative_origin": {
               "kind": "centroid",
               "temperature": 1.9677000766159594
             }
           },
           {
-            "KA": 0.10254332372984566,
-            "KE": 1.0828119354606405,
+            "KA": 0.10254333152899753,
+            "KE": 1.082811788747446,
             "basin": 1,
             "converged": true,
             "failure": null,
-            "objective": 391.49257379465394,
+            "objective": 391.4925737950523,
             "representative_origin": {
-              "kind": "offspring"
+              "kind": "centroid",
+              "temperature": 1.7272995849897146
             }
           }
         ],
         "reaches_reference": true,
         "same_optimum": 1,
-        "search_best": 522.0846573293929,
+        "search_best": 640.4441074668479,
         "search_stop": "budget_exhausted",
         "subject_evaluations": 19200,
-        "wall_seconds": 0.748989417
+        "wall_seconds": 0.855627292
       }
     ],
-    "reference_objective": 391.4926
+    "reference_objective": 391.4926,
+    "unpolished": [
+      {
+        "KA": 1.0759693468520486,
+        "KE": 0.10137099899500564,
+        "converged": false,
+        "evaluated": 400,
+        "gap_to_reference": 11.851583788254857,
+        "local_iterations": 0,
+        "nearest_twin_log_distance": 0.012848791137813832,
+        "objective": 403.34418378825484,
+        "optimizer": "cma-es",
+        "search_best": 403.34418378825484,
+        "stop": "budget_exhausted",
+        "wall_seconds": 0.568007292
+      },
+      {
+        "KA": 0.0649924804578388,
+        "KE": 1.7252358569999877,
+        "converged": false,
+        "evaluated": 400,
+        "gap_to_reference": 248.9515074668479,
+        "local_iterations": 0,
+        "nearest_twin_log_distance": 0.6514395915214323,
+        "objective": 640.4441074668479,
+        "optimizer": "gage",
+        "search_best": 640.4441074668479,
+        "stop": "budget_exhausted",
+        "wall_seconds": 0.668697042
+      }
+    ]
   },
   "thread_invariance": [
     {
@@ -385,12 +419,12 @@
     {
       "identical": true,
       "optimizer": "gage",
-      "sha256": "bfb0997d2d116764619c914e3366082fc8ca0b8312f0418814ca72f5d85d239b",
+      "sha256": "c290c013e8e7713565325ec6d2fb9ebd8eb63416bc787824e42e720c7bc9495c",
       "threads": [
         1,
         4
       ]
     }
   ],
-  "working_tree_dirty": false
+  "working_tree_dirty": true
 }

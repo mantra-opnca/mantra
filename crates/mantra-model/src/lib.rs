@@ -20,6 +20,7 @@ mod higher_order_dual;
 pub mod lanes;
 pub mod linalg;
 mod mammillary_backend;
+pub mod scale_separation;
 pub use mammillary_backend::{
     CompilationNotice, CompilationNoticeCode, CompiledMammillaryBackend, ExecutionBackend,
     ANALYTICAL_PERIPHERAL_LIMIT,
