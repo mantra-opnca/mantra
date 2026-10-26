@@ -55,6 +55,10 @@ OPTIMIZER_SERIAL_TIME_WHEN_ADDED_S = {
     # Issue #282, measured on the tree of 3da40b7a plus this row (14 threads): the joint step with the
     # random effects carried non-centered. The centered row's `a` in the same run was 0.0682.
     "joint-simultaneous-non-centered": 0.0624,
+    # Issue #286, measured on the tree of 5bced479 (14 threads): one saddle audit of the cohort at
+    # the start, declared converged (the observed Hessian at the fit's modes and at its stationary
+    # reference, cold evaluations). The rtr row's `a` in the same run was 0.1125.
+    "rtr-saddle-audit": 0.1690,
 }
 OPTIMIZER_SERIAL_TIME_MARGIN = 1.25
 

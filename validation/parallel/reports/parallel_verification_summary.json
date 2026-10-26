@@ -1,56 +1,56 @@
 {
   "status": "PASSED",
-  "total_checks": 32,
-  "passed_checks": 32,
+  "total_checks": 33,
+  "passed_checks": 33,
   "failed_checks": 0,
-  "amdahl_parallel_fraction": 0.9310361537244775,
+  "amdahl_parallel_fraction": 0.9541129142521765,
   "amdahl_fit": {
     "model": "T(n) = T_serial + T_parallel / n",
-    "serial_time_s": 0.04257074856449469,
-    "parallel_time_s": 0.5747200619627659,
-    "parallel_fraction": 0.9310361537244775,
-    "serial_fraction": 0.06896384627552254,
-    "r_squared": 0.9901645363903016,
+    "serial_time_s": 0.02999272517819146,
+    "parallel_time_s": 0.6236274533404256,
+    "parallel_fraction": 0.9541129142521765,
+    "serial_fraction": 0.04588708574782352,
+    "r_squared": 0.9963680629345507,
     "predicted_times_s": [
-      0.6172908105272606,
-      0.3299307795458777,
-      0.18625076405518617,
-      0.11441075630984043,
-      0.08362218156183512
+      0.6536201785186171,
+      0.34180645184840425,
+      0.18589958851329785,
+      0.10794615684574466,
+      0.07453754327393614
     ],
     "residuals_s": [
-      -0.014504435527260662,
-      0.024494804454122332,
-      0.022685860944813813,
-      -0.02016775630984044,
-      -0.012508473561835126
+      -0.010419303518617085,
+      0.023160132151595736,
+      0.0023783704867021416,
+      -0.012607697845744656,
+      -0.002511501273936137
     ]
   },
   "amdahl_serial_time_bound_s": 0.08878000000000001,
   "closure_report_amdahl_fit": {
     "model": "T(n) = T_serial + T_parallel / n",
-    "serial_time_s": 0.042659628324135695,
-    "parallel_time_s": 0.581742205699468,
-    "parallel_fraction": 0.9316792072034127,
-    "serial_fraction": 0.06832079279658732,
-    "r_squared": 0.9935372017338121,
+    "serial_time_s": 0.0332179245129654,
+    "parallel_time_s": 0.6312854535079788,
+    "parallel_fraction": 0.9500109019582466,
+    "serial_fraction": 0.049989098041753444,
+    "r_squared": 0.9967321041245907,
     "predicted_times_s": [
-      0.6244018340236037,
-      0.33353073117386967,
-      0.1880951797490027,
-      0.1153774040365692,
-      0.08421264301695483
+      0.6645033780209442,
+      0.3488606512669548,
+      0.1910392878899601,
+      0.11212860620146275,
+      0.07830974262067816
     ],
     "residuals_s": [
-      -0.013604042023603768,
-      0.02942722682613036,
-      0.003739445250997314,
-      -0.012079237036569199,
-      -0.007483393016954831
+      -0.009921378020944172,
+      0.02264613973304519,
+      0.0007514621100399022,
+      -0.01170343920146276,
+      -0.0017727846206781611
     ]
   },
   "max_threads_evaluated": 14,
-  "max_speedup": 8.476373851859897,
+  "max_speedup": 8.930115512941834,
   "checks": [
     {
       "test": "bitwise_agreement_threads_1",
@@ -163,49 +163,49 @@
     {
       "test": "scaling_efficiency_threads_2",
       "threads": 2,
-      "speedup": 1.7007417133860177,
-      "efficiency_pct": 85.03708566930088,
+      "speedup": 1.7623555229374097,
+      "efficiency_pct": 88.11777614687048,
       "min_required_efficiency": 70.0,
       "passed": true
     },
     {
       "test": "scaling_efficiency_threads_4",
       "threads": 4,
-      "speedup": 2.8850201586246547,
-      "efficiency_pct": 72.12550396561636,
+      "speedup": 3.416230335277854,
+      "efficiency_pct": 85.40575838194636,
       "min_required_efficiency": 70.0,
       "passed": true
     },
     {
       "test": "scaling_efficiency_threads_8",
       "threads": 8,
-      "speedup": 6.39608644673875,
-      "efficiency_pct": 79.95108058423438,
+      "speedup": 6.746499594670394,
+      "efficiency_pct": 84.33124493337992,
       "min_required_efficiency": 70.0,
       "passed": true
     },
     {
       "test": "scaling_efficiency_threads_14",
       "threads": 14,
-      "speedup": 8.476373851859897,
-      "efficiency_pct": 60.54552751328498,
+      "speedup": 8.930115512941834,
+      "efficiency_pct": 63.78653937815596,
       "min_required_efficiency": 55.0,
       "passed": true
     },
     {
       "test": "amdahl_serial_time",
       "description": "Least-squares fitted Amdahl serial time of the closure is within the bound",
-      "serial_time_s": 0.04257074856449469,
+      "serial_time_s": 0.02999272517819146,
       "maximum_serial_time_s": 0.08878000000000001,
-      "parallel_fraction": 0.9310361537244775,
-      "fit_r_squared": 0.9901645363903016,
+      "parallel_fraction": 0.9541129142521765,
+      "fit_r_squared": 0.9963680629345507,
       "passed": true
     },
     {
       "test": "optimizer_parallel_natural-gradient",
       "optimizer": "natural-gradient",
-      "speedup": 6.584967529479773,
-      "implied_serial_time_s": 0.07243343553846152,
+      "speedup": 5.990583146330932,
+      "implied_serial_time_s": 0.09259142553846152,
       "maximum_serial_time_s": 0.21212499999999998,
       "diff": 0.0,
       "passed": true
@@ -213,8 +213,8 @@
     {
       "test": "optimizer_parallel_fisher",
       "optimizer": "fisher",
-      "speedup": 6.7554600634122055,
-      "implied_serial_time_s": 0.07975193584615384,
+      "speedup": 6.720426130291793,
+      "implied_serial_time_s": 0.08752334361538461,
       "maximum_serial_time_s": 0.249,
       "diff": 0.0,
       "passed": true
@@ -222,8 +222,8 @@
     {
       "test": "optimizer_parallel_bfgs",
       "optimizer": "bfgs",
-      "speedup": 7.567340298970026,
-      "implied_serial_time_s": 0.1436251886923077,
+      "speedup": 7.655259632414477,
+      "implied_serial_time_s": 0.15045917307692308,
       "maximum_serial_time_s": 0.56025,
       "diff": 0.0,
       "passed": true
@@ -231,8 +231,8 @@
     {
       "test": "optimizer_parallel_lbfgs",
       "optimizer": "lbfgs",
-      "speedup": 7.767436128140104,
-      "implied_serial_time_s": 0.13474711184615387,
+      "speedup": 7.700888964329566,
+      "implied_serial_time_s": 0.14951055123076928,
       "maximum_serial_time_s": 0.546125,
       "diff": 0.0,
       "passed": true
@@ -240,8 +240,8 @@
     {
       "test": "optimizer_parallel_rbfgs",
       "optimizer": "rbfgs",
-      "speedup": 7.0973588127305725,
-      "implied_serial_time_s": 0.11532131976923078,
+      "speedup": 7.3252184553961674,
+      "implied_serial_time_s": 0.11483285646153846,
       "maximum_serial_time_s": 0.33475,
       "diff": 0.0,
       "passed": true
@@ -249,8 +249,8 @@
     {
       "test": "optimizer_parallel_rtr",
       "optimizer": "rtr",
-      "speedup": 7.326887722745235,
-      "implied_serial_time_s": 0.10665872761538461,
+      "speedup": 7.396759900269864,
+      "implied_serial_time_s": 0.11249690453846152,
       "maximum_serial_time_s": 0.331375,
       "diff": 0.0,
       "passed": true
@@ -258,8 +258,8 @@
     {
       "test": "optimizer_parallel_rtr-matrix-free",
       "optimizer": "rtr-matrix-free",
-      "speedup": 6.895283999756466,
-      "implied_serial_time_s": 0.10675646438461536,
+      "speedup": 6.955653240564048,
+      "implied_serial_time_s": 0.11411523399999998,
       "maximum_serial_time_s": 0.465125,
       "diff": 0.0,
       "passed": true
@@ -267,8 +267,8 @@
     {
       "test": "optimizer_parallel_rtr-conditional-gauss-newton",
       "optimizer": "rtr-conditional-gauss-newton",
-      "speedup": 7.55678065554537,
-      "implied_serial_time_s": 0.10089786146153848,
+      "speedup": 7.5933663064893056,
+      "implied_serial_time_s": 0.10623512861538459,
       "maximum_serial_time_s": 0.3425,
       "diff": 0.0,
       "passed": true
@@ -276,8 +276,8 @@
     {
       "test": "optimizer_parallel_euclidean",
       "optimizer": "euclidean",
-      "speedup": 6.64822416453394,
-      "implied_serial_time_s": 0.07637258015384615,
+      "speedup": 6.36297508964718,
+      "implied_serial_time_s": 0.08875777315384616,
       "maximum_serial_time_s": 0.233125,
       "diff": 0.0,
       "passed": true
@@ -285,8 +285,8 @@
     {
       "test": "optimizer_parallel_joint-simultaneous",
       "optimizer": "joint-simultaneous",
-      "speedup": 5.070925021833728,
-      "implied_serial_time_s": 0.06743872761538462,
+      "speedup": 5.171446065194091,
+      "implied_serial_time_s": 0.0703474736153846,
       "maximum_serial_time_s": 0.186,
       "diff": 0.0,
       "passed": true
@@ -294,9 +294,18 @@
     {
       "test": "optimizer_parallel_joint-simultaneous-non-centered",
       "optimizer": "joint-simultaneous-non-centered",
-      "speedup": 5.316345316173497,
-      "implied_serial_time_s": 0.06382010261538461,
+      "speedup": 5.098414721204505,
+      "implied_serial_time_s": 0.07253807692307693,
       "maximum_serial_time_s": 0.078,
+      "diff": 0.0,
+      "passed": true
+    },
+    {
+      "test": "optimizer_parallel_rtr-saddle-audit",
+      "optimizer": "rtr-saddle-audit",
+      "speedup": 8.237819348631307,
+      "implied_serial_time_s": 0.16904937861538466,
+      "maximum_serial_time_s": 0.21125000000000002,
       "diff": 0.0,
       "passed": true
     }

@@ -16,7 +16,7 @@
   "checks": [
     {
       "test": "evaluation_peak_rust_heap_recorded",
-      "peak_incremental_bytes": 11674207,
+      "peak_incremental_bytes": 11679007,
       "passed": true
     },
     {
@@ -69,31 +69,31 @@
     {
       "test": "objective_reduction_near_truth",
       "regime": "near_truth",
-      "objective_reduction": 62.34583101378166,
+      "objective_reduction": 62.34583101378212,
       "passed": true
     },
     {
       "test": "objective_reduction_overestimated_10x",
       "regime": "overestimated_10x",
-      "objective_reduction": 115.87432877177525,
+      "objective_reduction": 115.87432877200263,
       "passed": true
     },
     {
       "test": "objective_reduction_underestimated_0_1x",
       "regime": "underestimated_0_1x",
-      "objective_reduction": 32187.15602302693,
+      "objective_reduction": 32187.15602062366,
       "passed": true
     },
     {
       "test": "objective_reduction_anisotropic_misleading",
       "regime": "anisotropic_misleading",
-      "objective_reduction": 2018.7578092783806,
+      "objective_reduction": 2018.7578092783488,
       "passed": true
     },
     {
       "test": "objective_reduction_extreme_omega",
       "regime": "extreme_omega",
-      "objective_reduction": 936.2390386825973,
+      "objective_reduction": 936.2390386822158,
       "passed": true
     }
   ]
