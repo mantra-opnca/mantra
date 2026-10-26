@@ -616,17 +616,25 @@ fn child(case: &Case, population_index: usize, arm: &str) -> Value {
 // ----------------------------------------------------------------------------------------------
 // The parent: references, children, judgement.
 
-fn individual_predictions(package: &ModelPackage, population: &SegmentedPopulation) -> Vec<f64> {
-    mantra_engine::evaluate_population(
-        &package.compile().unwrap(),
+/// Individual predictions at the fit's own conditional modes; `None` where the model cannot be
+/// evaluated (a degenerate point a run ended at), which the judgement counts as a failure.
+fn individual_predictions(
+    package: &ModelPackage,
+    population: &SegmentedPopulation,
+) -> Option<Vec<f64>> {
+    let evaluation = mantra_engine::evaluate_population(
+        &package.compile().ok()?,
         population,
         &RuntimePolicy::default(),
     )
-    .unwrap()
-    .subjects
-    .iter()
-    .flat_map(|subject| subject.predictions.iter().map(|p| p.prediction))
-    .collect()
+    .ok()?;
+    Some(
+        evaluation
+            .subjects
+            .iter()
+            .flat_map(|subject| subject.predictions.iter().map(|p| p.prediction))
+            .collect(),
+    )
 }
 
 struct Reference {
@@ -683,7 +691,7 @@ fn references(case: &Case, population: &SegmentedPopulation) -> Vec<Reference> {
                     .iter()
                     .map(|id| value(&result.model, id))
                     .collect(),
-                predictions: individual_predictions(&at, population),
+                predictions: individual_predictions(&at, population)?,
             })
         })
         .collect()
@@ -724,7 +732,15 @@ fn judge(case: &Case, run: &Value, refs: &[Reference], population: &SegmentedPop
     };
     let mut package = package(case.full);
     package.scientific_model = model;
-    let prediction_gap = individual_predictions(&package, population)
+    let Some(predictions) = individual_predictions(&package, population) else {
+        return json!({
+            "success": false,
+            "objective_gap": objective_gap,
+            "rate_gap": rate_gap,
+            "reason": "the fitted point's predictions could not be evaluated",
+        });
+    };
+    let prediction_gap = predictions
         .iter()
         .zip(&reference.predictions)
         .map(|(a, b)| relative(*a, *b))
