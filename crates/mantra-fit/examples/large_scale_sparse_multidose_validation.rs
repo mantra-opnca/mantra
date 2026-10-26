@@ -19,6 +19,7 @@ use mantra_data::compile_events;
 use mantra_engine::{evaluate_population, PopulationEvaluation};
 use mantra_fit::{
     fit_with_optimizer, FitConfig, FixedEffectMetric, LatentCoordinates, OptimizerKind,
+    SaddleAuditRequest, SaddleMetric, SaddlePolicy,
 };
 use mantra_information::{
     population_laplace_nll_implicit_function_theorem_closure,
@@ -384,12 +385,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ..optimizer_config.clone()
     };
 
+    // Issue #286's opt-in saddle audit: the start declared converged (`gradient_tolerance` above
+    // any gradient), so the row times one audit of the whole cohort (the observed Hessian at the
+    // fit's modes and at its stationary reference, cold evaluations, the metric) under the default
+    // optimizer, and checks it is the same on one thread and on all of them.
+    let saddle_audit_config = FitConfig {
+        gradient_tolerance: 1e300,
+        saddle_audit: SaddleAuditRequest {
+            policy: SaddlePolicy::Audit,
+            metric: Some(SaddleMetric::UnitReference {
+                scales: Default::default(),
+            }),
+            ..Default::default()
+        },
+        ..optimizer_config.clone()
+    };
+
     #[derive(Clone, Copy)]
     enum PolicyVariant {
         Default,
         RtrMatrixFree,
         ConditionalGaussNewtonMetric,
         NonCenteredLatentCoordinates,
+        SaddleAudit,
     }
 
     let optimizers = [
@@ -428,6 +446,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "joint-simultaneous-non-centered",
             PolicyVariant::NonCenteredLatentCoordinates,
         ),
+        (
+            OptimizerKind::Rtr,
+            "rtr-saddle-audit",
+            PolicyVariant::SaddleAudit,
+        ),
     ];
     OptimizerKind::require_accounted_for(&optimizers.map(|(kind, _, _)| kind), &[])
         .expect("every catalog optimizer is run or explicitly excluded");
@@ -447,7 +470,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let (row_single_policy, row_parallel_policy) = match policy_variant {
             PolicyVariant::Default
             | PolicyVariant::ConditionalGaussNewtonMetric
-            | PolicyVariant::NonCenteredLatentCoordinates => (&single_policy, &parallel_policy),
+            | PolicyVariant::NonCenteredLatentCoordinates
+            | PolicyVariant::SaddleAudit => (&single_policy, &parallel_policy),
             PolicyVariant::RtrMatrixFree => (
                 &rtr_matrix_free_single_policy,
                 &rtr_matrix_free_parallel_policy,
@@ -456,6 +480,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let row_config = match policy_variant {
             PolicyVariant::ConditionalGaussNewtonMetric => &conditional_gauss_newton_config,
             PolicyVariant::NonCenteredLatentCoordinates => &non_centered_config,
+            PolicyVariant::SaddleAudit => &saddle_audit_config,
             _ => &optimizer_config,
         };
         let start = Instant::now();

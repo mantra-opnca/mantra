@@ -74,6 +74,8 @@ struct Case {
     tied_to_full: &'static [(&'static str, &'static [&'static str])],
     /// The rates the exchange symmetry permutes, and their exchanged order.
     rates: &'static [&'static str],
+    /// The truth's values of `rates` (the truth may be written in other parameters).
+    truth_rates: fn(&mantra_model::ScientificModel) -> Vec<f64>,
     exchanged: &'static [&'static str],
     /// The structural parameters a natural start jitters.
     structural: &'static [&'static str],
@@ -90,6 +92,8 @@ const S3: Case = Case {
     tied: "validation/uncertainty_failure/fixtures/symmetric_flip_flop_tied.model.json",
     tied_to_full: &[("K", &["KA", "KE"])],
     rates: &["KA", "KE"],
+    // The truth is written as CL, V and Ka: KA = Ka and KE = CL / V.
+    truth_rates: |truth| vec![value(truth, "Ka"), value(truth, "CL") / value(truth, "V")],
     exchanged: &["KE", "KA"],
     structural: &["KA", "KE", "A"],
     populations: POPULATIONS,
@@ -105,6 +109,12 @@ const ODE: Case = Case {
     tied: "validation/saddle_reset/fixtures/ode_tied.model.json",
     tied_to_full: &[("KP", &["K12", "K13"]), ("KQ", &["K21", "K31"])],
     rates: &["K12", "K21", "K13", "K31"],
+    truth_rates: |truth| {
+        ["K12", "K21", "K13", "K31"]
+            .iter()
+            .map(|id| value(truth, id))
+            .collect()
+    },
     exchanged: &["K13", "K31", "K12", "K21"],
     structural: &["VM", "KM", "K12", "K21", "K13", "K31"],
     populations: 1,
@@ -628,17 +638,21 @@ struct Reference {
 
 fn references(case: &Case, population: &SegmentedPopulation) -> Vec<Reference> {
     let full = package(case.full);
-    let truth = package(case.truth);
+    let truth = (case.truth_rates)(&package(case.truth).scientific_model);
     let truth_values: Vec<(&str, f64)> = case
         .rates
         .iter()
-        .map(|id| (*id, value(&truth.scientific_model, id)))
+        .copied()
+        .zip(truth.iter().copied())
         .collect();
     let exchanged_values: Vec<(&str, f64)> = case
         .rates
         .iter()
         .zip(case.exchanged)
-        .map(|(id, other)| (*id, value(&truth.scientific_model, other)))
+        .map(|(id, other)| {
+            let index = case.rates.iter().position(|rate| rate == other).unwrap();
+            (*id, truth[index])
+        })
         .collect();
     let starts = [
         ("package start".to_string(), full.clone()),
@@ -738,7 +752,14 @@ fn wilson(successes: usize, n: usize) -> [f64; 2] {
     [(centre - half).max(0.0), (centre + half).min(1.0)]
 }
 
+/// `--dry-run PATH`: one S3 population and two natural starts, written to `PATH` (never to the
+/// study's reports), to check the whole pipeline before the hour the full design takes.
 fn parent() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let dry_run = args
+        .iter()
+        .position(|arg| arg == "--dry-run")
+        .map(|index| PathBuf::from(&args[index + 1]));
     let mut report = json!({
         "schema": "mantra.validation.saddle-reset-comparison/v1",
         "mode": "full",
@@ -757,7 +778,17 @@ fn parent() {
     evidence_provenance::stamp(&mut report, &root());
     let executable = std::env::current_exe().unwrap();
     let mut cases = Vec::new();
-    for case in [&S3, &ODE] {
+    let dry_case = Case {
+        populations: 1,
+        natural_starts: 2,
+        ..S3
+    };
+    let selected: Vec<&Case> = if dry_run.is_some() {
+        vec![&dry_case]
+    } else {
+        vec![&S3, &ODE]
+    };
+    for case in selected {
         let mut populations = Vec::new();
         let mut runs = Vec::new();
         let mut children = Vec::new();
@@ -774,10 +805,12 @@ fn parent() {
                 })).collect::<Vec<_>>(),
             }));
             for arm in ARMS {
-                let output = std::process::Command::new(&executable)
-                    .args(["--child", case.name, &index.to_string(), arm])
-                    .output()
-                    .unwrap();
+                let mut command = std::process::Command::new(&executable);
+                command.args(["--child", case.name, &index.to_string(), arm]);
+                if dry_run.is_some() {
+                    command.arg("--dry-run");
+                }
+                let output = command.output().unwrap();
                 assert!(
                     output.status.success(),
                     "child {} {index} {arm}: {}",
@@ -865,6 +898,12 @@ fn parent() {
         }));
     }
     report["cases"] = Value::Array(cases);
+    if let Some(path) = dry_run {
+        report["mode"] = json!("dry-run");
+        std::fs::write(&path, serde_json::to_string_pretty(&report).unwrap() + "\n").unwrap();
+        println!("wrote {}", path.display());
+        return;
+    }
     let path = root().join("validation/saddle_reset/reports/comparison.json");
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(&path, serde_json::to_string_pretty(&report).unwrap() + "\n").unwrap();
@@ -874,7 +913,16 @@ fn parent() {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("--child") {
-        let case = case_named(&args[1]);
+        let mut case = case_named(&args[1]);
+        let dry_case;
+        if args.iter().any(|arg| arg == "--dry-run") {
+            dry_case = Case {
+                populations: 1,
+                natural_starts: 2,
+                ..S3
+            };
+            case = &dry_case;
+        }
         let population: usize = args[2].parse().unwrap();
         let result = child(case, population, &args[3]);
         println!("{}", serde_json::to_string(&result).unwrap());

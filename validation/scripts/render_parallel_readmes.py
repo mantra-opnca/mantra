@@ -36,6 +36,7 @@ OPTIMIZER_METRIC = {
     "euclidean": "Unconditioned steepest descent",
     "joint-simultaneous": "Simultaneous joint `(theta, eta_1..N)` Newton step in a block-Jacobi metric (issue #21, opt-in)",
     "joint-simultaneous-non-centered": "The same step with the random effects carried as `w`, `eta = B(theta) w` (issue #282, `--latent-coordinates non-centered`)",
+    "rtr-saddle-audit": "One saddle audit of the cohort at the start, declared converged (issue #286, `--saddle-policy audit --saddle-metric unit-reference`): the observed Hessian and its stationary reference, cold evaluations",
 }
 
 
