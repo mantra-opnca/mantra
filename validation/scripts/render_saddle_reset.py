@@ -173,8 +173,66 @@ def checks_block(oracle):
                  ["---", "---:", "---", "---"], rows)
 
 
-def blocks(study, oracle):
-    return {
+ARM_LABELS = {
+    "no_reset": "no reset",
+    "audit_only": "audit only",
+    "chart_jitter": "chart jitter restarts",
+    "metric_ball": "metric-ball exploration",
+    "curvature_escape": "curvature escape",
+    "directional_baseline": "NONMEM-inspired directional",
+}
+
+
+def comparison_block(comparison, case_name):
+    case = next(c for c in comparison["cases"] if c["case"] == case_name)
+    rows = []
+    for row in case["summary"]:
+        low, high = row["success_interval"]
+        rows.append([
+            row["stratum"],
+            f"`{row['optimizer']}`",
+            ARM_LABELS[row["arm"]],
+            f"{row['successes']} / {row['runs']}",
+            f"{low:.2f}-{high:.2f}",
+            f"{row['converged']}",
+            f"{row['negative_curvature_remains']}",
+            f"{row['resets_accepted']}",
+            f"{row['mean_iterations']:.1f}",
+            f"{row['mean_objective_evaluations']:.1f} / {row['mean_gradient_evaluations']:.1f} / {row['mean_metric_evaluations']:.1f}",
+            f"{row['mean_wall_seconds']:.3f}",
+            f"{row['peak_resident_bytes'] / 2**20:.0f}",
+        ])
+    return table(
+        ["Start", "Optimizer", "Arm", "Reached a reference twin", "95% interval (Wilson)",
+         "Converged", "Negative curvature left", "Resets accepted", "Mean iterations",
+         "Mean objective / gradient / metric evaluations", "Mean seconds", "Peak RSS (MiB)"],
+        ["---", "---", "---", "---:", "---", "---:", "---:", "---:", "---:", "---:", "---:", "---:"],
+        rows,
+    )
+
+
+def comparison_references_block(comparison):
+    rows = []
+    for case in comparison["cases"]:
+        for population in case["populations"]:
+            references = population["references"]
+            best = min(r["objective"] for r in references)
+            twins = sorted({tuple(round(v, 4) for v in r["rates"]) for r in references
+                            if abs(r["objective"] - best) <= 1e-6 * abs(best)})
+            rows.append([
+                case["case"],
+                str(population["index"]),
+                number(population["tied_fit"]["objective"], 8),
+                number(best, 10),
+                "; ".join("(" + ", ".join(f"{v:g}" for v in twin) + ")" for twin in twins),
+            ])
+    return table(["Case", "Population", "Tied optimum (the saddle)", "Reference minimum",
+                  "Reference rates at it"],
+                 ["---", "---:", "---:", "---:", "---"], rows)
+
+
+def blocks(study, oracle, comparison=None):
+    generated = {
         "analytic": analytic_block(study),
         "references": references_block(study),
         "escapes": escapes_block(study),
@@ -183,6 +241,11 @@ def blocks(study, oracle):
         "controls": controls_block(study),
         "checks": checks_block(oracle),
     }
+    if comparison is not None:
+        generated["comparison-references"] = comparison_references_block(comparison)
+        generated["comparison-s3"] = comparison_block(comparison, "s3")
+        generated["comparison-ode"] = comparison_block(comparison, "ode")
+    return generated
 
 
 def main():
@@ -194,7 +257,10 @@ def main():
     layer = Path(args.root) / "validation" / "saddle_reset"
     study = json.loads(report_path(layer / "reports", "study", args.mode).read_text())
     oracle = json.loads(report_path(layer / "reports", "oracle", args.mode).read_text())
-    path, text = rendered_readme(layer, args.mode, blocks(study, oracle), TITLE, FULL_RECIPE)
+    comparison = None
+    if args.mode == "full":
+        comparison = json.loads((layer / "reports" / "comparison.json").read_text())
+    path, text = rendered_readme(layer, args.mode, blocks(study, oracle, comparison), TITLE, FULL_RECIPE)
     if args.check:
         if not path.exists() or path.read_text() != text:
             print(f"{path} is not what its reports render; run without --check", file=sys.stderr)

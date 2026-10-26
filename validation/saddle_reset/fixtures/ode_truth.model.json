@@ -1,0 +1,371 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "saddle-reset-ode-truth",
+    "parameters": [
+      {
+        "id": "VM",
+        "value": 8.0,
+        "unit": {
+          "symbol": "mg/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "KM",
+        "value": 20.0,
+        "unit": {
+          "symbol": "mg"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "K12",
+        "value": 0.3,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "K21",
+        "value": 0.1,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "K13",
+        "value": 2.0,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "K31",
+        "value": 1.0,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA_ADD",
+        "value": 0.05,
+        "unit": {
+          "symbol": "mg"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      },
+      {
+        "id": "SIGMA_PROP",
+        "value": 0.08,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_VM"
+        ],
+        "covariance": [
+          [
+            0.09
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "VM_i",
+        "unit": {
+          "symbol": "mg/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "VM"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_VM"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "KM_i",
+        "unit": {
+          "symbol": "mg"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "KM"
+        }
+      },
+      {
+        "id": "K12_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "K12"
+        }
+      },
+      {
+        "id": "K21_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "K21"
+        }
+      },
+      {
+        "id": "K13_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "K13"
+        }
+      },
+      {
+        "id": "K31_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "K31"
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "PK",
+        "compartments": [
+          "Central",
+          "Peripheral1",
+          "Peripheral2"
+        ],
+        "derivatives": [
+          {
+            "op": "add",
+            "args": [
+              {
+                "op": "negate",
+                "arg": {
+                  "op": "divide",
+                  "numerator": {
+                    "op": "multiply",
+                    "args": [
+                      {
+                        "op": "individual",
+                        "id": "VM_i"
+                      },
+                      {
+                        "op": "state",
+                        "id": "Central"
+                      }
+                    ]
+                  },
+                  "denominator": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "individual",
+                        "id": "KM_i"
+                      },
+                      {
+                        "op": "state",
+                        "id": "Central"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "op": "negate",
+                "arg": {
+                  "op": "multiply",
+                  "args": [
+                    {
+                      "op": "individual",
+                      "id": "K12_i"
+                    },
+                    {
+                      "op": "state",
+                      "id": "Central"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "multiply",
+                "args": [
+                  {
+                    "op": "individual",
+                    "id": "K21_i"
+                  },
+                  {
+                    "op": "state",
+                    "id": "Peripheral1"
+                  }
+                ]
+              },
+              {
+                "op": "negate",
+                "arg": {
+                  "op": "multiply",
+                  "args": [
+                    {
+                      "op": "individual",
+                      "id": "K13_i"
+                    },
+                    {
+                      "op": "state",
+                      "id": "Central"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "multiply",
+                "args": [
+                  {
+                    "op": "individual",
+                    "id": "K31_i"
+                  },
+                  {
+                    "op": "state",
+                    "id": "Peripheral2"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "add",
+            "args": [
+              {
+                "op": "multiply",
+                "args": [
+                  {
+                    "op": "individual",
+                    "id": "K12_i"
+                  },
+                  {
+                    "op": "state",
+                    "id": "Central"
+                  }
+                ]
+              },
+              {
+                "op": "negate",
+                "arg": {
+                  "op": "multiply",
+                  "args": [
+                    {
+                      "op": "individual",
+                      "id": "K21_i"
+                    },
+                    {
+                      "op": "state",
+                      "id": "Peripheral1"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "op": "add",
+            "args": [
+              {
+                "op": "multiply",
+                "args": [
+                  {
+                    "op": "individual",
+                    "id": "K13_i"
+                  },
+                  {
+                    "op": "state",
+                    "id": "Central"
+                  }
+                ]
+              },
+              {
+                "op": "negate",
+                "arg": {
+                  "op": "multiply",
+                  "args": [
+                    {
+                      "op": "individual",
+                      "id": "K31_i"
+                    },
+                    {
+                      "op": "state",
+                      "id": "Peripheral2"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "dosing": {
+          "mode": "direct",
+          "dose_compartment": "Central"
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "DV",
+        "component": "PK",
+        "prediction": {
+          "compartment": {
+            "id": "Central"
+          }
+        },
+        "likelihood": {
+          "kind": "combined_normal",
+          "sigma_add": "SIGMA_ADD",
+          "sigma_prop": "SIGMA_PROP"
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.generic_ode",
+    "iiv.lognormal"
+  ],
+  "extensions": {
+    "validation_role": "saddle_reset_ode_exchange_symmetry"
+  }
+}

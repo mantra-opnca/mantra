@@ -295,10 +295,14 @@ saddle-reset:
     python3 validation/scripts/render_saddle_reset.py . --mode smoke
     python3 validation/scripts/verify_saddle_reset.py . --mode smoke
 
-# Issue #286, full tier (on demand): the smoke study with the S4 control (a generic_ode fit). Commit the code, run on
-# a clean tree, commit the report.
+# Issue #286, full tier (on demand, about an hour): the smoke study with the S4 control (a generic_ode fit), and the
+# preregistered equal-budget comparison (`saddle_reset_comparison`: 20 simulated populations of S3's design and one
+# nonlinear generic_ode case, constructed and natural starts, six arms at a 200-iteration budget, each population
+# and arm in its own child process). Commit the code, run on a clean tree, commit the reports.
 saddle-reset-full:
+    python3 validation/saddle_reset/generate_fixture.py .
     cargo run -q --release -p mantra-fit --example saddle_reset_study -- --mode full
+    cargo run -q --release -p mantra-fit --example saddle_reset_comparison
     python3 validation/scripts/verify_saddle_reset_oracle.py . --mode full
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_saddle_reset.py . --mode full
     python3 validation/scripts/render_saddle_reset.py . --mode full

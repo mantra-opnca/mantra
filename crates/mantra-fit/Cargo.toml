@@ -32,6 +32,8 @@ mantra-reference = { path = "../mantra-reference" }
 # The profiling examples' sampler works through unix signals; elsewhere they refuse (issue #294).
 [target.'cfg(unix)'.dev-dependencies]
 pprof = { version = "0.15.0", features = ["flamegraph"] }
+# The saddle-reset comparison's children report their own peak resident set (issue #286).
+libc = "0.2"
 
 # Issue #14: the prototypes' algebraic claims (positivity, conservation, quadrature weights) are
 # unit tests of this example, run by `cargo test --workspace`.

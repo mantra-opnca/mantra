@@ -30,8 +30,13 @@ def main():
     study = json.loads(report_path(layer / "reports", "study", args.mode).read_text())
     s3 = study["s3"]
 
+    comparison = None
+    if args.mode == "full":
+        comparison = json.loads((layer / "reports" / "comparison.json").read_text())
+
     ds.use()
-    fig, axes = plt.subplots(1, 3, figsize=(16.5, 5.0), constrained_layout=True)
+    columns = 4 if comparison else 3
+    fig, axes = plt.subplots(1, columns, figsize=(5.5 * columns, 5.0), constrained_layout=True)
 
     # The objective along the witness, and the model -1/2 lambda s^2 from the observed Hessian.
     axis = axes[0]
@@ -79,6 +84,34 @@ def main():
     axis.set_ylabel("objective at the audit")
     axis.set_title("Analytic chain: repeated resets, one budget")
     axis.legend(fontsize=8)
+
+    if comparison:
+        # Success fraction (Wilson 95% interval) per arm, for each case, start and optimizer.
+        axis = axes[3]
+        arms = comparison["preregistration"]["arms"]
+        groups = []
+        for case in comparison["cases"]:
+            for stratum in ("constructed", "natural"):
+                for optimizer in case["optimizers"]:
+                    groups.append((case["case"], stratum, optimizer, case["summary"]))
+        width = 0.8 / len(groups)
+        for g, (case_name, stratum, optimizer, summary) in enumerate(groups):
+            color = ds.SERIES[g % len(ds.SERIES)]
+            for a, arm in enumerate(arms):
+                row = next(r for r in summary if r["stratum"] == stratum and r["optimizer"] == optimizer
+                           and r["arm"] == arm)
+                fraction = row["successes"] / max(row["runs"], 1)
+                low, high = row["success_interval"]
+                x = a - 0.4 + width * (g + 0.5)
+                axis.bar(x, fraction, width=width * 0.9, color=color,
+                         label=f"{case_name} {stratum} {optimizer}" if a == 0 else None)
+                axis.plot([x, x], [low, high], color=ds.TEXT_LIGHT, lw=0.8)
+        axis.set_xticks(range(len(arms)))
+        axis.set_xticklabels([a.replace("_", "\n") for a in arms], fontsize=7)
+        axis.set_ylim(0, 1.05)
+        axis.set_ylabel("runs that reached a reference twin")
+        axis.set_title("Equal 200-iteration budget, every failure counted")
+        axis.legend(fontsize=7)
 
     for ext in ("png", "svg"):
         path = asset_path(layer / "assets", "saddle-reset", ext, args.mode)
