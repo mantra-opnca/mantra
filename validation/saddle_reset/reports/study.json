@@ -1,0 +1,4202 @@
+{
+  "analytic": [
+    {
+      "case": "strict_saddle",
+      "converged": true,
+      "final_point": [
+        0.0,
+        0.7071067811865476
+      ],
+      "final_value": -0.25,
+      "function": "x^2 - y^2 + y^4",
+      "hessian_replaced": false,
+      "iterations": 8,
+      "max_resets": null,
+      "policy": "escape",
+      "run": "escape",
+      "saddle_audit": {
+        "audits": [
+          {
+            "anchor_iteration": 1,
+            "classification": "negative_curvature_detected",
+            "cluster_size": 1,
+            "curvature_allowance": 2e-10,
+            "curvature_tolerance": 7.105427357601002e-15,
+            "detail": null,
+            "direction": [
+              {
+                "coordinate": "x0",
+                "value": 0.0
+              },
+              {
+                "coordinate": "x1",
+                "value": 1.0
+              }
+            ],
+            "eigenvalues": [
+              2.0,
+              -2.0
+            ],
+            "gradient_metric_norm": 0.0,
+            "metric_usable": true,
+            "objective": 0.0,
+            "objective_allowance": 1.7763568394002505e-15,
+            "reset_accepted": true,
+            "resumed": {
+              "converged": true,
+              "first_iteration": 1,
+              "iterations": 7,
+              "stop": "gradient"
+            },
+            "smallest_eigenvalue": -2.0,
+            "stationary": true,
+            "tied_sign": true,
+            "trials": [
+              {
+                "accepted": false,
+                "actual_decrease": 0.0,
+                "agreement_ratio": 0.0,
+                "predicted_decrease": 1.0,
+                "radius": 1.0,
+                "rejection": "the actual decrease 0e0 is not above twice what the objective resolves (3.552713678800501e-15)",
+                "sign": 1
+              },
+              {
+                "accepted": false,
+                "actual_decrease": 0.0,
+                "agreement_ratio": 0.0,
+                "predicted_decrease": 1.0,
+                "radius": 1.0,
+                "rejection": "the actual decrease 0e0 is not above twice what the objective resolves (3.552713678800501e-15)",
+                "sign": -1
+              },
+              {
+                "accepted": true,
+                "actual_decrease": 0.05859375,
+                "agreement_ratio": 0.9375,
+                "predicted_decrease": 0.0625,
+                "radius": 0.25,
+                "rejection": null,
+                "sign": 1
+              },
+              {
+                "accepted": false,
+                "actual_decrease": 0.05859375,
+                "agreement_ratio": 0.9375,
+                "predicted_decrease": 0.0625,
+                "radius": 0.25,
+                "rejection": null,
+                "sign": -1
+              }
+            ],
+            "trigger": "gradient",
+            "witness_curvature": -2.0
+          },
+          {
+            "anchor_iteration": 8,
+            "classification": "no_negative_curvature_to_tolerance",
+            "cluster_size": 1,
+            "curvature_allowance": 4.000000000000001e-10,
+            "curvature_tolerance": 7.105427357601002e-15,
+            "detail": null,
+            "direction": [
+              {
+                "coordinate": "x0",
+                "value": 1.0
+              },
+              {
+                "coordinate": "x1",
+                "value": 0.0
+              }
+            ],
+            "eigenvalues": [
+              4.000000000000001,
+              2.0
+            ],
+            "gradient_metric_norm": 2.220446049250313e-16,
+            "metric_usable": true,
+            "objective": -0.25,
+            "objective_allowance": 1.7763568394002505e-15,
+            "reset_accepted": false,
+            "resumed": null,
+            "smallest_eigenvalue": 2.0,
+            "stationary": true,
+            "tied_sign": true,
+            "trials": [],
+            "trigger": "gradient",
+            "witness_curvature": 2.0
+          }
+        ],
+        "final_stop": "gradient",
+        "first_stop": "gradient",
+        "outcome": "no_negative_curvature_to_tolerance",
+        "resets_accepted": 1,
+        "resets_attempted": 1
+      },
+      "start": [
+        0.0,
+        0.0
+      ],
+      "trials": 4
+    },
+    {
+      "case": "strict_saddle",
+      "converged": true,
+      "final_point": [
+        0.0,
+        0.0
+      ],
+      "final_value": 0.0,
+      "function": "x^2 - y^2 + y^4",
+      "hessian_replaced": false,
+      "iterations": 1,
+      "max_resets": null,
+      "policy": "audit",
+      "run": "audit",
+      "saddle_audit": {
+        "audits": [
+          {
+            "anchor_iteration": 1,
+            "classification": "negative_curvature_detected",
+            "cluster_size": 1,
+            "curvature_allowance": 2e-10,
+            "curvature_tolerance": 7.105427357601002e-15,
+            "detail": null,
+            "direction": [
+              {
+                "coordinate": "x0",
+                "value": 0.0
+              },
+              {
+                "coordinate": "x1",
+                "value": 1.0
+              }
+            ],
+            "eigenvalues": [
+              2.0,
+              -2.0
+            ],
+            "gradient_metric_norm": 0.0,
+            "metric_usable": true,
+            "objective": 0.0,
+            "objective_allowance": 1.7763568394002505e-15,
+            "reset_accepted": false,
+            "resumed": null,
+            "smallest_eigenvalue": -2.0,
+            "stationary": true,
+            "tied_sign": true,
+            "trials": [],
+            "trigger": "gradient",
+            "witness_curvature": -2.0
+          }
+        ],
+        "final_stop": "gradient",
+        "first_stop": "gradient",
+        "outcome": "negative_curvature_remains",
+        "resets_accepted": 0,
+        "resets_attempted": 0
+      },
+      "start": [
+        0.0,
+        0.0
+      ],
+      "trials": 0
+    },
+    {
+      "case": "strict_saddle",
+      "converged": true,
+      "final_point": [
+        0.0,
+        0.0
+      ],
+      "final_value": 0.0,
+      "function": "x^2 - y^2 + y^4",
+      "hessian_replaced": true,
+      "iterations": 1,
+      "max_resets": null,
+      "policy": "escape",
+      "run": "escape, observed Hessian replaced by the identity (wrong implementation)",
+      "saddle_audit": {
+        "audits": [
+          {
+            "anchor_iteration": 1,
+            "classification": "no_negative_curvature_to_tolerance",
+            "cluster_size": 2,
+            "curvature_allowance": 1e-10,
+            "curvature_tolerance": 7.105427357601002e-15,
+            "detail": null,
+            "direction": [
+              {
+                "coordinate": "x0",
+                "value": 0.0
+              },
+              {
+                "coordinate": "x1",
+                "value": 1.0
+              }
+            ],
+            "eigenvalues": [
+              1.0,
+              1.0
+            ],
+            "gradient_metric_norm": 0.0,
+            "metric_usable": true,
+            "objective": 0.0,
+            "objective_allowance": 1.7763568394002505e-15,
+            "reset_accepted": false,
+            "resumed": null,
+            "smallest_eigenvalue": 1.0,
+            "stationary": true,
+            "tied_sign": true,
+            "trials": [],
+            "trigger": "gradient",
+            "witness_curvature": 1.0
+          }
+        ],
+        "final_stop": "gradient",
+        "first_stop": "gradient",
+        "outcome": "no_negative_curvature_to_tolerance",
+        "resets_accepted": 0,
+        "resets_attempted": 0
+      },
+      "start": [
+        0.0,
+        0.0
+      ],
+      "trials": 0
+    },
+    {
+      "case": "positive_quadratic",
+      "converged": true,
+      "final_point": [
+        0.0,
+        0.0
+      ],
+      "final_value": 0.0,
+      "function": "x^2 + 3 y^2",
+      "hessian_replaced": false,
+      "iterations": 1,
+      "max_resets": null,
+      "policy": "escape",
+      "run": "escape",
+      "saddle_audit": {
+        "audits": [
+          {
+            "anchor_iteration": 1,
+            "classification": "no_negative_curvature_to_tolerance",
+            "cluster_size": 1,
+            "curvature_allowance": 6e-10,
+            "curvature_tolerance": 7.105427357601002e-15,
+            "detail": null,
+            "direction": [
+              {
+                "coordinate": "x0",
+                "value": 1.0
+              },
+              {
+                "coordinate": "x1",
+                "value": 0.0
+              }
+            ],
+            "eigenvalues": [
+              6.0,
+              2.0
+            ],
+            "gradient_metric_norm": 0.0,
+            "metric_usable": true,
+            "objective": 0.0,
+            "objective_allowance": 1.7763568394002505e-15,
+            "reset_accepted": false,
+            "resumed": null,
+            "smallest_eigenvalue": 2.0,
+            "stationary": true,
+            "tied_sign": true,
+            "trials": [],
+            "trigger": "gradient",
+            "witness_curvature": 2.0
+          }
+        ],
+        "final_stop": "gradient",
+        "first_stop": "gradient",
+        "outcome": "no_negative_curvature_to_tolerance",
+        "resets_accepted": 0,
+        "resets_attempted": 0
+      },
+      "start": [
+        0.0,
+        0.0
+      ],
+      "trials": 0
+    },
+    {
+      "case": "null_direction",
+      "converged": true,
+      "final_point": [
+        0.0,
+        0.0
+      ],
+      "final_value": 0.0,
+      "function": "x^2",
+      "hessian_replaced": false,
+      "iterations": 1,
+      "max_resets": null,
+      "policy": "escape",
+      "run": "escape",
+      "saddle_audit": {
+        "audits": [
+          {
+            "anchor_iteration": 1,
+            "classification": "near_flat",
+            "cluster_size": 1,
+            "curvature_allowance": 2e-10,
+            "curvature_tolerance": 7.105427357601002e-15,
+            "detail": null,
+            "direction": [
+              {
+                "coordinate": "x0",
+                "value": 0.0
+              },
+              {
+                "coordinate": "x1",
+                "value": 1.0
+              }
+            ],
+            "eigenvalues": [
+              2.0,
+              0.0
+            ],
+            "gradient_metric_norm": 0.0,
+            "metric_usable": true,
+            "objective": 0.0,
+            "objective_allowance": 1.7763568394002505e-15,
+            "reset_accepted": false,
+            "resumed": null,
+            "smallest_eigenvalue": 0.0,
+            "stationary": true,
+            "tied_sign": true,
+            "trials": [],
+            "trigger": "gradient",
+            "witness_curvature": 0.0
+          }
+        ],
+        "final_stop": "gradient",
+        "first_stop": "gradient",
+        "outcome": "near_flat",
+        "resets_accepted": 0,
+        "resets_attempted": 0
+      },
+      "start": [
+        0.0,
+        0.0
+      ],
+      "trials": 0
+    },
+    {
+      "case": "higher_order_saddle",
+      "converged": true,
+      "final_point": [
+        0.0,
+        0.0
+      ],
+      "final_value": 0.0,
+      "function": "x^2 - y^4 + y^6",
+      "hessian_replaced": false,
+      "iterations": 1,
+      "max_resets": null,
+      "policy": "escape",
+      "run": "escape",
+      "saddle_audit": {
+        "audits": [
+          {
+            "anchor_iteration": 1,
+            "classification": "near_flat",
+            "cluster_size": 1,
+            "curvature_allowance": 2e-10,
+            "curvature_tolerance": 7.105427357601002e-15,
+            "detail": null,
+            "direction": [
+              {
+                "coordinate": "x0",
+                "value": 0.0
+              },
+              {
+                "coordinate": "x1",
+                "value": 1.0
+              }
+            ],
+            "eigenvalues": [
+              2.0,
+              0.0
+            ],
+            "gradient_metric_norm": 0.0,
+            "metric_usable": true,
+            "objective": 0.0,
+            "objective_allowance": 1.7763568394002505e-15,
+            "reset_accepted": false,
+            "resumed": null,
+            "smallest_eigenvalue": 0.0,
+            "stationary": true,
+            "tied_sign": true,
+            "trials": [],
+            "trigger": "gradient",
+            "witness_curvature": 0.0
+          }
+        ],
+        "final_stop": "gradient",
+        "first_stop": "gradient",
+        "outcome": "near_flat",
+        "resets_accepted": 0,
+        "resets_attempted": 0
+      },
+      "start": [
+        0.0,
+        0.0
+      ],
+      "trials": 0
+    },
+    {
+      "case": "repeated_eigenvalue",
+      "converged": true,
+      "final_point": [
+        0.0,
+        0.7071067811865476
+      ],
+      "final_value": -0.25,
+      "function": "-(x^2 + y^2) + (x^2 + y^2)^2",
+      "hessian_replaced": false,
+      "iterations": 8,
+      "max_resets": null,
+      "policy": "escape",
+      "run": "escape",
+      "saddle_audit": {
+        "audits": [
+          {
+            "anchor_iteration": 1,
+            "classification": "negative_curvature_detected",
+            "cluster_size": 2,
+            "curvature_allowance": 2e-10,
+            "curvature_tolerance": 7.105427357601002e-15,
+            "detail": null,
+            "direction": [
+              {
+                "coordinate": "x0",
+                "value": 0.0
+              },
+              {
+                "coordinate": "x1",
+                "value": 1.0
+              }
+            ],
+            "eigenvalues": [
+              -2.0,
+              -2.0
+            ],
+            "gradient_metric_norm": 0.0,
+            "metric_usable": true,
+            "objective": 0.0,
+            "objective_allowance": 1.7763568394002505e-15,
+            "reset_accepted": true,
+            "resumed": {
+              "converged": true,
+              "first_iteration": 1,
+              "iterations": 7,
+              "stop": "gradient"
+            },
+            "smallest_eigenvalue": -2.0,
+            "stationary": true,
+            "tied_sign": true,
+            "trials": [
+              {
+                "accepted": false,
+                "actual_decrease": 0.0,
+                "agreement_ratio": 0.0,
+                "predicted_decrease": 1.0,
+                "radius": 1.0,
+                "rejection": "the actual decrease 0e0 is not above twice what the objective resolves (3.552713678800501e-15)",
+                "sign": 1
+              },
+              {
+                "accepted": false,
+                "actual_decrease": 0.0,
+                "agreement_ratio": 0.0,
+                "predicted_decrease": 1.0,
+                "radius": 1.0,
+                "rejection": "the actual decrease 0e0 is not above twice what the objective resolves (3.552713678800501e-15)",
+                "sign": -1
+              },
+              {
+                "accepted": true,
+                "actual_decrease": 0.05859375,
+                "agreement_ratio": 0.9375,
+                "predicted_decrease": 0.0625,
+                "radius": 0.25,
+                "rejection": null,
+                "sign": 1
+              },
+              {
+                "accepted": false,
+                "actual_decrease": 0.05859375,
+                "agreement_ratio": 0.9375,
+                "predicted_decrease": 0.0625,
+                "radius": 0.25,
+                "rejection": null,
+                "sign": -1
+              }
+            ],
+            "trigger": "gradient",
+            "witness_curvature": -2.0
+          },
+          {
+            "anchor_iteration": 8,
+            "classification": "near_flat",
+            "cluster_size": 1,
+            "curvature_allowance": 4.0000000000000017e-10,
+            "curvature_tolerance": 7.105427357601002e-15,
+            "detail": null,
+            "direction": [
+              {
+                "coordinate": "x0",
+                "value": 1.0
+              },
+              {
+                "coordinate": "x1",
+                "value": 0.0
+              }
+            ],
+            "eigenvalues": [
+              4.000000000000002,
+              4.440892098500626e-16
+            ],
+            "gradient_metric_norm": 3.1401849173675503e-16,
+            "metric_usable": true,
+            "objective": -0.25,
+            "objective_allowance": 1.7763568394002505e-15,
+            "reset_accepted": false,
+            "resumed": null,
+            "smallest_eigenvalue": 4.440892098500626e-16,
+            "stationary": true,
+            "tied_sign": true,
+            "trials": [],
+            "trigger": "gradient",
+            "witness_curvature": 4.440892098500626e-16
+          }
+        ],
+        "final_stop": "gradient",
+        "first_stop": "gradient",
+        "outcome": "near_flat",
+        "resets_accepted": 1,
+        "resets_attempted": 1
+      },
+      "start": [
+        0.0,
+        0.0
+      ],
+      "trials": 4
+    },
+    {
+      "case": "chain",
+      "converged": true,
+      "final_point": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "final_value": 0.0,
+      "function": "sum_i (-i y_i^2 + y_i^4), i = 1, 2, 3",
+      "hessian_replaced": false,
+      "iterations": 1,
+      "max_resets": 0,
+      "policy": "escape",
+      "run": "escape, max_resets 0",
+      "saddle_audit": {
+        "audits": [
+          {
+            "anchor_iteration": 1,
+            "classification": "negative_curvature_detected",
+            "cluster_size": 1,
+            "curvature_allowance": 6e-10,
+            "curvature_tolerance": 7.105427357601002e-15,
+            "detail": null,
+            "direction": [
+              {
+                "coordinate": "x0",
+                "value": 0.0
+              },
+              {
+                "coordinate": "x1",
+                "value": 0.0
+              },
+              {
+                "coordinate": "x2",
+                "value": 1.0
+              }
+            ],
+            "eigenvalues": [
+              -2.0,
+              -4.0,
+              -6.0
+            ],
+            "gradient_metric_norm": 0.0,
+            "metric_usable": true,
+            "objective": 0.0,
+            "objective_allowance": 1.7763568394002505e-15,
+            "reset_accepted": false,
+            "resumed": null,
+            "smallest_eigenvalue": -6.0,
+            "stationary": true,
+            "tied_sign": true,
+            "trials": [],
+            "trigger": "gradient",
+            "witness_curvature": -6.0
+          }
+        ],
+        "final_stop": "gradient",
+        "first_stop": "gradient",
+        "outcome": "negative_curvature_remains",
+        "resets_accepted": 0,
+        "resets_attempted": 0
+      },
+      "start": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "trials": 0
+    },
+    {
+      "case": "chain",
+      "converged": true,
+      "final_point": [
+        0.0,
+        0.0,
+        1.2247448713915907
+      ],
+      "final_value": -2.2500000000000004,
+      "function": "sum_i (-i y_i^2 + y_i^4), i = 1, 2, 3",
+      "hessian_replaced": false,
+      "iterations": 7,
+      "max_resets": 1,
+      "policy": "escape",
+      "run": "escape, max_resets 1",
+      "saddle_audit": {
+        "audits": [
+          {
+            "anchor_iteration": 1,
+            "classification": "negative_curvature_detected",
+            "cluster_size": 1,
+            "curvature_allowance": 6e-10,
+            "curvature_tolerance": 7.105427357601002e-15,
+            "detail": null,
+            "direction": [
+              {
+                "coordinate": "x0",
+                "value": 0.0
+              },
+              {
+                "coordinate": "x1",
+                "value": 0.0
+              },
+              {
+                "coordinate": "x2",
+                "value": 1.0
+              }
+            ],
+            "eigenvalues": [
+              -2.0,
+              -4.0,
+              -6.0
+            ],
+            "gradient_metric_norm": 0.0,
+            "metric_usable": true,
+            "objective": 0.0,
+            "objective_allowance": 1.7763568394002505e-15,
+            "reset_accepted": true,
+            "resumed": {
+              "converged": true,
+              "first_iteration": 1,
+              "iterations": 6,
+              "stop": "gradient"
+            },
+            "smallest_eigenvalue": -6.0,
+            "stationary": true,
+            "tied_sign": true,
+            "trials": [
+              {
+                "accepted": true,
+                "actual_decrease": 2.0,
+                "agreement_ratio": 0.6666666666666666,
+                "predicted_decrease": 3.0,
+                "radius": 1.0,
+                "rejection": null,
+                "sign": 1
+              },
+              {
+                "accepted": false,
+                "actual_decrease": 2.0,
+                "agreement_ratio": 0.6666666666666666,
+                "predicted_decrease": 3.0,
+                "radius": 1.0,
+                "rejection": null,
+                "sign": -1
+              }
+            ],
+            "trigger": "gradient",
+            "witness_curvature": -6.0
+          },
+          {
+            "anchor_iteration": 7,
+            "classification": "negative_curvature_detected",
+            "cluster_size": 1,
+            "curvature_allowance": 1.200000000000005e-9,
+            "curvature_tolerance": 1.5987211554602257e-14,
+            "detail": null,
+            "direction": [
+              {
+                "coordinate": "x0",
+                "value": 0.0
+              },
+              {
+                "coordinate": "x1",
+                "value": 1.0
+              },
+              {
+                "coordinate": "x2",
+                "value": 0.0
+              }
+            ],
+            "eigenvalues": [
+              12.00000000000005,
+              -2.0,
+              -4.0
+            ],
+            "gradient_metric_norm": 1.9539925233402755e-14,
+            "metric_usable": true,
+            "objective": -2.2500000000000004,
+            "objective_allowance": 3.996802888650564e-15,
+            "reset_accepted": false,
+            "resumed": null,
+            "smallest_eigenvalue": -4.0,
+            "stationary": true,
+            "tied_sign": true,
+            "trials": [],
+            "trigger": "gradient",
+            "witness_curvature": -4.0
+          }
+        ],
+        "final_stop": "gradient",
+        "first_stop": "gradient",
+        "outcome": "negative_curvature_remains",
+        "resets_accepted": 1,
+        "resets_attempted": 1
+      },
+      "start": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "trials": 2
+    },
+    {
+      "case": "chain",
+      "converged": true,
+      "final_point": [
+        0.7071067811865476,
+        1.0,
+        1.224744871391589
+      ],
+      "final_value": -3.4999999999999996,
+      "function": "sum_i (-i y_i^2 + y_i^4), i = 1, 2, 3",
+      "hessian_replaced": false,
+      "iterations": 15,
+      "max_resets": 3,
+      "policy": "escape",
+      "run": "escape, max_resets 3",
+      "saddle_audit": {
+        "audits": [
+          {
+            "anchor_iteration": 1,
+            "classification": "negative_curvature_detected",
+            "cluster_size": 1,
+            "curvature_allowance": 6e-10,
+            "curvature_tolerance": 7.105427357601002e-15,
+            "detail": null,
+            "direction": [
+              {
+                "coordinate": "x0",
+                "value": 0.0
+              },
+              {
+                "coordinate": "x1",
+                "value": 0.0
+              },
+              {
+                "coordinate": "x2",
+                "value": 1.0
+              }
+            ],
+            "eigenvalues": [
+              -2.0,
+              -4.0,
+              -6.0
+            ],
+            "gradient_metric_norm": 0.0,
+            "metric_usable": true,
+            "objective": 0.0,
+            "objective_allowance": 1.7763568394002505e-15,
+            "reset_accepted": true,
+            "resumed": {
+              "converged": true,
+              "first_iteration": 1,
+              "iterations": 6,
+              "stop": "gradient"
+            },
+            "smallest_eigenvalue": -6.0,
+            "stationary": true,
+            "tied_sign": true,
+            "trials": [
+              {
+                "accepted": true,
+                "actual_decrease": 2.0,
+                "agreement_ratio": 0.6666666666666666,
+                "predicted_decrease": 3.0,
+                "radius": 1.0,
+                "rejection": null,
+                "sign": 1
+              },
+              {
+                "accepted": false,
+                "actual_decrease": 2.0,
+                "agreement_ratio": 0.6666666666666666,
+                "predicted_decrease": 3.0,
+                "radius": 1.0,
+                "rejection": null,
+                "sign": -1
+              }
+            ],
+            "trigger": "gradient",
+            "witness_curvature": -6.0
+          },
+          {
+            "anchor_iteration": 7,
+            "classification": "negative_curvature_detected",
+            "cluster_size": 1,
+            "curvature_allowance": 1.200000000000005e-9,
+            "curvature_tolerance": 1.5987211554602257e-14,
+            "detail": null,
+            "direction": [
+              {
+                "coordinate": "x0",
+                "value": 0.0
+              },
+              {
+                "coordinate": "x1",
+                "value": 1.0
+              },
+              {
+                "coordinate": "x2",
+                "value": 0.0
+              }
+            ],
+            "eigenvalues": [
+              12.00000000000005,
+              -2.0,
+              -4.0
+            ],
+            "gradient_metric_norm": 1.9539925233402755e-14,
+            "metric_usable": true,
+            "objective": -2.2500000000000004,
+            "objective_allowance": 3.996802888650564e-15,
+            "reset_accepted": true,
+            "resumed": {
+              "converged": true,
+              "first_iteration": 7,
+              "iterations": 1,
+              "stop": "gradient"
+            },
+            "smallest_eigenvalue": -4.0,
+            "stationary": true,
+            "tied_sign": true,
+            "trials": [
+              {
+                "accepted": true,
+                "actual_decrease": 1.0,
+                "agreement_ratio": 0.5,
+                "predicted_decrease": 2.0,
+                "radius": 1.0,
+                "rejection": null,
+                "sign": 1
+              },
+              {
+                "accepted": false,
+                "actual_decrease": 1.0,
+                "agreement_ratio": 0.5,
+                "predicted_decrease": 2.0,
+                "radius": 1.0,
+                "rejection": null,
+                "sign": -1
+              }
+            ],
+            "trigger": "gradient",
+            "witness_curvature": -4.0
+          },
+          {
+            "anchor_iteration": 8,
+            "classification": "negative_curvature_detected",
+            "cluster_size": 1,
+            "curvature_allowance": 1.200000000000005e-9,
+            "curvature_tolerance": 2.309263891220326e-14,
+            "detail": null,
+            "direction": [
+              {
+                "coordinate": "x0",
+                "value": 1.0
+              },
+              {
+                "coordinate": "x1",
+                "value": 0.0
+              },
+              {
+                "coordinate": "x2",
+                "value": 0.0
+              }
+            ],
+            "eigenvalues": [
+              12.00000000000005,
+              8.0,
+              -2.0
+            ],
+            "gradient_metric_norm": 1.9539925233402755e-14,
+            "metric_usable": true,
+            "objective": -3.2500000000000004,
+            "objective_allowance": 5.773159728050815e-15,
+            "reset_accepted": true,
+            "resumed": {
+              "converged": true,
+              "first_iteration": 8,
+              "iterations": 7,
+              "stop": "gradient"
+            },
+            "smallest_eigenvalue": -2.0,
+            "stationary": true,
+            "tied_sign": true,
+            "trials": [
+              {
+                "accepted": false,
+                "actual_decrease": 0.0,
+                "agreement_ratio": 0.0,
+                "predicted_decrease": 1.0,
+                "radius": 1.0,
+                "rejection": "the actual decrease 0e0 is not above twice what the objective resolves (1.154631945610163e-14)",
+                "sign": 1
+              },
+              {
+                "accepted": false,
+                "actual_decrease": 0.0,
+                "agreement_ratio": 0.0,
+                "predicted_decrease": 1.0,
+                "radius": 1.0,
+                "rejection": "the actual decrease 0e0 is not above twice what the objective resolves (1.154631945610163e-14)",
+                "sign": -1
+              },
+              {
+                "accepted": true,
+                "actual_decrease": 0.05859375,
+                "agreement_ratio": 0.9375,
+                "predicted_decrease": 0.0625,
+                "radius": 0.25,
+                "rejection": null,
+                "sign": 1
+              },
+              {
+                "accepted": false,
+                "actual_decrease": 0.05859375,
+                "agreement_ratio": 0.9375,
+                "predicted_decrease": 0.0625,
+                "radius": 0.25,
+                "rejection": null,
+                "sign": -1
+              }
+            ],
+            "trigger": "gradient",
+            "witness_curvature": -2.0
+          },
+          {
+            "anchor_iteration": 15,
+            "classification": "no_negative_curvature_to_tolerance",
+            "cluster_size": 1,
+            "curvature_allowance": 1.1999999999999998e-9,
+            "curvature_tolerance": 2.4868995751603503e-14,
+            "detail": null,
+            "direction": [
+              {
+                "coordinate": "x0",
+                "value": -1.0
+              },
+              {
+                "coordinate": "x1",
+                "value": -0.0
+              },
+              {
+                "coordinate": "x2",
+                "value": -0.0
+              }
+            ],
+            "eigenvalues": [
+              11.999999999999996,
+              8.0,
+              4.000000000000001
+            ],
+            "gradient_metric_norm": 9.155133597044475e-16,
+            "metric_usable": true,
+            "objective": -3.4999999999999996,
+            "objective_allowance": 6.217248937900876e-15,
+            "reset_accepted": false,
+            "resumed": null,
+            "smallest_eigenvalue": 4.000000000000001,
+            "stationary": true,
+            "tied_sign": true,
+            "trials": [],
+            "trigger": "gradient",
+            "witness_curvature": 4.000000000000001
+          }
+        ],
+        "final_stop": "gradient",
+        "first_stop": "gradient",
+        "outcome": "no_negative_curvature_to_tolerance",
+        "resets_accepted": 3,
+        "resets_attempted": 3
+      },
+      "start": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "trials": 8
+    },
+    {
+      "case": "orthogonal_gradient",
+      "converged": true,
+      "final_point": [
+        0.0,
+        0.7071067811865476
+      ],
+      "final_value": -0.25,
+      "function": "x^2 - y^2 + y^4",
+      "hessian_replaced": false,
+      "iterations": 7,
+      "policy": "escape",
+      "run": "escape from (0.01, 0), stationarity gate 1",
+      "saddle_audit": {
+        "audits": [
+          {
+            "anchor_iteration": 0,
+            "classification": "negative_curvature_detected",
+            "cluster_size": 1,
+            "curvature_allowance": 2e-10,
+            "curvature_tolerance": 7.105427357601002e-15,
+            "detail": null,
+            "direction": [
+              {
+                "coordinate": "x0",
+                "value": 0.0
+              },
+              {
+                "coordinate": "x1",
+                "value": 1.0
+              }
+            ],
+            "eigenvalues": [
+              2.0,
+              -2.0
+            ],
+            "gradient_metric_norm": 0.02,
+            "metric_usable": true,
+            "objective": 0.0001,
+            "objective_allowance": 1.7763568394002505e-15,
+            "reset_accepted": true,
+            "resumed": {
+              "converged": true,
+              "first_iteration": 0,
+              "iterations": 7,
+              "stop": "gradient"
+            },
+            "smallest_eigenvalue": -2.0,
+            "stationary": true,
+            "tied_sign": true,
+            "trials": [
+              {
+                "accepted": false,
+                "actual_decrease": 1.1018204577883939e-17,
+                "agreement_ratio": 1.1018204577883939e-17,
+                "predicted_decrease": 1.0,
+                "radius": 1.0,
+                "rejection": "the actual decrease 1.1018204577883939e-17 is not above twice what the objective resolves (3.552713678800501e-15)",
+                "sign": 1
+              },
+              {
+                "accepted": false,
+                "actual_decrease": 1.1018204577883939e-17,
+                "agreement_ratio": 1.1018204577883939e-17,
+                "predicted_decrease": 1.0,
+                "radius": 1.0,
+                "rejection": "the actual decrease 1.1018204577883939e-17 is not above twice what the objective resolves (3.552713678800501e-15)",
+                "sign": -1
+              },
+              {
+                "accepted": true,
+                "actual_decrease": 0.05859375,
+                "agreement_ratio": 0.9375,
+                "predicted_decrease": 0.0625,
+                "radius": 0.25,
+                "rejection": null,
+                "sign": 1
+              },
+              {
+                "accepted": false,
+                "actual_decrease": 0.05859375,
+                "agreement_ratio": 0.9375,
+                "predicted_decrease": 0.0625,
+                "radius": 0.25,
+                "rejection": null,
+                "sign": -1
+              }
+            ],
+            "trigger": "plateau",
+            "witness_curvature": -2.0
+          },
+          {
+            "anchor_iteration": 7,
+            "classification": "no_negative_curvature_to_tolerance",
+            "cluster_size": 1,
+            "curvature_allowance": 4.000000000000001e-10,
+            "curvature_tolerance": 7.105427357601002e-15,
+            "detail": null,
+            "direction": [
+              {
+                "coordinate": "x0",
+                "value": 1.0
+              },
+              {
+                "coordinate": "x1",
+                "value": 0.0
+              }
+            ],
+            "eigenvalues": [
+              4.000000000000001,
+              2.0
+            ],
+            "gradient_metric_norm": 2.220446049250313e-16,
+            "metric_usable": true,
+            "objective": -0.25,
+            "objective_allowance": 1.7763568394002505e-15,
+            "reset_accepted": false,
+            "resumed": null,
+            "smallest_eigenvalue": 2.0,
+            "stationary": true,
+            "tied_sign": true,
+            "trials": [],
+            "trigger": "gradient",
+            "witness_curvature": 2.0
+          }
+        ],
+        "final_stop": "gradient",
+        "first_stop": "plateau",
+        "outcome": "no_negative_curvature_to_tolerance",
+        "resets_accepted": 1,
+        "resets_attempted": 1
+      },
+      "start": [
+        0.01,
+        0.0
+      ],
+      "trials": 4
+    }
+  ],
+  "controls": [
+    {
+      "conditional_hessian_flagged": false,
+      "description": "positive control: a well-identified model",
+      "id": "S0",
+      "model": "validation/geometric_uncertainty/fixtures/positive_initial.model.json",
+      "point_unchanged": true,
+      "with_escape": {
+        "converged": true,
+        "iterations": 6,
+        "objective": 18.178060864707504,
+        "saddle_audit": {
+          "audits": [
+            {
+              "anchor_iteration": 6,
+              "classification": "no_negative_curvature_to_tolerance",
+              "cluster_size": 1,
+              "curvature_allowance": 5.401668093532535e-7,
+              "curvature_tolerance": 4.5076660626364173e-7,
+              "detail": null,
+              "direction": [
+                {
+                  "coordinate": "log_CL",
+                  "value": 0.0004931323909107064
+                },
+                {
+                  "coordinate": "log_V",
+                  "value": 0.0011969244248746578
+                },
+                {
+                  "coordinate": "log_Ka",
+                  "value": 0.0017886681936431783
+                },
+                {
+                  "coordinate": "omega_log_cholesky_0_0",
+                  "value": 0.1390074868191199
+                },
+                {
+                  "coordinate": "omega_log_cholesky_1_0",
+                  "value": 0.18132845058223168
+                },
+                {
+                  "coordinate": "omega_log_cholesky_1_1",
+                  "value": 0.00845199138951387
+                },
+                {
+                  "coordinate": "log_SIGMA_ADD",
+                  "value": 0.007560000676919999
+                },
+                {
+                  "coordinate": "log_SIGMA_PROP",
+                  "value": -0.0022759144233765625
+                }
+              ],
+              "eigenvalues": [
+                5401.5651366952925,
+                1326.7983738273747,
+                709.3920160026562,
+                488.0094303666579,
+                130.89107698986797,
+                96.06180384683364,
+                89.65892353471476,
+                45.734885290600786
+              ],
+              "gradient_metric_norm": 0.00007578429621543146,
+              "metric_usable": true,
+              "objective": 18.17806086470751,
+              "objective_allowance": 1.1269165156591043e-7,
+              "reset_accepted": false,
+              "resumed": null,
+              "smallest_eigenvalue": 45.734885290600786,
+              "stationary": true,
+              "tied_sign": false,
+              "trials": [],
+              "trigger": "gradient",
+              "witness_curvature": 45.73488529060081
+            }
+          ],
+          "final_stop": "gradient",
+          "first_stop": "gradient",
+          "outcome": "no_negative_curvature_to_tolerance",
+          "resets_accepted": 0,
+          "resets_attempted": 0
+        },
+        "trace": [
+          19.107135620778838,
+          18.612150110617293,
+          18.352448690775084,
+          18.178629467504834,
+          18.178061920988114,
+          18.17806086470751
+        ]
+      },
+      "without_audit": {
+        "converged": true,
+        "iterations": 6,
+        "objective": 18.178060864707504,
+        "saddle_audit": null,
+        "trace": [
+          19.107135620778838,
+          18.612150110617293,
+          18.352448690775084,
+          18.178629467504834,
+          18.178061920988114,
+          18.17806086470751
+        ]
+      }
+    },
+    {
+      "conditional_hessian_flagged": false,
+      "description": "an exact structural null (F from oral data only)",
+      "id": "S1",
+      "model": "validation/uncertainty_failure/fixtures/oral_bioavailability.model.json",
+      "point_unchanged": true,
+      "with_escape": {
+        "converged": true,
+        "iterations": 38,
+        "objective": 18.178060716931494,
+        "saddle_audit": {
+          "audits": [
+            {
+              "anchor_iteration": 38,
+              "classification": "near_flat",
+              "cluster_size": 1,
+              "curvature_allowance": 5.416046306527829e-7,
+              "curvature_tolerance": 1.4036795903393795e-7,
+              "detail": null,
+              "direction": [
+                {
+                  "coordinate": "log_CL",
+                  "value": -0.2992120513911888
+                },
+                {
+                  "coordinate": "log_V",
+                  "value": -0.2992120520750931
+                },
+                {
+                  "coordinate": "log_Ka",
+                  "value": 6.187717534093472e-11
+                },
+                {
+                  "coordinate": "logit_F",
+                  "value": -0.9060597641410242
+                },
+                {
+                  "coordinate": "omega_log_cholesky_0_0",
+                  "value": 2.0988341413667755e-12
+                },
+                {
+                  "coordinate": "omega_log_cholesky_1_0",
+                  "value": 3.4812329751825014e-12
+                },
+                {
+                  "coordinate": "omega_log_cholesky_1_1",
+                  "value": -9.624909661881317e-12
+                },
+                {
+                  "coordinate": "log_SIGMA_ADD",
+                  "value": -2.1400726729572858e-11
+                },
+                {
+                  "coordinate": "log_SIGMA_PROP",
+                  "value": 2.2411267785102004e-11
+                }
+              ],
+              "eigenvalues": [
+                5415.900204503722,
+                1434.8656377393945,
+                709.3937743881997,
+                548.2193730284772,
+                130.89151700569303,
+                96.06179815099686,
+                89.65895056232297,
+                45.73489443536078,
+                -1.8210887622470932e-6
+              ],
+              "gradient_metric_norm": 8.36032329825332e-6,
+              "metric_usable": true,
+              "objective": 18.178060716931494,
+              "objective_allowance": 3.509198975848449e-8,
+              "reset_accepted": false,
+              "resumed": null,
+              "smallest_eigenvalue": -1.8210887622470932e-6,
+              "stationary": true,
+              "tied_sign": true,
+              "trials": [],
+              "trigger": "gradient",
+              "witness_curvature": -1.821088740086276e-6
+            }
+          ],
+          "final_stop": "gradient",
+          "first_stop": "gradient",
+          "outcome": "near_flat",
+          "resets_accepted": 0,
+          "resets_attempted": 0
+        },
+        "trace": [
+          107.91296712476375,
+          83.13088202304385,
+          65.17280711792237,
+          60.020655045001966,
+          56.54565591667466,
+          49.31498929540728,
+          39.86298190902741,
+          39.86298190902741,
+          27.250148607142883,
+          21.6777627616284,
+          21.6777627616284,
+          21.6777627616284,
+          21.6777627616284,
+          20.87722123740017,
+          20.87722123740017,
+          20.72738215909518,
+          20.449520261221895,
+          20.449520261221895,
+          20.31996672281979,
+          20.09955470824573,
+          19.629222220725694,
+          19.629222220725694,
+          19.629222220725694,
+          19.573909834458416,
+          19.475497037462862,
+          19.300493416781727,
+          19.300493416781727,
+          19.236614520519254,
+          19.08623717704821,
+          18.857628780447016,
+          18.515613562230996,
+          18.199857315342754,
+          18.199857315342754,
+          18.199857315342754,
+          18.18967634256382,
+          18.178111099871728,
+          18.178060728625468,
+          18.178060716931494
+        ]
+      },
+      "without_audit": {
+        "converged": true,
+        "iterations": 38,
+        "objective": 18.178060716931494,
+        "saddle_audit": null,
+        "trace": [
+          107.91296712476375,
+          83.13088202304385,
+          65.17280711792237,
+          60.020655045001966,
+          56.54565591667466,
+          49.31498929540728,
+          39.86298190902741,
+          39.86298190902741,
+          27.250148607142883,
+          21.6777627616284,
+          21.6777627616284,
+          21.6777627616284,
+          21.6777627616284,
+          20.87722123740017,
+          20.87722123740017,
+          20.72738215909518,
+          20.449520261221895,
+          20.449520261221895,
+          20.31996672281979,
+          20.09955470824573,
+          19.629222220725694,
+          19.629222220725694,
+          19.629222220725694,
+          19.573909834458416,
+          19.475497037462862,
+          19.300493416781727,
+          19.300493416781727,
+          19.236614520519254,
+          19.08623717704821,
+          18.857628780447016,
+          18.515613562230996,
+          18.199857315342754,
+          18.199857315342754,
+          18.199857315342754,
+          18.18967634256382,
+          18.178111099871728,
+          18.178060728625468,
+          18.178060716931494
+        ]
+      }
+    },
+    {
+      "conditional_hessian_flagged": false,
+      "description": "a collapsing variance (IIV on Ka the data cannot inform)",
+      "id": "S2",
+      "model": "validation/uncertainty_failure/fixtures/absent_ka_iiv.model.json",
+      "point_unchanged": true,
+      "with_escape": {
+        "converged": true,
+        "iterations": 17,
+        "objective": 17.262393386224577,
+        "saddle_audit": {
+          "audits": [
+            {
+              "anchor_iteration": 17,
+              "classification": "no_negative_curvature_to_tolerance",
+              "cluster_size": 1,
+              "curvature_allowance": 5.628285474530235e-7,
+              "curvature_tolerance": 1.5242798667713942e-7,
+              "detail": null,
+              "direction": [
+                {
+                  "coordinate": "log_CL",
+                  "value": -3.0879620877625694e-10
+                },
+                {
+                  "coordinate": "log_V",
+                  "value": 6.699883165848033e-10
+                },
+                {
+                  "coordinate": "log_Ka",
+                  "value": -1.139364193951062e-9
+                },
+                {
+                  "coordinate": "omega_log_cholesky_0_0",
+                  "value": -1.1812456697096852e-9
+                },
+                {
+                  "coordinate": "omega_log_cholesky_1_0",
+                  "value": -1.849647923487561e-9
+                },
+                {
+                  "coordinate": "omega_log_cholesky_1_1",
+                  "value": -2.262819210389345e-8
+                },
+                {
+                  "coordinate": "omega_log_cholesky_2_0",
+                  "value": -4.445307662630923e-9
+                },
+                {
+                  "coordinate": "omega_log_cholesky_2_1",
+                  "value": -2.263587847014181e-8
+                },
+                {
+                  "coordinate": "omega_log_cholesky_2_2",
+                  "value": -0.9999999999993129
+                },
+                {
+                  "coordinate": "log_SIGMA_ADD",
+                  "value": -1.4896697861314562e-8
+                },
+                {
+                  "coordinate": "log_SIGMA_PROP",
+                  "value": 3.829299657063734e-8
+                }
+              ],
+              "eigenvalues": [
+                5628.284496228426,
+                1321.8089931658287,
+                709.4743244435966,
+                474.4795530551098,
+                131.85231061223448,
+                98.74410529775184,
+                91.51024086688422,
+                47.74514856491924,
+                1.990702691938325,
+                1.7625401936970617,
+                0.000017651564837415942
+              ],
+              "gradient_metric_norm": 0.000016422333755055832,
+              "metric_usable": true,
+              "objective": 17.26239338622458,
+              "objective_allowance": 3.8106996669284854e-8,
+              "reset_accepted": false,
+              "resumed": null,
+              "smallest_eigenvalue": 0.000017651564837415942,
+              "stationary": true,
+              "tied_sign": false,
+              "trials": [],
+              "trigger": "gradient",
+              "witness_curvature": 0.000017651564837415935
+            }
+          ],
+          "final_stop": "gradient",
+          "first_stop": "gradient",
+          "outcome": "no_negative_curvature_to_tolerance",
+          "resets_accepted": 0,
+          "resets_attempted": 0
+        },
+        "trace": [
+          45.73334080214663,
+          37.676921325958084,
+          25.631081714099288,
+          19.91185204356853,
+          18.481697749658302,
+          18.022366292665367,
+          17.853725729503182,
+          17.790714153986045,
+          17.767380000040013,
+          17.758802679440493,
+          17.755659894438008,
+          17.754508023744314,
+          17.447379985246283,
+          17.263286461385217,
+          17.262469071311035,
+          17.262400968835454,
+          17.26239338622458
+        ]
+      },
+      "without_audit": {
+        "converged": true,
+        "iterations": 17,
+        "objective": 17.262393386224577,
+        "saddle_audit": null,
+        "trace": [
+          45.73334080214663,
+          37.676921325958084,
+          25.631081714099288,
+          19.91185204356853,
+          18.481697749658302,
+          18.022366292665367,
+          17.853725729503182,
+          17.790714153986045,
+          17.767380000040013,
+          17.758802679440493,
+          17.755659894438008,
+          17.754508023744314,
+          17.447379985246283,
+          17.263286461385217,
+          17.262469071311035,
+          17.262400968835454,
+          17.26239338622458
+        ]
+      }
+    },
+    {
+      "conditional_hessian_flagged": true,
+      "description": "a nearly singular conditional Hessian (stiff target binding, subject s20)",
+      "id": "S4",
+      "model": "validation/execution/fixtures/stiff_binding_64x.model.json",
+      "point_unchanged": true,
+      "with_escape": {
+        "converged": false,
+        "iterations": 200,
+        "objective": 1654.0158930732666,
+        "saddle_audit": {
+          "audits": [],
+          "final_stop": "budget",
+          "first_stop": "budget",
+          "outcome": "not_audited",
+          "resets_accepted": 0,
+          "resets_attempted": 0
+        },
+        "trace": [
+          1663.9165465343915,
+          1659.5401120835236,
+          1658.445004572979,
+          1658.2600822581367,
+          1657.78643595431,
+          1657.113969024242,
+          1656.8099799338627,
+          1656.8099799338627,
+          1656.8099799338627,
+          1656.8099799338627,
+          1656.5335931516702,
+          1656.3234079309384,
+          1656.305405735384,
+          1656.2134299414156,
+          1656.1464764616585,
+          1656.1464764616585,
+          1656.0892286325193,
+          1655.9955182073547,
+          1655.9955182073547,
+          1655.9228380097143,
+          1655.7769320979216,
+          1655.7769320979216,
+          1655.6556908996326,
+          1655.524740668481,
+          1655.477703474111,
+          1655.2867589810908,
+          1655.0800447331012,
+          1655.0031271601254,
+          1655.0031271601254,
+          1654.9454659729365,
+          1654.9454659729365,
+          1654.9454659729365,
+          1654.9420477429353,
+          1654.9353701967639,
+          1654.9266124836895,
+          1654.9085892530636,
+          1654.8703078914318,
+          1654.8431716649732,
+          1654.8431716649732,
+          1654.8431716649732,
+          1654.7814867720147,
+          1654.7814867720147,
+          1654.7805562113372,
+          1654.7748968294675,
+          1654.7687558042091,
+          1654.7562265173128,
+          1654.730122081222,
+          1654.6745643701374,
+          1654.6745643701374,
+          1654.6745643701374,
+          1654.6745643701374,
+          1654.6735578746718,
+          1654.6702910284578,
+          1654.667810754302,
+          1654.6626638742548,
+          1654.6548063855512,
+          1654.6388329337697,
+          1654.605283586887,
+          1654.605283586887,
+          1654.597951681697,
+          1654.597951681697,
+          1654.5838159683835,
+          1654.5746323381643,
+          1654.5557203501044,
+          1654.5156832627047,
+          1654.5156832627047,
+          1654.5156832627047,
+          1654.513542109205,
+          1654.5052255242947,
+          1654.4944828647979,
+          1654.4944828647979,
+          1654.4905730902676,
+          1654.483501877864,
+          1654.4723011321432,
+          1654.4723011321432,
+          1654.4691563048652,
+          1654.4609181552194,
+          1654.4547646534306,
+          1654.4547646534306,
+          1654.4464260091427,
+          1654.4404788819256,
+          1654.4280202405116,
+          1654.4280202405116,
+          1654.421774633156,
+          1654.4180020630574,
+          1654.4180020630574,
+          1654.411302224776,
+          1654.399717695528,
+          1654.3862527894173,
+          1654.358232044738,
+          1654.358232044738,
+          1654.358232044738,
+          1654.3569680375697,
+          1654.351026159518,
+          1654.3439833992122,
+          1654.3351843907244,
+          1654.3351843907244,
+          1654.3332005278621,
+          1654.3215911612406,
+          1654.3166488691409,
+          1654.3166488691409,
+          1654.3119196560901,
+          1654.3080946451198,
+          1654.3001839270628,
+          1654.2942804205409,
+          1654.2942804205409,
+          1654.2942804205409,
+          1654.2829134203357,
+          1654.2829134203357,
+          1654.2827248477965,
+          1654.2823463025636,
+          1654.281296583909,
+          1654.2803080395922,
+          1654.278173969353,
+          1654.2737472110935,
+          1654.2651022546393,
+          1654.2473039135498,
+          1654.225787269361,
+          1654.225787269361,
+          1654.225787269361,
+          1654.2081383125187,
+          1654.2062491437111,
+          1654.206035680572,
+          1654.1975447004415,
+          1654.1958484332647,
+          1654.192625476999,
+          1654.1874774500288,
+          1654.177181805753,
+          1654.177181805753,
+          1654.177181805753,
+          1654.1761790616154,
+          1654.1733034386396,
+          1654.1680726374407,
+          1654.15734645724,
+          1654.15734645724,
+          1654.15734645724,
+          1654.1568565841953,
+          1654.1546609991456,
+          1654.1518554283834,
+          1654.146292488355,
+          1654.1350985265094,
+          1654.1350985265094,
+          1654.134254660221,
+          1654.128180591995,
+          1654.125659694523,
+          1654.1195321444395,
+          1654.1195321444395,
+          1654.1184543657057,
+          1654.1137696938627,
+          1654.1120409854075,
+          1654.1120409854075,
+          1654.1065083681503,
+          1654.1036434120224,
+          1654.097435970298,
+          1654.097435970298,
+          1654.0957402540078,
+          1654.0928176543082,
+          1654.0919805909546,
+          1654.0839892740032,
+          1654.081139598558,
+          1654.0745789227785,
+          1654.0745789227785,
+          1654.0745789227785,
+          1654.0741617074111,
+          1654.074126439983,
+          1654.0727562054774,
+          1654.0725774489665,
+          1654.072368163745,
+          1654.0715435730062,
+          1654.0711495730227,
+          1654.0699165609717,
+          1654.0683106933184,
+          1654.0650046917306,
+          1654.058417331075,
+          1654.0449876176028,
+          1654.0408588997652,
+          1654.0408588997652,
+          1654.0162740482026,
+          1654.0162740482026,
+          1654.015969885797,
+          1654.015969885797,
+          1654.0158948742728,
+          1654.0158948742728,
+          1654.0158948742728,
+          1654.015892807076,
+          1654.0158887239688,
+          1654.0158887239688,
+          1654.0158887239688,
+          1654.0158887239688,
+          1654.0158887239688,
+          1654.0158887239688,
+          1654.0158887239688,
+          1654.0158878143502,
+          1654.0158878143502,
+          1654.0158878143502,
+          1654.0158878143502,
+          1654.0158878143502,
+          1654.0158878143502,
+          1654.0158878143502,
+          1654.0158878143502
+        ]
+      },
+      "without_audit": {
+        "converged": false,
+        "iterations": 200,
+        "objective": 1654.0158930732666,
+        "saddle_audit": null,
+        "trace": [
+          1663.9165465343915,
+          1659.5401120835236,
+          1658.445004572979,
+          1658.2600822581367,
+          1657.78643595431,
+          1657.113969024242,
+          1656.8099799338627,
+          1656.8099799338627,
+          1656.8099799338627,
+          1656.8099799338627,
+          1656.5335931516702,
+          1656.3234079309384,
+          1656.305405735384,
+          1656.2134299414156,
+          1656.1464764616585,
+          1656.1464764616585,
+          1656.0892286325193,
+          1655.9955182073547,
+          1655.9955182073547,
+          1655.9228380097143,
+          1655.7769320979216,
+          1655.7769320979216,
+          1655.6556908996326,
+          1655.524740668481,
+          1655.477703474111,
+          1655.2867589810908,
+          1655.0800447331012,
+          1655.0031271601254,
+          1655.0031271601254,
+          1654.9454659729365,
+          1654.9454659729365,
+          1654.9454659729365,
+          1654.9420477429353,
+          1654.9353701967639,
+          1654.9266124836895,
+          1654.9085892530636,
+          1654.8703078914318,
+          1654.8431716649732,
+          1654.8431716649732,
+          1654.8431716649732,
+          1654.7814867720147,
+          1654.7814867720147,
+          1654.7805562113372,
+          1654.7748968294675,
+          1654.7687558042091,
+          1654.7562265173128,
+          1654.730122081222,
+          1654.6745643701374,
+          1654.6745643701374,
+          1654.6745643701374,
+          1654.6745643701374,
+          1654.6735578746718,
+          1654.6702910284578,
+          1654.667810754302,
+          1654.6626638742548,
+          1654.6548063855512,
+          1654.6388329337697,
+          1654.605283586887,
+          1654.605283586887,
+          1654.597951681697,
+          1654.597951681697,
+          1654.5838159683835,
+          1654.5746323381643,
+          1654.5557203501044,
+          1654.5156832627047,
+          1654.5156832627047,
+          1654.5156832627047,
+          1654.513542109205,
+          1654.5052255242947,
+          1654.4944828647979,
+          1654.4944828647979,
+          1654.4905730902676,
+          1654.483501877864,
+          1654.4723011321432,
+          1654.4723011321432,
+          1654.4691563048652,
+          1654.4609181552194,
+          1654.4547646534306,
+          1654.4547646534306,
+          1654.4464260091427,
+          1654.4404788819256,
+          1654.4280202405116,
+          1654.4280202405116,
+          1654.421774633156,
+          1654.4180020630574,
+          1654.4180020630574,
+          1654.411302224776,
+          1654.399717695528,
+          1654.3862527894173,
+          1654.358232044738,
+          1654.358232044738,
+          1654.358232044738,
+          1654.3569680375697,
+          1654.351026159518,
+          1654.3439833992122,
+          1654.3351843907244,
+          1654.3351843907244,
+          1654.3332005278621,
+          1654.3215911612406,
+          1654.3166488691409,
+          1654.3166488691409,
+          1654.3119196560901,
+          1654.3080946451198,
+          1654.3001839270628,
+          1654.2942804205409,
+          1654.2942804205409,
+          1654.2942804205409,
+          1654.2829134203357,
+          1654.2829134203357,
+          1654.2827248477965,
+          1654.2823463025636,
+          1654.281296583909,
+          1654.2803080395922,
+          1654.278173969353,
+          1654.2737472110935,
+          1654.2651022546393,
+          1654.2473039135498,
+          1654.225787269361,
+          1654.225787269361,
+          1654.225787269361,
+          1654.2081383125187,
+          1654.2062491437111,
+          1654.206035680572,
+          1654.1975447004415,
+          1654.1958484332647,
+          1654.192625476999,
+          1654.1874774500288,
+          1654.177181805753,
+          1654.177181805753,
+          1654.177181805753,
+          1654.1761790616154,
+          1654.1733034386396,
+          1654.1680726374407,
+          1654.15734645724,
+          1654.15734645724,
+          1654.15734645724,
+          1654.1568565841953,
+          1654.1546609991456,
+          1654.1518554283834,
+          1654.146292488355,
+          1654.1350985265094,
+          1654.1350985265094,
+          1654.134254660221,
+          1654.128180591995,
+          1654.125659694523,
+          1654.1195321444395,
+          1654.1195321444395,
+          1654.1184543657057,
+          1654.1137696938627,
+          1654.1120409854075,
+          1654.1120409854075,
+          1654.1065083681503,
+          1654.1036434120224,
+          1654.097435970298,
+          1654.097435970298,
+          1654.0957402540078,
+          1654.0928176543082,
+          1654.0919805909546,
+          1654.0839892740032,
+          1654.081139598558,
+          1654.0745789227785,
+          1654.0745789227785,
+          1654.0745789227785,
+          1654.0741617074111,
+          1654.074126439983,
+          1654.0727562054774,
+          1654.0725774489665,
+          1654.072368163745,
+          1654.0715435730062,
+          1654.0711495730227,
+          1654.0699165609717,
+          1654.0683106933184,
+          1654.0650046917306,
+          1654.058417331075,
+          1654.0449876176028,
+          1654.0408588997652,
+          1654.0408588997652,
+          1654.0162740482026,
+          1654.0162740482026,
+          1654.015969885797,
+          1654.015969885797,
+          1654.0158948742728,
+          1654.0158948742728,
+          1654.0158948742728,
+          1654.015892807076,
+          1654.0158887239688,
+          1654.0158887239688,
+          1654.0158887239688,
+          1654.0158887239688,
+          1654.0158887239688,
+          1654.0158887239688,
+          1654.0158887239688,
+          1654.0158878143502,
+          1654.0158878143502,
+          1654.0158878143502,
+          1654.0158878143502,
+          1654.0158878143502,
+          1654.0158878143502,
+          1654.0158878143502,
+          1654.0158878143502
+        ]
+      }
+    }
+  ],
+  "head": "d21bdc57014c74de69c64e17ddb4df2218c64a89",
+  "max_iterations": 200,
+  "mode": "full",
+  "s3": {
+    "audit_only": {
+      "converged": true,
+      "iterations": 1,
+      "objective": 639.707868552256,
+      "saddle_audit": {
+        "audits": [
+          {
+            "anchor_iteration": 1,
+            "classification": "negative_curvature_detected",
+            "cluster_size": 1,
+            "curvature_allowance": 4.04594165861485e-7,
+            "curvature_tolerance": 8.310462362715043e-8,
+            "detail": null,
+            "direction": [
+              {
+                "coordinate": "log_KA",
+                "value": -0.7071067811865476
+              },
+              {
+                "coordinate": "log_KE",
+                "value": 0.7071067811865475
+              },
+              {
+                "coordinate": "log_A",
+                "value": -0.0
+              },
+              {
+                "coordinate": "omega_log_cholesky_0_0",
+                "value": -0.0
+              },
+              {
+                "coordinate": "log_SIGMA_ADD",
+                "value": -0.0
+              },
+              {
+                "coordinate": "log_SIGMA_PROP",
+                "value": -0.0
+              }
+            ],
+            "eigenvalues": [
+              4045.9397501624608,
+              943.0585080377871,
+              705.2206043404137,
+              67.82205696819781,
+              59.365870375342595,
+              -270.20983585421686
+            ],
+            "gradient_metric_norm": 0.00026043754780382376,
+            "metric_usable": true,
+            "objective": 639.707868552256,
+            "objective_allowance": 2.0776155906787608e-8,
+            "reset_accepted": false,
+            "resumed": null,
+            "smallest_eigenvalue": -270.20983585421686,
+            "stationary": true,
+            "tied_sign": true,
+            "trials": [],
+            "trigger": "gradient",
+            "witness_curvature": -270.20983585421675
+          }
+        ],
+        "final_stop": "gradient",
+        "first_stop": "gradient",
+        "outcome": "negative_curvature_remains",
+        "resets_accepted": 0,
+        "resets_attempted": 0
+      },
+      "trace": [
+        639.707868552256
+      ]
+    },
+    "audit_only_point_unchanged": true,
+    "best_reference_objective": 391.4925737946566,
+    "curvature_check": {
+      "centre": 639.707868552256,
+      "direction": [
+        -0.7071067811865476,
+        0.7071067811865475
+      ],
+      "other_components": 0.0,
+      "profile": [
+        {
+          "objective": 589.6016424143569,
+          "step": -2.0
+        },
+        {
+          "objective": 563.6225956181764,
+          "step": -1.9
+        },
+        {
+          "objective": 543.5478855010597,
+          "step": -1.8
+        },
+        {
+          "objective": 529.0417600696031,
+          "step": -1.7
+        },
+        {
+          "objective": 519.7123726557439,
+          "step": -1.6
+        },
+        {
+          "objective": 515.1161283993235,
+          "step": -1.5
+        },
+        {
+          "objective": 514.7635218456476,
+          "step": -1.4
+        },
+        {
+          "objective": 518.1260540391446,
+          "step": -1.3
+        },
+        {
+          "objective": 524.6437682836959,
+          "step": -1.2
+        },
+        {
+          "objective": 533.7330343519637,
+          "step": -1.1
+        },
+        {
+          "objective": 544.7944281608287,
+          "step": -1.0
+        },
+        {
+          "objective": 557.2208269921326,
+          "step": -0.8999999999999999
+        },
+        {
+          "objective": 570.4060801845571,
+          "step": -0.8
+        },
+        {
+          "objective": 583.754721355915,
+          "step": -0.7
+        },
+        {
+          "objective": 596.6931092182008,
+          "step": -0.6000000000000001
+        },
+        {
+          "objective": 608.682118826124,
+          "step": -0.5
+        },
+        {
+          "objective": 619.2311158488808,
+          "step": -0.3999999999999999
+        },
+        {
+          "objective": 627.9125377641607,
+          "step": -0.30000000000000004
+        },
+        {
+          "objective": 634.376084466146,
+          "step": -0.19999999999999996
+        },
+        {
+          "objective": 638.3613637704838,
+          "step": -0.10000000000000009
+        },
+        {
+          "objective": 639.707868552256,
+          "step": 0.0
+        },
+        {
+          "objective": 638.3613637704839,
+          "step": 0.10000000000000009
+        },
+        {
+          "objective": 634.3760844661462,
+          "step": 0.20000000000000018
+        },
+        {
+          "objective": 627.9125377641607,
+          "step": 0.2999999999999998
+        },
+        {
+          "objective": 619.2311158488808,
+          "step": 0.3999999999999999
+        },
+        {
+          "objective": 608.6821188261241,
+          "step": 0.5
+        },
+        {
+          "objective": 596.6931092182008,
+          "step": 0.6000000000000001
+        },
+        {
+          "objective": 583.754721355915,
+          "step": 0.7000000000000002
+        },
+        {
+          "objective": 570.4060801845573,
+          "step": 0.7999999999999998
+        },
+        {
+          "objective": 557.2208269921326,
+          "step": 0.8999999999999999
+        },
+        {
+          "objective": 544.7944281608288,
+          "step": 1.0
+        },
+        {
+          "objective": 533.7330343519637,
+          "step": 1.1
+        },
+        {
+          "objective": 524.6437682836959,
+          "step": 1.2000000000000002
+        },
+        {
+          "objective": 518.1260540391447,
+          "step": 1.2999999999999998
+        },
+        {
+          "objective": 514.7635218456475,
+          "step": 1.4
+        },
+        {
+          "objective": 515.1161283993234,
+          "step": 1.5
+        },
+        {
+          "objective": 519.7123726557438,
+          "step": 1.6
+        },
+        {
+          "objective": 529.041760069603,
+          "step": 1.7000000000000002
+        },
+        {
+          "objective": 543.5478855010598,
+          "step": 1.7999999999999998
+        },
+        {
+          "objective": 563.6225956181763,
+          "step": 1.9
+        },
+        {
+          "objective": 589.601642414357,
+          "step": 2.0
+        }
+      ],
+      "second_differences": [
+        {
+          "minus": 627.9125377641607,
+          "plus": 627.9125377641607,
+          "second_difference": -262.1184619576727,
+          "step": 0.3
+        },
+        {
+          "minus": 638.3613637704836,
+          "plus": 638.3613637704839,
+          "second_difference": -269.30095635443644,
+          "step": 0.1
+        },
+        {
+          "minus": 639.5863109827592,
+          "plus": 639.5863109827591,
+          "second_difference": -270.1279322150185,
+          "step": 0.03
+        },
+        {
+          "minus": 639.6943585156014,
+          "plus": 639.6943585156014,
+          "second_difference": -270.20073309131476,
+          "step": 0.01
+        },
+        {
+          "minus": 639.7066526116874,
+          "plus": 639.7066526116874,
+          "second_difference": -270.2090152221596,
+          "step": 0.003
+        },
+        {
+          "minus": 639.7077334473843,
+          "plus": 639.7077334473843,
+          "second_difference": -270.2097433484596,
+          "step": 0.001
+        }
+      ],
+      "smallest_eigenvalue": -270.20983585421686,
+      "witness_curvature": -270.20983585421675
+    },
+    "escapes": [
+      {
+        "KA": 0.10254332376793401,
+        "KE": 1.082811932575213,
+        "nearest_reference": "KA = 0.1, KE = 1 (rtr)",
+        "objective_relative_difference": 7.153840033606882e-13,
+        "optimizer": "rtr",
+        "prediction_relative_difference": 6.070479163156391e-9,
+        "rate_relative_difference": 3.0318607749091033e-9,
+        "with_escape": {
+          "converged": true,
+          "iterations": 10,
+          "objective": 391.4925737949367,
+          "saddle_audit": {
+            "audits": [
+              {
+                "anchor_iteration": 1,
+                "classification": "negative_curvature_detected",
+                "cluster_size": 1,
+                "curvature_allowance": 4.04594165861485e-7,
+                "curvature_tolerance": 8.310462362715043e-8,
+                "detail": null,
+                "direction": [
+                  {
+                    "coordinate": "log_KA",
+                    "value": -0.7071067811865476
+                  },
+                  {
+                    "coordinate": "log_KE",
+                    "value": 0.7071067811865475
+                  },
+                  {
+                    "coordinate": "log_A",
+                    "value": -0.0
+                  },
+                  {
+                    "coordinate": "omega_log_cholesky_0_0",
+                    "value": -0.0
+                  },
+                  {
+                    "coordinate": "log_SIGMA_ADD",
+                    "value": -0.0
+                  },
+                  {
+                    "coordinate": "log_SIGMA_PROP",
+                    "value": -0.0
+                  }
+                ],
+                "eigenvalues": [
+                  4045.9397501624608,
+                  943.0585080377871,
+                  705.2206043404137,
+                  67.82205696819781,
+                  59.365870375342595,
+                  -270.20983585421686
+                ],
+                "gradient_metric_norm": 0.00026043754780382376,
+                "metric_usable": true,
+                "objective": 639.707868552256,
+                "objective_allowance": 2.0776155906787608e-8,
+                "reset_accepted": true,
+                "resumed": {
+                  "converged": true,
+                  "first_iteration": 1,
+                  "iterations": 9,
+                  "stop": "gradient"
+                },
+                "smallest_eigenvalue": -270.20983585421686,
+                "stationary": true,
+                "tied_sign": true,
+                "trials": [
+                  {
+                    "accepted": true,
+                    "actual_decrease": 94.91344039142712,
+                    "agreement_ratio": 0.7025165467524629,
+                    "predicted_decrease": 135.1049179271084,
+                    "radius": 1.0,
+                    "rejection": null,
+                    "sign": 1
+                  },
+                  {
+                    "accepted": false,
+                    "actual_decrease": 94.91344039142723,
+                    "agreement_ratio": 0.7025165467524641,
+                    "predicted_decrease": 135.10491792710835,
+                    "radius": 1.0,
+                    "rejection": null,
+                    "sign": -1
+                  }
+                ],
+                "trigger": "gradient",
+                "witness_curvature": -270.20983585421675
+              },
+              {
+                "anchor_iteration": 10,
+                "classification": "no_negative_curvature_to_tolerance",
+                "cluster_size": 1,
+                "curvature_allowance": 5.947927261478469e-7,
+                "curvature_tolerance": 1.1460315363365225e-8,
+                "detail": null,
+                "direction": [
+                  {
+                    "coordinate": "log_KA",
+                    "value": 0.004542902515382781
+                  },
+                  {
+                    "coordinate": "log_KE",
+                    "value": -0.0060181533493641835
+                  },
+                  {
+                    "coordinate": "log_A",
+                    "value": 0.0025407066351440665
+                  },
+                  {
+                    "coordinate": "omega_log_cholesky_0_0",
+                    "value": -0.9669121157776862
+                  },
+                  {
+                    "coordinate": "log_SIGMA_ADD",
+                    "value": 0.12016183264397413
+                  },
+                  {
+                    "coordinate": "log_SIGMA_PROP",
+                    "value": -0.22489727213719954
+                  }
+                ],
+                "eigenvalues": [
+                  5947.706568851338,
+                  1525.3460282903895,
+                  635.3716219124591,
+                  573.748367934094,
+                  86.95109965144358,
+                  83.18832323525142
+                ],
+                "gradient_metric_norm": 0.00004670540937793315,
+                "metric_usable": true,
+                "objective": 391.4925737949367,
+                "objective_allowance": 2.8650788408413064e-9,
+                "reset_accepted": false,
+                "resumed": null,
+                "smallest_eigenvalue": 83.18832323525142,
+                "stationary": true,
+                "tied_sign": false,
+                "trials": [],
+                "trigger": "gradient",
+                "witness_curvature": 83.18832323525142
+              }
+            ],
+            "final_stop": "gradient",
+            "first_stop": "gradient",
+            "outcome": "no_negative_curvature_to_tolerance",
+            "resets_accepted": 1,
+            "resets_attempted": 1
+          },
+          "trace": [
+            639.707868552256,
+            531.6661155949723,
+            506.8888360121236,
+            464.1627282554409,
+            410.7650112611256,
+            393.31707684973014,
+            391.65393002602815,
+            391.4933684049788,
+            391.49257384595234,
+            391.4925737949367
+          ]
+        },
+        "without_audit": {
+          "converged": true,
+          "iterations": 1,
+          "objective": 639.707868552256,
+          "saddle_audit": null,
+          "trace": [
+            639.707868552256
+          ]
+        }
+      },
+      {
+        "KA": 0.10254363351220513,
+        "KE": 1.082806060517223,
+        "nearest_reference": "KA = 0.1, KE = 1 (rtr)",
+        "objective_relative_difference": 6.212287530040217e-10,
+        "optimizer": "rbfgs",
+        "prediction_relative_difference": 0.000014632320904514643,
+        "rate_relative_difference": 5.426003104088136e-6,
+        "with_escape": {
+          "converged": true,
+          "iterations": 14,
+          "objective": 391.49257403786305,
+          "saddle_audit": {
+            "audits": [
+              {
+                "anchor_iteration": 1,
+                "classification": "negative_curvature_detected",
+                "cluster_size": 1,
+                "curvature_allowance": 4.04594165861485e-7,
+                "curvature_tolerance": 8.310462362715043e-8,
+                "detail": null,
+                "direction": [
+                  {
+                    "coordinate": "log_KA",
+                    "value": -0.7071067811865476
+                  },
+                  {
+                    "coordinate": "log_KE",
+                    "value": 0.7071067811865475
+                  },
+                  {
+                    "coordinate": "log_A",
+                    "value": -0.0
+                  },
+                  {
+                    "coordinate": "omega_log_cholesky_0_0",
+                    "value": -0.0
+                  },
+                  {
+                    "coordinate": "log_SIGMA_ADD",
+                    "value": -0.0
+                  },
+                  {
+                    "coordinate": "log_SIGMA_PROP",
+                    "value": -0.0
+                  }
+                ],
+                "eigenvalues": [
+                  4045.9397501624608,
+                  943.0585080377871,
+                  705.2206043404137,
+                  67.82205696819781,
+                  59.365870375342595,
+                  -270.20983585421686
+                ],
+                "gradient_metric_norm": 0.00026043754780382376,
+                "metric_usable": true,
+                "objective": 639.707868552256,
+                "objective_allowance": 2.0776155906787608e-8,
+                "reset_accepted": true,
+                "resumed": {
+                  "converged": true,
+                  "first_iteration": 1,
+                  "iterations": 13,
+                  "stop": "plateau"
+                },
+                "smallest_eigenvalue": -270.20983585421686,
+                "stationary": true,
+                "tied_sign": true,
+                "trials": [
+                  {
+                    "accepted": true,
+                    "actual_decrease": 94.91344039142712,
+                    "agreement_ratio": 0.7025165467524629,
+                    "predicted_decrease": 135.1049179271084,
+                    "radius": 1.0,
+                    "rejection": null,
+                    "sign": 1
+                  },
+                  {
+                    "accepted": false,
+                    "actual_decrease": 94.91344039142723,
+                    "agreement_ratio": 0.7025165467524641,
+                    "predicted_decrease": 135.10491792710835,
+                    "radius": 1.0,
+                    "rejection": null,
+                    "sign": -1
+                  }
+                ],
+                "trigger": "gradient",
+                "witness_curvature": -270.20983585421675
+              },
+              {
+                "anchor_iteration": 14,
+                "classification": "no_negative_curvature_to_tolerance",
+                "cluster_size": 1,
+                "curvature_allowance": 5.947794278272724e-7,
+                "curvature_tolerance": 7.152061698434409e-8,
+                "detail": null,
+                "direction": [
+                  {
+                    "coordinate": "log_KA",
+                    "value": 0.0045316023465494055
+                  },
+                  {
+                    "coordinate": "log_KE",
+                    "value": -0.006004976254789622
+                  },
+                  {
+                    "coordinate": "log_A",
+                    "value": 0.0025717921843043667
+                  },
+                  {
+                    "coordinate": "omega_log_cholesky_0_0",
+                    "value": -0.967016395279862
+                  },
+                  {
+                    "coordinate": "log_SIGMA_ADD",
+                    "value": 0.11998613209319982
+                  },
+                  {
+                    "coordinate": "log_SIGMA_PROP",
+                    "value": -0.22454266875266266
+                  }
+                ],
+                "eigenvalues": [
+                  5947.573096952962,
+                  1525.2897677650044,
+                  635.3642328467873,
+                  573.7381773347518,
+                  86.95355295166242,
+                  83.18533309774826
+                ],
+                "gradient_metric_norm": 0.024988491312441227,
+                "metric_usable": true,
+                "objective": 391.49257403786305,
+                "objective_allowance": 1.7880154246086022e-8,
+                "reset_accepted": false,
+                "resumed": null,
+                "smallest_eigenvalue": 83.18533309774826,
+                "stationary": false,
+                "tied_sign": false,
+                "trials": [],
+                "trigger": "plateau",
+                "witness_curvature": 83.18533309774827
+              }
+            ],
+            "final_stop": "plateau",
+            "first_stop": "gradient",
+            "outcome": "not_stationary",
+            "resets_accepted": 1,
+            "resets_attempted": 1
+          },
+          "trace": [
+            639.707868552256,
+            544.7944281608288,
+            457.7940841513122,
+            415.37359246183786,
+            402.2286487679385,
+            400.1200056843483,
+            399.08181263195894,
+            395.34815647884915,
+            392.6269120401376,
+            391.65861844852975,
+            391.49475376741094,
+            391.4927448496691,
+            391.49258121545074,
+            391.49257403786305
+          ]
+        },
+        "without_audit": {
+          "converged": true,
+          "iterations": 1,
+          "objective": 639.707868552256,
+          "saddle_audit": null,
+          "trace": [
+            639.707868552256
+          ]
+        }
+      },
+      {
+        "KA": 0.10254332392744586,
+        "KE": 1.082811932371924,
+        "nearest_reference": "KA = 0.1, KE = 1 (rtr)",
+        "objective_relative_difference": 1.7645606361765998e-11,
+        "optimizer": "bfgs",
+        "prediction_relative_difference": 1.4794005711451422e-8,
+        "rate_relative_difference": 3.219602463473991e-9,
+        "with_escape": {
+          "converged": true,
+          "iterations": 22,
+          "objective": 391.4925737877485,
+          "saddle_audit": {
+            "audits": [
+              {
+                "anchor_iteration": 1,
+                "classification": "negative_curvature_detected",
+                "cluster_size": 1,
+                "curvature_allowance": 4.045942023313622e-7,
+                "curvature_tolerance": 8.310780685860664e-8,
+                "detail": null,
+                "direction": [
+                  {
+                    "coordinate": "log_KA",
+                    "value": -0.7071067811865477
+                  },
+                  {
+                    "coordinate": "log_KE",
+                    "value": 0.7071067811865475
+                  },
+                  {
+                    "coordinate": "log_A",
+                    "value": -0.0
+                  },
+                  {
+                    "coordinate": "omega_log_cholesky_0_0",
+                    "value": -0.0
+                  },
+                  {
+                    "coordinate": "log_SIGMA_ADD",
+                    "value": -0.0
+                  },
+                  {
+                    "coordinate": "log_SIGMA_PROP",
+                    "value": -0.0
+                  }
+                ],
+                "eigenvalues": [
+                  4045.9395575665203,
+                  943.0584698523796,
+                  705.2205998988669,
+                  67.82205525064725,
+                  59.36584235270617,
+                  -270.20988208684196
+                ],
+                "gradient_metric_norm": 0.00022888908997254127,
+                "metric_usable": true,
+                "objective": 639.7078685522476,
+                "objective_allowance": 2.077695171465166e-8,
+                "reset_accepted": true,
+                "resumed": {
+                  "converged": true,
+                  "first_iteration": 1,
+                  "iterations": 21,
+                  "stop": "plateau"
+                },
+                "smallest_eigenvalue": -270.20988208684196,
+                "stationary": true,
+                "tied_sign": true,
+                "trials": [
+                  {
+                    "accepted": true,
+                    "actual_decrease": 94.91346227912527,
+                    "agreement_ratio": 0.7025165885577894,
+                    "predicted_decrease": 135.10494104342084,
+                    "radius": 1.0,
+                    "rejection": null,
+                    "sign": 1
+                  },
+                  {
+                    "accepted": false,
+                    "actual_decrease": 94.91346227912527,
+                    "agreement_ratio": 0.7025165885577894,
+                    "predicted_decrease": 135.10494104342084,
+                    "radius": 1.0,
+                    "rejection": null,
+                    "sign": -1
+                  }
+                ],
+                "trigger": "plateau",
+                "witness_curvature": -270.2098820868417
+              },
+              {
+                "anchor_iteration": 22,
+                "classification": "no_negative_curvature_to_tolerance",
+                "cluster_size": 1,
+                "curvature_allowance": 5.94792696076372e-7,
+                "curvature_tolerance": 3.907757673005108e-8,
+                "detail": null,
+                "direction": [
+                  {
+                    "coordinate": "log_KA",
+                    "value": -0.0045429068458946965
+                  },
+                  {
+                    "coordinate": "log_KE",
+                    "value": 0.006018156592555114
+                  },
+                  {
+                    "coordinate": "log_A",
+                    "value": -0.0025407534690446206
+                  },
+                  {
+                    "coordinate": "omega_log_cholesky_0_0",
+                    "value": 0.966912071697416
+                  },
+                  {
+                    "coordinate": "log_SIGMA_ADD",
+                    "value": -0.12016190435041456
+                  },
+                  {
+                    "coordinate": "log_SIGMA_PROP",
+                    "value": 0.2248974226377864
+                  }
+                ],
+                "eigenvalues": [
+                  5947.706658446475,
+                  1525.346095513326,
+                  635.3716293808842,
+                  573.7483638064157,
+                  86.95109927509124,
+                  83.18832696275817
+                ],
+                "gradient_metric_norm": 2.6576860983819756e-6,
+                "metric_usable": true,
+                "objective": 391.4925737877485,
+                "objective_allowance": 9.76939418251277e-9,
+                "reset_accepted": false,
+                "resumed": null,
+                "smallest_eigenvalue": 83.18832696275817,
+                "stationary": true,
+                "tied_sign": false,
+                "trials": [],
+                "trigger": "plateau",
+                "witness_curvature": 83.18832696275821
+              }
+            ],
+            "final_stop": "plateau",
+            "first_stop": "plateau",
+            "outcome": "no_negative_curvature_to_tolerance",
+            "resets_accepted": 1,
+            "resets_attempted": 1
+          },
+          "trace": [
+            639.707868552256,
+            544.7944062731224,
+            517.3668686739331,
+            468.26206830431846,
+            467.76960905615107,
+            467.20881272383536,
+            466.118466213956,
+            465.1591388497353,
+            444.37010445140703,
+            411.16138919090696,
+            407.77764808311423,
+            396.18549556940803,
+            394.16626312766397,
+            391.9409203698106,
+            391.64005438174826,
+            391.5058908432432,
+            391.4954892505331,
+            391.4926533823421,
+            391.4925990236758,
+            391.49257409491713,
+            391.49257380368147,
+            391.4925737946697
+          ]
+        },
+        "without_audit": {
+          "converged": true,
+          "iterations": 1,
+          "objective": 639.7078685522476,
+          "saddle_audit": null,
+          "trace": [
+            639.707868552256
+          ]
+        }
+      },
+      {
+        "KA": 0.10254332603392209,
+        "KE": 1.0828119217092624,
+        "nearest_reference": "KA = 0.1, KE = 1 (rtr)",
+        "objective_relative_difference": 5.751443456610831e-11,
+        "optimizer": "lbfgs",
+        "prediction_relative_difference": 1.0954411863376742e-7,
+        "rate_relative_difference": 2.271227674366022e-8,
+        "with_escape": {
+          "converged": true,
+          "iterations": 24,
+          "objective": 391.49257377214013,
+          "saddle_audit": {
+            "audits": [
+              {
+                "anchor_iteration": 1,
+                "classification": "negative_curvature_detected",
+                "cluster_size": 1,
+                "curvature_allowance": 4.045942023313622e-7,
+                "curvature_tolerance": 8.310780685860664e-8,
+                "detail": null,
+                "direction": [
+                  {
+                    "coordinate": "log_KA",
+                    "value": -0.7071067811865477
+                  },
+                  {
+                    "coordinate": "log_KE",
+                    "value": 0.7071067811865475
+                  },
+                  {
+                    "coordinate": "log_A",
+                    "value": -0.0
+                  },
+                  {
+                    "coordinate": "omega_log_cholesky_0_0",
+                    "value": -0.0
+                  },
+                  {
+                    "coordinate": "log_SIGMA_ADD",
+                    "value": -0.0
+                  },
+                  {
+                    "coordinate": "log_SIGMA_PROP",
+                    "value": -0.0
+                  }
+                ],
+                "eigenvalues": [
+                  4045.9395575665203,
+                  943.0584698523796,
+                  705.2205998988669,
+                  67.82205525064725,
+                  59.36584235270617,
+                  -270.20988208684196
+                ],
+                "gradient_metric_norm": 0.00022888908997254127,
+                "metric_usable": true,
+                "objective": 639.7078685522476,
+                "objective_allowance": 2.077695171465166e-8,
+                "reset_accepted": true,
+                "resumed": {
+                  "converged": true,
+                  "first_iteration": 1,
+                  "iterations": 23,
+                  "stop": "plateau"
+                },
+                "smallest_eigenvalue": -270.20988208684196,
+                "stationary": true,
+                "tied_sign": true,
+                "trials": [
+                  {
+                    "accepted": true,
+                    "actual_decrease": 94.91346227912527,
+                    "agreement_ratio": 0.7025165885577894,
+                    "predicted_decrease": 135.10494104342084,
+                    "radius": 1.0,
+                    "rejection": null,
+                    "sign": 1
+                  },
+                  {
+                    "accepted": false,
+                    "actual_decrease": 94.91346227912527,
+                    "agreement_ratio": 0.7025165885577894,
+                    "predicted_decrease": 135.10494104342084,
+                    "radius": 1.0,
+                    "rejection": null,
+                    "sign": -1
+                  }
+                ],
+                "trigger": "plateau",
+                "witness_curvature": -270.2098820868417
+              },
+              {
+                "anchor_iteration": 24,
+                "classification": "no_negative_curvature_to_tolerance",
+                "cluster_size": 1,
+                "curvature_allowance": 5.947927123771947e-7,
+                "curvature_tolerance": 1.0151666174351703e-7,
+                "detail": null,
+                "direction": [
+                  {
+                    "coordinate": "log_KA",
+                    "value": 0.004542865071393252
+                  },
+                  {
+                    "coordinate": "log_KE",
+                    "value": -0.006018108559700375
+                  },
+                  {
+                    "coordinate": "log_A",
+                    "value": 0.0025408941815715925
+                  },
+                  {
+                    "coordinate": "omega_log_cholesky_0_0",
+                    "value": -0.9669124947172492
+                  },
+                  {
+                    "coordinate": "log_SIGMA_ADD",
+                    "value": 0.12016119749818154
+                  },
+                  {
+                    "coordinate": "log_SIGMA_PROP",
+                    "value": -0.22489598213070228
+                  }
+                ],
+                "eigenvalues": [
+                  5947.706690599107,
+                  1525.3461423888573,
+                  635.3716397751506,
+                  573.7483256651896,
+                  86.9511227397726,
+                  83.18832139787075
+                ],
+                "gradient_metric_norm": 0.00029101232123353006,
+                "metric_usable": true,
+                "objective": 391.4925737721401,
+                "objective_allowance": 2.537916543587926e-8,
+                "reset_accepted": false,
+                "resumed": null,
+                "smallest_eigenvalue": 83.18832139787075,
+                "stationary": true,
+                "tied_sign": false,
+                "trials": [],
+                "trigger": "plateau",
+                "witness_curvature": 83.18832139787074
+              }
+            ],
+            "final_stop": "plateau",
+            "first_stop": "plateau",
+            "outcome": "no_negative_curvature_to_tolerance",
+            "resets_accepted": 1,
+            "resets_attempted": 1
+          },
+          "trace": [
+            639.707868552256,
+            544.7944062731224,
+            517.3668686739331,
+            480.82914313174405,
+            397.85320365322485,
+            393.03147654892683,
+            391.6736661613782,
+            391.59898754903384,
+            391.5700077846672,
+            391.55313756409583,
+            391.5433361668776,
+            391.5186779820576,
+            391.49451619023074,
+            391.4940178783684,
+            391.4926456664801,
+            391.49260373004836,
+            391.49259751841896,
+            391.49258624170346,
+            391.4925754052902,
+            391.4925748902828,
+            391.4925738783033,
+            391.49257379889207,
+            391.4925737958913,
+            391.49257379465456
+          ]
+        },
+        "without_audit": {
+          "converged": true,
+          "iterations": 1,
+          "objective": 639.7078685522476,
+          "saddle_audit": null,
+          "trace": [
+            639.707868552256
+          ]
+        }
+      },
+      {
+        "KA": 0.10254332357978449,
+        "KE": 1.0828119367427083,
+        "nearest_reference": "KA = 0.1, KE = 1 (rtr)",
+        "objective_relative_difference": 4.2208672574985195e-13,
+        "optimizer": "natural-gradient",
+        "prediction_relative_difference": 4.2164759587690934e-8,
+        "rate_relative_difference": 1.2204134871798253e-9,
+        "with_escape": {
+          "converged": true,
+          "iterations": 185,
+          "objective": 391.49257379482185,
+          "saddle_audit": {
+            "audits": [
+              {
+                "anchor_iteration": 1,
+                "classification": "negative_curvature_detected",
+                "cluster_size": 1,
+                "curvature_allowance": 4.0459615746170145e-7,
+                "curvature_tolerance": 8.310462362715043e-8,
+                "detail": null,
+                "direction": [
+                  {
+                    "coordinate": "log_KA",
+                    "value": -0.7071067811866605
+                  },
+                  {
+                    "coordinate": "log_KE",
+                    "value": 0.7071067811864346
+                  },
+                  {
+                    "coordinate": "log_A",
+                    "value": 7.167812901245286e-13
+                  },
+                  {
+                    "coordinate": "omega_log_cholesky_0_0",
+                    "value": 3.777715988785775e-14
+                  },
+                  {
+                    "coordinate": "log_SIGMA_ADD",
+                    "value": -1.8974472060215523e-12
+                  },
+                  {
+                    "coordinate": "log_SIGMA_PROP",
+                    "value": -4.280783359603698e-13
+                  }
+                ],
+                "eigenvalues": [
+                  4045.9400063317103,
+                  943.058594056909,
+                  705.220626132725,
+                  67.82206151263688,
+                  59.36585407350346,
+                  -270.20984415707426
+                ],
+                "gradient_metric_norm": 0.00021456115066398074,
+                "metric_usable": true,
+                "objective": 639.7078685522507,
+                "objective_allowance": 2.0776155906787608e-8,
+                "reset_accepted": true,
+                "resumed": {
+                  "converged": true,
+                  "first_iteration": 1,
+                  "iterations": 184,
+                  "stop": "plateau"
+                },
+                "smallest_eigenvalue": -270.20984415707426,
+                "stationary": true,
+                "tied_sign": true,
+                "trials": [
+                  {
+                    "accepted": true,
+                    "actual_decrease": 94.91344321407189,
+                    "agreement_ratio": 0.7025165460522768,
+                    "predicted_decrease": 135.1049220796702,
+                    "radius": 1.0,
+                    "rejection": null,
+                    "sign": 1
+                  },
+                  {
+                    "accepted": false,
+                    "actual_decrease": 94.91344321221368,
+                    "agreement_ratio": 0.7025165460503074,
+                    "predicted_decrease": 135.10492207740384,
+                    "radius": 1.0,
+                    "rejection": null,
+                    "sign": -1
+                  }
+                ],
+                "trigger": "plateau",
+                "witness_curvature": -270.20984415707403
+              },
+              {
+                "anchor_iteration": 185,
+                "classification": "no_negative_curvature_to_tolerance",
+                "cluster_size": 1,
+                "curvature_allowance": 5.947926900839373e-7,
+                "curvature_tolerance": 1.1460542737040669e-8,
+                "detail": null,
+                "direction": [
+                  {
+                    "coordinate": "log_KA",
+                    "value": 0.004542880868989334
+                  },
+                  {
+                    "coordinate": "log_KE",
+                    "value": -0.006018102178929109
+                  },
+                  {
+                    "coordinate": "log_A",
+                    "value": 0.00254171063751911
+                  },
+                  {
+                    "coordinate": "omega_log_cholesky_0_0",
+                    "value": -0.9669122710819709
+                  },
+                  {
+                    "coordinate": "log_SIGMA_ADD",
+                    "value": 0.120161561376818
+                  },
+                  {
+                    "coordinate": "log_SIGMA_PROP",
+                    "value": -0.22489673982785902
+                  }
+                ],
+                "eigenvalues": [
+                  5947.706378343766,
+                  1525.3460176620133,
+                  635.3716701200607,
+                  573.7483255459786,
+                  86.95110034364221,
+                  83.18832451721532
+                ],
+                "gradient_metric_norm": 0.0009161252454726199,
+                "metric_usable": true,
+                "objective": 391.49257379482185,
+                "objective_allowance": 2.865135684260167e-9,
+                "reset_accepted": false,
+                "resumed": null,
+                "smallest_eigenvalue": 83.18832451721532,
+                "stationary": true,
+                "tied_sign": false,
+                "trials": [],
+                "trigger": "plateau",
+                "witness_curvature": 83.18832451721532
+              }
+            ],
+            "final_stop": "plateau",
+            "first_stop": "plateau",
+            "outcome": "no_negative_curvature_to_tolerance",
+            "resets_accepted": 1,
+            "resets_attempted": 1
+          },
+          "trace": [
+            639.707868552256,
+            544.7944253381788,
+            438.4218275762464,
+            407.02690545165694,
+            403.0058648237676,
+            401.31690412330954,
+            400.1121195762985,
+            399.2240105075169,
+            398.44500275349077,
+            397.7738898028767,
+            397.1513348920062,
+            396.5862717522353,
+            396.06087602266433,
+            395.5803063805077,
+            395.13817460427,
+            394.7357575638716,
+            394.3696787039369,
+            394.03905464000377,
+            393.74121347968935,
+            393.47428806255004,
+            393.23577778897044,
+            393.02348281068646,
+            392.83504244134605,
+            392.6682733248289,
+            392.5210287791202,
+            392.39132060061894,
+            392.2772764743935,
+            392.1771804776387,
+            392.08945666345426,
+            392.0126777990265,
+            391.94555415904756,
+            391.8869297407153,
+            391.83577157510814,
+            391.7911613870684,
+            391.7522851784857,
+            391.7184238890499,
+            391.6889437980288,
+            391.6632877446244,
+            391.64096674838515,
+            391.6215524376152,
+            391.6046699954044,
+            391.5899918834301,
+            391.57723215166016,
+            391.5661413900301,
+            391.5565022294444,
+            391.5481253017092,
+            391.54084572582525,
+            391.53452002493975,
+            391.5290233747017,
+            391.52424720748263,
+            391.52009715065475,
+            391.5164911269944,
+            391.5133578308251,
+            391.510635268604,
+            391.5082695809641,
+            391.50621396993665,
+            391.50442776354066,
+            391.5028756256351,
+            391.50152687771356,
+            391.5003548242318,
+            391.4993363170505,
+            391.4984512134337,
+            391.49768205369844,
+            391.4970135872211,
+            391.4964326510664,
+            391.4959277747726,
+            391.4954889924159,
+            391.4951076451015,
+            391.4947762093619,
+            391.49448814812786,
+            391.49423778126186,
+            391.494020173111,
+            391.493831034825,
+            391.4936666395099,
+            391.4935237485205,
+            391.4933995474355,
+            391.4932915904358,
+            391.4931977519836,
+            391.49311618484626,
+            391.49304528362404,
+            391.4929836530656,
+            391.49293008053746,
+            391.492883512105,
+            391.49284303174704,
+            391.49280784329903,
+            391.49277725475946,
+            391.49275066465384,
+            391.4927275501858,
+            391.4927074569392,
+            391.4926899899301,
+            391.49267480583023,
+            391.4926616062077,
+            391.4926501316542,
+            391.49264015667967,
+            391.49263148527626,
+            391.4926239470618,
+            391.49261739392915,
+            391.49261169713134,
+            391.4926067447533,
+            391.4926024395069,
+            391.4925986968223,
+            391.49259544318255,
+            391.4925926146792,
+            391.49259015575745,
+            391.49258801812226,
+            391.4925861597905,
+            391.4925845442658,
+            391.49258313982136,
+            391.4925819188761,
+            391.49258085745305,
+            391.4925799347091,
+            391.49257913252444,
+            391.4925784351464,
+            391.4925778288817,
+            391.4925773018255,
+            391.49257684362874,
+            391.492576445295,
+            391.4925760990027,
+            391.49257579795227,
+            391.49257553623335,
+            391.4925753087071,
+            391.49257511090616,
+            391.492574938947,
+            391.4925747894533,
+            391.49257465949006,
+            391.492574546506,
+            391.4925744482823,
+            391.49257436289116,
+            391.49257428865565,
+            391.49257422411847,
+            391.49257416801265,
+            391.49257411923645,
+            391.49257407683257,
+            391.4925740399684,
+            391.49257400792027,
+            391.492573980059,
+            391.49257395583743,
+            391.4925739347803,
+            391.4925739164739,
+            391.4925739005593,
+            391.4925738867235,
+            391.49257387469555,
+            391.4925738642387,
+            391.4925738551481,
+            391.4925738472452,
+            391.4925738403744,
+            391.49257383440136,
+            391.4925738292086,
+            391.49257382469426,
+            391.4925738207696,
+            391.4925738173579,
+            391.49257381439156,
+            391.4925738118129,
+            391.4925738095711,
+            391.4925738076222,
+            391.49257380592786,
+            391.49257380445493,
+            391.4925738031745,
+            391.4925738020612,
+            391.49257380109344,
+            391.4925738002518,
+            391.49257379952047,
+            391.4925737988847,
+            391.49257379833165,
+            391.49257379785115,
+            391.4925737974332,
+            391.4925737970701,
+            391.4925737967543,
+            391.49257379647975,
+            391.4925737962411,
+            391.4925737960336,
+            391.4925737958532,
+            391.49257379569644,
+            391.49257379556,
+            391.49257379544144,
+            391.4925737953385,
+            391.4925737952489,
+            391.4925737951711,
+            391.4925737951033,
+            391.49257379504456,
+            391.49257379499335,
+            391.49257379494895,
+            391.49257379491024,
+            391.49257379487653,
+            391.49257379484726
+          ]
+        },
+        "without_audit": {
+          "converged": true,
+          "iterations": 1,
+          "objective": 639.7078685522507,
+          "saddle_audit": null,
+          "trace": [
+            639.707868552256
+          ]
+        }
+      },
+      {
+        "KA": 0.1025433236045743,
+        "KE": 1.0828119364778006,
+        "nearest_reference": "KA = 0.1, KE = 1 (rtr)",
+        "objective_relative_difference": 3.8694913110538545e-13,
+        "optimizer": "fisher",
+        "prediction_relative_difference": 4.015041965522945e-8,
+        "rate_relative_difference": 9.786638715178128e-10,
+        "with_escape": {
+          "converged": true,
+          "iterations": 185,
+          "objective": 391.4925737948081,
+          "saddle_audit": {
+            "audits": [
+              {
+                "anchor_iteration": 1,
+                "classification": "negative_curvature_detected",
+                "cluster_size": 1,
+                "curvature_allowance": 4.0459611277684657e-7,
+                "curvature_tolerance": 8.310462362715043e-8,
+                "detail": null,
+                "direction": [
+                  {
+                    "coordinate": "log_KA",
+                    "value": -0.7071067811866606
+                  },
+                  {
+                    "coordinate": "log_KE",
+                    "value": 0.7071067811864344
+                  },
+                  {
+                    "coordinate": "log_A",
+                    "value": 7.164406112436816e-13
+                  },
+                  {
+                    "coordinate": "omega_log_cholesky_0_0",
+                    "value": 3.77784069464592e-14
+                  },
+                  {
+                    "coordinate": "log_SIGMA_ADD",
+                    "value": -1.8974404267635813e-12
+                  },
+                  {
+                    "coordinate": "log_SIGMA_PROP",
+                    "value": -4.2808946037773106e-13
+                  }
+                ],
+                "eigenvalues": [
+                  4045.9399935470733,
+                  943.0585888389576,
+                  705.2206443932768,
+                  67.82206192660857,
+                  59.36583658355151,
+                  -270.20984163960907
+                ],
+                "gradient_metric_norm": 0.00019991623588839873,
+                "metric_usable": true,
+                "objective": 639.7078685522508,
+                "objective_allowance": 2.0776155906787608e-8,
+                "reset_accepted": true,
+                "resumed": {
+                  "converged": true,
+                  "first_iteration": 1,
+                  "iterations": 184,
+                  "stop": "plateau"
+                },
+                "smallest_eigenvalue": -270.20984163960907,
+                "stationary": true,
+                "tied_sign": true,
+                "trials": [
+                  {
+                    "accepted": true,
+                    "actual_decrease": 94.91344234456483,
+                    "agreement_ratio": 0.7025165461616245,
+                    "predicted_decrease": 135.1049208209376,
+                    "radius": 1.0,
+                    "rejection": null,
+                    "sign": 1
+                  },
+                  {
+                    "accepted": false,
+                    "actual_decrease": 94.91344234270696,
+                    "agreement_ratio": 0.7025165461596578,
+                    "predicted_decrease": 135.10492081867125,
+                    "radius": 1.0,
+                    "rejection": null,
+                    "sign": -1
+                  }
+                ],
+                "trigger": "plateau",
+                "witness_curvature": -270.20984163960884
+              },
+              {
+                "anchor_iteration": 185,
+                "classification": "no_negative_curvature_to_tolerance",
+                "cluster_size": 1,
+                "curvature_allowance": 5.947926884653993e-7,
+                "curvature_tolerance": 1.1460542737040669e-8,
+                "detail": null,
+                "direction": [
+                  {
+                    "coordinate": "log_KA",
+                    "value": 0.0045428837009545845
+                  },
+                  {
+                    "coordinate": "log_KE",
+                    "value": -0.006018106259933454
+                  },
+                  {
+                    "coordinate": "log_A",
+                    "value": 0.0025416704175633535
+                  },
+                  {
+                    "coordinate": "omega_log_cholesky_0_0",
+                    "value": -0.9669122455277748
+                  },
+                  {
+                    "coordinate": "log_SIGMA_ADD",
+                    "value": 0.12016160353297328
+                  },
+                  {
+                    "coordinate": "log_SIGMA_PROP",
+                    "value": -0.22489682745880016
+                  }
+                ],
+                "eigenvalues": [
+                  5947.706380761086,
+                  1525.3460171353556,
+                  635.3716678321996,
+                  573.7483278456419,
+                  86.95109922025702,
+                  83.18832444632923
+                ],
+                "gradient_metric_norm": 0.0008781712948364936,
+                "metric_usable": true,
+                "objective": 391.4925737948081,
+                "objective_allowance": 2.865135684260167e-9,
+                "reset_accepted": false,
+                "resumed": null,
+                "smallest_eigenvalue": 83.18832444632923,
+                "stationary": true,
+                "tied_sign": false,
+                "trials": [],
+                "trigger": "plateau",
+                "witness_curvature": 83.18832444632925
+              }
+            ],
+            "final_stop": "plateau",
+            "first_stop": "plateau",
+            "outcome": "no_negative_curvature_to_tolerance",
+            "resets_accepted": 1,
+            "resets_attempted": 1
+          },
+          "trace": [
+            639.707868552256,
+            544.794426207686,
+            457.79407714153126,
+            410.7017183846504,
+            401.4113685798227,
+            400.1277944505184,
+            399.36214375453505,
+            398.66346015698,
+            398.0043736490926,
+            397.3848500562971,
+            396.8057318909888,
+            396.26746120193303,
+            395.7699244543932,
+            395.3125162677555,
+            394.89418662755577,
+            394.51350093911583,
+            394.16870691549127,
+            393.8578060541816,
+            393.5786254707464,
+            393.3288863673794,
+            393.1062661674728,
+            392.90845231414283,
+            392.7331866822763,
+            392.5783003585671,
+            392.44173935388926,
+            392.32158182901577,
+            392.21604827663356,
+            392.1235058220876,
+            392.0424677116793,
+            391.9715893498049,
+            391.90966176900343,
+            391.8556034050616,
+            391.8084508639495,
+            391.7673492162175,
+            391.7315422254989,
+            391.7003628075099,
+            391.6732239172131,
+            391.6496099981909,
+            391.629069062947,
+            391.6112054478631,
+            391.5956732389743,
+            391.5821703332039,
+            391.5704330999412,
+            391.5602317394585,
+            391.5513660206652,
+            391.54366155771,
+            391.5369665697772,
+            391.5311489980571,
+            391.52609397503915,
+            391.5217016184902,
+            391.5178850723059,
+            391.51456888050404,
+            391.5116874227659,
+            391.5091836977084,
+            391.50700815712406,
+            391.505117769632,
+            391.5034751292745,
+            391.50204774665025,
+            391.50080739068596,
+            391.4997295383963,
+            391.49879287691203,
+            391.49797891142106,
+            391.4972715454391,
+            391.4966567973978,
+            391.49612254435425,
+            391.49565823813487,
+            391.49525471408725,
+            391.49490400944165,
+            391.4945992055332,
+            391.494334290756,
+            391.49410404152115,
+            391.49390391885413,
+            391.49372997857716,
+            391.49357879328556,
+            391.49344738457427,
+            391.4933331641591,
+            391.493233882733,
+            391.4931475855295,
+            391.49307257372124,
+            391.4930073708822,
+            391.4929506938486,
+            391.4929014274024,
+            391.49285860227496,
+            391.49282137603166,
+            391.49278901646636,
+            391.4927608871679,
+            391.4927364349817,
+            391.4927151791099,
+            391.49269670164387,
+            391.4926806393331,
+            391.4926666764324,
+            391.49265453848835,
+            391.4926439869358,
+            391.4926348144038,
+            391.49262684063484,
+            391.492619908939,
+            391.49261388311197,
+            391.4926086447547,
+            391.49260409094666,
+            391.4926001322206,
+            391.4925966908048,
+            391.4925936990921,
+            391.49259109831314,
+            391.492588837379,
+            391.4925868718788,
+            391.49258516320583,
+            391.4925836777982,
+            391.4925823864809,
+            391.4925812638921,
+            391.49258028798357,
+            391.4925794395886,
+            391.4925787020453,
+            391.4925780608691,
+            391.49257750346834,
+            391.4925770188966,
+            391.4925765976372,
+            391.4925762314185,
+            391.49257591304837,
+            391.49257563627486,
+            391.49257539566304,
+            391.4925751864883,
+            391.4925750046433,
+            391.4925748465566,
+            391.49257470912465,
+            391.4925745896484,
+            391.4925744857818,
+            391.49257439548575,
+            391.49257431698703,
+            391.49257424874423,
+            391.49257418941727,
+            391.4925741378417,
+            391.4925740930043,
+            391.49257405402483,
+            391.49257402013825,
+            391.49257399067886,
+            391.49257396506835,
+            391.4925739428038,
+            391.49257392344805,
+            391.49257390662126,
+            391.49257389199266,
+            391.49257387927526,
+            391.49257386821955,
+            391.4925738586083,
+            391.49257385025254,
+            391.49257384298863,
+            391.4925738366736,
+            391.49257383118356,
+            391.492573826411,
+            391.49257382226193,
+            391.4925738186548,
+            391.49257381551917,
+            391.4925738127928,
+            391.492573810423,
+            391.4925738083626,
+            391.4925738065715,
+            391.49257380501444,
+            391.4925738036606,
+            391.49257380248383,
+            391.4925738014607,
+            391.49257380057117,
+            391.49257379979815,
+            391.4925737991259,
+            391.4925737985415,
+            391.49257379803333,
+            391.49257379759166,
+            391.4925737972077,
+            391.4925737968739,
+            391.4925737965837,
+            391.49257379633167,
+            391.49257379611225,
+            391.49257379592154,
+            391.49257379575573,
+            391.49257379561163,
+            391.4925737954863,
+            391.49257379537755,
+            391.4925737952828,
+            391.49257379520054,
+            391.4925737951289,
+            391.4925737950669,
+            391.49257379501273,
+            391.4925737949656,
+            391.49257379492474,
+            391.4925737948892,
+            391.49257379485834,
+            391.4925737948316
+          ]
+        },
+        "without_audit": {
+          "converged": true,
+          "iterations": 1,
+          "objective": 639.7078685522508,
+          "saddle_audit": null,
+          "trace": [
+            639.707868552256
+          ]
+        }
+      },
+      {
+        "KA": 0.10254325100935266,
+        "KE": 1.0828117187702646,
+        "nearest_reference": "KA = 0.1, KE = 1 (rtr)",
+        "objective_relative_difference": 1.3857512305082754e-10,
+        "optimizer": "euclidean",
+        "prediction_relative_difference": 5.319967277243056e-6,
+        "rate_relative_difference": 7.089255005519656e-7,
+        "with_escape": {
+          "converged": false,
+          "iterations": 200,
+          "objective": 391.49257384890774,
+          "saddle_audit": {
+            "audits": [
+              {
+                "anchor_iteration": 1,
+                "classification": "negative_curvature_detected",
+                "cluster_size": 1,
+                "curvature_allowance": 4.045942023313622e-7,
+                "curvature_tolerance": 8.310780685860664e-8,
+                "detail": null,
+                "direction": [
+                  {
+                    "coordinate": "log_KA",
+                    "value": -0.7071067811865477
+                  },
+                  {
+                    "coordinate": "log_KE",
+                    "value": 0.7071067811865475
+                  },
+                  {
+                    "coordinate": "log_A",
+                    "value": -0.0
+                  },
+                  {
+                    "coordinate": "omega_log_cholesky_0_0",
+                    "value": -0.0
+                  },
+                  {
+                    "coordinate": "log_SIGMA_ADD",
+                    "value": -0.0
+                  },
+                  {
+                    "coordinate": "log_SIGMA_PROP",
+                    "value": -0.0
+                  }
+                ],
+                "eigenvalues": [
+                  4045.9395575665203,
+                  943.0584698523796,
+                  705.2205998988669,
+                  67.82205525064725,
+                  59.36584235270617,
+                  -270.20988208684196
+                ],
+                "gradient_metric_norm": 0.00022888908997254127,
+                "metric_usable": true,
+                "objective": 639.7078685522476,
+                "objective_allowance": 2.077695171465166e-8,
+                "reset_accepted": true,
+                "resumed": {
+                  "converged": false,
+                  "first_iteration": 1,
+                  "iterations": 199,
+                  "stop": "budget"
+                },
+                "smallest_eigenvalue": -270.20988208684196,
+                "stationary": true,
+                "tied_sign": true,
+                "trials": [
+                  {
+                    "accepted": true,
+                    "actual_decrease": 94.91346227912527,
+                    "agreement_ratio": 0.7025165885577894,
+                    "predicted_decrease": 135.10494104342084,
+                    "radius": 1.0,
+                    "rejection": null,
+                    "sign": 1
+                  },
+                  {
+                    "accepted": false,
+                    "actual_decrease": 94.91346227912527,
+                    "agreement_ratio": 0.7025165885577894,
+                    "predicted_decrease": 135.10494104342084,
+                    "radius": 1.0,
+                    "rejection": null,
+                    "sign": -1
+                  }
+                ],
+                "trigger": "plateau",
+                "witness_curvature": -270.2098820868417
+              }
+            ],
+            "final_stop": "budget",
+            "first_stop": "plateau",
+            "outcome": "not_audited",
+            "resets_accepted": 1,
+            "resets_attempted": 1
+          },
+          "trace": [
+            639.707868552256,
+            544.7944062731224,
+            516.5850361295213,
+            506.72175257219624,
+            483.4240876351904,
+            473.4992621831001,
+            459.1196873955425,
+            453.3535707996645,
+            445.25988152491,
+            443.1452534141972,
+            438.5818242311065,
+            400.7246451063417,
+            393.942340178433,
+            392.79663063255765,
+            392.2551619214027,
+            392.00214123375514,
+            391.9455618445427,
+            391.8414314447836,
+            391.8289186126009,
+            391.7716374645065,
+            391.6004622247082,
+            391.5773500570047,
+            391.5398962962569,
+            391.5368070735836,
+            391.5347972100017,
+            391.53232961010315,
+            391.53038962374336,
+            391.5283469772505,
+            391.5265727916771,
+            391.524805248937,
+            391.5232060810426,
+            391.5216500157384,
+            391.5202155566293,
+            391.5188355328358,
+            391.51755135834975,
+            391.5163233320368,
+            391.5151748116908,
+            391.5140802742191,
+            391.51305364681036,
+            391.51207730071883,
+            391.5111599539721,
+            391.5102886763021,
+            391.5094691781134,
+            391.5086914949836,
+            391.5079595401788,
+            391.5072653209332,
+            391.5066116489692,
+            391.5059919029227,
+            391.5054082076406,
+            391.5048549337307,
+            391.50433377396314,
+            391.5038398409279,
+            391.5033745557752,
+            391.50293360208957,
+            391.50251823241496,
+            391.5021245804757,
+            391.5017537963988,
+            391.50140237784774,
+            391.50107141524416,
+            391.50075770389657,
+            391.5004623042666,
+            391.5001822599289,
+            391.49991861630525,
+            391.4996686292793,
+            391.49943334150083,
+            391.4992101884711,
+            391.4990002183962,
+            391.498801020955,
+            391.4986136550844,
+            391.4984358426505,
+            391.4982686570897,
+            391.49810993424563,
+            391.4979607640875,
+            391.4978190811987,
+            391.4976859930085,
+            391.4975595199791,
+            391.497440787175,
+            391.49458566417695,
+            391.49276164023934,
+            391.49273179108025,
+            391.49270471384676,
+            391.49269509787734,
+            391.49268844675373,
+            391.4926806251642,
+            391.4926743584675,
+            391.4926679136876,
+            391.4926673992912,
+            391.49265240478854,
+            391.4926468966286,
+            391.4926427112216,
+            391.49263819679237,
+            391.49263427935057,
+            391.4926340094165,
+            391.4926269271678,
+            391.49262606878176,
+            391.4926204935362,
+            391.49261927965875,
+            391.49261486280756,
+            391.4926134515963,
+            391.4926099289628,
+            391.49260843041355,
+            391.49260560135724,
+            391.49260409045127,
+            391.49260180218505,
+            391.4926003286041,
+            391.4925984644235,
+            391.492597059708,
+            391.49259553015486,
+            391.4925942129641,
+            391.4925941351144,
+            391.49259173150455,
+            391.49259144934615,
+            391.4925895601262,
+            391.4925891545593,
+            391.4925876598776,
+            391.4925871855884,
+            391.49258599486484,
+            391.49258548982164,
+            391.49258453443366,
+            391.49258402448123,
+            391.4925832522954,
+            391.4925827545385,
+            391.4925821258191,
+            391.4925816511101,
+            391.4925811354583,
+            391.49258069021846,
+            391.49258066112867,
+            391.4925798525913,
+            391.4925797548013,
+            391.49257911965685,
+            391.49257898050064,
+            391.49257847820274,
+            391.4925783161623,
+            391.49257791611456,
+            391.49257774399445,
+            391.49257742305,
+            391.4925772495455,
+            391.4925769901418,
+            391.4925768209915,
+            391.49257660975815,
+            391.49257644858875,
+            391.4925762753066,
+            391.492576124252,
+            391.4925761120967,
+            391.4925758414902,
+            391.49257580663453,
+            391.49257559403355,
+            391.49257554560734,
+            391.49257537743415,
+            391.4925753215939,
+            391.49257518761004,
+            391.4925751286114,
+            391.49257502107514,
+            391.49257496180064,
+            391.49257487484147,
+            391.4925748171859,
+            391.4925747463354,
+            391.4925746914902,
+            391.49257463333413,
+            391.4925745819945,
+            391.4925745768047,
+            391.49257448651224,
+            391.49257447391096,
+            391.49257440293945,
+            391.49257438594725,
+            391.49257432977487,
+            391.4925743104258,
+            391.49257426564424,
+            391.4925742453411,
+            391.4925742093734,
+            391.49257418906296,
+            391.4925741599553,
+            391.4925741402572,
+            391.49257411652246,
+            391.4925740978236,
+            391.49257407832573,
+            391.49257407728425,
+            391.4925740317741,
+            391.49257401514717,
+            391.49257400256414,
+            391.4925739889721,
+            391.4925739771686,
+            391.49257397626934,
+            391.49257395502855,
+            391.49257395233104,
+            391.4925739356528,
+            391.49257393187844,
+            391.492573918692,
+            391.4925739143284,
+            391.4925739038269,
+            391.49257389921064,
+            391.49257389078474,
+            391.492573886143,
+            391.4925738793313,
+            391.4925738748143,
+            391.4925738692654,
+            391.4925738649672,
+            391.49257386041296,
+            391.4925738563889,
+            391.49257385597684
+          ]
+        },
+        "without_audit": {
+          "converged": true,
+          "iterations": 1,
+          "objective": 639.7078685522476,
+          "saddle_audit": null,
+          "trace": [
+            639.707868552256
+          ]
+        }
+      }
+    ],
+    "information_metric": {
+      "converged": true,
+      "iterations": 1,
+      "objective": 639.707868552256,
+      "saddle_audit": {
+        "audits": [
+          {
+            "anchor_iteration": 1,
+            "classification": "inconclusive",
+            "cluster_size": null,
+            "curvature_allowance": null,
+            "curvature_tolerance": null,
+            "detail": "metric_singular: the declared information metric is regularized_rank_deficient with no ridge; no ridge is invented for it. Declare the unit_reference metric for a new audit",
+            "direction": null,
+            "eigenvalues": null,
+            "gradient_metric_norm": null,
+            "metric_usable": false,
+            "objective": 639.707868552256,
+            "objective_allowance": null,
+            "reset_accepted": false,
+            "resumed": null,
+            "smallest_eigenvalue": null,
+            "stationary": false,
+            "tied_sign": null,
+            "trials": [],
+            "trigger": "gradient",
+            "witness_curvature": null
+          }
+        ],
+        "final_stop": "gradient",
+        "first_stop": "gradient",
+        "outcome": "inconclusive",
+        "resets_accepted": 0,
+        "resets_attempted": 0
+      },
+      "trace": [
+        639.707868552256
+      ]
+    },
+    "off_path_identical": true,
+    "references": [
+      {
+        "KA": 1.082811934893784,
+        "KE": 0.10254332375627491,
+        "converged": true,
+        "name": "package start (rtr)",
+        "objective": 391.4925737946613
+      },
+      {
+        "KA": 1.082811935858148,
+        "KE": 0.10254332370492975,
+        "converged": true,
+        "name": "KA = 1, KE = 0.1 (rtr)",
+        "objective": 391.4925737946566
+      },
+      {
+        "KA": 0.10254332370492975,
+        "KE": 1.082811935858148,
+        "converged": true,
+        "name": "KA = 0.1, KE = 1 (rtr)",
+        "objective": 391.4925737946566
+      }
+    ],
+    "start_fixture": "validation/saddle_reset/fixtures/s3_tied_start.model.json",
+    "threads_identical": true,
+    "tied_fit": {
+      "K": 0.3278808623620603,
+      "converged": true,
+      "objective": 639.7078685342378
+    },
+    "tolerances": {
+      "objective_relative": 1e-6,
+      "prediction_relative": 0.001,
+      "rate_relative": 0.001
+    },
+    "without_audit": {
+      "converged": true,
+      "iterations": 1,
+      "objective": 639.707868552256,
+      "saddle_audit": null,
+      "trace": [
+        639.707868552256
+      ]
+    }
+  },
+  "schema": "mantra.validation.saddle-reset/v1",
+  "working_tree_dirty": false
+}

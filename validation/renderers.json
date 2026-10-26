@@ -362,6 +362,14 @@
   "write": true
  },
  {
+  "script": "render_saddle_reset.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true
+ },
+ {
   "script": "render_validation_index.py",
   "args": [],
   "write": true

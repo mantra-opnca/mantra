@@ -114,6 +114,60 @@ def main():
     claim("S1's exact null reads as near flat against its reference (issue #297), not as a saddle",
           controls["S1"]["with_escape"]["saddle_audit"]["outcome"] == "near_flat")
 
+    if args.mode == "full":
+        comparison = json.loads((layer / "reports" / "comparison.json").read_text())
+        claim("no comparison child failed (every run is in its denominator)",
+              comparison["child_failures"] == [])
+        cases = {c["case"]: c for c in comparison["cases"]}
+
+        def row(case, stratum, optimizer, arm):
+            return next(r for r in cases[case]["summary"] if r["stratum"] == stratum
+                        and r["optimizer"] == optimizer and r["arm"] == arm)
+
+        for case in cases.values():
+            starts = {"constructed": len(case["populations"]),
+                      "natural": len(case["populations"]) * case["natural_starts"]}
+            claim(f"{case['case']}: every summary row counts every start",
+                  all(r["runs"] == starts[r["stratum"]] for r in case["summary"]))
+        for case, optimizers in (("s3", ("rtr", "bfgs")), ("ode", ("rtr",))):
+            for optimizer in optimizers:
+                plain = row(case, "constructed", optimizer, "no_reset")
+                escape = row(case, "constructed", optimizer, "curvature_escape")
+                claim(f"{case} {optimizer}: from every constructed start the plain fit recovers nothing and "
+                      "the escape recovers every one",
+                      plain["successes"] == 0 and escape["successes"] == escape["runs"])
+                claim(f"{case} {optimizer}: the restart arms spend the whole budget, the escape a fraction of it",
+                      all(row(case, "constructed", optimizer, arm)["mean_iterations"] == 200
+                          for arm in ("chart_jitter", "metric_ball"))
+                      and escape["mean_iterations"] <= 0.2 * 200)
+                claim(f"{case} {optimizer}: the directional baseline recovers every constructed start too",
+                      row(case, "constructed", optimizer, "directional_baseline")["successes"] == escape["runs"])
+        for case in ("s3", "ode"):
+            plain = row(case, "natural", "rtr", "no_reset")
+            escape = row(case, "natural", "rtr", "curvature_escape")
+            directional = row(case, "natural", "rtr", "directional_baseline")
+            claim(f"{case}: every natural rtr start reaches a reference twin with no audit, and the audit "
+                  "finds no negative curvature to escape",
+                  plain["successes"] == plain["runs"] and escape["resets_accepted"] == 0
+                  and row(case, "natural", "rtr", "audit_only")["negative_curvature_remains"] == 0)
+            claim(f"{case}: from a minimum the directional baseline costs iterations the escape does not",
+                  directional["mean_iterations"] > escape["mean_iterations"])
+        plain = row("s3", "natural", "bfgs", "no_reset")
+        audit = row("s3", "natural", "bfgs", "audit_only")
+        escape = row("s3", "natural", "bfgs", "curvature_escape")
+        claim("s3 bfgs natural starts mostly fail (under 10% succeed), and the escape does not change that",
+              plain["successes"] < 0.1 * plain["runs"] and escape["successes"] == plain["successes"])
+        claim("s3 bfgs: the audit reads negative curvature at 66 natural exits and the escape resets each",
+              audit["negative_curvature_remains"] == 66 and escape["resets_accepted"] == 66)
+        claim("s3 bfgs: the restart arms reach the minimum a few more times, with intervals that overlap "
+              "the plain fit's",
+              all(plain["successes"] < row("s3", "natural", "bfgs", arm)["successes"]
+                  and row("s3", "natural", "bfgs", arm)["success_interval"][0] <= plain["success_interval"][1]
+                  for arm in ("chart_jitter", "metric_ball")))
+        s4 = next(c for c in study["controls"] if c["id"] == "S4")
+        claim("S4 does not converge within the budget, so its audit never runs",
+              s4["with_escape"]["saddle_audit"]["outcome"] == "not_audited")
+
     failed = [text for text, holds in claims if not holds]
     for text in failed:
         print(f"FAIL {text}", file=sys.stderr)

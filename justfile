@@ -1284,6 +1284,8 @@ validation-serial:
     python3 validation/scripts/render_uncertainty_failure.py . --mode full --check
     python3 validation/scripts/verify_uncertainty_failure.py . --mode full
     just saddle-reset
+    python3 validation/scripts/render_saddle_reset.py . --mode full --check
+    python3 validation/scripts/verify_saddle_reset.py . --mode full
     just population-screening
     python3 validation/scripts/render_population_screening.py . --mode full --check
     python3 validation/scripts/verify_population_screening.py . --mode full

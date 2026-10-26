@@ -200,5 +200,10 @@ stratum.
 
 ## Evidence
 
-`validation/saddle_reset/README.smoke.md` (every commit, `just saddle-reset`). The full comparison
-is `just saddle-reset-full`.
+`validation/saddle_reset/README.md`. The smoke tier reruns every commit (`just saddle-reset`). The full
+study (`just saddle-reset-full`) adds the S4 control and the preregistered equal-budget comparison:
+- **From an exact saddle**, the escape recovers every constructed start in about a tenth of the iterations restarts
+  spend.
+- **From natural starts under `rtr`**, no fit stopped at a saddle, and the audit changed nothing.
+- **Under `bfgs`**, the failures from natural starts are mostly degenerate regions, not saddles. The audit names the
+  ones at negative curvature, and no arm repairs them.

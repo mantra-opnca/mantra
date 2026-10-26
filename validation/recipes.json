@@ -1173,6 +1173,15 @@
    ],
    "seconds": 412.9
   },
+  "saddle-reset-full": {
+   "head": "d21bdc57014c74de69c64e17ddb4df2218c64a89",
+   "reports": [
+    "validation/saddle_reset/reports/comparison.json",
+    "validation/saddle_reset/reports/oracle.json",
+    "validation/saddle_reset/reports/study.json"
+   ],
+   "seconds": 1999.3
+  },
   "tui-stage0-measure": {
    "head": "5ee21e21bafdf625e96720a8b6fc4ea34aeec3b9",
    "reports": [
