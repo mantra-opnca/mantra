@@ -1,7 +1,8 @@
 {
   "schema": "mantra.global-start-identifiability/v1alpha1",
   "fixture": "emax_turnover",
-  "head": "fc09d01065800fac9fd6055da70195291e1c8a54",
+  "head": "150d648d3ae7654db3442f25c8ba783762c6130b",
+  "working_tree_dirty": false,
   "model": "validation/global_start/fixtures/emax_turnover.model.json",
   "events": "validation/global_start/fixtures/emax_turnover.events.json",
   "sha256": {
@@ -66,7 +67,7 @@
           "inner_solver": "levenberg_marquardt"
         }
       },
-      "wall_seconds": 8.99,
+      "wall_seconds": 8.61,
       "state": "candidate_global_ambiguity",
       "status": "not_identifiable",
       "denominators": {

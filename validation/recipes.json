@@ -769,6 +769,23 @@
    ],
    "seconds": 143.9
   },
+  "global-start-identifiability": {
+   "head": "150d648d3ae7654db3442f25c8ba783762c6130b",
+   "reports": [
+    "validation/global_start/protocol.json",
+    "validation/global_start/reports/identifiability_emax_turnover.json",
+    "validation/global_start/reports/identifiability_full_tmdd.json",
+    "validation/global_start/reports/identifiability_gate.json",
+    "validation/global_start/reports/identifiability_structural.json",
+    "validation/global_start/reports/identifiability_tcl_viral.json",
+    "validation/global_start/reports/identifiability_tcl_viral_censored.json",
+    "validation/global_start/reports/recovery_emax_turnover.json",
+    "validation/global_start/reports/recovery_full_tmdd.json",
+    "validation/global_start/reports/recovery_tcl_viral.json",
+    "validation/global_start/reports/recovery_tcl_viral_censored.json"
+   ],
+   "seconds": 697.6
+  },
   "group-hub-mbma-recovery-full": {
    "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
    "reports": [

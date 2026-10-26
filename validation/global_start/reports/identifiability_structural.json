@@ -18,7 +18,7 @@
         "KDEG",
         "KINT"
       ],
-      "seconds": 0.84,
+      "seconds": 0.23,
       "fixture": "full_tmdd",
       "outputs": "free drug C and total target R + RC, three IV doses",
       "full_rank": true
@@ -38,7 +38,7 @@
         "KDEG",
         "KINT"
       ],
-      "seconds": 5.37,
+      "seconds": 1.73,
       "fixture": "full_tmdd",
       "outputs": "free drug C alone, three IV doses (control: fewer outputs)",
       "full_rank": true
@@ -57,7 +57,7 @@
         "CLEAR",
         "V0"
       ],
-      "seconds": 0.31,
+      "seconds": 0.19,
       "fixture": "tcl_viral",
       "outputs": "viral load, T0 fixed (tau(0) = 1), iota(0) = 0, V(0) = V0 estimated",
       "full_rank": true
@@ -77,7 +77,7 @@
         "V0",
         "T0"
       ],
-      "seconds": 1.28,
+      "seconds": 0.84,
       "fixture": "tcl_viral",
       "outputs": "control: T0 estimated too (states T, I, V; parameters beta, delta, p, c, V0, T0)",
       "full_rank": false
@@ -98,7 +98,7 @@
         "EMAX",
         "EC50"
       ],
-      "seconds": 0.18,
+      "seconds": 0.13,
       "fixture": "emax_turnover",
       "outputs": "concentration and response, three oral doses",
       "full_rank": true

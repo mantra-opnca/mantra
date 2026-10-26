@@ -2,9 +2,9 @@
   "schema": "mantra.global-start-identifiability-gate/v1alpha1",
   "issue": 306,
   "stage": "C8",
-  "head": "fc09d01065800fac9fd6055da70195291e1c8a54",
-  "working_tree_dirty": null,
-  "note": "head is the commit checked out when the gate ran, read from .git; whether the tree was clean is not recorded (no git command is run). The fixtures' hashes below are what the comparison harness checks.",
+  "head": "150d648d3ae7654db3442f25c8ba783762c6130b",
+  "working_tree_dirty": false,
+  "note": "The fixtures' hashes below are what the comparison harness checks.",
   "binary": "target/release/mantra",
   "search_box": {
     "chart_radius": 2.302585092994046,
@@ -67,7 +67,7 @@
         }
       ],
       "pass": true,
-      "wall_seconds": 27.7
+      "wall_seconds": 25.3
     },
     "tcl_viral": {
       "model": "validation/global_start/fixtures/tcl_viral.model.json",
@@ -135,7 +135,7 @@
         }
       ],
       "pass": true,
-      "wall_seconds": 34.2
+      "wall_seconds": 32.7
     },
     "tcl_viral_censored": {
       "model": "validation/global_start/fixtures/tcl_viral_censored.model.json",
@@ -205,7 +205,7 @@
         }
       ],
       "pass": true,
-      "wall_seconds": 323.1
+      "wall_seconds": 300.2
     },
     "emax_turnover": {
       "model": "validation/global_start/fixtures/emax_turnover.model.json",
@@ -277,7 +277,7 @@
         }
       ],
       "pass": true,
-      "wall_seconds": 13.8
+      "wall_seconds": 13.1
     }
   }
 }

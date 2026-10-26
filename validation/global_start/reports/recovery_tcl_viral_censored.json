@@ -1,6 +1,7 @@
 {
   "schema": "mantra.global-start-recovery/v1alpha1",
-  "head": "fc09d01065800fac9fd6055da70195291e1c8a54",
+  "head": "150d648d3ae7654db3442f25c8ba783762c6130b",
+  "working_tree_dirty": false,
   "summary": {
     "fixture": "tcl_viral_censored",
     "command": "mantra fit validation/global_start/fixtures/tcl_viral_censored.model.json validation/global_start/fixtures/tcl_viral_censored.events.json --output FIT",
@@ -10,7 +11,7 @@
     "objective": 128.55268616498032,
     "converged": true,
     "iterations": 6,
-    "wall_seconds": 5.42,
+    "wall_seconds": 5.45,
     "tolerance": "|estimate - truth| <= 3.0 standard errors in every chart coordinate",
     "metric_spectrum": {
       "operator": "full observed Laplace Hessian",

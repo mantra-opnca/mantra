@@ -1,7 +1,8 @@
 {
   "schema": "mantra.global-start-identifiability/v1alpha1",
   "fixture": "tcl_viral_censored",
-  "head": "fc09d01065800fac9fd6055da70195291e1c8a54",
+  "head": "150d648d3ae7654db3442f25c8ba783762c6130b",
+  "working_tree_dirty": false,
   "model": "validation/global_start/fixtures/tcl_viral_censored.model.json",
   "events": "validation/global_start/fixtures/tcl_viral_censored.events.json",
   "sha256": {
@@ -55,7 +56,7 @@
           }
         ]
       },
-      "wall_seconds": 196.52,
+      "wall_seconds": 173.78,
       "state": "locally_identified_at_tested_points",
       "status": "ok",
       "denominators": {
@@ -845,7 +846,7 @@
         },
         "censoring": "treat_as_observed_design_approximation"
       },
-      "wall_seconds": 119.84,
+      "wall_seconds": 119.65,
       "state": "candidate_global_ambiguity",
       "status": "not_identifiable",
       "denominators": {
