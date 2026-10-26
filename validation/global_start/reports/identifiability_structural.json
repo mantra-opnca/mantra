@@ -1,0 +1,107 @@
+{
+  "schema": "mantra.global-start-structural-rank/v1alpha1",
+  "tool": "sympy 1.14.0",
+  "method": "The Lie-derivative (Taylor-series) rank test of local structural identifiability, computed with SymPy.\n\n    For each fixture's exact parameterization and observed outputs, the Taylor coefficients of every output at\n    t = 0 (the Lie derivatives L_f^k h evaluated at the initial state, one initial state per dose level) are\n    differentiated with respect to the parameters, and the rank of that Jacobian is computed exactly at a point\n    of rational parameter values near the truth. Full rank there is full generic rank, which is local structural\n    identifiability (Pohjanpalo 1978; the observability-identifiability rank criterion, Villaverde et al. 2016).\n    It is external evidence computed by SymPy, not a MANTRA result, and says nothing of global uniqueness.",
+  "cases": [
+    {
+      "order": 3,
+      "jacobian_shape": [
+        24,
+        6
+      ],
+      "rank": 6,
+      "parameters": [
+        "KEL",
+        "KON",
+        "KOFF",
+        "KSYN",
+        "KDEG",
+        "KINT"
+      ],
+      "seconds": 0.84,
+      "fixture": "full_tmdd",
+      "outputs": "free drug C and total target R + RC, three IV doses",
+      "full_rank": true
+    },
+    {
+      "order": 5,
+      "jacobian_shape": [
+        18,
+        6
+      ],
+      "rank": 6,
+      "parameters": [
+        "KEL",
+        "KON",
+        "KOFF",
+        "KSYN",
+        "KDEG",
+        "KINT"
+      ],
+      "seconds": 5.37,
+      "fixture": "full_tmdd",
+      "outputs": "free drug C alone, three IV doses (control: fewer outputs)",
+      "full_rank": true
+    },
+    {
+      "order": 6,
+      "jacobian_shape": [
+        7,
+        5
+      ],
+      "rank": 5,
+      "parameters": [
+        "BETA",
+        "DELTA",
+        "PT0",
+        "CLEAR",
+        "V0"
+      ],
+      "seconds": 0.31,
+      "fixture": "tcl_viral",
+      "outputs": "viral load, T0 fixed (tau(0) = 1), iota(0) = 0, V(0) = V0 estimated",
+      "full_rank": true
+    },
+    {
+      "order": 7,
+      "jacobian_shape": [
+        8,
+        6
+      ],
+      "rank": 5,
+      "parameters": [
+        "BETA",
+        "DELTA",
+        "p",
+        "CLEAR",
+        "V0",
+        "T0"
+      ],
+      "seconds": 1.28,
+      "fixture": "tcl_viral",
+      "outputs": "control: T0 estimated too (states T, I, V; parameters beta, delta, p, c, V0, T0)",
+      "full_rank": false
+    },
+    {
+      "order": 3,
+      "jacobian_shape": [
+        24,
+        7
+      ],
+      "rank": 7,
+      "parameters": [
+        "KA",
+        "CL",
+        "V",
+        "R0",
+        "KOUT",
+        "EMAX",
+        "EC50"
+      ],
+      "seconds": 0.18,
+      "fixture": "emax_turnover",
+      "outputs": "concentration and response, three oral doses",
+      "full_rank": true
+    }
+  ]
+}

@@ -1,0 +1,7925 @@
+{
+  "schema_version": "mantra.events/v1alpha5",
+  "records": [
+    {
+      "subject": "s01",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 3.0
+    },
+    {
+      "subject": "s01",
+      "time": 0.05,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 1.6354221197293461
+    },
+    {
+      "subject": "s01",
+      "time": 0.05,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.479288458853114
+    },
+    {
+      "subject": "s01",
+      "time": 0.1,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.8432151531248459
+    },
+    {
+      "subject": "s01",
+      "time": 0.1,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.744821864884672
+    },
+    {
+      "subject": "s01",
+      "time": 0.25,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.18133784750169593
+    },
+    {
+      "subject": "s01",
+      "time": 0.25,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.120649006748147
+    },
+    {
+      "subject": "s01",
+      "time": 0.5,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.05946922301669917
+    },
+    {
+      "subject": "s01",
+      "time": 0.5,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.028582214729807
+    },
+    {
+      "subject": "s01",
+      "time": 1.0,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.04816502896919043
+    },
+    {
+      "subject": "s01",
+      "time": 1.0,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 14.296399825933547
+    },
+    {
+      "subject": "s01",
+      "time": 2.0,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.042734851950295465
+    },
+    {
+      "subject": "s01",
+      "time": 2.0,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.760549204307498
+    },
+    {
+      "subject": "s01",
+      "time": 4.0,
+      "order": null,
+      "source_row": 13,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.03192876169781336
+    },
+    {
+      "subject": "s01",
+      "time": 4.0,
+      "order": null,
+      "source_row": 14,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 15.036840153264505
+    },
+    {
+      "subject": "s01",
+      "time": 8.0,
+      "order": null,
+      "source_row": 15,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.023023249072117745
+    },
+    {
+      "subject": "s01",
+      "time": 8.0,
+      "order": null,
+      "source_row": 16,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 15.001402307705789
+    },
+    {
+      "subject": "s01",
+      "time": 12.0,
+      "order": null,
+      "source_row": 17,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.013674756124847205
+    },
+    {
+      "subject": "s01",
+      "time": 12.0,
+      "order": null,
+      "source_row": 18,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.456660476125018
+    },
+    {
+      "subject": "s01",
+      "time": 24.0,
+      "order": null,
+      "source_row": 19,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.004314281951437623
+    },
+    {
+      "subject": "s01",
+      "time": 24.0,
+      "order": null,
+      "source_row": 20,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.364188162878532
+    },
+    {
+      "subject": "s01",
+      "time": 36.0,
+      "order": null,
+      "source_row": 21,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.001199602593029114
+    },
+    {
+      "subject": "s01",
+      "time": 36.0,
+      "order": null,
+      "source_row": 22,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 14.23149721783092
+    },
+    {
+      "subject": "s01",
+      "time": 48.0,
+      "order": null,
+      "source_row": 23,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.240478875531656
+    },
+    {
+      "subject": "s01",
+      "time": 72.0,
+      "order": null,
+      "source_row": 24,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.014570722387564
+    },
+    {
+      "subject": "s01",
+      "time": 96.0,
+      "order": null,
+      "source_row": 25,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 15.800732069422537
+    },
+    {
+      "subject": "s01",
+      "time": 120.0,
+      "order": null,
+      "source_row": 26,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 17.008014743155545
+    },
+    {
+      "subject": "s01",
+      "time": 168.0,
+      "order": null,
+      "source_row": 27,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.909047433064822
+    },
+    {
+      "subject": "s02",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 28,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 3.0
+    },
+    {
+      "subject": "s02",
+      "time": 0.05,
+      "order": null,
+      "source_row": 29,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 1.7239806891554839
+    },
+    {
+      "subject": "s02",
+      "time": 0.05,
+      "order": null,
+      "source_row": 30,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.633993162213471
+    },
+    {
+      "subject": "s02",
+      "time": 0.1,
+      "order": null,
+      "source_row": 31,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.8707981774086391
+    },
+    {
+      "subject": "s02",
+      "time": 0.1,
+      "order": null,
+      "source_row": 32,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.98199780198855
+    },
+    {
+      "subject": "s02",
+      "time": 0.25,
+      "order": null,
+      "source_row": 33,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.29745632867212096
+    },
+    {
+      "subject": "s02",
+      "time": 0.25,
+      "order": null,
+      "source_row": 34,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.07689917689989
+    },
+    {
+      "subject": "s02",
+      "time": 0.5,
+      "order": null,
+      "source_row": 35,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.08469149196330243
+    },
+    {
+      "subject": "s02",
+      "time": 0.5,
+      "order": null,
+      "source_row": 36,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 14.045026604418945
+    },
+    {
+      "subject": "s02",
+      "time": 1.0,
+      "order": null,
+      "source_row": 37,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.05921233991238163
+    },
+    {
+      "subject": "s02",
+      "time": 1.0,
+      "order": null,
+      "source_row": 38,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.488548954548053
+    },
+    {
+      "subject": "s02",
+      "time": 2.0,
+      "order": null,
+      "source_row": 39,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.0447515763629642
+    },
+    {
+      "subject": "s02",
+      "time": 2.0,
+      "order": null,
+      "source_row": 40,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.34335549601096
+    },
+    {
+      "subject": "s02",
+      "time": 4.0,
+      "order": null,
+      "source_row": 41,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.04345302413354352
+    },
+    {
+      "subject": "s02",
+      "time": 4.0,
+      "order": null,
+      "source_row": 42,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.87428378139674
+    },
+    {
+      "subject": "s02",
+      "time": 8.0,
+      "order": null,
+      "source_row": 43,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.028813915588401066
+    },
+    {
+      "subject": "s02",
+      "time": 8.0,
+      "order": null,
+      "source_row": 44,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.968996914417307
+    },
+    {
+      "subject": "s02",
+      "time": 12.0,
+      "order": null,
+      "source_row": 45,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.01883757046995508
+    },
+    {
+      "subject": "s02",
+      "time": 12.0,
+      "order": null,
+      "source_row": 46,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 15.409875573863934
+    },
+    {
+      "subject": "s02",
+      "time": 24.0,
+      "order": null,
+      "source_row": 47,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.004095698125322083
+    },
+    {
+      "subject": "s02",
+      "time": 24.0,
+      "order": null,
+      "source_row": 48,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.759229857395093
+    },
+    {
+      "subject": "s02",
+      "time": 36.0,
+      "order": null,
+      "source_row": 49,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.001649109947222754
+    },
+    {
+      "subject": "s02",
+      "time": 36.0,
+      "order": null,
+      "source_row": 50,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.670499746769035
+    },
+    {
+      "subject": "s02",
+      "time": 48.0,
+      "order": null,
+      "source_row": 51,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.249188843078636
+    },
+    {
+      "subject": "s02",
+      "time": 72.0,
+      "order": null,
+      "source_row": 52,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.997869172799396
+    },
+    {
+      "subject": "s02",
+      "time": 96.0,
+      "order": null,
+      "source_row": 53,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.689371675765594
+    },
+    {
+      "subject": "s02",
+      "time": 120.0,
+      "order": null,
+      "source_row": 54,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.415761796560616
+    },
+    {
+      "subject": "s02",
+      "time": 168.0,
+      "order": null,
+      "source_row": 55,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.608743782242318
+    },
+    {
+      "subject": "s03",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 56,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 3.0
+    },
+    {
+      "subject": "s03",
+      "time": 0.05,
+      "order": null,
+      "source_row": 57,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 1.4263616254238465
+    },
+    {
+      "subject": "s03",
+      "time": 0.05,
+      "order": null,
+      "source_row": 58,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 19.307864531997865
+    },
+    {
+      "subject": "s03",
+      "time": 0.1,
+      "order": null,
+      "source_row": 59,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.5777059606040241
+    },
+    {
+      "subject": "s03",
+      "time": 0.1,
+      "order": null,
+      "source_row": 60,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 24.596300425368494
+    },
+    {
+      "subject": "s03",
+      "time": 0.25,
+      "order": null,
+      "source_row": 61,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.07158313419372891
+    },
+    {
+      "subject": "s03",
+      "time": 0.25,
+      "order": null,
+      "source_row": 62,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 14.900994765318027
+    },
+    {
+      "subject": "s03",
+      "time": 0.5,
+      "order": null,
+      "source_row": 63,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.031012608650975257
+    },
+    {
+      "subject": "s03",
+      "time": 0.5,
+      "order": null,
+      "source_row": 64,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 18.26618367805062
+    },
+    {
+      "subject": "s03",
+      "time": 1.0,
+      "order": null,
+      "source_row": 65,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.02980322192830773
+    },
+    {
+      "subject": "s03",
+      "time": 1.0,
+      "order": null,
+      "source_row": 66,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 21.134985601045855
+    },
+    {
+      "subject": "s03",
+      "time": 2.0,
+      "order": null,
+      "source_row": 67,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.030781241322740936
+    },
+    {
+      "subject": "s03",
+      "time": 2.0,
+      "order": null,
+      "source_row": 68,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 19.473025919643824
+    },
+    {
+      "subject": "s03",
+      "time": 4.0,
+      "order": null,
+      "source_row": 69,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.0232741623538557
+    },
+    {
+      "subject": "s03",
+      "time": 4.0,
+      "order": null,
+      "source_row": 70,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 19.11997247271223
+    },
+    {
+      "subject": "s03",
+      "time": 8.0,
+      "order": null,
+      "source_row": 71,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.01475195213561108
+    },
+    {
+      "subject": "s03",
+      "time": 8.0,
+      "order": null,
+      "source_row": 72,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 16.32069624881421
+    },
+    {
+      "subject": "s03",
+      "time": 12.0,
+      "order": null,
+      "source_row": 73,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.008412266036288226
+    },
+    {
+      "subject": "s03",
+      "time": 12.0,
+      "order": null,
+      "source_row": 74,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 18.303420399227345
+    },
+    {
+      "subject": "s03",
+      "time": 24.0,
+      "order": null,
+      "source_row": 75,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.0028395689559042097
+    },
+    {
+      "subject": "s03",
+      "time": 24.0,
+      "order": null,
+      "source_row": 76,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 18.728873577938764
+    },
+    {
+      "subject": "s03",
+      "time": 36.0,
+      "order": null,
+      "source_row": 77,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.0008482485711457895
+    },
+    {
+      "subject": "s03",
+      "time": 36.0,
+      "order": null,
+      "source_row": 78,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 16.756688676510603
+    },
+    {
+      "subject": "s03",
+      "time": 48.0,
+      "order": null,
+      "source_row": 79,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 16.93088191617187
+    },
+    {
+      "subject": "s03",
+      "time": 72.0,
+      "order": null,
+      "source_row": 80,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 17.538697280320218
+    },
+    {
+      "subject": "s03",
+      "time": 96.0,
+      "order": null,
+      "source_row": 81,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 19.211390587593108
+    },
+    {
+      "subject": "s03",
+      "time": 120.0,
+      "order": null,
+      "source_row": 82,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 15.923324167213343
+    },
+    {
+      "subject": "s03",
+      "time": 168.0,
+      "order": null,
+      "source_row": 83,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 20.8682745746936
+    },
+    {
+      "subject": "s04",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 84,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 3.0
+    },
+    {
+      "subject": "s04",
+      "time": 0.05,
+      "order": null,
+      "source_row": 85,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 1.8681763450042637
+    },
+    {
+      "subject": "s04",
+      "time": 0.05,
+      "order": null,
+      "source_row": 86,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.799408135369182
+    },
+    {
+      "subject": "s04",
+      "time": 0.1,
+      "order": null,
+      "source_row": 87,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 1.0509670289956559
+    },
+    {
+      "subject": "s04",
+      "time": 0.1,
+      "order": null,
+      "source_row": 88,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.46828933633084
+    },
+    {
+      "subject": "s04",
+      "time": 0.25,
+      "order": null,
+      "source_row": 89,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.31108423717051514
+    },
+    {
+      "subject": "s04",
+      "time": 0.25,
+      "order": null,
+      "source_row": 90,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.044080480092918
+    },
+    {
+      "subject": "s04",
+      "time": 0.5,
+      "order": null,
+      "source_row": 91,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.09414960163638945
+    },
+    {
+      "subject": "s04",
+      "time": 0.5,
+      "order": null,
+      "source_row": 92,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.554571340526424
+    },
+    {
+      "subject": "s04",
+      "time": 1.0,
+      "order": null,
+      "source_row": 93,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.06161098299006511
+    },
+    {
+      "subject": "s04",
+      "time": 1.0,
+      "order": null,
+      "source_row": 94,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.43882290727274
+    },
+    {
+      "subject": "s04",
+      "time": 2.0,
+      "order": null,
+      "source_row": 95,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.05380629388948817
+    },
+    {
+      "subject": "s04",
+      "time": 2.0,
+      "order": null,
+      "source_row": 96,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.20402922722076
+    },
+    {
+      "subject": "s04",
+      "time": 4.0,
+      "order": null,
+      "source_row": 97,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.044991639395288975
+    },
+    {
+      "subject": "s04",
+      "time": 4.0,
+      "order": null,
+      "source_row": 98,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.860762114571289
+    },
+    {
+      "subject": "s04",
+      "time": 8.0,
+      "order": null,
+      "source_row": 99,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.02588106375811665
+    },
+    {
+      "subject": "s04",
+      "time": 8.0,
+      "order": null,
+      "source_row": 100,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.69064740417897
+    },
+    {
+      "subject": "s04",
+      "time": 12.0,
+      "order": null,
+      "source_row": 101,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.015162866173039066
+    },
+    {
+      "subject": "s04",
+      "time": 12.0,
+      "order": null,
+      "source_row": 102,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.53689769695423
+    },
+    {
+      "subject": "s04",
+      "time": 24.0,
+      "order": null,
+      "source_row": 103,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.004355467040103853
+    },
+    {
+      "subject": "s04",
+      "time": 24.0,
+      "order": null,
+      "source_row": 104,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.395399885881098
+    },
+    {
+      "subject": "s04",
+      "time": 36.0,
+      "order": null,
+      "source_row": 105,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.0013201156626676906
+    },
+    {
+      "subject": "s04",
+      "time": 36.0,
+      "order": null,
+      "source_row": 106,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.714692402923598
+    },
+    {
+      "subject": "s04",
+      "time": 48.0,
+      "order": null,
+      "source_row": 107,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.625711126728849
+    },
+    {
+      "subject": "s04",
+      "time": 72.0,
+      "order": null,
+      "source_row": 108,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.675164508047029
+    },
+    {
+      "subject": "s04",
+      "time": 96.0,
+      "order": null,
+      "source_row": 109,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.603200623626499
+    },
+    {
+      "subject": "s04",
+      "time": 120.0,
+      "order": null,
+      "source_row": 110,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.207070340603389
+    },
+    {
+      "subject": "s04",
+      "time": 168.0,
+      "order": null,
+      "source_row": 111,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.716257044599937
+    },
+    {
+      "subject": "s05",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 112,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 3.0
+    },
+    {
+      "subject": "s05",
+      "time": 0.05,
+      "order": null,
+      "source_row": 113,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 2.291149483745902
+    },
+    {
+      "subject": "s05",
+      "time": 0.05,
+      "order": null,
+      "source_row": 114,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.571348839633245
+    },
+    {
+      "subject": "s05",
+      "time": 0.1,
+      "order": null,
+      "source_row": 115,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 1.7069963139031867
+    },
+    {
+      "subject": "s05",
+      "time": 0.1,
+      "order": null,
+      "source_row": 116,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 5.683869605495168
+    },
+    {
+      "subject": "s05",
+      "time": 0.25,
+      "order": null,
+      "source_row": 117,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.9117098994329645
+    },
+    {
+      "subject": "s05",
+      "time": 0.25,
+      "order": null,
+      "source_row": 118,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.554429814144592
+    },
+    {
+      "subject": "s05",
+      "time": 0.5,
+      "order": null,
+      "source_row": 119,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.4058277057947797
+    },
+    {
+      "subject": "s05",
+      "time": 0.5,
+      "order": null,
+      "source_row": 120,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.355831836976665
+    },
+    {
+      "subject": "s05",
+      "time": 1.0,
+      "order": null,
+      "source_row": 121,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.17119115180884986
+    },
+    {
+      "subject": "s05",
+      "time": 1.0,
+      "order": null,
+      "source_row": 122,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 5.670978540385232
+    },
+    {
+      "subject": "s05",
+      "time": 2.0,
+      "order": null,
+      "source_row": 123,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.11297232263876866
+    },
+    {
+      "subject": "s05",
+      "time": 2.0,
+      "order": null,
+      "source_row": 124,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.78836313299118
+    },
+    {
+      "subject": "s05",
+      "time": 4.0,
+      "order": null,
+      "source_row": 125,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.06760911603587032
+    },
+    {
+      "subject": "s05",
+      "time": 4.0,
+      "order": null,
+      "source_row": 126,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.588597970662037
+    },
+    {
+      "subject": "s05",
+      "time": 8.0,
+      "order": null,
+      "source_row": 127,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.05320041467074026
+    },
+    {
+      "subject": "s05",
+      "time": 8.0,
+      "order": null,
+      "source_row": 128,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.201138466327299
+    },
+    {
+      "subject": "s05",
+      "time": 12.0,
+      "order": null,
+      "source_row": 129,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.029189939966193124
+    },
+    {
+      "subject": "s05",
+      "time": 12.0,
+      "order": null,
+      "source_row": 130,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.36456520952016
+    },
+    {
+      "subject": "s05",
+      "time": 24.0,
+      "order": null,
+      "source_row": 131,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.007988589717293758
+    },
+    {
+      "subject": "s05",
+      "time": 24.0,
+      "order": null,
+      "source_row": 132,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.047478672363964
+    },
+    {
+      "subject": "s05",
+      "time": 36.0,
+      "order": null,
+      "source_row": 133,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.0024031958694579925
+    },
+    {
+      "subject": "s05",
+      "time": 36.0,
+      "order": null,
+      "source_row": 134,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.621454430769453
+    },
+    {
+      "subject": "s05",
+      "time": 48.0,
+      "order": null,
+      "source_row": 135,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 5.451916322102892
+    },
+    {
+      "subject": "s05",
+      "time": 72.0,
+      "order": null,
+      "source_row": 136,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.18696638988175
+    },
+    {
+      "subject": "s05",
+      "time": 96.0,
+      "order": null,
+      "source_row": 137,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.02281650362216
+    },
+    {
+      "subject": "s05",
+      "time": 120.0,
+      "order": null,
+      "source_row": 138,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.639906804345658
+    },
+    {
+      "subject": "s05",
+      "time": 168.0,
+      "order": null,
+      "source_row": 139,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.882042328613773
+    },
+    {
+      "subject": "s06",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 140,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 3.0
+    },
+    {
+      "subject": "s06",
+      "time": 0.05,
+      "order": null,
+      "source_row": 141,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 1.6597703095782859
+    },
+    {
+      "subject": "s06",
+      "time": 0.05,
+      "order": null,
+      "source_row": 142,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.289853931424176
+    },
+    {
+      "subject": "s06",
+      "time": 0.1,
+      "order": null,
+      "source_row": 143,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 1.013868050064362
+    },
+    {
+      "subject": "s06",
+      "time": 0.1,
+      "order": null,
+      "source_row": 144,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.069176262735347
+    },
+    {
+      "subject": "s06",
+      "time": 0.25,
+      "order": null,
+      "source_row": 145,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.35834949508724817
+    },
+    {
+      "subject": "s06",
+      "time": 0.25,
+      "order": null,
+      "source_row": 146,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.491817285699073
+    },
+    {
+      "subject": "s06",
+      "time": 0.5,
+      "order": null,
+      "source_row": 147,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.0980078411071969
+    },
+    {
+      "subject": "s06",
+      "time": 0.5,
+      "order": null,
+      "source_row": 148,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.4438955015811
+    },
+    {
+      "subject": "s06",
+      "time": 1.0,
+      "order": null,
+      "source_row": 149,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.06581262545087947
+    },
+    {
+      "subject": "s06",
+      "time": 1.0,
+      "order": null,
+      "source_row": 150,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.26939893991043
+    },
+    {
+      "subject": "s06",
+      "time": 2.0,
+      "order": null,
+      "source_row": 151,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.049730794581937715
+    },
+    {
+      "subject": "s06",
+      "time": 2.0,
+      "order": null,
+      "source_row": 152,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.313189837440845
+    },
+    {
+      "subject": "s06",
+      "time": 4.0,
+      "order": null,
+      "source_row": 153,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.039357316254904254
+    },
+    {
+      "subject": "s06",
+      "time": 4.0,
+      "order": null,
+      "source_row": 154,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.26542106133775
+    },
+    {
+      "subject": "s06",
+      "time": 8.0,
+      "order": null,
+      "source_row": 155,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.02662790948244079
+    },
+    {
+      "subject": "s06",
+      "time": 8.0,
+      "order": null,
+      "source_row": 156,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 14.510193502915174
+    },
+    {
+      "subject": "s06",
+      "time": 12.0,
+      "order": null,
+      "source_row": 157,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.01685759641534606
+    },
+    {
+      "subject": "s06",
+      "time": 12.0,
+      "order": null,
+      "source_row": 158,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.543560268829424
+    },
+    {
+      "subject": "s06",
+      "time": 24.0,
+      "order": null,
+      "source_row": 159,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.005082556390905129
+    },
+    {
+      "subject": "s06",
+      "time": 24.0,
+      "order": null,
+      "source_row": 160,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.297311772338489
+    },
+    {
+      "subject": "s06",
+      "time": 36.0,
+      "order": null,
+      "source_row": 161,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.0014915825435133725
+    },
+    {
+      "subject": "s06",
+      "time": 36.0,
+      "order": null,
+      "source_row": 162,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.70661370601439
+    },
+    {
+      "subject": "s06",
+      "time": 48.0,
+      "order": null,
+      "source_row": 163,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.609471209412625
+    },
+    {
+      "subject": "s06",
+      "time": 72.0,
+      "order": null,
+      "source_row": 164,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 14.000458608221638
+    },
+    {
+      "subject": "s06",
+      "time": 96.0,
+      "order": null,
+      "source_row": 165,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.102074298125796
+    },
+    {
+      "subject": "s06",
+      "time": 120.0,
+      "order": null,
+      "source_row": 166,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.186002945494206
+    },
+    {
+      "subject": "s06",
+      "time": 168.0,
+      "order": null,
+      "source_row": 167,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.733718846390254
+    },
+    {
+      "subject": "s07",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 168,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 3.0
+    },
+    {
+      "subject": "s07",
+      "time": 0.05,
+      "order": null,
+      "source_row": 169,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 1.9364659319345214
+    },
+    {
+      "subject": "s07",
+      "time": 0.05,
+      "order": null,
+      "source_row": 170,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.413270028046872
+    },
+    {
+      "subject": "s07",
+      "time": 0.1,
+      "order": null,
+      "source_row": 171,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 1.3225738340004933
+    },
+    {
+      "subject": "s07",
+      "time": 0.1,
+      "order": null,
+      "source_row": 172,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.398503158445006
+    },
+    {
+      "subject": "s07",
+      "time": 0.25,
+      "order": null,
+      "source_row": 173,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.6978792847779667
+    },
+    {
+      "subject": "s07",
+      "time": 0.25,
+      "order": null,
+      "source_row": 174,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.207513777762422
+    },
+    {
+      "subject": "s07",
+      "time": 0.5,
+      "order": null,
+      "source_row": 175,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.2983911002354343
+    },
+    {
+      "subject": "s07",
+      "time": 0.5,
+      "order": null,
+      "source_row": 176,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.726618928354292
+    },
+    {
+      "subject": "s07",
+      "time": 1.0,
+      "order": null,
+      "source_row": 177,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.11167808606424663
+    },
+    {
+      "subject": "s07",
+      "time": 1.0,
+      "order": null,
+      "source_row": 178,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.650293326757354
+    },
+    {
+      "subject": "s07",
+      "time": 2.0,
+      "order": null,
+      "source_row": 179,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.1030909570370944
+    },
+    {
+      "subject": "s07",
+      "time": 2.0,
+      "order": null,
+      "source_row": 180,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.607105538466328
+    },
+    {
+      "subject": "s07",
+      "time": 4.0,
+      "order": null,
+      "source_row": 181,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.06605011827024701
+    },
+    {
+      "subject": "s07",
+      "time": 4.0,
+      "order": null,
+      "source_row": 182,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.354458481114563
+    },
+    {
+      "subject": "s07",
+      "time": 8.0,
+      "order": null,
+      "source_row": 183,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.04093739032752064
+    },
+    {
+      "subject": "s07",
+      "time": 8.0,
+      "order": null,
+      "source_row": 184,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.207715341761402
+    },
+    {
+      "subject": "s07",
+      "time": 12.0,
+      "order": null,
+      "source_row": 185,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.028382828459167446
+    },
+    {
+      "subject": "s07",
+      "time": 12.0,
+      "order": null,
+      "source_row": 186,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.764904647758799
+    },
+    {
+      "subject": "s07",
+      "time": 24.0,
+      "order": null,
+      "source_row": 187,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.007714514048900543
+    },
+    {
+      "subject": "s07",
+      "time": 24.0,
+      "order": null,
+      "source_row": 188,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.001956482650583
+    },
+    {
+      "subject": "s07",
+      "time": 36.0,
+      "order": null,
+      "source_row": 189,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.0024489543123558714
+    },
+    {
+      "subject": "s07",
+      "time": 36.0,
+      "order": null,
+      "source_row": 190,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.115050750217264
+    },
+    {
+      "subject": "s07",
+      "time": 48.0,
+      "order": null,
+      "source_row": 191,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.804376433942729
+    },
+    {
+      "subject": "s07",
+      "time": 72.0,
+      "order": null,
+      "source_row": 192,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.23349053315616
+    },
+    {
+      "subject": "s07",
+      "time": 96.0,
+      "order": null,
+      "source_row": 193,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.2201500968272265
+    },
+    {
+      "subject": "s07",
+      "time": 120.0,
+      "order": null,
+      "source_row": 194,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.64648496379616
+    },
+    {
+      "subject": "s07",
+      "time": 168.0,
+      "order": null,
+      "source_row": 195,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.431626166566684
+    },
+    {
+      "subject": "s08",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 196,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 3.0
+    },
+    {
+      "subject": "s08",
+      "time": 0.05,
+      "order": null,
+      "source_row": 197,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 1.7331568952672387
+    },
+    {
+      "subject": "s08",
+      "time": 0.05,
+      "order": null,
+      "source_row": 198,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.009697143170852
+    },
+    {
+      "subject": "s08",
+      "time": 0.1,
+      "order": null,
+      "source_row": 199,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.9673040446578218
+    },
+    {
+      "subject": "s08",
+      "time": 0.1,
+      "order": null,
+      "source_row": 200,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.500863476617168
+    },
+    {
+      "subject": "s08",
+      "time": 0.25,
+      "order": null,
+      "source_row": 201,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.3777459353081563
+    },
+    {
+      "subject": "s08",
+      "time": 0.25,
+      "order": null,
+      "source_row": 202,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.106293872053541
+    },
+    {
+      "subject": "s08",
+      "time": 0.5,
+      "order": null,
+      "source_row": 203,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.0974596978941937
+    },
+    {
+      "subject": "s08",
+      "time": 0.5,
+      "order": null,
+      "source_row": 204,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.659722792654312
+    },
+    {
+      "subject": "s08",
+      "time": 1.0,
+      "order": null,
+      "source_row": 205,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.04908781298411443
+    },
+    {
+      "subject": "s08",
+      "time": 1.0,
+      "order": null,
+      "source_row": 206,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.297809810741642
+    },
+    {
+      "subject": "s08",
+      "time": 2.0,
+      "order": null,
+      "source_row": 207,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.053008212271059375
+    },
+    {
+      "subject": "s08",
+      "time": 2.0,
+      "order": null,
+      "source_row": 208,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.332490831532397
+    },
+    {
+      "subject": "s08",
+      "time": 4.0,
+      "order": null,
+      "source_row": 209,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.03495901573268483
+    },
+    {
+      "subject": "s08",
+      "time": 4.0,
+      "order": null,
+      "source_row": 210,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.66756223232232
+    },
+    {
+      "subject": "s08",
+      "time": 8.0,
+      "order": null,
+      "source_row": 211,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.029688770189446316
+    },
+    {
+      "subject": "s08",
+      "time": 8.0,
+      "order": null,
+      "source_row": 212,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.346515138469213
+    },
+    {
+      "subject": "s08",
+      "time": 12.0,
+      "order": null,
+      "source_row": 213,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.016340690210906082
+    },
+    {
+      "subject": "s08",
+      "time": 12.0,
+      "order": null,
+      "source_row": 214,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.361099378857448
+    },
+    {
+      "subject": "s08",
+      "time": 24.0,
+      "order": null,
+      "source_row": 215,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.00500204991568815
+    },
+    {
+      "subject": "s08",
+      "time": 24.0,
+      "order": null,
+      "source_row": 216,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.490678919658531
+    },
+    {
+      "subject": "s08",
+      "time": 36.0,
+      "order": null,
+      "source_row": 217,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.0015257068115938177
+    },
+    {
+      "subject": "s08",
+      "time": 36.0,
+      "order": null,
+      "source_row": 218,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.711717906841402
+    },
+    {
+      "subject": "s08",
+      "time": 48.0,
+      "order": null,
+      "source_row": 219,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.947758133003683
+    },
+    {
+      "subject": "s08",
+      "time": 72.0,
+      "order": null,
+      "source_row": 220,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.709149683740288
+    },
+    {
+      "subject": "s08",
+      "time": 96.0,
+      "order": null,
+      "source_row": 221,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.884698447566219
+    },
+    {
+      "subject": "s08",
+      "time": 120.0,
+      "order": null,
+      "source_row": 222,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.169423356079179
+    },
+    {
+      "subject": "s08",
+      "time": 168.0,
+      "order": null,
+      "source_row": 223,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.159052465149392
+    },
+    {
+      "subject": "s09",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 224,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 3.0
+    },
+    {
+      "subject": "s09",
+      "time": 0.05,
+      "order": null,
+      "source_row": 225,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 1.4968821232696714
+    },
+    {
+      "subject": "s09",
+      "time": 0.05,
+      "order": null,
+      "source_row": 226,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.629481480311089
+    },
+    {
+      "subject": "s09",
+      "time": 0.1,
+      "order": null,
+      "source_row": 227,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.9304378545591364
+    },
+    {
+      "subject": "s09",
+      "time": 0.1,
+      "order": null,
+      "source_row": 228,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.706065755317441
+    },
+    {
+      "subject": "s09",
+      "time": 0.25,
+      "order": null,
+      "source_row": 229,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.21324081240271503
+    },
+    {
+      "subject": "s09",
+      "time": 0.25,
+      "order": null,
+      "source_row": 230,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 14.881891763223523
+    },
+    {
+      "subject": "s09",
+      "time": 0.5,
+      "order": null,
+      "source_row": 231,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.0613346662441843
+    },
+    {
+      "subject": "s09",
+      "time": 0.5,
+      "order": null,
+      "source_row": 232,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.844793788642685
+    },
+    {
+      "subject": "s09",
+      "time": 1.0,
+      "order": null,
+      "source_row": 233,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.052838635458581654
+    },
+    {
+      "subject": "s09",
+      "time": 1.0,
+      "order": null,
+      "source_row": 234,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.218846015533513
+    },
+    {
+      "subject": "s09",
+      "time": 2.0,
+      "order": null,
+      "source_row": 235,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.04103840715351122
+    },
+    {
+      "subject": "s09",
+      "time": 2.0,
+      "order": null,
+      "source_row": 236,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 14.939879506893336
+    },
+    {
+      "subject": "s09",
+      "time": 4.0,
+      "order": null,
+      "source_row": 237,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.029209334477210847
+    },
+    {
+      "subject": "s09",
+      "time": 4.0,
+      "order": null,
+      "source_row": 238,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.835153484977287
+    },
+    {
+      "subject": "s09",
+      "time": 8.0,
+      "order": null,
+      "source_row": 239,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.020891968492850296
+    },
+    {
+      "subject": "s09",
+      "time": 8.0,
+      "order": null,
+      "source_row": 240,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.94218693733033
+    },
+    {
+      "subject": "s09",
+      "time": 12.0,
+      "order": null,
+      "source_row": 241,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.013430929392817658
+    },
+    {
+      "subject": "s09",
+      "time": 12.0,
+      "order": null,
+      "source_row": 242,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 16.281537756426005
+    },
+    {
+      "subject": "s09",
+      "time": 24.0,
+      "order": null,
+      "source_row": 243,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.003583120526284046
+    },
+    {
+      "subject": "s09",
+      "time": 24.0,
+      "order": null,
+      "source_row": 244,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 14.350238972285101
+    },
+    {
+      "subject": "s09",
+      "time": 36.0,
+      "order": null,
+      "source_row": 245,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.001241466106663397
+    },
+    {
+      "subject": "s09",
+      "time": 36.0,
+      "order": null,
+      "source_row": 246,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.821450267867013
+    },
+    {
+      "subject": "s09",
+      "time": 48.0,
+      "order": null,
+      "source_row": 247,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 15.02464796932804
+    },
+    {
+      "subject": "s09",
+      "time": 72.0,
+      "order": null,
+      "source_row": 248,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 16.307518397521505
+    },
+    {
+      "subject": "s09",
+      "time": 96.0,
+      "order": null,
+      "source_row": 249,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.452952365466107
+    },
+    {
+      "subject": "s09",
+      "time": 120.0,
+      "order": null,
+      "source_row": 250,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 16.359031818487857
+    },
+    {
+      "subject": "s09",
+      "time": 168.0,
+      "order": null,
+      "source_row": 251,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.64899728217437
+    },
+    {
+      "subject": "s10",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 252,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 3.0
+    },
+    {
+      "subject": "s10",
+      "time": 0.05,
+      "order": null,
+      "source_row": 253,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 2.0527606817519333
+    },
+    {
+      "subject": "s10",
+      "time": 0.05,
+      "order": null,
+      "source_row": 254,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.537990463387792
+    },
+    {
+      "subject": "s10",
+      "time": 0.1,
+      "order": null,
+      "source_row": 255,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 1.5084117909754722
+    },
+    {
+      "subject": "s10",
+      "time": 0.1,
+      "order": null,
+      "source_row": 256,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.48954497092417
+    },
+    {
+      "subject": "s10",
+      "time": 0.25,
+      "order": null,
+      "source_row": 257,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 1.0568469615448195
+    },
+    {
+      "subject": "s10",
+      "time": 0.25,
+      "order": null,
+      "source_row": 258,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.635663982246145
+    },
+    {
+      "subject": "s10",
+      "time": 0.5,
+      "order": null,
+      "source_row": 259,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.4710013900656179
+    },
+    {
+      "subject": "s10",
+      "time": 0.5,
+      "order": null,
+      "source_row": 260,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.1219451045060955
+    },
+    {
+      "subject": "s10",
+      "time": 1.0,
+      "order": null,
+      "source_row": 261,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.18790928415894836
+    },
+    {
+      "subject": "s10",
+      "time": 1.0,
+      "order": null,
+      "source_row": 262,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 5.176325161845802
+    },
+    {
+      "subject": "s10",
+      "time": 2.0,
+      "order": null,
+      "source_row": 263,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.12379951464394875
+    },
+    {
+      "subject": "s10",
+      "time": 2.0,
+      "order": null,
+      "source_row": 264,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.19970847923791
+    },
+    {
+      "subject": "s10",
+      "time": 4.0,
+      "order": null,
+      "source_row": 265,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.08025373520690907
+    },
+    {
+      "subject": "s10",
+      "time": 4.0,
+      "order": null,
+      "source_row": 266,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 5.903271638666955
+    },
+    {
+      "subject": "s10",
+      "time": 8.0,
+      "order": null,
+      "source_row": 267,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.05041432964267279
+    },
+    {
+      "subject": "s10",
+      "time": 8.0,
+      "order": null,
+      "source_row": 268,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.481798043604174
+    },
+    {
+      "subject": "s10",
+      "time": 12.0,
+      "order": null,
+      "source_row": 269,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.030152107367043567
+    },
+    {
+      "subject": "s10",
+      "time": 12.0,
+      "order": null,
+      "source_row": 270,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 5.559774296418172
+    },
+    {
+      "subject": "s10",
+      "time": 24.0,
+      "order": null,
+      "source_row": 271,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.008592493797041134
+    },
+    {
+      "subject": "s10",
+      "time": 24.0,
+      "order": null,
+      "source_row": 272,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.601262144876876
+    },
+    {
+      "subject": "s10",
+      "time": 36.0,
+      "order": null,
+      "source_row": 273,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.0027031913228980596
+    },
+    {
+      "subject": "s10",
+      "time": 36.0,
+      "order": null,
+      "source_row": 274,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 4.680467056114237
+    },
+    {
+      "subject": "s10",
+      "time": 48.0,
+      "order": null,
+      "source_row": 275,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.744803223840947
+    },
+    {
+      "subject": "s10",
+      "time": 72.0,
+      "order": null,
+      "source_row": 276,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.145660552390335
+    },
+    {
+      "subject": "s10",
+      "time": 96.0,
+      "order": null,
+      "source_row": 277,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.403773697278888
+    },
+    {
+      "subject": "s10",
+      "time": 120.0,
+      "order": null,
+      "source_row": 278,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 5.790457350073481
+    },
+    {
+      "subject": "s10",
+      "time": 168.0,
+      "order": null,
+      "source_row": 279,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.684394862967844
+    },
+    {
+      "subject": "s11",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 280,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 30.0
+    },
+    {
+      "subject": "s11",
+      "time": 0.05,
+      "order": null,
+      "source_row": 281,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 26.55729564593099
+    },
+    {
+      "subject": "s11",
+      "time": 0.05,
+      "order": null,
+      "source_row": 282,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.006838192305048
+    },
+    {
+      "subject": "s11",
+      "time": 0.1,
+      "order": null,
+      "source_row": 283,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 25.189599161509328
+    },
+    {
+      "subject": "s11",
+      "time": 0.1,
+      "order": null,
+      "source_row": 284,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.438217908042018
+    },
+    {
+      "subject": "s11",
+      "time": 0.25,
+      "order": null,
+      "source_row": 285,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 21.66828791188829
+    },
+    {
+      "subject": "s11",
+      "time": 0.25,
+      "order": null,
+      "source_row": 286,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.258843064911556
+    },
+    {
+      "subject": "s11",
+      "time": 0.5,
+      "order": null,
+      "source_row": 287,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 25.298075398437685
+    },
+    {
+      "subject": "s11",
+      "time": 0.5,
+      "order": null,
+      "source_row": 288,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.640861984032445
+    },
+    {
+      "subject": "s11",
+      "time": 1.0,
+      "order": null,
+      "source_row": 289,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 19.26319485208722
+    },
+    {
+      "subject": "s11",
+      "time": 1.0,
+      "order": null,
+      "source_row": 290,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.51581410382792
+    },
+    {
+      "subject": "s11",
+      "time": 2.0,
+      "order": null,
+      "source_row": 291,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 13.197557074709504
+    },
+    {
+      "subject": "s11",
+      "time": 2.0,
+      "order": null,
+      "source_row": 292,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.857463217384934
+    },
+    {
+      "subject": "s11",
+      "time": 4.0,
+      "order": null,
+      "source_row": 293,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 7.7271895474427605
+    },
+    {
+      "subject": "s11",
+      "time": 4.0,
+      "order": null,
+      "source_row": 294,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.980344870686492
+    },
+    {
+      "subject": "s11",
+      "time": 8.0,
+      "order": null,
+      "source_row": 295,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 2.2736275330797273
+    },
+    {
+      "subject": "s11",
+      "time": 8.0,
+      "order": null,
+      "source_row": 296,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.37940672188167
+    },
+    {
+      "subject": "s11",
+      "time": 12.0,
+      "order": null,
+      "source_row": 297,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.37783282703806104
+    },
+    {
+      "subject": "s11",
+      "time": 12.0,
+      "order": null,
+      "source_row": 298,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.230750620004853
+    },
+    {
+      "subject": "s11",
+      "time": 24.0,
+      "order": null,
+      "source_row": 299,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.05454131545446338
+    },
+    {
+      "subject": "s11",
+      "time": 24.0,
+      "order": null,
+      "source_row": 300,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.815859028712072
+    },
+    {
+      "subject": "s11",
+      "time": 36.0,
+      "order": null,
+      "source_row": 301,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.019669056807916332
+    },
+    {
+      "subject": "s11",
+      "time": 36.0,
+      "order": null,
+      "source_row": 302,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.18956264878169
+    },
+    {
+      "subject": "s11",
+      "time": 48.0,
+      "order": null,
+      "source_row": 303,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.005164017662742695
+    },
+    {
+      "subject": "s11",
+      "time": 48.0,
+      "order": null,
+      "source_row": 304,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.183234982206415
+    },
+    {
+      "subject": "s11",
+      "time": 72.0,
+      "order": null,
+      "source_row": 305,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 5.718686552002809
+    },
+    {
+      "subject": "s11",
+      "time": 96.0,
+      "order": null,
+      "source_row": 306,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.783541866200046
+    },
+    {
+      "subject": "s11",
+      "time": 120.0,
+      "order": null,
+      "source_row": 307,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.208701460697437
+    },
+    {
+      "subject": "s11",
+      "time": 168.0,
+      "order": null,
+      "source_row": 308,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.6642787116485795
+    },
+    {
+      "subject": "s12",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 309,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 30.0
+    },
+    {
+      "subject": "s12",
+      "time": 0.05,
+      "order": null,
+      "source_row": 310,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 26.90975639725983
+    },
+    {
+      "subject": "s12",
+      "time": 0.05,
+      "order": null,
+      "source_row": 311,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.470920998559252
+    },
+    {
+      "subject": "s12",
+      "time": 0.1,
+      "order": null,
+      "source_row": 312,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 25.052996807663458
+    },
+    {
+      "subject": "s12",
+      "time": 0.1,
+      "order": null,
+      "source_row": 313,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.112976477990411
+    },
+    {
+      "subject": "s12",
+      "time": 0.25,
+      "order": null,
+      "source_row": 314,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 18.844343784492473
+    },
+    {
+      "subject": "s12",
+      "time": 0.25,
+      "order": null,
+      "source_row": 315,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.961859506912784
+    },
+    {
+      "subject": "s12",
+      "time": 0.5,
+      "order": null,
+      "source_row": 316,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 19.881257146612203
+    },
+    {
+      "subject": "s12",
+      "time": 0.5,
+      "order": null,
+      "source_row": 317,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.621873080768111
+    },
+    {
+      "subject": "s12",
+      "time": 1.0,
+      "order": null,
+      "source_row": 318,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 19.343187933445865
+    },
+    {
+      "subject": "s12",
+      "time": 1.0,
+      "order": null,
+      "source_row": 319,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.930986785348112
+    },
+    {
+      "subject": "s12",
+      "time": 2.0,
+      "order": null,
+      "source_row": 320,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 14.398570800354065
+    },
+    {
+      "subject": "s12",
+      "time": 2.0,
+      "order": null,
+      "source_row": 321,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.85294207083622
+    },
+    {
+      "subject": "s12",
+      "time": 4.0,
+      "order": null,
+      "source_row": 322,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 8.128439824911872
+    },
+    {
+      "subject": "s12",
+      "time": 4.0,
+      "order": null,
+      "source_row": 323,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.468716392197393
+    },
+    {
+      "subject": "s12",
+      "time": 8.0,
+      "order": null,
+      "source_row": 324,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 1.4897890650793244
+    },
+    {
+      "subject": "s12",
+      "time": 8.0,
+      "order": null,
+      "source_row": 325,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.877283771530951
+    },
+    {
+      "subject": "s12",
+      "time": 12.0,
+      "order": null,
+      "source_row": 326,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.31532667204296005
+    },
+    {
+      "subject": "s12",
+      "time": 12.0,
+      "order": null,
+      "source_row": 327,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.688048636221726
+    },
+    {
+      "subject": "s12",
+      "time": 24.0,
+      "order": null,
+      "source_row": 328,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.05449643698155881
+    },
+    {
+      "subject": "s12",
+      "time": 24.0,
+      "order": null,
+      "source_row": 329,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.877159397630924
+    },
+    {
+      "subject": "s12",
+      "time": 36.0,
+      "order": null,
+      "source_row": 330,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.014061793996792282
+    },
+    {
+      "subject": "s12",
+      "time": 36.0,
+      "order": null,
+      "source_row": 331,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.191170635389834
+    },
+    {
+      "subject": "s12",
+      "time": 48.0,
+      "order": null,
+      "source_row": 332,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.004581094278144129
+    },
+    {
+      "subject": "s12",
+      "time": 48.0,
+      "order": null,
+      "source_row": 333,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.3652242546974245
+    },
+    {
+      "subject": "s12",
+      "time": 72.0,
+      "order": null,
+      "source_row": 334,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.366373769566765
+    },
+    {
+      "subject": "s12",
+      "time": 96.0,
+      "order": null,
+      "source_row": 335,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.421922000344112
+    },
+    {
+      "subject": "s12",
+      "time": 120.0,
+      "order": null,
+      "source_row": 336,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.410186138419411
+    },
+    {
+      "subject": "s12",
+      "time": 168.0,
+      "order": null,
+      "source_row": 337,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.103016082499014
+    },
+    {
+      "subject": "s13",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 338,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 30.0
+    },
+    {
+      "subject": "s13",
+      "time": 0.05,
+      "order": null,
+      "source_row": 339,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 19.134323343505116
+    },
+    {
+      "subject": "s13",
+      "time": 0.05,
+      "order": null,
+      "source_row": 340,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 14.326827953003646
+    },
+    {
+      "subject": "s13",
+      "time": 0.1,
+      "order": null,
+      "source_row": 341,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 15.313941144363222
+    },
+    {
+      "subject": "s13",
+      "time": 0.1,
+      "order": null,
+      "source_row": 342,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 14.446534834587114
+    },
+    {
+      "subject": "s13",
+      "time": 0.25,
+      "order": null,
+      "source_row": 343,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 12.431515220493747
+    },
+    {
+      "subject": "s13",
+      "time": 0.25,
+      "order": null,
+      "source_row": 344,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.751018216652461
+    },
+    {
+      "subject": "s13",
+      "time": 0.5,
+      "order": null,
+      "source_row": 345,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 14.77721142059174
+    },
+    {
+      "subject": "s13",
+      "time": 0.5,
+      "order": null,
+      "source_row": 346,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.60972823645244
+    },
+    {
+      "subject": "s13",
+      "time": 1.0,
+      "order": null,
+      "source_row": 347,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 11.036753284762245
+    },
+    {
+      "subject": "s13",
+      "time": 1.0,
+      "order": null,
+      "source_row": 348,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 15.51678786889052
+    },
+    {
+      "subject": "s13",
+      "time": 2.0,
+      "order": null,
+      "source_row": 349,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 7.033664871044598
+    },
+    {
+      "subject": "s13",
+      "time": 2.0,
+      "order": null,
+      "source_row": 350,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 18.223522268488136
+    },
+    {
+      "subject": "s13",
+      "time": 4.0,
+      "order": null,
+      "source_row": 351,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 2.993233992625636
+    },
+    {
+      "subject": "s13",
+      "time": 4.0,
+      "order": null,
+      "source_row": 352,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 21.030774414640362
+    },
+    {
+      "subject": "s13",
+      "time": 8.0,
+      "order": null,
+      "source_row": 353,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.3936758211737861
+    },
+    {
+      "subject": "s13",
+      "time": 8.0,
+      "order": null,
+      "source_row": 354,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 21.47225221019423
+    },
+    {
+      "subject": "s13",
+      "time": 12.0,
+      "order": null,
+      "source_row": 355,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.15750237083930457
+    },
+    {
+      "subject": "s13",
+      "time": 12.0,
+      "order": null,
+      "source_row": 356,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 16.571840895136997
+    },
+    {
+      "subject": "s13",
+      "time": 24.0,
+      "order": null,
+      "source_row": 357,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.03944321689144506
+    },
+    {
+      "subject": "s13",
+      "time": 24.0,
+      "order": null,
+      "source_row": 358,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 16.66206931925226
+    },
+    {
+      "subject": "s13",
+      "time": 36.0,
+      "order": null,
+      "source_row": 359,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.01211260519138586
+    },
+    {
+      "subject": "s13",
+      "time": 36.0,
+      "order": null,
+      "source_row": 360,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 14.426864286238374
+    },
+    {
+      "subject": "s13",
+      "time": 48.0,
+      "order": null,
+      "source_row": 361,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.003098808207910962
+    },
+    {
+      "subject": "s13",
+      "time": 48.0,
+      "order": null,
+      "source_row": 362,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.652777314437472
+    },
+    {
+      "subject": "s13",
+      "time": 72.0,
+      "order": null,
+      "source_row": 363,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 15.264462409232966
+    },
+    {
+      "subject": "s13",
+      "time": 96.0,
+      "order": null,
+      "source_row": 364,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.173807010403333
+    },
+    {
+      "subject": "s13",
+      "time": 120.0,
+      "order": null,
+      "source_row": 365,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.973220270874535
+    },
+    {
+      "subject": "s13",
+      "time": 168.0,
+      "order": null,
+      "source_row": 366,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.752179204122717
+    },
+    {
+      "subject": "s14",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 367,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 30.0
+    },
+    {
+      "subject": "s14",
+      "time": 0.05,
+      "order": null,
+      "source_row": 368,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 23.644223968113717
+    },
+    {
+      "subject": "s14",
+      "time": 0.05,
+      "order": null,
+      "source_row": 369,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.845492114673615
+    },
+    {
+      "subject": "s14",
+      "time": 0.1,
+      "order": null,
+      "source_row": 370,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 21.299912149574222
+    },
+    {
+      "subject": "s14",
+      "time": 0.1,
+      "order": null,
+      "source_row": 371,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.173953417473774
+    },
+    {
+      "subject": "s14",
+      "time": 0.25,
+      "order": null,
+      "source_row": 372,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 22.522749236476454
+    },
+    {
+      "subject": "s14",
+      "time": 0.25,
+      "order": null,
+      "source_row": 373,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.093643689970982
+    },
+    {
+      "subject": "s14",
+      "time": 0.5,
+      "order": null,
+      "source_row": 374,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 18.010356124735107
+    },
+    {
+      "subject": "s14",
+      "time": 0.5,
+      "order": null,
+      "source_row": 375,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.024101895196956
+    },
+    {
+      "subject": "s14",
+      "time": 1.0,
+      "order": null,
+      "source_row": 376,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 13.84095398473043
+    },
+    {
+      "subject": "s14",
+      "time": 1.0,
+      "order": null,
+      "source_row": 377,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.508669005714825
+    },
+    {
+      "subject": "s14",
+      "time": 2.0,
+      "order": null,
+      "source_row": 378,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 13.65476010126922
+    },
+    {
+      "subject": "s14",
+      "time": 2.0,
+      "order": null,
+      "source_row": 379,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.344433702927109
+    },
+    {
+      "subject": "s14",
+      "time": 4.0,
+      "order": null,
+      "source_row": 380,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 9.42523216801433
+    },
+    {
+      "subject": "s14",
+      "time": 4.0,
+      "order": null,
+      "source_row": 381,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.740529445370974
+    },
+    {
+      "subject": "s14",
+      "time": 8.0,
+      "order": null,
+      "source_row": 382,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 1.5135448670216836
+    },
+    {
+      "subject": "s14",
+      "time": 8.0,
+      "order": null,
+      "source_row": 383,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 15.213772721423748
+    },
+    {
+      "subject": "s14",
+      "time": 12.0,
+      "order": null,
+      "source_row": 384,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.32876476043612535
+    },
+    {
+      "subject": "s14",
+      "time": 12.0,
+      "order": null,
+      "source_row": 385,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 15.828557807304389
+    },
+    {
+      "subject": "s14",
+      "time": 24.0,
+      "order": null,
+      "source_row": 386,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.06574583996144191
+    },
+    {
+      "subject": "s14",
+      "time": 24.0,
+      "order": null,
+      "source_row": 387,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.490890585156697
+    },
+    {
+      "subject": "s14",
+      "time": 36.0,
+      "order": null,
+      "source_row": 388,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.01920051089513913
+    },
+    {
+      "subject": "s14",
+      "time": 36.0,
+      "order": null,
+      "source_row": 389,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.414089964792833
+    },
+    {
+      "subject": "s14",
+      "time": 48.0,
+      "order": null,
+      "source_row": 390,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.005109211705145884
+    },
+    {
+      "subject": "s14",
+      "time": 48.0,
+      "order": null,
+      "source_row": 391,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.407833131266688
+    },
+    {
+      "subject": "s14",
+      "time": 72.0,
+      "order": null,
+      "source_row": 392,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.832839114596604
+    },
+    {
+      "subject": "s14",
+      "time": 96.0,
+      "order": null,
+      "source_row": 393,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.179279565456556
+    },
+    {
+      "subject": "s14",
+      "time": 120.0,
+      "order": null,
+      "source_row": 394,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.748312798490156
+    },
+    {
+      "subject": "s14",
+      "time": 168.0,
+      "order": null,
+      "source_row": 395,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.994350505666478
+    },
+    {
+      "subject": "s15",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 396,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 30.0
+    },
+    {
+      "subject": "s15",
+      "time": 0.05,
+      "order": null,
+      "source_row": 397,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 24.58593059700612
+    },
+    {
+      "subject": "s15",
+      "time": 0.05,
+      "order": null,
+      "source_row": 398,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.203386808255821
+    },
+    {
+      "subject": "s15",
+      "time": 0.1,
+      "order": null,
+      "source_row": 399,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 24.690926153230077
+    },
+    {
+      "subject": "s15",
+      "time": 0.1,
+      "order": null,
+      "source_row": 400,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.68239980803617
+    },
+    {
+      "subject": "s15",
+      "time": 0.25,
+      "order": null,
+      "source_row": 401,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 24.280785749436895
+    },
+    {
+      "subject": "s15",
+      "time": 0.25,
+      "order": null,
+      "source_row": 402,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.955444738878005
+    },
+    {
+      "subject": "s15",
+      "time": 0.5,
+      "order": null,
+      "source_row": 403,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 22.365937247421403
+    },
+    {
+      "subject": "s15",
+      "time": 0.5,
+      "order": null,
+      "source_row": 404,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.230607826454266
+    },
+    {
+      "subject": "s15",
+      "time": 1.0,
+      "order": null,
+      "source_row": 405,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 16.77745371488756
+    },
+    {
+      "subject": "s15",
+      "time": 1.0,
+      "order": null,
+      "source_row": 406,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.154108790177736
+    },
+    {
+      "subject": "s15",
+      "time": 2.0,
+      "order": null,
+      "source_row": 407,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 13.384010883300796
+    },
+    {
+      "subject": "s15",
+      "time": 2.0,
+      "order": null,
+      "source_row": 408,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.20170694853832
+    },
+    {
+      "subject": "s15",
+      "time": 4.0,
+      "order": null,
+      "source_row": 409,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 9.189095026787596
+    },
+    {
+      "subject": "s15",
+      "time": 4.0,
+      "order": null,
+      "source_row": 410,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.27183078091268
+    },
+    {
+      "subject": "s15",
+      "time": 8.0,
+      "order": null,
+      "source_row": 411,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 1.2419953718909307
+    },
+    {
+      "subject": "s15",
+      "time": 8.0,
+      "order": null,
+      "source_row": 412,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.694524516923101
+    },
+    {
+      "subject": "s15",
+      "time": 12.0,
+      "order": null,
+      "source_row": 413,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.2970124214642368
+    },
+    {
+      "subject": "s15",
+      "time": 12.0,
+      "order": null,
+      "source_row": 414,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.897895023706909
+    },
+    {
+      "subject": "s15",
+      "time": 24.0,
+      "order": null,
+      "source_row": 415,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.05386997045737783
+    },
+    {
+      "subject": "s15",
+      "time": 24.0,
+      "order": null,
+      "source_row": 416,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.12431067624795
+    },
+    {
+      "subject": "s15",
+      "time": 36.0,
+      "order": null,
+      "source_row": 417,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.015544786485125597
+    },
+    {
+      "subject": "s15",
+      "time": 36.0,
+      "order": null,
+      "source_row": 418,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.363863098160822
+    },
+    {
+      "subject": "s15",
+      "time": 48.0,
+      "order": null,
+      "source_row": 419,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.004927628483712052
+    },
+    {
+      "subject": "s15",
+      "time": 48.0,
+      "order": null,
+      "source_row": 420,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.66479891832227
+    },
+    {
+      "subject": "s15",
+      "time": 72.0,
+      "order": null,
+      "source_row": 421,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.9065391775668035
+    },
+    {
+      "subject": "s15",
+      "time": 96.0,
+      "order": null,
+      "source_row": 422,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.16749481877479
+    },
+    {
+      "subject": "s15",
+      "time": 120.0,
+      "order": null,
+      "source_row": 423,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.17732297854307
+    },
+    {
+      "subject": "s15",
+      "time": 168.0,
+      "order": null,
+      "source_row": 424,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.222087627742319
+    },
+    {
+      "subject": "s16",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 425,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 30.0
+    },
+    {
+      "subject": "s16",
+      "time": 0.05,
+      "order": null,
+      "source_row": 426,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 14.416554574896313
+    },
+    {
+      "subject": "s16",
+      "time": 0.05,
+      "order": null,
+      "source_row": 427,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 23.68809322272914
+    },
+    {
+      "subject": "s16",
+      "time": 0.1,
+      "order": null,
+      "source_row": 428,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 12.97648741941271
+    },
+    {
+      "subject": "s16",
+      "time": 0.1,
+      "order": null,
+      "source_row": 429,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 22.200974276661164
+    },
+    {
+      "subject": "s16",
+      "time": 0.25,
+      "order": null,
+      "source_row": 430,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 8.765454178763454
+    },
+    {
+      "subject": "s16",
+      "time": 0.25,
+      "order": null,
+      "source_row": 431,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 18.00782819437089
+    },
+    {
+      "subject": "s16",
+      "time": 0.5,
+      "order": null,
+      "source_row": 432,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 10.258681377938833
+    },
+    {
+      "subject": "s16",
+      "time": 0.5,
+      "order": null,
+      "source_row": 433,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 18.61653610337707
+    },
+    {
+      "subject": "s16",
+      "time": 1.0,
+      "order": null,
+      "source_row": 434,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 7.550729364734123
+    },
+    {
+      "subject": "s16",
+      "time": 1.0,
+      "order": null,
+      "source_row": 435,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 22.764164579767368
+    },
+    {
+      "subject": "s16",
+      "time": 2.0,
+      "order": null,
+      "source_row": 436,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 3.3023941824592646
+    },
+    {
+      "subject": "s16",
+      "time": 2.0,
+      "order": null,
+      "source_row": 437,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 20.310031072934173
+    },
+    {
+      "subject": "s16",
+      "time": 4.0,
+      "order": null,
+      "source_row": 438,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.7808515638524489
+    },
+    {
+      "subject": "s16",
+      "time": 4.0,
+      "order": null,
+      "source_row": 439,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 23.743197923950603
+    },
+    {
+      "subject": "s16",
+      "time": 8.0,
+      "order": null,
+      "source_row": 440,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.21339607958506396
+    },
+    {
+      "subject": "s16",
+      "time": 8.0,
+      "order": null,
+      "source_row": 441,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 30.65754032434598
+    },
+    {
+      "subject": "s16",
+      "time": 12.0,
+      "order": null,
+      "source_row": 442,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.10269640364657662
+    },
+    {
+      "subject": "s16",
+      "time": 12.0,
+      "order": null,
+      "source_row": 443,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 21.466706418476193
+    },
+    {
+      "subject": "s16",
+      "time": 24.0,
+      "order": null,
+      "source_row": 444,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.029959276602813587
+    },
+    {
+      "subject": "s16",
+      "time": 24.0,
+      "order": null,
+      "source_row": 445,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 22.996282312598765
+    },
+    {
+      "subject": "s16",
+      "time": 36.0,
+      "order": null,
+      "source_row": 446,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.007845350517489904
+    },
+    {
+      "subject": "s16",
+      "time": 36.0,
+      "order": null,
+      "source_row": 447,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 19.459713891367983
+    },
+    {
+      "subject": "s16",
+      "time": 48.0,
+      "order": null,
+      "source_row": 448,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.0025872503483129
+    },
+    {
+      "subject": "s16",
+      "time": 48.0,
+      "order": null,
+      "source_row": 449,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 19.88833815715455
+    },
+    {
+      "subject": "s16",
+      "time": 72.0,
+      "order": null,
+      "source_row": 450,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 20.479305764065852
+    },
+    {
+      "subject": "s16",
+      "time": 96.0,
+      "order": null,
+      "source_row": 451,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 20.279498127149374
+    },
+    {
+      "subject": "s16",
+      "time": 120.0,
+      "order": null,
+      "source_row": 452,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 19.96949268481988
+    },
+    {
+      "subject": "s16",
+      "time": 168.0,
+      "order": null,
+      "source_row": 453,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 16.619647352809622
+    },
+    {
+      "subject": "s17",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 454,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 30.0
+    },
+    {
+      "subject": "s17",
+      "time": 0.05,
+      "order": null,
+      "source_row": 455,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 23.61894570436515
+    },
+    {
+      "subject": "s17",
+      "time": 0.05,
+      "order": null,
+      "source_row": 456,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.735604268073857
+    },
+    {
+      "subject": "s17",
+      "time": 0.1,
+      "order": null,
+      "source_row": 457,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 19.60987734529597
+    },
+    {
+      "subject": "s17",
+      "time": 0.1,
+      "order": null,
+      "source_row": 458,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.494874677410348
+    },
+    {
+      "subject": "s17",
+      "time": 0.25,
+      "order": null,
+      "source_row": 459,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 20.110968775405894
+    },
+    {
+      "subject": "s17",
+      "time": 0.25,
+      "order": null,
+      "source_row": 460,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.293142951440354
+    },
+    {
+      "subject": "s17",
+      "time": 0.5,
+      "order": null,
+      "source_row": 461,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 19.905195904128515
+    },
+    {
+      "subject": "s17",
+      "time": 0.5,
+      "order": null,
+      "source_row": 462,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.851907311367498
+    },
+    {
+      "subject": "s17",
+      "time": 1.0,
+      "order": null,
+      "source_row": 463,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 15.248578492046576
+    },
+    {
+      "subject": "s17",
+      "time": 1.0,
+      "order": null,
+      "source_row": 464,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.257525563362428
+    },
+    {
+      "subject": "s17",
+      "time": 2.0,
+      "order": null,
+      "source_row": 465,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 11.962932923517895
+    },
+    {
+      "subject": "s17",
+      "time": 2.0,
+      "order": null,
+      "source_row": 466,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.630630554177044
+    },
+    {
+      "subject": "s17",
+      "time": 4.0,
+      "order": null,
+      "source_row": 467,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 5.625080278886754
+    },
+    {
+      "subject": "s17",
+      "time": 4.0,
+      "order": null,
+      "source_row": 468,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.782014825891059
+    },
+    {
+      "subject": "s17",
+      "time": 8.0,
+      "order": null,
+      "source_row": 469,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.9192773557464456
+    },
+    {
+      "subject": "s17",
+      "time": 8.0,
+      "order": null,
+      "source_row": 470,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 15.810958040258543
+    },
+    {
+      "subject": "s17",
+      "time": 12.0,
+      "order": null,
+      "source_row": 471,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.25023678196255733
+    },
+    {
+      "subject": "s17",
+      "time": 12.0,
+      "order": null,
+      "source_row": 472,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 16.971480588988292
+    },
+    {
+      "subject": "s17",
+      "time": 24.0,
+      "order": null,
+      "source_row": 473,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.05365393296345724
+    },
+    {
+      "subject": "s17",
+      "time": 24.0,
+      "order": null,
+      "source_row": 474,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.29265768853745
+    },
+    {
+      "subject": "s17",
+      "time": 36.0,
+      "order": null,
+      "source_row": 475,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.01327058007071608
+    },
+    {
+      "subject": "s17",
+      "time": 36.0,
+      "order": null,
+      "source_row": 476,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.89383560982796
+    },
+    {
+      "subject": "s17",
+      "time": 48.0,
+      "order": null,
+      "source_row": 477,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.0044093336033770155
+    },
+    {
+      "subject": "s17",
+      "time": 48.0,
+      "order": null,
+      "source_row": 478,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.595744052895297
+    },
+    {
+      "subject": "s17",
+      "time": 72.0,
+      "order": null,
+      "source_row": 479,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.268542807231139
+    },
+    {
+      "subject": "s17",
+      "time": 96.0,
+      "order": null,
+      "source_row": 480,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.899193639265768
+    },
+    {
+      "subject": "s17",
+      "time": 120.0,
+      "order": null,
+      "source_row": 481,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.029946990619546
+    },
+    {
+      "subject": "s17",
+      "time": 168.0,
+      "order": null,
+      "source_row": 482,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.136772945572575
+    },
+    {
+      "subject": "s18",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 483,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 30.0
+    },
+    {
+      "subject": "s18",
+      "time": 0.05,
+      "order": null,
+      "source_row": 484,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 27.79712571383991
+    },
+    {
+      "subject": "s18",
+      "time": 0.05,
+      "order": null,
+      "source_row": 485,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 5.873868543093594
+    },
+    {
+      "subject": "s18",
+      "time": 0.1,
+      "order": null,
+      "source_row": 486,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 23.208625756668535
+    },
+    {
+      "subject": "s18",
+      "time": 0.1,
+      "order": null,
+      "source_row": 487,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.9807295340066
+    },
+    {
+      "subject": "s18",
+      "time": 0.25,
+      "order": null,
+      "source_row": 488,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 23.05444839310149
+    },
+    {
+      "subject": "s18",
+      "time": 0.25,
+      "order": null,
+      "source_row": 489,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.569190839373398
+    },
+    {
+      "subject": "s18",
+      "time": 0.5,
+      "order": null,
+      "source_row": 490,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 19.464594370651135
+    },
+    {
+      "subject": "s18",
+      "time": 0.5,
+      "order": null,
+      "source_row": 491,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.696307157024241
+    },
+    {
+      "subject": "s18",
+      "time": 1.0,
+      "order": null,
+      "source_row": 492,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 21.624112006412243
+    },
+    {
+      "subject": "s18",
+      "time": 1.0,
+      "order": null,
+      "source_row": 493,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.160694525988512
+    },
+    {
+      "subject": "s18",
+      "time": 2.0,
+      "order": null,
+      "source_row": 494,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 15.317605264983738
+    },
+    {
+      "subject": "s18",
+      "time": 2.0,
+      "order": null,
+      "source_row": 495,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.732926537870323
+    },
+    {
+      "subject": "s18",
+      "time": 4.0,
+      "order": null,
+      "source_row": 496,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 13.428976281714863
+    },
+    {
+      "subject": "s18",
+      "time": 4.0,
+      "order": null,
+      "source_row": 497,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.801946104227756
+    },
+    {
+      "subject": "s18",
+      "time": 8.0,
+      "order": null,
+      "source_row": 498,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 5.1742462610607936
+    },
+    {
+      "subject": "s18",
+      "time": 8.0,
+      "order": null,
+      "source_row": 499,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.129963236648113
+    },
+    {
+      "subject": "s18",
+      "time": 12.0,
+      "order": null,
+      "source_row": 500,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.7913662639353161
+    },
+    {
+      "subject": "s18",
+      "time": 12.0,
+      "order": null,
+      "source_row": 501,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.134592803754824
+    },
+    {
+      "subject": "s18",
+      "time": 24.0,
+      "order": null,
+      "source_row": 502,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.07315844101892435
+    },
+    {
+      "subject": "s18",
+      "time": 24.0,
+      "order": null,
+      "source_row": 503,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.312499750908165
+    },
+    {
+      "subject": "s18",
+      "time": 36.0,
+      "order": null,
+      "source_row": 504,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.028058766828502547
+    },
+    {
+      "subject": "s18",
+      "time": 36.0,
+      "order": null,
+      "source_row": 505,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.30470810557195
+    },
+    {
+      "subject": "s18",
+      "time": 48.0,
+      "order": null,
+      "source_row": 506,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.006571618445008998
+    },
+    {
+      "subject": "s18",
+      "time": 48.0,
+      "order": null,
+      "source_row": 507,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.294794564107646
+    },
+    {
+      "subject": "s18",
+      "time": 72.0,
+      "order": null,
+      "source_row": 508,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 5.900353070391504
+    },
+    {
+      "subject": "s18",
+      "time": 96.0,
+      "order": null,
+      "source_row": 509,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.748985105624142
+    },
+    {
+      "subject": "s18",
+      "time": 120.0,
+      "order": null,
+      "source_row": 510,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 5.830249516891878
+    },
+    {
+      "subject": "s18",
+      "time": 168.0,
+      "order": null,
+      "source_row": 511,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.02795746344853
+    },
+    {
+      "subject": "s19",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 512,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 30.0
+    },
+    {
+      "subject": "s19",
+      "time": 0.05,
+      "order": null,
+      "source_row": 513,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 18.29624464128124
+    },
+    {
+      "subject": "s19",
+      "time": 0.05,
+      "order": null,
+      "source_row": 514,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.416065852652366
+    },
+    {
+      "subject": "s19",
+      "time": 0.1,
+      "order": null,
+      "source_row": 515,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 18.022275651682467
+    },
+    {
+      "subject": "s19",
+      "time": 0.1,
+      "order": null,
+      "source_row": 516,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.177609833923672
+    },
+    {
+      "subject": "s19",
+      "time": 0.25,
+      "order": null,
+      "source_row": 517,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 16.599409705872887
+    },
+    {
+      "subject": "s19",
+      "time": 0.25,
+      "order": null,
+      "source_row": 518,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.998199082170167
+    },
+    {
+      "subject": "s19",
+      "time": 0.5,
+      "order": null,
+      "source_row": 519,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 14.097706917473683
+    },
+    {
+      "subject": "s19",
+      "time": 0.5,
+      "order": null,
+      "source_row": 520,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.90726902136271
+    },
+    {
+      "subject": "s19",
+      "time": 1.0,
+      "order": null,
+      "source_row": 521,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 13.923200823076257
+    },
+    {
+      "subject": "s19",
+      "time": 1.0,
+      "order": null,
+      "source_row": 522,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 14.648852800346047
+    },
+    {
+      "subject": "s19",
+      "time": 2.0,
+      "order": null,
+      "source_row": 523,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 8.425858784075633
+    },
+    {
+      "subject": "s19",
+      "time": 2.0,
+      "order": null,
+      "source_row": 524,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 15.708807265552009
+    },
+    {
+      "subject": "s19",
+      "time": 4.0,
+      "order": null,
+      "source_row": 525,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 4.034053962329096
+    },
+    {
+      "subject": "s19",
+      "time": 4.0,
+      "order": null,
+      "source_row": 526,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 19.66430154091814
+    },
+    {
+      "subject": "s19",
+      "time": 8.0,
+      "order": null,
+      "source_row": 527,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.3602257755156817
+    },
+    {
+      "subject": "s19",
+      "time": 8.0,
+      "order": null,
+      "source_row": 528,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 17.725558956893618
+    },
+    {
+      "subject": "s19",
+      "time": 12.0,
+      "order": null,
+      "source_row": 529,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.15846389308732556
+    },
+    {
+      "subject": "s19",
+      "time": 12.0,
+      "order": null,
+      "source_row": 530,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 18.232525411121696
+    },
+    {
+      "subject": "s19",
+      "time": 24.0,
+      "order": null,
+      "source_row": 531,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.04156418681328412
+    },
+    {
+      "subject": "s19",
+      "time": 24.0,
+      "order": null,
+      "source_row": 532,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 16.579121145759505
+    },
+    {
+      "subject": "s19",
+      "time": 36.0,
+      "order": null,
+      "source_row": 533,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.012148265511358138
+    },
+    {
+      "subject": "s19",
+      "time": 36.0,
+      "order": null,
+      "source_row": 534,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 17.56736305302461
+    },
+    {
+      "subject": "s19",
+      "time": 48.0,
+      "order": null,
+      "source_row": 535,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.0034153376994548604
+    },
+    {
+      "subject": "s19",
+      "time": 48.0,
+      "order": null,
+      "source_row": 536,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 15.64815985513419
+    },
+    {
+      "subject": "s19",
+      "time": 72.0,
+      "order": null,
+      "source_row": 537,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 15.046560596376093
+    },
+    {
+      "subject": "s19",
+      "time": 96.0,
+      "order": null,
+      "source_row": 538,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.682936149852194
+    },
+    {
+      "subject": "s19",
+      "time": 120.0,
+      "order": null,
+      "source_row": 539,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.361153790660026
+    },
+    {
+      "subject": "s19",
+      "time": 168.0,
+      "order": null,
+      "source_row": 540,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.545192399516475
+    },
+    {
+      "subject": "s20",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 541,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 30.0
+    },
+    {
+      "subject": "s20",
+      "time": 0.05,
+      "order": null,
+      "source_row": 542,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 23.390276322764887
+    },
+    {
+      "subject": "s20",
+      "time": 0.05,
+      "order": null,
+      "source_row": 543,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.039031421246873
+    },
+    {
+      "subject": "s20",
+      "time": 0.1,
+      "order": null,
+      "source_row": 544,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 19.591350578002984
+    },
+    {
+      "subject": "s20",
+      "time": 0.1,
+      "order": null,
+      "source_row": 545,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.910712881353753
+    },
+    {
+      "subject": "s20",
+      "time": 0.25,
+      "order": null,
+      "source_row": 546,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 22.652163948119203
+    },
+    {
+      "subject": "s20",
+      "time": 0.25,
+      "order": null,
+      "source_row": 547,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.595025533224879
+    },
+    {
+      "subject": "s20",
+      "time": 0.5,
+      "order": null,
+      "source_row": 548,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 19.396455097707697
+    },
+    {
+      "subject": "s20",
+      "time": 0.5,
+      "order": null,
+      "source_row": 549,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.489594737739239
+    },
+    {
+      "subject": "s20",
+      "time": 1.0,
+      "order": null,
+      "source_row": 550,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 18.51879569120537
+    },
+    {
+      "subject": "s20",
+      "time": 1.0,
+      "order": null,
+      "source_row": 551,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.400063678469056
+    },
+    {
+      "subject": "s20",
+      "time": 2.0,
+      "order": null,
+      "source_row": 552,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 15.080449558229521
+    },
+    {
+      "subject": "s20",
+      "time": 2.0,
+      "order": null,
+      "source_row": 553,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.723771085466508
+    },
+    {
+      "subject": "s20",
+      "time": 4.0,
+      "order": null,
+      "source_row": 554,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 8.96030352025127
+    },
+    {
+      "subject": "s20",
+      "time": 4.0,
+      "order": null,
+      "source_row": 555,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.886701693111586
+    },
+    {
+      "subject": "s20",
+      "time": 8.0,
+      "order": null,
+      "source_row": 556,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 1.8936925203543449
+    },
+    {
+      "subject": "s20",
+      "time": 8.0,
+      "order": null,
+      "source_row": 557,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.111799133627871
+    },
+    {
+      "subject": "s20",
+      "time": 12.0,
+      "order": null,
+      "source_row": 558,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.33911233656354023
+    },
+    {
+      "subject": "s20",
+      "time": 12.0,
+      "order": null,
+      "source_row": 559,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.750526169602473
+    },
+    {
+      "subject": "s20",
+      "time": 24.0,
+      "order": null,
+      "source_row": 560,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.05652723580178555
+    },
+    {
+      "subject": "s20",
+      "time": 24.0,
+      "order": null,
+      "source_row": 561,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.13371023802035
+    },
+    {
+      "subject": "s20",
+      "time": 36.0,
+      "order": null,
+      "source_row": 562,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.017593532416408413
+    },
+    {
+      "subject": "s20",
+      "time": 36.0,
+      "order": null,
+      "source_row": 563,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.375725869622347
+    },
+    {
+      "subject": "s20",
+      "time": 48.0,
+      "order": null,
+      "source_row": 564,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.00594127622199725
+    },
+    {
+      "subject": "s20",
+      "time": 48.0,
+      "order": null,
+      "source_row": 565,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.14428722248632
+    },
+    {
+      "subject": "s20",
+      "time": 72.0,
+      "order": null,
+      "source_row": 566,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.569766553928137
+    },
+    {
+      "subject": "s20",
+      "time": 96.0,
+      "order": null,
+      "source_row": 567,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.802686124580203
+    },
+    {
+      "subject": "s20",
+      "time": 120.0,
+      "order": null,
+      "source_row": 568,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.422924301526791
+    },
+    {
+      "subject": "s20",
+      "time": 168.0,
+      "order": null,
+      "source_row": 569,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.451601458819443
+    },
+    {
+      "subject": "s21",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 570,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 300.0
+    },
+    {
+      "subject": "s21",
+      "time": 0.05,
+      "order": null,
+      "source_row": 571,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 294.4078319841055
+    },
+    {
+      "subject": "s21",
+      "time": 0.05,
+      "order": null,
+      "source_row": 572,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.97297959298787
+    },
+    {
+      "subject": "s21",
+      "time": 0.1,
+      "order": null,
+      "source_row": 573,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 265.3733118550386
+    },
+    {
+      "subject": "s21",
+      "time": 0.1,
+      "order": null,
+      "source_row": 574,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.030500727666215
+    },
+    {
+      "subject": "s21",
+      "time": 0.25,
+      "order": null,
+      "source_row": 575,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 293.7262887554164
+    },
+    {
+      "subject": "s21",
+      "time": 0.25,
+      "order": null,
+      "source_row": 576,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.502732070143436
+    },
+    {
+      "subject": "s21",
+      "time": 0.5,
+      "order": null,
+      "source_row": 577,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 296.66718982382366
+    },
+    {
+      "subject": "s21",
+      "time": 0.5,
+      "order": null,
+      "source_row": 578,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.499852874262292
+    },
+    {
+      "subject": "s21",
+      "time": 1.0,
+      "order": null,
+      "source_row": 579,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 230.61999064202183
+    },
+    {
+      "subject": "s21",
+      "time": 1.0,
+      "order": null,
+      "source_row": 580,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.963769968341314
+    },
+    {
+      "subject": "s21",
+      "time": 2.0,
+      "order": null,
+      "source_row": 581,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 239.1923807270328
+    },
+    {
+      "subject": "s21",
+      "time": 2.0,
+      "order": null,
+      "source_row": 582,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.823978221364332
+    },
+    {
+      "subject": "s21",
+      "time": 4.0,
+      "order": null,
+      "source_row": 583,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 163.48539594834045
+    },
+    {
+      "subject": "s21",
+      "time": 4.0,
+      "order": null,
+      "source_row": 584,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.073539450706352
+    },
+    {
+      "subject": "s21",
+      "time": 8.0,
+      "order": null,
+      "source_row": 585,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 102.81845482088738
+    },
+    {
+      "subject": "s21",
+      "time": 8.0,
+      "order": null,
+      "source_row": 586,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 15.636945048549398
+    },
+    {
+      "subject": "s21",
+      "time": 12.0,
+      "order": null,
+      "source_row": 587,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 58.99648909318179
+    },
+    {
+      "subject": "s21",
+      "time": 12.0,
+      "order": null,
+      "source_row": 588,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 14.841618057721943
+    },
+    {
+      "subject": "s21",
+      "time": 24.0,
+      "order": null,
+      "source_row": 589,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 2.404618464327506
+    },
+    {
+      "subject": "s21",
+      "time": 24.0,
+      "order": null,
+      "source_row": 590,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 19.575242263725897
+    },
+    {
+      "subject": "s21",
+      "time": 36.0,
+      "order": null,
+      "source_row": 591,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.1342016306704698
+    },
+    {
+      "subject": "s21",
+      "time": 36.0,
+      "order": null,
+      "source_row": 592,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 15.6954761966517
+    },
+    {
+      "subject": "s21",
+      "time": 48.0,
+      "order": null,
+      "source_row": 593,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.038387482061854085
+    },
+    {
+      "subject": "s21",
+      "time": 48.0,
+      "order": null,
+      "source_row": 594,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.84884136086319
+    },
+    {
+      "subject": "s21",
+      "time": 72.0,
+      "order": null,
+      "source_row": 595,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.003455593427117073
+    },
+    {
+      "subject": "s21",
+      "time": 72.0,
+      "order": null,
+      "source_row": 596,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.28126230963618
+    },
+    {
+      "subject": "s21",
+      "time": 96.0,
+      "order": null,
+      "source_row": 597,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.0002943710050086582
+    },
+    {
+      "subject": "s21",
+      "time": 96.0,
+      "order": null,
+      "source_row": 598,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.431480278339755
+    },
+    {
+      "subject": "s21",
+      "time": 120.0,
+      "order": null,
+      "source_row": 599,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.9626362488062
+    },
+    {
+      "subject": "s21",
+      "time": 168.0,
+      "order": null,
+      "source_row": 600,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.748506113417225
+    },
+    {
+      "subject": "s22",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 601,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 300.0
+    },
+    {
+      "subject": "s22",
+      "time": 0.05,
+      "order": null,
+      "source_row": 602,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 322.8508316949009
+    },
+    {
+      "subject": "s22",
+      "time": 0.05,
+      "order": null,
+      "source_row": 603,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.572043092133864
+    },
+    {
+      "subject": "s22",
+      "time": 0.1,
+      "order": null,
+      "source_row": 604,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 312.6639482414366
+    },
+    {
+      "subject": "s22",
+      "time": 0.1,
+      "order": null,
+      "source_row": 605,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.94433545367851
+    },
+    {
+      "subject": "s22",
+      "time": 0.25,
+      "order": null,
+      "source_row": 606,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 264.9046760661904
+    },
+    {
+      "subject": "s22",
+      "time": 0.25,
+      "order": null,
+      "source_row": 607,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.767591386301687
+    },
+    {
+      "subject": "s22",
+      "time": 0.5,
+      "order": null,
+      "source_row": 608,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 259.9286187492941
+    },
+    {
+      "subject": "s22",
+      "time": 0.5,
+      "order": null,
+      "source_row": 609,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.996032834249913
+    },
+    {
+      "subject": "s22",
+      "time": 1.0,
+      "order": null,
+      "source_row": 610,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 245.75802367124467
+    },
+    {
+      "subject": "s22",
+      "time": 1.0,
+      "order": null,
+      "source_row": 611,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.323859256833998
+    },
+    {
+      "subject": "s22",
+      "time": 2.0,
+      "order": null,
+      "source_row": 612,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 198.12666328910512
+    },
+    {
+      "subject": "s22",
+      "time": 2.0,
+      "order": null,
+      "source_row": 613,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.354092395938919
+    },
+    {
+      "subject": "s22",
+      "time": 4.0,
+      "order": null,
+      "source_row": 614,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 164.86926543736143
+    },
+    {
+      "subject": "s22",
+      "time": 4.0,
+      "order": null,
+      "source_row": 615,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.465741933319672
+    },
+    {
+      "subject": "s22",
+      "time": 8.0,
+      "order": null,
+      "source_row": 616,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 110.44851919114926
+    },
+    {
+      "subject": "s22",
+      "time": 8.0,
+      "order": null,
+      "source_row": 617,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.040868675139276
+    },
+    {
+      "subject": "s22",
+      "time": 12.0,
+      "order": null,
+      "source_row": 618,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 44.16350367423281
+    },
+    {
+      "subject": "s22",
+      "time": 12.0,
+      "order": null,
+      "source_row": 619,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 14.58816590170777
+    },
+    {
+      "subject": "s22",
+      "time": 24.0,
+      "order": null,
+      "source_row": 620,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 2.1299934264907
+    },
+    {
+      "subject": "s22",
+      "time": 24.0,
+      "order": null,
+      "source_row": 621,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 17.60303386996354
+    },
+    {
+      "subject": "s22",
+      "time": 36.0,
+      "order": null,
+      "source_row": 622,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.11109069421794211
+    },
+    {
+      "subject": "s22",
+      "time": 36.0,
+      "order": null,
+      "source_row": 623,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.039191906569393
+    },
+    {
+      "subject": "s22",
+      "time": 48.0,
+      "order": null,
+      "source_row": 624,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.03192749550001219
+    },
+    {
+      "subject": "s22",
+      "time": 48.0,
+      "order": null,
+      "source_row": 625,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.468232175228922
+    },
+    {
+      "subject": "s22",
+      "time": 72.0,
+      "order": null,
+      "source_row": 626,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.0028660381437580454
+    },
+    {
+      "subject": "s22",
+      "time": 72.0,
+      "order": null,
+      "source_row": 627,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.502853683760073
+    },
+    {
+      "subject": "s22",
+      "time": 96.0,
+      "order": null,
+      "source_row": 628,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.00022571434487913736
+    },
+    {
+      "subject": "s22",
+      "time": 96.0,
+      "order": null,
+      "source_row": 629,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.229838977827978
+    },
+    {
+      "subject": "s22",
+      "time": 120.0,
+      "order": null,
+      "source_row": 630,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.599337762497413
+    },
+    {
+      "subject": "s22",
+      "time": 168.0,
+      "order": null,
+      "source_row": 631,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.770278110867014
+    },
+    {
+      "subject": "s23",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 632,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 300.0
+    },
+    {
+      "subject": "s23",
+      "time": 0.05,
+      "order": null,
+      "source_row": 633,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 276.78118369537145
+    },
+    {
+      "subject": "s23",
+      "time": 0.05,
+      "order": null,
+      "source_row": 634,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.84403841626205
+    },
+    {
+      "subject": "s23",
+      "time": 0.1,
+      "order": null,
+      "source_row": 635,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 316.83336065619534
+    },
+    {
+      "subject": "s23",
+      "time": 0.1,
+      "order": null,
+      "source_row": 636,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.9940795186300715
+    },
+    {
+      "subject": "s23",
+      "time": 0.25,
+      "order": null,
+      "source_row": 637,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 288.9988061723199
+    },
+    {
+      "subject": "s23",
+      "time": 0.25,
+      "order": null,
+      "source_row": 638,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.898782954141471
+    },
+    {
+      "subject": "s23",
+      "time": 0.5,
+      "order": null,
+      "source_row": 639,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 329.23409590485596
+    },
+    {
+      "subject": "s23",
+      "time": 0.5,
+      "order": null,
+      "source_row": 640,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.380029938334993
+    },
+    {
+      "subject": "s23",
+      "time": 1.0,
+      "order": null,
+      "source_row": 641,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 266.2963524938146
+    },
+    {
+      "subject": "s23",
+      "time": 1.0,
+      "order": null,
+      "source_row": 642,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.360104791307055
+    },
+    {
+      "subject": "s23",
+      "time": 2.0,
+      "order": null,
+      "source_row": 643,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 180.82131411318437
+    },
+    {
+      "subject": "s23",
+      "time": 2.0,
+      "order": null,
+      "source_row": 644,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.800798361745393
+    },
+    {
+      "subject": "s23",
+      "time": 4.0,
+      "order": null,
+      "source_row": 645,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 177.3835731165501
+    },
+    {
+      "subject": "s23",
+      "time": 4.0,
+      "order": null,
+      "source_row": 646,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.73445314290015
+    },
+    {
+      "subject": "s23",
+      "time": 8.0,
+      "order": null,
+      "source_row": 647,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 92.57851489217799
+    },
+    {
+      "subject": "s23",
+      "time": 8.0,
+      "order": null,
+      "source_row": 648,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.392787513008207
+    },
+    {
+      "subject": "s23",
+      "time": 12.0,
+      "order": null,
+      "source_row": 649,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 49.58764829474169
+    },
+    {
+      "subject": "s23",
+      "time": 12.0,
+      "order": null,
+      "source_row": 650,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.706473756662234
+    },
+    {
+      "subject": "s23",
+      "time": 24.0,
+      "order": null,
+      "source_row": 651,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 1.966515172525665
+    },
+    {
+      "subject": "s23",
+      "time": 24.0,
+      "order": null,
+      "source_row": 652,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.956700742625824
+    },
+    {
+      "subject": "s23",
+      "time": 36.0,
+      "order": null,
+      "source_row": 653,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.10659056986684057
+    },
+    {
+      "subject": "s23",
+      "time": 36.0,
+      "order": null,
+      "source_row": 654,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.076398755646762
+    },
+    {
+      "subject": "s23",
+      "time": 48.0,
+      "order": null,
+      "source_row": 655,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.03896314772722231
+    },
+    {
+      "subject": "s23",
+      "time": 48.0,
+      "order": null,
+      "source_row": 656,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.042577626080792
+    },
+    {
+      "subject": "s23",
+      "time": 72.0,
+      "order": null,
+      "source_row": 657,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.0030536446050892594
+    },
+    {
+      "subject": "s23",
+      "time": 72.0,
+      "order": null,
+      "source_row": 658,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.335482439484208
+    },
+    {
+      "subject": "s23",
+      "time": 96.0,
+      "order": null,
+      "source_row": 659,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.00027781719736906556
+    },
+    {
+      "subject": "s23",
+      "time": 96.0,
+      "order": null,
+      "source_row": 660,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.225010664912965
+    },
+    {
+      "subject": "s23",
+      "time": 120.0,
+      "order": null,
+      "source_row": 661,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.5803830474339655
+    },
+    {
+      "subject": "s23",
+      "time": 168.0,
+      "order": null,
+      "source_row": 662,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.304252738614427
+    },
+    {
+      "subject": "s24",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 663,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 300.0
+    },
+    {
+      "subject": "s24",
+      "time": 0.05,
+      "order": null,
+      "source_row": 664,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 255.74042689440714
+    },
+    {
+      "subject": "s24",
+      "time": 0.05,
+      "order": null,
+      "source_row": 665,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 14.56753480318681
+    },
+    {
+      "subject": "s24",
+      "time": 0.1,
+      "order": null,
+      "source_row": 666,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 290.8583886465434
+    },
+    {
+      "subject": "s24",
+      "time": 0.1,
+      "order": null,
+      "source_row": 667,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.70135336825204
+    },
+    {
+      "subject": "s24",
+      "time": 0.25,
+      "order": null,
+      "source_row": 668,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 273.737388511339
+    },
+    {
+      "subject": "s24",
+      "time": 0.25,
+      "order": null,
+      "source_row": 669,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.575287997053582
+    },
+    {
+      "subject": "s24",
+      "time": 0.5,
+      "order": null,
+      "source_row": 670,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 314.95243005599576
+    },
+    {
+      "subject": "s24",
+      "time": 0.5,
+      "order": null,
+      "source_row": 671,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.765928716759603
+    },
+    {
+      "subject": "s24",
+      "time": 1.0,
+      "order": null,
+      "source_row": 672,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 247.91854942509707
+    },
+    {
+      "subject": "s24",
+      "time": 1.0,
+      "order": null,
+      "source_row": 673,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 14.589737320620282
+    },
+    {
+      "subject": "s24",
+      "time": 2.0,
+      "order": null,
+      "source_row": 674,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 267.04787804988246
+    },
+    {
+      "subject": "s24",
+      "time": 2.0,
+      "order": null,
+      "source_row": 675,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 16.32113790673358
+    },
+    {
+      "subject": "s24",
+      "time": 4.0,
+      "order": null,
+      "source_row": 676,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 181.00278316241014
+    },
+    {
+      "subject": "s24",
+      "time": 4.0,
+      "order": null,
+      "source_row": 677,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 19.48949654707317
+    },
+    {
+      "subject": "s24",
+      "time": 8.0,
+      "order": null,
+      "source_row": 678,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 126.92421757606897
+    },
+    {
+      "subject": "s24",
+      "time": 8.0,
+      "order": null,
+      "source_row": 679,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 19.504149368154476
+    },
+    {
+      "subject": "s24",
+      "time": 12.0,
+      "order": null,
+      "source_row": 680,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 95.81862725571263
+    },
+    {
+      "subject": "s24",
+      "time": 12.0,
+      "order": null,
+      "source_row": 681,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 22.002673040637198
+    },
+    {
+      "subject": "s24",
+      "time": 24.0,
+      "order": null,
+      "source_row": 682,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 16.69804192594526
+    },
+    {
+      "subject": "s24",
+      "time": 24.0,
+      "order": null,
+      "source_row": 683,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 29.827880581197398
+    },
+    {
+      "subject": "s24",
+      "time": 36.0,
+      "order": null,
+      "source_row": 684,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.27924759913192376
+    },
+    {
+      "subject": "s24",
+      "time": 36.0,
+      "order": null,
+      "source_row": 685,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 24.299014358321507
+    },
+    {
+      "subject": "s24",
+      "time": 48.0,
+      "order": null,
+      "source_row": 686,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.06426152391429217
+    },
+    {
+      "subject": "s24",
+      "time": 48.0,
+      "order": null,
+      "source_row": 687,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 19.397034396652653
+    },
+    {
+      "subject": "s24",
+      "time": 72.0,
+      "order": null,
+      "source_row": 688,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.005244419673658553
+    },
+    {
+      "subject": "s24",
+      "time": 72.0,
+      "order": null,
+      "source_row": 689,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.613684991063927
+    },
+    {
+      "subject": "s24",
+      "time": 96.0,
+      "order": null,
+      "source_row": 690,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.00046423951668493927
+    },
+    {
+      "subject": "s24",
+      "time": 96.0,
+      "order": null,
+      "source_row": 691,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 15.412372606423892
+    },
+    {
+      "subject": "s24",
+      "time": 120.0,
+      "order": null,
+      "source_row": 692,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.931310700759239
+    },
+    {
+      "subject": "s24",
+      "time": 168.0,
+      "order": null,
+      "source_row": 693,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.339556452875774
+    },
+    {
+      "subject": "s25",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 694,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 300.0
+    },
+    {
+      "subject": "s25",
+      "time": 0.05,
+      "order": null,
+      "source_row": 695,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 302.8505252331025
+    },
+    {
+      "subject": "s25",
+      "time": 0.05,
+      "order": null,
+      "source_row": 696,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.876831216262476
+    },
+    {
+      "subject": "s25",
+      "time": 0.1,
+      "order": null,
+      "source_row": 697,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 271.68584158816276
+    },
+    {
+      "subject": "s25",
+      "time": 0.1,
+      "order": null,
+      "source_row": 698,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.248806865872115
+    },
+    {
+      "subject": "s25",
+      "time": 0.25,
+      "order": null,
+      "source_row": 699,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 263.6823879353789
+    },
+    {
+      "subject": "s25",
+      "time": 0.25,
+      "order": null,
+      "source_row": 700,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.022345055145679
+    },
+    {
+      "subject": "s25",
+      "time": 0.5,
+      "order": null,
+      "source_row": 701,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 277.102483056382
+    },
+    {
+      "subject": "s25",
+      "time": 0.5,
+      "order": null,
+      "source_row": 702,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.451728026570909
+    },
+    {
+      "subject": "s25",
+      "time": 1.0,
+      "order": null,
+      "source_row": 703,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 317.81477434113395
+    },
+    {
+      "subject": "s25",
+      "time": 1.0,
+      "order": null,
+      "source_row": 704,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.627822558804078
+    },
+    {
+      "subject": "s25",
+      "time": 2.0,
+      "order": null,
+      "source_row": 705,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 246.4550927184614
+    },
+    {
+      "subject": "s25",
+      "time": 2.0,
+      "order": null,
+      "source_row": 706,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.563833233404226
+    },
+    {
+      "subject": "s25",
+      "time": 4.0,
+      "order": null,
+      "source_row": 707,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 173.1447057500491
+    },
+    {
+      "subject": "s25",
+      "time": 4.0,
+      "order": null,
+      "source_row": 708,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.491497539954148
+    },
+    {
+      "subject": "s25",
+      "time": 8.0,
+      "order": null,
+      "source_row": 709,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 104.93832948565974
+    },
+    {
+      "subject": "s25",
+      "time": 8.0,
+      "order": null,
+      "source_row": 710,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.70669183185723
+    },
+    {
+      "subject": "s25",
+      "time": 12.0,
+      "order": null,
+      "source_row": 711,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 58.209348045665614
+    },
+    {
+      "subject": "s25",
+      "time": 12.0,
+      "order": null,
+      "source_row": 712,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.440746617334092
+    },
+    {
+      "subject": "s25",
+      "time": 24.0,
+      "order": null,
+      "source_row": 713,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 7.362519231727771
+    },
+    {
+      "subject": "s25",
+      "time": 24.0,
+      "order": null,
+      "source_row": 714,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.581501041745796
+    },
+    {
+      "subject": "s25",
+      "time": 36.0,
+      "order": null,
+      "source_row": 715,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.15629860702486123
+    },
+    {
+      "subject": "s25",
+      "time": 36.0,
+      "order": null,
+      "source_row": 716,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.746837770342927
+    },
+    {
+      "subject": "s25",
+      "time": 48.0,
+      "order": null,
+      "source_row": 717,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.0495868656967562
+    },
+    {
+      "subject": "s25",
+      "time": 48.0,
+      "order": null,
+      "source_row": 718,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.585218843473424
+    },
+    {
+      "subject": "s25",
+      "time": 72.0,
+      "order": null,
+      "source_row": 719,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.004015414155483344
+    },
+    {
+      "subject": "s25",
+      "time": 72.0,
+      "order": null,
+      "source_row": 720,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.068216306323231
+    },
+    {
+      "subject": "s25",
+      "time": 96.0,
+      "order": null,
+      "source_row": 721,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.0004056125724438584
+    },
+    {
+      "subject": "s25",
+      "time": 96.0,
+      "order": null,
+      "source_row": 722,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.242494255758748
+    },
+    {
+      "subject": "s25",
+      "time": 120.0,
+      "order": null,
+      "source_row": 723,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.029330318931324
+    },
+    {
+      "subject": "s25",
+      "time": 168.0,
+      "order": null,
+      "source_row": 724,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 5.708297978372345
+    },
+    {
+      "subject": "s26",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 725,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 300.0
+    },
+    {
+      "subject": "s26",
+      "time": 0.05,
+      "order": null,
+      "source_row": 726,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 294.5355505717344
+    },
+    {
+      "subject": "s26",
+      "time": 0.05,
+      "order": null,
+      "source_row": 727,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.684013165939223
+    },
+    {
+      "subject": "s26",
+      "time": 0.1,
+      "order": null,
+      "source_row": 728,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 261.86267771271883
+    },
+    {
+      "subject": "s26",
+      "time": 0.1,
+      "order": null,
+      "source_row": 729,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 15.136620603797853
+    },
+    {
+      "subject": "s26",
+      "time": 0.25,
+      "order": null,
+      "source_row": 730,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 276.28510538212356
+    },
+    {
+      "subject": "s26",
+      "time": 0.25,
+      "order": null,
+      "source_row": 731,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 17.43851307278888
+    },
+    {
+      "subject": "s26",
+      "time": 0.5,
+      "order": null,
+      "source_row": 732,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 245.28418756379835
+    },
+    {
+      "subject": "s26",
+      "time": 0.5,
+      "order": null,
+      "source_row": 733,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 17.285818128412636
+    },
+    {
+      "subject": "s26",
+      "time": 1.0,
+      "order": null,
+      "source_row": 734,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 263.24759100192813
+    },
+    {
+      "subject": "s26",
+      "time": 1.0,
+      "order": null,
+      "source_row": 735,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 17.9110156479734
+    },
+    {
+      "subject": "s26",
+      "time": 2.0,
+      "order": null,
+      "source_row": 736,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 237.63178128373812
+    },
+    {
+      "subject": "s26",
+      "time": 2.0,
+      "order": null,
+      "source_row": 737,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 17.176067688614975
+    },
+    {
+      "subject": "s26",
+      "time": 4.0,
+      "order": null,
+      "source_row": 738,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 206.19615755029824
+    },
+    {
+      "subject": "s26",
+      "time": 4.0,
+      "order": null,
+      "source_row": 739,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 25.33017195718847
+    },
+    {
+      "subject": "s26",
+      "time": 8.0,
+      "order": null,
+      "source_row": 740,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 186.98927187949508
+    },
+    {
+      "subject": "s26",
+      "time": 8.0,
+      "order": null,
+      "source_row": 741,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 29.882485698179426
+    },
+    {
+      "subject": "s26",
+      "time": 12.0,
+      "order": null,
+      "source_row": 742,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 100.91338256365248
+    },
+    {
+      "subject": "s26",
+      "time": 12.0,
+      "order": null,
+      "source_row": 743,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 27.221831521852266
+    },
+    {
+      "subject": "s26",
+      "time": 24.0,
+      "order": null,
+      "source_row": 744,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 26.3329017664156
+    },
+    {
+      "subject": "s26",
+      "time": 24.0,
+      "order": null,
+      "source_row": 745,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 28.10775585034475
+    },
+    {
+      "subject": "s26",
+      "time": 36.0,
+      "order": null,
+      "source_row": 746,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.36257672638716737
+    },
+    {
+      "subject": "s26",
+      "time": 36.0,
+      "order": null,
+      "source_row": 747,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 23.82142158202843
+    },
+    {
+      "subject": "s26",
+      "time": 48.0,
+      "order": null,
+      "source_row": 748,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.06326324308867078
+    },
+    {
+      "subject": "s26",
+      "time": 48.0,
+      "order": null,
+      "source_row": 749,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 16.206092938419324
+    },
+    {
+      "subject": "s26",
+      "time": 72.0,
+      "order": null,
+      "source_row": 750,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.006582952492869157
+    },
+    {
+      "subject": "s26",
+      "time": 72.0,
+      "order": null,
+      "source_row": 751,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.714333535969839
+    },
+    {
+      "subject": "s26",
+      "time": 96.0,
+      "order": null,
+      "source_row": 752,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.0005790052925979799
+    },
+    {
+      "subject": "s26",
+      "time": 96.0,
+      "order": null,
+      "source_row": 753,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 15.578193625130147
+    },
+    {
+      "subject": "s26",
+      "time": 120.0,
+      "order": null,
+      "source_row": 754,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 14.808615596101571
+    },
+    {
+      "subject": "s26",
+      "time": 168.0,
+      "order": null,
+      "source_row": 755,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 16.837663707488694
+    },
+    {
+      "subject": "s27",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 756,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 300.0
+    },
+    {
+      "subject": "s27",
+      "time": 0.05,
+      "order": null,
+      "source_row": 757,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 306.05778477078724
+    },
+    {
+      "subject": "s27",
+      "time": 0.05,
+      "order": null,
+      "source_row": 758,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.24408517202044
+    },
+    {
+      "subject": "s27",
+      "time": 0.1,
+      "order": null,
+      "source_row": 759,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 334.45833266690374
+    },
+    {
+      "subject": "s27",
+      "time": 0.1,
+      "order": null,
+      "source_row": 760,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.350362263989975
+    },
+    {
+      "subject": "s27",
+      "time": 0.25,
+      "order": null,
+      "source_row": 761,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 300.14859775681515
+    },
+    {
+      "subject": "s27",
+      "time": 0.25,
+      "order": null,
+      "source_row": 762,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.221100584050106
+    },
+    {
+      "subject": "s27",
+      "time": 0.5,
+      "order": null,
+      "source_row": 763,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 261.1899714011368
+    },
+    {
+      "subject": "s27",
+      "time": 0.5,
+      "order": null,
+      "source_row": 764,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.755863655476537
+    },
+    {
+      "subject": "s27",
+      "time": 1.0,
+      "order": null,
+      "source_row": 765,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 247.45413960598313
+    },
+    {
+      "subject": "s27",
+      "time": 1.0,
+      "order": null,
+      "source_row": 766,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.903164868100898
+    },
+    {
+      "subject": "s27",
+      "time": 2.0,
+      "order": null,
+      "source_row": 767,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 244.13252056794244
+    },
+    {
+      "subject": "s27",
+      "time": 2.0,
+      "order": null,
+      "source_row": 768,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.718070006580499
+    },
+    {
+      "subject": "s27",
+      "time": 4.0,
+      "order": null,
+      "source_row": 769,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 200.24803403088205
+    },
+    {
+      "subject": "s27",
+      "time": 4.0,
+      "order": null,
+      "source_row": 770,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 14.692171384692527
+    },
+    {
+      "subject": "s27",
+      "time": 8.0,
+      "order": null,
+      "source_row": 771,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 141.10907922332066
+    },
+    {
+      "subject": "s27",
+      "time": 8.0,
+      "order": null,
+      "source_row": 772,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 16.77832822681981
+    },
+    {
+      "subject": "s27",
+      "time": 12.0,
+      "order": null,
+      "source_row": 773,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 106.56700795516866
+    },
+    {
+      "subject": "s27",
+      "time": 12.0,
+      "order": null,
+      "source_row": 774,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.19756331249685
+    },
+    {
+      "subject": "s27",
+      "time": 24.0,
+      "order": null,
+      "source_row": 775,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 17.015546936088445
+    },
+    {
+      "subject": "s27",
+      "time": 24.0,
+      "order": null,
+      "source_row": 776,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 18.41834465057821
+    },
+    {
+      "subject": "s27",
+      "time": 36.0,
+      "order": null,
+      "source_row": 777,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.32576777044831223
+    },
+    {
+      "subject": "s27",
+      "time": 36.0,
+      "order": null,
+      "source_row": 778,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 17.047500855050163
+    },
+    {
+      "subject": "s27",
+      "time": 48.0,
+      "order": null,
+      "source_row": 779,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.06604977532826073
+    },
+    {
+      "subject": "s27",
+      "time": 48.0,
+      "order": null,
+      "source_row": 780,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.139935322557074
+    },
+    {
+      "subject": "s27",
+      "time": 72.0,
+      "order": null,
+      "source_row": 781,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.005933868872525257
+    },
+    {
+      "subject": "s27",
+      "time": 72.0,
+      "order": null,
+      "source_row": 782,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.131655776137007
+    },
+    {
+      "subject": "s27",
+      "time": 96.0,
+      "order": null,
+      "source_row": 783,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.0006192133244975577
+    },
+    {
+      "subject": "s27",
+      "time": 96.0,
+      "order": null,
+      "source_row": 784,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.90070669094043
+    },
+    {
+      "subject": "s27",
+      "time": 120.0,
+      "order": null,
+      "source_row": 785,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.846056614411951
+    },
+    {
+      "subject": "s27",
+      "time": 168.0,
+      "order": null,
+      "source_row": 786,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.131835683760714
+    },
+    {
+      "subject": "s28",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 787,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 300.0
+    },
+    {
+      "subject": "s28",
+      "time": 0.05,
+      "order": null,
+      "source_row": 788,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 288.5143785073745
+    },
+    {
+      "subject": "s28",
+      "time": 0.05,
+      "order": null,
+      "source_row": 789,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 16.23609924394636
+    },
+    {
+      "subject": "s28",
+      "time": 0.1,
+      "order": null,
+      "source_row": 790,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 265.20532698806085
+    },
+    {
+      "subject": "s28",
+      "time": 0.1,
+      "order": null,
+      "source_row": 791,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 15.94423755132437
+    },
+    {
+      "subject": "s28",
+      "time": 0.25,
+      "order": null,
+      "source_row": 792,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 281.18484400116625
+    },
+    {
+      "subject": "s28",
+      "time": 0.25,
+      "order": null,
+      "source_row": 793,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 16.699237270443565
+    },
+    {
+      "subject": "s28",
+      "time": 0.5,
+      "order": null,
+      "source_row": 794,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 310.42317338417837
+    },
+    {
+      "subject": "s28",
+      "time": 0.5,
+      "order": null,
+      "source_row": 795,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.607824398002181
+    },
+    {
+      "subject": "s28",
+      "time": 1.0,
+      "order": null,
+      "source_row": 796,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 225.5593373174909
+    },
+    {
+      "subject": "s28",
+      "time": 1.0,
+      "order": null,
+      "source_row": 797,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 19.051796056200033
+    },
+    {
+      "subject": "s28",
+      "time": 2.0,
+      "order": null,
+      "source_row": 798,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 206.38986287315132
+    },
+    {
+      "subject": "s28",
+      "time": 2.0,
+      "order": null,
+      "source_row": 799,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 17.963022478898637
+    },
+    {
+      "subject": "s28",
+      "time": 4.0,
+      "order": null,
+      "source_row": 800,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 154.34802093590815
+    },
+    {
+      "subject": "s28",
+      "time": 4.0,
+      "order": null,
+      "source_row": 801,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 22.170437398273577
+    },
+    {
+      "subject": "s28",
+      "time": 8.0,
+      "order": null,
+      "source_row": 802,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 73.41474604007144
+    },
+    {
+      "subject": "s28",
+      "time": 8.0,
+      "order": null,
+      "source_row": 803,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 27.458122931782178
+    },
+    {
+      "subject": "s28",
+      "time": 12.0,
+      "order": null,
+      "source_row": 804,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 34.31031458842852
+    },
+    {
+      "subject": "s28",
+      "time": 12.0,
+      "order": null,
+      "source_row": 805,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 26.9554413366664
+    },
+    {
+      "subject": "s28",
+      "time": 24.0,
+      "order": null,
+      "source_row": 806,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.29535273955937835
+    },
+    {
+      "subject": "s28",
+      "time": 24.0,
+      "order": null,
+      "source_row": 807,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 26.321561654799872
+    },
+    {
+      "subject": "s28",
+      "time": 36.0,
+      "order": null,
+      "source_row": 808,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.06332345057534641
+    },
+    {
+      "subject": "s28",
+      "time": 36.0,
+      "order": null,
+      "source_row": 809,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 20.58845846914238
+    },
+    {
+      "subject": "s28",
+      "time": 48.0,
+      "order": null,
+      "source_row": 810,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.01666574033670687
+    },
+    {
+      "subject": "s28",
+      "time": 48.0,
+      "order": null,
+      "source_row": 811,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 18.812627837875183
+    },
+    {
+      "subject": "s28",
+      "time": 72.0,
+      "order": null,
+      "source_row": 812,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.0015211494221155158
+    },
+    {
+      "subject": "s28",
+      "time": 72.0,
+      "order": null,
+      "source_row": 813,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 19.063136321932806
+    },
+    {
+      "subject": "s28",
+      "time": 96.0,
+      "order": null,
+      "source_row": 814,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.0001290197420890054
+    },
+    {
+      "subject": "s28",
+      "time": 96.0,
+      "order": null,
+      "source_row": 815,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 18.10247903753659
+    },
+    {
+      "subject": "s28",
+      "time": 120.0,
+      "order": null,
+      "source_row": 816,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 16.72415089423604
+    },
+    {
+      "subject": "s28",
+      "time": 168.0,
+      "order": null,
+      "source_row": 817,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 16.81104482714363
+    },
+    {
+      "subject": "s29",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 818,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 300.0
+    },
+    {
+      "subject": "s29",
+      "time": 0.05,
+      "order": null,
+      "source_row": 819,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 263.08073902513985
+    },
+    {
+      "subject": "s29",
+      "time": 0.05,
+      "order": null,
+      "source_row": 820,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.089623830094716
+    },
+    {
+      "subject": "s29",
+      "time": 0.1,
+      "order": null,
+      "source_row": 821,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 262.5817801701101
+    },
+    {
+      "subject": "s29",
+      "time": 0.1,
+      "order": null,
+      "source_row": 822,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.170745830813317
+    },
+    {
+      "subject": "s29",
+      "time": 0.25,
+      "order": null,
+      "source_row": 823,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 248.37367662213916
+    },
+    {
+      "subject": "s29",
+      "time": 0.25,
+      "order": null,
+      "source_row": 824,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 5.852423513252747
+    },
+    {
+      "subject": "s29",
+      "time": 0.5,
+      "order": null,
+      "source_row": 825,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 231.11108723153905
+    },
+    {
+      "subject": "s29",
+      "time": 0.5,
+      "order": null,
+      "source_row": 826,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.515042506445952
+    },
+    {
+      "subject": "s29",
+      "time": 1.0,
+      "order": null,
+      "source_row": 827,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 287.68314209528165
+    },
+    {
+      "subject": "s29",
+      "time": 1.0,
+      "order": null,
+      "source_row": 828,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.7638701660426115
+    },
+    {
+      "subject": "s29",
+      "time": 2.0,
+      "order": null,
+      "source_row": 829,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 188.44526722645026
+    },
+    {
+      "subject": "s29",
+      "time": 2.0,
+      "order": null,
+      "source_row": 830,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.648024485040584
+    },
+    {
+      "subject": "s29",
+      "time": 4.0,
+      "order": null,
+      "source_row": 831,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 158.24085214764494
+    },
+    {
+      "subject": "s29",
+      "time": 4.0,
+      "order": null,
+      "source_row": 832,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.581539814422705
+    },
+    {
+      "subject": "s29",
+      "time": 8.0,
+      "order": null,
+      "source_row": 833,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 83.59080720879602
+    },
+    {
+      "subject": "s29",
+      "time": 8.0,
+      "order": null,
+      "source_row": 834,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.15556357057819
+    },
+    {
+      "subject": "s29",
+      "time": 12.0,
+      "order": null,
+      "source_row": 835,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 46.064714759610276
+    },
+    {
+      "subject": "s29",
+      "time": 12.0,
+      "order": null,
+      "source_row": 836,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.996292360921565
+    },
+    {
+      "subject": "s29",
+      "time": 24.0,
+      "order": null,
+      "source_row": 837,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 1.6514237588161438
+    },
+    {
+      "subject": "s29",
+      "time": 24.0,
+      "order": null,
+      "source_row": 838,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.917071110055284
+    },
+    {
+      "subject": "s29",
+      "time": 36.0,
+      "order": null,
+      "source_row": 839,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.10943362811582821
+    },
+    {
+      "subject": "s29",
+      "time": 36.0,
+      "order": null,
+      "source_row": 840,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.439046700596585
+    },
+    {
+      "subject": "s29",
+      "time": 48.0,
+      "order": null,
+      "source_row": 841,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.03112378922313806
+    },
+    {
+      "subject": "s29",
+      "time": 48.0,
+      "order": null,
+      "source_row": 842,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.9519742461855545
+    },
+    {
+      "subject": "s29",
+      "time": 72.0,
+      "order": null,
+      "source_row": 843,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.002477728278396203
+    },
+    {
+      "subject": "s29",
+      "time": 72.0,
+      "order": null,
+      "source_row": 844,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.184284450335096
+    },
+    {
+      "subject": "s29",
+      "time": 96.0,
+      "order": null,
+      "source_row": 845,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.00026368445967751603
+    },
+    {
+      "subject": "s29",
+      "time": 96.0,
+      "order": null,
+      "source_row": 846,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.750527345176579
+    },
+    {
+      "subject": "s29",
+      "time": 120.0,
+      "order": null,
+      "source_row": 847,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 5.986505938494546
+    },
+    {
+      "subject": "s29",
+      "time": 168.0,
+      "order": null,
+      "source_row": 848,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.145535177531028
+    },
+    {
+      "subject": "s30",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 849,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 300.0
+    },
+    {
+      "subject": "s30",
+      "time": 0.05,
+      "order": null,
+      "source_row": 850,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 278.0493210611957
+    },
+    {
+      "subject": "s30",
+      "time": 0.05,
+      "order": null,
+      "source_row": 851,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.368956367917022
+    },
+    {
+      "subject": "s30",
+      "time": 0.1,
+      "order": null,
+      "source_row": 852,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 325.83594499265035
+    },
+    {
+      "subject": "s30",
+      "time": 0.1,
+      "order": null,
+      "source_row": 853,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.360401418501879
+    },
+    {
+      "subject": "s30",
+      "time": 0.25,
+      "order": null,
+      "source_row": 854,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 328.87088070006797
+    },
+    {
+      "subject": "s30",
+      "time": 0.25,
+      "order": null,
+      "source_row": 855,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.26155307110649
+    },
+    {
+      "subject": "s30",
+      "time": 0.5,
+      "order": null,
+      "source_row": 856,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 237.22832142056686
+    },
+    {
+      "subject": "s30",
+      "time": 0.5,
+      "order": null,
+      "source_row": 857,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.873369453194001
+    },
+    {
+      "subject": "s30",
+      "time": 1.0,
+      "order": null,
+      "source_row": 858,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 249.57490180667716
+    },
+    {
+      "subject": "s30",
+      "time": 1.0,
+      "order": null,
+      "source_row": 859,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 8.471541937200245
+    },
+    {
+      "subject": "s30",
+      "time": 2.0,
+      "order": null,
+      "source_row": 860,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 247.45869451631046
+    },
+    {
+      "subject": "s30",
+      "time": 2.0,
+      "order": null,
+      "source_row": 861,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.664870431442615
+    },
+    {
+      "subject": "s30",
+      "time": 4.0,
+      "order": null,
+      "source_row": 862,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 239.16233555536897
+    },
+    {
+      "subject": "s30",
+      "time": 4.0,
+      "order": null,
+      "source_row": 863,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 10.206306554672038
+    },
+    {
+      "subject": "s30",
+      "time": 8.0,
+      "order": null,
+      "source_row": 864,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 159.09345345238285
+    },
+    {
+      "subject": "s30",
+      "time": 8.0,
+      "order": null,
+      "source_row": 865,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 9.334546394365212
+    },
+    {
+      "subject": "s30",
+      "time": 12.0,
+      "order": null,
+      "source_row": 866,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 121.47801189421101
+    },
+    {
+      "subject": "s30",
+      "time": 12.0,
+      "order": null,
+      "source_row": 867,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.786805040994041
+    },
+    {
+      "subject": "s30",
+      "time": 24.0,
+      "order": null,
+      "source_row": 868,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 46.208276629591786
+    },
+    {
+      "subject": "s30",
+      "time": 24.0,
+      "order": null,
+      "source_row": 869,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 12.434481172855444
+    },
+    {
+      "subject": "s30",
+      "time": 36.0,
+      "order": null,
+      "source_row": 870,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 7.076858778954658
+    },
+    {
+      "subject": "s30",
+      "time": 36.0,
+      "order": null,
+      "source_row": 871,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 13.144197820612394
+    },
+    {
+      "subject": "s30",
+      "time": 48.0,
+      "order": null,
+      "source_row": 872,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.2121576129542005
+    },
+    {
+      "subject": "s30",
+      "time": 48.0,
+      "order": null,
+      "source_row": 873,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 11.592814811146448
+    },
+    {
+      "subject": "s30",
+      "time": 72.0,
+      "order": null,
+      "source_row": 874,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.01907760677533924
+    },
+    {
+      "subject": "s30",
+      "time": 72.0,
+      "order": null,
+      "source_row": 875,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 7.271958987777748
+    },
+    {
+      "subject": "s30",
+      "time": 96.0,
+      "order": null,
+      "source_row": 876,
+      "endpoint": "FREE_DRUG",
+      "kind": "observation",
+      "value": 0.0016197624285367903
+    },
+    {
+      "subject": "s30",
+      "time": 96.0,
+      "order": null,
+      "source_row": 877,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 5.81999686424099
+    },
+    {
+      "subject": "s30",
+      "time": 120.0,
+      "order": null,
+      "source_row": 878,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.155634366050018
+    },
+    {
+      "subject": "s30",
+      "time": 168.0,
+      "order": null,
+      "source_row": 879,
+      "endpoint": "TOTAL_TARGET",
+      "kind": "observation",
+      "value": 6.833954104611401
+    }
+  ]
+}

@@ -1,0 +1,452 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "global_start_full_tmdd",
+    "parameters": [
+      {
+        "id": "KEL",
+        "value": 0.1,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "KON",
+        "value": 1.0,
+        "unit": {
+          "symbol": "1/(nmol.h)"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "KOFF",
+        "value": 0.2,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "KSYN",
+        "value": 2.0,
+        "unit": {
+          "symbol": "nmol/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "KDEG",
+        "value": 0.2,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "KINT",
+        "value": 0.1,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "PROP_C",
+        "value": 0.1,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      },
+      {
+        "id": "PROP_RTOT",
+        "value": 0.1,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_KEL",
+          "ETA_KSYN"
+        ],
+        "covariance": [
+          [
+            0.09,
+            0.0
+          ],
+          [
+            0.0,
+            0.09
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "KEL_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "KEL"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_KEL"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "KSYN_i",
+        "unit": {
+          "symbol": "nmol/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "KSYN"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_KSYN"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "R0_i",
+        "unit": {
+          "symbol": "nmol"
+        },
+        "expression": {
+          "op": "divide",
+          "numerator": {
+            "op": "multiply",
+            "args": [
+              {
+                "op": "fixed",
+                "id": "KSYN"
+              },
+              {
+                "op": "exp",
+                "arg": {
+                  "op": "random_effect",
+                  "id": "ETA_KSYN"
+                }
+              }
+            ]
+          },
+          "denominator": {
+            "op": "fixed",
+            "id": "KDEG"
+          }
+        }
+      },
+      {
+        "id": "KON_i",
+        "unit": {
+          "symbol": "1/(nmol.h)"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "KON"
+        }
+      },
+      {
+        "id": "KOFF_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "KOFF"
+        }
+      },
+      {
+        "id": "KDEG_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "KDEG"
+        }
+      },
+      {
+        "id": "KINT_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "KINT"
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "TMDD",
+        "compartments": [
+          "C",
+          "R",
+          "RC"
+        ],
+        "derivatives": [
+          {
+            "op": "add",
+            "args": [
+              {
+                "op": "negate",
+                "arg": {
+                  "op": "multiply",
+                  "args": [
+                    {
+                      "op": "individual",
+                      "id": "KEL_i"
+                    },
+                    {
+                      "op": "state",
+                      "id": "C"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "negate",
+                "arg": {
+                  "op": "multiply",
+                  "args": [
+                    {
+                      "op": "individual",
+                      "id": "KON_i"
+                    },
+                    {
+                      "op": "state",
+                      "id": "C"
+                    },
+                    {
+                      "op": "state",
+                      "id": "R"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "multiply",
+                "args": [
+                  {
+                    "op": "individual",
+                    "id": "KOFF_i"
+                  },
+                  {
+                    "op": "state",
+                    "id": "RC"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "add",
+            "args": [
+              {
+                "op": "individual",
+                "id": "KSYN_i"
+              },
+              {
+                "op": "negate",
+                "arg": {
+                  "op": "multiply",
+                  "args": [
+                    {
+                      "op": "individual",
+                      "id": "KDEG_i"
+                    },
+                    {
+                      "op": "state",
+                      "id": "R"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "negate",
+                "arg": {
+                  "op": "multiply",
+                  "args": [
+                    {
+                      "op": "individual",
+                      "id": "KON_i"
+                    },
+                    {
+                      "op": "state",
+                      "id": "C"
+                    },
+                    {
+                      "op": "state",
+                      "id": "R"
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "multiply",
+                "args": [
+                  {
+                    "op": "individual",
+                    "id": "KOFF_i"
+                  },
+                  {
+                    "op": "state",
+                    "id": "RC"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "add",
+            "args": [
+              {
+                "op": "multiply",
+                "args": [
+                  {
+                    "op": "individual",
+                    "id": "KON_i"
+                  },
+                  {
+                    "op": "state",
+                    "id": "C"
+                  },
+                  {
+                    "op": "state",
+                    "id": "R"
+                  }
+                ]
+              },
+              {
+                "op": "negate",
+                "arg": {
+                  "op": "multiply",
+                  "args": [
+                    {
+                      "op": "add",
+                      "args": [
+                        {
+                          "op": "individual",
+                          "id": "KOFF_i"
+                        },
+                        {
+                          "op": "individual",
+                          "id": "KINT_i"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "state",
+                      "id": "RC"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "dosing": {
+          "mode": "routes",
+          "iv": {
+            "compartment": "C"
+          }
+        },
+        "initial_state": {
+          "R": {
+            "source": "individual",
+            "id": "R0_i"
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "FREE_DRUG",
+        "component": "TMDD",
+        "prediction": {
+          "compartment": {
+            "id": "C"
+          }
+        },
+        "likelihood": {
+          "kind": "proportional_normal",
+          "sigma_prop": "PROP_C"
+        }
+      },
+      {
+        "id": "TOTAL_TARGET",
+        "component": "TMDD",
+        "prediction": {
+          "output": {
+            "id": "RTOT"
+          }
+        },
+        "likelihood": {
+          "kind": "proportional_normal",
+          "sigma_prop": "PROP_RTOT"
+        }
+      }
+    ],
+    "interface": {
+      "inputs": [],
+      "outputs": [
+        {
+          "id": "RTOT",
+          "expression": {
+            "op": "add",
+            "args": [
+              {
+                "op": "state",
+                "id": "R"
+              },
+              {
+                "op": "state",
+                "id": "RC"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.generic_ode"
+  ],
+  "extensions": {}
+}

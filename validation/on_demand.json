@@ -415,6 +415,9 @@
   "global-start-full": {
    "class": "core"
   },
+  "global-start-identifiability": {
+   "class": "core"
+  },
   "group-hub-mbma-recovery-full": {
    "class": "core"
   },

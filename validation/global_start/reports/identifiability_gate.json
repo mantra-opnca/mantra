@@ -1,0 +1,283 @@
+{
+  "schema": "mantra.global-start-identifiability-gate/v1alpha1",
+  "issue": 306,
+  "stage": "C8",
+  "head": "fc09d01065800fac9fd6055da70195291e1c8a54",
+  "working_tree_dirty": null,
+  "note": "head is the commit checked out when the gate ran, read from .git; whether the tree was clean is not recorded (no git command is run). The fixtures' hashes below are what the comparison harness checks.",
+  "binary": "target/release/mantra",
+  "search_box": {
+    "chart_radius": 2.302585092994046,
+    "description": "+/- log(10) around the truth in every structural chart coordinate"
+  },
+  "structural": "cited, never claimed by MANTRA: see IDENTIFIABILITY.md",
+  "fixtures": {
+    "full_tmdd": {
+      "model": "validation/global_start/fixtures/full_tmdd.model.json",
+      "events": "validation/global_start/fixtures/full_tmdd.events.json",
+      "sha256": {
+        "model": "39f3e29eec6342e7a5d23547d807df3ec00bff813922ca20cee1d2a2e1eb7cb2",
+        "events": "c71f52a68c1c6eb2f56c7bcf42bfb1dbb3a6343760b50f2181cdaf843d5f870b"
+      },
+      "checks": {
+        "structural": {
+          "pass": true,
+          "reasons": [
+            "the published result is cited in IDENTIFIABILITY.md (external evidence, not a MANTRA claim)",
+            "SymPy Lie-derivative rank 6 of 6 for free drug C and total target R + RC, three IV doses"
+          ]
+        },
+        "local": {
+          "pass": true,
+          "reasons": [
+            "eta_zero_expected_fim: truth locally identified; 32 audited point(s), 9 exception(s), every one justified (predictions >= 1.0 residual SD from the truth's)"
+          ]
+        },
+        "ambiguity_probe": {
+          "pass": true,
+          "reasons": [
+            "64 starts run: 64 to the truth, 0 to an alternative, 0 not converged, 0 failed, 0 stationary non-equivalent",
+            "no separated alternative and no connected continuum found"
+          ]
+        },
+        "recovery": {
+          "pass": true,
+          "reasons": [
+            "converged: True",
+            "uncertainty_qualified: True",
+            "metric_full_rank: True",
+            "no_ridge: True",
+            "metric_positive_definite: True",
+            "every_coordinate_within_tolerance: True",
+            "max |z| = 2.69 (tolerance 3.0)"
+          ]
+        }
+      },
+      "reference_basin_set": [
+        {
+          "basin": "truth",
+          "natural_values": {
+            "KEL": 0.1,
+            "KON": 1.0,
+            "KOFF": 0.2,
+            "KSYN": 2.0,
+            "KDEG": 0.2,
+            "KINT": 0.1
+          }
+        }
+      ],
+      "pass": true,
+      "wall_seconds": 27.7
+    },
+    "tcl_viral": {
+      "model": "validation/global_start/fixtures/tcl_viral.model.json",
+      "events": "validation/global_start/fixtures/tcl_viral.events.json",
+      "sha256": {
+        "model": "dfe32359c422035bd968223d28130ace2ba26ab777caa4fad70cdffc32a95f97",
+        "events": "9c87258c5a9107e67f76118a9ff557da4eced72defc1094e20b15726ed08187f"
+      },
+      "checks": {
+        "structural": {
+          "pass": true,
+          "reasons": [
+            "the published result is cited in IDENTIFIABILITY.md (external evidence, not a MANTRA claim)",
+            "SymPy Lie-derivative rank 5 of 5 for viral load, T0 fixed (tau(0) = 1), iota(0) = 0, V(0) = V0 estimated"
+          ]
+        },
+        "local": {
+          "pass": true,
+          "reasons": [
+            "eta_zero_expected_fim: truth locally identified; 33 audited point(s), 29 exception(s), every one justified (predictions >= 1.0 residual SD from the truth's)"
+          ]
+        },
+        "ambiguity_probe": {
+          "pass": true,
+          "reasons": [
+            "separated alternative explained by the decay_rate_exchange symmetry: joins the reference basin set (design discrepancy 8.44e-07 residual SD)",
+            "64 starts run: 18 to the truth, 21 to an alternative, 25 not converged, 0 failed, 0 stationary non-equivalent"
+          ]
+        },
+        "recovery": {
+          "pass": true,
+          "reasons": [
+            "converged: True",
+            "uncertainty_qualified: True",
+            "metric_full_rank: True",
+            "no_ridge: True",
+            "metric_positive_definite: True",
+            "every_coordinate_within_tolerance: True",
+            "max |z| = 1.76 (tolerance 3.0)"
+          ]
+        }
+      },
+      "reference_basin_set": [
+        {
+          "basin": "truth",
+          "natural_values": {
+            "BETA": 2.7e-05,
+            "DELTA": 4.0,
+            "PT0": 4800000.0,
+            "CLEAR": 3.0,
+            "V0": 0.093
+          }
+        },
+        {
+          "basin": "decay_rate_exchange",
+          "natural_values": {
+            "BETA": 2.7000025049187614e-05,
+            "DELTA": 3.00000133940644,
+            "PT0": 4799995.194253425,
+            "CLEAR": 3.9999945782222968,
+            "V0": 0.10153561815958508
+          },
+          "design_discrepancy": 8.444539166756723e-07,
+          "separation": 0.28768162598306724
+        }
+      ],
+      "pass": true,
+      "wall_seconds": 34.2
+    },
+    "tcl_viral_censored": {
+      "model": "validation/global_start/fixtures/tcl_viral_censored.model.json",
+      "events": "validation/global_start/fixtures/tcl_viral_censored.events.json",
+      "sha256": {
+        "model": "dfe32359c422035bd968223d28130ace2ba26ab777caa4fad70cdffc32a95f97",
+        "events": "b546a26880040cdd1cc621d94beaecff831e405f2febe21dd008126a0b76f230"
+      },
+      "checks": {
+        "structural": {
+          "pass": true,
+          "reasons": [
+            "the published result is cited in IDENTIFIABILITY.md (external evidence, not a MANTRA claim)",
+            "SymPy Lie-derivative rank 5 of 5 for viral load, T0 fixed (tau(0) = 1), iota(0) = 0, V(0) = V0 estimated",
+            "censoring is a property of the data, not of the noise-free output: the uncensored fixture's structural result is the one that applies"
+          ]
+        },
+        "local": {
+          "pass": true,
+          "reasons": [
+            "monte_carlo_expected_fim: truth locally identified; 1 audited point(s), 0 exception(s), every one justified (predictions >= 1.0 residual SD from the truth's)",
+            "eta_zero_expected_fim_censored_as_observed: truth locally identified; 33 audited point(s), 29 exception(s), every one justified (predictions >= 1.0 residual SD from the truth's)"
+          ]
+        },
+        "ambiguity_probe": {
+          "pass": true,
+          "reasons": [
+            "separated alternative explained by the decay_rate_exchange symmetry: joins the reference basin set (design discrepancy 8.44e-07 residual SD)",
+            "64 starts run: 19 to the truth, 19 to an alternative, 26 not converged, 0 failed, 0 stationary non-equivalent"
+          ]
+        },
+        "recovery": {
+          "pass": true,
+          "reasons": [
+            "converged: True",
+            "uncertainty_qualified: True",
+            "metric_full_rank: True",
+            "no_ridge: True",
+            "metric_positive_definite: True",
+            "every_coordinate_within_tolerance: True",
+            "max |z| = 2.03 (tolerance 3.0)"
+          ]
+        }
+      },
+      "reference_basin_set": [
+        {
+          "basin": "truth",
+          "natural_values": {
+            "BETA": 2.7e-05,
+            "DELTA": 4.0,
+            "PT0": 4800000.0,
+            "CLEAR": 3.0,
+            "V0": 0.093
+          }
+        },
+        {
+          "basin": "decay_rate_exchange",
+          "natural_values": {
+            "BETA": 2.7000025052890496e-05,
+            "DELTA": 3.0000013394315452,
+            "PT0": 4799995.193481862,
+            "CLEAR": 3.9999945778466945,
+            "V0": 0.10153561815457263
+          },
+          "design_discrepancy": 8.444539173532151e-07,
+          "separation": 0.2876816259746988
+        }
+      ],
+      "pass": true,
+      "wall_seconds": 323.1
+    },
+    "emax_turnover": {
+      "model": "validation/global_start/fixtures/emax_turnover.model.json",
+      "events": "validation/global_start/fixtures/emax_turnover.events.json",
+      "sha256": {
+        "model": "07ccadd81c07180abbf0c46f33792fb2e1efc5d23232be6a33b51dabd7db0715",
+        "events": "454197fc5dc06a967accc92b461c93e1853588fc44f1309c9bb1657be9776d78"
+      },
+      "checks": {
+        "structural": {
+          "pass": true,
+          "reasons": [
+            "the published result is cited in IDENTIFIABILITY.md (external evidence, not a MANTRA claim)",
+            "SymPy Lie-derivative rank 7 of 7 for concentration and response, three oral doses"
+          ]
+        },
+        "local": {
+          "pass": true,
+          "reasons": [
+            "eta_zero_expected_fim: truth locally identified; 33 audited point(s), 10 exception(s), every one justified (predictions >= 1.0 residual SD from the truth's)"
+          ]
+        },
+        "ambiguity_probe": {
+          "pass": true,
+          "reasons": [
+            "separated alternative explained by the flip_flop symmetry: joins the reference basin set (design discrepancy 4.74e-07 residual SD)",
+            "64 starts run: 47 to the truth, 17 to an alternative, 0 not converged, 0 failed, 0 stationary non-equivalent"
+          ]
+        },
+        "recovery": {
+          "pass": true,
+          "reasons": [
+            "converged: True",
+            "uncertainty_qualified: True",
+            "metric_full_rank: True",
+            "no_ridge: True",
+            "metric_positive_definite: True",
+            "every_coordinate_within_tolerance: True",
+            "max |z| = 1.98 (tolerance 3.0)"
+          ]
+        }
+      },
+      "reference_basin_set": [
+        {
+          "basin": "truth",
+          "natural_values": {
+            "KA": 0.5,
+            "CL": 1.0,
+            "V": 10.0,
+            "R0": 100.0,
+            "KOUT": 0.2,
+            "EMAX": 3.0,
+            "EC50": 2.0
+          }
+        },
+        {
+          "basin": "flip_flop",
+          "natural_values": {
+            "KA": 0.10000000597304079,
+            "CL": 0.999999982754464,
+            "V": 2.0000001713154827,
+            "R0": 99.99999978660736,
+            "KOUT": 0.19999998223512622,
+            "EMAX": 3.0000002671673602,
+            "EC50": 2.000000296067183
+          },
+          "design_discrepancy": 4.740771978252685e-07,
+          "separation": 1.609437852703694
+        }
+      ],
+      "pass": true,
+      "wall_seconds": 13.8
+    }
+  }
+}

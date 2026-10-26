@@ -1,0 +1,448 @@
+{
+  "schema": "mantra.global-start-fixtures/v1alpha1",
+  "issue": 306,
+  "stage": "C8",
+  "generator": "validation/global_start/generate_fixtures.py",
+  "simulator": "mantra simulate --seed",
+  "fixtures": {
+    "full_tmdd": {
+      "model": "validation/global_start/fixtures/full_tmdd.model.json",
+      "events": "validation/global_start/fixtures/full_tmdd.events.json",
+      "seed": 2026103061,
+      "simulation": "mantra simulate --seed (random effects and residual noise drawn, ChaCha8, one thread)",
+      "design": {
+        "subjects": 30,
+        "arms": [
+          {
+            "arm": "iv_3_nmol",
+            "subjects": 10,
+            "doses": [
+              {
+                "time": 0.0,
+                "administration": "iv",
+                "amount": 3.0
+              }
+            ],
+            "observation_times": [
+              0.05,
+              0.1,
+              0.25,
+              0.5,
+              1.0,
+              2.0,
+              4.0,
+              8.0,
+              12.0,
+              24.0,
+              36.0,
+              48.0,
+              72.0,
+              96.0,
+              120.0,
+              168.0
+            ],
+            "endpoints": [
+              "FREE_DRUG",
+              "TOTAL_TARGET"
+            ]
+          },
+          {
+            "arm": "iv_30_nmol",
+            "subjects": 10,
+            "doses": [
+              {
+                "time": 0.0,
+                "administration": "iv",
+                "amount": 30.0
+              }
+            ],
+            "observation_times": [
+              0.05,
+              0.1,
+              0.25,
+              0.5,
+              1.0,
+              2.0,
+              4.0,
+              8.0,
+              12.0,
+              24.0,
+              36.0,
+              48.0,
+              72.0,
+              96.0,
+              120.0,
+              168.0
+            ],
+            "endpoints": [
+              "FREE_DRUG",
+              "TOTAL_TARGET"
+            ]
+          },
+          {
+            "arm": "iv_300_nmol",
+            "subjects": 10,
+            "doses": [
+              {
+                "time": 0.0,
+                "administration": "iv",
+                "amount": 300.0
+              }
+            ],
+            "observation_times": [
+              0.05,
+              0.1,
+              0.25,
+              0.5,
+              1.0,
+              2.0,
+              4.0,
+              8.0,
+              12.0,
+              24.0,
+              36.0,
+              48.0,
+              72.0,
+              96.0,
+              120.0,
+              168.0
+            ],
+            "endpoints": [
+              "FREE_DRUG",
+              "TOTAL_TARGET"
+            ]
+          }
+        ],
+        "records_by_kind": {
+          "dose": 30,
+          "observation": 850
+        }
+      },
+      "truth": {
+        "theta": {
+          "KEL": 0.1,
+          "KON": 1.0,
+          "KOFF": 0.2,
+          "KSYN": 2.0,
+          "KDEG": 0.2,
+          "KINT": 0.1
+        },
+        "residual": {
+          "PROP_C": 0.1,
+          "PROP_RTOT": 0.1
+        },
+        "omega": [
+          [
+            0.09,
+            0.0
+          ],
+          [
+            0.0,
+            0.09
+          ]
+        ],
+        "omega_effects": [
+          "ETA_KEL",
+          "ETA_KSYN"
+        ]
+      },
+      "sha256": {
+        "model": "39f3e29eec6342e7a5d23547d807df3ec00bff813922ca20cee1d2a2e1eb7cb2",
+        "events": "c71f52a68c1c6eb2f56c7bcf42bfb1dbb3a6343760b50f2181cdaf843d5f870b"
+      }
+    },
+    "tcl_viral": {
+      "model": "validation/global_start/fixtures/tcl_viral.model.json",
+      "events": "validation/global_start/fixtures/tcl_viral.events.json",
+      "seed": 2026103062,
+      "simulation": "mantra simulate --seed (random effects and residual noise drawn, ChaCha8, one thread)",
+      "design": {
+        "subjects": 30,
+        "arms": [
+          {
+            "arm": "untreated",
+            "subjects": 30,
+            "doses": [],
+            "observation_times": [
+              0.5,
+              1.0,
+              1.5,
+              2.0,
+              2.5,
+              3.0,
+              4.0,
+              5.0,
+              6.0,
+              7.0,
+              8.0,
+              10.0
+            ],
+            "endpoints": [
+              "LOG10_VIRAL_LOAD"
+            ]
+          }
+        ],
+        "records_by_kind": {
+          "observation": 360
+        }
+      },
+      "truth": {
+        "theta": {
+          "BETA": 2.7e-05,
+          "DELTA": 4.0,
+          "PT0": 4800000.0,
+          "CLEAR": 3.0,
+          "V0": 0.093
+        },
+        "residual": {
+          "SIGMA_LOG10V": 0.25
+        },
+        "omega": [
+          [
+            0.09,
+            0.0
+          ],
+          [
+            0.0,
+            0.09
+          ]
+        ],
+        "omega_effects": [
+          "ETA_BETA",
+          "ETA_DELTA"
+        ],
+        "fixed": {
+          "T0": 400000000.0
+        }
+      },
+      "sha256": {
+        "model": "dfe32359c422035bd968223d28130ace2ba26ab777caa4fad70cdffc32a95f97",
+        "events": "9c87258c5a9107e67f76118a9ff557da4eced72defc1094e20b15726ed08187f"
+      }
+    },
+    "tcl_viral_censored": {
+      "model": "validation/global_start/fixtures/tcl_viral_censored.model.json",
+      "events": "validation/global_start/fixtures/tcl_viral_censored.events.json",
+      "seed": 2026103062,
+      "data_from": "tcl_viral",
+      "censoring": {
+        "lloq": {
+          "LOG10_VIRAL_LOAD": 0.5
+        },
+        "counts": {
+          "LOG10_VIRAL_LOAD": {
+            "observed": 267,
+            "censored": 93
+          }
+        }
+      },
+      "design": {
+        "subjects": 30,
+        "arms": [
+          {
+            "arm": "untreated",
+            "subjects": 30,
+            "doses": [],
+            "observation_times": [
+              0.5,
+              1.0,
+              1.5,
+              2.0,
+              2.5,
+              3.0,
+              4.0,
+              5.0,
+              6.0,
+              7.0,
+              8.0,
+              10.0
+            ],
+            "endpoints": [
+              "LOG10_VIRAL_LOAD"
+            ]
+          }
+        ],
+        "records_by_kind": {
+          "censored_observation": 93,
+          "observation": 267
+        }
+      },
+      "truth": {
+        "theta": {
+          "BETA": 2.7e-05,
+          "DELTA": 4.0,
+          "PT0": 4800000.0,
+          "CLEAR": 3.0,
+          "V0": 0.093
+        },
+        "residual": {
+          "SIGMA_LOG10V": 0.25
+        },
+        "omega": [
+          [
+            0.09,
+            0.0
+          ],
+          [
+            0.0,
+            0.09
+          ]
+        ],
+        "omega_effects": [
+          "ETA_BETA",
+          "ETA_DELTA"
+        ],
+        "fixed": {
+          "T0": 400000000.0
+        }
+      },
+      "sha256": {
+        "model": "dfe32359c422035bd968223d28130ace2ba26ab777caa4fad70cdffc32a95f97",
+        "events": "b546a26880040cdd1cc621d94beaecff831e405f2febe21dd008126a0b76f230"
+      }
+    },
+    "emax_turnover": {
+      "model": "validation/global_start/fixtures/emax_turnover.model.json",
+      "events": "validation/global_start/fixtures/emax_turnover.events.json",
+      "seed": 2026103063,
+      "simulation": "mantra simulate --seed (random effects and residual noise drawn, ChaCha8, one thread)",
+      "design": {
+        "subjects": 30,
+        "arms": [
+          {
+            "arm": "oral_10_mg",
+            "subjects": 10,
+            "doses": [
+              {
+                "time": 0.0,
+                "administration": "extravascular",
+                "amount": 10.0
+              }
+            ],
+            "observation_times": [
+              0.5,
+              1.0,
+              2.0,
+              4.0,
+              6.0,
+              8.0,
+              12.0,
+              16.0,
+              24.0,
+              36.0,
+              48.0,
+              72.0
+            ],
+            "endpoints": [
+              "CONCENTRATION",
+              "RESPONSE_OBS"
+            ]
+          },
+          {
+            "arm": "oral_50_mg",
+            "subjects": 10,
+            "doses": [
+              {
+                "time": 0.0,
+                "administration": "extravascular",
+                "amount": 50.0
+              }
+            ],
+            "observation_times": [
+              0.5,
+              1.0,
+              2.0,
+              4.0,
+              6.0,
+              8.0,
+              12.0,
+              16.0,
+              24.0,
+              36.0,
+              48.0,
+              72.0
+            ],
+            "endpoints": [
+              "CONCENTRATION",
+              "RESPONSE_OBS"
+            ]
+          },
+          {
+            "arm": "oral_250_mg",
+            "subjects": 10,
+            "doses": [
+              {
+                "time": 0.0,
+                "administration": "extravascular",
+                "amount": 250.0
+              }
+            ],
+            "observation_times": [
+              0.5,
+              1.0,
+              2.0,
+              4.0,
+              6.0,
+              8.0,
+              12.0,
+              16.0,
+              24.0,
+              36.0,
+              48.0,
+              72.0
+            ],
+            "endpoints": [
+              "CONCENTRATION",
+              "RESPONSE_OBS"
+            ]
+          }
+        ],
+        "records_by_kind": {
+          "dose": 30,
+          "observation": 720
+        }
+      },
+      "truth": {
+        "theta": {
+          "KA": 0.5,
+          "CL": 1.0,
+          "V": 10.0,
+          "R0": 100.0,
+          "KOUT": 0.2,
+          "EMAX": 3.0,
+          "EC50": 2.0
+        },
+        "residual": {
+          "PROP_CP": 0.1,
+          "PROP_R": 0.05
+        },
+        "omega": [
+          [
+            0.09,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.09,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.09
+          ]
+        ],
+        "omega_effects": [
+          "ETA_CL",
+          "ETA_V",
+          "ETA_R0"
+        ]
+      },
+      "sha256": {
+        "model": "07ccadd81c07180abbf0c46f33792fb2e1efc5d23232be6a33b51dabd7db0715",
+        "events": "454197fc5dc06a967accc92b461c93e1853588fc44f1309c9bb1657be9776d78"
+      }
+    }
+  }
+}

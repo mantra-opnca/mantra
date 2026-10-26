@@ -321,6 +321,17 @@ global-start:
     python3 validation/scripts/render_global_start.py . --mode smoke
     python3 validation/scripts/verify_global_start.py . --mode smoke
 
+# Issue #306, stage C8 (on demand, about 7 min): the mechanistic fixtures of the population-search comparison (full TMDD,
+# target-cell-limited viral dynamics with and without censoring, an Emax turnover) and their identifiability gate: a SymPy
+# Lie-derivative rank beside the cited structural results, `mantra identifiability` at the truth with a Sobol' point audit
+# inside the search box and the ambiguity probe, and a recovery fit from the truth. validation/global_start/IDENTIFIABILITY.md
+# is the page. Commit the code, run on a clean tree, commit the reports.
+global-start-identifiability:
+    cargo build -q --release -p mantra-cli
+    python3 validation/global_start/generate_fixtures.py fixtures
+    python3 validation/global_start/generate_fixtures.py structural
+    python3 validation/global_start/generate_fixtures.py gate
+
 # Issue #306, full tier (on demand): the oracle at four times the budgets, twenty seeded runs per analytic surface
 # with a five-dimensional rotated Rastrigin, and S3 at three times the budget. Commit the code, run on a clean
 # tree, commit the reports.
