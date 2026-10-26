@@ -334,15 +334,20 @@ global-start-identifiability:
 
 # Issue #306 (on demand, heavy: hours): the preregistered comparison of validation/global_start/PROTOCOL.md. Development
 # starts size the work-matched budgets (reports/comparison_calibration.json), then the held-out adverse and ordinary starts of
-# every arm, the population-management ablation, the seed-quality test and stage 6's scale-profiling ablation, each run one
-# JSON line of reports/comparison_<phase>.jsonl; the analysis applies the protocol's decision rule. Commit the code, run on a
+# every arm and their analysis; the population-management ablation and stage 6 run only if a gage arm passed (amendment 3),
+# then the seed-quality test. Each run is one JSON line of reports/comparison_<phase>.jsonl; the analysis applies the
+# protocol's decision rule. Commit the code, run on a
 # clean tree, commit the reports.
 global-start-comparison:
     cargo build -q --release -p mantra-fit --example global_start_comparison
+    python3 validation/global_start/generate_fixtures.py comparison
+    ./target/release/examples/global_start_comparison --phase prover
     ./target/release/examples/global_start_comparison --phase calibrate
     ./target/release/examples/global_start_comparison --phase held_out
+    python3 validation/scripts/analyze_global_start_comparison.py .
     ./target/release/examples/global_start_comparison --phase ablation
     ./target/release/examples/global_start_comparison --phase seed_quality
+    ./target/release/examples/global_start_comparison --phase stage_6
     python3 validation/scripts/analyze_global_start_comparison.py .
 
 # Issue #306, full tier (on demand): the oracle at four times the budgets, twenty seeded runs per analytic surface

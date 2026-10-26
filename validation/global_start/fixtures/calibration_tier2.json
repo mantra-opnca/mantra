@@ -1,0 +1,13 @@
+{
+  "schema": "mantra.global-start-comparison-fixture/v1alpha1",
+  "issue": 306,
+  "model": "validation/calibration_ladder/fixtures/tier2_1cmt_oral_sparse_truth.model.json",
+  "schedule": "validation/calibration_ladder/fixtures/tier2_1cmt_oral_sparse.events.json",
+  "events": "validation/global_start/fixtures/calibration_tier2.events.json",
+  "seed": 306,
+  "simulation": "mantra simulate --with-variability --seed (random effects and residual noise drawn, ChaCha8, one thread)",
+  "sha256": {
+    "model": "723dfb48bee48791e7f6ccb518cd3ffe30c39708e2681d57ab48cb6337a834e7",
+    "events": "434c79e546d83829b58c3a1c63efde426c7beaaf90b6b9e42d04dfb62dcf6273"
+  }
+}

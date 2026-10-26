@@ -1,0 +1,1330 @@
+{
+  "schema_version": "mantra.events/v1alpha5",
+  "units": {
+    "time": "h",
+    "amount": "mg",
+    "concentration": "mg/L"
+  },
+  "records": [
+    {
+      "subject": "tier2-subject-01",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-01",
+      "time": 0.562,
+      "order": null,
+      "source_row": 1,
+      "kind": "observation",
+      "value": 1.7974024691181114
+    },
+    {
+      "subject": "tier2-subject-01",
+      "time": 4.294,
+      "order": null,
+      "source_row": 2,
+      "kind": "observation",
+      "value": 3.421954584889377
+    },
+    {
+      "subject": "tier2-subject-01",
+      "time": 11.195,
+      "order": null,
+      "source_row": 3,
+      "kind": "observation",
+      "value": 1.0188075827564531
+    },
+    {
+      "subject": "tier2-subject-02",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 4,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-02",
+      "time": 1.122,
+      "order": null,
+      "source_row": 5,
+      "kind": "observation",
+      "value": 2.8470417901113314
+    },
+    {
+      "subject": "tier2-subject-02",
+      "time": 5.102,
+      "order": null,
+      "source_row": 6,
+      "kind": "observation",
+      "value": 2.8431146494477235
+    },
+    {
+      "subject": "tier2-subject-02",
+      "time": 19.941,
+      "order": null,
+      "source_row": 7,
+      "kind": "observation",
+      "value": 0.164770379437163
+    },
+    {
+      "subject": "tier2-subject-03",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 8,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-03",
+      "time": 1.099,
+      "order": null,
+      "source_row": 9,
+      "kind": "observation",
+      "value": 2.345231967055905
+    },
+    {
+      "subject": "tier2-subject-03",
+      "time": 5.496,
+      "order": null,
+      "source_row": 10,
+      "kind": "observation",
+      "value": 1.4324151332584785
+    },
+    {
+      "subject": "tier2-subject-03",
+      "time": 18.779,
+      "order": null,
+      "source_row": 11,
+      "kind": "observation",
+      "value": 0.10172702389470792
+    },
+    {
+      "subject": "tier2-subject-04",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 12,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-04",
+      "time": 0.582,
+      "order": null,
+      "source_row": 13,
+      "kind": "observation",
+      "value": 2.3253621527205675
+    },
+    {
+      "subject": "tier2-subject-04",
+      "time": 5.085,
+      "order": null,
+      "source_row": 14,
+      "kind": "observation",
+      "value": 2.2918776557918386
+    },
+    {
+      "subject": "tier2-subject-04",
+      "time": 14.871,
+      "order": null,
+      "source_row": 15,
+      "kind": "observation",
+      "value": 0.33341692532907297
+    },
+    {
+      "subject": "tier2-subject-05",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 16,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-05",
+      "time": 1.06,
+      "order": null,
+      "source_row": 17,
+      "kind": "observation",
+      "value": 3.578407465418897
+    },
+    {
+      "subject": "tier2-subject-05",
+      "time": 4.691,
+      "order": null,
+      "source_row": 18,
+      "kind": "observation",
+      "value": 3.1449147366971557
+    },
+    {
+      "subject": "tier2-subject-05",
+      "time": 16.581,
+      "order": null,
+      "source_row": 19,
+      "kind": "observation",
+      "value": 0.08603441069511389
+    },
+    {
+      "subject": "tier2-subject-06",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 20,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-06",
+      "time": 0.564,
+      "order": null,
+      "source_row": 21,
+      "kind": "observation",
+      "value": 1.9396819040369573
+    },
+    {
+      "subject": "tier2-subject-06",
+      "time": 5.429,
+      "order": null,
+      "source_row": 22,
+      "kind": "observation",
+      "value": 2.337869921965666
+    },
+    {
+      "subject": "tier2-subject-06",
+      "time": 19.898,
+      "order": null,
+      "source_row": 23,
+      "kind": "observation",
+      "value": 0.07358620611181176
+    },
+    {
+      "subject": "tier2-subject-07",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 24,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-07",
+      "time": 0.998,
+      "order": null,
+      "source_row": 25,
+      "kind": "observation",
+      "value": 1.8216832752010135
+    },
+    {
+      "subject": "tier2-subject-07",
+      "time": 3.134,
+      "order": null,
+      "source_row": 26,
+      "kind": "observation",
+      "value": 2.4020669794065714
+    },
+    {
+      "subject": "tier2-subject-07",
+      "time": 19.901,
+      "order": null,
+      "source_row": 27,
+      "kind": "observation",
+      "value": -0.14996739862063085
+    },
+    {
+      "subject": "tier2-subject-08",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 28,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-08",
+      "time": 1.412,
+      "order": null,
+      "source_row": 29,
+      "kind": "observation",
+      "value": 2.492042116094835
+    },
+    {
+      "subject": "tier2-subject-08",
+      "time": 4.529,
+      "order": null,
+      "source_row": 30,
+      "kind": "observation",
+      "value": 1.7143939009547104
+    },
+    {
+      "subject": "tier2-subject-08",
+      "time": 14.743,
+      "order": null,
+      "source_row": 31,
+      "kind": "observation",
+      "value": 0.8657764333925221
+    },
+    {
+      "subject": "tier2-subject-09",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 32,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-09",
+      "time": 0.941,
+      "order": null,
+      "source_row": 33,
+      "kind": "observation",
+      "value": 5.42440818843655
+    },
+    {
+      "subject": "tier2-subject-09",
+      "time": 3.449,
+      "order": null,
+      "source_row": 34,
+      "kind": "observation",
+      "value": 6.168151288203602
+    },
+    {
+      "subject": "tier2-subject-09",
+      "time": 11.274,
+      "order": null,
+      "source_row": 35,
+      "kind": "observation",
+      "value": 1.2497466585990002
+    },
+    {
+      "subject": "tier2-subject-10",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 36,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-10",
+      "time": 0.606,
+      "order": null,
+      "source_row": 37,
+      "kind": "observation",
+      "value": 0.8560857014175918
+    },
+    {
+      "subject": "tier2-subject-10",
+      "time": 3.743,
+      "order": null,
+      "source_row": 38,
+      "kind": "observation",
+      "value": 1.478974526550957
+    },
+    {
+      "subject": "tier2-subject-10",
+      "time": 11.618,
+      "order": null,
+      "source_row": 39,
+      "kind": "observation",
+      "value": 0.44343298967090194
+    },
+    {
+      "subject": "tier2-subject-11",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 40,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-11",
+      "time": 0.819,
+      "order": null,
+      "source_row": 41,
+      "kind": "observation",
+      "value": 2.5946701562954373
+    },
+    {
+      "subject": "tier2-subject-11",
+      "time": 3.403,
+      "order": null,
+      "source_row": 42,
+      "kind": "observation",
+      "value": 2.9339179058940683
+    },
+    {
+      "subject": "tier2-subject-11",
+      "time": 11.062,
+      "order": null,
+      "source_row": 43,
+      "kind": "observation",
+      "value": 0.7771775229696164
+    },
+    {
+      "subject": "tier2-subject-12",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 44,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-12",
+      "time": 0.666,
+      "order": null,
+      "source_row": 45,
+      "kind": "observation",
+      "value": 2.0516318831681177
+    },
+    {
+      "subject": "tier2-subject-12",
+      "time": 3.672,
+      "order": null,
+      "source_row": 46,
+      "kind": "observation",
+      "value": 2.0952243530934993
+    },
+    {
+      "subject": "tier2-subject-12",
+      "time": 19.235,
+      "order": null,
+      "source_row": 47,
+      "kind": "observation",
+      "value": 0.17802597252268926
+    },
+    {
+      "subject": "tier2-subject-13",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 48,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-13",
+      "time": 0.952,
+      "order": null,
+      "source_row": 49,
+      "kind": "observation",
+      "value": 3.1950175275520087
+    },
+    {
+      "subject": "tier2-subject-13",
+      "time": 3.821,
+      "order": null,
+      "source_row": 50,
+      "kind": "observation",
+      "value": 2.7215652913808714
+    },
+    {
+      "subject": "tier2-subject-13",
+      "time": 10.535,
+      "order": null,
+      "source_row": 51,
+      "kind": "observation",
+      "value": 0.8156993821122082
+    },
+    {
+      "subject": "tier2-subject-14",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 52,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-14",
+      "time": 0.826,
+      "order": null,
+      "source_row": 53,
+      "kind": "observation",
+      "value": 3.0269967720112367
+    },
+    {
+      "subject": "tier2-subject-14",
+      "time": 5.071,
+      "order": null,
+      "source_row": 54,
+      "kind": "observation",
+      "value": 2.9364795222831566
+    },
+    {
+      "subject": "tier2-subject-14",
+      "time": 12.331,
+      "order": null,
+      "source_row": 55,
+      "kind": "observation",
+      "value": 1.4610046843444475
+    },
+    {
+      "subject": "tier2-subject-15",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 56,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-15",
+      "time": 0.962,
+      "order": null,
+      "source_row": 57,
+      "kind": "observation",
+      "value": 3.3081782690939088
+    },
+    {
+      "subject": "tier2-subject-15",
+      "time": 3.451,
+      "order": null,
+      "source_row": 58,
+      "kind": "observation",
+      "value": 3.6467518056565034
+    },
+    {
+      "subject": "tier2-subject-15",
+      "time": 19.329,
+      "order": null,
+      "source_row": 59,
+      "kind": "observation",
+      "value": 0.3828098146372349
+    },
+    {
+      "subject": "tier2-subject-16",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 60,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-16",
+      "time": 1.272,
+      "order": null,
+      "source_row": 61,
+      "kind": "observation",
+      "value": 1.8182003916263358
+    },
+    {
+      "subject": "tier2-subject-16",
+      "time": 3.227,
+      "order": null,
+      "source_row": 62,
+      "kind": "observation",
+      "value": 2.262381300367082
+    },
+    {
+      "subject": "tier2-subject-16",
+      "time": 16.751,
+      "order": null,
+      "source_row": 63,
+      "kind": "observation",
+      "value": 0.31201065767834796
+    },
+    {
+      "subject": "tier2-subject-17",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 64,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-17",
+      "time": 0.918,
+      "order": null,
+      "source_row": 65,
+      "kind": "observation",
+      "value": 2.552022384487382
+    },
+    {
+      "subject": "tier2-subject-17",
+      "time": 3.259,
+      "order": null,
+      "source_row": 66,
+      "kind": "observation",
+      "value": 3.5148955226200487
+    },
+    {
+      "subject": "tier2-subject-17",
+      "time": 11.913,
+      "order": null,
+      "source_row": 67,
+      "kind": "observation",
+      "value": 0.77580479647093
+    },
+    {
+      "subject": "tier2-subject-18",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 68,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-18",
+      "time": 0.862,
+      "order": null,
+      "source_row": 69,
+      "kind": "observation",
+      "value": 1.7626600907211576
+    },
+    {
+      "subject": "tier2-subject-18",
+      "time": 3.272,
+      "order": null,
+      "source_row": 70,
+      "kind": "observation",
+      "value": 1.8228306337117923
+    },
+    {
+      "subject": "tier2-subject-18",
+      "time": 12.098,
+      "order": null,
+      "source_row": 71,
+      "kind": "observation",
+      "value": 0.88989287630113
+    },
+    {
+      "subject": "tier2-subject-19",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 72,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-19",
+      "time": 0.92,
+      "order": null,
+      "source_row": 73,
+      "kind": "observation",
+      "value": 1.9884873065289208
+    },
+    {
+      "subject": "tier2-subject-19",
+      "time": 3.13,
+      "order": null,
+      "source_row": 74,
+      "kind": "observation",
+      "value": 2.5577481181992137
+    },
+    {
+      "subject": "tier2-subject-19",
+      "time": 17.472,
+      "order": null,
+      "source_row": 75,
+      "kind": "observation",
+      "value": 0.1877467782510233
+    },
+    {
+      "subject": "tier2-subject-20",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 76,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-20",
+      "time": 1.481,
+      "order": null,
+      "source_row": 77,
+      "kind": "observation",
+      "value": 3.568171840104911
+    },
+    {
+      "subject": "tier2-subject-20",
+      "time": 4.691,
+      "order": null,
+      "source_row": 78,
+      "kind": "observation",
+      "value": 1.6015254251248476
+    },
+    {
+      "subject": "tier2-subject-20",
+      "time": 17.812,
+      "order": null,
+      "source_row": 79,
+      "kind": "observation",
+      "value": -0.03064448645288129
+    },
+    {
+      "subject": "tier2-subject-21",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 80,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-21",
+      "time": 1.122,
+      "order": null,
+      "source_row": 81,
+      "kind": "observation",
+      "value": 3.231804614513032
+    },
+    {
+      "subject": "tier2-subject-21",
+      "time": 3.642,
+      "order": null,
+      "source_row": 82,
+      "kind": "observation",
+      "value": 3.4514577363048162
+    },
+    {
+      "subject": "tier2-subject-21",
+      "time": 15.024,
+      "order": null,
+      "source_row": 83,
+      "kind": "observation",
+      "value": 0.01842107384177666
+    },
+    {
+      "subject": "tier2-subject-22",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 84,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-22",
+      "time": 0.751,
+      "order": null,
+      "source_row": 85,
+      "kind": "observation",
+      "value": 3.6878857643613996
+    },
+    {
+      "subject": "tier2-subject-22",
+      "time": 5.331,
+      "order": null,
+      "source_row": 86,
+      "kind": "observation",
+      "value": 2.735630517763982
+    },
+    {
+      "subject": "tier2-subject-22",
+      "time": 16.802,
+      "order": null,
+      "source_row": 87,
+      "kind": "observation",
+      "value": 0.1485588866242472
+    },
+    {
+      "subject": "tier2-subject-23",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 88,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-23",
+      "time": 0.867,
+      "order": null,
+      "source_row": 89,
+      "kind": "observation",
+      "value": 2.5898167443313445
+    },
+    {
+      "subject": "tier2-subject-23",
+      "time": 4.951,
+      "order": null,
+      "source_row": 90,
+      "kind": "observation",
+      "value": 2.0742948325051356
+    },
+    {
+      "subject": "tier2-subject-23",
+      "time": 15.302,
+      "order": null,
+      "source_row": 91,
+      "kind": "observation",
+      "value": 0.1261401430612808
+    },
+    {
+      "subject": "tier2-subject-24",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 92,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-24",
+      "time": 1.342,
+      "order": null,
+      "source_row": 93,
+      "kind": "observation",
+      "value": 3.042048043969314
+    },
+    {
+      "subject": "tier2-subject-24",
+      "time": 4.123,
+      "order": null,
+      "source_row": 94,
+      "kind": "observation",
+      "value": 2.1542781696726454
+    },
+    {
+      "subject": "tier2-subject-24",
+      "time": 18.585,
+      "order": null,
+      "source_row": 95,
+      "kind": "observation",
+      "value": -0.03065189791453199
+    },
+    {
+      "subject": "tier2-subject-25",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 96,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-25",
+      "time": 0.939,
+      "order": null,
+      "source_row": 97,
+      "kind": "observation",
+      "value": 2.991980849235886
+    },
+    {
+      "subject": "tier2-subject-25",
+      "time": 5.993,
+      "order": null,
+      "source_row": 98,
+      "kind": "observation",
+      "value": 2.3281285351621155
+    },
+    {
+      "subject": "tier2-subject-25",
+      "time": 16.61,
+      "order": null,
+      "source_row": 99,
+      "kind": "observation",
+      "value": 0.27038257986664394
+    },
+    {
+      "subject": "tier2-subject-26",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 100,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-26",
+      "time": 1.083,
+      "order": null,
+      "source_row": 101,
+      "kind": "observation",
+      "value": 2.89570532290824
+    },
+    {
+      "subject": "tier2-subject-26",
+      "time": 3.421,
+      "order": null,
+      "source_row": 102,
+      "kind": "observation",
+      "value": 2.8319779262026676
+    },
+    {
+      "subject": "tier2-subject-26",
+      "time": 10.66,
+      "order": null,
+      "source_row": 103,
+      "kind": "observation",
+      "value": 0.6521893148040806
+    },
+    {
+      "subject": "tier2-subject-27",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 104,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-27",
+      "time": 0.744,
+      "order": null,
+      "source_row": 105,
+      "kind": "observation",
+      "value": 2.50040728780013
+    },
+    {
+      "subject": "tier2-subject-27",
+      "time": 5.806,
+      "order": null,
+      "source_row": 106,
+      "kind": "observation",
+      "value": 1.9933645989024242
+    },
+    {
+      "subject": "tier2-subject-27",
+      "time": 14.859,
+      "order": null,
+      "source_row": 107,
+      "kind": "observation",
+      "value": 0.37344650005110097
+    },
+    {
+      "subject": "tier2-subject-28",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 108,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-28",
+      "time": 0.949,
+      "order": null,
+      "source_row": 109,
+      "kind": "observation",
+      "value": 4.715863465713634
+    },
+    {
+      "subject": "tier2-subject-28",
+      "time": 4.795,
+      "order": null,
+      "source_row": 110,
+      "kind": "observation",
+      "value": 4.1866169886153015
+    },
+    {
+      "subject": "tier2-subject-28",
+      "time": 13.854,
+      "order": null,
+      "source_row": 111,
+      "kind": "observation",
+      "value": 0.6414622450678233
+    },
+    {
+      "subject": "tier2-subject-29",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 112,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-29",
+      "time": 1.335,
+      "order": null,
+      "source_row": 113,
+      "kind": "observation",
+      "value": 2.76410390929946
+    },
+    {
+      "subject": "tier2-subject-29",
+      "time": 3.412,
+      "order": null,
+      "source_row": 114,
+      "kind": "observation",
+      "value": 2.1432534349555383
+    },
+    {
+      "subject": "tier2-subject-29",
+      "time": 18.579,
+      "order": null,
+      "source_row": 115,
+      "kind": "observation",
+      "value": 0.06906377245159753
+    },
+    {
+      "subject": "tier2-subject-30",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 116,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-30",
+      "time": 0.82,
+      "order": null,
+      "source_row": 117,
+      "kind": "observation",
+      "value": 1.029788743636359
+    },
+    {
+      "subject": "tier2-subject-30",
+      "time": 4.436,
+      "order": null,
+      "source_row": 118,
+      "kind": "observation",
+      "value": 1.3082204727655236
+    },
+    {
+      "subject": "tier2-subject-30",
+      "time": 19.136,
+      "order": null,
+      "source_row": 119,
+      "kind": "observation",
+      "value": 0.27041724965280944
+    },
+    {
+      "subject": "tier2-subject-31",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 120,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-31",
+      "time": 1.394,
+      "order": null,
+      "source_row": 121,
+      "kind": "observation",
+      "value": 2.8858758700469385
+    },
+    {
+      "subject": "tier2-subject-31",
+      "time": 3.275,
+      "order": null,
+      "source_row": 122,
+      "kind": "observation",
+      "value": 2.2502307601254987
+    },
+    {
+      "subject": "tier2-subject-31",
+      "time": 11.794,
+      "order": null,
+      "source_row": 123,
+      "kind": "observation",
+      "value": 0.1402317788959219
+    },
+    {
+      "subject": "tier2-subject-32",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 124,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-32",
+      "time": 1.287,
+      "order": null,
+      "source_row": 125,
+      "kind": "observation",
+      "value": 2.574658813107945
+    },
+    {
+      "subject": "tier2-subject-32",
+      "time": 4.946,
+      "order": null,
+      "source_row": 126,
+      "kind": "observation",
+      "value": 2.181733768180901
+    },
+    {
+      "subject": "tier2-subject-32",
+      "time": 11.952,
+      "order": null,
+      "source_row": 127,
+      "kind": "observation",
+      "value": 0.9447479980355851
+    },
+    {
+      "subject": "tier2-subject-33",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 128,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-33",
+      "time": 1.127,
+      "order": null,
+      "source_row": 129,
+      "kind": "observation",
+      "value": 2.837380783836724
+    },
+    {
+      "subject": "tier2-subject-33",
+      "time": 4.381,
+      "order": null,
+      "source_row": 130,
+      "kind": "observation",
+      "value": 2.7493766963584356
+    },
+    {
+      "subject": "tier2-subject-33",
+      "time": 12.143,
+      "order": null,
+      "source_row": 131,
+      "kind": "observation",
+      "value": 0.6826417081504245
+    },
+    {
+      "subject": "tier2-subject-34",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 132,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-34",
+      "time": 0.659,
+      "order": null,
+      "source_row": 133,
+      "kind": "observation",
+      "value": 2.6202977061553687
+    },
+    {
+      "subject": "tier2-subject-34",
+      "time": 3.242,
+      "order": null,
+      "source_row": 134,
+      "kind": "observation",
+      "value": 2.193876489965935
+    },
+    {
+      "subject": "tier2-subject-34",
+      "time": 18.372,
+      "order": null,
+      "source_row": 135,
+      "kind": "observation",
+      "value": 0.07434847458120859
+    },
+    {
+      "subject": "tier2-subject-35",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 136,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-35",
+      "time": 1.205,
+      "order": null,
+      "source_row": 137,
+      "kind": "observation",
+      "value": 2.1896012614160227
+    },
+    {
+      "subject": "tier2-subject-35",
+      "time": 3.152,
+      "order": null,
+      "source_row": 138,
+      "kind": "observation",
+      "value": 2.7365597182364536
+    },
+    {
+      "subject": "tier2-subject-35",
+      "time": 15.011,
+      "order": null,
+      "source_row": 139,
+      "kind": "observation",
+      "value": 0.193498056642125
+    },
+    {
+      "subject": "tier2-subject-36",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 140,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-36",
+      "time": 0.732,
+      "order": null,
+      "source_row": 141,
+      "kind": "observation",
+      "value": 2.1015653831258723
+    },
+    {
+      "subject": "tier2-subject-36",
+      "time": 5.151,
+      "order": null,
+      "source_row": 142,
+      "kind": "observation",
+      "value": 2.554069263249543
+    },
+    {
+      "subject": "tier2-subject-36",
+      "time": 19.606,
+      "order": null,
+      "source_row": 143,
+      "kind": "observation",
+      "value": 0.012671177311235321
+    },
+    {
+      "subject": "tier2-subject-37",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 144,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-37",
+      "time": 1.335,
+      "order": null,
+      "source_row": 145,
+      "kind": "observation",
+      "value": 3.3553942495252524
+    },
+    {
+      "subject": "tier2-subject-37",
+      "time": 5.984,
+      "order": null,
+      "source_row": 146,
+      "kind": "observation",
+      "value": 1.6435064690907455
+    },
+    {
+      "subject": "tier2-subject-37",
+      "time": 13.721,
+      "order": null,
+      "source_row": 147,
+      "kind": "observation",
+      "value": 0.4736081766646026
+    },
+    {
+      "subject": "tier2-subject-38",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 148,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-38",
+      "time": 1.167,
+      "order": null,
+      "source_row": 149,
+      "kind": "observation",
+      "value": 2.1810156768904254
+    },
+    {
+      "subject": "tier2-subject-38",
+      "time": 3.685,
+      "order": null,
+      "source_row": 150,
+      "kind": "observation",
+      "value": 2.745258843576428
+    },
+    {
+      "subject": "tier2-subject-38",
+      "time": 13.55,
+      "order": null,
+      "source_row": 151,
+      "kind": "observation",
+      "value": 1.1093275577601847
+    },
+    {
+      "subject": "tier2-subject-39",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 152,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-39",
+      "time": 0.969,
+      "order": null,
+      "source_row": 153,
+      "kind": "observation",
+      "value": 4.15456757058064
+    },
+    {
+      "subject": "tier2-subject-39",
+      "time": 4.961,
+      "order": null,
+      "source_row": 154,
+      "kind": "observation",
+      "value": 1.9036243853319346
+    },
+    {
+      "subject": "tier2-subject-39",
+      "time": 16.724,
+      "order": null,
+      "source_row": 155,
+      "kind": "observation",
+      "value": 0.12725516406599768
+    },
+    {
+      "subject": "tier2-subject-40",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 156,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier2-subject-40",
+      "time": 1.363,
+      "order": null,
+      "source_row": 157,
+      "kind": "observation",
+      "value": 4.162056319166096
+    },
+    {
+      "subject": "tier2-subject-40",
+      "time": 4.884,
+      "order": null,
+      "source_row": 158,
+      "kind": "observation",
+      "value": 3.5101794309808665
+    },
+    {
+      "subject": "tier2-subject-40",
+      "time": 12.965,
+      "order": null,
+      "source_row": 159,
+      "kind": "observation",
+      "value": 0.7947239066185505
+    }
+  ]
+}

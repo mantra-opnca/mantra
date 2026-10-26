@@ -3,7 +3,29 @@
   "issue": 306,
   "frozen": "2026-10-26",
   "note": "Preregistered before any held-out start ran. Every change after freezing is an amendment below, with its date, reason and commit. PROTOCOL.md states the same in prose.",
-  "amendments": [],
+  "amendments": [
+    {
+      "number": 1,
+      "date": "2026-10-26",
+      "before_held_out": true,
+      "change": "stage 6's three arms share a fixed budget of 1000 candidates, where the protocol said gage_full's budget",
+      "reason": "the (k, V) fixture is not a comparison fixture, so the calibration computes no budget for it"
+    },
+    {
+      "number": 2,
+      "date": "2026-10-26",
+      "before_held_out": true,
+      "change": "calibration_tier2's events are one dataset simulated from Tier 2's truth on the ladder's schedule (seed 306, one thread), validation/global_start/fixtures/calibration_tier2.events.json",
+      "reason": "the ladder's schedule file carries a literal 0.0 at every observation (its harness substitutes simulated values per replicate), so a fit to it has no minimum: rtr from the truth decreased without bound and then failed on a non-positive-definite conditional Hessian"
+    },
+    {
+      "number": 3,
+      "date": "2026-10-26",
+      "before_held_out": true,
+      "change": "the gage-only phases (the population-management ablation and stage 6) run only if a gage arm (gage_full or gage_core) passes the decision rule on the held-out starts; every search run also records the fraction of its candidates that could not be scored, a secondary outcome reported per fixture and arm",
+      "reason": "the owner's decision after the smoke study, where CMA-ES reached the global minimum on every analytic run and gage on 2 of 8. Gage's one untested advantage is tolerance of objectives where many candidates cannot be scored (CMA-ES refuses an update short of finite candidates; a GA breeds from those that scored), which the failed fraction measures; the ablation only says which operators a shipped gage should carry"
+    }
+  ],
   "work_unit": {
     "kind": "conditional_objective_calls",
     "description": "the engine's telemetry count of conditional-objective calls (value, gradient, Hessian, joint, joint-higher) over the whole arm, searches and local fits alike, polish included; wall seconds, subject evaluations and mode iterations are reported beside it"
@@ -69,8 +91,10 @@
     {
       "name": "calibration_tier2",
       "model": "validation/calibration_ladder/fixtures/tier2_1cmt_oral_sparse_truth.model.json",
-      "events": "validation/calibration_ladder/fixtures/tier2_1cmt_oral_sparse.events.json",
-      "role": "comparison"
+      "events": "validation/global_start/fixtures/calibration_tier2.events.json",
+      "role": "comparison",
+      "events_sha256": "434c79e546d83829b58c3a1c63efde426c7beaaf90b6b9e42d04dfb62dcf6273",
+      "events_note": "one dataset simulated from Tier 2's truth on its schedule, seed 306 (generate_fixtures.py comparison; fixtures/calibration_tier2.json)"
     },
     {
       "name": "full_tmdd",
@@ -245,7 +269,8 @@
       "rotated_rastrigin_2",
       "rotated_rastrigin_5"
     ],
-    "rule": "gage_full with one operator removed, the same budget as gage_full, every other draw identical (keyed per-operator streams), on the held-out adverse starts"
+    "rule": "gage_full with one operator removed, the same budget as gage_full, every other draw identical (keyed per-operator streams), on the held-out adverse starts",
+    "condition": "runs only if a gage arm passes the decision rule (amendment 3)"
   },
   "seed_quality": {
     "algorithms": [
@@ -272,6 +297,7 @@
       "gage_full + scale_profile median_ratio",
       "gage_full + scale_profile likelihood_profile"
     ],
-    "rule": "equal budget (gage_full's); the operator is kept as recommended only if it raises the primary outcome by the operator margin with the paired interval above 0; otherwise the negative result is recorded and the operator stays an opt-in research option"
+    "rule": "equal budget (gage_full's); the operator is kept as recommended only if it raises the primary outcome by the operator margin with the paired interval above 0; otherwise the negative result is recorded and the operator stays an opt-in research option",
+    "condition": "runs only if a gage arm passes the decision rule (amendment 3)"
   }
 }

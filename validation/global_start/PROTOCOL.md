@@ -16,7 +16,7 @@ Does each of gage's population-management operators earn its place?
 | Fixture | Why it is here |
 |---|---|
 | S3 (`validation/uncertainty_failure`) | exchange-symmetric flip-flop: twin minima and a tied saddle |
-| calibration tier 2 | correlated Omega on sparse oral data, where local fits stall |
+| calibration tier 2 | correlated Omega on sparse oral data, where local fits stall; one dataset simulated on the ladder's schedule (amendment 2) |
 | full TMDD | stiff, nonlinear, two endpoints; collapses toward QSS where poorly started |
 | target-cell-limited viral dynamics | log10 viral load, a decay-rate exchange basin, a mostly flat box |
 | the same, censored at the LLOQ | the realistic case |
@@ -126,3 +126,20 @@ Scale profiling runs on the (k, V) fixture: `gage_full` with no profiling, with 
 prototype's `vadj`) and with the likelihood profile, at one equal budget. The operator is recommended
 only if it raises the primary outcome by 5 points with a paired interval above zero. Otherwise the
 negative result is recorded. The prover's refusal of each mechanistic fixture is recorded beside it.
+
+## Amendments
+
+Each is in `protocol.json`'s `amendments` with its date and reason. Both were made before any held-out start ran.
+
+1. Stage 6's three arms share a fixed budget of 1000 candidates. The (k, V) fixture is not a comparison
+   fixture, so the calibration computes no budget for it.
+2. Calibration tier 2 is fitted to one dataset simulated from its truth (seed 306). The ladder's schedule
+   file holds a literal 0.0 at every observation, so a fit to it has no minimum.
+3. The gage-only phases, the population-management ablation and stage 6, run only if `gage_full` or
+   `gage_core` passes the decision rule on the held-out starts. Every search run also records the
+   fraction of its candidates that could not be scored, reported per fixture and arm as a secondary
+   outcome. The owner decided this after the smoke study, where CMA-ES reached the global minimum on
+   every analytic run and gage on 2 of 8. Gage's one untested advantage is tolerance of objectives where
+   many candidates cannot be scored: CMA-ES refuses an update short of finite candidates, while a GA
+   breeds from those that scored. The failed fraction measures that. The ablation only says which
+   operators a shipped gage should carry.

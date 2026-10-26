@@ -1024,9 +1024,35 @@ def structural_rank_report():
     return out
 
 
+# The comparison's calibration-ladder fixture: Tier 2's schedule carries a literal 0.0 at every observation (the
+# ladder substitutes simulated values per replicate), so the comparison fits one dataset simulated from Tier 2's
+# truth with a declared seed, on one thread.
+TIER2_MODEL = ROOT / "validation" / "calibration_ladder" / "fixtures" / "tier2_1cmt_oral_sparse_truth.model.json"
+TIER2_SCHEDULE = ROOT / "validation" / "calibration_ladder" / "fixtures" / "tier2_1cmt_oral_sparse.events.json"
+TIER2_SEED = 306
+
+
+def build_comparison_fixtures(scratch):
+    scratch.mkdir(parents=True, exist_ok=True)
+    sim_path = scratch / "calibration_tier2.simulation.json"
+    run(["simulate", TIER2_MODEL, TIER2_SCHEDULE, "--with-variability", "--seed", TIER2_SEED, "--threads", 1,
+         "--output", sim_path])
+    events = simulated_events(json.loads(TIER2_SCHEDULE.read_text()), json.loads(sim_path.read_text()))
+    events_path = FIXTURES / "calibration_tier2.events.json"
+    write_json(events_path, events)
+    record = {"schema": "mantra.global-start-comparison-fixture/v1alpha1", "issue": 306,
+              "model": TIER2_MODEL.relative_to(ROOT).as_posix(), "schedule": TIER2_SCHEDULE.relative_to(ROOT).as_posix(),
+              "events": events_path.relative_to(ROOT).as_posix(), "seed": TIER2_SEED,
+              "simulation": "mantra simulate --with-variability --seed (random effects and residual noise drawn, "
+                            "ChaCha8, one thread)",
+              "sha256": {"model": sha256(TIER2_MODEL), "events": sha256(events_path)}}
+    write_json(FIXTURES / "calibration_tier2.json", record)
+    print(f"comparison fixture calibration_tier2: {record['sha256']['events']}", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("stage", choices=["fixtures", "structural", "gate", "all"])
+    parser.add_argument("stage", choices=["fixtures", "structural", "gate", "comparison", "all"])
     parser.add_argument("--scratch", type=Path, default=None,
                         help="where intermediate files go (default: a fresh temporary directory)")
     args = parser.parse_args()
@@ -1041,6 +1067,8 @@ def main():
             structural_rank_report()
         if args.stage in ("gate", "all"):
             run_gate(scratch / "gate")
+        if args.stage in ("comparison", "all"):
+            build_comparison_fixtures(scratch / "comparison")
 
 
 if __name__ == "__main__":

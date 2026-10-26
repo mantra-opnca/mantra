@@ -8,8 +8,11 @@
 //! cargo run --release -p mantra-fit --example global_start_comparison -- --phase held_out
 //! cargo run --release -p mantra-fit --example global_start_comparison -- --phase ablation
 //! cargo run --release -p mantra-fit --example global_start_comparison -- --phase seed_quality
+//! cargo run --release -p mantra-fit --example global_start_comparison -- --phase stage_6
 //!
-//! `--fixture NAME` restricts a phase to one fixture; `--threads N` (default 14) is runtime policy.
+//! `--fixture NAME` restricts a phase to one fixture; `--threads N` (default 14) is runtime policy;
+//! `--limit N` caps every start set at N starts and writes under a `_limited` name, for trying the
+//! harness only (the recipe never passes it).
 //! A phase appends its runs, one JSON object per line, to `validation/global_start/reports/
 //! comparison_<phase>.jsonl` (rewritten per phase); the calibration phase also writes the budgets,
 //! `reports/comparison_calibration.json`, which every later phase reads.
@@ -41,25 +44,29 @@ struct Args {
     phase: String,
     fixture: Option<String>,
     threads: usize,
+    limit: Option<usize>,
 }
 
 fn args() -> Args {
     let mut phase = None;
     let mut fixture = None;
     let mut threads = 14;
+    let mut limit = None;
     let mut it = std::env::args().skip(1);
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "--phase" => phase = it.next(),
             "--fixture" => fixture = it.next(),
             "--threads" => threads = it.next().and_then(|t| t.parse().ok()).unwrap_or(14),
+            "--limit" => limit = it.next().and_then(|t| t.parse().ok()),
             _ => {}
         }
     }
     Args {
-        phase: phase.expect("--phase calibrate|held_out|ablation|seed_quality is required"),
+        phase: phase.expect("--phase calibrate|held_out|ablation|seed_quality|stage_6 is required"),
         fixture,
         threads,
+        limit,
     }
 }
 
@@ -264,6 +271,14 @@ fn load_fixtures(
                         "{name}: the {key} file is not the one the gate passed"
                     );
                 }
+            }
+            // A dataset the protocol froze by its hash is that dataset.
+            if let Some(expected) = spec["events_sha256"].as_str() {
+                assert_eq!(
+                    expected,
+                    sha256(&root().join(spec["events"].as_str().unwrap())),
+                    "{name}: the events file is not the one the protocol froze"
+                );
             }
             (
                 load_package(spec["model"].as_str().unwrap()),
@@ -532,6 +547,12 @@ fn outcome(
                 "max_coordinate_error_from_centre": error,
                 "work": work,
                 "subject_evaluations": search.map(|s| s.totals.subject_evaluations),
+                // Amendment 3's secondary outcome: whether a search's candidates could be scored.
+                "failed_candidates": search.map(|s| s.totals.evaluated - s.totals.finite),
+                "failed_candidate_fraction": search.map(|s| (s.totals.evaluated - s.totals.finite) as f64 / s.totals.evaluated.max(1) as f64),
+                "failed_by_reason": search.map(|s| &s.totals.failed),
+                "refused_generations": search.map(|s| s.totals.refused_generations),
+                "inventory_basins": search.map(|s| s.inventory.len()),
                 "candidates": search.map(|s| s.totals.evaluated),
                 "search_stop": search.map(|s| s.stop),
                 "search_best": search.map(|s| s.best.value),
@@ -649,26 +670,35 @@ fn median(mut values: Vec<f64>) -> f64 {
     }
 }
 
+/// A phase's runs, one JSON line each; the file is created at the first run, so a phase that
+/// writes a report instead (`prover`) leaves none.
 struct Output {
-    file: std::fs::File,
+    path: PathBuf,
+    file: Option<std::fs::File>,
 }
 
 impl Output {
-    fn new(phase: &str, fixture: &Option<String>) -> Self {
+    fn new(phase: &str, fixture: &Option<String>, limited: bool) -> Self {
         let directory = root().join("validation/global_start/reports");
         std::fs::create_dir_all(&directory).unwrap();
+        let suffix = if limited { "_limited" } else { "" };
         let name = match fixture {
-            Some(f) => format!("comparison_{phase}_{f}.jsonl"),
-            None => format!("comparison_{phase}.jsonl"),
+            Some(f) => format!("comparison_{phase}_{f}{suffix}.jsonl"),
+            None => format!("comparison_{phase}{suffix}.jsonl"),
         };
         Self {
-            file: std::fs::File::create(directory.join(name)).unwrap(),
+            path: directory.join(name),
+            file: None,
         }
     }
     fn write(&mut self, mut record: Value) {
         evidence_provenance::stamp(&mut record, &root());
-        writeln!(self.file, "{}", serde_json::to_string(&record).unwrap()).unwrap();
-        self.file.flush().unwrap();
+        let path = &self.path;
+        let file = self
+            .file
+            .get_or_insert_with(|| std::fs::File::create(path).unwrap());
+        writeln!(file, "{}", serde_json::to_string(&record).unwrap()).unwrap();
+        file.flush().unwrap();
     }
 }
 
@@ -680,6 +710,32 @@ const WORK_MATCHED: [&str; 6] = [
     "gage_full_unpolished",
     "cma_ipop_unpolished",
 ];
+
+/// Amendment 3: the gage-only phases (the population-management ablation and stage 6) run only
+/// where a gage arm passed the preregistered decision rule on the held-out starts, as the
+/// analysis of those starts (`reports/comparison.json`) recorded it.
+fn gage_passed(args: &Args) -> bool {
+    let name = if args.limit.is_some() {
+        "comparison_limited.json"
+    } else {
+        "comparison.json"
+    };
+    let path = root().join("validation/global_start/reports").join(name);
+    let analysis: Value = serde_json::from_slice(&std::fs::read(&path).unwrap_or_else(|_| {
+        panic!(
+            "{} is missing: analyze the held-out starts before a gage-only phase",
+            path.display()
+        )
+    }))
+    .unwrap();
+    analysis["recommendation"]["passing"]["gage"]
+        .as_array()
+        .is_some_and(|arms| !arms.is_empty())
+}
+
+fn not_run_record(phase: &str) -> Value {
+    json!({"phase": phase, "not_run": "no gage arm passed the preregistered decision rule on the held-out starts, so the gage-only phases do not run (protocol amendment 3)"})
+}
 
 fn comparison_names(protocol: &Value, only: &Option<String>) -> Vec<String> {
     protocol["fixtures"]
@@ -705,17 +761,21 @@ fn main() {
     )
     .unwrap();
     let radius = protocol["box"]["radius"].as_f64().unwrap();
-    let calibration_path =
-        root().join("validation/global_start/reports/comparison_calibration.json");
+    let calibration_path = root().join(if args.limit.is_some() {
+        "validation/global_start/reports/comparison_calibration_limited.json"
+    } else {
+        "validation/global_start/reports/comparison_calibration.json"
+    });
+    let limit = args.limit.unwrap_or(usize::MAX);
     let starts = &protocol["starts"];
     let set = |name: &str| {
         (
-            starts[name]["count"].as_u64().unwrap() as usize,
+            (starts[name]["count"].as_u64().unwrap() as usize).min(limit),
             starts[name]["seed"].as_u64().unwrap(),
             starts[name]["kind"].as_str().unwrap().to_string(),
         )
     };
-    let mut output = Output::new(&args.phase, &args.fixture);
+    let mut output = Output::new(&args.phase, &args.fixture, args.limit.is_some());
     match args.phase.as_str() {
         "calibrate" => {
             let names = comparison_names(&protocol, &args.fixture);
@@ -874,6 +934,7 @@ fn main() {
                 }
             }
         }
+        "ablation" if !gage_passed(&args) => output.write(not_run_record("ablation")),
         "ablation" => {
             let calibration: Value =
                 serde_json::from_slice(&std::fs::read(&calibration_path).unwrap()).unwrap();
@@ -947,7 +1008,7 @@ fn main() {
             let fixtures = load_fixtures(&protocol, &gate, &only, &runtime);
             let (_, seed, kind) = set("held_out_adverse");
             for fixture in &fixtures {
-                for index in 0..10 {
+                for index in 0..10.min(limit) {
                     let start = start_point(fixture, &kind, seed, index);
                     let direct = run_arm(
                         fixture,
@@ -1044,12 +1105,15 @@ fn main() {
                     }
                 }
             }
-            // Stage 6: the (k, V) fixture, gage_full with and without proven scale profiling.
+        }
+        "stage_6" if !gage_passed(&args) => output.write(not_run_record("stage_6")),
+        "stage_6" => {
+            // The (k, V) fixture, gage_full with and without proven scale profiling.
             let fixtures = load_fixtures(&protocol, &gate, &["one_compartment_k_v"], &runtime);
             let fixture = &fixtures[0];
             let (count, seed, kind) = set("held_out_adverse");
-            // The fixture is not in the calibration (no Sobol control is compared on it): its
-            // three arms share gage_full's budget from one development start, recorded here.
+            // The fixture is not in the calibration (no Sobol control is compared on it), so its
+            // three arms share one fixed budget (protocol.json, amendment 1).
             let budget = 1_000;
             for index in 0..count {
                 let start = start_point(fixture, &kind, seed, index);
@@ -1091,6 +1155,53 @@ fn main() {
                     output.write(json!({"fixture": fixture.name, "set": "stage_6", "start": index, "arm": label, "budget": budget, "reference": fixture.reference, "result": result}));
                 }
             }
+        }
+        "prover" => {
+            // Stage 6's prover on every fixture: which structural parameters it proves a pure
+            // output scale, and why it refuses the rest.
+            let mut fixtures = BTreeMap::new();
+            for spec in protocol["fixtures"].as_array().unwrap() {
+                let name = spec["name"].as_str().unwrap();
+                let package = if name == "one_compartment_k_v" {
+                    kv_fixture().0
+                } else {
+                    load_package(spec["model"].as_str().unwrap())
+                };
+                let model = &package.scientific_model;
+                let verdicts: BTreeMap<String, Value> = model
+                    .parameters
+                    .iter()
+                    .filter(|p| serde_json::to_value(p.role).unwrap() == json!("structural"))
+                    .map(|p| {
+                        let verdict = match mantra_model::scale_separation::prove_scale_separation(
+                            model, &p.id.0,
+                        ) {
+                            Ok(proof) => json!({"proven": proof}),
+                            Err(reason) => json!({"refused": reason}),
+                        };
+                        (p.id.0.clone(), verdict)
+                    })
+                    .collect();
+                let proven = verdicts
+                    .values()
+                    .filter(|v| v.get("proven").is_some())
+                    .count();
+                eprintln!(
+                    "{name}: {proven} of {} structural parameters proven",
+                    verdicts.len()
+                );
+                fixtures.insert(
+                    name.to_string(),
+                    json!({"proven": proven, "parameters": verdicts}),
+                );
+            }
+            let mut report = json!({"fixtures": fixtures});
+            evidence_provenance::stamp(&mut report, &root());
+            std::fs::write(
+                root().join("validation/global_start/reports/scale_separation.json"),
+                serde_json::to_string_pretty(&report).unwrap() + "\n",
+            )
+            .unwrap();
         }
         other => panic!("unknown phase {other}"),
     }
