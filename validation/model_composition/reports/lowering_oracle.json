@@ -3920,6 +3920,32 @@
       "subjects": 2
     },
     {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/saddle_reset/fixtures/s3_tied_start.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": 14.485164560902284,
+        "generic_ode": 14.485164560902287,
+        "relative_gap": 2.2942692438481207e-16
+      },
+      "max_relative_gap": {
+        "conditional_nll": 1.1818724484479303e-15,
+        "gradient": 4.202044121433283e-15,
+        "hessian": 6.277899145518488e-15,
+        "prediction": 9.455465710019788e-16
+      },
+      "smallest_prediction_at_modes": 0.1906458350634194,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
       "fixture": "validation/state_dependent_dosing/fixtures/iv_state_dependent_dose.model.json",
       "kind": "one_compartment_linear",
       "reason": "validation error: the one_compartment_linear component written as a generic_ode: unsupported feature: routes.iv.dose_values.lag is not supported for a directly-dosed generic_ode: its dose jumps are instantaneous boluses (a model-sourced amount or bioavailability is supported; lag, rate and duration would change event timing or the infusion terms inside the right-hand side)",

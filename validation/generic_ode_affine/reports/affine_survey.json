@@ -978,6 +978,51 @@
       "constant_terms": 1
     },
     {
+      "path": "validation/saddle_reset/fixtures/ode_symmetric.model.json",
+      "model": "saddle-reset-ode-symmetric",
+      "compartments": 3,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Central",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/saddle_reset/fixtures/ode_tied.model.json",
+      "model": "saddle-reset-ode-tied",
+      "compartments": 3,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Central",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/saddle_reset/fixtures/ode_truth.model.json",
+      "model": "saddle-reset-ode-truth",
+      "compartments": 3,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Central",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
       "path": "validation/transit_absorption/fixtures/transit_population_control.model.json",
       "model": "transit-population-control",
       "compartments": 1,

@@ -57,16 +57,16 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 |:--|--:|
 | affine | 14 |
 | affine, with constant input | 20 |
-| not affine | 43 |
+| not affine | 46 |
 | does not compile | 2 |
-| **total** | 79 |
+| **total** | 82 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
 | reason (a package may have several) | packages |
 |:--|--:|
 | product of state-reading factors | 8 |
-| state in a denominator | 22 |
+| state in a denominator | 25 |
 | nonlinear operation on the state | 2 |
 | coefficient reads a smooth covariate | 5 |
 | transit input | 9 |
@@ -152,6 +152,9 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `validation/model_composition/flattened/pkpd_irm.model.json` | 3 | not affine | state in a denominator in dpd.R/dt |
 | `validation/observed_lag_likelihoods/fixtures/seizure_clustering.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
 | `validation/observed_lag_likelihoods/fixtures/seizure_clustering_no_clustering.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
+| `validation/saddle_reset/fixtures/ode_symmetric.model.json` | 3 | not affine | state in a denominator in dCentral/dt |
+| `validation/saddle_reset/fixtures/ode_tied.model.json` | 3 | not affine | state in a denominator in dCentral/dt |
+| `validation/saddle_reset/fixtures/ode_truth.model.json` | 3 | not affine | state in a denominator in dCentral/dt |
 | `validation/transit_absorption/fixtures/transit_population_control.model.json` | 1 | not affine | transit input |
 | `validation/transit_absorption/fixtures/transit_population_initial.model.json` | 1 | not affine | transit input |
 | `validation/transit_absorption/fixtures/transit_population_truth.model.json` | 1 | not affine | transit input |

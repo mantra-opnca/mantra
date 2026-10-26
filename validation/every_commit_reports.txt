@@ -491,6 +491,8 @@ validation/run-bundle/golden_bundle_c/parameter-uncertainty.json
 validation/run-bundle/golden_bundle_c/runtime-policy.json
 validation/run-bundle/golden_bundle_c/subject-results.json
 validation/run-bundle/golden_bundle_c/uncertainty-request.json
+validation/saddle_reset/reports/oracle_smoke.json
+validation/saddle_reset/reports/study_smoke.json
 validation/simulation/reports/oral_simulation_parameter_uncertainty.json
 validation/simulation/reports/oral_simulation_replicates.json
 validation/simulation/reports/parameter_uncertainty_source.json
