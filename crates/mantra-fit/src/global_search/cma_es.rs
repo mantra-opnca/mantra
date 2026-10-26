@@ -187,15 +187,35 @@ impl CmaState {
                 self.c[j][i] = value;
             }
         }
-        let system = mantra_manifolds::eigen::symmetric_eigen(&self.c)?;
+        // The eigensolver's stop test is absolute below one (`1e-14 max(1, max |c_ij|)`), and a
+        // CMA-ES covariance shrinks far below one as the distribution contracts (its entries reach
+        // 1e-9 in the oracle's longer runs): the matrix is decomposed at unit scale, and its
+        // eigenvalues scaled back, so its factor is accurate relative to the matrix itself.
+        let scale = self
+            .c
+            .iter()
+            .flatten()
+            .map(|v| v.abs())
+            .fold(0.0_f64, f64::max);
+        if !(scale.is_finite() && scale > 0.0) {
+            return Err(MantraError::Numerical(format!(
+                "global search: the CMA-ES covariance has no positive finite entry ({scale})"
+            )));
+        }
+        let unit: Vec<Vec<f64>> = self
+            .c
+            .iter()
+            .map(|row| row.iter().map(|v| v / scale).collect())
+            .collect();
+        let system = mantra_manifolds::eigen::symmetric_eigen(&unit)?;
         if system.values.iter().any(|v| !(v.is_finite() && *v > 0.0)) {
             return Err(MantraError::Numerical(format!(
                 "global search: the CMA-ES covariance is no longer positive definite \
-                 (eigenvalues {:?})",
+                 (eigenvalues {:?} times {scale:e})",
                 system.values
             )));
         }
-        self.d = system.values.iter().map(|v| v.sqrt()).collect();
+        self.d = system.values.iter().map(|v| (v * scale).sqrt()).collect();
         // `vectors[k]` is the `k`-th eigenvector.
         self.b = (0..n)
             .map(|i| (0..n).map(|k| system.vectors[k][i]).collect())

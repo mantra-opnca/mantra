@@ -1,0 +1,1097 @@
+//! The preregistered comparison of the population searches (issue #306,
+//! `validation/global_start/PROTOCOL.md`): every arm of `protocol.json` on every comparison
+//! fixture's starts, each run's work counted by the engine's telemetry (conditional-objective
+//! calls) and its outcome against the fixture's reference minimum; the GE ablation, the
+//! seed-quality test and stage 6's scale-profiling ablation.
+//!
+//! cargo run --release -p mantra-fit --example global_start_comparison -- --phase calibrate
+//! cargo run --release -p mantra-fit --example global_start_comparison -- --phase held_out
+//! cargo run --release -p mantra-fit --example global_start_comparison -- --phase ablation
+//! cargo run --release -p mantra-fit --example global_start_comparison -- --phase seed_quality
+//!
+//! `--fixture NAME` restricts a phase to one fixture; `--threads N` (default 14) is runtime policy.
+//! A phase appends its runs, one JSON object per line, to `validation/global_start/reports/
+//! comparison_<phase>.jsonl` (rewritten per phase); the calibration phase also writes the budgets,
+//! `reports/comparison_calibration.json`, which every later phase reads.
+
+#[path = "../../support/evidence_provenance.rs"]
+mod evidence_provenance;
+
+use std::collections::BTreeMap;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
+use mantra_engine::rng::KeyedRng;
+use mantra_engine::sobol::ScrambledSobol;
+use mantra_engine::telemetry;
+use mantra_fit::geometric_uncertainty::{ExperimentalMetricKind, PopulationMetricField};
+use mantra_fit::global_search::*;
+use mantra_fit::{fit_with_optimizer, FitConfig, FitResult, OptimizerKind, SaddleAuditRequest};
+use mantra_model::{load_model_package, ExecutableModelPlan, ModelPackage, RuntimePolicy};
+use mantra_types::math;
+use serde_json::{json, Value};
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+struct Args {
+    phase: String,
+    fixture: Option<String>,
+    threads: usize,
+}
+
+fn args() -> Args {
+    let mut phase = None;
+    let mut fixture = None;
+    let mut threads = 14;
+    let mut it = std::env::args().skip(1);
+    while let Some(arg) = it.next() {
+        match arg.as_str() {
+            "--phase" => phase = it.next(),
+            "--fixture" => fixture = it.next(),
+            "--threads" => threads = it.next().and_then(|t| t.parse().ok()).unwrap_or(14),
+            _ => {}
+        }
+    }
+    Args {
+        phase: phase.expect("--phase calibrate|held_out|ablation|seed_quality is required"),
+        fixture,
+        threads,
+    }
+}
+
+/// A comparison fixture: its plan at the truth, population, chart labels and the box centre.
+struct Fixture {
+    name: String,
+    package: ModelPackage,
+    population: SegmentedPopulation,
+    labels: Vec<String>,
+    /// The truth's full chart coordinates: the box centre.
+    centre: Vec<f64>,
+    /// The reference minimum over the reference set's fits, and each fit's record.
+    reference: f64,
+    references: Vec<Value>,
+}
+
+fn sha256(path: &Path) -> String {
+    use sha2::{Digest, Sha256};
+    format!("{:x}", Sha256::digest(std::fs::read(path).unwrap()))
+}
+
+fn load_package(path: &str) -> ModelPackage {
+    load_model_package(&std::fs::read(root().join(path)).unwrap())
+        .unwrap()
+        .package
+}
+
+fn load_population(path: &str) -> SegmentedPopulation {
+    let document = load_event_document(&std::fs::read(root().join(path)).unwrap()).unwrap();
+    compile_event_document(&document.document).unwrap()
+}
+
+fn with_values(package: &ModelPackage, values: &BTreeMap<String, f64>) -> ModelPackage {
+    let mut package = package.clone();
+    for parameter in &mut package.scientific_model.parameters {
+        if let Some(value) = values.get(&parameter.id.0) {
+            parameter.value = *value;
+        }
+    }
+    package
+}
+
+fn natural(value: &Value) -> BTreeMap<String, f64> {
+    value
+        .as_object()
+        .map(|map| {
+            map.iter()
+                .filter_map(|(k, v)| Some((k.clone(), v.as_f64()?)))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn policy(threads: usize) -> RuntimePolicy {
+    RuntimePolicy {
+        num_threads: Some(threads),
+        ..RuntimePolicy::default()
+    }
+}
+
+fn field<'a>(
+    plan: &'a ExecutableModelPlan,
+    population: &'a SegmentedPopulation,
+    policy: &'a RuntimePolicy,
+) -> PopulationMetricField<'a> {
+    PopulationMetricField::new(
+        plan,
+        population,
+        policy,
+        ExperimentalMetricKind::ObservedLaplaceHessian,
+        1e-4,
+        0.0,
+    )
+    .unwrap()
+}
+
+/// The plan at full chart coordinates `coordinates`.
+fn plan_at(fixture: &Fixture, coordinates: &[f64], runtime: &RuntimePolicy) -> ExecutableModelPlan {
+    let base = fixture.package.compile().unwrap();
+    field(&base, &fixture.population, runtime)
+        .apply_coordinates(coordinates)
+        .unwrap()
+}
+
+fn coordinates_of(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    runtime: &RuntimePolicy,
+) -> (Vec<String>, Vec<f64>) {
+    let f = field(plan, population, runtime);
+    (f.parameter_names().unwrap(), f.coordinates().unwrap())
+}
+
+fn rtr(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    runtime: &RuntimePolicy,
+    iterations: usize,
+) -> mantra_types::Result<FitResult> {
+    fit_with_optimizer(
+        OptimizerKind::Rtr,
+        plan,
+        population,
+        runtime,
+        &FitConfig {
+            max_iterations: iterations,
+            ..FitConfig::default()
+        },
+    )
+}
+
+/// The `(k, V)` fixture of stage 6: built here, deterministically.
+fn kv_fixture() -> (ModelPackage, SegmentedPopulation) {
+    let package = json!({
+      "schema_version": "mantra.model-package/v1alpha5",
+      "scientific_model": {
+        "id": "one_compartment_k_v",
+        "parameters": [
+          {"id": "K", "value": 0.2, "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"},
+          {"id": "V", "value": 20.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+          {"id": "PROP", "value": 0.1, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}
+        ],
+        "random_effects": [{"id": "IIV", "effects": ["ETA_K"], "covariance": [[0.09]]}],
+        "individual_parameters": [
+          {"id": "K_i", "unit": {"symbol": "1/h"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "K"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_K"}}]}},
+          {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
+        ],
+        "components": [{"kind": "generic_ode", "id": "PK", "compartments": ["A"],
+                        "derivatives": [{"op": "negate", "arg": {"op": "multiply", "args": [{"op": "individual", "id": "K_i"}, {"op": "state", "id": "A"}]}}],
+                        "dosing": {"mode": "direct", "dose_compartment": "A"}}],
+        "interface": {"inputs": [], "outputs": [{"id": "CONC", "expression": {"op": "divide", "numerator": {"op": "state", "id": "A"}, "denominator": {"op": "individual", "id": "V_i"}}}]},
+        "endpoints": [{"id": "DV", "component": "PK", "prediction": {"output": {"id": "CONC"}}, "likelihood": {"kind": "proportional_normal", "sigma_prop": "PROP"}}]
+      },
+      "data_bindings": [], "capability_requirements": ["pk.generic_ode"], "extensions": {}
+    });
+    let mut records = Vec::new();
+    let mut row = 0usize;
+    for subject in 0..24 {
+        let mut rng = KeyedRng::new(
+            306,
+            Some("global_start/kv"),
+            0,
+            &subject.to_string(),
+            "subject",
+        );
+        let eta = 0.3 * rng.sample_standard_normal();
+        records.push(
+            json!({"subject": subject.to_string(), "time": 0.0, "order": 0, "source_row": row,
+                            "kind": "dose", "administration": "iv", "amount": 100.0}),
+        );
+        row += 1;
+        for t in [0.5, 1.0, 2.0, 4.0, 8.0, 12.0] {
+            let concentration = 100.0 / 20.0 * math::exp(-0.2 * math::exp(eta) * t);
+            let noise = 0.1 * rng.sample_standard_normal();
+            records.push(
+                json!({"subject": subject.to_string(), "time": t, "order": null, "source_row": row,
+                                "kind": "observation", "value": concentration * (1.0 + noise)}),
+            );
+            row += 1;
+        }
+    }
+    let document = json!({"schema_version": "mantra.events/v1alpha5", "records": records});
+    (
+        load_model_package(&serde_json::to_vec(&package).unwrap())
+            .unwrap()
+            .package,
+        compile_event_document(
+            &load_event_document(&serde_json::to_vec(&document).unwrap())
+                .unwrap()
+                .document,
+        )
+        .unwrap(),
+    )
+}
+
+fn load_fixtures(
+    protocol: &Value,
+    gate: &Value,
+    only: &[&str],
+    runtime: &RuntimePolicy,
+) -> Vec<Fixture> {
+    let mut fixtures = Vec::new();
+    for spec in protocol["fixtures"].as_array().unwrap() {
+        let name = spec["name"].as_str().unwrap().to_string();
+        if !only.contains(&name.as_str()) {
+            continue;
+        }
+        let (package, population) = if name == "one_compartment_k_v" {
+            kv_fixture()
+        } else {
+            // A mechanistic fixture runs only behind a passed, hash-matched identifiability gate.
+            if let Some(gate_name) = spec["gate"].as_str() {
+                let entry = &gate["fixtures"][gate_name];
+                assert_eq!(
+                    entry["pass"], true,
+                    "{name}: its identifiability gate did not pass"
+                );
+                for (key, path) in [("model", &spec["model"]), ("events", &spec["events"])] {
+                    assert_eq!(
+                        entry["sha256"][key].as_str().unwrap(),
+                        sha256(&root().join(path.as_str().unwrap())),
+                        "{name}: the {key} file is not the one the gate passed"
+                    );
+                }
+            }
+            (
+                load_package(spec["model"].as_str().unwrap()),
+                load_population(spec["events"].as_str().unwrap()),
+            )
+        };
+        let truth = with_values(&package, &natural(&spec["truth"]));
+        // The reference set: a fit from the truth and from each listed alternative basin.
+        let mut basins = vec![("truth".to_string(), truth.clone())];
+        if let Some(gate_name) = spec["gate"].as_str() {
+            for basin in gate["fixtures"][gate_name]["reference_basin_set"]
+                .as_array()
+                .unwrap()
+            {
+                if basin["basin"] != "truth" {
+                    basins.push((
+                        basin["basin"].as_str().unwrap().into(),
+                        with_values(&package, &natural(&basin["natural_values"])),
+                    ));
+                }
+            }
+        }
+        for alternative in spec["alternatives"].as_array().into_iter().flatten() {
+            basins.push((
+                alternative["basin"].as_str().unwrap().into(),
+                with_values(&truth, &natural(&alternative["natural_values"])),
+            ));
+        }
+        let mut references = Vec::new();
+        let mut reference = f64::INFINITY;
+        let mut centre_package = truth.clone();
+        for (basin, start) in &basins {
+            let fit = rtr(&start.compile().unwrap(), &population, runtime, 300);
+            let (objective, converged) = fit
+                .as_ref()
+                .map_or((f64::NAN, false), |f| (f.objective, f.converged));
+            if converged && objective < reference {
+                reference = objective;
+            }
+            // S3's box is centred at its reference minimum's twin (the protocol's truth for it).
+            if name == "s3" && basin == "truth" {
+                if let Ok(fit) = &fit {
+                    centre_package.scientific_model = fit.model.clone();
+                }
+            }
+            references
+                .push(json!({"basin": basin, "objective": objective, "converged": converged}));
+        }
+        let (labels, centre) =
+            coordinates_of(&centre_package.compile().unwrap(), &population, runtime);
+        eprintln!(
+            "{name}: reference {reference} over {} basins, {} coordinates",
+            basins.len(),
+            labels.len()
+        );
+        fixtures.push(Fixture {
+            name,
+            package: centre_package,
+            population,
+            labels,
+            centre,
+            reference,
+            references,
+        });
+    }
+    fixtures
+}
+
+/// A start: the centre offset per coordinate, adverse `sign * U(1, 2)` or ordinary `U(-0.2, 0.2)`.
+fn start_point(fixture: &Fixture, kind: &str, seed: u64, index: usize) -> Vec<f64> {
+    fixture
+        .centre
+        .iter()
+        .enumerate()
+        .map(|(j, c)| {
+            let mut rng = KeyedRng::new(
+                seed,
+                Some(&format!("global_start/{}", fixture.name)),
+                index,
+                &j.to_string(),
+                kind,
+            );
+            let (u, v) = (rng.sample_uniform(), rng.sample_uniform());
+            c + match kind {
+                "adverse" => (if u < 0.5 { -1.0 } else { 1.0 }) * (1.0 + v),
+                _ => -0.2 + 0.4 * u,
+            }
+        })
+        .collect()
+}
+
+fn boxes(fixture: &Fixture, radius: f64) -> Vec<CoordinateBox> {
+    fixture
+        .labels
+        .iter()
+        .zip(&fixture.centre)
+        .map(|(label, c)| CoordinateBox {
+            label: label.clone(),
+            range: CoordinateRange::Absolute([c - radius, c + radius]),
+            scale: None,
+        })
+        .collect()
+}
+
+fn gage_spec(core: bool) -> SearchAlgorithm {
+    let population = 40;
+    let elite = 4;
+    SearchAlgorithm::Gage(GageSpec {
+        population,
+        elite_fraction: 0.1,
+        max_parents: elite,
+        archive_size: 5,
+        initial_population: InitialPopulation::Uniform,
+        include_package_start: true,
+        crossover: Crossover::FixedFraction { split: 0.5 },
+        mutation: Mutation::RandomReset {
+            per_gene_probability: 0.1,
+        },
+        engineering: if core {
+            Engineering::default()
+        } else {
+            Engineering {
+                diversity_selection: Some(DiversitySelection {
+                    rule: DiversityRule::PrototypeProduct { temperature: 1.0 },
+                    sample: 10 * elite,
+                }),
+                random_immigrants: Some(RandomImmigrants {
+                    per_generation: 4,
+                    source: ImmigrantSource::Uniform,
+                }),
+                archive_reinsertion: Some(ArchiveReinsertion {
+                    copies: 2,
+                    every_generations: 5,
+                    on_regression: true,
+                    source: ArchiveSource::BestEver,
+                }),
+                seeded_injection: Vec::new(),
+                centroid_injection: Some(CentroidInjection {
+                    per_generation: 2,
+                    temperature_range: [0.5, 2.0],
+                }),
+                hypermutation_on_duplicates: true,
+                spread_adaptive_mutation: Some(SpreadAdaptiveMutation {
+                    after_budget_fraction: 0.5,
+                    multiplier: 1.0,
+                }),
+                pilot_runs: None,
+                scale_profile: None,
+            }
+        },
+    })
+}
+
+fn cma_spec(injection: bool) -> SearchAlgorithm {
+    SearchAlgorithm::CmaEs(CmaEsSpec {
+        population: None,
+        initial_step: 1.0,
+        initial_mean: InitialMean::PackageStart,
+        constants: None,
+        restarts: Restarts::Ipop { max_restarts: 6 },
+        injection: if injection {
+            CmaInjection {
+                archive_reinsertion: Some(CmaArchiveReinsertion {
+                    every_generations: 5,
+                    on_regression: true,
+                }),
+                seeded: Vec::new(),
+                mean: true,
+            }
+        } else {
+            CmaInjection::default()
+        },
+    })
+}
+
+/// The algorithm of a search arm.
+fn algorithm_of(arm: &str) -> SearchAlgorithm {
+    match arm {
+        "gage_full" | "gage_full_unpolished" => gage_spec(false),
+        "gage_core" => gage_spec(true),
+        "cma_ipop" | "cma_ipop_unpolished" => cma_spec(false),
+        "cma_ipop_injection" => cma_spec(true),
+        other => panic!("{other} is not a search arm"),
+    }
+}
+
+fn search_request(
+    fixture: &Fixture,
+    algorithm: SearchAlgorithm,
+    budget: usize,
+    seed: u64,
+    polish: bool,
+    radius: f64,
+) -> GlobalSearchRequest {
+    GlobalSearchRequest {
+        schema_version: GLOBAL_SEARCH_REQUEST_SCHEMA.into(),
+        algorithm,
+        coordinates: boxes(fixture, radius),
+        held: HeldCoordinates::PackageValues,
+        box_policy: BoxPolicy::Reflect,
+        budget: SearchBudget {
+            evaluations: budget,
+        },
+        seed,
+        stops: SearchStops {
+            sigma_tolerance: 1e-3,
+            flat_window: 10,
+            flat_resolution: 1e-3,
+            max_consecutive_refusals: 5,
+        },
+        inventory: Some(InventorySpec {
+            cluster_radius: 0.5,
+            value_quantile: 0.05,
+        }),
+        polish: polish.then_some(PolishSpec {
+            optimizer: OptimizerKind::Rtr,
+            representatives: 3,
+            alternative_optimum_tolerance: 0.01,
+        }),
+    }
+}
+
+/// One run's record: outcome against the reference and the work it took.
+fn outcome(
+    fixture: &Fixture,
+    fit: &mantra_types::Result<FitResult>,
+    recorder: &telemetry::Recorder,
+    wall: f64,
+    runtime: &RuntimePolicy,
+) -> Value {
+    let execution = recorder.execution();
+    let work = execution.conditional_nll_value_calls
+        + execution.conditional_nll_gradient_calls
+        + execution.conditional_nll_hessian_calls
+        + execution.conditional_nll_joint_calls
+        + execution.conditional_nll_joint_higher_calls;
+    match fit {
+        Err(error) => {
+            json!({"failed": error.to_string(), "work": work, "wall_seconds": wall, "success": false})
+        }
+        Ok(fit) => {
+            let flagged = fit
+                .conditional_hessian_audit
+                .as_ref()
+                .map_or(0, |a| a.flagged.len());
+            let gap = fit.objective - fixture.reference;
+            let success = fit.converged && flagged == 0 && gap <= 0.01;
+            let point = fit
+                .model
+                .compile()
+                .ok()
+                .map(|plan| coordinates_of(&plan, &fixture.population, runtime).1);
+            let error = point.as_ref().map(|p| {
+                p.iter()
+                    .zip(&fixture.centre)
+                    .map(|(a, b)| (a - b).abs())
+                    .fold(0.0, f64::max)
+            });
+            let search = fit.global_search.as_deref();
+            json!({
+                "success": success,
+                "converged": fit.converged,
+                "flagged_blocks": flagged,
+                "objective": fit.objective,
+                "gap": gap,
+                "max_coordinate_error_from_centre": error,
+                "work": work,
+                "subject_evaluations": search.map(|s| s.totals.subject_evaluations),
+                "candidates": search.map(|s| s.totals.evaluated),
+                "search_stop": search.map(|s| s.stop),
+                "search_best": search.map(|s| s.best.value),
+                "best_origin": search.map(|s| s.best.origin.kind()),
+                "polished_origin": search.and_then(|s| s.polish.as_ref()).and_then(|p| p.selected).and_then(|i| search.unwrap().polish.as_ref().unwrap().fits.get(i)).map(|f| f.representative.origin.kind()),
+                "wall_seconds": wall,
+            })
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_arm(
+    fixture: &Fixture,
+    start: &[f64],
+    arm: &str,
+    budget: Option<usize>,
+    seed: u64,
+    replicate: usize,
+    runtime: &RuntimePolicy,
+    radius: f64,
+    configure: impl Fn(&mut GlobalSearchRequest),
+) -> Value {
+    let plan = plan_at(fixture, start, runtime);
+    let started = Instant::now();
+    let (fit, recorder) = telemetry::record(|| match arm {
+        "direct" => rtr(&plan, &fixture.population, runtime, 200),
+        "saddle_escape" => fit_with_optimizer(
+            OptimizerKind::Rtr,
+            &plan,
+            &fixture.population,
+            runtime,
+            &FitConfig {
+                max_iterations: 200,
+                saddle_audit: SaddleAuditRequest {
+                    policy: mantra_fit::SaddlePolicy::Escape,
+                    ..Default::default()
+                },
+                ..FitConfig::default()
+            },
+        ),
+        "sobol_multistart" => {
+            let n = fixture.centre.len();
+            let sequence = ScrambledSobol::new(n, 306, replicate as u64, true).unwrap();
+            let mut best: Option<FitResult> = None;
+            let mut first_error = None;
+            for k in 0..8 {
+                let point: Vec<f64> = if k == 0 {
+                    start.to_vec()
+                } else {
+                    sequence
+                        .point(k as u64 - 1)
+                        .iter()
+                        .zip(&fixture.centre)
+                        .map(|(u, c)| c - radius + 2.0 * radius * u)
+                        .collect()
+                };
+                match rtr(
+                    &plan_at(fixture, &point, runtime),
+                    &fixture.population,
+                    runtime,
+                    100,
+                ) {
+                    Ok(fit) => {
+                        let better = match &best {
+                            None => true,
+                            Some(b) => {
+                                (fit.converged, -fit.objective) > (b.converged, -b.objective)
+                            }
+                        };
+                        if better {
+                            best = Some(fit);
+                        }
+                    }
+                    Err(error) => first_error = first_error.or(Some(error)),
+                }
+            }
+            best.ok_or_else(|| first_error.unwrap())
+        }
+        search_arm => {
+            let polish = !search_arm.ends_with("_unpolished");
+            let mut request = search_request(
+                fixture,
+                algorithm_of(search_arm),
+                budget.expect("a search arm has a budget"),
+                seed,
+                polish,
+                radius,
+            );
+            configure(&mut request);
+            let kind = request.algorithm.optimizer();
+            fit_with_optimizer(
+                kind,
+                &plan,
+                &fixture.population,
+                runtime,
+                &FitConfig {
+                    global_search: Some(Box::new(request)),
+                    ..FitConfig::default()
+                },
+            )
+        }
+    });
+    let wall = started.elapsed().as_secs_f64();
+    outcome(fixture, &fit, &recorder, wall, runtime)
+}
+
+fn median(mut values: Vec<f64>) -> f64 {
+    values.sort_by(f64::total_cmp);
+    let n = values.len();
+    if n % 2 == 1 {
+        values[n / 2]
+    } else {
+        0.5 * (values[n / 2 - 1] + values[n / 2])
+    }
+}
+
+struct Output {
+    file: std::fs::File,
+}
+
+impl Output {
+    fn new(phase: &str, fixture: &Option<String>) -> Self {
+        let directory = root().join("validation/global_start/reports");
+        std::fs::create_dir_all(&directory).unwrap();
+        let name = match fixture {
+            Some(f) => format!("comparison_{phase}_{f}.jsonl"),
+            None => format!("comparison_{phase}.jsonl"),
+        };
+        Self {
+            file: std::fs::File::create(directory.join(name)).unwrap(),
+        }
+    }
+    fn write(&mut self, mut record: Value) {
+        evidence_provenance::stamp(&mut record, &root());
+        writeln!(self.file, "{}", serde_json::to_string(&record).unwrap()).unwrap();
+        self.file.flush().unwrap();
+    }
+}
+
+const WORK_MATCHED: [&str; 6] = [
+    "gage_full",
+    "gage_core",
+    "cma_ipop",
+    "cma_ipop_injection",
+    "gage_full_unpolished",
+    "cma_ipop_unpolished",
+];
+
+fn comparison_names(protocol: &Value, only: &Option<String>) -> Vec<String> {
+    protocol["fixtures"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["role"] == "comparison")
+        .map(|f| f["name"].as_str().unwrap().to_string())
+        .filter(|n| only.as_ref().is_none_or(|o| o == n))
+        .collect()
+}
+
+fn main() {
+    let args = args();
+    let runtime = policy(args.threads);
+    let protocol: Value = serde_json::from_slice(
+        &std::fs::read(root().join("validation/global_start/protocol.json")).unwrap(),
+    )
+    .unwrap();
+    let gate: Value = serde_json::from_slice(
+        &std::fs::read(root().join("validation/global_start/reports/identifiability_gate.json"))
+            .unwrap(),
+    )
+    .unwrap();
+    let radius = protocol["box"]["radius"].as_f64().unwrap();
+    let calibration_path =
+        root().join("validation/global_start/reports/comparison_calibration.json");
+    let starts = &protocol["starts"];
+    let set = |name: &str| {
+        (
+            starts[name]["count"].as_u64().unwrap() as usize,
+            starts[name]["seed"].as_u64().unwrap(),
+            starts[name]["kind"].as_str().unwrap().to_string(),
+        )
+    };
+    let mut output = Output::new(&args.phase, &args.fixture);
+    match args.phase.as_str() {
+        "calibrate" => {
+            let names = comparison_names(&protocol, &args.fixture);
+            let only: Vec<&str> = names.iter().map(String::as_str).collect();
+            let fixtures = load_fixtures(&protocol, &gate, &only, &runtime);
+            let (count, seed, kind) = set("development");
+            let mut calibration: BTreeMap<String, Value> = match std::fs::read(&calibration_path) {
+                Ok(bytes) => serde_json::from_slice(&bytes).unwrap(),
+                Err(_) => BTreeMap::new(),
+            };
+            for fixture in &fixtures {
+                let mut w2 = Vec::new();
+                let mut per_candidate: BTreeMap<&str, Vec<f64>> = BTreeMap::new();
+                let mut polish_work: BTreeMap<&str, Vec<f64>> = BTreeMap::new();
+                for index in 0..count {
+                    let start = start_point(fixture, &kind, seed, index);
+                    let reference = run_arm(
+                        fixture,
+                        &start,
+                        "sobol_multistart",
+                        None,
+                        0,
+                        index,
+                        &runtime,
+                        radius,
+                        |_| {},
+                    );
+                    w2.push(reference["work"].as_f64().unwrap());
+                    output.write(json!({"fixture": fixture.name, "set": "development", "start": index, "arm": "sobol_multistart", "result": reference}));
+                    for arm in ["gage_full", "gage_core", "cma_ipop", "cma_ipop_injection"] {
+                        // The same search without its polish: its work is the search's alone.
+                        let unpolished = run_arm(
+                            fixture,
+                            &start,
+                            arm,
+                            Some(200),
+                            306 + index as u64,
+                            index,
+                            &runtime,
+                            radius,
+                            |r| r.polish = None,
+                        );
+                        let polished = run_arm(
+                            fixture,
+                            &start,
+                            arm,
+                            Some(200),
+                            306 + index as u64,
+                            index,
+                            &runtime,
+                            radius,
+                            |_| {},
+                        );
+                        let search = unpolished["work"].as_f64().unwrap();
+                        let candidates =
+                            unpolished["candidates"].as_f64().unwrap_or(200.0).max(1.0);
+                        per_candidate
+                            .entry(arm)
+                            .or_default()
+                            .push(search / candidates);
+                        polish_work
+                            .entry(arm)
+                            .or_default()
+                            .push((polished["work"].as_f64().unwrap() - search).max(0.0));
+                        output.write(json!({"fixture": fixture.name, "set": "development", "start": index, "arm": arm, "budget": 200, "unpolished": unpolished, "result": polished}));
+                    }
+                }
+                let target = median(w2.clone());
+                let mut budgets = BTreeMap::new();
+                for arm in WORK_MATCHED {
+                    let base = arm.trim_end_matches("_unpolished");
+                    let c = median(per_candidate[base].clone());
+                    let p = if arm.ends_with("_unpolished") {
+                        0.0
+                    } else {
+                        median(polish_work[base].clone())
+                    };
+                    let budget = (((target - p) / c).round() as i64).clamp(40, 20_000) as usize;
+                    budgets.insert(
+                        arm.to_string(),
+                        json!({"budget": budget, "per_candidate_work": c, "polish_work": p}),
+                    );
+                }
+                // The ablation and stage-6 variants take gage_full's budget.
+                calibration.insert(fixture.name.clone(), json!({"target_work": target, "development_reference_work": w2, "budgets": budgets, "reference": fixture.reference, "references": fixture.references}));
+                eprintln!(
+                    "{}: W2 {target}, budgets {:?}",
+                    fixture.name, calibration[&fixture.name]["budgets"]
+                );
+            }
+            let mut report = json!(calibration);
+            evidence_provenance::stamp(&mut report, &root());
+            std::fs::write(
+                &calibration_path,
+                serde_json::to_string_pretty(&report).unwrap() + "\n",
+            )
+            .unwrap();
+        }
+        "held_out" => {
+            let calibration: Value =
+                serde_json::from_slice(&std::fs::read(&calibration_path).unwrap()).unwrap();
+            let names = comparison_names(&protocol, &args.fixture);
+            let only: Vec<&str> = names.iter().map(String::as_str).collect();
+            let fixtures = load_fixtures(&protocol, &gate, &only, &runtime);
+            for (set_name, offset, arms) in [
+                (
+                    "held_out_adverse",
+                    1000usize,
+                    vec![
+                        "direct",
+                        "sobol_multistart",
+                        "gage_full",
+                        "gage_core",
+                        "cma_ipop",
+                        "cma_ipop_injection",
+                        "gage_full_unpolished",
+                        "cma_ipop_unpolished",
+                        "saddle_escape",
+                    ],
+                ),
+                (
+                    "ordinary",
+                    2000,
+                    vec!["direct", "sobol_multistart", "gage_full", "cma_ipop"],
+                ),
+            ] {
+                let (count, seed, kind) = set(set_name);
+                for fixture in &fixtures {
+                    for index in 0..count {
+                        let start = start_point(fixture, &kind, seed, index);
+                        for arm in &arms {
+                            if *arm == "saddle_escape" && fixture.name != "s3" {
+                                continue;
+                            }
+                            let budget = calibration[&fixture.name]["budgets"][*arm]["budget"]
+                                .as_u64()
+                                .map(|b| b as usize);
+                            let result = run_arm(
+                                fixture,
+                                &start,
+                                arm,
+                                budget,
+                                306 + (offset + index) as u64,
+                                offset + index,
+                                &runtime,
+                                radius,
+                                |_| {},
+                            );
+                            eprintln!(
+                                "{} {set_name} {index} {arm}: success {} work {}",
+                                fixture.name, result["success"], result["work"]
+                            );
+                            output.write(json!({"fixture": fixture.name, "set": set_name, "start": index, "arm": arm, "budget": budget, "reference": fixture.reference, "result": result}));
+                        }
+                    }
+                }
+            }
+        }
+        "ablation" => {
+            let calibration: Value =
+                serde_json::from_slice(&std::fs::read(&calibration_path).unwrap()).unwrap();
+            let ablation = &protocol["ablation"];
+            let names: Vec<String> = ablation["fixtures"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|f| f.as_str().unwrap().to_string())
+                .filter(|n| args.fixture.as_ref().is_none_or(|o| o == n))
+                .collect();
+            let only: Vec<&str> = names.iter().map(String::as_str).collect();
+            let fixtures = load_fixtures(&protocol, &gate, &only, &runtime);
+            let (count, seed, kind) = set("held_out_adverse");
+            for fixture in &fixtures {
+                let budget = calibration[&fixture.name]["budgets"]["gage_full"]["budget"]
+                    .as_u64()
+                    .unwrap() as usize;
+                for index in 0..count {
+                    let start = start_point(fixture, &kind, seed, index);
+                    for operator in ablation["operators"].as_array().unwrap() {
+                        let operator = operator.as_str().unwrap().to_string();
+                        let result = run_arm(
+                            fixture,
+                            &start,
+                            "gage_full",
+                            Some(budget),
+                            306 + 1000 + index as u64,
+                            1000 + index,
+                            &runtime,
+                            radius,
+                            |request| {
+                                if let SearchAlgorithm::Gage(spec) = &mut request.algorithm {
+                                    let e = &mut spec.engineering;
+                                    match operator.as_str() {
+                                        "diversity_selection" => e.diversity_selection = None,
+                                        "random_immigrants" => e.random_immigrants = None,
+                                        "archive_reinsertion" => e.archive_reinsertion = None,
+                                        "centroid_injection" => e.centroid_injection = None,
+                                        "hypermutation_on_duplicates" => {
+                                            e.hypermutation_on_duplicates = false
+                                        }
+                                        "spread_adaptive_mutation" => {
+                                            e.spread_adaptive_mutation = None
+                                        }
+                                        other => panic!("unknown operator {other}"),
+                                    }
+                                }
+                            },
+                        );
+                        eprintln!(
+                            "{} ablation {index} -{operator}: success {}",
+                            fixture.name, result["success"]
+                        );
+                        output.write(json!({"fixture": fixture.name, "set": "held_out_adverse", "start": index, "arm": format!("gage_full_without_{operator}"), "budget": budget, "reference": fixture.reference, "result": result}));
+                    }
+                }
+            }
+        }
+        "seed_quality" => {
+            let calibration: Value =
+                serde_json::from_slice(&std::fs::read(&calibration_path).unwrap()).unwrap();
+            let names: Vec<String> = protocol["seed_quality"]["fixtures"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|f| f.as_str().unwrap().to_string())
+                .filter(|n| args.fixture.as_ref().is_none_or(|o| o == n))
+                .collect();
+            let only: Vec<&str> = names.iter().map(String::as_str).collect();
+            let fixtures = load_fixtures(&protocol, &gate, &only, &runtime);
+            let (_, seed, kind) = set("held_out_adverse");
+            for fixture in &fixtures {
+                for index in 0..10 {
+                    let start = start_point(fixture, &kind, seed, index);
+                    let direct = run_arm(
+                        fixture,
+                        &start,
+                        "direct",
+                        None,
+                        0,
+                        index,
+                        &runtime,
+                        radius,
+                        |_| {},
+                    );
+                    let mut seeds: Vec<(&str, Option<Vec<f64>>)> =
+                        vec![("reference_basin", Some(fixture.centre.clone()))];
+                    let wrong = (direct["success"] == false)
+                        .then(|| {
+                            // Arm 1's final point, read back from a rerun of the direct fit's model.
+                            let plan = plan_at(fixture, &start, &runtime);
+                            rtr(&plan, &fixture.population, &runtime, 200)
+                                .ok()
+                                .and_then(|fit| fit.model.compile().ok())
+                                .map(|plan| coordinates_of(&plan, &fixture.population, &runtime).1)
+                        })
+                        .flatten()
+                        .filter(|point| {
+                            point
+                                .iter()
+                                .zip(&fixture.centre)
+                                .all(|(x, c)| (x - c).abs() <= radius)
+                        });
+                    seeds.push(("wrong_basin", wrong));
+                    seeds.push((
+                        "far",
+                        Some(
+                            fixture
+                                .centre
+                                .iter()
+                                .zip(&start)
+                                .map(|(c, s)| if s > c { c - radius } else { c + radius })
+                                .collect(),
+                        ),
+                    ));
+                    for (quality, point) in seeds {
+                        for arm in ["gage_full", "cma_ipop_injection"] {
+                            let Some(point) = point.clone() else {
+                                output.write(json!({"fixture": fixture.name, "set": "seed_quality", "start": index, "arm": arm, "seed": quality, "not_run": "arm 1 reached the reference basin on this start, so there is no wrong basin"}));
+                                continue;
+                            };
+                            let budget = calibration[&fixture.name]["budgets"][arm]["budget"]
+                                .as_u64()
+                                .unwrap() as usize;
+                            let injection = SeedInjection {
+                                seed: SeedPoint {
+                                    provenance: SeedProvenance::Literal {
+                                        label: quality.into(),
+                                    },
+                                    values: fixture
+                                        .labels
+                                        .iter()
+                                        .zip(&point)
+                                        .map(|(l, v)| SeedValue {
+                                            label: l.clone(),
+                                            value: *v,
+                                        })
+                                        .collect(),
+                                },
+                                generations: vec![0, 3],
+                                copies: 2,
+                            };
+                            let result = run_arm(
+                                fixture,
+                                &start,
+                                arm,
+                                Some(budget),
+                                306 + 1000 + index as u64,
+                                1000 + index,
+                                &runtime,
+                                radius,
+                                |request| match &mut request.algorithm {
+                                    SearchAlgorithm::Gage(spec) => {
+                                        spec.engineering.seeded_injection = vec![injection.clone()]
+                                    }
+                                    SearchAlgorithm::CmaEs(spec) => {
+                                        spec.injection.seeded = vec![injection.clone()]
+                                    }
+                                },
+                            );
+                            eprintln!(
+                                "{} seed {quality} {index} {arm}: success {}",
+                                fixture.name, result["success"]
+                            );
+                            output.write(json!({"fixture": fixture.name, "set": "seed_quality", "start": index, "arm": arm, "seed": quality, "budget": budget, "reference": fixture.reference, "result": result}));
+                        }
+                    }
+                }
+            }
+            // Stage 6: the (k, V) fixture, gage_full with and without proven scale profiling.
+            let fixtures = load_fixtures(&protocol, &gate, &["one_compartment_k_v"], &runtime);
+            let fixture = &fixtures[0];
+            let (count, seed, kind) = set("held_out_adverse");
+            // The fixture is not in the calibration (no Sobol control is compared on it): its
+            // three arms share gage_full's budget from one development start, recorded here.
+            let budget = 1_000;
+            for index in 0..count {
+                let start = start_point(fixture, &kind, seed, index);
+                for (label, rule) in [
+                    ("gage_full", None),
+                    (
+                        "gage_full_median_ratio",
+                        Some(ScaleProfileRule::MedianRatio),
+                    ),
+                    (
+                        "gage_full_likelihood_profile",
+                        Some(ScaleProfileRule::LikelihoodProfile),
+                    ),
+                ] {
+                    let result = run_arm(
+                        fixture,
+                        &start,
+                        "gage_full",
+                        Some(budget),
+                        306 + 1000 + index as u64,
+                        1000 + index,
+                        &runtime,
+                        radius,
+                        |request| {
+                            if let (SearchAlgorithm::Gage(spec), Some(rule)) =
+                                (&mut request.algorithm, rule)
+                            {
+                                spec.engineering.scale_profile = Some(ScaleProfileSpec {
+                                    coordinate: "log_V".into(),
+                                    rule,
+                                });
+                            }
+                        },
+                    );
+                    eprintln!(
+                        "kv {index} {label}: success {} gap {}",
+                        result["success"], result["gap"]
+                    );
+                    output.write(json!({"fixture": fixture.name, "set": "stage_6", "start": index, "arm": label, "budget": budget, "reference": fixture.reference, "result": result}));
+                }
+            }
+        }
+        other => panic!("unknown phase {other}"),
+    }
+}

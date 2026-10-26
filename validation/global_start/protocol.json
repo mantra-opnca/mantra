@@ -1,0 +1,277 @@
+{
+  "schema": "mantra.global-start-protocol/v1alpha1",
+  "issue": 306,
+  "frozen": "2026-10-26",
+  "note": "Preregistered before any held-out start ran. Every change after freezing is an amendment below, with its date, reason and commit. PROTOCOL.md states the same in prose.",
+  "amendments": [],
+  "work_unit": {
+    "kind": "conditional_objective_calls",
+    "description": "the engine's telemetry count of conditional-objective calls (value, gradient, Hessian, joint, joint-higher) over the whole arm, searches and local fits alike, polish included; wall seconds, subject evaluations and mode iterations are reported beside it"
+  },
+  "outcome": {
+    "primary": "the final LaplaceContinuous fit met its own convergence rule, its conditional-Hessian audit flagged no block, and its objective is within resolution_nats of the fixture's reference minimum (any basin of its reference set)",
+    "resolution_nats": 0.01
+  },
+  "decision": {
+    "superiority_percentage_points": 10,
+    "interval": "Newcombe (1998) method 10: the 95% interval of a paired difference of proportions, the pairs being an arm and arm 2 on the same start",
+    "interval_lower_bound_above": 0.0,
+    "work_ceiling_ratio": 1.25,
+    "noninferiority_percentage_points": -5,
+    "operator_margin_percentage_points": 5,
+    "pooling": "the held-out adverse starts of every comparison fixture, pooled; each fixture is also reported alone",
+    "tie_break": "if both algorithms pass, the one ahead on the primary outcome by the superiority margin is recommended, otherwise the one with the lower median work, both kept available"
+  },
+  "starts": {
+    "development": {
+      "count": 5,
+      "seed": 20261101,
+      "kind": "adverse"
+    },
+    "held_out_adverse": {
+      "count": 20,
+      "seed": 20261102,
+      "kind": "adverse"
+    },
+    "ordinary": {
+      "count": 10,
+      "seed": 20261103,
+      "kind": "ordinary"
+    },
+    "adverse": "each searched chart coordinate offset from the truth by sign * U(1.0, 2.0) chart units, the sign a fair draw, from the keyed stream (seed, fixture, start, coordinate)",
+    "ordinary_rule": "each searched chart coordinate offset from the truth by U(-0.2, 0.2) chart units"
+  },
+  "box": {
+    "rule": "every free chart coordinate of the model (fixed effects, residual scales, Omega log-Cholesky) is searched, in [truth - log(10), truth + log(10)] chart units; the truth is the fixture's simulation truth (S3: the reference minimum's twin with KA > KE)",
+    "radius": 2.302585092994046
+  },
+  "fixtures": [
+    {
+      "name": "s3",
+      "model": "validation/uncertainty_failure/fixtures/symmetric_flip_flop.model.json",
+      "events": "validation/geometric_uncertainty/fixtures/population.events.json",
+      "truth": {
+        "KA": 1.083,
+        "KE": 0.1025
+      },
+      "truth_note": "the KA > KE twin; the KA < KE twin is its exchange",
+      "alternatives": [
+        {
+          "basin": "exchange",
+          "natural_values": {
+            "KA": 0.1025,
+            "KE": 1.083
+          }
+        }
+      ],
+      "role": "comparison"
+    },
+    {
+      "name": "calibration_tier2",
+      "model": "validation/calibration_ladder/fixtures/tier2_1cmt_oral_sparse_truth.model.json",
+      "events": "validation/calibration_ladder/fixtures/tier2_1cmt_oral_sparse.events.json",
+      "role": "comparison"
+    },
+    {
+      "name": "full_tmdd",
+      "model": "validation/global_start/fixtures/full_tmdd.model.json",
+      "events": "validation/global_start/fixtures/full_tmdd.events.json",
+      "gate": "full_tmdd",
+      "role": "comparison"
+    },
+    {
+      "name": "tcl_viral",
+      "model": "validation/global_start/fixtures/tcl_viral.model.json",
+      "events": "validation/global_start/fixtures/tcl_viral.events.json",
+      "gate": "tcl_viral",
+      "role": "comparison"
+    },
+    {
+      "name": "tcl_viral_censored",
+      "model": "validation/global_start/fixtures/tcl_viral_censored.model.json",
+      "events": "validation/global_start/fixtures/tcl_viral_censored.events.json",
+      "gate": "tcl_viral_censored",
+      "role": "comparison"
+    },
+    {
+      "name": "emax_turnover",
+      "model": "validation/global_start/fixtures/emax_turnover.model.json",
+      "events": "validation/global_start/fixtures/emax_turnover.events.json",
+      "gate": "emax_turnover",
+      "role": "comparison"
+    },
+    {
+      "name": "one_compartment_k_v",
+      "built": "in the harness, deterministically (global_start_comparison.rs: kv_fixture)",
+      "role": "stage_6_ablation"
+    }
+  ],
+  "not_run": [
+    {
+      "arm_or_fixture": "arm 3, #305 first-order recovery",
+      "reason": "#305 is not built; the searches rank by the fit's own objective (owner's decision)"
+    },
+    {
+      "arm_or_fixture": "a fixture whose search objective misleads the destination",
+      "reason": "the search and the polish share the objective, so there is none"
+    },
+    {
+      "arm_or_fixture": "the #50 two-compartment fit to one-compartment data",
+      "reason": "its optimum is on a chart boundary (Q to infinity), so it has no interior reference minimum for the primary outcome"
+    }
+  ],
+  "arms": {
+    "direct": {
+      "number": 1,
+      "kind": "local",
+      "optimizer": "rtr",
+      "max_iterations": 200,
+      "work_matched": false
+    },
+    "sobol_multistart": {
+      "number": 2,
+      "kind": "multistart",
+      "optimizer": "rtr",
+      "max_iterations": 100,
+      "starts": 8,
+      "rule": "the start itself and 7 scrambled Sobol' points of the box (seed 306, replicate = start index), each a local rtr fit; the lowest objective among the fits that converged is the result",
+      "work_matched": "the reference"
+    },
+    "gage_full": {
+      "number": 4,
+      "kind": "search",
+      "algorithm": "gage",
+      "configuration": "prototype",
+      "polish": "rtr",
+      "work_matched": true
+    },
+    "gage_core": {
+      "number": 5,
+      "kind": "search",
+      "algorithm": "gage",
+      "configuration": "core",
+      "polish": "rtr",
+      "work_matched": true
+    },
+    "cma_ipop": {
+      "number": 6,
+      "kind": "search",
+      "algorithm": "cma_es",
+      "configuration": "ipop",
+      "polish": "rtr",
+      "work_matched": true
+    },
+    "cma_ipop_injection": {
+      "number": 7,
+      "kind": "search",
+      "algorithm": "cma_es",
+      "configuration": "ipop_injection",
+      "polish": "rtr",
+      "work_matched": true
+    },
+    "gage_full_unpolished": {
+      "number": "8'",
+      "kind": "search",
+      "algorithm": "gage",
+      "configuration": "prototype",
+      "polish": null,
+      "work_matched": true,
+      "outcome": "secondary only: objective gap and parameter error (an unpolished search applies no stationarity test)"
+    },
+    "cma_ipop_unpolished": {
+      "number": "8'",
+      "kind": "search",
+      "algorithm": "cma_es",
+      "configuration": "ipop",
+      "polish": null,
+      "work_matched": true,
+      "outcome": "secondary only"
+    },
+    "saddle_escape": {
+      "number": 9,
+      "kind": "local",
+      "optimizer": "rtr",
+      "saddle_audit": "escape",
+      "max_iterations": 200,
+      "fixtures": [
+        "s3"
+      ],
+      "work_matched": false
+    }
+  },
+  "search": {
+    "polish": {
+      "representatives": 3,
+      "alternative_optimum_tolerance": 0.01
+    },
+    "inventory": {
+      "cluster_radius": 0.5,
+      "value_quantile": 0.05
+    },
+    "stops": {
+      "sigma_tolerance": 0.001,
+      "flat_window": 10,
+      "flat_resolution": 0.001,
+      "max_consecutive_refusals": 5
+    },
+    "box_policy": "reflect",
+    "seed": "306 + the start's index within its set (development, held-out, ordinary offset by 1000 and 2000)",
+    "configurations": {
+      "prototype": "population 40, the start in the initial population, elite 0.1 (4), max_parents = elite, diversity sample 10 x elite (stratm 0.1) with the prototype product rule, fixed-fraction crossover split 0.5, random reset 0.1, hypermutation on duplicates, 4 random immigrants, archive reinsertion 2 copies every 5 generations and on regression, 2 centroids at T in [0.5, 2], spread-adaptive mutation after 0.5 of the budget with multiplier 1",
+      "core": "the prototype configuration with no population-management operator",
+      "ipop": "CMA-ES, default lambda, initial step 1 chart unit, first mean at the start, IPOP up to 6 restarts with means drawn in the box",
+      "ipop_injection": "ipop with archive reinsertion every 5 generations and on regression, and the mean evaluated as a candidate"
+    },
+    "budget_rule": "on the development starts, arm 2's median work W2 is the target; each work-matched search arm is first run at 200 candidates, giving its median per-candidate search work c and its median polish work p; its budget is max(population, round((W2 - p) / c)) candidates (unpolished arms: round(W2 / c)), capped at 20000; the computed budgets are written to reports/comparison_calibration.json before any held-out start runs",
+    "start": "the start enters every search: gage includes it in its initial population (include_package_start), CMA-ES's first mean is it (initial_mean package_start); restarts draw their means in the box"
+  },
+  "ablation": {
+    "base": "gage_full",
+    "operators": [
+      "diversity_selection",
+      "random_immigrants",
+      "archive_reinsertion",
+      "centroid_injection",
+      "hypermutation_on_duplicates",
+      "spread_adaptive_mutation"
+    ],
+    "fixtures": [
+      "s3",
+      "full_tmdd",
+      "tcl_viral"
+    ],
+    "analytic": [
+      "himmelblau",
+      "rotated_rastrigin_2",
+      "rotated_rastrigin_5"
+    ],
+    "rule": "gage_full with one operator removed, the same budget as gage_full, every other draw identical (keyed per-operator streams), on the held-out adverse starts"
+  },
+  "seed_quality": {
+    "algorithms": [
+      "gage_full",
+      "cma_ipop_injection"
+    ],
+    "fixtures": [
+      "s3",
+      "full_tmdd",
+      "tcl_viral"
+    ],
+    "starts": "the first 10 held-out adverse starts",
+    "seeds": {
+      "reference_basin": "the truth",
+      "wrong_basin": "arm 1's final point on that start where it is not in the reference basin; otherwise not run for that start, counted",
+      "far": "the box corner opposite the truth in every coordinate"
+    },
+    "injection": "the seed injected at generations 0 and 3 with 2 copies"
+  },
+  "stage_6": {
+    "fixture": "one_compartment_k_v",
+    "arms": [
+      "gage_full",
+      "gage_full + scale_profile median_ratio",
+      "gage_full + scale_profile likelihood_profile"
+    ],
+    "rule": "equal budget (gage_full's); the operator is kept as recommended only if it raises the primary outcome by the operator margin with the paired interval above 0; otherwise the negative result is recorded and the operator stays an opt-in research option"
+  }
+}

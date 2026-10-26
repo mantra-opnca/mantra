@@ -9,7 +9,7 @@
       "runs": [
         {
           "basins": 3,
-          "best": 1.17451795027402e-12,
+          "best": 1.174517959737664e-12,
           "best_origin": {
             "kind": "restart"
           },
@@ -23,11 +23,11 @@
           "runs": 4,
           "seed": 1000,
           "stop": "budget_exhausted",
-          "wall_seconds": 0.00906125
+          "wall_seconds": 0.009315417
         },
         {
           "basins": 2,
-          "best": 6.709229144920451e-13,
+          "best": 6.709229073880618e-13,
           "best_origin": {
             "kind": "restart"
           },
@@ -40,11 +40,11 @@
           "runs": 3,
           "seed": 1001,
           "stop": "budget_exhausted",
-          "wall_seconds": 0.00376275
+          "wall_seconds": 0.003610292
         },
         {
           "basins": 2,
-          "best": 2.220853095336544e-12,
+          "best": 2.2208530926934352e-12,
           "best_origin": {
             "kind": "restart"
           },
@@ -57,11 +57,11 @@
           "runs": 3,
           "seed": 1002,
           "stop": "budget_exhausted",
-          "wall_seconds": 0.003774917
+          "wall_seconds": 0.003817708
         },
         {
           "basins": 1,
-          "best": 1.8928104470430763e-13,
+          "best": 1.892810446669572e-13,
           "best_origin": {
             "kind": "restart"
           },
@@ -73,7 +73,7 @@
           "runs": 4,
           "seed": 1003,
           "stop": "budget_exhausted",
-          "wall_seconds": 0.003630042
+          "wall_seconds": 0.003686458
         }
       ],
       "runs_finding_every_minimum": 0,
@@ -101,7 +101,7 @@
           "runs": 1,
           "seed": 1000,
           "stop": "budget_exhausted",
-          "wall_seconds": 0.009621583
+          "wall_seconds": 0.0098785
         },
         {
           "basins": 1,
@@ -115,7 +115,7 @@
           "runs": 1,
           "seed": 1001,
           "stop": "budget_exhausted",
-          "wall_seconds": 0.009292458
+          "wall_seconds": 0.009138334
         },
         {
           "basins": 5,
@@ -129,7 +129,7 @@
           "runs": 1,
           "seed": 1002,
           "stop": "budget_exhausted",
-          "wall_seconds": 0.009867167
+          "wall_seconds": 0.0089615
         },
         {
           "basins": 1,
@@ -145,7 +145,7 @@
           "runs": 1,
           "seed": 1003,
           "stop": "budget_exhausted",
-          "wall_seconds": 0.009734167
+          "wall_seconds": 0.008951209
         }
       ],
       "runs_finding_every_minimum": 0,
@@ -173,7 +173,7 @@
           "runs": 4,
           "seed": 1000,
           "stop": "budget_exhausted",
-          "wall_seconds": 0.006308208
+          "wall_seconds": 0.00542175
         },
         {
           "basins": 1,
@@ -189,7 +189,7 @@
           "runs": 4,
           "seed": 1001,
           "stop": "budget_exhausted",
-          "wall_seconds": 0.00617375
+          "wall_seconds": 0.005535792
         },
         {
           "basins": 1,
@@ -205,7 +205,7 @@
           "runs": 4,
           "seed": 1002,
           "stop": "budget_exhausted",
-          "wall_seconds": 0.006606208
+          "wall_seconds": 0.005445917
         },
         {
           "basins": 1,
@@ -221,7 +221,7 @@
           "runs": 4,
           "seed": 1003,
           "stop": "budget_exhausted",
-          "wall_seconds": 0.005874458
+          "wall_seconds": 0.00534075
         }
       ],
       "runs_finding_every_minimum": 4,
@@ -248,7 +248,7 @@
           "runs": 1,
           "seed": 1000,
           "stop": "budget_exhausted",
-          "wall_seconds": 0.0167845
+          "wall_seconds": 0.016091875
         },
         {
           "basins": 1,
@@ -263,7 +263,7 @@
           "runs": 1,
           "seed": 1001,
           "stop": "budget_exhausted",
-          "wall_seconds": 0.016737791
+          "wall_seconds": 0.01603875
         },
         {
           "basins": 1,
@@ -277,7 +277,7 @@
           "runs": 1,
           "seed": 1002,
           "stop": "budget_exhausted",
-          "wall_seconds": 0.016510667
+          "wall_seconds": 0.016210291
         },
         {
           "basins": 1,
@@ -292,7 +292,7 @@
           "runs": 1,
           "seed": 1003,
           "stop": "budget_exhausted",
-          "wall_seconds": 0.017022125
+          "wall_seconds": 0.016201375
         }
       ],
       "runs_finding_every_minimum": 0,
@@ -300,7 +300,7 @@
       "surface": "rotated_rastrigin_2"
     }
   ],
-  "head": "fc09d01065800fac9fd6055da70195291e1c8a54",
+  "head": "150d648d3ae7654db3442f25c8ba783762c6130b",
   "mode": "smoke",
   "s3": {
     "arms": [
@@ -327,10 +327,10 @@
         ],
         "reaches_reference": true,
         "same_optimum": 0,
-        "search_best": 403.34418378825484,
+        "search_best": 403.3441837882426,
         "search_stop": "budget_exhausted",
         "subject_evaluations": 19200,
-        "wall_seconds": 0.717523042
+        "wall_seconds": 0.6210265
       },
       {
         "alternative_optima": 0,
@@ -371,24 +371,24 @@
         "search_best": 640.4441074668479,
         "search_stop": "budget_exhausted",
         "subject_evaluations": 19200,
-        "wall_seconds": 0.855627292
+        "wall_seconds": 0.784442667
       }
     ],
     "reference_objective": 391.4926,
     "unpolished": [
       {
-        "KA": 1.0759693468520486,
-        "KE": 0.10137099899500564,
+        "KA": 1.0759693468521638,
+        "KE": 0.10137099899501473,
         "converged": false,
         "evaluated": 400,
-        "gap_to_reference": 11.851583788254857,
+        "gap_to_reference": 11.851583788242635,
         "local_iterations": 0,
-        "nearest_twin_log_distance": 0.012848791137813832,
-        "objective": 403.34418378825484,
+        "nearest_twin_log_distance": 0.012848791137682248,
+        "objective": 403.3441837882426,
         "optimizer": "cma-es",
-        "search_best": 403.34418378825484,
+        "search_best": 403.3441837882426,
         "stop": "budget_exhausted",
-        "wall_seconds": 0.568007292
+        "wall_seconds": 0.54812975
       },
       {
         "KA": 0.0649924804578388,
@@ -402,7 +402,7 @@
         "optimizer": "gage",
         "search_best": 640.4441074668479,
         "stop": "budget_exhausted",
-        "wall_seconds": 0.668697042
+        "wall_seconds": 0.629249209
       }
     ]
   },
@@ -410,7 +410,7 @@
     {
       "identical": true,
       "optimizer": "cma-es",
-      "sha256": "2cb7da3316aea70ad30eae22f31140caa2e937bba1050ba305a14ac413cacd8e",
+      "sha256": "dd1273edde7ec3b71c7f9f782dc918fec4be99d1ddb5811cd56d7ee0c77d1bd9",
       "threads": [
         1,
         4

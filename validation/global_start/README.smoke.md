@@ -3,7 +3,7 @@
 > **Smoke slice.** This page is the reduced run of this study at the current tree, rewritten by `just validation`. The full study is [`README.md`](README.md), regenerated on demand by `just global-start-full`; a smoke run never writes it.
 
 <!-- provenance:start -->
-The study was computed at a working tree based at `fc09d01065` with uncommitted changes to the code (`smoke` tier).
+The study was computed at a working tree based at `150d648d3a` with uncommitted changes to the code (`smoke` tier).
 <!-- provenance:end -->
 
 <!-- figure:start -->
@@ -11,7 +11,7 @@ The study was computed at a working tree based at `fc09d01065` with uncommitted 
 <!-- figure:end -->
 
 <!-- oracle:start -->
-The NumPy oracle re-derived every recorded update of 9 searches (3870 candidates): 15225 checks, 0 failed. Computed at a working tree based at `fc09d01065` with uncommitted changes to the code.
+The NumPy oracle re-derived every recorded update of 9 searches (3870 candidates): 15225 checks, 0 failed. Computed at a working tree based at `150d648d3a` with uncommitted changes to the code.
 
 | Check | Count |
 |---|---:|
@@ -46,9 +46,9 @@ The NumPy oracle re-derived every recorded update of 9 searches (3870 candidates
 | `cma_constants` | 4.38e-16 |
 | `cma_mean` | 4.44e-16 |
 | `cma_p_c` | 6.57e-16 |
-| `cma_p_sigma` | 6.66e-16 |
-| `cma_sampling_over_tolerance` | 0.0556 |
-| `cma_sigma` | 3.62e-16 |
+| `cma_p_sigma` | 6.65e-16 |
+| `cma_sampling_over_tolerance` | 0.0077 |
+| `cma_sigma` | 1.90e-16 |
 | `gage_archive_reinsertion` | 0 |
 | `gage_centroid` | 1.21e-15 |
 | `gage_diversity_weights` | 5.94e-16 |
@@ -87,7 +87,7 @@ The same searches with no polish: the result is the search's best candidate, and
 <!-- threads:start -->
 | Search (S3, 120 candidates) | Threads | Result and archive bitwise equal | SHA-256 (prefix) |
 |---|---|---|---|
-| `cma-es` | 1 vs 4 | yes | `2cb7da3316aea70a` |
+| `cma-es` | 1 vs 4 | yes | `dd1273edde7ec3b7` |
 | `gage` | 1 vs 4 | yes | `c290c013e8e77135` |
 <!-- threads:end -->
 

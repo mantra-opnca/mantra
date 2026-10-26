@@ -97,9 +97,9 @@
     "cma_constants": 4.3782579128371944e-16,
     "cma_mean": 4.440892098500626e-16,
     "cma_p_c": 6.57311845963666e-16,
-    "cma_p_sigma": 6.661338147750939e-16,
-    "cma_sampling_over_tolerance": 0.05562588415484077,
-    "cma_sigma": 3.615920215847784e-16,
+    "cma_p_sigma": 6.654459245575474e-16,
+    "cma_sampling_over_tolerance": 0.007699741156078742,
+    "cma_sigma": 1.9040431780402163e-16,
     "gage_archive_reinsertion": 0.0,
     "gage_centroid": 1.2054724813956732e-15,
     "gage_diversity_weights": 5.937198090967892e-16,
@@ -112,6 +112,6 @@
     "the keyed ChaCha streams (the oracle reads the recorded draws)",
     "the scrambled Sobol' points (checked to lie in the box)"
   ],
-  "head": "fc09d01065800fac9fd6055da70195291e1c8a54",
+  "head": "150d648d3ae7654db3442f25c8ba783762c6130b",
   "working_tree_dirty": true
 }

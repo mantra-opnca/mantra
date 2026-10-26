@@ -412,6 +412,9 @@
   "global-start": {
    "class": "core"
   },
+  "global-start-comparison": {
+   "class": "heavy"
+  },
   "global-start-full": {
    "class": "core"
   },

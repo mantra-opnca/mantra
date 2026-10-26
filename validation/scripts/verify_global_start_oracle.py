@@ -142,8 +142,9 @@ def verify_cma(case):
         order = rank(candidates)
         check([candidates.index(c) for c in order] == step["rank"], f"{where}: ranking", "cma_rank")
         # The sampling identity, for every sample the box policy did not move. `y` is recovered
-        # from the stored point, `x = m + sigma y` rounded: its error is about eps |x| / sigma per
-        # coordinate, which the tolerance carries along with the conditioning of C.
+        # from the stored point, `x = m + sigma y` rounded: the step `x - m` is of size
+        # sigma sqrt(lambda(C)), so `z = C^-1/2 y` carries a relative error of about
+        # eps |x| / (sigma sqrt(lambda_min(C))) per coordinate, which the tolerance carries.
         condition = float(np.max(values) / np.min(values))
         for c in candidates:
             if c["z"] is None or c["injected"] or c["reflected"]:
@@ -151,8 +152,9 @@ def verify_cma(case):
             x = np.array(c["point"]) / unit
             y = (x - m) / sigma
             z = np.array(c["z"])
-            rounding = np.finfo(float).eps * max(float(np.max(np.abs(x))), float(np.max(np.abs(m))), 1.0) / sigma
-            tolerance = condition * (1e-12 + 1024 * rounding * (1.0 + float(np.linalg.norm(z))))
+            rounding = np.finfo(float).eps * max(float(np.max(np.abs(x))), float(np.max(np.abs(m))), 1.0) / (
+                sigma * math.sqrt(float(np.min(values))))
+            tolerance = condition * (1e-12 + 16 * rounding * (1.0 + float(np.linalg.norm(z))))
             d = abs(float(y @ c_inv @ y) - float(z @ z)) / max(1.0, float(z @ z))
             deviation("cma_sampling_over_tolerance", d / tolerance)
             check(d < tolerance, f"{where}: sample {c['id']} Mahalanobis {y @ c_inv @ y} vs {z @ z}", "cma_sampling")
