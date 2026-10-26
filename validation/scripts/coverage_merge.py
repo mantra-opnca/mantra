@@ -37,16 +37,17 @@ from pathlib import Path
 
 
 def parse_command(text):
-    """The `llvm-cov` binary, the profile and the objects of `cargo llvm-cov report -v`."""
+    """The `llvm-cov` binary, the profile and the objects of `cargo llvm-cov report -v` (which runs
+    `llvm-cov export` for a JSON report and `llvm-cov report` otherwise)."""
     for line in text.splitlines():
-        match = re.search(r"Running `(.*llvm-cov report .*)`\s*$", line)
+        match = re.search(r"Running `(.*llvm-cov (?:report|export) .*)`\s*$", line)
         if match:
             words = shlex.split(match.group(1))
             tool = words[0]
             profile = next(w.split("=", 1)[1] for w in words if w.startswith("-instr-profile="))
             objects = [words[i + 1] for i, w in enumerate(words) if w == "-object"]
             return tool, profile, objects
-    sys.exit("coverage_merge: no `llvm-cov report` command in the report output (run it with -v)")
+    sys.exit("coverage_merge: no `llvm-cov report` or `llvm-cov export` command in the report output (run it with -v)")
 
 
 def under(root, filename):
