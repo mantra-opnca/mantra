@@ -794,6 +794,7 @@ fn parent() {
     evidence_provenance::stamp(&mut report, &root());
     let executable = std::env::current_exe().unwrap();
     let mut cases = Vec::new();
+    let mut child_failures = Vec::new();
     let dry_case = Case {
         populations: 1,
         natural_starts: 2,
@@ -827,12 +828,18 @@ fn parent() {
                     command.arg("--dry-run");
                 }
                 let output = command.output().unwrap();
-                assert!(
-                    output.status.success(),
-                    "child {} {index} {arm}: {}",
-                    case.name,
-                    String::from_utf8_lossy(&output.stderr)
-                );
+                if !output.status.success() {
+                    // Its runs are missing from every denominator: recorded, and the verifier
+                    // requires there are none.
+                    child_failures.push(json!({
+                        "case": case.name,
+                        "population": index,
+                        "arm": arm,
+                        "stderr": String::from_utf8_lossy(&output.stderr),
+                    }));
+                    eprintln!("  {arm}: child failed");
+                    continue;
+                }
                 let child: Value = serde_json::from_slice(&output.stdout).unwrap();
                 for run in child["runs"].as_array().unwrap() {
                     let mut run = run.clone();
@@ -914,6 +921,7 @@ fn parent() {
         }));
     }
     report["cases"] = Value::Array(cases);
+    report["child_failures"] = Value::Array(child_failures);
     if let Some(path) = dry_run {
         report["mode"] = json!("dry-run");
         std::fs::write(&path, serde_json::to_string_pretty(&report).unwrap() + "\n").unwrap();
