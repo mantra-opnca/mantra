@@ -152,6 +152,7 @@ pub fn fit_with_optimizer(
     } else {
         resolve_gradient_backend(initial, optimizer, policy)
     };
+    let caller_policy = policy;
     let resolved_policy = RuntimePolicy {
         laplace_gradient_backend: resolved_backend,
         ..policy.clone()
@@ -188,6 +189,14 @@ pub fn fit_with_optimizer(
             fit.metric = result.metric;
             Ok(fit)
         }
+        OptimizerKind::Gage | OptimizerKind::CmaEs => crate::global_search::run(
+            optimizer,
+            initial,
+            population,
+            caller_policy,
+            policy,
+            config,
+        ),
     };
 
     // Counters are per thread and `pool.install` may hop threads: reset inside the closure that

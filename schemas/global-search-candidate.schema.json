@@ -1,0 +1,377 @@
+{
+  "$defs": {
+    "FailureReason": {
+      "description": "Why a candidate has no value.",
+      "oneOf": [
+        {
+          "const": "covariance_pivot_floor",
+          "description": "A prior covariance at or below the fit's covariance pivot floor (never clamped).",
+          "type": "string"
+        },
+        {
+          "const": "mode_search_stopped_short",
+          "description": "A subject's conditional-mode search stopped short of its tolerance.",
+          "type": "string"
+        },
+        {
+          "const": "subject_failure",
+          "description": "A subject failed its evaluation.",
+          "type": "string"
+        },
+        {
+          "const": "evaluation_error",
+          "description": "The model could not be built or evaluated at the point.",
+          "type": "string"
+        },
+        {
+          "const": "nonfinite_value",
+          "description": "The objective was not a finite number.",
+          "type": "string"
+        },
+        {
+          "const": "outside_box_after_redraws",
+          "description": "Still outside the box after the declared redraws; not evaluated.",
+          "type": "string"
+        }
+      ]
+    },
+    "Origin": {
+      "description": "Where a candidate came from. Every candidate records it, so that what produced the best-ever\ncandidate, each basin's representative and each polished basin is measured, not assumed.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A draw of gage's initial population.",
+          "properties": {
+            "kind": {
+              "const": "initial",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The package's own point.",
+          "properties": {
+            "kind": {
+              "const": "package_start",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A candidate of a pilot run.",
+          "properties": {
+            "kind": {
+              "const": "pilot",
+              "type": "string"
+            },
+            "run": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "run"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A draw of gage's initial population from the pilot runs' winners' distribution, or a\nwinner itself.",
+          "properties": {
+            "kind": {
+              "const": "pilot_initial",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A gage offspring (crossover and mutation).",
+          "properties": {
+            "kind": {
+              "const": "offspring",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A random immigrant.",
+          "properties": {
+            "kind": {
+              "const": "immigrant",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Elitist archive reinsertion, with the trigger that fired.",
+          "properties": {
+            "kind": {
+              "const": "archive_reinsertion",
+              "type": "string"
+            },
+            "trigger": {
+              "$ref": "#/$defs/ReinsertionTrigger"
+            }
+          },
+          "required": [
+            "kind",
+            "trigger"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A caller-declared seed.",
+          "properties": {
+            "kind": {
+              "const": "seed",
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "label"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A fitness-weighted centroid, at temperature `temperature` (objective units).",
+          "properties": {
+            "kind": {
+              "const": "centroid",
+              "type": "string"
+            },
+            "temperature": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "temperature"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A CMA-ES sample of the first run.",
+          "properties": {
+            "kind": {
+              "const": "sampled",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A CMA-ES sample of a restarted run.",
+          "properties": {
+            "kind": {
+              "const": "restart",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The CMA-ES mean, evaluated as a candidate.",
+          "properties": {
+            "kind": {
+              "const": "mean",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Outcome": {
+      "description": "A candidate's value, or why it has none. A failed candidate is never given a value.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "finite",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "detail": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "failed",
+              "type": "string"
+            },
+            "reason": {
+              "$ref": "#/$defs/FailureReason"
+            },
+            "unconverged_blocks": {
+              "description": "The blocks (subjects) whose mode search stopped short, for that reason.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "reason",
+            "detail"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ReinsertionTrigger": {
+      "enum": [
+        "periodic",
+        "regression",
+        "periodic_and_regression"
+      ],
+      "type": "string"
+    },
+    "Work": {
+      "additionalProperties": false,
+      "description": "The work one candidate's evaluation took, counted by the search itself so that it does not\ndepend on which thread ran it.",
+      "properties": {
+        "evaluated": {
+          "description": "Whether the objective was evaluated (a candidate outside the box after its redraws is not).",
+          "type": "boolean"
+        },
+        "mode_iterations": {
+          "description": "The summed iterations of those mode searches.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject_evaluations": {
+          "description": "Subjects evaluated, each a conditional-mode search.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "evaluated",
+        "subject_evaluations",
+        "mode_iterations"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.global-search-candidate/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One evaluated (or refused) candidate.",
+  "properties": {
+    "generation": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "id": {
+      "description": "Stable index in the order candidates were proposed, over the whole search.",
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "origin": {
+      "$ref": "#/$defs/Origin"
+    },
+    "outcome": {
+      "$ref": "#/$defs/Outcome"
+    },
+    "pilot": {
+      "description": "`None` for the main run, the pilot run's index otherwise.",
+      "format": "uint",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "point": {
+      "description": "The searched coordinates, in chart coordinates.",
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "type": "array"
+    },
+    "restart": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "work": {
+      "$ref": "#/$defs/Work"
+    }
+  },
+  "required": [
+    "id",
+    "restart",
+    "generation",
+    "origin",
+    "point",
+    "outcome",
+    "work"
+  ],
+  "title": "MANTRA population search archive row (NDJSON, issue #306)",
+  "type": "object"
+}

@@ -44,6 +44,7 @@ fn holding_a_nonzero_omega_group_converges_free_parameters_on_every_supported_op
         .value;
 
     for optimizer in OptimizerKind::ALL {
+        let config = crate::global_search::polished_probe_config(optimizer, &initial, &config);
         let result = fit_with_optimizer(optimizer, &initial, &population, &policy, &config)
             .unwrap_or_else(|error| {
                 panic!("optimizer {optimizer:?} must accept a held-nonzero declaration: {error}")

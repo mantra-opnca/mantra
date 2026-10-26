@@ -18,8 +18,24 @@ fn run_mantra(args: &[&str]) -> std::process::Output {
         .unwrap()
 }
 
+/// The search request a population search (issue #306) needs on this test's model, as extra
+/// arguments; none for any other optimizer.
+fn search_request_args(spelling: &str) -> Vec<&'static str> {
+    match spelling.parse::<OptimizerKind>() {
+        Ok(OptimizerKind::Gage) => vec![
+            "--search-request",
+            "crates/mantra-cli/tests/fixtures/probe_search_gage.json",
+        ],
+        Ok(OptimizerKind::CmaEs) => vec![
+            "--search-request",
+            "crates/mantra-cli/tests/fixtures/probe_search_cma_es.json",
+        ],
+        _ => Vec::new(),
+    }
+}
+
 fn fitted_optimizer_label(spelling: &str) -> String {
-    let output = run_mantra(&[
+    let mut args = vec![
         "fit",
         MODEL,
         EVENTS,
@@ -28,7 +44,9 @@ fn fitted_optimizer_label(spelling: &str) -> String {
         "--max-iterations",
         "1",
         "--no-uncertainty",
-    ]);
+    ];
+    args.extend(search_request_args(spelling));
+    let output = run_mantra(&args);
     assert!(
         output.status.success(),
         "--optimizer {spelling}: {}",

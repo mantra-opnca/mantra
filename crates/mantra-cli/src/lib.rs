@@ -1172,6 +1172,20 @@ enum Command {
         /// `--bundle`, and is computed only when asked for.
         #[arg(long, requires = "bundle")]
         output_trace_request: Option<PathBuf>,
+        /// Issue #306: a `mantra.global-search-request/v1alpha1` document, required by the
+        /// population searches (`--optimizer gage` or `cma-es`) and refused for every other
+        /// optimizer: the searched chart coordinates and their boxes, the algorithm and its
+        /// operators, the budget, seed and stop tests, and an optional basin inventory and local
+        /// polish. The search ranks candidates by the fit's own objective and tests no gradient;
+        /// see `docs/global-start.md`. The bundle carries the request and every candidate
+        /// (`search-archive.ndjson`).
+        #[arg(long)]
+        search_request: Option<PathBuf>,
+        /// The project a search request's seeds name attempts of (issue #306): each such seed is
+        /// read from the attempt's recorded estimates, checked against the SHA-256 the seed
+        /// declares, and put in the searched chart coordinates before the fit.
+        #[arg(long, requires = "search_request")]
+        search_project: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long)]
@@ -1566,6 +1580,72 @@ struct SimulateBundleArtifact {
     bytes: Vec<u8>,
 }
 
+/// Resolves every seed of a search request that names a project attempt (issue #306): the
+/// attempt's recorded estimates, checked against the SHA-256 the seed declares, in the searched
+/// chart coordinates of the model being fitted. A seed that also gives values is refused: its
+/// values are the attempt's.
+fn resolve_attempt_seeds(
+    request: &mut fit::global_search::GlobalSearchRequest,
+    project_root: Option<&Path>,
+    package: &model::ModelPackage,
+    population: &data::SegmentedPopulation,
+) -> Result<()> {
+    use fit::global_search::{SearchAlgorithm, SeedProvenance};
+    let labels: Vec<String> = request
+        .coordinates
+        .iter()
+        .map(|coordinate| coordinate.label.clone())
+        .collect();
+    let injections = match &mut request.algorithm {
+        SearchAlgorithm::Gage(spec) => &mut spec.engineering.seeded_injection,
+        SearchAlgorithm::CmaEs(spec) => &mut spec.injection.seeded,
+    };
+    for injection in injections.iter_mut() {
+        let SeedProvenance::Attempt { attempt, sha256 } = &injection.seed.provenance else {
+            continue;
+        };
+        anyhow::ensure!(
+            injection.seed.values.is_empty(),
+            "the seed from attempt {attempt} gives values of its own; an attempt's seed takes \
+             them from its recorded estimates"
+        );
+        let root = project_root.with_context(|| {
+            format!("the seed from attempt {attempt} needs --search-project, the project it is in")
+        })?;
+        let store = project::Store::open(root).map_err(anyhow::Error::msg)?;
+        let (fitted, digest) =
+            project::fit_estimates_of(&store, attempt).map_err(anyhow::Error::msg)?;
+        let declared = sha256.strip_prefix("sha256:").unwrap_or(sha256);
+        anyhow::ensure!(
+            declared == digest,
+            "the seed from attempt {attempt} declares estimates {declared}, but the attempt \
+             recorded {digest}"
+        );
+        let mut seeded = package.clone();
+        seeded.scientific_model = fitted.model;
+        let plan = seeded.compile().map_err(anyhow::Error::msg)?;
+        injection.seed.values = fit::global_search::seed_values_at(&plan, population, &labels)
+            .map_err(anyhow::Error::msg)?;
+    }
+    Ok(())
+}
+
+/// The polish fits of a population search that failed outright (issue #306): each a failure of
+/// the run, kept in its report.
+fn polish_failures(result: &fit::FitResult) -> usize {
+    result
+        .global_search
+        .as_deref()
+        .and_then(|report| report.polish.as_ref())
+        .map_or(0, |polish| {
+            polish
+                .fits
+                .iter()
+                .filter(|fit| fit.failure.is_some())
+                .count()
+        })
+}
+
 fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
     let bytes = fs::read(path).with_context(|| format!("read {}", path.display()))?;
     serde_json::from_slice(&bytes).with_context(|| format!("parse {}", path.display()))
@@ -1809,6 +1889,28 @@ certificates",
             contract_schema::<explore::StreamHeaderLine>(
                 explore::POINT_STREAM_HEADER_SCHEMA,
                 "MANTRA surface-exploration point-stream header line (first NDJSON line, issue #266)",
+            )?,
+        ),
+        (
+            "global-search-request.schema.json",
+            contract_schema::<fit::global_search::GlobalSearchRequest>(
+                fit::global_search::GLOBAL_SEARCH_REQUEST_SCHEMA,
+                "MANTRA population search request: gage or cma-es over a declared box of chart \
+coordinates (issue #306)",
+            )?,
+        ),
+        (
+            "global-search-candidate.schema.json",
+            contract_schema::<fit::global_search::Candidate>(
+                fit::global_search::GLOBAL_SEARCH_CANDIDATE_SCHEMA,
+                "MANTRA population search archive row (NDJSON, issue #306)",
+            )?,
+        ),
+        (
+            "global-search-stream.schema.json",
+            contract_schema::<fit::global_search::StreamHeaderLine>(
+                fit::global_search::GLOBAL_SEARCH_STREAM_SCHEMA,
+                "MANTRA population search archive header line (first NDJSON line, issue #306)",
             )?,
         ),
         (
@@ -5233,6 +5335,8 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             no_uncertainty,
             held_request,
             output_trace_request,
+            search_request,
+            search_project,
             output,
             bundle,
             overwrite,
@@ -5245,6 +5349,25 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             // Read before the fit so a malformed request fails in seconds, not after it.
             let trace_request: Option<engine::output_trace::OutputTraceRequest> =
                 output_trace_request.as_deref().map(read_json).transpose()?;
+            let search_request_bytes = search_request
+                .as_deref()
+                .map(|path| fs::read(path).with_context(|| format!("read {}", path.display())))
+                .transpose()?;
+            let global_search = search_request_bytes
+                .as_deref()
+                .map(|bytes| {
+                    let mut request: fit::global_search::GlobalSearchRequest =
+                        serde_json::from_slice(bytes).context("parse the search request")?;
+                    resolve_attempt_seeds(
+                        &mut request,
+                        search_project.as_deref(),
+                        &package,
+                        &population,
+                    )?;
+                    request.validate().map_err(anyhow::Error::msg)?;
+                    Ok::<_, anyhow::Error>(Box::new(request))
+                })
+                .transpose()?;
             let config = fit::FitConfig {
                 max_iterations,
                 fixed_effect_metric: fixed_effect_metric.parse().map_err(anyhow::Error::msg)?,
@@ -5254,6 +5377,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 covariance_pivot_floor: audit.covariance_pivot_floor,
                 marginal_approximation: marginal.approximation()?,
                 saddle_audit: saddle.request()?,
+                global_search,
                 ..fit::FitConfig::default()
             };
             let opt_kind: fit::OptimizerKind = optimizer.parse().map_err(anyhow::Error::msg)?;
@@ -5396,8 +5520,32 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                         + result
                             .uncertainty
                             .as_ref()
-                            .map_or(0, |report| report.counts.failed),
+                            .map_or(0, |report| report.counts.failed)
+                        + polish_failures(&result),
                 );
+
+                // A population search (issue #306): its request as given, and every candidate it
+                // evaluated, the archive's hash recorded in the estimates.
+                if let (Some(bytes), Some(report)) =
+                    (&search_request_bytes, result.global_search.as_deref())
+                {
+                    builder = builder
+                        .with_artifact(
+                            "search-request",
+                            "search-request.json",
+                            "global_search_request",
+                            bytes.clone(),
+                        )
+                        .with_artifact(
+                            "search-archive",
+                            &report.archive.filename,
+                            "global_search_archive",
+                            report
+                                .archive_ndjson()
+                                .map_err(anyhow::Error::msg)?
+                                .into_bytes(),
+                        );
+                }
 
                 if let Some(ref diag) = result.diagnostics {
                     let diag_bytes =

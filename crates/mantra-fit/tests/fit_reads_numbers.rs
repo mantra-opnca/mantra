@@ -78,6 +78,7 @@ fn no_fit_family_enumerates_a_record_report_entry() {
     // adaptive Gauss-Hermite quadrature.
     let mut quadrature_fits = 0;
     for optimizer in OptimizerKind::ALL {
+        let short = mantra_fit::global_search::probe_config(optimizer, &basic_plan, &short);
         let laplace = entries(|| {
             fit_with_optimizer(optimizer, &basic_plan, &basic, &policy, &short).unwrap();
         });

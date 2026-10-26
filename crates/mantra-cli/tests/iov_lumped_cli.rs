@@ -73,8 +73,9 @@ fn fit_default_optimizer_reaches_an_iov_lumped_model() {
 /// `--optimizer`-string-to-`OptimizerKind` parsing and `RuntimePolicy` assembly for this model).
 #[test]
 fn fit_every_optimizer_reaches_an_iov_lumped_model_via_cli() {
-    for optimizer in mantra_api::fit::OptimizerKind::ALL.map(|kind| kind.name()) {
-        let output = run_mantra(&[
+    for kind in mantra_api::fit::OptimizerKind::ALL {
+        let optimizer = kind.name();
+        let mut args = vec![
             "fit",
             MODEL,
             EVENTS,
@@ -83,7 +84,20 @@ fn fit_every_optimizer_reaches_an_iov_lumped_model_via_cli() {
             "--max-iterations",
             "3",
             "--no-uncertainty",
-        ]);
+        ];
+        // A population search (issue #306) needs its request; this model has CL, V and Ka too.
+        match kind {
+            mantra_api::fit::OptimizerKind::Gage => args.extend([
+                "--search-request",
+                "crates/mantra-cli/tests/fixtures/probe_search_gage.json",
+            ]),
+            mantra_api::fit::OptimizerKind::CmaEs => args.extend([
+                "--search-request",
+                "crates/mantra-cli/tests/fixtures/probe_search_cma_es.json",
+            ]),
+            _ => {}
+        }
+        let output = run_mantra(&args);
         assert!(
             output.status.success(),
             "optimizer {optimizer} failed to reach an iov_lumped model via the CLI: {}",

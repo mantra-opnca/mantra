@@ -185,10 +185,14 @@ fn perturbed() -> ExecutableModelPlan {
 }
 
 fn fit(optimizer: OptimizerKind) -> FitResult {
-    let config = FitConfig {
-        max_iterations: 25,
-        ..FitConfig::default()
-    };
+    let config = mantra_fit::global_search::polished_probe_config(
+        optimizer,
+        &perturbed(),
+        &FitConfig {
+            max_iterations: 25,
+            ..FitConfig::default()
+        },
+    );
     fit_with_optimizer(
         optimizer,
         &perturbed(),

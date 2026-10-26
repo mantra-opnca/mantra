@@ -42,6 +42,18 @@ fn every_supported_optimizer_converges_to_a_stationary_point_on_a_subject_level_
         ..default_config.clone()
     };
 
+    // A population search, polished by `rtr` from its best basin: its convergence is the polish's.
+    let gage_config = mantra_fit::global_search::polished_probe_config(
+        OptimizerKind::Gage,
+        &model,
+        &default_config,
+    );
+    let cma_config = mantra_fit::global_search::polished_probe_config(
+        OptimizerKind::CmaEs,
+        &model,
+        &default_config,
+    );
+
     let cases = [
         (OptimizerKind::Rtr, &default_config, true),
         // These four descent-family comparators plateau with a tiny step rather than cleanly
@@ -55,6 +67,8 @@ fn every_supported_optimizer_converges_to_a_stationary_point_on_a_subject_level_
         (OptimizerKind::Lbfgs, &default_config, true),
         (OptimizerKind::Rbfgs, &default_config, true),
         (OptimizerKind::JointSimultaneous, &default_config, true),
+        (OptimizerKind::Gage, &gage_config, true),
+        (OptimizerKind::CmaEs, &cma_config, true),
     ];
     OptimizerKind::require_accounted_for(&cases.map(|(optimizer, _, _)| optimizer), &[])
         .expect("every optimizer is covered");

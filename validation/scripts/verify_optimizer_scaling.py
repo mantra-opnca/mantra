@@ -74,7 +74,8 @@ def main():
             [opt["optimizer"] for opt in tier["optimizers"]],
             excluded={
                 "joint-simultaneous": "iterates theta and eta together, so its step is not "
-                "comparable per iteration (validation/joint_simultaneous_step)"
+                "comparable per iteration (validation/joint_simultaneous_step)",
+                **optimizer_catalog.search_exclusions(),
             },
             what=f"optimizer scaling tier {tier['tier']}",
         )

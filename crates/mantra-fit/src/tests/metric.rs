@@ -561,6 +561,7 @@ fn fixed_effect_metric_is_rejected_for_optimizers_without_a_fisher_block() {
     // The catalog states which optimizers have the block; the entry points must agree with
     // it in both directions, so neither a new optimizer nor a moved validator can drift.
     for optimizer in OptimizerKind::ALL {
+        let config = crate::global_search::probe_config(optimizer, &initial, &config);
         let outcome = fit_with_optimizer(
             optimizer,
             &initial,
@@ -568,6 +569,19 @@ fn fixed_effect_metric_is_rejected_for_optimizers_without_a_fisher_block() {
             &RuntimePolicy::default(),
             &config,
         );
+        if optimizer.is_population_search() {
+            // An unpolished search takes no local step: the declared metric block is refused as
+            // one it would drop (issue #306).
+            match outcome {
+                Err(MantraError::Validation(message)) => assert!(
+                    message.contains("fixed_effect_metric")
+                        && message.contains(optimizer.spec().entry_point),
+                    "{optimizer:?}: {message}"
+                ),
+                other => panic!("{optimizer:?}: expected a rejection, got {other:?}"),
+            }
+            continue;
+        }
         if optimizer.spec().fisher_fixed_effect_metric {
             assert!(outcome.is_ok(), "{optimizer:?}: {:?}", outcome.err());
             continue;

@@ -232,6 +232,7 @@ fn fit_with_optimizer_dispatches_all_variants() {
     };
 
     for optimizer in OptimizerKind::ALL {
+        let config = crate::global_search::probe_config(optimizer, &initial, &config);
         let res = fit_with_optimizer(optimizer, &initial, &population, &policy, &config);
         assert!(
             res.is_ok(),
@@ -324,6 +325,7 @@ fn fit_with_optimizer_dispatches_all_variants_for_an_iov_lumped_model() {
     };
 
     for optimizer in OptimizerKind::ALL {
+        let config = crate::global_search::probe_config(optimizer, &initial, &config);
         let res = fit_with_optimizer(optimizer, &initial, &population, &policy, &config);
         assert!(
             res.is_ok(),

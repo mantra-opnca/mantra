@@ -1,0 +1,815 @@
+//! The request a population search runs from (issue #306): an analysis request, never model
+//! grammar and never runtime policy. Every scientific choice is declared; nothing here has a
+//! default a caller could rely on without writing it down. The thread count is runtime policy and
+//! is not part of it, so it never enters the request's hash.
+
+use std::collections::BTreeSet;
+
+use mantra_types::{MantraError, Result};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::OptimizerKind;
+
+/// The schema version a request declares.
+pub const GLOBAL_SEARCH_REQUEST_SCHEMA: &str = "mantra.global-search-request/v1alpha1";
+
+/// A population search over the chart coordinates of a population model.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GlobalSearchRequest {
+    pub schema_version: String,
+    /// The search algorithm and its operators. Must agree with the optimizer the fit names.
+    pub algorithm: SearchAlgorithm,
+    /// The searched coordinates, each with its box in chart coordinates. Every coordinate the
+    /// model has and this list does not name is held at the package's value.
+    pub coordinates: Vec<CoordinateBox>,
+    /// What a coordinate the search does not name is held at.
+    pub held: HeldCoordinates,
+    /// What happens to a sampled point outside the box.
+    pub box_policy: BoxPolicy,
+    pub budget: SearchBudget,
+    /// The seed every stream of the search is keyed by.
+    pub seed: u64,
+    pub stops: SearchStops,
+    /// How the archive is clustered into basins. Without it the report has no basin inventory.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inventory: Option<InventorySpec>,
+    /// Local fits from the inventory's basin representatives. Without it the search is the fit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub polish: Option<PolishSpec>,
+}
+
+/// The basin inventory: candidates near the best, clustered by distance.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct InventorySpec {
+    /// The single-linkage radius of a basin, in chart units.
+    pub cluster_radius: f64,
+    /// Only the best `value_quantile` fraction of the finite candidates is clustered
+    /// (`0 < q <= 1`).
+    pub value_quantile: f64,
+}
+
+/// The two search algorithms, on equal footing (neither is a default).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum SearchAlgorithm {
+    /// A real-coded genetic algorithm with population-management ("genetic engineering")
+    /// operators.
+    Gage(GageSpec),
+    /// The covariance matrix adaptation evolution strategy (Hansen 2016), with optional IPOP
+    /// restarts and injection of external solutions (Hansen 2011).
+    CmaEs(CmaEsSpec),
+}
+
+impl SearchAlgorithm {
+    /// The optimizer this algorithm is run as.
+    pub fn optimizer(&self) -> OptimizerKind {
+        match self {
+            Self::Gage(_) => OptimizerKind::Gage,
+            Self::CmaEs(_) => OptimizerKind::CmaEs,
+        }
+    }
+
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::Gage(_) => "gage",
+            Self::CmaEs(_) => "cma_es",
+        }
+    }
+}
+
+/// One searched coordinate.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CoordinateBox {
+    /// The model's own chart label (`log_CL`, `omega_log_cholesky_1_0`, ...), as `mantra explore`
+    /// names it.
+    pub label: String,
+    pub range: CoordinateRange,
+    /// The unit this coordinate is searched in, for a coordinate with no unit of its own (the
+    /// identity chart of a `real`-domain fixed effect), which is refused without one. Refused on
+    /// a coordinate whose chart already has a unit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scale: Option<f64>,
+}
+
+/// A box side pair in chart coordinates.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum CoordinateRange {
+    /// `[low, high]` in chart coordinates.
+    Absolute([f64; 2]),
+    /// `[low, high]` added to the package's value of the coordinate.
+    Offset([f64; 2]),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum HeldCoordinates {
+    /// The package's own values.
+    PackageValues,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum BoxPolicy {
+    /// Mirror each coordinate into its box.
+    Reflect,
+    /// Redraw a point outside the box, at most `max_redraws` times; a point still outside is a
+    /// failed candidate (`outside_box_after_redraws`) and is not evaluated.
+    Resample { max_redraws: usize },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SearchBudget {
+    /// Candidate evaluations over the whole run, restarts and pilot runs included; never renewed.
+    /// Wall time is recorded, never a stop, so that a result never depends on the machine.
+    pub evaluations: usize,
+}
+
+/// The stop tests. None of them is a stationarity test.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SearchStops {
+    /// `sigma_collapsed`: the search's step (CMA-ES: `sigma` times the root of the largest
+    /// eigenvalue of `C`; gage: the largest standard deviation of a coordinate over the parent
+    /// pool's distinct points) is below this, in chart units.
+    pub sigma_tolerance: f64,
+    /// `objective_flat`: over the last `flat_window` generations of a run, the generation's best
+    /// values spread by at most `flat_resolution`, in objective units.
+    pub flat_window: usize,
+    pub flat_resolution: f64,
+    /// `insufficient_finite_candidates`: this many generations in a row whose update was refused
+    /// end the run.
+    pub max_consecutive_refusals: usize,
+}
+
+/// Fresh local fits from the search's basin representatives.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PolishSpec {
+    /// The local optimizer of every polish fit; a population search is refused.
+    pub optimizer: OptimizerKind,
+    /// How many basin representatives are polished, best first.
+    pub representatives: usize,
+    /// Converged polished fits in different basins whose objectives agree within this are
+    /// reported as alternative optima, never merged.
+    pub alternative_optimum_tolerance: f64,
+}
+
+/// A caller-declared point in the searched coordinates, with where it came from.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SeedPoint {
+    pub provenance: SeedProvenance,
+    /// One value per searched coordinate, in chart coordinates. A seed outside the box is
+    /// refused, never clipped.
+    pub values: Vec<SeedValue>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SeedValue {
+    pub label: String,
+    pub value: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum SeedProvenance {
+    /// A literal point with a label.
+    Literal { label: String },
+    /// A project attempt's fitted estimates, resolved into `values` before the fit (the project
+    /// layer does it; the hash is that of the attempt's estimates).
+    Attempt { attempt: String, sha256: String },
+}
+
+impl SeedProvenance {
+    pub fn label(&self) -> String {
+        match self {
+            Self::Literal { label } => label.clone(),
+            Self::Attempt { attempt, .. } => format!("attempt {attempt}"),
+        }
+    }
+}
+
+/// A seed injected at declared generations with a declared multiplicity.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SeedInjection {
+    pub seed: SeedPoint,
+    /// Zero-based generations of the first run the seed enters (`0` is the initial population).
+    pub generations: Vec<usize>,
+    pub copies: usize,
+}
+
+// --- gage -------------------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GageSpec {
+    /// Candidates per generation, every immigrant, reinsertion, seed and centroid included.
+    pub population: usize,
+    /// The elite set is the best `ceil(elite_fraction * population)` finite candidates.
+    pub elite_fraction: f64,
+    /// The parent pool is culled uniformly to at most this many.
+    pub max_parents: usize,
+    /// The best-ever archive keeps this many distinct finite candidates.
+    pub archive_size: usize,
+    pub initial_population: InitialPopulation,
+    /// Whether the package's own point is one of the initial candidates.
+    pub include_package_start: bool,
+    pub crossover: Crossover,
+    pub mutation: Mutation,
+    pub engineering: Engineering,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum InitialPopulation {
+    /// Independent uniform draws in the box.
+    Uniform,
+    /// The scrambled Sobol' sequence keyed by the run's seed, in the box.
+    Sobol,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Crossover {
+    /// Each gene from the first parent with probability `split`, else from the second.
+    Uniform { split: f64 },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Mutation {
+    /// Each gene, with probability `per_gene_probability`, redrawn uniformly in its box.
+    RandomReset { per_gene_probability: f64 },
+}
+
+/// The population-management operators, each optional and declared, each charged to the
+/// generation's size and counted.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Engineering {
+    /// Fitness-diversity weighted parent selection (diversity-preserving selection).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diversity_selection: Option<DiversitySelection>,
+    /// Random immigrants (Grefenstette 1992).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub random_immigrants: Option<RandomImmigrants>,
+    /// Elitist archive reinsertion, periodic and on regression.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub archive_reinsertion: Option<ArchiveReinsertion>,
+    /// Seeded (informed) injection.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub seeded_injection: Vec<SeedInjection>,
+    /// Fitness-weighted centroid injection.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub centroid_injection: Option<CentroidInjection>,
+    /// Diversity-triggered hypermutation: duplicates among the parents raise the mutation rate
+    /// to `1 - (1 - p)^(1 + d)`.
+    #[serde(default)]
+    pub hypermutation_on_duplicates: bool,
+    /// Spread-adaptive per-coordinate mutation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spread_adaptive_mutation: Option<SpreadAdaptiveMutation>,
+    /// Pilot-run (estimation-of-distribution) initialization.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pilot_runs: Option<PilotRuns>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DiversitySelection {
+    pub rule: DiversityRule,
+    /// How many candidates are drawn, without replacement, from the finite candidates outside
+    /// the elite set.
+    pub sample: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum DiversityRule {
+    /// The prototype's rule: `exp(-(f - mean f) / (temperature sd f)) * Phi(mean_j |z_j|)`.
+    PrototypeProduct { temperature: f64 },
+    /// Fitness sharing (Goldberg & Richardson 1987): `exp(-(f - mean f) / (temperature sd f))`
+    /// divided by the niche count `sum_j sh(d_ij)`, `sh(d) = 1 - (d / niche_radius)^alpha` within
+    /// the radius (chart units), zero beyond it.
+    Sharing {
+        temperature: f64,
+        niche_radius: f64,
+        alpha: f64,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RandomImmigrants {
+    pub per_generation: usize,
+    pub source: ImmigrantSource,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ImmigrantSource {
+    Uniform,
+    /// The next points of the scrambled Sobol' sequence keyed by the run's seed.
+    Sobol,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ArchiveReinsertion {
+    pub copies: usize,
+    /// Periodic trigger: into every generation whose index is a multiple of this (`0` for none).
+    pub every_generations: usize,
+    /// Regression trigger: whenever a generation's best is worse than the archive's best.
+    pub on_regression: bool,
+    pub source: ArchiveSource,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ArchiveSource {
+    /// `copies` copies of the best-ever candidate.
+    BestEver,
+    /// The archive's best `copies` members, one each.
+    ArchiveTop,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CentroidInjection {
+    pub per_generation: usize,
+    /// Temperatures `T`, in objective units, drawn log-uniformly from this range.
+    pub temperature_range: [f64; 2],
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SpreadAdaptiveMutation {
+    /// The rule applies once this fraction of the evaluation budget is spent.
+    pub after_budget_fraction: f64,
+    /// A coordinate whose standard deviation over the generation's finite candidates is at
+    /// least this fraction of its box width ...
+    pub spread_threshold: f64,
+    /// ... is mutated with this per-gene probability instead.
+    pub boosted_probability: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PilotRuns {
+    pub runs: usize,
+    /// The evaluation budget of each pilot run, charged to the total.
+    pub evaluations_each: usize,
+}
+
+// --- cma-es -----------------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CmaEsSpec {
+    /// `lambda` of the first run; `None` is the tutorial's `4 + floor(3 ln n)`, echoed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub population: Option<usize>,
+    /// The initial step `sigma`, in chart units.
+    pub initial_step: f64,
+    pub initial_mean: InitialMean,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub constants: Option<CmaConstantOverrides>,
+    pub restarts: Restarts,
+    #[serde(default, skip_serializing_if = "CmaInjection::is_empty")]
+    pub injection: CmaInjection,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum InitialMean {
+    /// Drawn uniformly in the box from the run's keyed stream (every restart draws its own).
+    BoxDraw,
+    /// The package's own point (the first run only; a restart draws in the box).
+    PackageStart,
+}
+
+/// Overrides of the tutorial's constants: an explicit, recorded request.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CmaConstantOverrides {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mu: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub c_sigma: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub d_sigma: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub c_c: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub c_1: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub c_mu: Option<f64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Restarts {
+    None,
+    /// IPOP (Auger & Hansen 2005): on a run's stop test, restart with `lambda <- 2 lambda` from a
+    /// mean drawn in the box, at most `max_restarts` times.
+    Ipop {
+        max_restarts: usize,
+    },
+}
+
+/// External solutions injected into a CMA-ES generation, each replacing a sampled candidate and
+/// entering the update with its step renormalized (Hansen 2011).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CmaInjection {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub archive_reinsertion: Option<CmaArchiveReinsertion>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub seeded: Vec<SeedInjection>,
+    /// The current mean evaluated as a candidate of every generation.
+    #[serde(default)]
+    pub mean: bool,
+}
+
+impl CmaInjection {
+    pub fn is_empty(&self) -> bool {
+        self.archive_reinsertion.is_none() && self.seeded.is_empty() && !self.mean
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CmaArchiveReinsertion {
+    /// Periodic trigger: into every generation whose index (within the run) is a multiple of
+    /// this (`0` for none).
+    pub every_generations: usize,
+    /// Regression trigger: whenever the previous generation's best is worse than the best-ever.
+    pub on_regression: bool,
+}
+
+fn finite_positive(value: f64, what: &str) -> Result<()> {
+    if value.is_finite() && value > 0.0 {
+        Ok(())
+    } else {
+        Err(MantraError::Validation(format!(
+            "global search: {what} must be finite and positive, got {value}"
+        )))
+    }
+}
+
+fn probability(value: f64, what: &str) -> Result<()> {
+    if (0.0..=1.0).contains(&value) {
+        Ok(())
+    } else {
+        Err(MantraError::Validation(format!(
+            "global search: {what} must be in [0, 1], got {value}"
+        )))
+    }
+}
+
+fn validate_seed_injections(injections: &[SeedInjection]) -> Result<()> {
+    for injection in injections {
+        if injection.copies == 0 || injection.generations.is_empty() {
+            return Err(MantraError::Validation(format!(
+                "global search: the seed {} is injected nowhere (copies {}, generations {:?})",
+                injection.seed.provenance.label(),
+                injection.copies,
+                injection.generations
+            )));
+        }
+        if injection.seed.values.is_empty() {
+            return Err(MantraError::Validation(format!(
+                "global search: the seed {} has no values; an attempt's estimates are resolved \
+                 into a seed before the fit",
+                injection.seed.provenance.label()
+            )));
+        }
+    }
+    Ok(())
+}
+
+impl GlobalSearchRequest {
+    /// The checks that need no model: the schema version, finite and ordered ranges, positive
+    /// sizes, probabilities, a population that has room for its injections.
+    pub fn validate(&self) -> Result<()> {
+        if self.schema_version != GLOBAL_SEARCH_REQUEST_SCHEMA {
+            return Err(MantraError::Validation(format!(
+                "global search request schema_version must be {GLOBAL_SEARCH_REQUEST_SCHEMA}, got \
+                 {}",
+                self.schema_version
+            )));
+        }
+        if self.coordinates.is_empty() {
+            return Err(MantraError::Validation(
+                "global search: no coordinate is searched; name at least one with its box".into(),
+            ));
+        }
+        let mut seen = BTreeSet::new();
+        for coordinate in &self.coordinates {
+            if !seen.insert(coordinate.label.as_str()) {
+                return Err(MantraError::Validation(format!(
+                    "global search: coordinate {} is named twice",
+                    coordinate.label
+                )));
+            }
+            let [low, high] = match coordinate.range {
+                CoordinateRange::Absolute(side) | CoordinateRange::Offset(side) => side,
+            };
+            if !(low.is_finite() && high.is_finite() && low < high) {
+                return Err(MantraError::Validation(format!(
+                    "global search: the box of {} must be finite with low < high, got [{low}, \
+                     {high}]",
+                    coordinate.label
+                )));
+            }
+            if let Some(scale) = coordinate.scale {
+                finite_positive(scale, &format!("the scale of {}", coordinate.label))?;
+            }
+        }
+        if self.budget.evaluations == 0 {
+            return Err(MantraError::Validation(
+                "global search: the evaluation budget must be positive".into(),
+            ));
+        }
+        finite_positive(self.stops.sigma_tolerance, "stops.sigma_tolerance")?;
+        if self.stops.flat_window < 2 {
+            return Err(MantraError::Validation(
+                "global search: stops.flat_window must be at least 2 generations".into(),
+            ));
+        }
+        if !(self.stops.flat_resolution.is_finite() && self.stops.flat_resolution >= 0.0) {
+            return Err(MantraError::Validation(format!(
+                "global search: stops.flat_resolution must be finite and not negative, got {}",
+                self.stops.flat_resolution
+            )));
+        }
+        if self.stops.max_consecutive_refusals == 0 {
+            return Err(MantraError::Validation(
+                "global search: stops.max_consecutive_refusals must be at least 1".into(),
+            ));
+        }
+        if let BoxPolicy::Resample { max_redraws } = self.box_policy {
+            if max_redraws == 0 {
+                return Err(MantraError::Validation(
+                    "global search: a resample box policy needs at least one redraw".into(),
+                ));
+            }
+        }
+        if let Some(inventory) = self.inventory {
+            finite_positive(inventory.cluster_radius, "inventory.cluster_radius")?;
+            if !(inventory.value_quantile > 0.0 && inventory.value_quantile <= 1.0) {
+                return Err(MantraError::Validation(format!(
+                    "global search: inventory.value_quantile must be in (0, 1], got {}",
+                    inventory.value_quantile
+                )));
+            }
+        }
+        if let Some(polish) = &self.polish {
+            if polish.optimizer.is_population_search() {
+                return Err(MantraError::Validation(format!(
+                    "global search: polish_optimizer_is_a_search: {} is a population search; a \
+                     polish fit is a local fit",
+                    polish.optimizer.spec().name
+                )));
+            }
+            if polish.representatives == 0 {
+                return Err(MantraError::Validation(
+                    "global search: polish.representatives must be at least 1".into(),
+                ));
+            }
+            if self.inventory.is_none() {
+                return Err(MantraError::Validation(
+                    "global search: a polish fits the inventory's basin representatives; declare \
+                     the inventory"
+                        .into(),
+                ));
+            }
+            if !(polish.alternative_optimum_tolerance.is_finite()
+                && polish.alternative_optimum_tolerance >= 0.0)
+            {
+                return Err(MantraError::Validation(
+                    "global search: polish.alternative_optimum_tolerance must be finite and not \
+                     negative"
+                        .into(),
+                ));
+            }
+        }
+        match &self.algorithm {
+            SearchAlgorithm::Gage(spec) => spec.validate(self.budget.evaluations),
+            SearchAlgorithm::CmaEs(spec) => spec.validate(),
+        }
+    }
+}
+
+impl GageSpec {
+    /// The most candidates the operators can inject into one generation.
+    pub(crate) fn max_injections(&self) -> usize {
+        let engineering = &self.engineering;
+        let immigrants = engineering
+            .random_immigrants
+            .map_or(0, |immigrants| immigrants.per_generation);
+        let reinsertion = engineering
+            .archive_reinsertion
+            .map_or(0, |reinsertion| reinsertion.copies);
+        let seeds: usize = engineering
+            .seeded_injection
+            .iter()
+            .map(|injection| injection.copies)
+            .sum();
+        let centroids = engineering
+            .centroid_injection
+            .map_or(0, |centroids| centroids.per_generation);
+        immigrants + reinsertion + seeds + centroids
+    }
+
+    fn validate(&self, budget: usize) -> Result<()> {
+        if self.population < 2 {
+            return Err(MantraError::Validation(
+                "global search: gage.population must be at least 2".into(),
+            ));
+        }
+        if !(self.elite_fraction > 0.0 && self.elite_fraction <= 1.0) {
+            return Err(MantraError::Validation(format!(
+                "global search: gage.elite_fraction must be in (0, 1], got {}",
+                self.elite_fraction
+            )));
+        }
+        if self.max_parents < 2 {
+            return Err(MantraError::Validation(
+                "global search: gage.max_parents must be at least 2".into(),
+            ));
+        }
+        if self.archive_size == 0 {
+            return Err(MantraError::Validation(
+                "global search: gage.archive_size must be at least 1".into(),
+            ));
+        }
+        let Crossover::Uniform { split } = self.crossover;
+        probability(split, "gage.crossover.split")?;
+        let Mutation::RandomReset {
+            per_gene_probability,
+        } = self.mutation;
+        probability(per_gene_probability, "gage.mutation.per_gene_probability")?;
+        let injections = self.max_injections();
+        if injections >= self.population {
+            return Err(MantraError::Validation(format!(
+                "global search: gage's operators can inject {injections} candidates into one \
+                 generation of {}; every injection is charged inside the population, which \
+                 must keep room for at least one offspring",
+                self.population
+            )));
+        }
+        let engineering = &self.engineering;
+        if let Some(selection) = engineering.diversity_selection {
+            if selection.sample == 0 {
+                return Err(MantraError::Validation(
+                    "global search: diversity_selection.sample must be at least 1".into(),
+                ));
+            }
+            match selection.rule {
+                DiversityRule::PrototypeProduct { temperature } => {
+                    finite_positive(temperature, "diversity_selection.rule.temperature")?
+                }
+                DiversityRule::Sharing {
+                    temperature,
+                    niche_radius,
+                    alpha,
+                } => {
+                    finite_positive(temperature, "diversity_selection.rule.temperature")?;
+                    finite_positive(niche_radius, "diversity_selection.rule.niche_radius")?;
+                    finite_positive(alpha, "diversity_selection.rule.alpha")?;
+                }
+            }
+        }
+        if let Some(immigrants) = engineering.random_immigrants {
+            if immigrants.per_generation == 0 {
+                return Err(MantraError::Validation(
+                    "global search: random_immigrants.per_generation must be at least 1".into(),
+                ));
+            }
+        }
+        if let Some(reinsertion) = engineering.archive_reinsertion {
+            if reinsertion.copies == 0 {
+                return Err(MantraError::Validation(
+                    "global search: archive_reinsertion.copies must be at least 1".into(),
+                ));
+            }
+            if reinsertion.every_generations == 0 && !reinsertion.on_regression {
+                return Err(MantraError::Validation(
+                    "global search: archive_reinsertion has no trigger (every_generations 0 and \
+                     on_regression false)"
+                        .into(),
+                ));
+            }
+            if reinsertion.source == ArchiveSource::ArchiveTop
+                && reinsertion.copies > self.archive_size
+            {
+                return Err(MantraError::Validation(format!(
+                    "global search: archive_reinsertion takes the archive's top {} but the \
+                     archive keeps {}",
+                    reinsertion.copies, self.archive_size
+                )));
+            }
+        }
+        validate_seed_injections(&engineering.seeded_injection)?;
+        if let Some(centroids) = engineering.centroid_injection {
+            if centroids.per_generation == 0 {
+                return Err(MantraError::Validation(
+                    "global search: centroid_injection.per_generation must be at least 1".into(),
+                ));
+            }
+            let [low, high] = centroids.temperature_range;
+            if !(low.is_finite() && high.is_finite() && low > 0.0 && low <= high) {
+                return Err(MantraError::Validation(format!(
+                    "global search: centroid_injection.temperature_range must be finite, \
+                     positive and ordered, got [{low}, {high}]"
+                )));
+            }
+        }
+        if let Some(spread) = engineering.spread_adaptive_mutation {
+            probability(
+                spread.after_budget_fraction,
+                "spread_adaptive_mutation.after_budget_fraction",
+            )?;
+            finite_positive(
+                spread.spread_threshold,
+                "spread_adaptive_mutation.spread_threshold",
+            )?;
+            probability(
+                spread.boosted_probability,
+                "spread_adaptive_mutation.boosted_probability",
+            )?;
+        }
+        if let Some(pilot) = engineering.pilot_runs {
+            if pilot.runs == 0 || pilot.evaluations_each < self.population {
+                return Err(MantraError::Validation(format!(
+                    "global search: pilot_runs needs at least one run of at least one generation \
+                     ({} evaluations), got {} runs of {}",
+                    self.population, pilot.runs, pilot.evaluations_each
+                )));
+            }
+            let charged = pilot.runs.saturating_mul(pilot.evaluations_each);
+            if charged >= budget {
+                return Err(MantraError::Validation(format!(
+                    "global search: pilot runs take {charged} of the budget's {budget} \
+                     evaluations and leave none for the search"
+                )));
+            }
+        }
+        Ok(())
+    }
+}
+
+impl CmaEsSpec {
+    fn validate(&self) -> Result<()> {
+        if let Some(population) = self.population {
+            if population < 2 {
+                return Err(MantraError::Validation(
+                    "global search: cma_es.population must be at least 2".into(),
+                ));
+            }
+        }
+        finite_positive(self.initial_step, "cma_es.initial_step")?;
+        if let Some(constants) = self.constants {
+            for (value, name) in [
+                (constants.c_sigma, "c_sigma"),
+                (constants.c_c, "c_c"),
+                (constants.c_1, "c_1"),
+                (constants.c_mu, "c_mu"),
+            ] {
+                if let Some(value) = value {
+                    if !(value > 0.0 && value < 1.0) {
+                        return Err(MantraError::Validation(format!(
+                            "global search: cma_es constant {name} must be in (0, 1), got \
+                             {value}"
+                        )));
+                    }
+                }
+            }
+            if let Some(d_sigma) = constants.d_sigma {
+                finite_positive(d_sigma, "cma_es constant d_sigma")?;
+            }
+            if constants.mu == Some(0) {
+                return Err(MantraError::Validation(
+                    "global search: cma_es constant mu must be at least 1".into(),
+                ));
+            }
+        }
+        if let Some(reinsertion) = self.injection.archive_reinsertion {
+            if reinsertion.every_generations == 0 && !reinsertion.on_regression {
+                return Err(MantraError::Validation(
+                    "global search: cma_es archive reinsertion has no trigger".into(),
+                ));
+            }
+        }
+        validate_seed_injections(&self.injection.seeded)
+    }
+}

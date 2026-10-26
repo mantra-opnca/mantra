@@ -452,7 +452,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             PolicyVariant::SaddleAudit,
         ),
     ];
-    OptimizerKind::require_accounted_for(&optimizers.map(|(kind, _, _)| kind), &[])
+    OptimizerKind::require_accounted_for(
+        &optimizers.map(|(kind, _, _)| kind),
+        &[
+            (OptimizerKind::Gage, "a population search has no per-iteration step to compare; its cost per candidate and per generation is recorded in validation/global_start"),
+            (OptimizerKind::CmaEs, "a population search has no per-iteration step to compare; its cost per candidate and per generation is recorded in validation/global_start"),
+        ],
+    )
         .expect("every catalog optimizer is run or explicitly excluded");
 
     let mut optimizer_scaling_results = Vec::new();

@@ -73,6 +73,11 @@ pub struct FitConfig {
     /// refused by name where it has no implementation.
     #[serde(default, skip_serializing_if = "crate::SaddleAuditRequest::is_default")]
     pub saddle_audit: crate::SaddleAuditRequest,
+    /// The request a population search runs from (issue #306): an analysis request, required by
+    /// the `gage` and `cma-es` optimizers and refused by name on every other. `None` serializes to
+    /// nothing, so every other fit's configuration is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub global_search: Option<Box<crate::global_search::GlobalSearchRequest>>,
 }
 
 /// The default of [`FitConfig::covariance_pivot_floor`]: the fraction at or below which
@@ -99,6 +104,7 @@ impl Default for FitConfig {
             covariance_pivot_floor: None,
             latent_coordinates: LatentCoordinates::default(),
             saddle_audit: crate::SaddleAuditRequest::default(),
+            global_search: None,
         }
     }
 }
@@ -112,6 +118,51 @@ impl FitConfig {
         family: crate::OptimizerFamily,
         entry_point: &str,
     ) -> Result<()> {
+        let search = family == crate::OptimizerFamily::PopulationSearch;
+        if search != self.global_search.is_some() {
+            return Err(MantraError::Validation(if search {
+                format!(
+                    "{entry_point} is a population search and needs a search request \
+                     (FitConfig::global_search; `mantra fit --search-request`) (issue #306)"
+                )
+            } else {
+                format!(
+                    "a search request (FitConfig::global_search) is read only by a population \
+                     search (gage, cma-es); {entry_point} would ignore it (issue #306)"
+                )
+            }));
+        }
+        if search {
+            // An unpolished search has no local step: a declared local knob would be dropped.
+            // With a polish, each polish fit validates them against its own family.
+            let polished = self
+                .global_search
+                .as_ref()
+                .is_some_and(|request| request.polish.is_some());
+            if !polished {
+                let mut dropped = Vec::new();
+                if !self.stopping.is_default() {
+                    dropped.push("stopping");
+                }
+                if !self.saddle_audit.is_default() {
+                    dropped.push("saddle_audit");
+                }
+                if !self.latent_coordinates.is_default() {
+                    dropped.push("latent_coordinates");
+                }
+                if !self.fixed_effect_metric.is_default() {
+                    dropped.push("fixed_effect_metric");
+                }
+                if !dropped.is_empty() {
+                    return Err(MantraError::Validation(format!(
+                        "{entry_point} without a polish takes no local step, so {} would have no \
+                         effect (issue #306); declare a polish or leave them at their defaults",
+                        dropped.join(", ")
+                    )));
+                }
+            }
+            return Ok(());
+        }
         self.stopping.validate_for(family, entry_point)?;
         if family != crate::OptimizerFamily::JointTrustRegion
             && !self.latent_coordinates.is_default()

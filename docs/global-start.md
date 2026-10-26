@@ -1,0 +1,216 @@
+# Population searches: `gage` and `cma-es`
+
+Issue #306. Two optimizers in `mantra-fit`'s catalog, `gage` and `cma-es`, both opt-in. Each searches
+a declared box of a population model's chart coordinates with a population of candidates. It ranks
+the candidates by the fit's own declared objective and returns an ordinary `FitResult`. A request
+(`mantra.global-search-request/v1alpha1`) declares everything scientific: the searched coordinates
+and their boxes, the algorithm and its operators, the budget, the seed, the stop tests, and
+optionally a basin inventory and a local polish. The request is an analysis request, carried in
+`FitConfig::global_search` and passed to `mantra fit` with `--search-request`. It is never model
+grammar and never runtime policy. Every other optimizer refuses a request by name, and both searches
+refuse to run without one. A fit that names neither search is unchanged, bit for bit.
+
+```sh
+mantra fit model.json events.json --optimizer cma-es --search-request search.json --bundle run/
+```
+
+## What a search is, and what it is not
+
+A search is an estimator in its own right. Like any of the tool's estimators, its result can be
+reported as it stands or used to start another fit (#180's staged pipelines, NONMEM's chained
+`$ESTIMATION` records). What it does not do is test a gradient.
+
+- **Unpolished.** The result is the best candidate the search evaluated. Its `converged` is true when
+  the search ended on one of its declared stop tests, `objective_flat` or `sigma_collapsed`, or ran
+  out of restarts right after one. It is false on `budget_exhausted`, `insufficient_finite_candidates`
+  or a failure. The first boundary diagnostic and `global_search.convergence` both say that no
+  gradient or stationarity test was applied. The fit's uncertainty report is computed as for any
+  fit. Its stationary reference (#297) states what the point is, and at a point that is not
+  stationary the report is unqualified.
+- **Polished.** The inventory's best `representatives` basins are each fitted afresh by a local
+  optimizer (`rtr` unless the request names another). Each polish fit recomputes modes, metric,
+  audits and finalization from scratch. Nothing of the search (its covariance, step, archive) is
+  carried as optimizer state. The result is the polish fit with the lowest objective among those
+  that met their own convergence rule, ties to the better basin. It is that very fit: the tests
+  hold it bit for bit to a direct fit from the same representative. Its `optimizer` names the
+  search, and its `global_search.polish` keeps every polish fit, converged or not, and where it
+  polished to. A converged fit from another basin is an `alternative_optimum` when its objective
+  agrees with the reported one within the declared tolerance and its point lies more than the
+  inventory's cluster radius away. It is reported, never merged. A fit that reached the reported
+  point itself is listed under `same_optimum`: two basins of the search, one optimum. When no polish fit converged, the lowest objective among those that
+  returned is reported, unconverged. When every one failed, the search's own best candidate is
+  reported, unconverged.
+
+Neither form claims global optimality, guaranteed basin entry, or that a basin found is the MLE.
+
+## The objective
+
+Candidates are ranked by the fit's `marginal_approximation`: `LaplaceContinuous` by default, or
+`AdaptiveGaussHermiteContinuous { n }`. Values from different objectives never share a trace. Every
+candidate is evaluated cold, each subject's conditional mode searched from the prior mean. No warm
+start crosses candidates, so a value does not depend on what was evaluated before it or on which
+thread evaluated it.
+
+A candidate is **failed**, never given a value, when:
+
+- its prior covariance is at or below `covariance_pivot_floor` (`covariance_pivot_floor`; never
+  clamped);
+- a subject's mode search stopped short (`mode_search_stopped_short`, with the subjects as blocks,
+  reported through the `GlobalSearch` block reader of #283);
+- a subject failed (`subject_failure`; a candidate is never scored on fewer subjects than the
+  population has);
+- the point could not be built or evaluated (`evaluation_error`);
+- the value is not finite (`nonfinite_value`);
+- it is still outside its box after the declared redraws (`outside_box_after_redraws`; not
+  evaluated, not charged).
+
+A failed candidate ranks below every finite one, ties by candidate id. It stays in its generation's
+denominator with its reason, and never enters an elite set, a diversity sample, the archive or a
+centroid.
+
+## The search space
+
+The searched coordinates are named by the model's own chart labels (`log_CL`,
+`omega_log_cholesky_1_0`, ...), the vocabulary `mantra explore` uses. Every one needs a box in chart
+coordinates: `absolute: [low, high]`, or `offset: [low, high]` from the package's value. There is no
+default box. Every coordinate not named is held at the package's value and listed as held.
+
+Distances and steps are in chart units (#278). A logged, logit or log-Cholesky diagonal coordinate
+has unit one. A strict-lower log-Cholesky entry has its row effect's prior standard deviation at the
+package's start. A `real`-domain fixed effect on the identity chart has no unit of its own and needs
+a declared `scale`, or the request is refused (`unitless_real_coordinate`). A scale on any other
+coordinate is refused too.
+
+A box no admissible covariance lies in is refused before any evaluation
+(`covariance_box_inadmissible`). A row's relative Cholesky pivot grows with its logged diagonal,
+shrinks with each strict-lower entry's magnitude, and depends on that row alone. So the point with
+every searched diagonal at the top of its box and every strict-lower entry nearest zero is every
+row's best case at once, and the box is decided there, with no sampling.
+
+`box_policy` is `reflect` (mirror into the box) or `resample { max_redraws }`, counted either way.
+
+## `gage`
+
+The owner's R prototype's genetic algorithm, with its population-management ("genetic
+engineering") operators named by their standard terms. A generation is `population` candidates, and
+every injection is charged inside it:
+
+1. Evaluate, archive every candidate, and keep the best-ever archive (`archive_size` distinct finite
+   candidates).
+2. The elite set is the best `ceil(elite_fraction * population)` finite candidates.
+3. **Fitness-diversity weighted parent selection** (optional): `sample` draws without replacement
+   from the finite candidates outside the elite set. Weights are
+   `exp(-(f - mean f) / (T sd f)) * Phi(mean_j |z_j|)` (`prototype_product`), or the fitness term
+   over the niche count `sum_k sh(d_ik)` (`sharing`, Goldberg & Richardson 1987, radius in chart
+   units). A zero-spread coordinate contributes nothing and is counted.
+4. The pool `E ∪ S` is culled uniformly to `max_parents`. Fewer than two distinct parents refuses the
+   update (`insufficient_finite_candidates`) and keeps the last pool.
+5. **Diversity-triggered hypermutation** (optional): `d` parents equal to an earlier one raise the
+   per-gene rate to `1 - (1 - p)^(1 + d)`. **Spread-adaptive mutation** (optional) raises a
+   coordinate's rate once a declared share of the budget is spent.
+6. Offspring: two distinct parents drawn uniformly, uniform crossover with the declared split,
+   random-reset mutation in the box.
+7. Injections for the next generation, each optional and counted:
+   - **random immigrants** (uniform or Sobol');
+   - **elitist archive reinsertion**, periodic and on regression, each trigger recorded;
+   - **seeded injection**, never clipped;
+   - **fitness-weighted centroids** at log-uniform temperatures in objective units, over the
+     finite history. They are not invariant to rescaling the objective, which is stated here
+     rather than hidden.
+8. **Pilot-run initialization** (optional): short pilot runs whose winners define the initial
+   population.
+
+The step `sigma_collapsed` reads is the largest standard deviation of a coordinate over the pool's
+distinct points. Uniform crossover and random reset find basins well and refine within one poorly,
+which is the published experience (Pillai et al. 2017) and why a polish exists.
+
+## `cma-es`
+
+Hansen's tutorial (2016) with positive recombination weights (no active update): `lambda` defaulting
+to `4 + floor(3 ln n)`, `mu = lambda / 2`, cumulative step-size adaptation, and rank-one plus rank-mu
+covariance updates with the `h_sigma` stall. It runs in chart units. Every constant is echoed, and
+an override is a recorded request. IPOP restarts (Auger & Hansen 2005) double `lambda` from a mean
+drawn in the box and share the one budget. Optional injections follow Hansen (2011): an injected
+point replaces a sample, and its step enters the update clipped to Mahalanobis length
+`sqrt(n) + 2n/(n+2)`. That covers archive reinsertion (periodic, on regression), seeds, and the mean
+evaluated as a candidate. A sample the box policy moved is clipped the same way. Fewer than `mu`
+finite candidates refuses the update, and the state is unchanged.
+
+## Determinism
+
+Every draw comes from the engine's keyed generator, one stream per
+`(seed, run, restart, generation, operator, index)`. Turning an operator on or off leaves every other
+operator's draws as they were, which is what makes a per-operator ablation a controlled comparison.
+Candidates are evaluated with `mantra_exec::map_outer` and collected by index. Results, archive and
+generations are bitwise the same on any thread count under the strict numerical mode. The budget
+counts evaluations only; wall time is recorded, never a stop.
+
+## The report
+
+`FitResult::global_search` holds:
+
+- the algorithm, objective and request hash;
+- the resolved constants, coordinates (box, unit, start) and held coordinates;
+- the stop and each run's stop, with what `converged` means for it;
+- totals by origin and failure reason;
+- per-generation accounting (requested, evaluated, finite, failed by reason, box handling, refusal,
+  best, step, diversity, each operator's count);
+- the best candidate, the basin inventory and the origin attribution;
+- `search_spread`, labelled the distribution of a stochastic search, not information, not a Hessian,
+  not identifiability, and read by no production rule;
+- the polish;
+- the archive's hash.
+
+Every candidate records its origin: `initial`, `package_start`, `pilot`, `pilot_initial`,
+`offspring`, `immigrant`, `archive_reinsertion` (with trigger), `seed` (with provenance), `centroid`
+(with temperature), `sampled`, `restart` or `mean`. The bundle carries the request and every
+candidate (`search-archive.ndjson`, header first, hashed in the report).
+
+## Refusals, before any evaluation
+
+- a search without a request, a request on a local optimizer, a request whose algorithm is not the
+  named optimizer;
+- an unknown, duplicate or missing coordinate, a unitless real coordinate without a scale, an
+  inadmissible covariance box;
+- a seed outside the box or missing a coordinate;
+- a polish optimizer that is a search (any local optimizer may polish, `joint-simultaneous`
+  included);
+- a polish without an inventory;
+- on an unpolished search, any local-step knob (`stopping`, `saddle_audit`, `latent_coordinates`,
+  `fixed_effect_metric`), which it would drop;
+- occasion, group and group-chain plans (as every catalog optimizer refuses them), population
+  mixtures and FREM (v1).
+
+## Prior art (no methodological novelty is claimed)
+
+Neither a genetic algorithm or other population metaheuristic in pharmacometrics, nor global search
+followed by local refinement, is new. This work's contribution is narrower: specifying such a search
+inside MANTRA's contracts (a declared objective, failures in the denominator, determinism, chart
+units, a typed result), measuring the prototype's population-management operators one at a time, and
+testing both algorithms against an equal-work multistart control (`validation/global_start`).
+
+- **Lee & Lin 2026** (*CPT Pharmacometrics Syst Pharmacol* 15:e70301) is the closest prior work: 19
+  population metaheuristics on a cheap fixed-effects objective, then a standard local NLME fit.
+- **Pillai, Sherer, Sale & Bies, PAGE 2017** is the direct precedent for a GA in NLME *parameter*
+  space. Their hybrid GA/Nelder–Mead was robust to local minima but poor at pinpointing the optimum.
+- **Bies et al. 2006, Sherer et al. 2012, Sale & Sherer 2015, Ismail et al. 2022** and **pyDarwin**
+  (Li et al. 2024) applied GA-driven search to model selection, which is `mantra-screening`'s job
+  (#50) and out of scope here.
+- **Kim & Li 2014** and **Kim, Hooker, Shi, Kim & Wong 2021** cover PSO and metaheuristics in
+  pharmacometrics. **Huang et al. 2025** (`nlmixr2autoinit`) is the deterministic state of the art
+  for initial estimates.
+- **Bjugård Nyberg et al. 2020** (NONMEM `SADDLE_RESET`) is #286.
+- The GA operators come from Goldberg & Richardson 1987 (sharing), Grefenstette 1992 (random
+  immigrants), Cobb & Grefenstette 1993 (triggered hypermutation), Yang 2008 (elitism-based
+  immigrants) and Squillero & Tonda 2016 (the taxonomy). CMA-ES comes from Hansen & Ostermeier 2001,
+  Hansen 2016, Auger & Hansen 2005 and Hansen 2011.
+- The memetic pattern is Krasnogor & Smith 2005. The case for hybrids and well-run multistart is
+  Moles et al. 2003, Raue et al. 2013 and Villaverde et al. 2019.
+
+Issue #306 carries the full reference list.
+
+## Evidence
+
+`validation/global_start/README.md`: the independent NumPy oracle of every update, the analytic
+surfaces, S3, the mechanistic fixtures with their identifiability gates, and the preregistered
+equal-work comparison against Sobol' multistart, with the population-management ablation.

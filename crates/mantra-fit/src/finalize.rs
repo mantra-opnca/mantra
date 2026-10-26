@@ -903,5 +903,6 @@ pub(crate) fn finalize_result(
         conditional_hessian_audit,
         pathway_overlap: None,
         saddle_audit: None,
+        global_search: None,
     })
 }

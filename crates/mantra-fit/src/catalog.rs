@@ -28,6 +28,13 @@ pub enum OptimizerKind {
     /// convergence-budget gap `Rtr` does not share; see
     /// `validation/joint_simultaneous_step/README.md` §§8-12 before choosing it for that regime.
     JointSimultaneous,
+    /// A population search (issue #306): a real-coded genetic algorithm with
+    /// population-management operators over a declared box of chart coordinates. Opt-in only;
+    /// needs a search request (`FitConfig::global_search`). `docs/global-start.md`.
+    Gage,
+    /// A population search (issue #306): CMA-ES with optional IPOP restarts and injection, over
+    /// a declared box of chart coordinates. Opt-in only; needs a search request.
+    CmaEs,
 }
 
 /// Whether an optimizer is what a fit runs when none is named.
@@ -53,6 +60,9 @@ pub enum OptimizerFamily {
     TrustRegion,
     /// A trust region over the population parameters and every subject's random effects together.
     JointTrustRegion,
+    /// A population of candidates over a declared box, ranked by the objective's value; no
+    /// gradient and no stationarity test (issue #306).
+    PopulationSearch,
 }
 
 /// What `LaplaceGradientBackend::Auto` resolves to.
@@ -113,7 +123,7 @@ pub struct OptimizerSpec {
 }
 
 /// One entry per [`OptimizerKind`], in declaration order.
-static CATALOG: [OptimizerSpec; 8] = [
+static CATALOG: [OptimizerSpec; 10] = [
     OptimizerSpec {
         kind: OptimizerKind::NaturalGradient,
         name: "natural-gradient",
@@ -232,11 +242,39 @@ static CATALOG: [OptimizerSpec; 8] = [
         adaptive_curvature: false,
         marginal_approximation: false,
     },
+    OptimizerSpec {
+        kind: OptimizerKind::Gage,
+        name: "gage",
+        aliases: &[],
+        status: OptimizerStatus::OptIn,
+        family: OptimizerFamily::PopulationSearch,
+        entry_point: "fit_gage",
+        display_name: "GAGE population search",
+        fisher_fixed_effect_metric: false,
+        eta_predictor: false,
+        auto_gradient_backend: AutoGradientBackend::Closure,
+        adaptive_curvature: false,
+        marginal_approximation: true,
+    },
+    OptimizerSpec {
+        kind: OptimizerKind::CmaEs,
+        name: "cma-es",
+        aliases: &[alias("cma_es")],
+        status: OptimizerStatus::OptIn,
+        family: OptimizerFamily::PopulationSearch,
+        entry_point: "fit_cma_es",
+        display_name: "CMA-ES population search",
+        fisher_fixed_effect_metric: false,
+        eta_predictor: false,
+        auto_gradient_backend: AutoGradientBackend::Closure,
+        adaptive_curvature: false,
+        marginal_approximation: true,
+    },
 ];
 
 impl OptimizerKind {
     /// Every production optimizer, in the order reports and help text list them.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 10] = [
         Self::NaturalGradient,
         Self::Fisher,
         Self::Euclidean,
@@ -245,7 +283,15 @@ impl OptimizerKind {
         Self::Rbfgs,
         Self::Rtr,
         Self::JointSimultaneous,
+        Self::Gage,
+        Self::CmaEs,
     ];
+
+    /// Whether this optimizer is a population search (issue #306): it ranks candidates by the
+    /// objective's value, takes no gradient and needs a search request.
+    pub fn is_population_search(self) -> bool {
+        self.spec().family == OptimizerFamily::PopulationSearch
+    }
 
     /// This optimizer's catalog entry.
     pub fn spec(self) -> &'static OptimizerSpec {
@@ -449,7 +495,8 @@ mod tests {
     }
 
     /// The accepted spellings and the message for an unknown one are part of the public surface;
-    /// they are pinned here against the literals the hand-written parser carried.
+    /// they are pinned here against the literals the hand-written parser carried, with the two
+    /// population searches of issue #306 appended.
     #[test]
     fn the_accepted_spellings_and_the_unknown_optimizer_message_are_unchanged() {
         assert_eq!(
@@ -470,6 +517,9 @@ mod tests {
                 "riemannian_trust_region",
                 "joint-simultaneous",
                 "joint_simultaneous",
+                "gage",
+                "cma-es",
+                "cma_es",
             ]
         );
         assert_eq!(
@@ -477,7 +527,7 @@ mod tests {
             MantraError::Validation(
                 "unknown optimizer 'nope'; expected one of 'natural-gradient', 'fisher', \
                  'euclidean', 'bfgs', 'lbfgs', 'rbfgs', 'rtr', 'riemannian-trust-region', \
-                 'joint-simultaneous'"
+                 'joint-simultaneous', 'gage', 'cma-es'"
                     .into()
             )
             .to_string()

@@ -39,7 +39,7 @@ LOG2PI = 1.8378770664093453
 TIMEOUT = int(sys.argv[sys.argv.index("--timeout") + 1]) if "--timeout" in sys.argv else 900  # seconds per run; a timeout is recorded as a failed arm
 
 CASES = ["one_cpt_iv_bolus", "warfarin_laplace", "warfarin_block_omega_laplace", "two_cpt_iv", "warfarin_ode_laplace", "mm_oral_ode"]
-MANTRA_OPTIMIZERS = optimizer_catalog.default_first()  # every production optimizer, the default first
+MANTRA_OPTIMIZERS = optimizer_catalog.default_first(local_only=True)  # every local optimizer, the default first; a population search (issue #306) needs a request for the model it searches
 # Opt-in speed policies (issue #256) get their own row beside the default arm, named `<optimizer>@<policy>`; the default `rtr` row is untouched.
 # Run only on the ODE cases: that is where they were measured, and on analytic kernels the predictor is what moved convergence.
 ARM_FLAGS = {"rtr@adaptive+predictor": ("rtr", ["--rtr-curvature", "adaptive", "--eta-predictor", "accepted-step"])}

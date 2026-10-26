@@ -346,16 +346,7 @@ fn start_point_metrics(fixture: &Fixture) -> Value {
 }
 
 fn optimizer_name(kind: OptimizerKind) -> &'static str {
-    match kind {
-        OptimizerKind::NaturalGradient => "natural-gradient",
-        OptimizerKind::Fisher => "fisher",
-        OptimizerKind::Euclidean => "euclidean",
-        OptimizerKind::Bfgs => "bfgs",
-        OptimizerKind::Lbfgs => "lbfgs",
-        OptimizerKind::Rbfgs => "rbfgs",
-        OptimizerKind::Rtr => "rtr",
-        OptimizerKind::JointSimultaneous => "joint-simultaneous",
-    }
+    kind.name()
 }
 
 fn metric_name(metric: FixedEffectMetric) -> &'static str {
@@ -467,7 +458,12 @@ fn main() {
         OptimizerKind::NaturalGradient,
         OptimizerKind::Fisher,
     ];
-    let all = OptimizerKind::ALL;
+    // The population searches (issue #306) take no fixed-effect metric and are outside this
+    // study of it.
+    let all: Vec<OptimizerKind> = OptimizerKind::ALL
+        .into_iter()
+        .filter(|kind| !kind.is_population_search())
+        .collect();
     if !args.skip_grid {
         for fixture in fixtures.iter().filter(|f| f.group != "regression") {
             // Optimizers without a Fisher-type fixed block run at the config default (a non-default

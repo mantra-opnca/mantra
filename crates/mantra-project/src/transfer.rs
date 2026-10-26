@@ -61,8 +61,19 @@ fn invalid(message: impl Into<String>) -> StoreError {
     StoreError::Invalid(message.into())
 }
 
-/// The fit result an attempt recorded, with its standing.
-fn source_fit(store: &Store, attempt_id: &str) -> Result<(FitResult, TransferSourceStatus)> {
+/// An attempt's recorded fit estimates, with the SHA-256 (hex) of the artifact they were read
+/// from: what a population search's seed taken from an attempt is checked against (issue #306).
+/// The same rules as a transfer's source: a fit that wrote a result, not a failed one.
+pub fn fit_estimates_of(store: &Store, attempt_id: &str) -> Result<(FitResult, String)> {
+    let (result, _, digest) = source_fit(store, attempt_id)?;
+    Ok((result, digest))
+}
+
+/// The fit result an attempt recorded, with its standing and its artifact's digest.
+fn source_fit(
+    store: &Store,
+    attempt_id: &str,
+) -> Result<(FitResult, TransferSourceStatus, String)> {
     let attempt = store.attempt(attempt_id)?;
     let analysis = store.analysis(&attempt.analysis_id)?;
     if analysis.command != "fit" {
@@ -126,7 +137,7 @@ fn source_fit(store: &Store, attempt_id: &str) -> Result<(FitResult, TransferSou
             .unwrap_or(0),
         accepted_unconverged: false,
     };
-    Ok((result, status))
+    Ok((result, status, estimates.digest.hex.clone()))
 }
 
 /// The covariance matrix a random-effect block declares, by its effects, as written or from its
@@ -182,7 +193,7 @@ pub fn transfer_parameters(
 ) -> Result<ModelRevision> {
     // Holds off a collection until what this reads is named by what it writes.
     let _guard = store.publication_guard()?;
-    let (result, mut status) = source_fit(store, attempt)?;
+    let (result, mut status, _) = source_fit(store, attempt)?;
     if !result.converged {
         if !request.allow_unconverged {
             return Err(invalid(format!(

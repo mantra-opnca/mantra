@@ -36,10 +36,25 @@ def names():
     return [spec["name"] for spec in catalog()]
 
 
-def default_first():
-    """Canonical names with the default optimizer first, the rest in catalog order."""
-    specs = catalog()
+def default_first(local_only=False):
+    """Canonical names with the default optimizer first, the rest in catalog order.
+
+    `local_only` leaves out the population searches (issue #306), which need a search request
+    declared for the model they search and take no per-iteration step.
+    """
+    specs = [s for s in catalog() if not (local_only and s["family"] == "population-search")]
     return [s["name"] for s in specs if s["status"] == "default"] + [s["name"] for s in specs if s["status"] != "default"]
+
+
+def population_searches():
+    """The population search optimizers (issue #306), catalog order."""
+    return [spec["name"] for spec in catalog() if spec["family"] == "population-search"]
+
+
+def search_exclusions(reason="a population search has no per-iteration step to compare; its cost per "
+                      "candidate and per generation is recorded in validation/global_start"):
+    """`require_accounted_for`'s exclusions for every population search, with one reason."""
+    return {name: reason for name in population_searches()}
 
 
 def display_names():

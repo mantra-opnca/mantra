@@ -32,6 +32,7 @@ pub mod geometric_uncertainty_group_chain;
 pub mod geometric_uncertainty_group_occasion;
 #[doc(hidden)]
 pub mod geometric_uncertainty_occasion;
+pub mod global_search;
 #[doc(hidden)]
 pub mod group_chain_fit;
 pub mod group_chain_uncertainty;

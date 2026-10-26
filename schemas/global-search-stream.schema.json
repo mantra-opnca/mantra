@@ -1,0 +1,51 @@
+{
+  "$defs": {
+    "StreamHeader": {
+      "additionalProperties": false,
+      "description": "The archive's first line.",
+      "properties": {
+        "algorithm": {
+          "type": "string"
+        },
+        "labels": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "objective": {
+          "type": "string"
+        },
+        "request_sha256": {
+          "description": "The canonical (JCS) SHA-256 of the request.",
+          "type": "string"
+        },
+        "schema_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "request_sha256",
+        "algorithm",
+        "objective",
+        "labels"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.global-search-stream/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The NDJSON line carrying the header.",
+  "properties": {
+    "stream_header": {
+      "$ref": "#/$defs/StreamHeader"
+    }
+  },
+  "required": [
+    "stream_header"
+  ],
+  "title": "MANTRA population search archive header line (first NDJSON line, issue #306)",
+  "type": "object"
+}

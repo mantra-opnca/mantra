@@ -1,0 +1,762 @@
+//! Population search optimizers (issue #306): `gage`, a real-coded genetic algorithm with
+//! population-management operators, and `cma_es`, over a declared box of a population model's
+//! chart coordinates, ranking candidates by the fit's own declared objective.
+//!
+//! A search is an estimator in its own right: its result is an ordinary [`crate::FitResult`] at the
+//! best candidate, or, when the request declares a polish, the best of fresh local fits from the
+//! basin representatives the search found. A search never tests a gradient. An unpolished search
+//! is `converged` when it ended on a declared stop test (`objective_flat` or `sigma_collapsed`),
+//! and its result says that no stationarity test was applied; a polished one is converged when
+//! the polish fit it reports met its own rule. `docs/global-start.md` is the contract and
+//! `validation/global_start/README.md` the evidence.
+
+mod box_policy;
+mod candidate;
+mod cluster;
+mod cma_es;
+mod driver;
+mod gage;
+mod objective;
+mod report;
+mod request;
+mod space;
+mod streams;
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use mantra_data::SegmentedPopulation;
+use mantra_model::ExecutableModelPlan;
+use mantra_model::RuntimePolicy;
+use mantra_types::{MantraError, Result};
+use sha2::{Digest, Sha256};
+
+pub use box_policy::reflect;
+pub use candidate::{
+    rank_order, Candidate, FailureReason, Origin, Outcome, ReinsertionTrigger, Work,
+};
+pub use objective::{Evaluation, SearchObjective};
+pub use report::*;
+pub use request::*;
+pub use space::SearchSpace;
+
+use crate::{FitConfig, FitResult, OptimizerKind};
+use cma_es::{CmaEs, ResolvedSeed};
+use driver::{drive, RunEnd, SearchContext};
+use gage::Gage;
+use streams::Streams;
+
+/// How a search is executed: runtime policy, never part of the request or its hash.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SearchOptions {
+    pub threads: Option<usize>,
+    /// Records each update's inputs and outputs for the independent oracle.
+    pub record_steps: bool,
+}
+
+/// A search's report before any polish, and whether it ended as a converged fit.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SearchOutcome {
+    pub report: GlobalSearchReport,
+    pub converged: bool,
+}
+
+/// The canonical (JCS) SHA-256 of a request.
+pub fn request_sha256(request: &GlobalSearchRequest) -> Result<String> {
+    let value = serde_json::to_value(request)
+        .map_err(|error| MantraError::Validation(error.to_string()))?;
+    let bytes = serde_json_canonicalizer::to_vec(&value)
+        .map_err(|error| MantraError::Validation(error.to_string()))?;
+    Ok(format!("{:x}", Sha256::digest(&bytes)))
+}
+
+fn resolve_seeds(space: &SearchSpace, injections: &[SeedInjection]) -> Result<Vec<ResolvedSeed>> {
+    injections
+        .iter()
+        .map(|injection| {
+            Ok(ResolvedSeed {
+                point: space.seed_point(&injection.seed)?,
+                label: injection.seed.provenance.label(),
+                generations: injection.generations.clone(),
+                copies: injection.copies,
+            })
+        })
+        .collect()
+}
+
+/// The archive file a run bundle carries.
+pub const ARCHIVE_FILENAME: &str = "search-archive.ndjson";
+
+/// Runs the search `request` declares on `objective` over `space`. Public for the analytic
+/// surfaces of the validation study; a fit runs it through [`crate::fit_with_optimizer`].
+#[doc(hidden)]
+pub fn search(
+    objective: &dyn SearchObjective,
+    space: &SearchSpace,
+    request: &GlobalSearchRequest,
+    options: SearchOptions,
+) -> Result<SearchOutcome> {
+    request.validate()?;
+    let algorithm_label = request.algorithm.label();
+    let base_streams = Streams::new(request.seed, algorithm_label);
+    let mut context = SearchContext {
+        space,
+        streams: base_streams.clone(),
+        archive: Vec::new(),
+        best_ever: None,
+        spent: 0,
+        total_budget: request.budget.evaluations,
+        pilot: None,
+        restart: 0,
+        generations: Vec::new(),
+        record_steps: options.record_steps,
+        steps: Vec::new(),
+        threads: options.threads,
+    };
+    let (end, constants, spread) = match &request.algorithm {
+        SearchAlgorithm::Gage(spec) => {
+            let seeds = resolve_seeds(space, &spec.engineering.seeded_injection)?;
+            let mut winners = Vec::new();
+            let mut pilot_stops = Vec::new();
+            if let Some(pilot) = spec.engineering.pilot_runs {
+                for run in 0..pilot.runs {
+                    context.pilot = Some(run);
+                    context.streams = base_streams.pilot(run);
+                    let first = context.archive.len();
+                    let mut algorithm =
+                        Gage::new(spec, space, request.box_policy, Vec::new(), true)?;
+                    let end = drive(
+                        &mut algorithm,
+                        objective,
+                        &mut context,
+                        &request.stops,
+                        pilot.evaluations_each,
+                    )?;
+                    pilot_stops.push(end.stop);
+                    if let Some(winner) = context.archive[first..]
+                        .iter()
+                        .filter(|c| c.value().is_some())
+                        .min_by(|a, b| rank_order(a, b))
+                    {
+                        winners.push(winner.point.clone());
+                    }
+                }
+                context.pilot = None;
+                context.streams = base_streams.clone();
+            }
+            let mut algorithm = Gage::new(spec, space, request.box_policy, seeds, false)?;
+            if spec.engineering.pilot_runs.is_some() {
+                algorithm = algorithm.with_pilot_winners(winners.clone());
+            }
+            let remaining = request.budget.evaluations - context.spent;
+            let end = drive(
+                &mut algorithm,
+                objective,
+                &mut context,
+                &request.stops,
+                remaining,
+            )?;
+            let elite = ((spec.elite_fraction * spec.population as f64).ceil() as usize).max(1);
+            let constants = serde_json::json!({
+                "population": spec.population,
+                "elite": elite,
+                "max_parents": spec.max_parents,
+                "archive_size": spec.archive_size,
+                "max_injections_per_generation": spec.max_injections(),
+                "pilot_stops": pilot_stops.iter().map(|s| s.label()).collect::<Vec<_>>(),
+                "pilot_winners": winners.len(),
+            });
+            let points = match request.inventory {
+                Some(inventory) => cluster::clustered(&context.archive, inventory.value_quantile)
+                    .into_iter()
+                    .map(|c| c.point.clone())
+                    .collect(),
+                None => algorithm.archive_points(),
+            };
+            let spread = cluster::spread_of(
+                space,
+                &points,
+                "the sample covariance of the search's best candidates, in chart units: the \
+                 distribution of a stochastic search, not information, not a Hessian, not an \
+                 identifiability result",
+            )?;
+            (end, constants, spread)
+        }
+        SearchAlgorithm::CmaEs(spec) => {
+            let seeds = resolve_seeds(space, &spec.injection.seeded)?;
+            let mut algorithm = CmaEs::new(spec, space, request.box_policy, seeds, &context)?;
+            let end = drive(
+                &mut algorithm,
+                objective,
+                &mut context,
+                &request.stops,
+                request.budget.evaluations,
+            )?;
+            let constants = serde_json::json!({
+                "runs": algorithm.run_constants,
+                "initial_step": spec.initial_step,
+            });
+            let spread = cluster::covariance_spread(
+                algorithm.spread(),
+                "sigma^2 C of the final CMA-ES distribution, in chart units: the distribution of \
+                 a stochastic search, not information, not a Hessian, not an identifiability \
+                 result",
+            )?;
+            (end, constants, spread)
+        }
+    };
+    let converged = end.converged();
+    let report = assemble(objective, space, request, context, end, constants, spread)?;
+    Ok(SearchOutcome { report, converged })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn assemble(
+    objective: &dyn SearchObjective,
+    space: &SearchSpace,
+    request: &GlobalSearchRequest,
+    context: SearchContext<'_>,
+    end: RunEnd,
+    constants: serde_json::Value,
+    search_spread: Option<SearchSpread>,
+) -> Result<GlobalSearchReport> {
+    let Some(best_index) = context.best_ever else {
+        return Err(MantraError::Numerical(format!(
+            "global search: evaluation_failure: none of the {} candidates had a value ({})",
+            context.archive.len(),
+            failure_summary(&context.archive)
+        )));
+    };
+    let best = NamedCandidate::of(&context.archive[best_index]).expect("the best is finite");
+    let mut totals = SearchTotals::default();
+    for candidate in &context.archive {
+        totals.requested += 1;
+        totals.evaluated += usize::from(candidate.work.evaluated);
+        totals.subject_evaluations += candidate.work.subject_evaluations;
+        totals.mode_iterations += candidate.work.mode_iterations;
+        *totals
+            .by_origin
+            .entry(candidate.origin.kind().to_string())
+            .or_default() += 1;
+        match candidate.outcome.failure() {
+            None => {
+                totals.finite += 1;
+                *totals
+                    .finite_by_origin
+                    .entry(candidate.origin.kind().to_string())
+                    .or_default() += 1;
+            }
+            Some(reason) => *totals.failed.entry(reason.label().to_string()).or_default() += 1,
+        }
+    }
+    totals.refused_generations = context
+        .generations
+        .iter()
+        .filter(|g| g.refused.is_some())
+        .count();
+    let inventory = request
+        .inventory
+        .map(|spec| cluster::inventory(space, &context.archive, spec))
+        .unwrap_or_default();
+    let request_sha256 = request_sha256(request)?;
+    let header = StreamHeader {
+        schema_version: GLOBAL_SEARCH_STREAM_SCHEMA.into(),
+        request_sha256: request_sha256.clone(),
+        algorithm: request.algorithm.label().into(),
+        objective: objective.name(),
+        labels: space.labels.clone(),
+    };
+    let archive_text = archive_ndjson(&header, &context.archive)?;
+    let convergence = if end.converged() {
+        format!(
+            "converged: the search ended on its declared stop test ({}); no gradient or \
+             stationarity test was applied, so the point is the best candidate the search \
+             evaluated, not a certified stationary point",
+            end.run_stops.last().copied().unwrap_or(end.stop).label()
+        )
+    } else {
+        format!(
+            "not converged: the search ended on {}, which is not one of its declared stop tests \
+             (objective_flat, sigma_collapsed); the point is the best candidate the search \
+             evaluated",
+            end.stop.label()
+        )
+    };
+    Ok(GlobalSearchReport {
+        algorithm: request.algorithm.label().into(),
+        objective: objective.name(),
+        request_sha256,
+        constants,
+        coordinates: (0..space.dimension())
+            .map(|j| ResolvedCoordinate {
+                label: space.labels[j].clone(),
+                low: space.low[j],
+                high: space.high[j],
+                unit: space.unit[j],
+                start: space.start[j],
+            })
+            .collect(),
+        held: space.held.clone(),
+        stop: end.stop,
+        run_stops: end.run_stops,
+        convergence,
+        totals,
+        origin_attribution: OriginAttribution {
+            best_ever: best.origin.clone(),
+            representatives: inventory
+                .iter()
+                .map(|basin| basin.representative.origin.clone())
+                .collect(),
+            polished: Vec::new(),
+        },
+        best,
+        inventory,
+        search_spread,
+        generations: context.generations,
+        polish: None,
+        block_evaluations: None,
+        archive: ArchiveRecord {
+            filename: ARCHIVE_FILENAME.into(),
+            candidate_schema: GLOBAL_SEARCH_CANDIDATE_SCHEMA.into(),
+            rows: context.archive.len(),
+            sha256: format!("{:x}", Sha256::digest(archive_text.as_bytes())),
+        },
+        archive_rows: context.archive,
+        archive_header: Some(header),
+        steps: context.steps,
+    })
+}
+
+fn failure_summary(archive: &[Candidate]) -> String {
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for candidate in archive {
+        if let Some(reason) = candidate.outcome.failure() {
+            *counts.entry(reason.label()).or_default() += 1;
+        }
+    }
+    counts
+        .iter()
+        .map(|(reason, count)| format!("{count} {reason}"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Runs a population search as a fit: `fit_with_optimizer`'s arm for `gage` and `cma-es`.
+/// `caller_policy` is the policy the caller gave, which a polish fit resolves for itself.
+pub(crate) fn run(
+    optimizer: OptimizerKind,
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    caller_policy: &RuntimePolicy,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+) -> Result<FitResult> {
+    let name = optimizer.spec().name;
+    let Some(request) = config.global_search.as_deref() else {
+        return Err(MantraError::Validation(format!(
+            "the {name} optimizer is a population search and needs a search request \
+             (FitConfig::global_search; `mantra fit --search-request`)"
+        )));
+    };
+    request.validate()?;
+    if request.algorithm.optimizer() != optimizer {
+        return Err(MantraError::Validation(format!(
+            "the fit names the {name} optimizer but its search request declares the {} \
+             algorithm",
+            request.algorithm.label()
+        )));
+    }
+    if initial.frem().is_some() {
+        return Err(MantraError::Unsupported(format!(
+            "the {name} population search does not support a FREM model in v1 (issue #306)"
+        )));
+    }
+    if initial.population_mixture.is_some() {
+        return Err(MantraError::Unsupported(format!(
+            "the {name} population search does not support a population mixture in v1 (issue \
+             #306)"
+        )));
+    }
+    mantra_engine::eval_counts::reset();
+    crate::metric_blocks::clear_closure_cache();
+    let field = crate::geometric_uncertainty::PopulationMetricField::new_with_approximation(
+        initial,
+        population,
+        policy,
+        config.marginal_approximation,
+        crate::geometric_uncertainty::ExperimentalMetricKind::ObservedLaplaceHessian,
+        config.finite_difference_step,
+        0.0,
+    )?;
+    let floor = config.covariance_pivot_floor()?;
+    let space = SearchSpace::resolve(&field, initial, request, floor)?;
+    let objective = objective::PopulationObjective {
+        field: &field,
+        space: &space,
+        population,
+        policy,
+        approximation: config.marginal_approximation,
+        covariance_pivot_floor: floor,
+    };
+    let outcome = search(
+        &objective,
+        &space,
+        request,
+        SearchOptions {
+            threads: policy.num_threads,
+            record_steps: false,
+        },
+    )?;
+    let mut report = outcome.report;
+    let mut collector = crate::block_evaluations::BlockEvaluations::default();
+    for candidate in &report.archive_rows {
+        if let Outcome::Failed {
+            reason: FailureReason::ModeSearchStoppedShort,
+            unconverged_blocks,
+            ..
+        } = &candidate.outcome
+        {
+            collector.record_unconverged(population.subjects.len(), unconverged_blocks);
+        }
+    }
+    let statement = |report: &GlobalSearchReport| {
+        format!(
+            "population_search: {} ({}) ranked {} candidates by {} and stopped on {}; {}",
+            name,
+            report.algorithm,
+            report.totals.evaluated,
+            report.objective,
+            report.stop.label(),
+            report.convergence
+        )
+    };
+    let Some(polish) = request.polish.clone() else {
+        let plan = field.apply_coordinates(&space.full(&report.best.point))?;
+        let mut result = crate::finalize::finalize_result(
+            (name, "none (population search)"),
+            plan,
+            population,
+            policy,
+            config,
+            outcome.converged,
+            Vec::new(),
+            &BTreeMap::new(),
+            None,
+            None,
+        )?;
+        report.block_evaluations = mantra_information::block_evaluations::report(
+            &collector,
+            mantra_information::BlockKind::Subject,
+            population.subjects.len(),
+            &mantra_information::block_evaluations::of_population_evaluation(
+                &result.population_evaluation,
+            ),
+            mantra_information::BlockReader::GlobalSearch,
+        );
+        if let Some(record) = &report.block_evaluations {
+            result
+                .boundary_diagnostics
+                .extend(record.messages.iter().cloned());
+        }
+        result.boundary_diagnostics.insert(0, statement(&report));
+        result.global_search = Some(Box::new(report));
+        return Ok(result);
+    };
+    // Polish: fresh local fits from the best basins' representatives. Nothing of the search is
+    // carried as optimizer state; each fit recomputes modes, metric, audits from scratch.
+    let polish_config = FitConfig {
+        global_search: None,
+        ..config.clone()
+    };
+    let mut fits = Vec::new();
+    for (basin, entry) in report
+        .inventory
+        .iter()
+        .enumerate()
+        .take(polish.representatives)
+    {
+        let start = field.apply_coordinates(&space.full(&entry.representative.point))?;
+        let fitted = crate::fit_with_optimizer(
+            polish.optimizer,
+            &start,
+            population,
+            caller_policy,
+            &polish_config,
+        );
+        fits.push(match fitted {
+            Ok(fit) => PolishedFit {
+                basin,
+                representative: entry.representative.clone(),
+                point: fit
+                    .model
+                    .compile()
+                    .and_then(|plan| seed_values_at(&plan, population, &space.labels))
+                    .ok()
+                    .map(|values| values.into_iter().map(|value| value.value).collect()),
+                result: Some(Box::new(fit)),
+                failure: None,
+            },
+            Err(error) => PolishedFit {
+                basin,
+                representative: entry.representative.clone(),
+                point: None,
+                result: None,
+                failure: Some(error.to_string()),
+            },
+        });
+    }
+    let converged_fits: Vec<(usize, f64)> = fits
+        .iter()
+        .enumerate()
+        .filter_map(|(i, fit)| {
+            let result = fit.result.as_ref()?;
+            result.converged.then_some((i, result.objective))
+        })
+        .collect();
+    let selected = converged_fits
+        .iter()
+        .copied()
+        .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
+        .map(|(i, _)| i);
+    // Without a converged polish fit, the lowest objective among those that returned is
+    // reported, unconverged.
+    let reported = selected.or_else(|| {
+        fits.iter()
+            .enumerate()
+            .filter_map(|(i, fit)| Some((i, fit.result.as_ref()?.objective)))
+            .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
+            .map(|(i, _)| i)
+    });
+    // A converged fit from another basin at the selected objective is an alternative optimum
+    // only where it is somewhere else: within the cluster radius it is the same optimum, reached
+    // from two basins.
+    let radius = request
+        .inventory
+        .map_or(0.0, |inventory| inventory.cluster_radius);
+    let (alternative_optima, same_optimum): (Vec<usize>, Vec<usize>) = match selected {
+        Some(chosen) => {
+            let value = fits[chosen].result.as_ref().unwrap().objective;
+            let agreeing: Vec<usize> = converged_fits
+                .iter()
+                .filter(|(i, objective)| {
+                    *i != chosen
+                        && (objective - value).abs() <= polish.alternative_optimum_tolerance
+                })
+                .map(|(i, _)| *i)
+                .collect();
+            agreeing
+                .into_iter()
+                .partition(|&i| match (&fits[i].point, &fits[chosen].point) {
+                    (Some(a), Some(b)) => space.distance(a, b) > radius,
+                    // A point that could not be read is not merged.
+                    _ => true,
+                })
+        }
+        None => (Vec::new(), Vec::new()),
+    };
+    report.origin_attribution.polished = fits
+        .iter()
+        .map(|fit| fit.representative.origin.clone())
+        .collect();
+    let Some(reported) = reported else {
+        // Every polish fit failed: the search's own point is reported, unconverged.
+        let plan = field.apply_coordinates(&space.full(&report.best.point))?;
+        let mut result = crate::finalize::finalize_result(
+            (name, "none (population search)"),
+            plan,
+            population,
+            policy,
+            config,
+            false,
+            Vec::new(),
+            &BTreeMap::new(),
+            None,
+            None,
+        )?;
+        result.boundary_diagnostics.insert(
+            0,
+            format!(
+                "{}; every one of the {} polish fits ({}) failed, so the search's best candidate \
+                 is reported and the fit is not converged",
+                statement(&report),
+                fits.len(),
+                polish.optimizer.spec().name
+            ),
+        );
+        report.polish = Some(PolishReport {
+            optimizer: polish.optimizer.spec().name.into(),
+            fits,
+            selected: None,
+            alternative_optima: Vec::new(),
+            same_optimum: Vec::new(),
+            alternative_optimum_tolerance: polish.alternative_optimum_tolerance,
+        });
+        result.global_search = Some(Box::new(report));
+        return Ok(result);
+    };
+    let mut result = *fits[reported]
+        .result
+        .take()
+        .expect("a reported fit returned");
+    let polished_by = format!(
+        "{}; the result is the {} polish fit from basin {} (representative {}, origin {}){}",
+        statement(&report),
+        polish.optimizer.spec().name,
+        fits[reported].basin,
+        fits[reported].representative.id,
+        fits[reported].representative.origin.kind(),
+        if selected.is_some() {
+            String::new()
+        } else {
+            "; no polish fit met its own convergence rule, so it is the lowest objective among \
+             those that returned, unconverged"
+                .to_string()
+        }
+    );
+    if !alternative_optima.is_empty() {
+        let basins: BTreeSet<usize> = alternative_optima.iter().map(|&i| fits[i].basin).collect();
+        result.boundary_diagnostics.push(format!(
+            "alternative_optimum: converged polish fits from {} other basin(s) ({:?}) reach an \
+             objective within {} of the reported one; they are reported, not merged",
+            basins.len(),
+            basins,
+            polish.alternative_optimum_tolerance
+        ));
+    }
+    result.boundary_diagnostics.insert(0, polished_by);
+    result.optimizer = name.into();
+    report.polish = Some(PolishReport {
+        optimizer: polish.optimizer.spec().name.into(),
+        fits,
+        selected: selected.is_some().then_some(reported),
+        alternative_optima,
+        same_optimum,
+        alternative_optimum_tolerance: polish.alternative_optimum_tolerance,
+    });
+    result.global_search = Some(Box::new(report));
+    Ok(result)
+}
+
+/// `config` with, for a population search, a small request over the plan's free fixed-effect
+/// coordinates (each within 0.05 of the package's value, two generations of four), so that a
+/// harness running every optimizer runs the searches too; unchanged for any other optimizer.
+/// Not a recommended configuration: a request is always declared for the model it searches.
+#[doc(hidden)]
+pub fn probe_config(
+    optimizer: OptimizerKind,
+    plan: &ExecutableModelPlan,
+    config: &FitConfig,
+) -> FitConfig {
+    if !optimizer.is_population_search() {
+        return config.clone();
+    }
+    let coordinates = plan
+        .free_fixed_coordinate_labels()
+        .into_iter()
+        .map(|label| CoordinateBox {
+            label,
+            range: CoordinateRange::Offset([-0.05, 0.05]),
+            scale: None,
+        })
+        .collect();
+    let algorithm = match optimizer {
+        OptimizerKind::Gage => SearchAlgorithm::Gage(GageSpec {
+            population: 4,
+            elite_fraction: 0.5,
+            max_parents: 4,
+            archive_size: 2,
+            initial_population: InitialPopulation::Uniform,
+            include_package_start: true,
+            crossover: Crossover::Uniform { split: 0.5 },
+            mutation: Mutation::RandomReset {
+                per_gene_probability: 0.1,
+            },
+            engineering: Engineering::default(),
+        }),
+        _ => SearchAlgorithm::CmaEs(CmaEsSpec {
+            population: Some(4),
+            initial_step: 0.02,
+            initial_mean: InitialMean::PackageStart,
+            constants: None,
+            restarts: Restarts::None,
+            injection: CmaInjection::default(),
+        }),
+    };
+    FitConfig {
+        global_search: Some(Box::new(GlobalSearchRequest {
+            schema_version: GLOBAL_SEARCH_REQUEST_SCHEMA.into(),
+            algorithm,
+            coordinates,
+            held: HeldCoordinates::PackageValues,
+            box_policy: BoxPolicy::Reflect,
+            budget: SearchBudget { evaluations: 8 },
+            seed: 306,
+            stops: SearchStops {
+                sigma_tolerance: 1e-12,
+                flat_window: 2,
+                flat_resolution: 0.0,
+                max_consecutive_refusals: 1,
+            },
+            inventory: None,
+            polish: None,
+        })),
+        ..config.clone()
+    }
+}
+
+/// [`probe_config`] with an inventory and an `rtr` polish of the best basin, for a harness whose
+/// assertion is about the fitted estimate.
+#[doc(hidden)]
+pub fn polished_probe_config(
+    optimizer: OptimizerKind,
+    plan: &ExecutableModelPlan,
+    config: &FitConfig,
+) -> FitConfig {
+    let mut probe = probe_config(optimizer, plan, config);
+    if let Some(request) = probe.global_search.as_deref_mut() {
+        request.inventory = Some(InventorySpec {
+            cluster_radius: 0.01,
+            value_quantile: 1.0,
+        });
+        request.polish = Some(PolishSpec {
+            optimizer: OptimizerKind::Rtr,
+            representatives: 1,
+            alternative_optimum_tolerance: 0.0,
+        });
+    }
+    probe
+}
+
+/// The values of `labels` at `plan`'s own point, in chart coordinates: a seed taken from a fitted
+/// model (an attempt's estimates, issue #306). A label the plan has no coordinate for is refused.
+pub fn seed_values_at(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    labels: &[String],
+) -> Result<Vec<SeedValue>> {
+    let policy = RuntimePolicy::default();
+    let field = crate::geometric_uncertainty::PopulationMetricField::new(
+        plan,
+        population,
+        &policy,
+        crate::geometric_uncertainty::ExperimentalMetricKind::ObservedLaplaceHessian,
+        1e-4,
+        0.0,
+    )?;
+    let names = field.parameter_names()?;
+    let values = field.coordinates()?;
+    labels
+        .iter()
+        .map(|label| {
+            let index = names.iter().position(|name| name == label).ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "global search: the seed's model has no coordinate {label} (it has: {})",
+                    names.join(", ")
+                ))
+            })?;
+            Ok(SeedValue {
+                label: label.clone(),
+                value: values[index],
+            })
+        })
+        .collect()
+}

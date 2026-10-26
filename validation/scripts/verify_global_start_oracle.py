@@ -1,0 +1,484 @@
+#!/usr/bin/env python3
+"""Independent NumPy oracle for issue #306's population searches.
+
+Reads the step records the `global_start_oracle` example writes (each update's state in, the draws
+it consumed, the candidates and their values, its state out, and each search's archive) and
+re-derives every update without sharing any production algorithm:
+
+* CMA-ES from Hansen's tutorial (arXiv:1604.00772, positive weights): the constants, the ranking,
+  the weighted recombination of the mean, cumulative step-size adaptation, the rank-one and
+  rank-mu covariance update with the `h_sigma` stall, Hansen's (2011) clipping of an injected or
+  repaired step to Mahalanobis length `sqrt(n) + 2n/(n+2)`, the sampling identity
+  `y' C^-1 y = z'z`, a refused update leaving the state unchanged, and IPOP's doubling.
+* gage, operator by operator: the elite set, both fitness-diversity rules (the prototype's product
+  and fitness sharing) as log-weights, the draws without replacement, the uniform culling, the
+  duplicate count and hypermutation rate, the spread-adaptive rate, every offspring's parents,
+  crossover and random-reset mutation, the immigrants, both reinsertion triggers and what they
+  reinsert, the seeds, the fitness-weighted centroids over the finite history, the best-ever
+  archive, the uniform and pilot-run initial populations, and the reflect box policy.
+
+What is not re-derived: the keyed ChaCha streams themselves (the oracle reads the draws the
+production code recorded) and the scrambled Sobol' points (checked only to lie in the box).
+
+Usage: verify_global_start_oracle.py ROOT --mode smoke|full --steps PATH
+"""
+
+import argparse
+import json
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from evidence_provenance import stamp  # noqa: E402
+from evidence_tier import add_mode_argument, report_path  # noqa: E402
+
+FAILURES = []
+COUNTS = {}
+DEVIATION = {}
+
+
+def check(condition, message, kind):
+    COUNTS[kind] = COUNTS.get(kind, 0) + 1
+    if not condition:
+        FAILURES.append(message)
+    return bool(condition)
+
+
+def deviation(kind, value):
+    DEVIATION[kind] = max(DEVIATION.get(kind, 0.0), float(value))
+
+
+def rel(a, b):
+    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+    scale = max(1.0, float(np.max(np.abs(b))) if b.size else 1.0)
+    return float(np.max(np.abs(a - b))) / scale if a.size else 0.0
+
+
+def log_ndtr(x):
+    return math.log(0.5 * math.erfc(-x / math.sqrt(2.0)))
+
+
+def reflect(x, low, high):
+    if low <= x <= high:
+        return x
+    width = high - low
+    period = 2.0 * width
+    offset = math.fmod(x - low, period)
+    if offset < 0:
+        offset += period
+    value = low + offset if offset <= width else high - (offset - width)
+    return min(max(value, low), high)
+
+
+def rank(candidates):
+    finite = sorted((c for c in candidates if c["value"] is not None), key=lambda c: (c["value"], c["id"]))
+    failed = sorted((c for c in candidates if c["value"] is None), key=lambda c: c["id"])
+    return finite + failed
+
+
+# --- CMA-ES -------------------------------------------------------------------------------------
+
+
+def cma_constants(n, lam, mu):
+    raw = np.array([math.log((lam + 1) / 2) - math.log(i) for i in range(1, mu + 1)])
+    w = raw / raw.sum()
+    mu_eff = 1.0 / np.sum(w**2)
+    c_sigma = (mu_eff + 2) / (n + mu_eff + 5)
+    d_sigma = 1 + 2 * max(0.0, math.sqrt((mu_eff - 1) / (n + 1)) - 1) + c_sigma
+    c_c = (4 + mu_eff / n) / (n + 4 + 2 * mu_eff / n)
+    c_1 = 2 / ((n + 1.3) ** 2 + mu_eff)
+    c_mu = min(1 - c_1, 2 * (mu_eff - 2 + 1 / mu_eff) / ((n + 2) ** 2 + mu_eff))
+    chi_n = math.sqrt(n) * (1 - 1 / (4 * n) + 1 / (21 * n * n))
+    return dict(weights=w, mu_eff=mu_eff, c_sigma=c_sigma, d_sigma=d_sigma, c_c=c_c, c_1=c_1,
+                c_mu=c_mu, chi_n=chi_n, c_y=math.sqrt(n) + 2 * n / (n + 2))
+
+
+def verify_cma(case):
+    name = case["name"]
+    spec = case["request"]["algorithm"]
+    previous_lambda = None
+    previous_restart = None
+    previous_out = None
+    for index, step in enumerate(case["steps"]):
+        where = f"{name} step {index}"
+        unit = np.array(step["unit"])
+        n = len(unit)
+        recorded = step["constants"]
+        lam, mu = recorded["lambda"], recorded["mu"]
+        if step["restart"] != previous_restart:
+            if previous_restart is not None:
+                check(lam == 2 * previous_lambda, f"{where}: IPOP lambda {lam} is not twice {previous_lambda}", "cma_ipop")
+                s_in = step["state_in"]
+                check(s_in["g"] == 0 and s_in["sigma"] == spec["initial_step"]
+                      and np.allclose(s_in["c"], np.eye(n)) and not np.any(s_in["p_c"]) and not np.any(s_in["p_sigma"]),
+                      f"{where}: a restart does not start from a fresh distribution", "cma_ipop")
+            else:
+                default = 4 + int(math.floor(3 * math.log(n)))
+                check(lam == (spec.get("population") or default), f"{where}: first lambda {lam}", "cma_constants")
+            previous_restart, previous_lambda = step["restart"], lam
+        elif previous_out is not None:
+            check(rel(step["state_in"]["mean"], previous_out["mean"]) == 0.0
+                  and step["state_in"]["sigma"] == previous_out["sigma"],
+                  f"{where}: the state carried between generations moved", "cma_carry")
+        constants = cma_constants(n, lam, mu)
+        check(mu == lam // 2, f"{where}: mu {mu} is not lambda/2", "cma_constants")
+        for key in ("mu_eff", "c_sigma", "d_sigma", "c_c", "c_1", "c_mu", "chi_n", "c_y"):
+            d = abs(recorded[key] - constants[key]) / max(1.0, abs(constants[key]))
+            deviation("cma_constants", d)
+            check(d < 1e-13, f"{where}: constant {key} {recorded[key]} vs {constants[key]}", "cma_constants")
+        check(rel(recorded["weights"], constants["weights"]) < 1e-13, f"{where}: weights", "cma_constants")
+
+        s_in = step["state_in"]
+        m = np.array(s_in["mean"])
+        sigma = s_in["sigma"]
+        C = np.array(s_in["c"])
+        values, vectors = np.linalg.eigh(C)
+        c_inv_half = vectors @ np.diag(1 / np.sqrt(values)) @ vectors.T
+        c_inv = vectors @ np.diag(1 / values) @ vectors.T
+        candidates = step["candidates"]
+        order = rank(candidates)
+        check([candidates.index(c) for c in order] == step["rank"], f"{where}: ranking", "cma_rank")
+        # The sampling identity, for every sample the box policy did not move. `y` is recovered
+        # from the stored point, `x = m + sigma y` rounded: its error is about eps |x| / sigma per
+        # coordinate, which the tolerance carries along with the conditioning of C.
+        condition = float(np.max(values) / np.min(values))
+        for c in candidates:
+            if c["z"] is None or c["injected"] or c["reflected"]:
+                continue
+            x = np.array(c["point"]) / unit
+            y = (x - m) / sigma
+            z = np.array(c["z"])
+            rounding = np.finfo(float).eps * max(float(np.max(np.abs(x))), float(np.max(np.abs(m))), 1.0) / sigma
+            tolerance = condition * (1e-12 + 64 * rounding * (1.0 + float(np.linalg.norm(z))))
+            d = abs(float(y @ c_inv @ y) - float(z @ z)) / max(1.0, float(z @ z))
+            deviation("cma_sampling_over_tolerance", d / tolerance)
+            check(d < tolerance, f"{where}: sample {c['id']} Mahalanobis {y @ c_inv @ y} vs {z @ z}", "cma_sampling")
+        finite = [c for c in order if c["value"] is not None]
+        if len(finite) < mu:
+            check(step["refused"], f"{where}: {len(finite)} finite of mu {mu} not refused", "cma_refusal")
+            check(step["state_out"] == step["state_in"], f"{where}: a refused update moved the state", "cma_refusal")
+            previous_out = step["state_out"]
+            continue
+        check(not step["refused"], f"{where}: refused with {len(finite)} finite", "cma_refusal")
+        w = constants["weights"]
+        steps = []
+        for c in finite[:mu]:
+            y = (np.array(c["point"]) / unit - m) / sigma
+            if c["injected"] or c["reflected"]:
+                length = float(np.linalg.norm(c_inv_half @ y))
+                if length > constants["c_y"]:
+                    y = y * constants["c_y"] / length
+                    COUNTS["cma_clipped"] = COUNTS.get("cma_clipped", 0) + 1
+            steps.append(y)
+        steps = np.array(steps)
+        y_w = w @ steps
+        mean = m + sigma * y_w
+        cs, ds, cc, c1, cmu, chi_n = (constants[k] for k in ("c_sigma", "d_sigma", "c_c", "c_1", "c_mu", "chi_n"))
+        p_sigma = (1 - cs) * np.array(s_in["p_sigma"]) + math.sqrt(cs * (2 - cs) * constants["mu_eff"]) * (c_inv_half @ y_w)
+        g = s_in["g"] + 1
+        h = float(np.linalg.norm(p_sigma) / math.sqrt(1 - (1 - cs) ** (2 * g)) < (1.4 + 2 / (n + 1)) * chi_n)
+        p_c = (1 - cc) * np.array(s_in["p_c"]) + h * math.sqrt(cc * (2 - cc) * constants["mu_eff"]) * y_w
+        delta = (1 - h) * cc * (2 - cc)
+        rank_mu = sum(w[k] * np.outer(steps[k], steps[k]) for k in range(mu))
+        C_out = (1 + c1 * delta - c1 - cmu) * C + c1 * np.outer(p_c, p_c) + cmu * rank_mu
+        sigma_out = sigma * math.exp((cs / ds) * (np.linalg.norm(p_sigma) / chi_n - 1))
+        out = step["state_out"]
+        condition = float(np.max(values) / np.min(values))
+        tolerance = 1e-11 * max(1.0, condition)
+        for label, mine, theirs in (("mean", mean, out["mean"]), ("p_sigma", p_sigma, out["p_sigma"]),
+                                    ("p_c", p_c, out["p_c"]), ("C", C_out, out["c"]), ("sigma", [sigma_out], [out["sigma"]])):
+            d = rel(theirs, mine)
+            deviation(f"cma_{label}", d)
+            check(d < tolerance, f"{where}: {label} deviates by {d:.3e} (tolerance {tolerance:.1e})", "cma_update")
+        check(out["g"] == g, f"{where}: generation counter", "cma_update")
+        previous_out = out
+
+
+# --- gage ---------------------------------------------------------------------------------------
+
+
+def sample_sd(values):
+    values = np.asarray(values, dtype=float)
+    if len(values) < 2:
+        return 0.0
+    return float(np.std(values, ddof=1))
+
+
+def diversity_log_weights(rule, remainder, unit):
+    f = np.array([c["value"] for c in remainder])
+    centre, spread = f.mean(), sample_sd(f)
+    temperature = rule["temperature"]
+    fitness = -(f - centre) / (temperature * spread) if spread > 0 else np.zeros_like(f)
+    points = np.array([c["point"] for c in remainder])
+    if rule["kind"] == "prototype_product":
+        mean = points.mean(axis=0)
+        sd = np.array([sample_sd(points[:, j]) for j in range(points.shape[1])])
+        z = np.where(sd > 0, np.abs(points - mean) / np.where(sd > 0, sd, 1.0), 0.0)
+        return fitness + np.array([log_ndtr(v) for v in z.mean(axis=1)])
+    radius, alpha = rule["niche_radius"], rule["alpha"]
+    scaled = points / np.asarray(unit)
+    niche = []
+    for i in range(len(remainder)):
+        d = np.sqrt(np.sum((scaled - scaled[i]) ** 2, axis=1))
+        niche.append(np.sum(np.where(d < radius, 1 - (d / radius) ** alpha, 0.0)))
+    return fitness - np.log(np.array(niche))
+
+
+def pick(log_weights, taken, u):
+    available = [i for i in range(len(log_weights)) if not taken[i]]
+    top = max(log_weights[i] for i in available)
+    weights = [math.exp(log_weights[i] - top) for i in available]
+    target, cumulative = u * sum(weights), 0.0
+    for k, i in enumerate(available):
+        cumulative += weights[k]
+        if target < cumulative:
+            return i
+    return available[-1]
+
+
+def same(a, b):
+    return len(a) == len(b) and all(x == y for x, y in zip(a, b))
+
+
+def verify_gage(case):
+    name = case["name"]
+    request = case["request"]
+    spec = request["algorithm"]
+    engineering = spec.get("engineering", {})
+    archive_rows = case["archive"]
+    by_run = {}
+    archives = {}
+    for step in case["steps"]:
+        by_run.setdefault(step["pilot"], []).append(step)
+    p_m = spec["mutation"]["per_gene_probability"]
+    split = spec["crossover"]["split"]
+    lam = spec["population"]
+    seeds = {s["seed"]["provenance"]["label"]: (s, [v["value"] for v in s["seed"]["values"]])
+             for s in engineering.get("seeded_injection", [])}
+    pilot_winners = []
+    for run, steps in by_run.items():
+        archive = []
+        for index, step in enumerate(steps):
+            where = f"{name} run {run} step {index}"
+            low, high, unit = np.array(step["low"]), np.array(step["high"]), np.array(step["unit"])
+            width = high - low
+            n = len(low)
+            candidates = step["candidates"]
+            g = step["generation"]
+            # The archive the step started from is what the oracle kept.
+            check([a["id"] for a in step["archive_in"]] == [a[1] for a in archive], f"{where}: archive in", "gage_archive")
+            for c in candidates:
+                if c["value"] is None or any(same(a[2], c["point"]) for a in archive):
+                    continue
+                archive.append((c["value"], c["id"], c["point"]))
+            archive.sort(key=lambda a: (a[0], a[1]))
+            del archive[spec["archive_size"]:]
+            # Generation 0's population.
+            if "initial_draws" in step:
+                draws = step["initial_draws"]
+                start = 1 if spec["include_package_start"] and run is None else 0
+                if draws["kind"] == "uniform" and spec["initial_population"] == "uniform":
+                    initial = [c for c in candidates if c["origin"]["kind"] == "initial"]
+                    for c, u in zip(initial, draws["uniforms"]):
+                        check(same(c["point"], list(low + np.array(u) * width)), f"{where}: initial point", "gage_initial")
+                    check(len(initial) == len(draws["uniforms"]), f"{where}: initial count", "gage_initial")
+                elif draws["kind"] == "pilot":
+                    winners = np.array(pilot_winners)
+                    centre = winners.mean(axis=0)
+                    spread = np.array([sample_sd(winners[:, j]) for j in range(n)])
+                    check(rel(draws["centre"], centre) < 1e-14 and rel(draws["spread"], spread) < 1e-14,
+                          f"{where}: pilot distribution", "gage_pilot")
+                    drawn = [c for c in candidates if c["origin"]["kind"] == "pilot_initial"][len(pilot_winners):]
+                    for c, d in zip(drawn, draws["draws"]):
+                        z = np.array(d["normals"][0])
+                        point = [reflect(x, lo, hi) for x, lo, hi in zip(centre + spread * z, low, high)]
+                        if request["box_policy"]["kind"] == "reflect":
+                            check(rel(c["point"], point) < 1e-14, f"{where}: pilot initial point", "gage_pilot")
+                    for c, winner in zip(candidates[start:], pilot_winners):
+                        check(same(c["point"], winner), f"{where}: pilot winner", "gage_pilot")
+                elif spec["initial_population"] == "sobol":
+                    for c in candidates:
+                        check(all(lo <= x <= hi for x, lo, hi in zip(c["point"], low, high)), f"{where}: sobol point in box", "gage_sobol")
+                if start and run is None:
+                    check(candidates[0]["origin"]["kind"] == "package_start", f"{where}: package start first", "gage_initial")
+            finite = [c for c in rank(candidates) if c["value"] is not None]
+            elite_count = min(max(1, math.ceil(spec["elite_fraction"] * lam)), len(finite))
+            elite = finite[:elite_count]
+            pool = [c["id"] for c in elite]
+            pool_points = [c["point"] for c in elite]
+            selection = engineering.get("diversity_selection")
+            remainder = finite[elite_count:]
+            if selection and remainder:
+                check([c["id"] for c in remainder] == step["remainder"], f"{where}: remainder", "gage_diversity")
+                weights = diversity_log_weights(selection["rule"], remainder, unit)
+                d = rel(step["diversity_log_weights"], weights)
+                deviation("gage_diversity_weights", d)
+                check(d < 1e-12, f"{where}: diversity log-weights deviate by {d:.2e}", "gage_diversity")
+                taken = [False] * len(remainder)
+                picks = []
+                for u in step["diversity_uniforms"]:
+                    i = pick(list(step["diversity_log_weights"]), taken, u)
+                    taken[i] = True
+                    picks.append(i)
+                check(picks == step["diversity_picks"], f"{where}: diversity picks", "gage_diversity")
+                check(len(set(picks)) == len(picks), f"{where}: drawn with replacement", "gage_diversity")
+                check(len(picks) == min(selection["sample"], len(remainder)), f"{where}: sample size", "gage_diversity")
+                pool += [remainder[i]["id"] for i in picks]
+                pool_points += [remainder[i]["point"] for i in picks]
+            if len(pool) > spec["max_parents"]:
+                u = step["cull_uniforms"]
+                order = sorted(range(len(pool)), key=lambda i: (u[i], i))
+                keep = sorted(order[: spec["max_parents"]])
+                pool = [pool[i] for i in keep]
+                pool_points = [pool_points[i] for i in keep]
+            check(pool == step["pool"], f"{where}: parent pool {pool} vs {step['pool']}", "gage_pool")
+            distinct = sum(1 for i, p in enumerate(pool_points) if not any(same(q, p) for q in pool_points[:i]))
+            check(step["refused"] == (distinct < 2), f"{where}: refusal with {distinct} distinct parents", "gage_refusal")
+            best_ever = archive[0][0] if archive else None
+            gen_best = finite[0]["value"] if finite else None
+            # The injections into the next generation, in their order.
+            expected_injections = []
+            immigrants = engineering.get("random_immigrants")
+            if immigrants:
+                for u in step["immigrant_uniforms"]:
+                    expected_injections.append(("immigrant", list(low + np.array(u) * width)))
+                if immigrants["source"] == "sobol":
+                    expected_injections += [("immigrant", None)] * immigrants["per_generation"]
+            reinsertion = engineering.get("archive_reinsertion")
+            if reinsertion:
+                periodic = reinsertion["every_generations"] > 0 and (g + 1) % reinsertion["every_generations"] == 0
+                regression = reinsertion["on_regression"] and best_ever is not None and (gen_best is None or gen_best > best_ever)
+                check(step["reinsertion_triggers"] == {"periodic": periodic, "regression": regression},
+                      f"{where}: reinsertion triggers", "gage_reinsertion")
+                if periodic or regression:
+                    if reinsertion["source"] == "best_ever":
+                        points = [archive[0][2]] * reinsertion["copies"] if archive else []
+                    else:
+                        points = [a[2] for a in archive[: reinsertion["copies"]]]
+                    expected_injections += [("archive_reinsertion", p) for p in points]
+            for label, (injection, point) in seeds.items():
+                if g + 1 in injection["generations"] and run is None:
+                    expected_injections += [("seed", point)] * injection["copies"]
+            centroids = engineering.get("centroid_injection")
+            last_id = max(c["id"] for c in candidates)
+            history = [c for c in archive_rows if c["id"] <= last_id and c["outcome"]["kind"] == "finite"]
+            if centroids and history:
+                f = np.array([c["outcome"]["value"] for c in history])
+                x = np.array([c["point"] for c in history])
+                lo_t, hi_t = centroids["temperature_range"]
+                for u in step["centroid_uniforms"]:
+                    T = math.exp(math.log(lo_t) + u * (math.log(hi_t) - math.log(lo_t)))
+                    w = np.exp(-(f - f.min()) / T)
+                    expected_injections.append(("centroid", list((w @ x) / w.sum()), T))
+            nxt = step["next"]
+            injected = [e for e in nxt if e["origin"]["kind"] != "offspring" and e["origin"]["kind"] != "initial"]
+            check(len(injected) == len(expected_injections), f"{where}: {len(injected)} injections vs {len(expected_injections)}", "gage_injection")
+            for got, want in zip(injected, expected_injections):
+                check(got["origin"]["kind"] == want[0], f"{where}: injection kind {got['origin']['kind']} vs {want[0]}", "gage_injection")
+                if want[1] is None:
+                    check(all(lo <= v <= hi for v, lo, hi in zip(got["point"], low, high)), f"{where}: sobol immigrant in box", "gage_sobol")
+                    continue
+                d = rel(got["point"], want[1])
+                deviation(f"gage_{want[0]}", d)
+                check(d < 1e-12, f"{where}: {want[0]} point deviates by {d:.2e}", "gage_injection")
+                if want[0] == "centroid":
+                    check(abs(got["origin"]["temperature"] - want[2]) <= 1e-12 * want[2], f"{where}: centroid temperature", "gage_injection")
+            check(len(nxt) == lam, f"{where}: next generation has {len(nxt)} of {lam}", "gage_size")
+            if "breeding" not in step:
+                # A fresh population: the reinitial uniforms.
+                draws = step["reinitial_draws"]["uniforms"]
+                fresh = [e for e in nxt if e["origin"]["kind"] == "initial"]
+                for e, u in zip(fresh, draws):
+                    check(same(e["point"], list(low + np.array(u) * width)), f"{where}: reinitial point", "gage_reinitial")
+                continue
+            parents = step["parents"]
+            duplicates = sum(1 for i, p in enumerate(parents) if any(same(q, p) for q in parents[:i]))
+            check(duplicates == step["duplicates"], f"{where}: duplicates", "gage_hypermutation")
+            rate = p_m
+            if engineering.get("hypermutation_on_duplicates") and duplicates > 0:
+                rate = 1 - (1 - p_m) ** (1 + duplicates)
+            rates = [rate] * n
+            spread_rule = engineering.get("spread_adaptive_mutation")
+            if spread_rule and step["spent"] >= spread_rule["after_budget_fraction"] * step["total_budget"] and len(finite) >= 2:
+                for j in range(n):
+                    if sample_sd([c["point"][j] for c in finite]) / width[j] >= spread_rule["spread_threshold"]:
+                        rates[j] = max(rates[j], spread_rule["boosted_probability"])
+            d = rel(step["rates"], rates)
+            deviation("gage_rates", d)
+            check(d < 1e-15, f"{where}: mutation rates {step['rates']} vs {rates}", "gage_hypermutation")
+            offspring = [e for e in nxt if e["origin"]["kind"] == "offspring"]
+            count = len(parents)
+            for e, b in zip(offspring, step["breeding"]):
+                u = b["parent_uniforms"]
+                a = min(int(u[0] * count), count - 1)
+                second = min(int(u[1] * (count - 1)), count - 2)
+                if second >= a:
+                    second += 1
+                check(b["parents"] == [a, second], f"{where}: parents {b['parents']} vs {[a, second]}", "gage_breeding")
+                child = [low[j] + b["reset"][j] * width[j] if b["mutation"][j] < rates[j]
+                         else (parents[a][j] if b["crossover"][j] < split else parents[second][j]) for j in range(n)]
+                check(same(e["point"], child), f"{where}: child {e['point']} vs {child}", "gage_breeding")
+            check(len(offspring) == lam - len(injected), f"{where}: offspring fill the generation", "gage_size")
+        # The run's winner, for the main run's pilot initialization.
+        if run is not None:
+            rows = [c for c in archive_rows if c.get("pilot") == run and c["outcome"]["kind"] == "finite"]
+            if rows:
+                pilot_winners.append(min(rows, key=lambda c: (c["outcome"]["value"], c["id"]))["point"])
+        archives[run] = archive
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("root", nargs="?", default=".")
+    add_mode_argument(parser)
+    parser.add_argument("--steps", required=True)
+    args = parser.parse_args()
+    root = Path(args.root).resolve()
+    steps = json.loads(Path(args.steps).read_text())
+    check(steps["mode"] == args.mode, f"the step records are of mode {steps['mode']}", "mode")
+    cases = []
+    for case in steps["cases"]:
+        before = len(FAILURES)
+        if "error" in case:
+            FAILURES.append(f"{case['name']}: {case['error']}")
+        elif case["request"]["algorithm"]["kind"] == "cma_es":
+            verify_cma(case)
+        else:
+            verify_gage(case)
+        # The archive: every candidate's value or failure, never a sentinel.
+        for row in case.get("archive", []):
+            if row["outcome"]["kind"] == "finite":
+                check(math.isfinite(row["outcome"]["value"]), f"{case['name']}: a finite candidate's value is not finite", "archive")
+        cases.append({
+            "name": case["name"],
+            "steps": len(case.get("steps", [])),
+            "candidates": len(case.get("archive", [])),
+            "stop": case.get("stop"),
+            "failures": len(FAILURES) - before,
+        })
+    report = {
+        "mode": args.mode,
+        "passed": not FAILURES,
+        "cases": cases,
+        "checks": dict(sorted(COUNTS.items())),
+        "largest_deviation": {k: v for k, v in sorted(DEVIATION.items())},
+        "failures": FAILURES[:50],
+        "not_rederived": [
+            "the keyed ChaCha streams (the oracle reads the recorded draws)",
+            "the scrambled Sobol' points (checked to lie in the box)",
+        ],
+    }
+    stamp(report, root)
+    output = report_path(root / "validation/global_start/reports", "oracle", args.mode)
+    output.write_bytes((json.dumps(report, indent=2) + "\n").encode())
+    print(f"global start oracle: {sum(COUNTS.values())} checks, {len(FAILURES)} failed")
+    for failure in FAILURES[:20]:
+        print(f"  {failure}")
+    sys.exit(1 if FAILURES else 0)
+
+
+if __name__ == "__main__":
+    main()

@@ -400,6 +400,12 @@ fn every_optimizer_stops_on_a_nearly_singular_block_when_asked() {
         ..StoppingPolicy::default()
     };
     for optimizer in OptimizerKind::ALL {
+        // A population search has no step for the audit's stop to refuse; its result carries
+        // the audit at the point it reports (`finalize_result`), as `tests/global_search_fit.rs`
+        // reads.
+        if optimizer.is_population_search() {
+            continue;
+        }
         let fit = |stopping: StoppingPolicy| {
             fit_with_optimizer(
                 optimizer,

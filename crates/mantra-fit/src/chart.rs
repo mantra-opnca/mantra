@@ -166,35 +166,59 @@ pub(crate) fn require_covariance_pivots_above_floor(
     plan: &ExecutableModelPlan,
     floor: f64,
 ) -> Result<()> {
+    match covariance_pivot_refusal(plan, floor)? {
+        None => Ok(()),
+        Some(refusal) => {
+            PIVOT_FLOOR_REFUSALS.with(|count| count.set(count.get() + 1));
+            Err(MantraError::Numerical(refusal))
+        }
+    }
+}
+
+/// The rule behind [`require_covariance_pivots_above_floor`], with nothing counted: why a plan's
+/// prior covariance is at or below the floor, or `None` when every pivot is above it. A
+/// population search (issue #306) reads it on worker threads, where a per-thread count would
+/// make the fit's diagnostics depend on the thread count.
+pub(crate) fn covariance_pivot_refusal(
+    plan: &ExecutableModelPlan,
+    floor: f64,
+) -> Result<Option<String>> {
     // No floor: a pivot is followed until the chart itself refuses it (a pivot, or a variance,
     // that is no longer a positive number).
     if floor == 0.0 {
-        return Ok(());
+        return Ok(None);
     }
     let refuse = |block: &str, lower: &[Vec<f64>]| {
         let fraction = mantra_model::min_pivot_fraction_of_factor(lower);
         // A fraction that is not a number is refused too.
         if fraction.partial_cmp(&floor) == Some(std::cmp::Ordering::Greater) {
-            Ok(())
+            None
         } else {
-            PIVOT_FLOOR_REFUSALS.with(|count| count.set(count.get() + 1));
-            Err(MantraError::Numerical(format!(
+            Some(format!(
                 "{block} {PIVOT_FLOOR_REFUSAL}: its smallest Cholesky pivot is {fraction:e} of its \
                  variance, not above covariance_pivot_floor = {floor:e}"
-            )))
+            ))
         }
     };
     if plan.omega_free_dimension() > 0 {
-        refuse("Omega", plan.free_omega_lower()?)?;
+        if let Some(refusal) = refuse("Omega", plan.free_omega_lower()?) {
+            return Ok(Some(refusal));
+        }
     }
     if plan.occasion_block.is_some() && plan.pi_free_dimension() > 0 {
-        refuse("Pi", plan.free_pi_lower()?)?;
+        if let Some(refusal) = refuse("Pi", plan.free_pi_lower()?) {
+            return Ok(Some(refusal));
+        }
     }
     if plan.period_block.is_some() && plan.rho_free_dimension() > 0 {
-        refuse("Rho", plan.free_rho_lower()?)?;
+        if let Some(refusal) = refuse("Rho", plan.free_rho_lower()?) {
+            return Ok(Some(refusal));
+        }
     }
     for tier in 0..plan.group_chain.len() {
-        refuse("Sigma_group", plan.sigma_group_lower(tier)?)?;
+        if let Some(refusal) = refuse("Sigma_group", plan.sigma_group_lower(tier)?) {
+            return Ok(Some(refusal));
+        }
     }
     // The covariate rows of a FREM plan's joint factor (issue #212): a covariate coordinate
     // whose pivot collapses is one the response effects and the other covariates determine.
@@ -205,8 +229,7 @@ pub(crate) fn require_covariance_pivots_above_floor(
             let variance: f64 = row.iter().map(|value| value * value).sum();
             let fraction = pivot * pivot / variance;
             if fraction.partial_cmp(&floor) != Some(std::cmp::Ordering::Greater) {
-                PIVOT_FLOOR_REFUSALS.with(|count| count.set(count.get() + 1));
-                return Err(MantraError::Numerical(format!(
+                return Ok(Some(format!(
                     "FREM covariate {} {PIVOT_FLOOR_REFUSAL}: its Cholesky pivot is {fraction:e} \
                      of its variance, not above covariance_pivot_floor = {floor:e}",
                     block.covariates[k].covariate.0
@@ -214,7 +237,7 @@ pub(crate) fn require_covariance_pivots_above_floor(
             }
         }
     }
-    Ok(())
+    Ok(None)
 }
 
 thread_local! {

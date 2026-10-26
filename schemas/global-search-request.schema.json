@@ -1,0 +1,1065 @@
+{
+  "$defs": {
+    "ArchiveReinsertion": {
+      "additionalProperties": false,
+      "properties": {
+        "copies": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "every_generations": {
+          "description": "Periodic trigger: into every generation whose index is a multiple of this (`0` for none).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "on_regression": {
+          "description": "Regression trigger: whenever a generation's best is worse than the archive's best.",
+          "type": "boolean"
+        },
+        "source": {
+          "$ref": "#/$defs/ArchiveSource"
+        }
+      },
+      "required": [
+        "copies",
+        "every_generations",
+        "on_regression",
+        "source"
+      ],
+      "type": "object"
+    },
+    "ArchiveSource": {
+      "oneOf": [
+        {
+          "const": "best_ever",
+          "description": "`copies` copies of the best-ever candidate.",
+          "type": "string"
+        },
+        {
+          "const": "archive_top",
+          "description": "The archive's best `copies` members, one each.",
+          "type": "string"
+        }
+      ]
+    },
+    "BoxPolicy": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Mirror each coordinate into its box.",
+          "properties": {
+            "kind": {
+              "const": "reflect",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Redraw a point outside the box, at most `max_redraws` times; a point still outside is a\nfailed candidate (`outside_box_after_redraws`) and is not evaluated.",
+          "properties": {
+            "kind": {
+              "const": "resample",
+              "type": "string"
+            },
+            "max_redraws": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "max_redraws"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CentroidInjection": {
+      "additionalProperties": false,
+      "properties": {
+        "per_generation": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "temperature_range": {
+          "description": "Temperatures `T`, in objective units, drawn log-uniformly from this range.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "per_generation",
+        "temperature_range"
+      ],
+      "type": "object"
+    },
+    "CmaArchiveReinsertion": {
+      "additionalProperties": false,
+      "properties": {
+        "every_generations": {
+          "description": "Periodic trigger: into every generation whose index (within the run) is a multiple of\nthis (`0` for none).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "on_regression": {
+          "description": "Regression trigger: whenever the previous generation's best is worse than the best-ever.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "every_generations",
+        "on_regression"
+      ],
+      "type": "object"
+    },
+    "CmaConstantOverrides": {
+      "additionalProperties": false,
+      "description": "Overrides of the tutorial's constants: an explicit, recorded request.",
+      "properties": {
+        "c_1": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "c_c": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "c_mu": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "c_sigma": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "d_sigma": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mu": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "CmaInjection": {
+      "additionalProperties": false,
+      "description": "External solutions injected into a CMA-ES generation, each replacing a sampled candidate and\nentering the update with its step renormalized (Hansen 2011).",
+      "properties": {
+        "archive_reinsertion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CmaArchiveReinsertion"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mean": {
+          "default": false,
+          "description": "The current mean evaluated as a candidate of every generation.",
+          "type": "boolean"
+        },
+        "seeded": {
+          "items": {
+            "$ref": "#/$defs/SeedInjection"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "CoordinateBox": {
+      "additionalProperties": false,
+      "description": "One searched coordinate.",
+      "properties": {
+        "label": {
+          "description": "The model's own chart label (`log_CL`, `omega_log_cholesky_1_0`, ...), as `mantra explore`\nnames it.",
+          "type": "string"
+        },
+        "range": {
+          "$ref": "#/$defs/CoordinateRange"
+        },
+        "scale": {
+          "description": "The unit this coordinate is searched in, for a coordinate with no unit of its own (the\nidentity chart of a `real`-domain fixed effect), which is refused without one. Refused on\na coordinate whose chart already has a unit.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "label",
+        "range"
+      ],
+      "type": "object"
+    },
+    "CoordinateRange": {
+      "description": "A box side pair in chart coordinates.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`[low, high]` in chart coordinates.",
+          "properties": {
+            "absolute": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "absolute"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`[low, high]` added to the package's value of the coordinate.",
+          "properties": {
+            "offset": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "offset"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Crossover": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Each gene from the first parent with probability `split`, else from the second.",
+          "properties": {
+            "kind": {
+              "const": "uniform",
+              "type": "string"
+            },
+            "split": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "split"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DiversityRule": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The prototype's rule: `exp(-(f - mean f) / (temperature sd f)) * Phi(mean_j |z_j|)`.",
+          "properties": {
+            "kind": {
+              "const": "prototype_product",
+              "type": "string"
+            },
+            "temperature": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "temperature"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Fitness sharing (Goldberg & Richardson 1987): `exp(-(f - mean f) / (temperature sd f))`\ndivided by the niche count `sum_j sh(d_ij)`, `sh(d) = 1 - (d / niche_radius)^alpha` within\nthe radius (chart units), zero beyond it.",
+          "properties": {
+            "alpha": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "sharing",
+              "type": "string"
+            },
+            "niche_radius": {
+              "format": "double",
+              "type": "number"
+            },
+            "temperature": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "temperature",
+            "niche_radius",
+            "alpha"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DiversitySelection": {
+      "additionalProperties": false,
+      "properties": {
+        "rule": {
+          "$ref": "#/$defs/DiversityRule"
+        },
+        "sample": {
+          "description": "How many candidates are drawn, without replacement, from the finite candidates outside\nthe elite set.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "rule",
+        "sample"
+      ],
+      "type": "object"
+    },
+    "Engineering": {
+      "additionalProperties": false,
+      "description": "The population-management operators, each optional and declared, each charged to the\ngeneration's size and counted.",
+      "properties": {
+        "archive_reinsertion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArchiveReinsertion"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Elitist archive reinsertion, periodic and on regression."
+        },
+        "centroid_injection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CentroidInjection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Fitness-weighted centroid injection."
+        },
+        "diversity_selection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DiversitySelection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Fitness-diversity weighted parent selection (diversity-preserving selection)."
+        },
+        "hypermutation_on_duplicates": {
+          "default": false,
+          "description": "Diversity-triggered hypermutation: duplicates among the parents raise the mutation rate\nto `1 - (1 - p)^(1 + d)`.",
+          "type": "boolean"
+        },
+        "pilot_runs": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PilotRuns"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Pilot-run (estimation-of-distribution) initialization."
+        },
+        "random_immigrants": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RandomImmigrants"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Random immigrants (Grefenstette 1992)."
+        },
+        "seeded_injection": {
+          "description": "Seeded (informed) injection.",
+          "items": {
+            "$ref": "#/$defs/SeedInjection"
+          },
+          "type": "array"
+        },
+        "spread_adaptive_mutation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpreadAdaptiveMutation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Spread-adaptive per-coordinate mutation."
+        }
+      },
+      "type": "object"
+    },
+    "HeldCoordinates": {
+      "oneOf": [
+        {
+          "const": "package_values",
+          "description": "The package's own values.",
+          "type": "string"
+        }
+      ]
+    },
+    "ImmigrantSource": {
+      "oneOf": [
+        {
+          "enum": [
+            "uniform"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "sobol",
+          "description": "The next points of the scrambled Sobol' sequence keyed by the run's seed.",
+          "type": "string"
+        }
+      ]
+    },
+    "InitialMean": {
+      "oneOf": [
+        {
+          "const": "box_draw",
+          "description": "Drawn uniformly in the box from the run's keyed stream (every restart draws its own).",
+          "type": "string"
+        },
+        {
+          "const": "package_start",
+          "description": "The package's own point (the first run only; a restart draws in the box).",
+          "type": "string"
+        }
+      ]
+    },
+    "InitialPopulation": {
+      "oneOf": [
+        {
+          "const": "uniform",
+          "description": "Independent uniform draws in the box.",
+          "type": "string"
+        },
+        {
+          "const": "sobol",
+          "description": "The scrambled Sobol' sequence keyed by the run's seed, in the box.",
+          "type": "string"
+        }
+      ]
+    },
+    "InventorySpec": {
+      "additionalProperties": false,
+      "description": "The basin inventory: candidates near the best, clustered by distance.",
+      "properties": {
+        "cluster_radius": {
+          "description": "The single-linkage radius of a basin, in chart units.",
+          "format": "double",
+          "type": "number"
+        },
+        "value_quantile": {
+          "description": "Only the best `value_quantile` fraction of the finite candidates is clustered\n(`0 < q <= 1`).",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "cluster_radius",
+        "value_quantile"
+      ],
+      "type": "object"
+    },
+    "Mutation": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Each gene, with probability `per_gene_probability`, redrawn uniformly in its box.",
+          "properties": {
+            "kind": {
+              "const": "random_reset",
+              "type": "string"
+            },
+            "per_gene_probability": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "per_gene_probability"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "OptimizerKind": {
+      "description": "Supported population optimizer algorithms for fitting NLME models.",
+      "oneOf": [
+        {
+          "enum": [
+            "natural-gradient",
+            "fisher",
+            "euclidean",
+            "bfgs",
+            "lbfgs",
+            "rbfgs",
+            "rtr"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "joint-simultaneous",
+          "description": "The simultaneous joint `(theta, eta_1..N)` Newton step (issue #21), opt-in only — `Rtr`\nremains the default. On Tier-2-like regimes (correlated multi-eta Omega combined with\nsparse per-subject sampling, roughly ≤3 observations/subject) this method has a measured\nconvergence-budget gap `Rtr` does not share; see\n`validation/joint_simultaneous_step/README.md` §§8-12 before choosing it for that regime.",
+          "type": "string"
+        },
+        {
+          "const": "gage",
+          "description": "A population search (issue #306): a real-coded genetic algorithm with\npopulation-management operators over a declared box of chart coordinates. Opt-in only;\nneeds a search request (`FitConfig::global_search`). `docs/global-start.md`.",
+          "type": "string"
+        },
+        {
+          "const": "cma-es",
+          "description": "A population search (issue #306): CMA-ES with optional IPOP restarts and injection, over\na declared box of chart coordinates. Opt-in only; needs a search request.",
+          "type": "string"
+        }
+      ]
+    },
+    "PilotRuns": {
+      "additionalProperties": false,
+      "properties": {
+        "evaluations_each": {
+          "description": "The evaluation budget of each pilot run, charged to the total.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "runs": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "runs",
+        "evaluations_each"
+      ],
+      "type": "object"
+    },
+    "PolishSpec": {
+      "additionalProperties": false,
+      "description": "Fresh local fits from the search's basin representatives.",
+      "properties": {
+        "alternative_optimum_tolerance": {
+          "description": "Converged polished fits in different basins whose objectives agree within this are\nreported as alternative optima, never merged.",
+          "format": "double",
+          "type": "number"
+        },
+        "optimizer": {
+          "$ref": "#/$defs/OptimizerKind",
+          "description": "The local optimizer of every polish fit; a population search is refused."
+        },
+        "representatives": {
+          "description": "How many basin representatives are polished, best first.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "optimizer",
+        "representatives",
+        "alternative_optimum_tolerance"
+      ],
+      "type": "object"
+    },
+    "RandomImmigrants": {
+      "additionalProperties": false,
+      "properties": {
+        "per_generation": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "$ref": "#/$defs/ImmigrantSource"
+        }
+      },
+      "required": [
+        "per_generation",
+        "source"
+      ],
+      "type": "object"
+    },
+    "Restarts": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "none",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "IPOP (Auger & Hansen 2005): on a run's stop test, restart with `lambda <- 2 lambda` from a\nmean drawn in the box, at most `max_restarts` times.",
+          "properties": {
+            "kind": {
+              "const": "ipop",
+              "type": "string"
+            },
+            "max_restarts": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "max_restarts"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SearchAlgorithm": {
+      "description": "The two search algorithms, on equal footing (neither is a default).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A real-coded genetic algorithm with population-management (\"genetic engineering\")\noperators.",
+          "properties": {
+            "archive_size": {
+              "description": "The best-ever archive keeps this many distinct finite candidates.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "crossover": {
+              "$ref": "#/$defs/Crossover"
+            },
+            "elite_fraction": {
+              "description": "The elite set is the best `ceil(elite_fraction * population)` finite candidates.",
+              "format": "double",
+              "type": "number"
+            },
+            "engineering": {
+              "$ref": "#/$defs/Engineering"
+            },
+            "include_package_start": {
+              "description": "Whether the package's own point is one of the initial candidates.",
+              "type": "boolean"
+            },
+            "initial_population": {
+              "$ref": "#/$defs/InitialPopulation"
+            },
+            "kind": {
+              "const": "gage",
+              "type": "string"
+            },
+            "max_parents": {
+              "description": "The parent pool is culled uniformly to at most this many.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mutation": {
+              "$ref": "#/$defs/Mutation"
+            },
+            "population": {
+              "description": "Candidates per generation, every immigrant, reinsertion, seed and centroid included.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "population",
+            "elite_fraction",
+            "max_parents",
+            "archive_size",
+            "initial_population",
+            "include_package_start",
+            "crossover",
+            "mutation",
+            "engineering"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The covariance matrix adaptation evolution strategy (Hansen 2016), with optional IPOP\nrestarts and injection of external solutions (Hansen 2011).",
+          "properties": {
+            "constants": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CmaConstantOverrides"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "initial_mean": {
+              "$ref": "#/$defs/InitialMean"
+            },
+            "initial_step": {
+              "description": "The initial step `sigma`, in chart units.",
+              "format": "double",
+              "type": "number"
+            },
+            "injection": {
+              "$ref": "#/$defs/CmaInjection"
+            },
+            "kind": {
+              "const": "cma_es",
+              "type": "string"
+            },
+            "population": {
+              "description": "`lambda` of the first run; `None` is the tutorial's `4 + floor(3 ln n)`, echoed.",
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "restarts": {
+              "$ref": "#/$defs/Restarts"
+            }
+          },
+          "required": [
+            "kind",
+            "initial_step",
+            "initial_mean",
+            "restarts"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SearchBudget": {
+      "additionalProperties": false,
+      "properties": {
+        "evaluations": {
+          "description": "Candidate evaluations over the whole run, restarts and pilot runs included; never renewed.\nWall time is recorded, never a stop, so that a result never depends on the machine.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "evaluations"
+      ],
+      "type": "object"
+    },
+    "SearchStops": {
+      "additionalProperties": false,
+      "description": "The stop tests. None of them is a stationarity test.",
+      "properties": {
+        "flat_resolution": {
+          "format": "double",
+          "type": "number"
+        },
+        "flat_window": {
+          "description": "`objective_flat`: over the last `flat_window` generations of a run, the generation's best\nvalues spread by at most `flat_resolution`, in objective units.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_consecutive_refusals": {
+          "description": "`insufficient_finite_candidates`: this many generations in a row whose update was refused\nend the run.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sigma_tolerance": {
+          "description": "`sigma_collapsed`: the search's step (CMA-ES: `sigma` times the root of the largest\neigenvalue of `C`; gage: the largest standard deviation of a coordinate over the parent\npool's distinct points) is below this, in chart units.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "sigma_tolerance",
+        "flat_window",
+        "flat_resolution",
+        "max_consecutive_refusals"
+      ],
+      "type": "object"
+    },
+    "SeedInjection": {
+      "additionalProperties": false,
+      "description": "A seed injected at declared generations with a declared multiplicity.",
+      "properties": {
+        "copies": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "generations": {
+          "description": "Zero-based generations of the first run the seed enters (`0` is the initial population).",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "seed": {
+          "$ref": "#/$defs/SeedPoint"
+        }
+      },
+      "required": [
+        "seed",
+        "generations",
+        "copies"
+      ],
+      "type": "object"
+    },
+    "SeedPoint": {
+      "additionalProperties": false,
+      "description": "A caller-declared point in the searched coordinates, with where it came from.",
+      "properties": {
+        "provenance": {
+          "$ref": "#/$defs/SeedProvenance"
+        },
+        "values": {
+          "description": "One value per searched coordinate, in chart coordinates. A seed outside the box is\nrefused, never clipped.",
+          "items": {
+            "$ref": "#/$defs/SeedValue"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "provenance",
+        "values"
+      ],
+      "type": "object"
+    },
+    "SeedProvenance": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A literal point with a label.",
+          "properties": {
+            "kind": {
+              "const": "literal",
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "label"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A project attempt's fitted estimates, resolved into `values` before the fit (the project\nlayer does it; the hash is that of the attempt's estimates).",
+          "properties": {
+            "attempt": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "attempt",
+              "type": "string"
+            },
+            "sha256": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "attempt",
+            "sha256"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SeedValue": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "label",
+        "value"
+      ],
+      "type": "object"
+    },
+    "SpreadAdaptiveMutation": {
+      "additionalProperties": false,
+      "properties": {
+        "after_budget_fraction": {
+          "description": "The rule applies once this fraction of the evaluation budget is spent.",
+          "format": "double",
+          "type": "number"
+        },
+        "boosted_probability": {
+          "description": "... is mutated with this per-gene probability instead.",
+          "format": "double",
+          "type": "number"
+        },
+        "spread_threshold": {
+          "description": "A coordinate whose standard deviation over the generation's finite candidates is at\nleast this fraction of its box width ...",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "after_budget_fraction",
+        "spread_threshold",
+        "boosted_probability"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.global-search-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A population search over the chart coordinates of a population model.",
+  "properties": {
+    "algorithm": {
+      "$ref": "#/$defs/SearchAlgorithm",
+      "description": "The search algorithm and its operators. Must agree with the optimizer the fit names."
+    },
+    "box_policy": {
+      "$ref": "#/$defs/BoxPolicy",
+      "description": "What happens to a sampled point outside the box."
+    },
+    "budget": {
+      "$ref": "#/$defs/SearchBudget"
+    },
+    "coordinates": {
+      "description": "The searched coordinates, each with its box in chart coordinates. Every coordinate the\nmodel has and this list does not name is held at the package's value.",
+      "items": {
+        "$ref": "#/$defs/CoordinateBox"
+      },
+      "type": "array"
+    },
+    "held": {
+      "$ref": "#/$defs/HeldCoordinates",
+      "description": "What a coordinate the search does not name is held at."
+    },
+    "inventory": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/InventorySpec"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "How the archive is clustered into basins. Without it the report has no basin inventory."
+    },
+    "polish": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PolishSpec"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Local fits from the inventory's basin representatives. Without it the search is the fit."
+    },
+    "schema_version": {
+      "const": "mantra.global-search-request/v1alpha1"
+    },
+    "seed": {
+      "description": "The seed every stream of the search is keyed by.",
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "stops": {
+      "$ref": "#/$defs/SearchStops"
+    }
+  },
+  "required": [
+    "schema_version",
+    "algorithm",
+    "coordinates",
+    "held",
+    "box_policy",
+    "budget",
+    "seed",
+    "stops"
+  ],
+  "title": "MANTRA population search request: gage or cma-es over a declared box of chart coordinates (issue #306)",
+  "type": "object"
+}

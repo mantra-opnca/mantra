@@ -186,6 +186,11 @@ pub struct FitResult {
     /// requested. Omitted otherwise, so a fit without one is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub saddle_audit: Option<crate::SaddleAuditReport>,
+    /// A population search's report (issue #306): its constants, generations, stop, basin
+    /// inventory, origin attribution, search spread and polish fits. Omitted for every other fit,
+    /// so its result is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub global_search: Option<Box<crate::global_search::GlobalSearchReport>>,
 }
 
 /// What a request for lanes amounted to (issue #17). Lanes change how a kernel pass is computed
