@@ -7,8 +7,9 @@
 //! simplex chart pulling back a last time that rounding put on its horizon.
 
 use mantra_manifolds::{
-    symmetric_eigenvalues, transport::transport_coordinate_tangent, ManifoldFactor,
-    ProductManifold, ProductPoint, ProductPointFactor, WindowedSequencePoint, WindowedSequenceSpec,
+    symmetric_eigen, symmetric_eigenvalues, transport::transport_coordinate_tangent,
+    ManifoldFactor, ProductManifold, ProductPoint, ProductPointFactor, WindowedSequencePoint,
+    WindowedSequenceSpec,
 };
 
 fn message<T: std::fmt::Debug>(result: mantra_types::Result<T>) -> String {
@@ -56,6 +57,22 @@ fn a_malformed_spec_is_refused_by_name() {
     assert!(
         gaps.contains("gaps must be finite and nonnegative"),
         "{gaps}"
+    );
+}
+
+/// The latest-feasible check passes (`1 - 0.7` rounds above `0.3`), but the earliest feasible second
+/// time, `0.3 + 0.7`, rounds to the end of its window: the room the windows leave is below rounding,
+/// and the spec is refused by name rather than giving a point with no interior.
+#[test]
+fn windows_whose_room_is_below_rounding_are_refused_by_name() {
+    let squeezed = spec(&[0.3, 0.0], &[10.0, 1.0], &[0.7]);
+    assert!(squeezed.upper_limits()[0] > 0.3);
+    let refused = message(WindowedSequencePoint::new(vec![0.3, 1.0], squeezed));
+    assert!(
+        refused.contains(
+            "no room for time 1: its earliest feasible value 1 is not below its latest 1"
+        ),
+        "{refused}"
     );
 }
 
@@ -237,6 +254,13 @@ fn an_empty_or_ragged_matrix_has_no_eigenvalues() {
     assert!(empty.contains("non-empty and square"), "{empty}");
     let ragged = message(symmetric_eigenvalues(&[vec![1.0, 0.0], vec![0.0]]));
     assert!(ragged.contains("non-empty and square"), "{ragged}");
+    // The eigensystem refuses the same shapes, and a non-finite entry, by name.
+    let empty = message(symmetric_eigen(&[]));
+    assert!(empty.contains("must be non-empty and square"), "{empty}");
+    let ragged = message(symmetric_eigen(&[vec![1.0, 0.0], vec![0.0]]));
+    assert!(ragged.contains("must be non-empty and square"), "{ragged}");
+    let nan = message(symmetric_eigen(&[vec![1.0, f64::NAN], vec![f64::NAN, 1.0]]));
+    assert!(nan.contains("contains non-finite values"), "{nan}");
 }
 
 #[test]
@@ -258,4 +282,19 @@ fn an_ordered_simplex_whose_rounded_last_time_reaches_the_horizon_is_pulled_insi
     assert_eq!(point.times[count - 1], 3.0 - 1e-12 * 3.0);
     assert!(point.times[count - 2] < point.times[count - 1]);
     assert!((point.times[0] - 3e-5).abs() < 1e-12);
+}
+
+#[test]
+fn an_ordered_simplex_whose_rounded_times_pass_each_other_keeps_them_in_order() {
+    // As above, with one more coordinate whose proportion is at the floor: the running sum puts the
+    // last two times at or past the horizon. The last is pulled back to `3 (1 - 1e-12)` and the one
+    // before it, now not below it, to `1e-12 * 3` under that (a float simulation of the same sums).
+    let count = 100_001;
+    let mut coordinates = vec![40.0; count - 1];
+    coordinates.push(0.0);
+    let point =
+        mantra_manifolds::OrderedSimplexPoint::from_coordinates(count, 3.0, &coordinates).unwrap();
+    assert_eq!(point.times[count - 1], 3.0 - 1e-12 * 3.0);
+    assert_eq!(point.times[count - 2], point.times[count - 1] - 1e-12 * 3.0);
+    assert!(point.times[count - 3] < point.times[count - 2]);
 }

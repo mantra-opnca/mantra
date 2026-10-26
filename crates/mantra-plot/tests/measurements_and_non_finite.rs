@@ -116,3 +116,36 @@ fn a_candidate_estimate_that_is_not_finite_is_not_drawn() {
         spec.notes
     );
 }
+
+/// A reference estimate that is not finite gives no candidate any difference on that row, and the
+/// note names the reference, not the candidate.
+#[test]
+fn a_reference_estimate_that_is_not_finite_is_named_as_the_reason() {
+    let point = |estimate: f64| EstimatePoint {
+        estimate,
+        standard_deviation: Some(0.5),
+        interval: None,
+    };
+    let rows = [
+        EstimateRow {
+            parameter: "CL".into(),
+            reference: point(f64::INFINITY),
+            candidates: vec![Some(point(2.0))],
+        },
+        EstimateRow {
+            parameter: "V".into(),
+            reference: point(10.0),
+            candidates: vec![Some(point(11.0))],
+        },
+    ];
+    let spec = estimate_differences("a", &["b"], &rows, None, Some("observed information"));
+    let candidate = spec.series.iter().find(|s| s.name == "b").unwrap();
+    assert_eq!(candidate.labels, ["V"]);
+    assert!(
+        spec.notes
+            .iter()
+            .any(|n| n.starts_with("not estimated by b: CL: reference estimate is not finite")),
+        "{:?}",
+        spec.notes
+    );
+}

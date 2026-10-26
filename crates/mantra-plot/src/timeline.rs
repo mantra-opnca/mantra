@@ -34,12 +34,10 @@ fn plotted_value(record: &EventRecord) -> Option<f64> {
         EventKind::Observation { value } => Some(*value),
         EventKind::CensoredObservation { lloq, uloq, .. } => lloq.or(*uloq),
         EventKind::ExcludedObservation { value, .. } => *value,
-        EventKind::CovariateMeasurement { value, .. } => *value,
         EventKind::AggregateObservation {
             value, lloq, uloq, ..
         } => value.or(*lloq).or(*uloq),
-        EventKind::Dose { amount, .. } => *amount,
-        EventKind::BolusDose { amount } | EventKind::ExtravascularDose { amount } => Some(*amount),
+        // Only the four observation-class states above are plotted against time.
         _ => None,
     }
 }
