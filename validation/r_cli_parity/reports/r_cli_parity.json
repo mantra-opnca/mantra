@@ -32,6 +32,7 @@
     "sir",
     "fit",
     "screen-models",
+    "screen-covariates",
     "fit-occasion",
     "fit-group",
     "fit-group-occasion",
@@ -65,6 +66,10 @@
     "model remove-endpoint",
     "model set-dose-value",
     "model rename",
+    "frem construct",
+    "frem report",
+    "frem simulate",
+    "frem predict",
     "job list",
     "job status"
   ],
@@ -108,7 +113,7 @@
         }
       ],
       "volatile_keys_removed": [],
-      "seconds": 0.72,
+      "seconds": 0.76,
       "passed": true
     },
     {
@@ -125,7 +130,7 @@
       "id": "model-new",
       "command": "model new",
       "report_identical": true,
-      "report_bytes": 520,
+      "report_bytes": 518,
       "files": [
         {
           "name": "new.json",
@@ -136,7 +141,7 @@
         "model",
         "output"
       ],
-      "seconds": 0.07,
+      "seconds": 0.09,
       "passed": true
     },
     {
@@ -193,7 +198,7 @@
       "id": "model-apply",
       "command": "model apply",
       "report_identical": true,
-      "report_bytes": 713,
+      "report_bytes": 712,
       "files": [
         {
           "name": "edited.json",
@@ -211,7 +216,7 @@
       "id": "model-patch",
       "command": "model patch",
       "report_identical": true,
-      "report_bytes": 821,
+      "report_bytes": 820,
       "files": [
         {
           "name": "edited.json",
@@ -229,7 +234,7 @@
       "id": "model-add-parameter",
       "command": "model add-parameter",
       "report_identical": true,
-      "report_bytes": 1099,
+      "report_bytes": 1098,
       "files": [
         {
           "name": "edited.json",
@@ -247,7 +252,7 @@
       "id": "model-set-parameter",
       "command": "model set-parameter",
       "report_identical": true,
-      "report_bytes": 708,
+      "report_bytes": 707,
       "files": [
         {
           "name": "edited.json",
@@ -265,7 +270,7 @@
       "id": "model-remove-parameter",
       "command": "model remove-parameter",
       "report_identical": true,
-      "report_bytes": 872,
+      "report_bytes": 871,
       "files": [
         {
           "name": "edited.json",
@@ -283,7 +288,7 @@
       "id": "model-add-effect",
       "command": "model add-effect",
       "report_identical": true,
-      "report_bytes": 1511,
+      "report_bytes": 1510,
       "files": [
         {
           "name": "edited.json",
@@ -301,7 +306,7 @@
       "id": "model-remove-effect",
       "command": "model remove-effect",
       "report_identical": true,
-      "report_bytes": 1212,
+      "report_bytes": 1211,
       "files": [
         {
           "name": "edited.json",
@@ -319,7 +324,7 @@
       "id": "model-set-covariance",
       "command": "model set-covariance",
       "report_identical": true,
-      "report_bytes": 926,
+      "report_bytes": 925,
       "files": [
         {
           "name": "edited.json",
@@ -337,7 +342,7 @@
       "id": "model-add-individual",
       "command": "model add-individual",
       "report_identical": true,
-      "report_bytes": 1285,
+      "report_bytes": 1284,
       "files": [
         {
           "name": "edited.json",
@@ -355,7 +360,7 @@
       "id": "model-set-expression",
       "command": "model set-expression",
       "report_identical": true,
-      "report_bytes": 1658,
+      "report_bytes": 1657,
       "files": [
         {
           "name": "edited.json",
@@ -373,7 +378,7 @@
       "id": "model-remove-individual",
       "command": "model remove-individual",
       "report_identical": true,
-      "report_bytes": 1157,
+      "report_bytes": 1156,
       "files": [
         {
           "name": "edited.json",
@@ -391,7 +396,7 @@
       "id": "model-add-component",
       "command": "model add-component",
       "report_identical": true,
-      "report_bytes": 1356,
+      "report_bytes": 1355,
       "files": [
         {
           "name": "edited.json",
@@ -402,14 +407,14 @@
         "model",
         "output"
       ],
-      "seconds": 0.03,
+      "seconds": 0.04,
       "passed": true
     },
     {
       "id": "model-add-endpoint",
       "command": "model add-endpoint",
       "report_identical": true,
-      "report_bytes": 1098,
+      "report_bytes": 1097,
       "files": [
         {
           "name": "edited.json",
@@ -427,7 +432,7 @@
       "id": "model-remove-endpoint",
       "command": "model remove-endpoint",
       "report_identical": true,
-      "report_bytes": 1543,
+      "report_bytes": 1542,
       "files": [
         {
           "name": "edited.json",
@@ -445,7 +450,7 @@
       "id": "model-set-dose-value",
       "command": "model set-dose-value",
       "report_identical": true,
-      "report_bytes": 936,
+      "report_bytes": 935,
       "files": [
         {
           "name": "edited.json",
@@ -463,7 +468,7 @@
       "id": "model-rename",
       "command": "model rename",
       "report_identical": true,
-      "report_bytes": 1361,
+      "report_bytes": 1360,
       "files": [
         {
           "name": "edited.json",
@@ -474,7 +479,7 @@
         "model",
         "output"
       ],
-      "seconds": 0.03,
+      "seconds": 0.04,
       "passed": true
     },
     {
@@ -583,7 +588,7 @@
       "report_bytes": 41453,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.02,
+      "seconds": 0.01,
       "passed": true
     },
     {
@@ -603,14 +608,14 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.11,
+      "seconds": 0.1,
       "passed": true
     },
     {
       "id": "screen-models (dry run)",
       "command": "screen-models",
       "report_identical": true,
-      "report_bytes": 38826,
+      "report_bytes": 38926,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.03,
@@ -620,7 +625,7 @@
       "id": "screen-models",
       "command": "screen-models",
       "report_identical": true,
-      "report_bytes": 3175937,
+      "report_bytes": 3185474,
       "files": [],
       "bundle": {
         "command": "screen-models",
@@ -633,7 +638,74 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 23.6,
+      "seconds": 26.35,
+      "passed": true
+    },
+    {
+      "id": "screen-covariates",
+      "command": "screen-covariates",
+      "report_identical": true,
+      "report_bytes": 24963,
+      "files": [],
+      "bundle": {
+        "command": "screen-covariates",
+        "status": "success",
+        "manifest_identical": true,
+        "files": 10,
+        "files_identical": 10,
+        "frontend": "mantra-r",
+        "argv_recorded": true,
+        "r_bundle_valid": true
+      },
+      "volatile_keys_removed": [],
+      "seconds": 0.4,
+      "passed": true
+    },
+    {
+      "id": "frem-construct",
+      "command": "frem construct",
+      "report_identical": true,
+      "report_bytes": 6599,
+      "files": [
+        {
+          "name": "frem.model.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "package"
+      ],
+      "seconds": 0.03,
+      "passed": true
+    },
+    {
+      "id": "frem-report",
+      "command": "frem report",
+      "report_identical": true,
+      "report_bytes": 39571,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.01,
+      "passed": true
+    },
+    {
+      "id": "frem-simulate",
+      "command": "frem simulate",
+      "report_identical": true,
+      "report_bytes": 26956,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.01,
+      "passed": true
+    },
+    {
+      "id": "frem-predict",
+      "command": "frem predict",
+      "report_identical": true,
+      "report_bytes": 16558,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.07,
       "passed": true
     },
     {
@@ -643,7 +715,7 @@
       "report_bytes": 10460,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.02,
+      "seconds": 0.01,
       "passed": true
     },
     {
@@ -683,21 +755,21 @@
       "report_bytes": 1112,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.02,
+      "seconds": 0.01,
       "passed": true
     },
     {
       "id": "design-sampling",
       "command": "design-sampling",
       "report_identical": true,
-      "report_bytes": 84810,
+      "report_bytes": 106026,
       "files": [],
       "bundle": {
         "command": "experimental-design-sampling",
         "status": "success",
         "manifest_identical": true,
-        "files": 6,
-        "files_identical": 6,
+        "files": 9,
+        "files_identical": 9,
         "frontend": "mantra-r",
         "argv_recorded": true,
         "r_bundle_valid": true
@@ -708,7 +780,7 @@
         "simulation_estimation_wall_seconds",
         "total_wall_seconds"
       ],
-      "seconds": 1.19,
+      "seconds": 0.57,
       "passed": true
     },
     {
@@ -728,7 +800,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.11,
+      "seconds": 0.1,
       "passed": true
     },
     {
@@ -778,7 +850,7 @@
       "report_bytes": 2415,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.02,
+      "seconds": 0.01,
       "passed": true
     },
     {
@@ -798,7 +870,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.07,
+      "seconds": 0.06,
       "passed": true
     },
     {
@@ -818,7 +890,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.09,
+      "seconds": 0.08,
       "passed": true
     },
     {
@@ -838,7 +910,7 @@
       "report_bytes": 1015,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.02,
+      "seconds": 0.03,
       "passed": true
     },
     {
@@ -908,7 +980,7 @@
       "report_bytes": 47321,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.77,
+      "seconds": 0.8,
       "passed": true
     },
     {
@@ -928,14 +1000,14 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.12,
+      "seconds": 0.11,
       "passed": true
     },
     {
       "id": "sir",
       "command": "sir",
       "report_identical": true,
-      "report_bytes": 700706,
+      "report_bytes": 700811,
       "files": [
         {
           "name": "resample.json",
@@ -943,7 +1015,7 @@
         }
       ],
       "volatile_keys_removed": [],
-      "seconds": 0.37,
+      "seconds": 0.36,
       "passed": true
     },
     {
@@ -977,6 +1049,16 @@
       "passed": true
     },
     {
+      "id": "fit (saddle audit)",
+      "command": "fit",
+      "report_identical": true,
+      "report_bytes": 615636,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.15,
+      "passed": true
+    },
+    {
       "id": "fit-occasion",
       "command": "fit-occasion",
       "report_identical": true,
@@ -993,7 +1075,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.16,
+      "seconds": 0.15,
       "passed": true
     },
     {
@@ -1033,14 +1115,14 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.17,
+      "seconds": 0.18,
       "passed": true
     },
     {
       "id": "fit-group-occasion",
       "command": "fit-group-occasion",
       "report_identical": true,
-      "report_bytes": 35696,
+      "report_bytes": 35457,
       "files": [],
       "bundle": {
         "command": "fit-group-occasion",
@@ -1103,7 +1185,7 @@
       "report_bytes": 3236,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.01,
+      "seconds": 0.02,
       "passed": true
     },
     {
@@ -1187,10 +1269,10 @@
       "passed": true
     }
   ],
-  "head": "1a316130dff764e423ff863be7b8c6bec27b0fd5",
-  "working_tree_dirty": true,
+  "head": "b48415773560d624e868604c72f25747a6a988a9",
+  "working_tree_dirty": false,
   "bindings_r": {
-    "head": "f3b8cc17f07fdbfc9f0d661fd1d0ea03669cac7c",
-    "working_tree_dirty": true
+    "head": "095457c57c352bf73a29a6c1820bb0e76309ef3d",
+    "working_tree_dirty": false
   }
 }

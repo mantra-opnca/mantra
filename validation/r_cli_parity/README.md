@@ -76,15 +76,15 @@ two path keys.
 <!-- summary:start -->
 |  |  |
 |---|---|
-| Cases identical | 79 / 79 |
-| CLI subcommands covered (all but `schema`) | 63 / 63 |
-| Run bundles compared | 13 |
-| Cases with keys masked | `model-new`, `model-apply`, `model-patch`, `model-add-parameter`, `model-set-parameter`, `model-remove-parameter`, `model-add-effect`, `model-remove-effect`, `model-set-covariance`, `model-add-individual`, `model-set-expression`, `model-remove-individual`, `model-add-component`, `model-add-endpoint`, `model-remove-endpoint`, `model-set-dose-value`, `model-rename`, `design-sampling` |
+| Cases identical | 85 / 85 |
+| CLI subcommands covered (all but `schema`) | 68 / 68 |
+| Run bundles compared | 14 |
+| Cases with keys masked | `model-new`, `model-apply`, `model-patch`, `model-add-parameter`, `model-set-parameter`, `model-remove-parameter`, `model-add-effect`, `model-remove-effect`, `model-set-covariance`, `model-add-individual`, `model-set-expression`, `model-remove-individual`, `model-add-component`, `model-add-endpoint`, `model-remove-endpoint`, `model-set-dose-value`, `model-rename`, `frem-construct`, `design-sampling` |
 | `mantra` CLI version | 0.1.0 |
 | R package version | 0.1.0 |
 | R | R version 4.6.1 (2026-06-24) |
-| MANTRA revision | `1a316130dff764e423ff863be7b8c6bec27b0fd5` (dirty) |
-| `bindings/r` revision | `f3b8cc17f07fdbfc9f0d661fd1d0ea03669cac7c` (dirty) |
+| MANTRA revision | `b48415773560d624e868604c72f25747a6a988a9` |
+| `bindings/r` revision | `095457c57c352bf73a29a6c1820bb0e76309ef3d` |
 <!-- summary:end -->
 
 ![R/CLI parity matrix](assets/r-cli-parity.svg)
@@ -128,12 +128,17 @@ two path keys.
 | simulate (parameter uncertainty) | `simulate` | identical | — | 6 / 6 files; manifest identical; verifies: yes | — |
 | screen-models (dry run) | `screen-models` | identical | — | — | — |
 | screen-models | `screen-models` | identical | — | 39 / 39 files; manifest identical; verifies: yes | — |
+| screen-covariates | `screen-covariates` | identical | — | 10 / 10 files; manifest identical; verifies: yes | — |
+| frem-construct | `frem construct` | identical | 1 / 1 identical | — | `package` |
+| frem-report | `frem report` | identical | — | — | — |
+| frem-simulate | `frem simulate` | identical | — | — | — |
+| frem-predict | `frem predict` | identical | — | — | — |
 | metrics | `metrics` | identical | — | — | — |
 | outputs | `outputs` | identical | — | — | — |
 | outputs (conditional modes) | `outputs` | identical | — | — | — |
 | design | `design` | identical | — | — | — |
 | design (sensitivities) | `design` | identical | — | — | — |
-| design-sampling | `design-sampling` | identical | — | 6 / 6 files; manifest identical; verifies: yes | `comparator_wall_seconds`, `search_wall_seconds`, `simulation_estimation_wall_seconds`, `total_wall_seconds` |
+| design-sampling | `design-sampling` | identical | — | 9 / 9 files; manifest identical; verifies: yes | `comparator_wall_seconds`, `search_wall_seconds`, `simulation_estimation_wall_seconds`, `total_wall_seconds` |
 | explore | `explore` | identical | — | 6 / 6 files; manifest identical; verifies: yes | — |
 | explore-sensitivity | `explore-sensitivity` | identical | — | — | — |
 | evaluate-population (single-level) | `evaluate-population` | identical | — | — | — |
@@ -154,6 +159,7 @@ two path keys.
 | sir | `sir` | identical | 1 / 1 identical | — | — |
 | fit | `fit` | identical | — | 9 / 9 files; manifest identical; verifies: yes | — |
 | fit (held parameters) | `fit` | identical | — | — | — |
+| fit (saddle audit) | `fit` | identical | — | — | — |
 | fit-occasion | `fit-occasion` | identical | — | 9 / 9 files; manifest identical; verifies: yes | — |
 | fit-group (single tier) | `fit-group` | identical | — | 8 / 8 files; manifest identical; verifies: yes | — |
 | fit-group (group chain) | `fit-group` | identical | — | 8 / 8 files; manifest identical; verifies: yes | — |
