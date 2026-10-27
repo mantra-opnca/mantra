@@ -1273,14 +1273,14 @@
    "working_tree_dirty": false
   },
   "validation/large_scale/reports/large_scale_validation_benchmark.json": {
-   "finished": "2026-10-26T21:06:13Z",
-   "head": "61b9e4d6cf628d32ac95551ba1bee72efbbd8308",
+   "finished": "2026-10-27T00:30:26Z",
+   "head": "1e4c6ede24e0e7bfbcceb40e7908b2340e8daed8",
    "recipe": "validation-large-scale",
    "working_tree_dirty": false
   },
   "validation/large_scale/reports/large_scale_verification_summary.json": {
-   "finished": "2026-10-26T21:06:13Z",
-   "head": "61b9e4d6cf628d32ac95551ba1bee72efbbd8308",
+   "finished": "2026-10-27T00:30:26Z",
+   "head": "1e4c6ede24e0e7bfbcceb40e7908b2340e8daed8",
    "recipe": "validation-large-scale",
    "working_tree_dirty": false
   },
@@ -1471,14 +1471,14 @@
    "working_tree_dirty": false
   },
   "validation/parallel/reports/parallel_scaling_report.json": {
-   "finished": "2026-10-26T21:06:13Z",
-   "head": "61b9e4d6cf628d32ac95551ba1bee72efbbd8308",
+   "finished": "2026-10-27T00:30:26Z",
+   "head": "1e4c6ede24e0e7bfbcceb40e7908b2340e8daed8",
    "recipe": "validation-large-scale",
    "working_tree_dirty": false
   },
   "validation/parallel/reports/parallel_verification_summary.json": {
-   "finished": "2026-10-26T21:06:13Z",
-   "head": "61b9e4d6cf628d32ac95551ba1bee72efbbd8308",
+   "finished": "2026-10-27T00:30:26Z",
+   "head": "1e4c6ede24e0e7bfbcceb40e7908b2340e8daed8",
    "recipe": "validation-large-scale",
    "working_tree_dirty": false
   },

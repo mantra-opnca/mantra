@@ -1230,14 +1230,14 @@
    "seconds": 881.8
   },
   "validation-large-scale": {
-   "head": "61b9e4d6cf628d32ac95551ba1bee72efbbd8308",
+   "head": "1e4c6ede24e0e7bfbcceb40e7908b2340e8daed8",
    "reports": [
     "validation/large_scale/reports/large_scale_validation_benchmark.json",
     "validation/large_scale/reports/large_scale_verification_summary.json",
     "validation/parallel/reports/parallel_scaling_report.json",
     "validation/parallel/reports/parallel_verification_summary.json"
    ],
-   "seconds": 41.2
+   "seconds": 151.8
   }
  }
 }

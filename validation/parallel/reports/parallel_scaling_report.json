@@ -66,169 +66,181 @@
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "natural-gradient",
-      "parallel_efficiency_pct": 47.31418857530244,
+      "parallel_efficiency_pct": 45.10390128014302,
       "parallel_objective": 1161.0419343851981,
-      "parallel_speedup": 6.623986400542342,
+      "parallel_speedup": 6.314546179220023,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 0.134417125,
+      "parallel_wall_clock_s": 0.144099792,
       "single_core_objective": 1161.0419343851981,
-      "single_core_wall_clock_s": 0.890377208
+      "single_core_wall_clock_s": 0.909924791
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "fisher",
-      "parallel_efficiency_pct": 48.367467850129295,
+      "parallel_efficiency_pct": 47.23064105846518,
       "parallel_objective": 1159.1266741031645,
-      "parallel_speedup": 6.7714454990181006,
+      "parallel_speedup": 6.612289748185126,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 0.153934667,
+      "parallel_wall_clock_s": 0.1598595,
       "single_core_objective": 1159.1266741031645,
-      "single_core_wall_clock_s": 1.042360208
+      "single_core_wall_clock_s": 1.057037333
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "bfgs",
-      "parallel_efficiency_pct": 53.66131357186183,
+      "parallel_efficiency_pct": 50.49413606757746,
       "parallel_objective": 1147.6510296308618,
-      "parallel_speedup": 7.512583900060657,
+      "parallel_speedup": 7.069179049460844,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 0.315476083,
+      "parallel_wall_clock_s": 0.335253291,
       "single_core_objective": 1147.6510296308618,
-      "single_core_wall_clock_s": 2.370040542
+      "single_core_wall_clock_s": 2.369965541
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "lbfgs",
-      "parallel_efficiency_pct": 54.23416446336699,
+      "parallel_efficiency_pct": 52.19481714254026,
       "parallel_objective": 1147.6510296308618,
-      "parallel_speedup": 7.592783024871379,
+      "parallel_speedup": 7.307274399955636,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 0.31074875,
+      "parallel_wall_clock_s": 0.325146667,
       "single_core_objective": 1147.6510296308618,
-      "single_core_wall_clock_s": 2.359447834
+      "single_core_wall_clock_s": 2.375935916
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "rbfgs",
-      "parallel_efficiency_pct": 55.960620561518596,
+      "parallel_efficiency_pct": 48.92844647131834,
       "parallel_objective": 1159.1266741031645,
-      "parallel_speedup": 7.834486878612602,
+      "parallel_speedup": 6.849982505984567,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 0.208165792,
+      "parallel_wall_clock_s": 0.239556208,
       "single_core_objective": 1159.1266741031645,
-      "single_core_wall_clock_s": 1.630872166
+      "single_core_wall_clock_s": 1.6409558340000001
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "rtr",
-      "parallel_efficiency_pct": 48.04286586805531,
+      "parallel_efficiency_pct": 47.028578579218035,
       "parallel_objective": 1208.4252323653561,
-      "parallel_speedup": 6.726001221527743,
+      "parallel_speedup": 6.584001001090525,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 0.236780541,
+      "parallel_wall_clock_s": 0.245676084,
       "single_core_objective": 1208.4252323653561,
-      "single_core_wall_clock_s": 1.592586208
+      "single_core_wall_clock_s": 1.6175315829999999
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "rtr-matrix-free",
-      "parallel_efficiency_pct": 49.76759945050557,
+      "parallel_efficiency_pct": 46.603072505322935,
       "parallel_objective": 1208.425232365356,
-      "parallel_speedup": 6.96746392307078,
+      "parallel_speedup": 6.524430150745211,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 0.204415333,
+      "parallel_wall_clock_s": 0.219851959,
       "single_core_objective": 1208.425232365356,
-      "single_core_wall_clock_s": 1.424256458
+      "single_core_wall_clock_s": 1.43440875
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "rtr-conditional-gauss-newton",
-      "parallel_efficiency_pct": 44.750683146103576,
+      "parallel_efficiency_pct": 46.25043769716396,
       "parallel_objective": 1208.3640485626709,
-      "parallel_speedup": 6.265095640454501,
+      "parallel_speedup": 6.475061277602954,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 0.2574695,
+      "parallel_wall_clock_s": 0.249880042,
       "single_core_objective": 1208.3640485626709,
-      "single_core_wall_clock_s": 1.613071042
+      "single_core_wall_clock_s": 1.617988584
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "euclidean",
-      "parallel_efficiency_pct": 46.85979140275149,
+      "parallel_efficiency_pct": 43.00230540481283,
       "parallel_objective": 1179.021783536715,
-      "parallel_speedup": 6.560370796385208,
+      "parallel_speedup": 6.020322756673796,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 0.145832166,
+      "parallel_wall_clock_s": 0.165249875,
       "single_core_objective": 1179.021783536715,
-      "single_core_wall_clock_s": 0.956713083
+      "single_core_wall_clock_s": 0.994857583
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "joint-simultaneous",
-      "parallel_efficiency_pct": 37.41658445679653,
+      "parallel_efficiency_pct": 33.46532529214366,
       "parallel_objective": 1207.9423380363733,
-      "parallel_speedup": 5.238321823951513,
+      "parallel_speedup": 4.685145540900113,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 0.102376625,
+      "parallel_wall_clock_s": 0.116604542,
       "single_core_objective": 1207.9423380363733,
-      "single_core_wall_clock_s": 0.536281709
+      "single_core_wall_clock_s": 0.54630925
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "joint-simultaneous-non-centered",
-      "parallel_efficiency_pct": 36.95739029959369,
+      "parallel_efficiency_pct": 37.36251705777966,
       "parallel_objective": 1208.4495727230674,
-      "parallel_speedup": 5.174034641943116,
+      "parallel_speedup": 5.230752388089153,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 0.103545,
+      "parallel_wall_clock_s": 0.105441834,
       "single_core_objective": 1208.4495727230674,
-      "single_core_wall_clock_s": 0.535745417
+      "single_core_wall_clock_s": 0.551540125
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "rtr-saddle-audit",
-      "parallel_efficiency_pct": 60.436387357347066,
+      "parallel_efficiency_pct": 55.09795677897623,
       "parallel_objective": 1218.3812689146396,
-      "parallel_speedup": 8.46109423002859,
+      "parallel_speedup": 7.713713949056673,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 0.362985542,
+      "parallel_wall_clock_s": 0.400931291,
       "single_core_objective": 1218.3812689146396,
-      "single_core_wall_clock_s": 3.071254875
+      "single_core_wall_clock_s": 3.092669292
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "gage-generation",
-      "parallel_efficiency_pct": 52.29241377692172,
+      "parallel_efficiency_pct": 54.01019865219945,
       "parallel_objective": 1218.3812689146393,
-      "parallel_speedup": 7.32093792876904,
+      "parallel_speedup": 7.561427811307923,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 0.444459125,
+      "parallel_wall_clock_s": 0.430910917,
       "single_core_objective": 1218.3812689146393,
-      "single_core_wall_clock_s": 3.253857666
+      "single_core_wall_clock_s": 3.258301792
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "cma-es-generation",
-      "parallel_efficiency_pct": 49.90146732158502,
+      "parallel_efficiency_pct": 49.65570358634072,
       "parallel_objective": 1217.9702372430056,
-      "parallel_speedup": 6.986205425021903,
+      "parallel_speedup": 6.951798502087701,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 0.400329333,
+      "parallel_wall_clock_s": 0.404296834,
       "single_core_objective": 1217.9702372430056,
-      "single_core_wall_clock_s": 2.796782958
+      "single_core_wall_clock_s": 2.810590125
+    },
+    {
+      "bitwise_agreement": true,
+      "objective_absolute_diff": 0.0,
+      "optimizer": "multistart-starts",
+      "parallel_efficiency_pct": 58.04699167933533,
+      "parallel_objective": 1208.4252323653566,
+      "parallel_speedup": 8.126578835106946,
+      "parallel_threads": 14,
+      "parallel_wall_clock_s": 0.58287325,
+      "single_core_objective": 1208.4252323653566,
+      "single_core_wall_clock_s": 4.736765417
     }
   ],
   "robustness_regimes": [
@@ -288,7 +300,7 @@
         "unconverged_modes": 0
       },
       "regime": "near_truth",
-      "wall_clock_s": 0.207695833
+      "wall_clock_s": 0.191762708
     },
     {
       "boundary_diagnostics": [
@@ -348,7 +360,7 @@
         "unconverged_modes": 0
       },
       "regime": "overestimated_10x",
-      "wall_clock_s": 0.589295458
+      "wall_clock_s": 0.604373875
     },
     {
       "boundary_diagnostics": [],
@@ -406,7 +418,7 @@
         "unconverged_modes": 0
       },
       "regime": "underestimated_0_1x",
-      "wall_clock_s": 0.386375166
+      "wall_clock_s": 0.394758458
     },
     {
       "boundary_diagnostics": [],
@@ -464,7 +476,7 @@
         "unconverged_modes": 0
       },
       "regime": "anisotropic_misleading",
-      "wall_clock_s": 0.335290167
+      "wall_clock_s": 0.341161833
     },
     {
       "boundary_diagnostics": [],
@@ -522,7 +534,7 @@
         "unconverged_modes": 0
       },
       "regime": "extreme_omega",
-      "wall_clock_s": 0.213122709
+      "wall_clock_s": 0.22149375
     }
   ],
   "scaling_sweep": [
@@ -533,27 +545,27 @@
       "closure_hessian_max_abs_diff_from_single_thread": 0.0,
       "closure_report_matches_numbers": true,
       "closure_report_record_entries": 56401,
-      "closure_report_time_s": 0.627847959,
+      "closure_report_time_s": 0.624831,
       "closure_report_time_samples_s": [
-        0.627847959,
-        0.632962334,
-        0.620400125
+        0.63006125,
+        0.624831,
+        0.620054375
       ],
       "closure_speedup": 1.0,
-      "closure_time_s": 0.615859125,
+      "closure_time_s": 0.614601125,
       "closure_time_samples_s": [
-        0.62102825,
-        0.615859125,
-        0.611603917
+        0.617803459,
+        0.614601125,
+        0.608828417
       ],
       "evaluation_efficiency_pct": 100.0,
       "evaluation_objective": 1218.3812689146396,
       "evaluation_speedup": 1.0,
-      "evaluation_time_s": 0.084628083,
+      "evaluation_time_s": 0.084915042,
       "evaluation_time_samples_s": [
-        0.098520417,
-        0.08459275,
-        0.084628083
+        0.100989292,
+        0.082705291,
+        0.084915042
       ],
       "objective_diff_from_single_thread": 0.0,
       "repetitions": 3,
@@ -579,32 +591,32 @@
     },
     {
       "closure_bitwise_agreement": true,
-      "closure_efficiency_pct": 85.09750107087093,
+      "closure_efficiency_pct": 84.28339580893751,
       "closure_gradient_max_abs_diff_from_single_thread": 0.0,
       "closure_hessian_max_abs_diff_from_single_thread": 0.0,
       "closure_report_matches_numbers": true,
       "closure_report_record_entries": 56401,
-      "closure_report_time_s": 0.370115,
+      "closure_report_time_s": 0.369350458,
       "closure_report_time_samples_s": [
-        0.370115,
-        0.371742417,
-        0.368761667
+        0.369350458,
+        0.373921709,
+        0.367400042
       ],
-      "closure_speedup": 1.7019500214174186,
-      "closure_time_s": 0.361855,
+      "closure_speedup": 1.6856679161787502,
+      "closure_time_s": 0.364603917,
       "closure_time_samples_s": [
-        0.372390583,
-        0.361637083,
-        0.361855
+        0.3649085,
+        0.364603917,
+        0.363666666
       ],
-      "evaluation_efficiency_pct": 86.09565577300168,
+      "evaluation_efficiency_pct": 86.56276421686809,
       "evaluation_objective": 1218.3812689146396,
-      "evaluation_speedup": 1.7219131154600336,
-      "evaluation_time_s": 0.049147708,
+      "evaluation_speedup": 1.7312552843373616,
+      "evaluation_time_s": 0.04904825,
       "evaluation_time_samples_s": [
-        0.051504708,
-        0.048988292,
-        0.049147708
+        0.050135125,
+        0.04904825,
+        0.048521375
       ],
       "objective_diff_from_single_thread": 0.0,
       "repetitions": 3,
@@ -612,32 +624,32 @@
     },
     {
       "closure_bitwise_agreement": true,
-      "closure_efficiency_pct": 81.67679851555278,
+      "closure_efficiency_pct": 86.45690838302824,
       "closure_gradient_max_abs_diff_from_single_thread": 0.0,
       "closure_hessian_max_abs_diff_from_single_thread": 0.0,
       "closure_report_matches_numbers": true,
       "closure_report_record_entries": 56401,
-      "closure_report_time_s": 0.196940959,
+      "closure_report_time_s": 0.186985916,
       "closure_report_time_samples_s": [
-        0.194433666,
-        0.196940959,
-        0.199890458
+        0.186664541,
+        0.186985916,
+        0.208659833
       ],
-      "closure_speedup": 3.267071940622111,
-      "closure_time_s": 0.188504917,
+      "closure_speedup": 3.458276335321129,
+      "closure_time_s": 0.177718917,
       "closure_time_samples_s": [
-        0.188504917,
-        0.1920945,
-        0.184389791
+        0.182746583,
+        0.1751355,
+        0.177718917
       ],
-      "evaluation_efficiency_pct": 87.04726937340881,
+      "evaluation_efficiency_pct": 78.96539436180946,
       "evaluation_objective": 1218.3812689146396,
-      "evaluation_speedup": 3.4818907749363524,
-      "evaluation_time_s": 0.024305209,
+      "evaluation_speedup": 3.1586157744723784,
+      "evaluation_time_s": 0.026883625,
       "evaluation_time_samples_s": [
-        0.024305209,
-        0.024443709,
-        0.023249958
+        0.02827525,
+        0.0232505,
+        0.026883625
       ],
       "objective_diff_from_single_thread": 0.0,
       "repetitions": 3,
@@ -645,32 +657,32 @@
     },
     {
       "closure_bitwise_agreement": true,
-      "closure_efficiency_pct": 83.50745433836391,
+      "closure_efficiency_pct": 83.04893135165739,
       "closure_gradient_max_abs_diff_from_single_thread": 0.0,
       "closure_hessian_max_abs_diff_from_single_thread": 0.0,
       "closure_report_matches_numbers": true,
       "closure_report_record_entries": 56401,
-      "closure_report_time_s": 0.098854667,
+      "closure_report_time_s": 0.101069583,
       "closure_report_time_samples_s": [
-        0.098854667,
-        0.102383584,
-        0.098128666
+        0.101069583,
+        0.102588458,
+        0.097741542
       ],
-      "closure_speedup": 6.6805963470691125,
-      "closure_time_s": 0.09218625,
+      "closure_speedup": 6.643914508132591,
+      "closure_time_s": 0.092505875,
       "closure_time_samples_s": [
-        0.097054041,
-        0.091655208,
-        0.09218625
+        0.095057541,
+        0.092505875,
+        0.091252083
       ],
-      "evaluation_efficiency_pct": 83.05393192873912,
+      "evaluation_efficiency_pct": 82.65873623416114,
       "evaluation_objective": 1218.3812689146396,
-      "evaluation_speedup": 6.64431455429913,
-      "evaluation_time_s": 0.012736917,
+      "evaluation_speedup": 6.612698898732892,
+      "evaluation_time_s": 0.012841208,
       "evaluation_time_samples_s": [
-        0.014165292,
-        0.012736917,
-        0.012707458
+        0.014167833,
+        0.012841208,
+        0.012741125
       ],
       "objective_diff_from_single_thread": 0.0,
       "repetitions": 3,
@@ -678,32 +690,32 @@
     },
     {
       "closure_bitwise_agreement": true,
-      "closure_efficiency_pct": 59.23161433402255,
+      "closure_efficiency_pct": 57.81981521103114,
       "closure_gradient_max_abs_diff_from_single_thread": 0.0,
       "closure_hessian_max_abs_diff_from_single_thread": 0.0,
       "closure_report_matches_numbers": true,
       "closure_report_record_entries": 56401,
-      "closure_report_time_s": 0.07716125,
+      "closure_report_time_s": 0.079383792,
       "closure_report_time_samples_s": [
-        0.074904833,
-        0.089344792,
-        0.07716125
+        0.079027167,
+        0.079383792,
+        0.088783875
       ],
-      "closure_speedup": 8.292426006763158,
-      "closure_time_s": 0.074267666,
+      "closure_speedup": 8.09477412954436,
+      "closure_time_s": 0.075925667,
       "closure_time_samples_s": [
-        0.06693725,
-        0.074267666,
-        0.083458709
+        0.076812917,
+        0.070909083,
+        0.075925667
       ],
-      "evaluation_efficiency_pct": 64.26403806546269,
+      "evaluation_efficiency_pct": 61.6367069036852,
       "evaluation_objective": 1218.3812689146396,
-      "evaluation_speedup": 8.996965329164777,
-      "evaluation_time_s": 0.009406292,
+      "evaluation_speedup": 8.629138966515928,
+      "evaluation_time_s": 0.0098405,
       "evaluation_time_samples_s": [
-        0.010452917,
-        0.009406292,
-        0.009317916
+        0.010579792,
+        0.0098405,
+        0.0096525
       ],
       "objective_diff_from_single_thread": 0.0,
       "repetitions": 3,
