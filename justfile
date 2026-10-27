@@ -360,6 +360,17 @@ global-start-comparison:
     ./target/release/examples/global_start_comparison --phase stage_6
     python3 validation/scripts/analyze_global_start_comparison.py .
 
+# Issue #306, amendment 4 (on demand, heavy: about 8 hours): the wide-box confirmation of validation/global_start/PROTOCOL.md.
+# The development box (the visual pilot's) sizes the two searches' budgets to multistart's work
+# (reports/comparison_wide_calibration.json), then eight held-out wide boxes per comparison fixture are searched by direct rtr,
+# multistart, gage and cma-es from their centres, and the analysis applies the decision rule (reports/comparison.json). Commit
+# the code, run on a clean tree, commit the reports.
+global-start-wide:
+    cargo build -q --release -p mantra-fit --example global_start_comparison
+    ./target/release/examples/global_start_comparison --phase wide_calibrate
+    ./target/release/examples/global_start_comparison --phase wide_held_out
+    python3 validation/scripts/analyze_global_start_comparison.py .
+
 # Issue #306, full tier (on demand): the oracle at four times the budgets, twenty seeded runs per analytic surface
 # with a five-dimensional rotated Rastrigin, and S3 at three times the budget. Commit the code, run on a clean
 # tree, commit the reports.

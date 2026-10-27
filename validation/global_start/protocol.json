@@ -24,6 +24,13 @@
       "before_held_out": true,
       "change": "the gage-only phases (the population-management ablation and stage 6) run only if a gage arm (gage_full or gage_core) passes the decision rule on the held-out starts; every search run also records the fraction of its candidates that could not be scored, a secondary outcome reported per fixture and arm",
       "reason": "the owner's decision after the smoke study, where CMA-ES reached the global minimum on every analytic run and gage on 2 of 8. Gage's one untested advantage is tolerance of objectives where many candidates cannot be scored (CMA-ES refuses an update short of finite candidates; a GA breeds from those that scored), which the failed fraction measures; the ablation only says which operators a shipped gage should carry"
+    },
+    {
+      "number": 4,
+      "date": "2026-10-27",
+      "before_held_out": true,
+      "change": "the held-out comparison is the wide-box confirmation (`wide_confirmation`): eight truth-blind wide boxes per comparison fixture, held out (keyed apart from the visual pilot's development box), each searched by direct rtr from its centre, the production `multistart` optimizer, gage_full and cma_ipop, the two searches work-matched to multistart on the development box by the protocol's budget rule. The decision rule is applied to these boxes, pooled over the six comparison fixtures; it has no non-inferiority clause, since no ordinary start runs. The near-box held-out starts (adverse and ordinary), the seed-quality test and the arms gage_core, cma_ipop_injection, the unpolished searches and saddle_escape do not run. Amendment 3 stands: the population-management ablation and stage 6 run only if gage_full passes, the ablation then on the wide held-out boxes of its three fixtures",
+      "reason": "the owner's decision after the visual pilot (reports/comparison_pilot.json): the searches are meant for fragile models started far from the optimum, which the near box (truth +- 1 decade, adverse starts 1 to 2 chart units off) does not test, and the pilot showed Sobol' multistart ahead of both searches in the wide box (5 of 6 fixtures in 17 minutes, cma-es 4 in 30, gage 3 in 32) at about half their work. Sobol' multistart is now a catalog optimizer, so arm 2 is that optimizer rather than the harness's loop"
     }
   ],
   "work_unit": {
@@ -299,5 +306,45 @@
     ],
     "rule": "equal budget (gage_full's); the operator is kept as recommended only if it raises the primary outcome by the operator margin with the paired interval above 0; otherwise the negative result is recorded and the operator stays an opt-in research option",
     "condition": "runs only if a gage arm passes the decision rule (amendment 3)"
+  },
+  "wide_confirmation": {
+    "boxes_per_fixture": 8,
+    "development_box": "the visual pilot's wide box: key `global_start/wide/<fixture>`, index 0",
+    "held_out_key": "global_start/wide_held_out/<fixture>",
+    "box": "per coordinate j and box k, a sign drawn from KeyedRng(306, key, k, j, 'wide'): a fixed-effect coordinate is searched over its centre +- 3 decades, the centre 1.5 decades from the truth in the drawn direction; a residual or Omega diagonal (log-Cholesky) coordinate over +- 1 decade about a centre half a decade off; an Omega off-diagonal coordinate over +- 1 chart unit about a centre 0.5 off. A decade is ln 10 chart units. The box holds the truth; no arm sees the truth",
+    "start": "the box centre, for every arm: direct rtr starts there, it is multistart's package start and gage's and CMA-ES's start",
+    "arms": {
+      "direct": {
+        "optimizer": "rtr",
+        "max_iterations": 200
+      },
+      "multistart": {
+        "optimizer": "multistart",
+        "starts": 7,
+        "include_package_start": true,
+        "same_optimum_radius": 0.5,
+        "polish": "rtr, every start, 100 iterations",
+        "role": "arm 2, the control"
+      },
+      "gage_full": {
+        "algorithm": "gage",
+        "configuration": "prototype",
+        "polish": "rtr from the best 3 basins",
+        "work_matched": true
+      },
+      "cma_ipop": {
+        "algorithm": "cma_es",
+        "configuration": "ipop",
+        "initial_step": "0.3 of the widest half-width",
+        "polish": "rtr from the best 3 basins",
+        "work_matched": true
+      }
+    },
+    "seeds": "box k's searches and multistart take seed 306 + 3000 + k; the development box's 306",
+    "budgets": "the protocol's rule on the development box: W2 is multistart's work there; each search runs there at 200 candidates with and without its polish, giving its per-candidate work c and its polish work p, and a first budget B1 = round((W2 - p) / c). The work a search takes at B1 is not what the 200-candidate run predicts (on S3's development box gage took 392,574 calls at B1 = 661 and CMA-ES 333,967 at 561, against W2 = 429,030), so B1 is run once there, polished, and the budget is B1 * W2 / W(B1), rounded; each within [40, 20000]. Written to reports/comparison_wide_calibration.json before any held-out box runs",
+    "outcome": "the primary outcome of `outcome`, against the fixture's reference minimum",
+    "decision": "an arm passes when, pooled over the 48 held-out boxes, its paired difference from multistart is at least +10 points, the lower bound of its Newcombe interval is above zero, and its median work is at most 1.25 times multistart's. If both searches pass, the tie-break of `decision` applies. Direct rtr is reported, never recommended",
+    "secondary": "per fixture: success rates with Wilson intervals, objective gap, work, wall time, the failed-candidate fraction (amendment 3)",
+    "trial": "before this protocol was committed, a harness trial (--fixture s3 --limit 1, written to `_limited` files and never read as evidence) ran S3's held-out box 0 to check the pipeline. Its work figures prompted the check of the budget rule above, which was then made on the development box alone. The trial's outcomes are not part of the confirmation, which reruns that box"
   }
 }

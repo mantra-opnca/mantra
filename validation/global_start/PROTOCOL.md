@@ -129,7 +129,7 @@ negative result is recorded. The prover's refusal of each mechanistic fixture is
 
 ## Amendments
 
-Each is in `protocol.json`'s `amendments` with its date and reason. Both were made before any held-out start ran.
+Each is in `protocol.json`'s `amendments` with its date and reason. All four were made before any held-out start ran.
 
 1. Stage 6's three arms share a fixed budget of 1000 candidates. The (k, V) fixture is not a comparison
    fixture, so the calibration computes no budget for it.
@@ -143,3 +143,38 @@ Each is in `protocol.json`'s `amendments` with its date and reason. Both were ma
    many candidates cannot be scored: CMA-ES refuses an update short of finite candidates, while a GA
    breeds from those that scored. The failed fraction measures that. The ablation only says which
    operators a shipped gage should carry.
+4. **The held-out comparison is a wide-box confirmation** (`protocol.json`'s `wide_confirmation`),
+   decided by the owner after the visual pilot (`README.md`, "Visual pilot"). The searches are meant
+   for fragile models started far from the optimum. The near box above does not test that case: it
+   is the truth ± 1 decade, with adverse starts 1 to 2 chart units off. In the pilot's truth-blind
+   wide box, Sobol' multistart was ahead of both searches, at about half their work.
+   - **Boxes.** Eight held-out wide boxes per comparison fixture, 48 in all. Each is built as the
+     pilot's was, with its own keyed directions (`global_start/wide_held_out/<fixture>`, box `k`).
+     A fixed-effect coordinate spans ± 3 decades about a centre 1.5 decades from the truth. A
+     residual or Omega diagonal coordinate spans ± 1 decade about a centre half a decade off. An
+     Omega off-diagonal coordinate spans ± 1 chart unit about a centre 0.5 off. Every arm starts
+     at the box centre, and no arm sees the truth. The pilot's box is the development box.
+   - **Arms.**
+     - direct `rtr` (200 iterations);
+     - arm 2, the control, is now the catalog's `multistart` optimizer: the centre and 7 Sobol'
+       points, each an `rtr` fit of 100 iterations;
+     - `gage_full` and `cma_ipop`, each polished by `rtr`.
+
+     The two searches' budgets follow the equal-work rule above, applied on the development box
+     (`reports/comparison_wide_calibration.json`), with one more step. The work a search
+     takes at its first budget `B1` is not what its 200-candidate run predicts: on S3's
+     development box, gage took 392,574 calls at `B1` = 661 and CMA-ES 333,967 at 561, against
+     multistart's 429,030. So `B1` is run once there, polished, and the budget is
+     `B1 · W2 / W(B1)`, rounded.
+   - **Trial run.** Before this amendment was committed, a harness trial (`--fixture s3
+     --limit 1`, written to `_limited` files and never read as evidence) ran S3's held-out box 0
+     to check the pipeline. Its work figures prompted the check of the budget rule, which was
+     then made on the development box alone. The confirmation reruns that box; the trial's
+     outcomes are not part of it.
+   - **Decision.** The decision rule is applied to the 48 boxes, pooled. A search passes at
+     +10 points over multistart, with a Newcombe lower bound above zero, at ≤ 1.25 times its
+     median work. There is no non-inferiority clause, since no ordinary start runs.
+   - **Not run:** the near-box held-out sets, the seed-quality test, `gage_core`,
+     `cma_ipop_injection`, the unpolished searches and `saddle_escape`.
+   - **Amendment 3 stands.** The ablation and stage 6 run only if `gage_full` passes, the ablation
+     then on the wide held-out boxes of S3, full TMDD and uncensored TCL.

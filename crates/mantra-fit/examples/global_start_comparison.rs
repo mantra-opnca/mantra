@@ -64,7 +64,7 @@ fn args() -> Args {
     }
     Args {
         phase: phase.expect(
-            "--phase prover|pilot|calibrate|held_out|ablation|seed_quality|stage_6 is required",
+            "--phase prover|pilot|calibrate|held_out|wide_calibrate|wide_held_out|ablation|seed_quality|stage_6 is required",
         ),
         fixture,
         threads,
@@ -725,18 +725,19 @@ impl SearchBox {
     /// the truth; its centre is the start a user would type. CMA-ES starts at 0.3 of the widest
     /// half-width (Hansen's tutorial).
     fn wide(fixture: &Fixture) -> Self {
+        Self::wide_keyed(fixture, &format!("global_start/wide/{}", fixture.name), 0)
+    }
+
+    /// A wide box drawn under `key` (the pilot's development box is box 0 of
+    /// `global_start/wide/<fixture>`; amendment 4's held-out boxes are keyed
+    /// `global_start/wide_held_out/<fixture>`), box `k`.
+    fn wide_keyed(fixture: &Fixture, key: &str, k: usize) -> Self {
         let decade = math::ln(10.0);
         let plan = fixture.package.compile().unwrap();
         let residual = plan.free_residual_coordinate_labels();
         let (mut centre, mut half) = (Vec::new(), Vec::new());
         for (j, (label, truth)) in fixture.labels.iter().zip(&fixture.centre).enumerate() {
-            let mut rng = KeyedRng::new(
-                306,
-                Some(&format!("global_start/wide/{}", fixture.name)),
-                0,
-                &j.to_string(),
-                "wide",
-            );
+            let mut rng = KeyedRng::new(306, Some(key), k, &j.to_string(), "wide");
             let sign = if rng.sample_uniform() < 0.5 {
                 -1.0
             } else {
@@ -777,6 +778,74 @@ impl SearchBox {
             })
             .collect()
     }
+}
+
+/// One arm of amendment 4's wide-box confirmation in `search_box`, every arm from its centre:
+/// direct `rtr`, the catalog's `multistart` (the centre and 7 Sobol' points, each an `rtr` fit of
+/// 100 iterations) or a search at `budget` candidates, polished by `rtr` unless `polish` is false.
+fn wide_arm(
+    fixture: &Fixture,
+    search_box: &SearchBox,
+    arm: &str,
+    budget: usize,
+    seed: u64,
+    polish: bool,
+    runtime: &RuntimePolicy,
+) -> Value {
+    let plan = plan_at(fixture, &search_box.centre, runtime);
+    let started = Instant::now();
+    let (fit, recorder) = telemetry::record(|| match arm {
+        "direct" => rtr(&plan, &fixture.population, runtime, 200),
+        "multistart" => {
+            let mut request = search_request(
+                fixture,
+                SearchAlgorithm::Multistart(MultistartSpec {
+                    starts: 7,
+                    include_package_start: true,
+                    same_optimum_radius: 0.5,
+                }),
+                8,
+                seed,
+                true,
+                1.0,
+            );
+            request.coordinates = search_box.boxes(fixture);
+            request.stops = None;
+            request.inventory = None;
+            request.polish.as_mut().unwrap().representatives = 8;
+            fit_with_optimizer(
+                OptimizerKind::Multistart,
+                &plan,
+                &fixture.population,
+                runtime,
+                &FitConfig {
+                    max_iterations: 100,
+                    global_search: Some(Box::new(request)),
+                    ..FitConfig::default()
+                },
+            )
+        }
+        search_arm => {
+            let mut request =
+                search_request(fixture, algorithm_of(search_arm), budget, seed, polish, 1.0);
+            request.coordinates = search_box.boxes(fixture);
+            if let SearchAlgorithm::CmaEs(spec) = &mut request.algorithm {
+                spec.initial_step = search_box.cma_step;
+            }
+            fit_with_optimizer(
+                request.algorithm.optimizer(),
+                &plan,
+                &fixture.population,
+                runtime,
+                &FitConfig {
+                    global_search: Some(Box::new(request)),
+                    ..FitConfig::default()
+                },
+            )
+        }
+    });
+    let wall = started.elapsed().as_secs_f64();
+    outcome(fixture, &fit, work_of(&recorder), wall, runtime)
 }
 
 /// One arm of the visual pilot: its outcome, the best objective against work, and the fitted
@@ -1627,6 +1696,117 @@ fn main() {
                 serde_json::to_string_pretty(&report).unwrap() + "\n",
             )
             .unwrap();
+        }
+        "wide_calibrate" => {
+            // Amendment 4: the equal-work rule on the development box (the pilot's wide box).
+            let names = comparison_names(&protocol, &args.fixture);
+            let only: Vec<&str> = names.iter().map(String::as_str).collect();
+            let fixtures = load_fixtures(&protocol, &gate, &only, &runtime);
+            let path = root().join(format!(
+                "validation/global_start/reports/comparison_wide_calibration{}.json",
+                if args.limit.is_some() { "_limited" } else { "" }
+            ));
+            let mut calibration: BTreeMap<String, Value> = match std::fs::read(&path) {
+                Ok(bytes) => serde_json::from_slice(&bytes).unwrap(),
+                Err(_) => BTreeMap::new(),
+            };
+            for key in ["head", "working_tree_dirty"] {
+                calibration.remove(key);
+            }
+            for fixture in &fixtures {
+                let search_box = SearchBox::wide(fixture);
+                let reference =
+                    wide_arm(fixture, &search_box, "multistart", 8, 306, true, &runtime);
+                let target = reference["work"].as_f64().unwrap();
+                output.write(json!({"fixture": fixture.name, "set": "wide_development", "start": 0, "arm": "multistart", "result": reference}));
+                let mut budgets = BTreeMap::new();
+                for arm in ["gage_full", "cma_ipop"] {
+                    let unpolished = wide_arm(fixture, &search_box, arm, 200, 306, false, &runtime);
+                    let polished = wide_arm(fixture, &search_box, arm, 200, 306, true, &runtime);
+                    let search = unpolished["work"].as_f64().unwrap();
+                    let c = search / unpolished["candidates"].as_f64().unwrap_or(200.0).max(1.0);
+                    let p = (polished["work"].as_f64().unwrap() - search).max(0.0);
+                    let first = (((target - p) / c).round() as i64).clamp(40, 20_000) as usize;
+                    output.write(json!({"fixture": fixture.name, "set": "wide_development", "start": 0, "arm": arm, "budget": 200, "unpolished": unpolished, "result": polished}));
+                    // A search's work per candidate is not constant in its budget, so the first
+                    // budget is run once, polished, and scaled by the work it took.
+                    let check = wide_arm(fixture, &search_box, arm, first, 306, true, &runtime);
+                    let used = check["work"].as_f64().unwrap().max(1.0);
+                    let budget =
+                        ((first as f64 * target / used).round() as i64).clamp(40, 20_000) as usize;
+                    output.write(json!({"fixture": fixture.name, "set": "wide_development", "start": 0, "arm": arm, "budget": first, "result": check}));
+                    eprintln!(
+                        "{} wide calibration {arm}: c {c:.0} p {p:.0} W2 {target} first {first} used {used} budget {budget}",
+                        fixture.name
+                    );
+                    budgets.insert(
+                        arm.to_string(),
+                        json!({"budget": budget, "first_budget": first, "first_budget_work": used, "per_candidate_work": c, "polish_work": p}),
+                    );
+                }
+                calibration.insert(
+                    fixture.name.clone(),
+                    json!({"target_work": target, "budgets": budgets, "reference": fixture.reference}),
+                );
+            }
+            let mut report = json!(calibration);
+            evidence_provenance::stamp(&mut report, &root());
+            std::fs::write(&path, serde_json::to_string_pretty(&report).unwrap() + "\n").unwrap();
+        }
+        "wide_held_out" => {
+            // Amendment 4: the held-out wide boxes, every arm from the box centre.
+            let path = root().join(format!(
+                "validation/global_start/reports/comparison_wide_calibration{}.json",
+                if args.limit.is_some() { "_limited" } else { "" }
+            ));
+            let calibration: Value =
+                serde_json::from_slice(&std::fs::read(&path).unwrap_or_else(|_| {
+                    panic!(
+                        "{} is missing: run --phase wide_calibrate first",
+                        path.display()
+                    )
+                }))
+                .unwrap();
+            let names = comparison_names(&protocol, &args.fixture);
+            let only: Vec<&str> = names.iter().map(String::as_str).collect();
+            let fixtures = load_fixtures(&protocol, &gate, &only, &runtime);
+            let count = (protocol["wide_confirmation"]["boxes_per_fixture"]
+                .as_u64()
+                .unwrap() as usize)
+                .min(limit);
+            for fixture in &fixtures {
+                for k in 0..count {
+                    let search_box = SearchBox::wide_keyed(
+                        fixture,
+                        &format!("global_start/wide_held_out/{}", fixture.name),
+                        k,
+                    );
+                    let seed = 306 + 3000 + k as u64;
+                    for arm in ["direct", "multistart", "gage_full", "cma_ipop"] {
+                        let budget = calibration[&fixture.name]["budgets"][arm]["budget"]
+                            .as_u64()
+                            .map(|b| b as usize);
+                        let result = wide_arm(
+                            fixture,
+                            &search_box,
+                            arm,
+                            budget.unwrap_or(0),
+                            seed,
+                            true,
+                            &runtime,
+                        );
+                        eprintln!(
+                            "{} wide box {k} {arm}: success {} gap {} work {} wall {:.1} s",
+                            fixture.name,
+                            result["success"],
+                            result["gap"],
+                            result["work"],
+                            result["wall_seconds"].as_f64().unwrap_or(0.0)
+                        );
+                        output.write(json!({"fixture": fixture.name, "set": "wide_held_out", "start": k, "arm": arm, "budget": budget, "reference": fixture.reference, "box_centre": search_box.centre, "result": result}));
+                    }
+                }
+            }
         }
         "stage_6" => {
             // The (k, V) fixture, gage_full with and without proven scale profiling.

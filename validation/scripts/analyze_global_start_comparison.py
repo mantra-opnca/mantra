@@ -2,8 +2,9 @@
 """Applies the preregistered decision rule of `validation/global_start/PROTOCOL.md` (issue #306) to
 the comparison's runs and writes `validation/global_start/reports/comparison.json`.
 
-Reads `reports/comparison_{held_out,ablation,seed_quality,stage_6}.jsonl` and
-`reports/comparison_calibration.json`. Per fixture and pooled: each arm's primary-outcome rate on the
+Reads `reports/comparison_{held_out,wide_held_out,ablation,seed_quality,stage_6}.jsonl` and
+`reports/comparison_calibration.json`. Where the wide-box confirmation ran (amendment 4), its 48 boxes
+are the held-out comparison: each search's paired difference from `multistart` decides. Per fixture and pooled: each arm's primary-outcome rate on the
 held-out adverse and ordinary starts, its median work and work ratio to arm 2, and each work-matched
 arm's paired difference from arm 2 with Newcombe's (1998) method-10 interval; then the
 recommendation, the population-management operators' ablation, the seed-quality table and stage 6.
@@ -117,6 +118,7 @@ def main():
         return skipped[0]["not_run"] if skipped else None
 
     held = phase("held_out")
+    wide = phase("wide_held_out")
     ablation = phase("ablation")
     seeds = phase("seed_quality")
     stage_runs = phase("stage_6")
@@ -160,6 +162,47 @@ def main():
     report["failed_candidate_fraction"] = {key: {"median": median(v), "max": max(v), "runs": len(v)}
                                            for key, v in sorted(fractions.items())}
     algorithms = {"gage": ["gage_full", "gage_core"], "cma_es": ["cma_ipop", "cma_ipop_injection"]}
+    if wide:
+        # Amendment 4: the held-out comparison is the wide-box confirmation. Arm 2 is the catalog's
+        # multistart; the rule has no non-inferiority clause, since no ordinary start runs.
+        table = rates(wide, "arm")
+        control = {(f, s): median(e["work"]) for (f, s, a), e in table.items() if a == "multistart"}
+        arms_table = [
+            {"fixture": f, "arm": a, "successes": e["successes"], "runs": e["runs"], "failed_runs": e["failed"],
+             "rate": e["successes"] / e["runs"] if e["runs"] else None, "interval": wilson(e["successes"], e["runs"]),
+             "median_work": median(e["work"]),
+             "median_wall_seconds": median([r["result"].get("wall_seconds", 0) for r in wide
+                                            if r["fixture"] == f and r["arm"] == a]),
+             "work_ratio_to_multistart": (median(e["work"]) / control[(f, s)]) if control.get((f, s)) else None}
+            for (f, s, a), e in sorted(table.items())
+        ]
+        wide_pooled = {}
+        for candidate in ["gage_full", "cma_ipop", "direct"]:
+            difference = paired_difference(pairs_of(wide, candidate, "multistart", "wide_held_out"))
+            works = [r["result"]["work"] for r in wide if r["arm"] == candidate]
+            control_works = [r["result"]["work"] for r in wide if r["arm"] == "multistart"]
+            ratio = median(works) / median(control_works) if works and control_works else None
+            passes = None
+            if difference.get("n") and ratio is not None and candidate != "direct":
+                passes = (difference["difference"] >= decision["superiority_percentage_points"] / 100
+                          and difference["interval"][0] > decision["interval_lower_bound_above"]
+                          and ratio <= decision["work_ceiling_ratio"])
+            successes = {arm: sum(bool(r["result"].get("success")) for r in wide if r["arm"] == arm)
+                         for arm in (candidate, "multistart")}
+            wide_pooled[candidate] = {"paired": difference, "median_work_ratio": ratio, "passes": passes,
+                                      "successes": successes[candidate], "multistart_successes": successes["multistart"]}
+        fractions = {}
+        for run in wide:
+            value = run["result"].get("failed_candidate_fraction")
+            if value is not None:
+                fractions.setdefault(f"{run['fixture']}|{run['arm']}", []).append(value)
+        report["wide"] = {"arms": arms_table, "pooled": wide_pooled,
+                          "boxes": len({(r["fixture"], r["start"]) for r in wide}),
+                          "failed_candidate_fraction": {key: {"median": median(v), "max": max(v), "runs": len(v)}
+                                                        for key, v in sorted(fractions.items())}}
+        pooled = {**pooled, **{arm: {**wide_pooled[arm], "adverse": wide_pooled[arm]["paired"]}
+                               for arm in ("gage_full", "cma_ipop")}}
+        algorithms = {"gage": ["gage_full"], "cma_es": ["cma_ipop"]}
     passing = {name: [arm for arm in arms if pooled[arm]["passes"]] for name, arms in algorithms.items()}
     if passing["gage"] and passing["cma_es"]:
         best = {name: max(arms, key=lambda a: pooled[a]["adverse"]["difference"]) for name, arms in passing.items()}

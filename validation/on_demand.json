@@ -424,6 +424,9 @@
   "global-start-pilot": {
    "class": "record"
   },
+  "global-start-wide": {
+   "class": "record"
+  },
   "group-hub-mbma-recovery-full": {
    "class": "core"
   },
