@@ -475,6 +475,7 @@ impl ProjectCommand {
 /// The subcommands a step may run: those that write a run bundle.
 pub const BUNDLE_WRITING_COMMANDS: &[&str] = &[
     "fit",
+    "fit-pipeline",
     "screen-models",
     "fit-occasion",
     "fit-group",

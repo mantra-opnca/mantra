@@ -52,6 +52,7 @@ mod metric_blocks;
 pub mod metric_spectrum;
 pub mod occasion_fit;
 pub mod occasion_uncertainty;
+pub mod pipeline;
 mod rbfgs;
 mod result;
 mod rtr;

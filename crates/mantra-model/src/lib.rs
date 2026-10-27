@@ -8,6 +8,7 @@ pub use affine_state::{
 pub mod aggregate;
 pub mod chi_square;
 pub mod distributions;
+pub mod estimate_transfer;
 mod fixed_jet;
 mod flat_square;
 pub mod frem;

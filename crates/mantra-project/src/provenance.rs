@@ -29,48 +29,10 @@ pub struct ComposedSource {
     pub mappings: BTreeMap<String, String>,
 }
 
-/// What a parameter transfer took from a run.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct ParameterTransfer {
-    /// Parameter ids of the new revision actually written, each with the value it took.
-    /// A covariance cell is named `omega(ROW,COLUMN)` by its effect ids.
-    pub parameters: BTreeMap<String, f64>,
-    /// Renames, source id to target id, where they differ.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub mappings: BTreeMap<String, String>,
-    /// The chart the values are written in: `declared`, the package's own declared scale.
-    pub chart: String,
-    /// What was done with a parameter of the new model the source did not have:
-    /// `keep_declared` (its declared value stays) or `refuse`.
-    pub unmatched: String,
-    /// The target's parameters that kept their declared value.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub kept_declared: Vec<String>,
-    /// Source parameters the target has no place for.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub not_transferred: Vec<String>,
-    /// The source attempt's standing when its values were taken, so a warm start from an
-    /// unconverged or audited fit says so.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_status: Option<TransferSourceStatus>,
-}
-
-/// The source of a transfer as it stood: its execution, its result's status, whether the fit
-/// converged, the conditional-Hessian audit's flagged blocks, and whether an unconverged
-/// source was accepted by the caller's declared policy.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct TransferSourceStatus {
-    pub execution: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub scientific_status: Option<String>,
-    pub converged: bool,
-    /// The objective the source fit minimised, by its own name.
-    pub objective: String,
-    pub conditional_hessian_flagged: u64,
-    pub accepted_unconverged: bool,
-}
+// The record of a parameter transfer, and its source's standing, are the shared estimate
+// transfer's (`mantra_model::estimate_transfer`, issue #305): a project revision and a fit
+// pipeline's stage hand-over record the same thing.
+pub use mantra_model::estimate_transfer::{ParameterTransfer, TransferSourceStatus};
 
 /// The documents a composition was flattened from and what flattening recorded, kept as
 /// objects of the store.

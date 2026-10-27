@@ -147,6 +147,7 @@ impl Command {
             Command::Uncertainty { output, .. } => ("uncertainty", output.is_none()),
             Command::Sir { output, .. } => ("sir", output.is_none()),
             Command::Fit { output, .. } => ("fit", output.is_none()),
+            Command::FitPipeline { output, .. } => ("fit-pipeline", output.is_none()),
             Command::FitOccasion { output, .. } => ("fit-occasion", output.is_none()),
             Command::FitGroup { output, .. } => ("fit-group", output.is_none()),
             Command::FitGroupOccasion { output, .. } => ("fit-group-occasion", output.is_none()),
@@ -1214,6 +1215,38 @@ enum Command {
         /// uncalibrated `provisional_v0` preset.
         #[arg(long)]
         fisher_rao_request: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
+    },
+    /// Ordered fit stages as one request (issue #305; #180's staged pipeline): a
+    /// `mantra.fit-pipeline-request/v1alpha1` document lists each stage's optimizer and
+    /// configuration, the stage it starts from, and its failure, continuation and transfer
+    /// policies. A stage starts from exactly the population parameters and covariance cells the
+    /// shared estimate transfer writes from its source stage's fitted model into the package, and
+    /// fits afresh; nothing else crosses a hand-over. Every stage stays in the result, which names
+    /// the authoritative fit only where a final marginal-integral stage met its own convergence
+    /// rule; the default uncertainty is computed for that stage alone. `docs/fit-pipeline.md`.
+    FitPipeline {
+        model: PathBuf,
+        events: PathBuf,
+        /// The `mantra.fit-pipeline-request/v1alpha1` document.
+        #[arg(long)]
+        request: PathBuf,
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        /// Refuse an adaptive grid larger than this many nodes per subject in any stage (default
+        /// 100000).
+        #[arg(long, value_name = "N")]
+        max_quadrature_points: Option<usize>,
+        /// A `mantra.held-parameter-request/v1alpha1` document, applied to every stage.
+        #[arg(long)]
+        held_request: Option<PathBuf>,
+        #[arg(long)]
+        no_uncertainty: bool,
         #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long)]
@@ -2421,6 +2454,20 @@ PFIM; issue #49)",
         (
             "plot-spec.schema.json",
             contract_schema::<plot::PlotSpec>(plot::PLOT_SPEC_SCHEMA, "MANTRA plot specification")?,
+        ),
+        (
+            "fit-pipeline-request.schema.json",
+            contract_schema::<fit::pipeline::PipelineRequest>(
+                fit::pipeline::FIT_PIPELINE_REQUEST_SCHEMA,
+                "MANTRA fit pipeline request",
+            )?,
+        ),
+        (
+            "fit-pipeline-result.schema.json",
+            contract_schema::<fit::pipeline::PipelineResult>(
+                fit::pipeline::FIT_PIPELINE_RESULT_SCHEMA,
+                "MANTRA fit pipeline result",
+            )?,
         ),
         (
             "stage-result.schema.json",
@@ -5839,6 +5886,147 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 ctx.write_json(&result, output.as_deref())?;
             }
         }
+        Command::FitPipeline {
+            model: source,
+            events,
+            request,
+            runtime,
+            max_quadrature_points,
+            held_request,
+            no_uncertainty,
+            output,
+            bundle,
+            overwrite,
+        } => {
+            let request_bytes =
+                fs::read(&request).with_context(|| format!("read {}", request.display()))?;
+            let pipeline: fit::pipeline::PipelineRequest =
+                serde_json::from_slice(&request_bytes).context("parse the pipeline request")?;
+            pipeline.validate().map_err(anyhow::Error::msg)?;
+            let (package, population) = ctx.load(&source, &events)?;
+            let plan = ctx.compile_checked(&package, &population)?;
+            let (_, held_request_document) =
+                apply_held_request(plan, &package, held_request.as_deref())?;
+            let policy = runtime.policy(
+                generic_ode_solver,
+                max_quadrature_points.unwrap_or(model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT),
+            )?;
+            let compile = |stage_package: &model::ModelPackage| {
+                let plan = stage_package.compile()?;
+                apply_held_request(plan, stage_package, held_request.as_deref())
+                    .map(|(plan, _)| plan)
+                    .map_err(|error| types::MantraError::Validation(error.to_string()))
+            };
+            let mut result = {
+                let _phase = ctx.progress.phase("fit-pipeline");
+                fit::pipeline::run_pipeline(&package, &population, &policy, &pipeline, &compile)
+                    .map_err(anyhow::Error::msg)?
+            };
+            let uncertainty_request_document = (!no_uncertainty)
+                .then(|| parameter_uncertainty_request(None, None, false))
+                .transpose()?;
+            let mut uncertainty_qualified = true;
+            if let (Some(request_document), Some(id)) = (
+                &uncertainty_request_document,
+                result.authoritative_stage.clone(),
+            ) {
+                let _phase = ctx.progress.phase("uncertainty");
+                for stage in &mut result.stages {
+                    if stage.stage_id != id {
+                        continue;
+                    }
+                    if let fit::pipeline::StageOutcome::Ran {
+                        result: stage_result,
+                    } = &mut stage.outcome
+                    {
+                        if let fit::stage::StagePayload::MarginalFit(fit_result) =
+                            &mut stage_result.payload
+                        {
+                            let uncertainty = fit::estimate_parameter_uncertainty(
+                                &package,
+                                fit_result,
+                                &population,
+                                &policy,
+                                request_document,
+                            )
+                            .map_err(anyhow::Error::msg)?;
+                            uncertainty_qualified = uncertainty.qualification.qualified;
+                            fit_result.uncertainty = Some(uncertainty);
+                        }
+                    }
+                }
+            }
+            if let Some(ref bundle_dir) = bundle {
+                let model_bytes = fs::read(&source)
+                    .with_context(|| format!("read model package from {}", source.display()))?;
+                let events_bytes = fs::read(&events)
+                    .with_context(|| format!("read events from {}", events.display()))?;
+                let status = if result.authoritative_stage.is_some() && uncertainty_qualified {
+                    bundle::RunBundleStatus::Success
+                } else if result.ran > 0 {
+                    bundle::RunBundleStatus::Partial
+                } else {
+                    bundle::RunBundleStatus::Failed
+                };
+                let bundle_id = format!(
+                    "run-{}",
+                    bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                        .replace(['-', ':', 'T', 'Z'], "")
+                );
+                let failures = result.failed + result.not_run;
+                let mut builder = bundle::RunBundleBuilder::new(
+                    bundle_id,
+                    "fit-pipeline",
+                    status,
+                    ctx.frontend.environment(),
+                    model_bytes,
+                    events_bytes,
+                    serde_json::to_vec_pretty(&policy).context("serialize runtime policy")?,
+                )
+                .with_artifact(
+                    "pipeline-request",
+                    "pipeline-request.json",
+                    "fit_pipeline_request",
+                    request_bytes.clone(),
+                )
+                .with_artifact(
+                    "pipeline-result",
+                    "pipeline-result.json",
+                    "fit_pipeline_result",
+                    serde_json::to_vec_pretty(&result).context("serialize the pipeline result")?,
+                )
+                .with_counts(failures, failures);
+                for stage in &result.stages {
+                    if let fit::pipeline::StageOutcome::Ran {
+                        result: stage_result,
+                    } = &stage.outcome
+                    {
+                        builder = builder.with_artifact(
+                            format!("stage-{}", stage.stage_id),
+                            format!("stage-{}.json", stage.stage_id),
+                            "fit_stage_result",
+                            serde_json::to_vec_pretty(stage_result)?,
+                        );
+                    }
+                }
+                if let Some(ref held_document) = held_request_document {
+                    builder = builder.with_artifact(
+                        "held-request",
+                        "held-request.json",
+                        "held_parameter_request",
+                        serde_json::to_vec_pretty(held_document)?,
+                    );
+                }
+                let manifest = ctx.write_bundle(builder, bundle_dir, overwrite)?;
+                if output.is_none() {
+                    ctx.frontend
+                        .stdout(&serde_json::to_string_pretty(&manifest)?);
+                }
+            }
+            if output.is_some() || bundle.is_none() {
+                ctx.write_json(&result, output.as_deref())?;
+            }
+        }
         Command::ScreenCovariates {
             model: source,
             events,
@@ -6870,6 +7058,14 @@ pub fn runtime_policy_of(cli: &Cli) -> Result<Option<model::RuntimePolicy>> {
         Command::Fit {
             marginal, runtime, ..
         } => Some(runtime.policy(generic_ode_solver, marginal.max_points())?),
+        Command::FitPipeline {
+            runtime,
+            max_quadrature_points,
+            ..
+        } => Some(runtime.policy(
+            generic_ode_solver,
+            max_quadrature_points.unwrap_or(model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT),
+        )?),
         Command::ScreenModels { runtime, .. } | Command::ScreenCovariates { runtime, .. } => {
             Some(runtime.policy(
                 generic_ode_solver,

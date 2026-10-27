@@ -1,0 +1,450 @@
+//! Ordered heterogeneous fit stages (issue #180's staged pipeline, first chain issue #305's
+//! `FirstOrderGaussianContinuous / full-fisher-rao-trust-region -> LaplaceContinuous / rtr`).
+//!
+//! A [`PipelineRequest`] is an analysis request, never model grammar: an ordered list of stages,
+//! each with its optimizer and `FitConfig` (objective, metric, budget, stopping), the stage it
+//! starts from, its failure and continuation policies, and its transfer policy. A stage that starts
+//! from another receives exactly what the shared estimate transfer
+//! (`mantra_model::estimate_transfer`) writes from the source stage's fitted model into the
+//! original package: population parameters and covariance cells by stable identity on the
+//! declared scale. The destination recompiles that package and starts a fresh fit; every piece of
+//! source-stage state — metric factors, repairs, spectra, radii, quasi-Newton history, stopping
+//! state, failure exclusions, uncertainty, audits — is discarded, and the record says so. A
+//! first-order stage hands over no conditional modes; a stage that carries a latent seed (#307)
+//! has it discarded here until a destination can reconverge and verify it.
+//!
+//! Every stage stays in the result whatever happened to it, and only a final marginal-integral
+//! stage meeting its own convergence rule is the authoritative fit.
+
+use std::collections::BTreeMap;
+
+use mantra_data::SegmentedPopulation;
+use mantra_model::estimate_transfer::{
+    transfer_estimates, EstimateTransferError, EstimateTransferRequest, ParameterTransfer,
+    TransferSourceStatus,
+};
+use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
+use mantra_types::{MantraError, Result};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::stage::{fit_stage, StageCost, StageResult};
+use crate::{FitConfig, OptimizerKind};
+
+pub const FIT_PIPELINE_REQUEST_SCHEMA: &str = "mantra.fit-pipeline-request/v1alpha1";
+pub const FIT_PIPELINE_RESULT_SCHEMA: &str = "mantra.fit-pipeline-result/v1alpha1";
+
+/// What a stage does when it fails (an error, or no seed its successor may start from).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum StageFailurePolicy {
+    /// The pipeline stops: every later stage is not run.
+    #[default]
+    Stop,
+    /// The pipeline goes on at the named later stage; the stages between are not run.
+    Fallback { stage: String },
+}
+
+/// Whether a later stage may start from this stage's point when it did not converge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ContinuationPolicy {
+    /// Only a converged stage is a start.
+    #[default]
+    RequireConverged,
+    /// A stage whose last accepted point is a complete finite evaluation is a start, converged
+    /// or not; the transfer record says it continued from an unconverged source.
+    AllowFiniteSeed,
+}
+
+/// One declared stage.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StageRequest {
+    pub id: String,
+    pub optimizer: OptimizerKind,
+    /// The stage's fit configuration (objective, metric, budget, stopping); a field left out
+    /// takes its default.
+    #[serde(default)]
+    #[schemars(with = "serde_json::Value")]
+    pub config: FitConfig,
+    /// The stage whose fitted model this one starts from; none starts from the package.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    #[serde(default)]
+    pub on_failure: StageFailurePolicy,
+    /// Whether a later stage may start from this one unconverged.
+    #[serde(default)]
+    pub continuation: ContinuationPolicy,
+    /// How the source stage's estimates are written into this stage's start.
+    #[serde(default)]
+    pub transfer: EstimateTransferRequest,
+}
+
+/// An ordered list of stages.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PipelineRequest {
+    pub schema_version: String,
+    pub stages: Vec<StageRequest>,
+}
+
+impl PipelineRequest {
+    /// Refuses a request whose stages cannot run as declared, before any of them runs.
+    pub fn validate(&self) -> Result<()> {
+        if self.schema_version != FIT_PIPELINE_REQUEST_SCHEMA {
+            return Err(MantraError::Validation(format!(
+                "a fit pipeline request is {FIT_PIPELINE_REQUEST_SCHEMA}, not {}",
+                self.schema_version
+            )));
+        }
+        if self.stages.is_empty() {
+            return Err(MantraError::Validation(
+                "a fit pipeline request declares no stage".into(),
+            ));
+        }
+        let mut seen: BTreeMap<&str, usize> = BTreeMap::new();
+        for (index, stage) in self.stages.iter().enumerate() {
+            if stage.id.trim().is_empty() || seen.insert(&stage.id, index).is_some() {
+                return Err(MantraError::Validation(format!(
+                    "stage ids must be unique and not empty: `{}`",
+                    stage.id
+                )));
+            }
+            if let Some(from) = &stage.from {
+                if !seen.contains_key(from.as_str()) || from == &stage.id {
+                    return Err(MantraError::Validation(format!(
+                        "stage `{}` starts from `{from}`, which is not an earlier stage",
+                        stage.id
+                    )));
+                }
+            }
+            crate::first_order::validate_population_objective(stage.optimizer, &stage.config)?;
+        }
+        for (index, stage) in self.stages.iter().enumerate() {
+            if let StageFailurePolicy::Fallback { stage: target } = &stage.on_failure {
+                match seen.get(target.as_str()) {
+                    Some(&at) if at > index => {}
+                    _ => {
+                        return Err(MantraError::Validation(format!(
+                            "stage `{}` falls back to `{target}`, which is not a later stage",
+                            stage.id
+                        )))
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// What the hand-over into a stage wrote and discarded.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TransferRecord {
+    pub source_stage: String,
+    pub destination_stage: String,
+    /// The project attempts of the two stages, when the pipeline ran as attempts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_attempt: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub destination_attempt: Option<String>,
+    pub source_chart: String,
+    /// The destination starts from the package's declared scale: `declared`.
+    pub destination_chart: String,
+    /// What was copied, renamed, kept declared and left unmatched, and the source's standing.
+    pub transfer: ParameterTransfer,
+    pub held: Vec<String>,
+    pub continued_from_unconverged: bool,
+    /// The source state not carried over.
+    pub discarded: Vec<String>,
+    /// `none`, or `discarded` for a source that carried a latent seed.
+    pub latent_seed: String,
+}
+
+/// What became of one declared stage.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum StageOutcome {
+    Ran {
+        result: Box<StageResult>,
+    },
+    /// The stage was attempted and failed before it had a result (refused, or its fit errored).
+    Failed {
+        message: String,
+        cost: StageCost,
+    },
+    NotRun {
+        reason: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PipelineStage {
+    pub stage_id: String,
+    pub outcome: StageOutcome,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transfer_in: Option<TransferRecord>,
+    /// The stage ran and its result is a start for a later stage under its continuation policy.
+    pub seed_available: bool,
+}
+
+/// A pipeline's every stage, its denominators and its authoritative fit, if any.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PipelineResult {
+    pub schema_version: String,
+    pub stages: Vec<PipelineStage>,
+    /// The final marginal-integral stage that ran and met its own convergence rule; none
+    /// otherwise. A first-order stage is never authoritative.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub authoritative_stage: Option<String>,
+    pub planned: usize,
+    pub ran: usize,
+    pub failed: usize,
+    pub not_run: usize,
+    pub total_wall_seconds: f64,
+}
+
+impl PipelineResult {
+    pub fn stage(&self, id: &str) -> Option<&StageResult> {
+        self.stages.iter().find_map(|stage| match &stage.outcome {
+            StageOutcome::Ran { result } if stage.stage_id == id => Some(result.as_ref()),
+            _ => None,
+        })
+    }
+}
+
+/// The source state a hand-over never carries (issue #305).
+pub const DISCARDED_AT_HANDOVER: [&str; 11] = [
+    "metric_factors",
+    "metric_repairs_and_ridges",
+    "metric_spectra",
+    "trust_radius",
+    "gradient_norm",
+    "predicted_reduction_state",
+    "quasi_newton_history",
+    "stopping_and_convergence_state",
+    "failure_exclusions",
+    "uncertainty",
+    "saddle_and_approximation_diagnostics",
+];
+
+/// Writes `source`'s fitted model into `package` under `request`: the package a stage starts
+/// from. Shared by the in-process pipeline and a project's stage attempts.
+pub fn handover_package(
+    source: &StageResult,
+    package: &ModelPackage,
+    request: &EstimateTransferRequest,
+) -> Result<(ModelPackage, ParameterTransfer)> {
+    let source_model = serde_json::to_value(&source.header.model)
+        .map_err(|e| MantraError::Validation(e.to_string()))?;
+    let document =
+        serde_json::to_value(package).map_err(|e| MantraError::Validation(e.to_string()))?;
+    let outcome = transfer_estimates(&source_model, document, request).map_err(|error| {
+        MantraError::Validation(match error {
+            EstimateTransferError::Invalid(message) => format!(
+                "the transfer from stage `{}`: {message}",
+                source.header.stage_id
+            ),
+            EstimateTransferError::NothingTaken => format!(
+                "stage `{}` has no value for any parameter of the package; nothing to transfer",
+                source.header.stage_id
+            ),
+        })
+    })?;
+    let status = TransferSourceStatus {
+        execution: "completed".into(),
+        scientific_status: None,
+        converged: source.header.converged,
+        objective: source.header.objective_name.clone(),
+        conditional_hessian_flagged: source
+            .marginal_fit()
+            .and_then(|fit| fit.conditional_hessian_audit.as_ref())
+            .map(|audit| audit.flagged.len() as u64)
+            .unwrap_or(0),
+        accepted_unconverged: !source.header.converged,
+        terminal_reason: Some(source.header.terminal_reason.clone()),
+        finite_accepted_point: Some(source.header.finite_accepted_point),
+    };
+    let record = outcome.record(request, Some(status));
+    let package = mantra_model::load_model_package(&outcome.bytes)?.package;
+    Ok((package, record))
+}
+
+/// Whether `result` is a start for a later stage under `continuation`.
+pub fn seed_available(result: &StageResult, continuation: ContinuationPolicy) -> bool {
+    result.header.converged
+        || (continuation == ContinuationPolicy::AllowFiniteSeed
+            && result.header.finite_accepted_point)
+}
+
+/// Runs `request`'s stages on `package` over `population`. `compile` turns a package into the
+/// plan a stage fits (the caller's held request and covariate binding applied); it is called on
+/// the package for a stage that starts from it and on each transferred package.
+pub fn run_pipeline(
+    package: &ModelPackage,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    request: &PipelineRequest,
+    compile: &dyn Fn(&ModelPackage) -> Result<ExecutableModelPlan>,
+) -> Result<PipelineResult> {
+    request.validate()?;
+    let started = std::time::Instant::now();
+    let mut stages: Vec<PipelineStage> = Vec::with_capacity(request.stages.len());
+    let mut skip_until: Option<String> = None;
+    let mut stopped = false;
+    for stage in &request.stages {
+        if stopped {
+            stages.push(not_run(
+                stage,
+                "an earlier stage failed and its policy stops the pipeline",
+            ));
+            continue;
+        }
+        if let Some(target) = &skip_until {
+            if &stage.id != target {
+                stages.push(not_run(
+                    stage,
+                    &format!("an earlier stage failed and fell back to `{target}`"),
+                ));
+                continue;
+            }
+            skip_until = None;
+        }
+        let (start, transfer_in) = match &stage.from {
+            None => (Ok(package.clone()), None),
+            Some(from) => {
+                let source = stages.iter().find(|s| &s.stage_id == from);
+                match source {
+                    Some(PipelineStage {
+                        outcome: StageOutcome::Ran { result },
+                        seed_available: true,
+                        ..
+                    }) => match handover_package(result, package, &stage.transfer) {
+                        Ok((transferred, record)) => (
+                            Ok(transferred),
+                            Some(TransferRecord {
+                                source_stage: from.clone(),
+                                destination_stage: stage.id.clone(),
+                                source_attempt: None,
+                                destination_attempt: None,
+                                source_chart: result.header.source_chart.clone(),
+                                destination_chart: "declared".into(),
+                                held: result.header.held.clone(),
+                                continued_from_unconverged: !result.header.converged,
+                                transfer: record,
+                                discarded: DISCARDED_AT_HANDOVER
+                                    .iter()
+                                    .map(|s| s.to_string())
+                                    .collect(),
+                                latent_seed: if result.header.latent_seed.is_some() {
+                                    "discarded"
+                                } else {
+                                    "none"
+                                }
+                                .into(),
+                            }),
+                        ),
+                        Err(error) => (Err(error), None),
+                    },
+                    _ => {
+                        stages.push(not_run(
+                            stage,
+                            &format!("its source stage `{from}` produced no start under its continuation policy"),
+                        ));
+                        if let StageFailurePolicy::Fallback { stage: target } = &stage.on_failure {
+                            skip_until = Some(target.clone());
+                        } else {
+                            stopped = true;
+                        }
+                        continue;
+                    }
+                }
+            }
+        };
+        let attempt_started = std::time::Instant::now();
+        let outcome = start.and_then(|start| compile(&start)).and_then(|plan| {
+            fit_stage(
+                &stage.id,
+                stage.optimizer,
+                &plan,
+                population,
+                policy,
+                &stage.config,
+            )
+        });
+        let entry = match outcome {
+            Ok(result) => {
+                let seed = seed_available(&result, stage.continuation);
+                PipelineStage {
+                    stage_id: stage.id.clone(),
+                    outcome: StageOutcome::Ran {
+                        result: Box::new(result),
+                    },
+                    transfer_in,
+                    seed_available: seed,
+                }
+            }
+            Err(error) => PipelineStage {
+                stage_id: stage.id.clone(),
+                outcome: StageOutcome::Failed {
+                    message: error.to_string(),
+                    cost: StageCost {
+                        iterations: 0,
+                        objective_evaluations: 0,
+                        gradient_evaluations: 0,
+                        wall_seconds: attempt_started.elapsed().as_secs_f64(),
+                    },
+                },
+                transfer_in,
+                seed_available: false,
+            },
+        };
+        if !entry.seed_available {
+            match &stage.on_failure {
+                StageFailurePolicy::Stop => {
+                    // A stage nothing starts from does not stop the pipeline by failing.
+                    stopped = request
+                        .stages
+                        .iter()
+                        .any(|s| s.from.as_deref() == Some(&stage.id));
+                }
+                StageFailurePolicy::Fallback { stage: target } => skip_until = Some(target.clone()),
+            }
+        }
+        stages.push(entry);
+    }
+    let authoritative_stage = stages
+        .iter()
+        .rev()
+        .find_map(|stage| match &stage.outcome {
+            StageOutcome::Ran { result } => Some((stage, result)),
+            _ => None,
+        })
+        .filter(|(_, result)| result.marginal_fit().is_some() && result.header.converged)
+        .map(|(stage, _)| stage.stage_id.clone());
+    let count = |f: fn(&StageOutcome) -> bool| stages.iter().filter(|s| f(&s.outcome)).count();
+    Ok(PipelineResult {
+        schema_version: FIT_PIPELINE_RESULT_SCHEMA.into(),
+        planned: request.stages.len(),
+        ran: count(|o| matches!(o, StageOutcome::Ran { .. })),
+        failed: count(|o| matches!(o, StageOutcome::Failed { .. })),
+        not_run: count(|o| matches!(o, StageOutcome::NotRun { .. })),
+        authoritative_stage,
+        stages,
+        total_wall_seconds: started.elapsed().as_secs_f64(),
+    })
+}
+
+fn not_run(stage: &StageRequest, reason: &str) -> PipelineStage {
+    PipelineStage {
+        stage_id: stage.id.clone(),
+        outcome: StageOutcome::NotRun {
+            reason: reason.into(),
+        },
+        transfer_in: None,
+        seed_available: false,
+    }
+}

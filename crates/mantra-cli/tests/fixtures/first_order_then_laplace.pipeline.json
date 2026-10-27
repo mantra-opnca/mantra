@@ -1,0 +1,6 @@
+{"schema_version": "mantra.fit-pipeline-request/v1alpha1",
+ "stages": [
+  {"id": "fo", "optimizer": "full-fisher-rao-trust-region",
+   "config": {"max_iterations": 200, "population_objective": {"kind": "first_order_gaussian_continuous"}}},
+  {"id": "laplace", "optimizer": "rtr", "from": "fo", "config": {"max_iterations": 60}}
+ ]}

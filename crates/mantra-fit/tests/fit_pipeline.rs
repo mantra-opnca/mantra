@@ -1,0 +1,355 @@
+//! Issue #305 (#180's first chain): `FirstOrderGaussianContinuous / full-fisher-rao-trust-region
+//! -> LaplaceContinuous / rtr` as one pipeline, and its hand-over.
+
+use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
+use mantra_fit::pipeline::{
+    run_pipeline, ContinuationPolicy, PipelineRequest, StageFailurePolicy, StageOutcome,
+    StageRequest, DISCARDED_AT_HANDOVER, FIT_PIPELINE_REQUEST_SCHEMA,
+};
+use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind, PopulationObjective};
+use mantra_information::FirstOrderInformationVariant;
+use mantra_model::{load_model_package, ExecutableModelPlan, ModelPackage, RuntimePolicy};
+use std::path::PathBuf;
+
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+const FIX: &str = "validation/first_order_gaussian/fixtures";
+
+/// The oral combined-error model with CL started half again too high and V a fifth too low.
+fn far_start() -> ModelPackage {
+    let mut value: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(root().join(format!("{FIX}/oral_combined.model.json"))).unwrap(),
+    )
+    .unwrap();
+    for parameter in value["scientific_model"]["parameters"]
+        .as_array_mut()
+        .unwrap()
+    {
+        let scale = match parameter["id"].as_str().unwrap() {
+            "CL" => 1.5,
+            "V" => 0.8,
+            _ => 1.0,
+        };
+        parameter["value"] = (parameter["value"].as_f64().unwrap() * scale).into();
+    }
+    load_model_package(&serde_json::to_vec(&value).unwrap())
+        .unwrap()
+        .package
+}
+
+fn population(path: &str) -> SegmentedPopulation {
+    let events = load_event_document(&std::fs::read(root().join(path)).unwrap()).unwrap();
+    compile_event_document(&events.document).unwrap()
+}
+
+fn oral_population() -> SegmentedPopulation {
+    population(&format!("{FIX}/oral.events.json"))
+}
+
+fn compile(package: &ModelPackage) -> mantra_types::Result<ExecutableModelPlan> {
+    package.compile()
+}
+
+fn first_order_stage(max_iterations: usize) -> StageRequest {
+    StageRequest {
+        id: "fo".into(),
+        optimizer: OptimizerKind::FullFisherRaoTrustRegion,
+        config: FitConfig {
+            max_iterations,
+            population_objective: PopulationObjective::FirstOrderGaussianContinuous {
+                information: FirstOrderInformationVariant::Full,
+            },
+            ..FitConfig::default()
+        },
+        from: None,
+        on_failure: StageFailurePolicy::Stop,
+        continuation: ContinuationPolicy::RequireConverged,
+        transfer: Default::default(),
+    }
+}
+
+fn laplace_stage(id: &str, from: Option<&str>) -> StageRequest {
+    StageRequest {
+        id: id.into(),
+        optimizer: OptimizerKind::Rtr,
+        config: FitConfig {
+            max_iterations: 60,
+            ..FitConfig::default()
+        },
+        from: from.map(String::from),
+        on_failure: StageFailurePolicy::Stop,
+        continuation: ContinuationPolicy::RequireConverged,
+        transfer: Default::default(),
+    }
+}
+
+fn request(stages: Vec<StageRequest>) -> PipelineRequest {
+    PipelineRequest {
+        schema_version: FIT_PIPELINE_REQUEST_SCHEMA.into(),
+        stages,
+    }
+}
+
+/// The Laplace stage after the first-order one is exactly an ordinary Rtr fit from the
+/// transferred package: nothing of the first-order stage reaches it but the transferred values.
+#[test]
+fn the_laplace_stage_is_an_ordinary_fit_from_the_transferred_package() {
+    let package = far_start();
+    let population = oral_population();
+    let policy = RuntimePolicy::default();
+    let result = run_pipeline(
+        &package,
+        &population,
+        &policy,
+        &request(vec![
+            first_order_stage(200),
+            laplace_stage("laplace", Some("fo")),
+        ]),
+        &compile,
+    )
+    .unwrap();
+    assert_eq!(
+        (result.planned, result.ran, result.failed, result.not_run),
+        (2, 2, 0, 0)
+    );
+    let fo = result.stage("fo").unwrap();
+    assert!(fo.first_order().is_some() && fo.header.converged);
+    assert_eq!(fo.header.objective_name, "FirstOrderGaussianContinuous");
+    let laplace = result.stage("laplace").unwrap();
+    let fit = laplace.marginal_fit().unwrap();
+    assert_eq!(laplace.header.objective_name, "LaplaceContinuous");
+    let record = result.stages[1].transfer_in.as_ref().unwrap();
+    assert_eq!(record.source_stage, "fo");
+    assert_eq!(record.destination_chart, "declared");
+    assert_eq!(record.latent_seed, "none");
+    assert!(!record.continued_from_unconverged);
+    assert_eq!(record.discarded.len(), DISCARDED_AT_HANDOVER.len());
+    // Every population parameter and every covariance cell was taken, by name.
+    assert!(record.transfer.parameters.contains_key("CL"));
+    assert!(record
+        .transfer
+        .parameters
+        .contains_key("omega(ETA_CL,ETA_V)"));
+    assert!(record.transfer.kept_declared.is_empty());
+
+    // The same fit, run directly from the transferred values.
+    let mut value = serde_json::to_value(&package).unwrap();
+    for parameter in value["scientific_model"]["parameters"]
+        .as_array_mut()
+        .unwrap()
+    {
+        let id = parameter["id"].as_str().unwrap().to_string();
+        parameter["value"] = record.transfer.parameters[&id].into();
+    }
+    let effects: Vec<String> = value["scientific_model"]["random_effects"][0]["effects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e.as_str().unwrap().to_string())
+        .collect();
+    for (i, a) in effects.iter().enumerate() {
+        for (j, b) in effects.iter().enumerate() {
+            let name = if i <= j {
+                format!("omega({a},{b})")
+            } else {
+                format!("omega({b},{a})")
+            };
+            value["scientific_model"]["random_effects"][0]["covariance"][i][j] =
+                record.transfer.parameters[&name].into();
+        }
+    }
+    let direct_start = load_model_package(&serde_json::to_vec(&value).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let direct = fit_with_optimizer(
+        OptimizerKind::Rtr,
+        &direct_start,
+        &population,
+        &policy,
+        &laplace_stage("x", None).config,
+    )
+    .unwrap();
+    assert_eq!(
+        serde_json::to_value(fit).unwrap(),
+        serde_json::to_value(&direct).unwrap()
+    );
+    // Two traces, each under its own objective.
+    assert!(!fo.first_order().unwrap().iterations.is_empty());
+    assert!(!fit.iterations.is_empty());
+    if laplace.header.converged {
+        assert_eq!(result.authoritative_stage.as_deref(), Some("laplace"));
+    }
+}
+
+#[test]
+fn an_unconverged_initializer_is_a_start_only_when_the_request_says_so() {
+    let package = far_start();
+    let population = oral_population();
+    let policy = RuntimePolicy::default();
+    let refused = run_pipeline(
+        &package,
+        &population,
+        &policy,
+        &request(vec![
+            first_order_stage(2),
+            laplace_stage("laplace", Some("fo")),
+        ]),
+        &compile,
+    )
+    .unwrap();
+    assert!(!refused.stage("fo").unwrap().header.converged);
+    assert!(matches!(
+        refused.stages[1].outcome,
+        StageOutcome::NotRun { .. }
+    ));
+    assert_eq!(refused.not_run, 1);
+    assert_eq!(refused.authoritative_stage, None);
+
+    let mut fo = first_order_stage(2);
+    fo.continuation = ContinuationPolicy::AllowFiniteSeed;
+    let allowed = run_pipeline(
+        &package,
+        &population,
+        &policy,
+        &request(vec![fo, laplace_stage("laplace", Some("fo"))]),
+        &compile,
+    )
+    .unwrap();
+    assert_eq!(allowed.ran, 2);
+    let record = allowed.stages[1].transfer_in.as_ref().unwrap();
+    assert!(record.continued_from_unconverged);
+    let status = record.transfer.source_status.as_ref().unwrap();
+    assert!(!status.converged && status.accepted_unconverged);
+    assert_eq!(
+        status.terminal_reason.as_deref(),
+        Some("iteration_budget_exhausted")
+    );
+}
+
+/// A first-order stage that cannot be evaluated (a censored record) has no seed; its declared
+/// fallback, a Laplace fit from the package, runs instead, and the stage it would have seeded
+/// is not run. Every stage stays in the result.
+#[test]
+fn a_failed_initializer_falls_back_as_declared_and_stays_in_the_result() {
+    // The oral data with one observation censored: the first-order law has no term for it.
+    let mut events: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(root().join(format!("{FIX}/oral.events.json"))).unwrap(),
+    )
+    .unwrap();
+    let records = events["records"].as_array_mut().unwrap();
+    let row = records
+        .iter()
+        .position(|r| r["kind"] == "observation")
+        .unwrap();
+    records[row]["kind"] = "censored_observation".into();
+    records[row]["lloq"] = 0.5.into();
+    records[row].as_object_mut().unwrap().remove("value");
+    let loaded = load_event_document(&serde_json::to_vec(&events).unwrap()).unwrap();
+    let population = compile_event_document(&loaded.document).unwrap();
+    let package = far_start();
+    let mut fo = first_order_stage(50);
+    fo.on_failure = StageFailurePolicy::Fallback {
+        stage: "laplace-from-package".into(),
+    };
+    let result = run_pipeline(
+        &package,
+        &population,
+        &RuntimePolicy::default(),
+        &request(vec![
+            fo,
+            laplace_stage("laplace", Some("fo")),
+            laplace_stage("laplace-from-package", None),
+        ]),
+        &compile,
+    )
+    .unwrap();
+    assert_eq!(result.planned, 3);
+    let fo = result.stage("fo").unwrap();
+    assert_eq!(fo.header.terminal_reason, "evaluation_failure");
+    assert!(!result.stages[0].seed_available);
+    assert!(matches!(
+        result.stages[1].outcome,
+        StageOutcome::NotRun { .. }
+    ));
+    assert!(result.stage("laplace-from-package").is_some());
+    assert!(result.stages[2].transfer_in.is_none());
+}
+
+/// A Laplace stage that fails before it has a result (here its adaptive grid is over the
+/// runtime policy's guard) is a failed stage of the pipeline, not a silent drop, and no stage is
+/// authoritative.
+#[test]
+fn a_failed_laplace_stage_stays_in_the_denominator() {
+    let mut laplace = laplace_stage("laplace", Some("fo"));
+    laplace.config.marginal_approximation =
+        mantra_model::MarginalApproximation::from_nodes(5).unwrap();
+    let result = run_pipeline(
+        &far_start(),
+        &oral_population(),
+        &RuntimePolicy {
+            max_quadrature_points_per_subject: 10,
+            ..RuntimePolicy::default()
+        },
+        &request(vec![first_order_stage(200), laplace]),
+        &compile,
+    )
+    .unwrap();
+    assert_eq!((result.ran, result.failed), (1, 1));
+    assert!(matches!(
+        result.stages[1].outcome,
+        StageOutcome::Failed { .. }
+    ));
+    assert_eq!(result.authoritative_stage, None);
+}
+
+#[test]
+fn an_ill_declared_request_is_refused_before_any_stage_runs() {
+    let package = far_start();
+    let population = oral_population();
+    let policy = RuntimePolicy::default();
+    let refuse = |stages, needle: &str| {
+        let error = run_pipeline(&package, &population, &policy, &request(stages), &compile)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains(needle), "{error}");
+    };
+    refuse(
+        vec![laplace_stage("a", Some("b")), laplace_stage("b", None)],
+        "not an earlier stage",
+    );
+    refuse(
+        vec![laplace_stage("a", None), laplace_stage("a", None)],
+        "unique",
+    );
+    let mut wrong = laplace_stage("a", None);
+    wrong.optimizer = OptimizerKind::FullFisherRaoTrustRegion;
+    refuse(vec![wrong], "declare it");
+    let mut back = laplace_stage("a", None);
+    back.on_failure = StageFailurePolicy::Fallback { stage: "a".into() };
+    refuse(vec![back], "not a later stage");
+}
+
+/// A stage request is read from a document that states only what it changes.
+#[test]
+fn a_stage_request_states_only_what_it_changes() {
+    let request: PipelineRequest = serde_json::from_value(serde_json::json!({
+        "schema_version": FIT_PIPELINE_REQUEST_SCHEMA,
+        "stages": [
+            {"id": "fo", "optimizer": "full-fisher-rao-trust-region",
+             "config": {"population_objective": {"kind": "first_order_gaussian_continuous"}},
+             "continuation": "allow_finite_seed"},
+            {"id": "laplace", "optimizer": "rtr", "from": "fo", "config": {"max_iterations": 60}}
+        ]
+    }))
+    .unwrap();
+    request.validate().unwrap();
+    assert_eq!(request.stages[1].config.max_iterations, 60);
+    assert_eq!(
+        request.stages[1].config.gradient_tolerance,
+        FitConfig::default().gradient_tolerance
+    );
+}

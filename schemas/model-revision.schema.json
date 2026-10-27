@@ -5566,11 +5566,25 @@
         "execution": {
           "type": "string"
         },
+        "finite_accepted_point": {
+          "description": "Whether a stage-result source's point was a complete finite evaluation (issue #305).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "objective": {
           "description": "The objective the source fit minimised, by its own name.",
           "type": "string"
         },
         "scientific_status": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "terminal_reason": {
+          "description": "Why a stage-result source stopped (issue #305); absent for a marginal fit's estimates.",
           "type": [
             "string",
             "null"

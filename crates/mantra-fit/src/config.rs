@@ -8,7 +8,10 @@ use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+/// A field a document leaves out takes its default (issue #305: a fit pipeline's stage declares
+/// only what it changes); what a configuration serializes to is unchanged.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct FitConfig {
     pub max_iterations: usize,
     pub gradient_tolerance: f64,

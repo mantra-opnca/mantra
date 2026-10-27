@@ -1,0 +1,2126 @@
+{
+  "$defs": {
+    "EigenvalueSign": {
+      "description": "The sign class of an eigenvalue at the rank tolerance.",
+      "oneOf": [
+        {
+          "enum": [
+            "negative",
+            "numerically_zero",
+            "positive"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "indeterminate",
+          "description": "The reference resolves the direction, the evaluated metric does not (issue #297).",
+          "type": "string"
+        }
+      ]
+    },
+    "ExecutionProvenance": {
+      "additionalProperties": false,
+      "description": "How a report's numbers were computed: enough to say what they may be compared with bit for\nbit. Two reports with the same `ExecutionProvenance`, model, data and request agree exactly,\nwhatever thread counts produced them. Reports with different ones agree to a tolerance.",
+      "properties": {
+        "numerical_mode": {
+          "$ref": "#/$defs/NumericalMode"
+        },
+        "reduction": {
+          "$ref": "#/$defs/ReductionOrder"
+        }
+      },
+      "required": [
+        "numerical_mode",
+        "reduction"
+      ],
+      "type": "object"
+    },
+    "FirstOrderBlock": {
+      "description": "A coordinate block of the objective's layout.",
+      "enum": [
+        "fixed",
+        "residual",
+        "omega"
+      ],
+      "type": "string"
+    },
+    "FirstOrderBlockSpan": {
+      "additionalProperties": false,
+      "description": "One block's span of the layout, `[start, end)`.",
+      "properties": {
+        "block": {
+          "$ref": "#/$defs/FirstOrderBlock"
+        },
+        "end": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "block",
+        "start",
+        "end"
+      ],
+      "type": "object"
+    },
+    "FirstOrderBudget": {
+      "enum": [
+        "iterations",
+        "evaluations"
+      ],
+      "type": "string"
+    },
+    "FirstOrderEndpointScale": {
+      "additionalProperties": false,
+      "description": "One endpoint's observation scale.",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "scale": {
+          "description": "`natural` (the observation) or `log` (its logarithm, a log-normal residual).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "endpoint",
+        "scale"
+      ],
+      "type": "object"
+    },
+    "FirstOrderEvaluation": {
+      "additionalProperties": false,
+      "description": "One evaluation of the objective over a population. `value`, `score` and `fisher` are present\nonly when every subject was evaluated (`failures` empty); an incomplete evaluation keeps every\nsubject in `total_subjects` and names each failure.",
+      "properties": {
+        "counts": {
+          "$ref": "#/$defs/FirstOrderRecordCounts"
+        },
+        "declaration": {
+          "$ref": "#/$defs/FirstOrderObjectiveDeclaration"
+        },
+        "failures": {
+          "items": {
+            "$ref": "#/$defs/FirstOrderSubjectFailure"
+          },
+          "type": "array"
+        },
+        "fisher": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InformationMatrix"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "layout": {
+          "$ref": "#/$defs/FirstOrderParameterLayout"
+        },
+        "log_scale_value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "score": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "subjects": {
+          "items": {
+            "$ref": "#/$defs/FirstOrderSubjectContribution"
+          },
+          "type": "array"
+        },
+        "total_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "declaration",
+        "layout",
+        "total_subjects",
+        "counts",
+        "subjects"
+      ],
+      "type": "object"
+    },
+    "FirstOrderFitResult": {
+      "additionalProperties": false,
+      "description": "A first-order recovery fit. `converged` is the episode's own stopping rule; it says nothing of\nany later stage's objective.",
+      "properties": {
+        "boundary_diagnostics": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "converged": {
+          "type": "boolean"
+        },
+        "covariance_pivot_refusals": {
+          "description": "Trials refused at the covariance pivot floor.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "evaluation": {
+          "$ref": "#/$defs/FirstOrderEvaluation",
+          "description": "The evaluation at the last accepted point (declaration, layout, counts, subjects)."
+        },
+        "evaluations": {
+          "description": "Every objective evaluation of the episode.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "execution": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExecutionProvenance"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "finite_accepted_point": {
+          "description": "The last accepted point was a complete, finite evaluation: a seed a later stage may start\nfrom under an explicit continuation policy, converged or not.",
+          "type": "boolean"
+        },
+        "held": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeldParameterRequest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "iterations": {
+          "items": {
+            "$ref": "#/$defs/FisherRaoIteration"
+          },
+          "type": "array"
+        },
+        "metric": {
+          "description": "What the step's metric is.",
+          "type": "string"
+        },
+        "metric_spectrum": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MetricSpectrum"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The unmodified Fisher information at the last accepted point, before any ridge."
+        },
+        "model": {
+          "description": "The last accepted point."
+        },
+        "objective": {
+          "format": "double",
+          "type": "number"
+        },
+        "optimizer": {
+          "type": "string"
+        },
+        "rules": {
+          "$ref": "#/$defs/FisherRaoTrustRegionPolicy"
+        },
+        "step_control": {
+          "$ref": "#/$defs/FisherRaoStepControl"
+        },
+        "stop": {
+          "$ref": "#/$defs/FirstOrderStop"
+        }
+      },
+      "required": [
+        "optimizer",
+        "metric",
+        "step_control",
+        "rules",
+        "model",
+        "objective",
+        "converged",
+        "stop",
+        "finite_accepted_point",
+        "iterations",
+        "evaluation",
+        "boundary_diagnostics",
+        "covariance_pivot_refusals",
+        "evaluations"
+      ],
+      "type": "object"
+    },
+    "FirstOrderInformationVariant": {
+      "description": "Which terms of the FO Fisher-Rao information are kept.",
+      "oneOf": [
+        {
+          "const": "full",
+          "description": "Every term of the Gaussian law's Fisher information.",
+          "type": "string"
+        },
+        {
+          "const": "block_diagonal",
+          "description": "The fixed-effect block without the dependence of `V` on the fixed effects, and no\nfixed-effect/variance cross block (the population-design literature's \"reduced\" FIM).",
+          "type": "string"
+        }
+      ]
+    },
+    "FirstOrderObjectiveDeclaration": {
+      "additionalProperties": false,
+      "description": "What the objective is, stated beside every number it gives.",
+      "properties": {
+        "execution": {
+          "$ref": "#/$defs/ExecutionProvenance"
+        },
+        "laplace_blocks": {
+          "type": "string"
+        },
+        "linearization_point": {
+          "type": "string"
+        },
+        "model_fisher_source": {
+          "type": "string"
+        },
+        "model_fisher_variant": {
+          "$ref": "#/$defs/FirstOrderInformationVariant"
+        },
+        "normalization": {
+          "type": "string"
+        },
+        "objective_name": {
+          "type": "string"
+        },
+        "observation_scales": {
+          "items": {
+            "$ref": "#/$defs/FirstOrderEndpointScale"
+          },
+          "type": "array"
+        },
+        "random_effect_treatment": {
+          "type": "string"
+        },
+        "residual_variance": {
+          "type": "string"
+        },
+        "supported_hierarchy": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "objective_name",
+        "observation_scales",
+        "normalization",
+        "linearization_point",
+        "random_effect_treatment",
+        "supported_hierarchy",
+        "residual_variance",
+        "laplace_blocks",
+        "model_fisher_source",
+        "model_fisher_variant",
+        "execution"
+      ],
+      "type": "object"
+    },
+    "FirstOrderParameterLayout": {
+      "additionalProperties": false,
+      "description": "The coordinates the score and Fisher are over: `[free fixed; free residual (log chart);\nomega_log_cholesky]`, the population closures' theta order and labels. A fitter's chart order\ndiffers, and converting between them is a checked map, never an assumed one.",
+      "properties": {
+        "blocks": {
+          "items": {
+            "$ref": "#/$defs/FirstOrderBlockSpan"
+          },
+          "type": "array"
+        },
+        "chart": {
+          "type": "string"
+        },
+        "parameters": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "parameters",
+        "blocks",
+        "chart"
+      ],
+      "type": "object"
+    },
+    "FirstOrderRecordCounts": {
+      "additionalProperties": false,
+      "description": "A subject's records by state, as the first-order law reads them (issue #305): dose records\nshape the predictions and are not observation rows; missing and excluded records contribute\nnothing; censored and aggregate records have no term in the law.",
+      "properties": {
+        "aggregate": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "censored": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "dose": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "excluded": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "missing": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "observed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "observed",
+        "dose",
+        "missing",
+        "excluded",
+        "censored",
+        "aggregate"
+      ],
+      "type": "object"
+    },
+    "FirstOrderStop": {
+      "description": "Why a first-order recovery episode ended. Only the first two can be convergence.",
+      "oneOf": [
+        {
+          "description": "The natural-gradient norm `sqrt(g' G^-1 g)` met `FitConfig::gradient_tolerance`.",
+          "properties": {
+            "kind": {
+              "const": "geometric_gradient",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An accepted step's predicted and actual reductions were both within the objective's\ndeclared resolution (`1e-12 max(1, |L|)`): converged only where the natural-gradient norm\nwas within `gradient_tolerance * plateau_gradient_multiplier`.",
+          "properties": {
+            "kind": {
+              "const": "objective_resolution",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The trust radius fell below `fisher_rao.radius_min`.",
+          "properties": {
+            "kind": {
+              "const": "radius_exhausted",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The metric gave no direction that decreases the model (no factorization under the\ndeclared ridge schedule, no admissible step, a line search that accepted nothing).",
+          "properties": {
+            "kind": {
+              "const": "no_admissible_direction",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The iteration or evaluation budget ran out.",
+          "properties": {
+            "budget": {
+              "$ref": "#/$defs/FirstOrderBudget"
+            },
+            "kind": {
+              "const": "budget_exhausted",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "budget"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The starting point could not be evaluated.",
+          "properties": {
+            "kind": {
+              "const": "evaluation_failure",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "FirstOrderSubjectContribution": {
+      "additionalProperties": false,
+      "description": "One subject's contribution to a complete evaluation.",
+      "properties": {
+        "counts": {
+          "$ref": "#/$defs/FirstOrderRecordCounts"
+        },
+        "log_scale_value": {
+          "format": "double",
+          "type": "number"
+        },
+        "score": {
+          "description": "Empty when only the value was asked for.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "subject",
+        "counts",
+        "value",
+        "log_scale_value"
+      ],
+      "type": "object"
+    },
+    "FirstOrderSubjectFailure": {
+      "additionalProperties": false,
+      "description": "A subject that failed, with the rows the failure is about.",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/FirstOrderSubjectFailureCode"
+        },
+        "message": {
+          "type": "string"
+        },
+        "record_state": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FirstOrderUnsupportedRecordState"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_rows": {
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "code",
+        "message"
+      ],
+      "type": "object"
+    },
+    "FirstOrderSubjectFailureCode": {
+      "description": "Why a subject has no FO contribution. The serialized names are stable codes.",
+      "oneOf": [
+        {
+          "const": "unsupported_record",
+          "description": "A censored or aggregate record, which the law has no term for.",
+          "type": "string"
+        },
+        {
+          "const": "missing_observation",
+          "description": "An observed record with no observed value.",
+          "type": "string"
+        },
+        {
+          "const": "nonpositive_log_normal_observation",
+          "description": "A log-normal record whose observation is not positive.",
+          "type": "string"
+        },
+        {
+          "const": "nonpositive_log_normal_prediction",
+          "description": "A log-normal record whose prediction is not positive.",
+          "type": "string"
+        },
+        {
+          "const": "zero_or_nonfinite_variance",
+          "description": "A record whose residual variance is not positive and finite.",
+          "type": "string"
+        },
+        {
+          "const": "marginal_covariance_not_positive_definite",
+          "description": "The subject's `V` does not factor.",
+          "type": "string"
+        },
+        {
+          "const": "nonfinite_contribution",
+          "description": "The subject's value or score is not finite.",
+          "type": "string"
+        },
+        {
+          "const": "subject_evaluation",
+          "description": "The subject could not be simulated or its covariates bound.",
+          "type": "string"
+        }
+      ]
+    },
+    "FirstOrderUnsupportedRecordState": {
+      "description": "A record state the first-order law has no term for.",
+      "enum": [
+        "censored",
+        "aggregate"
+      ],
+      "type": "string"
+    },
+    "FisherRaoIteration": {
+      "additionalProperties": false,
+      "description": "One iteration of the recovery episode: one proposed step, accepted or not.",
+      "properties": {
+        "accepted": {
+          "type": "boolean"
+        },
+        "actual_reduction": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "evaluations": {
+          "description": "Objective evaluations this iteration made (each a value, exact score and Fisher).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "iteration": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "metric": {
+          "$ref": "#/$defs/FisherRaoMetricRecord"
+        },
+        "natural_gradient_norm": {
+          "description": "`sqrt(g' G^-1 g)` in the applied metric.",
+          "format": "double",
+          "type": "number"
+        },
+        "objective": {
+          "description": "The objective at the point the step was proposed from.",
+          "format": "double",
+          "type": "number"
+        },
+        "predicted_reduction": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "radius": {
+          "description": "The trust radius the step was proposed under (trust-region control only).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ratio": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "refusal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FisherRaoRefusal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "refusal_detail": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "step_fraction": {
+          "description": "The fraction of the full step taken: `min(1, radius / |p|_G)`, or the line search's\naccepted step length.",
+          "format": "double",
+          "type": "number"
+        },
+        "step_norm": {
+          "description": "The step's length in the applied metric's norm.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "iteration",
+        "objective",
+        "natural_gradient_norm",
+        "metric",
+        "step_norm",
+        "step_fraction",
+        "accepted",
+        "evaluations"
+      ],
+      "type": "object"
+    },
+    "FisherRaoMetricRecord": {
+      "additionalProperties": false,
+      "description": "What the step's metric is at one iteration, before and after any repair.",
+      "properties": {
+        "condition_number": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "dimension": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "numerical_rank": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "random_effect_information_coordinates": {
+          "description": "Covariance coordinates the Fisher information did not inform, given the information their\neffects would carry if observed, `(N/2) tr(S S)`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "relative_ridge": {
+          "description": "The relative chart-unit ridge the applied metric carries; zero where it factored as it is.",
+          "format": "double",
+          "type": "number"
+        },
+        "smallest_eigenvalue": {
+          "format": "double",
+          "type": "number"
+        },
+        "unmodified_outcome": {
+          "$ref": "#/$defs/MetricOutcome",
+          "description": "The unmodified Fisher information's outcome in chart units (`metric_spectrum`)."
+        }
+      },
+      "required": [
+        "unmodified_outcome",
+        "numerical_rank",
+        "dimension",
+        "smallest_eigenvalue",
+        "relative_ridge"
+      ],
+      "type": "object"
+    },
+    "FisherRaoRefusal": {
+      "description": "Why a trial was not taken.",
+      "oneOf": [
+        {
+          "const": "non_finite_predicted_reduction",
+          "description": "The model's predicted reduction was not a finite number.",
+          "type": "string"
+        },
+        {
+          "const": "non_positive_predicted_reduction",
+          "description": "The model predicted no reduction.",
+          "type": "string"
+        },
+        {
+          "const": "covariance_pivot_floor",
+          "description": "The trial's prior covariance was at the fit's covariance pivot floor.",
+          "type": "string"
+        },
+        {
+          "const": "retraction_failed",
+          "description": "The trial's coordinates are not a model (a chart retraction failed).",
+          "type": "string"
+        },
+        {
+          "const": "incomplete_evaluation",
+          "description": "A subject of the trial could not be evaluated (its failures are in the detail).",
+          "type": "string"
+        },
+        {
+          "const": "non_finite_trial_objective",
+          "description": "The trial's objective was not finite.",
+          "type": "string"
+        },
+        {
+          "const": "poor_agreement",
+          "description": "The ratio of actual to predicted reduction was at or below the acceptance ratio.",
+          "type": "string"
+        },
+        {
+          "const": "insufficient_decrease",
+          "description": "A line-search trial did not meet the Armijo condition.",
+          "type": "string"
+        }
+      ]
+    },
+    "FisherRaoStepControl": {
+      "description": "How the first-order fitter globalizes its natural-gradient direction. The trust region is the\nrecovery step; the other two are experimental comparators of issue #305's ablation and never\nreplace it silently.",
+      "oneOf": [
+        {
+          "const": "trust_region",
+          "description": "The natural-gradient step scaled into a trust region of the metric's own norm.",
+          "type": "string"
+        },
+        {
+          "const": "line_search",
+          "description": "The natural-gradient direction under the shared Armijo backtracking rules\n(`StoppingPolicy::armijo_*`, the descent optimizers' defaults).",
+          "type": "string"
+        },
+        {
+          "const": "chart_quasi_newton",
+          "description": "A BFGS direction in the chart's raw coordinates under the same backtracking rules: no\nFisher scaling at all (the metric is still factored and reported).",
+          "type": "string"
+        }
+      ]
+    },
+    "FisherRaoTrustRegionPolicy": {
+      "additionalProperties": false,
+      "description": "The declared rules of the first-order recovery step. Every number is stated here and in the\nresult; none is a universal cutoff. The `provisional_v0` preset is the historical trust-region\nrule of the marginal fitters (shrink by a quarter under a ratio of a quarter, double over three\nquarters at the boundary), not yet calibrated for this objective: issue #305's pilot calibrates\nit and its preregistration freezes it.",
+      "properties": {
+        "acceptance_ratio": {
+          "description": "A trial is accepted when its ratio of actual to predicted reduction exceeds this.",
+          "format": "double",
+          "type": "number"
+        },
+        "calibrated": {
+          "description": "Whether these rules were calibrated for this objective. `provisional_v0` was not.",
+          "type": "boolean"
+        },
+        "grow_above": {
+          "description": "Over this ratio, with the step at the boundary, the radius is multiplied by `grow_factor`.",
+          "format": "double",
+          "type": "number"
+        },
+        "grow_factor": {
+          "format": "double",
+          "type": "number"
+        },
+        "initial_radius": {
+          "description": "The first radius, in the metric's own norm `|s|_G` (an information distance).",
+          "format": "double",
+          "type": "number"
+        },
+        "max_evaluations": {
+          "description": "Evaluations of the objective (start and trials) before the episode stops.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "preset": {
+          "description": "The name of the rules, `provisional_v0` unless declared otherwise.",
+          "type": "string"
+        },
+        "radius_max": {
+          "format": "double",
+          "type": "number"
+        },
+        "radius_min": {
+          "format": "double",
+          "type": "number"
+        },
+        "shrink_below": {
+          "description": "Under this ratio (or on a refused trial) the radius is multiplied by `shrink_factor`.",
+          "format": "double",
+          "type": "number"
+        },
+        "shrink_factor": {
+          "format": "double",
+          "type": "number"
+        },
+        "step_control": {
+          "$ref": "#/$defs/FisherRaoStepControl",
+          "default": "trust_region"
+        }
+      },
+      "required": [
+        "preset",
+        "calibrated",
+        "initial_radius",
+        "acceptance_ratio",
+        "shrink_below",
+        "shrink_factor",
+        "grow_above",
+        "grow_factor",
+        "radius_min",
+        "radius_max",
+        "max_evaluations"
+      ],
+      "type": "object"
+    },
+    "GridFactor": {
+      "description": "Which factor `A` with `A A^T = H^-1` scales the adaptive grid, `eta_k = eta_hat + sqrt(2) A x_k`.\n\nA tensor Gauss-Hermite grid is not rotation-invariant, so two factors of the same `H^-1` give\ndifferent finite-`n` objectives (they agree at `n = 1` and in the limit). Both depend on the\norder of the random effects. The choice is part of the analysis request and of every number's\ndeclaration: compare values, likelihood-ratio statistics and differences of objective values only\nat the same `(n, grid factor, eta order)`.",
+      "oneOf": [
+        {
+          "const": "lower_cholesky_of_inverse",
+          "description": "`A` is the lower Cholesky factor of `H^-1` (MANTRA's default; lower triangular).",
+          "type": "string"
+        },
+        {
+          "const": "inverse_transpose_cholesky",
+          "description": "`A = L_H^-T` with `H = L_H L_H^T` the lower Cholesky factor of `H` (upper triangular): the\nconvention of FeRx's `ferx-core`.",
+          "type": "string"
+        }
+      ]
+    },
+    "HeldParameterRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "held": {
+          "items": {
+            "$ref": "#/$defs/HeldTarget"
+          },
+          "type": "array"
+        },
+        "schema_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "held"
+      ],
+      "type": "object"
+    },
+    "HeldTarget": {
+      "description": "One declared hold target. `RandomEffectGroup` is restricted to a whole block or a diagonal\nsub-block (the named `effects`' own covariance among themselves) — never a single interior\ncovariance cell independent of its row/column, which has no chart representation (see\n`docs/model-ir.md`, \"held-parameter request\").",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A structural or residual population parameter, held at `PopulationParameter.value`.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "parameter",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A whole random-effect block, or a diagonal sub-block of one (a subset of its own\n`effects`), held at the block's declared `covariance` entries. Covers both subject-level\n(Omega) and occasion-level (Pi) blocks.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "random_effect_group",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "block",
+            "effects"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "InformationKind": {
+      "oneOf": [
+        {
+          "enum": [
+            "individual_expected_fim_at_eta_zero",
+            "conditional_gauss_newton",
+            "population_observed_hessian",
+            "subject_score_outer_product",
+            "omega_expected_information_log_cholesky",
+            "residual_expected_information_log_positive"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Exact realized-data observed negative Hessian of the adaptive Gauss-Hermite population\nobjective (issue #252): the second derivative of the same finite-`n` tensor-grid\napproximation the value path evaluates, through the conditional mode, the Hessian scale\nand every node. Named by its node count so a curvature is never confused with the\n`PopulationLaplaceNllObservedHessian` (the `n = 1` case of the same operator), with an\nexpected information, a score outer product or a Riemannian metric.",
+          "properties": {
+            "population_agq_nll_observed_hessian": {
+              "properties": {
+                "grid_factor": {
+                  "$ref": "#/$defs/GridFactor",
+                  "description": "The grid factor the node count is paired with; the curvature of one factor is not the\ncurvature of the other at a finite `n`."
+                },
+                "nodes_per_dimension": {
+                  "format": "uint",
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "nodes_per_dimension"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "population_agq_nll_observed_hessian"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "population_conditional_nll_observed_hessian",
+          "description": "Exact `conditional_nll`-only curvature via the implicit function theorem (issue #25,\nPhase 1) — *not* a drop-in replacement for `PopulationObservedHessian`: it deliberately\nexcludes the Laplace log-determinant's `theta`-sensitivity (see\n`population_conditional_nll_closure`'s module doc). Its `random_effect_treatment` states\nthis exclusion explicitly on every value this crate produces.",
+          "type": "string"
+        },
+        {
+          "const": "population_laplace_nll_observed_hessian",
+          "description": "Exact **full** `laplace_nll` curvature (`conditional_nll` plus the log-determinant term)\nvia the implicit function theorem (issue #27) — the exact closed-form replacement for\n`PopulationObservedHessian`'s finite-difference implementation, produced by\n`population_laplace_nll_implicit_function_theorem_closure`.",
+          "type": "string"
+        },
+        {
+          "const": "monte_carlo_expected_fim",
+          "description": "Monte Carlo expected Fisher Information Matrix (Spec §6.2, §7.2, AGENTS.md G0 items 4 and 8),\nevaluating E_{Y ~ p(Y|theta)} [ score(Y; theta) score(Y; theta)^T ] over stochastic population\nreplicates drawn with deterministic keyed RNG streams.",
+          "type": "string"
+        },
+        {
+          "const": "population_mixture_laplace_nll_observed_hessian",
+          "description": "Exact class-marginalized `laplace_nll` curvature for a `population_mixture`-bearing plan\n(issue #175): each class's own exact implicit-function-theorem closure combined via the\nposterior-weighted finite-mixture Hessian identity (`mixture_information` module). Only\n`MixtureWeights::Fixed` is supported; `Fit` weights are rejected (no simplex chart wired\ninto the fitting coordinates yet).",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The exact observed negative Hessian of the class-marginalized adaptive Gauss-Hermite\nobjective of a `population_mixture` plan (issue #252), `n` nodes per dimension inside each\nclass marginal. Reduces to `PopulationMixtureLaplaceNllObservedHessian` at `n = 1`; never\nreported as Laplace.",
+          "properties": {
+            "population_mixture_agq_nll_observed_hessian": {
+              "properties": {
+                "grid_factor": {
+                  "$ref": "#/$defs/GridFactor"
+                },
+                "nodes_per_dimension": {
+                  "format": "uint",
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "nodes_per_dimension"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "population_mixture_agq_nll_observed_hessian"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "fixed_effect_expected_fim_at_latent_zero",
+          "description": "Occasion/group generalization of [`InformationKind::IndividualExpectedFimAtEtaZero`]\n(issue #81 axis 1 item C, phase C-xiv): the fixed-effect-only Gauss-Newton block at\n`latent = 0` (every eta/kappa_occasion/kappa_period/kappa_group at `0`), self-dispatching\non the compiled plan's own occasion/group shape — occasion/period-only, a single\nunparented group tier, a connected `group_chain` of any depth, or the group+occasion\ncombination. Rejected for a plan with neither an occasion nor a group block; use\n`IndividualExpectedFimAtEtaZero` there instead. `accumulate_fixed_information`'s own\nper-record Gauss-Newton sum stays additive even when its evaluation point came from a\ncross-subject joint mode search, so subject/record attribution is populated for every\nfamily (unlike the variance-component sandwich, see\n`VarianceComponentExpectedInformationLogCholesky`'s own doc).",
+          "type": "string"
+        },
+        {
+          "const": "fixed_effect_conditional_gauss_newton_latent_modes",
+          "description": "[`InformationKind::FixedEffectExpectedFimAtLatentZero`] at each unit's own joint\nconditional mode instead of `latent = 0` — the occasion/group generalization of\n[`InformationKind::ConditionalGaussNewton`] (issues #190/#191's rank-deficiency fallback).\n\"Unit\" is one subject for occasion-only, one group for every group-bearing family (the\njoint mode is solved across the whole group, but the resulting Gauss-Newton sum stays\nrecord-additive).",
+          "type": "string"
+        },
+        {
+          "const": "variance_component_expected_information_log_cholesky",
+          "description": "Occasion/group generalization of\n[`InformationKind::OmegaExpectedInformationLogCholesky`] (issue #81 axis 1 item C, phase\nC-xiv): the dense Omega/Pi/Rho/Sigma_group/residual expected-information sandwich plus\nevery pairwise cross term, at each unit's own conditional mode, self-dispatching on the\ncompiled plan's own shape exactly like `FixedEffectExpectedFimAtLatentZero`. Unlike that\nkind, this is **not** additive per subject once a group block couples multiple subjects\nthrough a shared `Sigma_group` hub — `subjects`/`records` are left empty for every\ngroup-bearing family, with the reason (\"no such split exists\") stated in\n`random_effect_treatment`, mirroring `MonteCarloExpectedFim`'s own empty-attribution\nprecedent. For occasion-only (no cross-subject coupling, so mathematically well-defined\nper subject) `subjects`/`records` are *also* currently left empty, but for a different,\nstated reason: `occasion_expected_information_blocks_cached` does not yet expose that\nper-subject split before summing it away — a real follow-up, not attempted this pass.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The Fisher-Rao information of each subject's first-order Gaussian marginal law of its\nobserved records (issue #49, `first_order_marginal`): linearized in eta at zero, over the\npopulation closures' `[fixed; residual; omega_log_cholesky]` layout, exact in theta. The\nvariant names which terms are kept; the two are distinct quantities.",
+          "properties": {
+            "first_order_fisher_rao": {
+              "properties": {
+                "variant": {
+                  "$ref": "#/$defs/FirstOrderInformationVariant"
+                }
+              },
+              "required": [
+                "variant"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "first_order_fisher_rao"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "InformationMatrix": {
+      "additionalProperties": false,
+      "properties": {
+        "censoring_treatment": {
+          "type": "string"
+        },
+        "chart": {
+          "type": "string"
+        },
+        "expectation": {
+          "type": "string"
+        },
+        "factorization_status": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/InformationKind"
+        },
+        "missing_treatment": {
+          "type": "string"
+        },
+        "observation_model": {
+          "type": "string"
+        },
+        "parameters": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "random_effect_treatment": {
+          "type": "string"
+        },
+        "regularization": {
+          "description": "Largest per-subject `cholesky_with_damping_floor` damping applied while assembling this\nmatrix (issue #155), or `0.0` for a kind that never needed it. Nonzero means at least one\nsubject's mathematically-guaranteed-PD covariance lost that property to floating-point\nerror at some extreme scaling and was regularized rather than exact — reported here per\nthe scientific-development spec's requirement that a FIM-shaped report always state\n\"regularization applied\", not silently apply it.",
+          "format": "double",
+          "type": "number"
+        },
+        "values": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "parameters",
+        "chart",
+        "expectation",
+        "random_effect_treatment",
+        "observation_model",
+        "censoring_treatment",
+        "missing_treatment",
+        "regularization",
+        "factorization_status",
+        "values"
+      ],
+      "type": "object"
+    },
+    "LatentSeed": {
+      "additionalProperties": false,
+      "description": "A whitened latent vector per subject with the exact covariance factor it is whitened by: the\nhand-over a conditional-moment stage (#307) may make. A destination stage reconverges and\nverifies it; a first-order stage never sets one.",
+      "properties": {
+        "coordinates": {
+          "description": "`eta = L w`; `prior_whitened` is the only basis.",
+          "type": "string"
+        },
+        "source_covariance_factor": {
+          "description": "The lower factor `L` of the source stage's Omega.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "subjects": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "coordinates",
+        "source_covariance_factor",
+        "subjects"
+      ],
+      "type": "object"
+    },
+    "MetricAccuracy": {
+      "additionalProperties": false,
+      "description": "How an observed Hessian's reference was reached (issue #297).",
+      "properties": {
+        "fitted_gradient_norm": {
+          "description": "The gradient's norm in chart units at the fitted point and where the reference was read,\nboth with the reference's modes.",
+          "format": "double",
+          "type": "number"
+        },
+        "objective_evaluation_error": {
+          "description": "How far the objective at the fitted point moves when its modes are solved to the\nreference's tolerance: a Newton step predicted to lower the objective by more is one the fit\ncould have resolved, a descent it stopped short of rather than an error of its evaluation,\nand is not taken.",
+          "format": "double",
+          "type": "number"
+        },
+        "reference_eta_tolerance": {
+          "description": "The `eta_tolerance` the reference's conditional modes were solved to.",
+          "format": "double",
+          "type": "number"
+        },
+        "reference_gradient_norm": {
+          "format": "double",
+          "type": "number"
+        },
+        "reference_values": {
+          "description": "The reference, in the chart's own coordinates, as `unregularized_values` is the metric.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "stationary_steps": {
+          "description": "Newton steps from the fitted point to where the reference was read.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "reference_eta_tolerance",
+        "stationary_steps",
+        "fitted_gradient_norm",
+        "reference_gradient_norm",
+        "objective_evaluation_error",
+        "reference_values"
+      ],
+      "type": "object"
+    },
+    "MetricOutcome": {
+      "description": "What became of the selected metric at the fitted point.",
+      "oneOf": [
+        {
+          "const": "positive_definite",
+          "description": "The metric factors as it is and has full numerical rank: the covariance is its inverse,\nwith no ridge.",
+          "type": "string"
+        },
+        {
+          "const": "regularized_rank_deficient",
+          "description": "It has a numerically zero eigenvalue and no negative one: a direction the metric carries\nno information on. The covariance along it is set by the ridge, whether or not the metric\nfactors as it is: a null's own eigenvalue is rounding, and whether rounding left it just\nabove zero (the metric factors, and the covariance along it would be rounding's) or just\nbelow (it does not) is no property of the data (issue #297).",
+          "type": "string"
+        },
+        {
+          "const": "regularized_indefinite",
+          "description": "It has an eigenvalue below minus the rank tolerance: along that direction the metric is\nnegative. The covariance along it is set by the ridge.",
+          "type": "string"
+        },
+        {
+          "const": "regularized_ill_conditioned",
+          "description": "It does not factor although every eigenvalue is above the rank tolerance: the\nfactorization's own pivot test failed on a positive but ill-conditioned matrix.",
+          "type": "string"
+        },
+        {
+          "const": "regularized_indeterminate",
+          "description": "It has no negative eigenvalue its reference confirms, and along a direction its reference\nresolves it is no closer to the reference than the reference is to zero (issue #297). The\ncovariance along it is set by the ridge, whether or not the metric factors as it is.",
+          "type": "string"
+        }
+      ]
+    },
+    "MetricSpectrum": {
+      "additionalProperties": false,
+      "description": "The selected metric at the fitted point before any ridge, and what the ridge escalation did\nwith it.",
+      "properties": {
+        "accuracy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MetricAccuracy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The reference the directions were classified by; absent for a metric with none."
+        },
+        "attempts": {
+          "description": "Factorizations attempted, the unregularized one included.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "condition_number": {
+          "description": "`lambda_max / lambda_min` of `D A D`; absent where `lambda_min` is not above the rank\ntolerance.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "directions": {
+          "description": "The eigenpairs of `D A D`, by ascending eigenvalue.",
+          "items": {
+            "$ref": "#/$defs/SpectralDirection"
+          },
+          "type": "array"
+        },
+        "effective_relative_ridge": {
+          "description": "The relative ridge of the metric the covariance was read from; zero where it factored\nas it is.",
+          "format": "double",
+          "type": "number"
+        },
+        "factors_unregularized": {
+          "description": "The metric factored with no ridge. One with a direction it does not resolve (numerically\nzero or indeterminate) still takes the ridge (issue #297).",
+          "type": "boolean"
+        },
+        "indeterminate": {
+          "description": "Directions the reference resolves and the metric does not (issue #297).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "negative": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "numerical_rank": {
+          "description": "The count of eigenvalues above the rank tolerance.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "numerically_zero": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "operator": {
+          "description": "The metric this is the spectrum of, as the report's provenance names it.",
+          "type": "string"
+        },
+        "outcome": {
+          "$ref": "#/$defs/MetricOutcome"
+        },
+        "parameters": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "positive": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rank_tolerance": {
+          "description": "[`NULL_EIGENVALUE_RELATIVE_TOLERANCE`] times the largest eigenvalue's magnitude: an\neigenvalue within it of zero is numerically zero.",
+          "format": "double",
+          "type": "number"
+        },
+        "units": {
+          "items": {
+            "$ref": "#/$defs/SpectrumUnit"
+          },
+          "type": "array"
+        },
+        "unregularized_values": {
+          "description": "The metric as its operator produced it, in the chart's own coordinates, before any ridge.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "operator",
+        "parameters",
+        "units",
+        "unregularized_values",
+        "directions",
+        "rank_tolerance",
+        "positive",
+        "negative",
+        "numerically_zero",
+        "numerical_rank",
+        "factors_unregularized",
+        "attempts",
+        "effective_relative_ridge",
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "NumericalMode": {
+      "description": "What the floating-point result of a computation is allowed to depend on (issue #17).\n\nThis is runtime policy: it never enters the model package or its hashes. Neither mode lets a\nresult depend on the thread count or on how the work was scheduled.",
+      "oneOf": [
+        {
+          "const": "strict",
+          "description": "Every reduction is a left fold in canonical index order, with no fused multiply-add and no\nreassociation. Two strict results of the same request are the same bits.",
+          "type": "string"
+        },
+        {
+          "const": "relaxed",
+          "description": "The sums over subjects that make up the population objective and its exact derivatives\nare a [`ReductionOrder::PairwiseTree`] over the terms the strict fold adds, in the same\norder. `docs/execution-contract.md` lists those sums, and the ones that are a left fold in\nboth modes. Everything inside one subject is computed as in [`NumericalMode::Strict`]. A\nrelaxed result is not the bits of the strict one: it agrees with it to a tolerance, which\n`validation/execution` measures and that document states. Opt-in, and named in the result\nof a fit run under it.",
+          "type": "string"
+        }
+      ]
+    },
+    "ParameterTransfer": {
+      "additionalProperties": false,
+      "description": "What a parameter transfer took from a run.",
+      "properties": {
+        "chart": {
+          "description": "The chart the values are written in: `declared`, the package's own declared scale.",
+          "type": "string"
+        },
+        "kept_declared": {
+          "description": "The target's parameters that kept their declared value.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "mappings": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Renames, source id to target id, where they differ.",
+          "type": "object"
+        },
+        "not_transferred": {
+          "description": "Source parameters the target has no place for.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "parameters": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "description": "Parameter ids of the new revision actually written, each with the value it took.\nA covariance cell is named `omega(ROW,COLUMN)` by its effect ids.",
+          "type": "object"
+        },
+        "source_status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TransferSourceStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The source attempt's standing when its values were taken, so a warm start from an\nunconverged or audited fit says so."
+        },
+        "unmatched": {
+          "description": "What was done with a parameter of the new model the source did not have:\n`keep_declared` (its declared value stays) or `refuse`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "parameters",
+        "chart",
+        "unmatched"
+      ],
+      "type": "object"
+    },
+    "PipelineStage": {
+      "additionalProperties": false,
+      "properties": {
+        "outcome": {
+          "$ref": "#/$defs/StageOutcome"
+        },
+        "seed_available": {
+          "description": "The stage ran and its result is a start for a later stage under its continuation policy.",
+          "type": "boolean"
+        },
+        "stage_id": {
+          "type": "string"
+        },
+        "transfer_in": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TransferRecord"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "stage_id",
+        "outcome",
+        "seed_available"
+      ],
+      "type": "object"
+    },
+    "PopulationObjective": {
+      "description": "The population objective a fit optimizes: an analysis request, never model grammar. The\ndefault is the subject-marginal integral `FitConfig::marginal_approximation` approximates\n(`LaplaceContinuous` or adaptive Gauss-Hermite), every release before issue #305, and it\nserializes to nothing.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The marginal integral of each subject, approximated as `marginal_approximation` declares.",
+          "properties": {
+            "kind": {
+              "const": "marginal_integral",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The first-order Gaussian marginal law of each subject's observations, linearized in the\nrandom effects at zero (`mantra_information::first_order_gaussian`). A named approximation:\nnot `LaplaceContinuous`, not a lower-order Laplace term, not FOCE/FOCEI. Only\n[`OptimizerKind::FullFisherRaoTrustRegion`] optimizes it.",
+          "properties": {
+            "information": {
+              "$ref": "#/$defs/FirstOrderInformationVariant",
+              "description": "The Fisher information the step's metric is: `full` (the default) or the experimental\n`block_diagonal` comparator, which never replaces it silently."
+            },
+            "kind": {
+              "const": "first_order_gaussian_continuous",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ReductionOrder": {
+      "description": "The order in which per-task results are combined.",
+      "oneOf": [
+        {
+          "const": "ordered_left_fold",
+          "description": "Tasks are mapped in parallel into an index-ordered list and folded serially from the left.",
+          "type": "string"
+        },
+        {
+          "const": "pairwise_tree",
+          "description": "The index-ordered list is summed in adjacent pairs, level by level, an unpaired last term\ncarried up unchanged: the shape a reduction takes when it is itself run in parallel. The\nshape depends on the number of terms and on nothing else.",
+          "type": "string"
+        }
+      ]
+    },
+    "SpectralDirection": {
+      "additionalProperties": false,
+      "description": "One eigenpair of the unit-scaled unregularized metric.",
+      "properties": {
+        "eigenvalue": {
+          "description": "The information of a step of one chart unit along `vector`.",
+          "format": "double",
+          "type": "number"
+        },
+        "reference_eigenvalue": {
+          "description": "The reference's value along `vector`, `v^T D R D v`, which `sign` is decided by; absent\nfor a metric with no reference.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sign": {
+          "$ref": "#/$defs/EigenvalueSign"
+        },
+        "vector": {
+          "description": "The unit eigenvector, one entry per coordinate in chart units (`units`); the direction in\nthe chart's own coordinates is `s_i v_i`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "eigenvalue",
+        "sign",
+        "vector"
+      ],
+      "type": "object"
+    },
+    "SpectrumUnit": {
+      "additionalProperties": false,
+      "description": "The unit a coordinate's spectrum is read in.",
+      "properties": {
+        "basis": {
+          "description": "`chart_unit` for a coordinate with a unit of its own, `own_entry` for one taken in the\nunit its own metric entry gives it.",
+          "type": "string"
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "unit_squared": {
+          "description": "`s_i^2`: the spectrum is that of `s_i s_j a_ij`.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "parameter",
+        "basis",
+        "unit_squared"
+      ],
+      "type": "object"
+    },
+    "StageCost": {
+      "additionalProperties": false,
+      "description": "What the stage cost. `wall_seconds` is a measurement, not a result.",
+      "properties": {
+        "gradient_evaluations": {
+          "description": "Gradient evaluations of a marginal fit (a first-order evaluation is value, score and\nFisher at once, counted under `objective_evaluations`).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "objective_evaluations": {
+          "description": "Objective evaluations: the first-order episode's own count, or a marginal fit's\npopulation-objective evaluations (`EvalCounts::objective` over its trace).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "wall_seconds": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "iterations",
+        "objective_evaluations",
+        "gradient_evaluations",
+        "wall_seconds"
+      ],
+      "type": "object"
+    },
+    "StageHeader": {
+      "additionalProperties": false,
+      "description": "The header every stage result has, whatever its objective.",
+      "properties": {
+        "active": {
+          "description": "The population parameters and covariance blocks the stage moved, and those it held, by\nstable identity (a parameter id; `omega(<block>)` for a covariance block).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "boundary_diagnostics": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "converged": {
+          "type": "boolean"
+        },
+        "cost": {
+          "$ref": "#/$defs/StageCost"
+        },
+        "execution": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExecutionProvenance"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "finite_accepted_point": {
+          "description": "The reported point is a complete, finite evaluation of the stage's objective, converged or\nnot: what an explicit continuation policy may start a later stage from.",
+          "type": "boolean"
+        },
+        "held": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "latent_seed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LatentSeed"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "metric": {
+          "type": "string"
+        },
+        "model": {
+          "description": "The fitted model: the last accepted point."
+        },
+        "objective_name": {
+          "type": "string"
+        },
+        "optimizer": {
+          "type": "string"
+        },
+        "population_objective": {
+          "$ref": "#/$defs/PopulationObjective"
+        },
+        "source_chart": {
+          "description": "The chart the stage moved them on.",
+          "type": "string"
+        },
+        "stage_id": {
+          "type": "string"
+        },
+        "standing": {
+          "$ref": "#/$defs/StageStanding"
+        },
+        "terminal_reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "stage_id",
+        "objective_name",
+        "optimizer",
+        "metric",
+        "model",
+        "active",
+        "held",
+        "source_chart",
+        "converged",
+        "terminal_reason",
+        "finite_accepted_point",
+        "standing",
+        "boundary_diagnostics",
+        "cost"
+      ],
+      "type": "object"
+    },
+    "StageOutcome": {
+      "description": "What became of one declared stage.",
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "ran",
+              "type": "string"
+            },
+            "result": {
+              "$ref": "#/$defs/StageResult"
+            }
+          },
+          "required": [
+            "kind",
+            "result"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The stage was attempted and failed before it had a result (refused, or its fit errored).",
+          "properties": {
+            "cost": {
+              "$ref": "#/$defs/StageCost"
+            },
+            "kind": {
+              "const": "failed",
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "message",
+            "cost"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "not_run",
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "reason"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "StagePayload": {
+      "description": "A stage's own result, unchanged.",
+      "oneOf": [
+        {
+          "description": "A marginal-integral fit's `FitResult` (a `fit_estimates` document).",
+          "properties": {
+            "kind": {
+              "const": "marginal_fit",
+              "type": "string"
+            },
+            "result": true
+          },
+          "required": [
+            "kind",
+            "result"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A first-order recovery fit.",
+          "properties": {
+            "kind": {
+              "const": "first_order_gaussian",
+              "type": "string"
+            },
+            "result": {
+              "$ref": "#/$defs/FirstOrderFitResult"
+            }
+          },
+          "required": [
+            "kind",
+            "result"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "StageResult": {
+      "additionalProperties": false,
+      "description": "One stage's result: its header and its payload.",
+      "properties": {
+        "header": {
+          "$ref": "#/$defs/StageHeader"
+        },
+        "payload": {
+          "$ref": "#/$defs/StagePayload"
+        },
+        "schema_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "header",
+        "payload"
+      ],
+      "type": "object"
+    },
+    "StageStanding": {
+      "additionalProperties": false,
+      "description": "Where the stage's objective left the population.",
+      "properties": {
+        "failed_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "objective": {
+          "description": "The stage's objective at its reported point, under that objective only: never compared\nwith another stage's.",
+          "format": "double",
+          "type": "number"
+        },
+        "total_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "objective",
+        "total_subjects",
+        "failed_subjects"
+      ],
+      "type": "object"
+    },
+    "TransferRecord": {
+      "additionalProperties": false,
+      "description": "What the hand-over into a stage wrote and discarded.",
+      "properties": {
+        "continued_from_unconverged": {
+          "type": "boolean"
+        },
+        "destination_attempt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "destination_chart": {
+          "description": "The destination starts from the package's declared scale: `declared`.",
+          "type": "string"
+        },
+        "destination_stage": {
+          "type": "string"
+        },
+        "discarded": {
+          "description": "The source state not carried over.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "held": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "latent_seed": {
+          "description": "`none`, or `discarded` for a source that carried a latent seed.",
+          "type": "string"
+        },
+        "source_attempt": {
+          "description": "The project attempts of the two stages, when the pipeline ran as attempts.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_chart": {
+          "type": "string"
+        },
+        "source_stage": {
+          "type": "string"
+        },
+        "transfer": {
+          "$ref": "#/$defs/ParameterTransfer",
+          "description": "What was copied, renamed, kept declared and left unmatched, and the source's standing."
+        }
+      },
+      "required": [
+        "source_stage",
+        "destination_stage",
+        "source_chart",
+        "destination_chart",
+        "transfer",
+        "held",
+        "continued_from_unconverged",
+        "discarded",
+        "latent_seed"
+      ],
+      "type": "object"
+    },
+    "TransferSourceStatus": {
+      "additionalProperties": false,
+      "description": "The source of a transfer as it stood: its execution, its result's status, whether the fit\nconverged, the conditional-Hessian audit's flagged blocks, and whether an unconverged\nsource was accepted by the caller's declared policy.",
+      "properties": {
+        "accepted_unconverged": {
+          "type": "boolean"
+        },
+        "conditional_hessian_flagged": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "converged": {
+          "type": "boolean"
+        },
+        "execution": {
+          "type": "string"
+        },
+        "finite_accepted_point": {
+          "description": "Whether a stage-result source's point was a complete finite evaluation (issue #305).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "objective": {
+          "description": "The objective the source fit minimised, by its own name.",
+          "type": "string"
+        },
+        "scientific_status": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "terminal_reason": {
+          "description": "Why a stage-result source stopped (issue #305); absent for a marginal fit's estimates.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "execution",
+        "converged",
+        "objective",
+        "conditional_hessian_flagged",
+        "accepted_unconverged"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.fit-pipeline-result/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A pipeline's every stage, its denominators and its authoritative fit, if any.",
+  "properties": {
+    "authoritative_stage": {
+      "description": "The final marginal-integral stage that ran and met its own convergence rule; none\notherwise. A first-order stage is never authoritative.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "failed": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "not_run": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "planned": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "ran": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "schema_version": {
+      "const": "mantra.fit-pipeline-result/v1alpha1"
+    },
+    "stages": {
+      "items": {
+        "$ref": "#/$defs/PipelineStage"
+      },
+      "type": "array"
+    },
+    "total_wall_seconds": {
+      "format": "double",
+      "type": "number"
+    }
+  },
+  "required": [
+    "schema_version",
+    "stages",
+    "planned",
+    "ran",
+    "failed",
+    "not_run",
+    "total_wall_seconds"
+  ],
+  "title": "MANTRA fit pipeline result",
+  "type": "object"
+}

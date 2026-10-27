@@ -110,6 +110,8 @@ fn a_censored_record_leaves_an_incomplete_evaluation_with_every_subject_counted(
     );
 }
 
+const ORAL: &str = "validation/first_order_gaussian/fixtures/oral_combined.model.json";
+const ORAL_EVENTS: &str = "validation/first_order_gaussian/fixtures/oral.events.json";
 const LMM: &str = "validation/first_order_gaussian/fixtures/lmm.model.json";
 const LMM_EVENTS: &str = "validation/first_order_gaussian/fixtures/lmm.events.json";
 
@@ -214,4 +216,81 @@ fn a_first_order_fit_refuses_uncertainty_and_a_marginal_reader_refuses_it() {
         stderr.contains("is a FirstOrderGaussianContinuous stage result"),
         "{stderr}"
     );
+}
+
+#[test]
+fn fit_pipeline_runs_first_order_then_laplace_and_names_the_authoritative_stage() {
+    let dir = scratch("pipeline");
+    let bundle = dir.join("bundle");
+    let output = mantra(&[
+        "fit-pipeline",
+        ORAL,
+        ORAL_EVENTS,
+        "--request",
+        "crates/mantra-cli/tests/fixtures/first_order_then_laplace.pipeline.json",
+        "--bundle",
+        bundle.to_str().unwrap(),
+    ]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let result: Value =
+        serde_json::from_slice(&std::fs::read(bundle.join("pipeline-result.json")).unwrap())
+            .unwrap();
+    assert_eq!(
+        result["schema_version"],
+        "mantra.fit-pipeline-result/v1alpha1"
+    );
+    assert_eq!(result["authoritative_stage"], "laplace");
+    let stages = result["stages"].as_array().unwrap();
+    assert_eq!(
+        stages[0]["outcome"]["result"]["header"]["objective_name"],
+        "FirstOrderGaussianContinuous"
+    );
+    assert_eq!(
+        stages[1]["outcome"]["result"]["header"]["objective_name"],
+        "LaplaceContinuous"
+    );
+    // The default uncertainty is the authoritative stage's alone.
+    assert!(stages[0]["outcome"]["result"]["payload"]["result"]
+        .get("uncertainty")
+        .is_none());
+    assert!(stages[1]["outcome"]["result"]["payload"]["result"]["uncertainty"].is_object());
+    assert_eq!(stages[1]["transfer_in"]["source_stage"], "fo");
+    let manifest: Value =
+        serde_json::from_slice(&std::fs::read(bundle.join("manifest.json")).unwrap()).unwrap();
+    let kinds: Vec<&str> = manifest["artifacts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["kind"].as_str().unwrap())
+        .collect();
+    assert!(kinds.contains(&"fit_pipeline_request") && kinds.contains(&"fit_pipeline_result"));
+    assert_eq!(
+        kinds.iter().filter(|k| **k == "fit_stage_result").count(),
+        2
+    );
+    // A stage result read as a marginal fit is the Laplace stage's fit; the first-order one is
+    // refused by name.
+    let laplace = bundle.join("stage-laplace.json");
+    let fo = bundle.join("stage-fo.json");
+    assert!(mantra(&[
+        "uncertainty",
+        ORAL,
+        ORAL_EVENTS,
+        "--fit-result",
+        laplace.to_str().unwrap()
+    ])
+    .status
+    .success());
+    let refused = mantra(&[
+        "uncertainty",
+        ORAL,
+        ORAL_EVENTS,
+        "--fit-result",
+        fo.to_str().unwrap(),
+    ]);
+    assert!(!refused.status.success());
 }
