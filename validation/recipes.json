@@ -660,6 +660,13 @@
    "reports": [],
    "seconds": 62.1
   },
+  "first-order-recovery-pilot": {
+   "head": "371543c301a995ef9e59886a75f1ac10ebc307fa",
+   "reports": [
+    "validation/first_order_recovery/reports/pilot.json"
+   ],
+   "seconds": 50.7
+  },
   "first-order-sens-tape-bench": {
    "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
    "reports": [],
@@ -1249,14 +1256,14 @@
    "seconds": 881.8
   },
   "validation-large-scale": {
-   "head": "1e4c6ede24e0e7bfbcceb40e7908b2340e8daed8",
+   "head": "371543c301a995ef9e59886a75f1ac10ebc307fa",
    "reports": [
     "validation/large_scale/reports/large_scale_validation_benchmark.json",
     "validation/large_scale/reports/large_scale_verification_summary.json",
     "validation/parallel/reports/parallel_scaling_report.json",
     "validation/parallel/reports/parallel_verification_summary.json"
    ],
-   "seconds": 151.8
+   "seconds": 131.8
   }
  }
 }

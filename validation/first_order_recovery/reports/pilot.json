@@ -42,7 +42,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.3344010410364717,
+      "wall_seconds": 0.3333195000886917,
       "status": "ran",
       "converged": true,
       "objective": 126.9939436905624,
@@ -56,7 +56,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.07896600000094622,
+      "wall_seconds": 0.08025845896918327,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -76,7 +76,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.042235667002387345,
+      "wall_seconds": 0.04232458397746086,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -96,7 +96,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.03949470794759691,
+      "wall_seconds": 0.038628082955256104,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -116,7 +116,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.4054983750684187,
+      "wall_seconds": 0.38975458301138133,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -145,7 +145,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 1.5841186670586467,
+      "wall_seconds": 1.5538927499437705,
       "status": "ran",
       "converged": true,
       "objective": 126.9939436905624,
@@ -159,7 +159,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.3003405419876799,
+      "wall_seconds": 0.30000112508423626,
       "status": "ran",
       "converged": true,
       "objective": 126.99394369056243,
@@ -173,7 +173,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.10475299996323884,
+      "wall_seconds": 0.10342950001358986,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -193,7 +193,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.057245500036515296,
+      "wall_seconds": 0.05752645793836564,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -213,7 +213,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.040574667043983936,
+      "wall_seconds": 0.039277165895327926,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -233,7 +233,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.32952891604509205,
+      "wall_seconds": 0.327922249911353,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -262,7 +262,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 1.4576189999934286,
+      "wall_seconds": 1.419558749999851,
       "status": "ran",
       "converged": true,
       "objective": 126.99394369056239,
@@ -276,7 +276,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.2487412920454517,
+      "wall_seconds": 0.24839245795737952,
       "status": "ran",
       "converged": true,
       "objective": 126.99394369056246,
@@ -290,7 +290,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.09366474999114871,
+      "wall_seconds": 0.093706666957587,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -310,7 +310,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.043082875083200634,
+      "wall_seconds": 0.042948791990056634,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -330,7 +330,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.03944654099177569,
+      "wall_seconds": 0.03966875001788139,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -350,7 +350,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.3310851660789922,
+      "wall_seconds": 0.3233292499789968,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -379,7 +379,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 1.4421072080731392,
+      "wall_seconds": 1.4076464170357212,
       "status": "ran",
       "converged": true,
       "objective": 126.99394369056243,
@@ -393,7 +393,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.3686804580502212,
+      "wall_seconds": 0.3592847090912983,
       "status": "ran",
       "converged": true,
       "objective": 126.99394369056243,
@@ -407,7 +407,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.3716079160803929,
+      "wall_seconds": 0.37808129098266363,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -427,7 +427,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.05420008394867182,
+      "wall_seconds": 0.05359312507789582,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -447,7 +447,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.04229966702405363,
+      "wall_seconds": 0.04257462499663234,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -467,7 +467,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.36333666695281863,
+      "wall_seconds": 0.37125483399722725,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -496,7 +496,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 1.608865207992494,
+      "wall_seconds": 1.5754593749297783,
       "status": "ran",
       "converged": true,
       "objective": 126.99394369056239,
@@ -510,7 +510,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.36782358295749873,
+      "wall_seconds": 0.3587437500245869,
       "status": "ran",
       "converged": true,
       "objective": 126.99394369057183,
@@ -524,7 +524,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.09388295910321176,
+      "wall_seconds": 0.09251770901028067,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -544,7 +544,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.04082175006624311,
+      "wall_seconds": 0.04150641697924584,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -564,7 +564,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.039603416924364865,
+      "wall_seconds": 0.039980375091545284,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -584,7 +584,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.37573899992275983,
+      "wall_seconds": 0.37082583305891603,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -613,7 +613,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 1.0098765840521082,
+      "wall_seconds": 1.016263958066702,
       "status": "ran",
       "converged": true,
       "objective": 126.99394369056242,
@@ -627,7 +627,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.345378625090234,
+      "wall_seconds": 0.3496260829269886,
       "status": "ran",
       "converged": true,
       "objective": 126.99394369056245,
@@ -641,7 +641,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.11918679194059223,
+      "wall_seconds": 0.12017308408394456,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -661,7 +661,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.05672279093414545,
+      "wall_seconds": 0.05686441692523658,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -681,7 +681,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.04084525001235306,
+      "wall_seconds": 0.04316124995239079,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -701,7 +701,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.33372862508986145,
+      "wall_seconds": 0.32964833301957697,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -730,7 +730,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 0.9384983750060201,
+      "wall_seconds": 0.9270309170242399,
       "status": "ran",
       "converged": true,
       "objective": 126.99394369056242,
@@ -744,7 +744,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.30367829208262265,
+      "wall_seconds": 0.3098055000882596,
       "status": "ran",
       "converged": true,
       "objective": 126.9939436905634,
@@ -758,7 +758,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.09026700002141297,
+      "wall_seconds": 0.09150083304848522,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -778,7 +778,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.04367370891850442,
+      "wall_seconds": 0.04144445795100182,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -798,7 +798,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.04005962505470961,
+      "wall_seconds": 0.04029824992176145,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -818,7 +818,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.37788795807864517,
+      "wall_seconds": 0.377578999963589,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -847,7 +847,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 1.0196337499655783,
+      "wall_seconds": 1.008084625005722,
       "status": "ran",
       "converged": true,
       "objective": 126.99394369056242,
@@ -861,7 +861,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.33025420794729143,
+      "wall_seconds": 0.33534612494986504,
       "status": "ran",
       "converged": true,
       "objective": 126.99394369056243,
@@ -875,7 +875,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.34557120804674923,
+      "wall_seconds": 0.3465111249824986,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -895,7 +895,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.045963166980072856,
+      "wall_seconds": 0.04596041701734066,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -915,7 +915,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.04479566600639373,
+      "wall_seconds": 0.04670425003860146,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -935,7 +935,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.40037616703193635,
+      "wall_seconds": 0.40552400005981326,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -964,7 +964,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 1.0183735829778016,
+      "wall_seconds": 1.0233929579844698,
       "status": "ran",
       "converged": true,
       "objective": 126.99394369056242,
@@ -978,7 +978,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "direct_laplace",
-      "wall_seconds": 0.12112479202914983,
+      "wall_seconds": 0.11758550000377,
       "status": "ran",
       "converged": true,
       "objective": 126.99394369056246,
@@ -992,7 +992,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.07703504094388336,
+      "wall_seconds": 0.06411662499886006,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -1012,7 +1012,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.03890658391173929,
+      "wall_seconds": 0.03470083395950496,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -1032,7 +1032,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.04654424998443574,
+      "wall_seconds": 0.04103695903904736,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -1052,7 +1052,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.14321279199793935,
+      "wall_seconds": 0.13577354105655104,
       "initializer": {
         "converged": true,
         "terminal_reason": "converged",
@@ -1081,7 +1081,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "multistart_laplace",
-      "wall_seconds": 0.8400489169871435,
+      "wall_seconds": 0.830616166931577,
       "status": "ran",
       "converged": true,
       "objective": 126.9939436905624,
@@ -1095,7 +1095,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "direct_laplace",
-      "wall_seconds": 0.12188429106026888,
+      "wall_seconds": 0.11539237492252141,
       "status": "ran",
       "converged": true,
       "objective": 126.99394369056515,
@@ -1109,7 +1109,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.0647190409945324,
+      "wall_seconds": 0.06603737501427531,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -1129,7 +1129,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.03572599997278303,
+      "wall_seconds": 0.03425829205662012,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -1149,7 +1149,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.035757290897890925,
+      "wall_seconds": 0.035231332993134856,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -1169,7 +1169,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.1390133750392124,
+      "wall_seconds": 0.14335666701663285,
       "initializer": {
         "converged": true,
         "terminal_reason": "converged",
@@ -1198,7 +1198,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "multistart_laplace",
-      "wall_seconds": 0.7531397920101881,
+      "wall_seconds": 0.7449727919884026,
       "status": "ran",
       "converged": true,
       "objective": 126.99394369056243,
@@ -1212,7 +1212,7 @@
       "start": "eigen_weakest_d5_+",
       "start_kind": "eigen",
       "arm": "direct_laplace",
-      "wall_seconds": 0.1309091669972986,
+      "wall_seconds": 0.11989558301866055,
       "status": "ran",
       "converged": true,
       "objective": 126.99394369056502,
@@ -1226,7 +1226,7 @@
       "start": "eigen_weakest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.06653479195665568,
+      "wall_seconds": 0.06542541703674942,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -1246,7 +1246,7 @@
       "start": "eigen_weakest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.035952750011347234,
+      "wall_seconds": 0.03308066597674042,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -1266,7 +1266,7 @@
       "start": "eigen_weakest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.03581908403430134,
+      "wall_seconds": 0.03367425000760704,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -1286,7 +1286,7 @@
       "start": "eigen_weakest_d5_+",
       "start_kind": "eigen",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.14344129094388336,
+      "wall_seconds": 0.13917758408933878,
       "initializer": {
         "converged": true,
         "terminal_reason": "converged",
@@ -1315,7 +1315,7 @@
       "start": "eigen_weakest_d5_+",
       "start_kind": "eigen",
       "arm": "multistart_laplace",
-      "wall_seconds": 0.8534322080668062,
+      "wall_seconds": 0.82192350004334,
       "status": "ran",
       "converged": true,
       "objective": 126.9939436905624,
@@ -1329,7 +1329,7 @@
       "start": "eigen_weakest_d5_-",
       "start_kind": "eigen",
       "arm": "direct_laplace",
-      "wall_seconds": 0.11866616702172905,
+      "wall_seconds": 0.12056462501641363,
       "status": "ran",
       "converged": true,
       "objective": 126.99394369056246,
@@ -1343,7 +1343,7 @@
       "start": "eigen_weakest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.0636876670178026,
+      "wall_seconds": 0.06388204195536673,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -1363,7 +1363,7 @@
       "start": "eigen_weakest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.03531104209832847,
+      "wall_seconds": 0.034494625055231154,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -1383,7 +1383,7 @@
       "start": "eigen_weakest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.03609516692813486,
+      "wall_seconds": 0.034398999996483326,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -1403,7 +1403,7 @@
       "start": "eigen_weakest_d5_-",
       "start_kind": "eigen",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.14000495802611113,
+      "wall_seconds": 0.13780991605017334,
       "initializer": {
         "converged": true,
         "terminal_reason": "converged",
@@ -1432,7 +1432,7 @@
       "start": "eigen_weakest_d5_-",
       "start_kind": "eigen",
       "arm": "multistart_laplace",
-      "wall_seconds": 0.8659672080539167,
+      "wall_seconds": 0.8451740839518607,
       "status": "ran",
       "converged": true,
       "objective": 126.99394369056242,
@@ -1446,7 +1446,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "direct_laplace",
-      "wall_seconds": 0.07411620893981308,
+      "wall_seconds": 0.07389054109808058,
       "status": "ran",
       "converged": true,
       "objective": 126.99394369056245,
@@ -1460,7 +1460,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.06439062498975545,
+      "wall_seconds": 0.06141187495086342,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -1480,7 +1480,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.033776875003241,
+      "wall_seconds": 0.032941041979938745,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -1500,7 +1500,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.037389582954347134,
+      "wall_seconds": 0.033354958053678274,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -1520,7 +1520,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.0927447919966653,
+      "wall_seconds": 0.09541424992494285,
       "initializer": {
         "converged": true,
         "terminal_reason": "converged",
@@ -1549,7 +1549,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "multistart_laplace",
-      "wall_seconds": 0.7440611249767244,
+      "wall_seconds": 0.7577712089987472,
       "status": "ran",
       "converged": true,
       "objective": 126.99394369056242,
@@ -1563,7 +1563,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.011979250004515052,
+      "wall_seconds": 0.010610374971292913,
       "status": "final_stage_failed",
       "reason": "numerical failure: subject subject-1 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)"
     },
@@ -1572,7 +1572,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.013871042057871819,
+      "wall_seconds": 0.013276834040880203,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -1587,7 +1587,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.013819332933053374,
+      "wall_seconds": 0.013484666938893497,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -1602,7 +1602,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 1.044866457930766,
+      "wall_seconds": 1.0436267079785466,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -1622,7 +1622,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.011608417029492557,
+      "wall_seconds": 0.011802874971181154,
       "initializer": {
         "outcome": "failed"
       },
@@ -1643,7 +1643,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 0.027295249979943037,
+      "wall_seconds": 0.027028209064155817,
       "status": "failed",
       "error": "Error: numerical failure: global search: evaluation_failure: none of the 5 candidates had a value (5 evaluation_error)"
     },
@@ -1652,7 +1652,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.011671417043544352,
+      "wall_seconds": 0.011556667042896152,
       "status": "final_stage_failed",
       "reason": "numerical failure: subject subject-1 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)"
     },
@@ -1661,7 +1661,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.014374749967828393,
+      "wall_seconds": 0.013910416979342699,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -1676,7 +1676,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.014809209038503468,
+      "wall_seconds": 0.014245625003241003,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -1691,7 +1691,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 1.0550836250185966,
+      "wall_seconds": 1.0726446250919253,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -1711,7 +1711,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.011541999992914498,
+      "wall_seconds": 0.01197600003797561,
       "initializer": {
         "outcome": "failed"
       },
@@ -1732,7 +1732,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 0.02945841697510332,
+      "wall_seconds": 0.02908025006763637,
       "status": "failed",
       "error": "Error: numerical failure: global search: evaluation_failure: none of the 5 candidates had a value (5 evaluation_error)"
     },
@@ -1741,7 +1741,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.011054333066567779,
+      "wall_seconds": 0.011457542073912919,
       "status": "final_stage_failed",
       "reason": "numerical failure: subject subject-1 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)"
     },
@@ -1750,7 +1750,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.013637625030241907,
+      "wall_seconds": 0.013386958045884967,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -1765,7 +1765,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.013598250108771026,
+      "wall_seconds": 0.013598124962300062,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -1780,7 +1780,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 1.0455431659938768,
+      "wall_seconds": 1.0612814590567723,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -1800,7 +1800,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.011529042036272585,
+      "wall_seconds": 0.01100079098250717,
       "initializer": {
         "outcome": "failed"
       },
@@ -1821,7 +1821,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 0.028044375008903444,
+      "wall_seconds": 0.026672041974961758,
       "status": "failed",
       "error": "Error: numerical failure: global search: evaluation_failure: none of the 5 candidates had a value (5 evaluation_error)"
     },
@@ -1830,7 +1830,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.010352040990255773,
+      "wall_seconds": 0.010303208022378385,
       "status": "final_stage_failed",
       "reason": "numerical failure: subject subject-1 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)"
     },
@@ -1839,7 +1839,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.013354707974940538,
+      "wall_seconds": 0.01249750005081296,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -1854,7 +1854,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.013127084006555378,
+      "wall_seconds": 0.022218334022909403,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -1869,7 +1869,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 1.0391989999916404,
+      "wall_seconds": 1.0589603750267997,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -1889,7 +1889,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.010157249984331429,
+      "wall_seconds": 0.011012042057700455,
       "initializer": {
         "outcome": "failed"
       },
@@ -1910,7 +1910,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 0.0258703330764547,
+      "wall_seconds": 0.02553937502671033,
       "status": "failed",
       "error": "Error: numerical failure: global search: evaluation_failure: none of the 5 candidates had a value (5 evaluation_error)"
     },
@@ -1919,7 +1919,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.462575540994294,
+      "wall_seconds": 0.4600863339146599,
       "status": "ran",
       "converged": true,
       "objective": 159.4537612002085,
@@ -1933,7 +1933,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 1.1005892909597605,
+      "wall_seconds": 1.1165049580158666,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -1953,7 +1953,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 1.0292041250504553,
+      "wall_seconds": 1.0412394589511678,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -1973,7 +1973,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 1.0115724590141326,
+      "wall_seconds": 1.0216440000804141,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -1993,7 +1993,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.5796339579392225,
+      "wall_seconds": 0.5874539170181379,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -2022,7 +2022,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 2.669451833004132,
+      "wall_seconds": 2.7026047500548884,
       "status": "ran",
       "converged": true,
       "objective": 159.45376119984664,
@@ -2036,7 +2036,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.6831932079512626,
+      "wall_seconds": 0.7037054999964312,
       "status": "ran",
       "converged": true,
       "objective": 163.63004519120054,
@@ -2050,7 +2050,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 1.044969749986194,
+      "wall_seconds": 1.0770834588911384,
       "initializer": {
         "converged": false,
         "terminal_reason": "iteration_budget_exhausted",
@@ -2070,7 +2070,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.7052621659822762,
+      "wall_seconds": 0.7161899589700624,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -2090,7 +2090,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 1.0179744999622926,
+      "wall_seconds": 1.0308615840040147,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -2110,7 +2110,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.7800762499682605,
+      "wall_seconds": 0.7959821670083329,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -2139,7 +2139,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 3.3805994580034167,
+      "wall_seconds": 3.3990773749537766,
       "status": "ran",
       "converged": true,
       "objective": 159.45376119985585,
@@ -2153,7 +2153,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.6522720000939444,
+      "wall_seconds": 0.6450992909958586,
       "status": "ran",
       "converged": true,
       "objective": 159.45376126270097,
@@ -2167,7 +2167,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.17527495801914483,
+      "wall_seconds": 0.17138458299450576,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -2182,7 +2182,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 1.0617482920642942,
+      "wall_seconds": 1.080549915903248,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -2202,7 +2202,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 1.0071810838999227,
+      "wall_seconds": 1.0278774169273674,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -2222,7 +2222,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.5458335829898715,
+      "wall_seconds": 0.554695500060916,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -2251,7 +2251,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 3.2779080000473186,
+      "wall_seconds": 3.3711160420207307,
       "status": "ran",
       "converged": true,
       "objective": 159.45376119999338,
@@ -2265,7 +2265,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.5048657919978723,
+      "wall_seconds": 0.510532374959439,
       "status": "ran",
       "converged": true,
       "objective": 159.45376119993557,
@@ -2279,7 +2279,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.1720277500571683,
+      "wall_seconds": 0.172738500055857,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -2294,7 +2294,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.34968250000383705,
+      "wall_seconds": 0.35232612502295524,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -2309,7 +2309,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 1.0069798330077901,
+      "wall_seconds": 1.0139480420621112,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -2329,7 +2329,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.5430017919279635,
+      "wall_seconds": 0.539915082976222,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -2358,7 +2358,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 3.1105418750084937,
+      "wall_seconds": 3.152573583065532,
       "status": "ran",
       "converged": true,
       "objective": 159.45376119993557,
@@ -2372,7 +2372,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "direct_laplace",
-      "wall_seconds": 0.1596289169974625,
+      "wall_seconds": 0.16190204094164073,
       "status": "ran",
       "converged": true,
       "objective": 159.45376120102742,
@@ -2386,7 +2386,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 1.1188274170272052,
+      "wall_seconds": 1.194930832949467,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -2406,7 +2406,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.9984820419922471,
+      "wall_seconds": 1.0753934580134228,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -2426,7 +2426,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 1.0075236670672894,
+      "wall_seconds": 1.105803000042215,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -2446,7 +2446,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.19256904104258865,
+      "wall_seconds": 0.18995491706300527,
       "initializer": {
         "converged": true,
         "terminal_reason": "converged",
@@ -2475,7 +2475,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "multistart_laplace",
-      "wall_seconds": 2.067668459028937,
+      "wall_seconds": 2.144842333975248,
       "status": "ran",
       "converged": true,
       "objective": 159.4537610157576,
@@ -2489,7 +2489,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "direct_laplace",
-      "wall_seconds": 0.14653745898976922,
+      "wall_seconds": 0.14596604101825505,
       "status": "ran",
       "converged": true,
       "objective": 159.45376119982475,
@@ -2503,7 +2503,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 1.0952887079911307,
+      "wall_seconds": 1.1966547080082819,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -2523,7 +2523,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 1.0106699999887496,
+      "wall_seconds": 1.0213749579852447,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -2543,7 +2543,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 1.0029283328913152,
+      "wall_seconds": 1.018984540947713,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -2563,7 +2563,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.17327412497252226,
+      "wall_seconds": 0.17606600001454353,
       "initializer": {
         "converged": true,
         "terminal_reason": "converged",
@@ -2592,7 +2592,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "multistart_laplace",
-      "wall_seconds": 1.3626549580367282,
+      "wall_seconds": 1.3671333749080077,
       "status": "ran",
       "converged": true,
       "objective": 159.45376119982456,
@@ -2606,7 +2606,7 @@
       "start": "eigen_weakest_d5_+",
       "start_kind": "eigen",
       "arm": "direct_laplace",
-      "wall_seconds": 0.7700937089975923,
+      "wall_seconds": 0.7709236249793321,
       "status": "ran",
       "converged": true,
       "objective": 159.453761203032,
@@ -2620,7 +2620,7 @@
       "start": "eigen_weakest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.1842284589074552,
+      "wall_seconds": 0.1816516249673441,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -2635,7 +2635,7 @@
       "start": "eigen_weakest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 1.0130411660065874,
+      "wall_seconds": 1.014169582980685,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -2655,7 +2655,7 @@
       "start": "eigen_weakest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 1.0012950000818819,
+      "wall_seconds": 1.0174806250724941,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -2675,7 +2675,7 @@
       "start": "eigen_weakest_d5_+",
       "start_kind": "eigen",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.7303470000624657,
+      "wall_seconds": 0.7367530419724062,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -2704,7 +2704,7 @@
       "start": "eigen_weakest_d5_+",
       "start_kind": "eigen",
       "arm": "multistart_laplace",
-      "wall_seconds": 2.1738347079372033,
+      "wall_seconds": 2.294905374990776,
       "status": "ran",
       "converged": true,
       "objective": 159.45376120260374,
@@ -2718,7 +2718,7 @@
       "start": "eigen_weakest_d5_-",
       "start_kind": "eigen",
       "arm": "direct_laplace",
-      "wall_seconds": 0.23030525003559887,
+      "wall_seconds": 0.23141108406707644,
       "status": "ran",
       "converged": true,
       "objective": 159.453762167271,
@@ -2732,7 +2732,7 @@
       "start": "eigen_weakest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 1.0687847919762135,
+      "wall_seconds": 1.1011404580203816,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -2752,7 +2752,7 @@
       "start": "eigen_weakest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 1.239672707975842,
+      "wall_seconds": 1.253688249969855,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -2772,7 +2772,7 @@
       "start": "eigen_weakest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 1.0144423749297857,
+      "wall_seconds": 1.022877209004946,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -2792,7 +2792,7 @@
       "start": "eigen_weakest_d5_-",
       "start_kind": "eigen",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.26452879200223833,
+      "wall_seconds": 0.26481091696769,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -2821,7 +2821,7 @@
       "start": "eigen_weakest_d5_-",
       "start_kind": "eigen",
       "arm": "multistart_laplace",
-      "wall_seconds": 1.7200989589327946,
+      "wall_seconds": 1.8183442909503356,
       "status": "ran",
       "converged": true,
       "objective": 159.4537612022378,
@@ -2835,7 +2835,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "direct_laplace",
-      "wall_seconds": 0.14404437493067235,
+      "wall_seconds": 0.14256966696120799,
       "status": "ran",
       "converged": true,
       "objective": 159.4537612051868,
@@ -2849,7 +2849,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 1.0964742499636486,
+      "wall_seconds": 1.1068399579962716,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -2869,7 +2869,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 1.0492470839526504,
+      "wall_seconds": 1.049955042079091,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -2889,7 +2889,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 1.0141917909495533,
+      "wall_seconds": 1.0181401249719784,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -2909,7 +2909,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.17279379197862,
+      "wall_seconds": 0.17441950005013496,
       "initializer": {
         "converged": true,
         "terminal_reason": "converged",
@@ -2938,7 +2938,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "multistart_laplace",
-      "wall_seconds": 1.4639604580588639,
+      "wall_seconds": 1.4687700410140678,
       "status": "ran",
       "converged": true,
       "objective": 159.4537612051867,
@@ -2952,7 +2952,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.9970422920305282,
+      "wall_seconds": 0.9904661659384146,
       "status": "ran",
       "converged": false,
       "objective": 139.10095014824572,
@@ -2966,7 +2966,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 1.3772781250299886,
+      "wall_seconds": 1.4337081669364125,
       "initializer": {
         "converged": false,
         "terminal_reason": "objective_resolution",
@@ -2986,7 +2986,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.49868074990808964,
+      "wall_seconds": 0.5722281669732183,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -3006,7 +3006,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.2989484580466524,
+      "wall_seconds": 0.36241237504873425,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -3026,7 +3026,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 1.2671125830383971,
+      "wall_seconds": 1.2814323339844123,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -3055,7 +3055,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 5.940976583980955,
+      "wall_seconds": 5.925654000020586,
       "status": "ran",
       "converged": true,
       "objective": 71.03894671536318,
@@ -3069,7 +3069,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 1.261751833022572,
+      "wall_seconds": 1.25453574990388,
       "status": "ran",
       "converged": false,
       "objective": 184.84782014246392,
@@ -3083,7 +3083,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 1.1399341670330614,
+      "wall_seconds": 1.1231509160716087,
       "initializer": {
         "converged": false,
         "terminal_reason": "objective_resolution",
@@ -3103,7 +3103,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.15656045905780047,
+      "wall_seconds": 0.1576346670044586,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -3118,7 +3118,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.30821962491609156,
+      "wall_seconds": 0.319167917012237,
       "initializer": {
         "converged": false,
         "terminal_reason": "iteration_budget_exhausted",
@@ -3138,7 +3138,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 1.4152204159181565,
+      "wall_seconds": 1.451857417006977,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -3167,7 +3167,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 4.689051084103994,
+      "wall_seconds": 4.746226291055791,
       "status": "ran",
       "converged": true,
       "objective": 71.03895344547718,
@@ -3181,7 +3181,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.9859307920560241,
+      "wall_seconds": 0.9871763749979436,
       "status": "ran",
       "converged": false,
       "objective": 116.12858223337868,
@@ -3195,7 +3195,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 1.230193000053987,
+      "wall_seconds": 1.2374030000064522,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -3215,7 +3215,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.4566821249900386,
+      "wall_seconds": 0.4575065829558298,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -3235,7 +3235,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.30039570794906467,
+      "wall_seconds": 0.2996717499336228,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -3255,7 +3255,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 1.1127282499801368,
+      "wall_seconds": 1.1063904170878232,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -3284,7 +3284,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 5.343543707975186,
+      "wall_seconds": 5.399463999900036,
       "status": "ran",
       "converged": true,
       "objective": 71.03894804874291,
@@ -3298,7 +3298,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.992539917002432,
+      "wall_seconds": 1.0017079169629142,
       "status": "ran",
       "converged": false,
       "objective": 183.98580371278712,
@@ -3312,7 +3312,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.47916208300739527,
+      "wall_seconds": 0.47746433306019753,
       "initializer": {
         "converged": false,
         "terminal_reason": "iteration_budget_exhausted",
@@ -3332,7 +3332,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.32465454202611,
+      "wall_seconds": 0.3253166669746861,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -3352,7 +3352,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.39198712492361665,
+      "wall_seconds": 0.3901406660443172,
       "initializer": {
         "converged": false,
         "terminal_reason": "iteration_budget_exhausted",
@@ -3372,7 +3372,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 1.4079807079397142,
+      "wall_seconds": 1.4135431660106406,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -3401,7 +3401,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 4.58815450000111,
+      "wall_seconds": 4.599659125087783,
       "status": "ran",
       "converged": true,
       "objective": 71.03894677422386,
@@ -3415,7 +3415,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 1.083252290962264,
+      "wall_seconds": 1.08846658305265,
       "status": "ran",
       "converged": false,
       "objective": 145.5568972008324,
@@ -3429,7 +3429,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.12896929203998297,
+      "wall_seconds": 0.12996779207605869,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -3444,7 +3444,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 1.4034502909053117,
+      "wall_seconds": 1.4144170409999788,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -3464,7 +3464,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.3707207499537617,
+      "wall_seconds": 0.38644354208372533,
       "initializer": {
         "converged": false,
         "terminal_reason": "iteration_budget_exhausted",
@@ -3484,7 +3484,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 1.1500579999992624,
+      "wall_seconds": 1.1472462080419064,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -3513,7 +3513,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 5.174876416916959,
+      "wall_seconds": 5.13762895797845,
       "status": "ran",
       "converged": false,
       "objective": 92.15707999395701,
@@ -3527,7 +3527,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 1.1651191250421107,
+      "wall_seconds": 1.1820570840500295,
       "status": "ran",
       "converged": false,
       "objective": 125.6190147702779,
@@ -3541,7 +3541,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 1.1899555419804528,
+      "wall_seconds": 1.203697458957322,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -3561,7 +3561,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 1.2946494169300422,
+      "wall_seconds": 1.3067259159870446,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -3581,7 +3581,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 1.1531340419314802,
+      "wall_seconds": 1.168800082989037,
       "initializer": {
         "converged": false,
         "terminal_reason": "iteration_budget_exhausted",
@@ -3601,7 +3601,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 1.4278109580045566,
+      "wall_seconds": 1.4373115830821916,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -3630,7 +3630,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 4.943399292067625,
+      "wall_seconds": 4.950645333039574,
       "status": "ran",
       "converged": true,
       "objective": 71.03894680004629,
@@ -3644,7 +3644,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.6532813749508932,
+      "wall_seconds": 0.6649354579858482,
       "status": "ran",
       "converged": false,
       "objective": 171.0998943778225,
@@ -3658,7 +3658,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.06160512496717274,
+      "wall_seconds": 0.061548583093099296,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -3678,7 +3678,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 1.3933773749740794,
+      "wall_seconds": 1.3935040419455618,
       "initializer": {
         "converged": false,
         "terminal_reason": "iteration_budget_exhausted",
@@ -3698,7 +3698,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.312863125000149,
+      "wall_seconds": 0.3105688339564949,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -3718,7 +3718,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 1.4813347079325467,
+      "wall_seconds": 1.4847555420128629,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -3747,7 +3747,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 5.157458125031553,
+      "wall_seconds": 5.189254333032295,
       "status": "ran",
       "converged": true,
       "objective": 71.03894786173575,
@@ -3761,7 +3761,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.30540599999949336,
+      "wall_seconds": 0.3112524169264361,
       "status": "ran",
       "converged": false,
       "objective": 4303.345407447053,
@@ -3775,7 +3775,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.635540375020355,
+      "wall_seconds": 0.6453784590121359,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -3795,7 +3795,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.402438584016636,
+      "wall_seconds": 0.40952941693831235,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -3810,7 +3810,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 1.660719000035897,
+      "wall_seconds": 1.6662568749161437,
       "initializer": {
         "converged": false,
         "terminal_reason": "radius_exhausted",
@@ -3830,7 +3830,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.11501637508627027,
+      "wall_seconds": 0.11695649998728186,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -3854,7 +3854,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 3.2168770829448476,
+      "wall_seconds": 3.2310927079524845,
       "status": "ran",
       "converged": false,
       "objective": 220.16028976497552,
@@ -3868,7 +3868,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "direct_laplace",
-      "wall_seconds": 0.29241354193072766,
+      "wall_seconds": 0.3000228750752285,
       "status": "ran",
       "converged": true,
       "objective": 71.03894671541983,
@@ -3882,7 +3882,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.36306820798199624,
+      "wall_seconds": 0.3686967499088496,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -3902,7 +3902,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.2785607920959592,
+      "wall_seconds": 0.28271249996032566,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -3922,7 +3922,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.27577745798043907,
+      "wall_seconds": 0.2744773750891909,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -3942,7 +3942,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.3378601250005886,
+      "wall_seconds": 0.33748920797370374,
       "initializer": {
         "converged": true,
         "terminal_reason": "converged",
@@ -3971,7 +3971,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "multistart_laplace",
-      "wall_seconds": 3.8008737079799175,
+      "wall_seconds": 3.8171974170254543,
       "status": "ran",
       "converged": true,
       "objective": 71.03894671544697,
@@ -3985,7 +3985,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "direct_laplace",
-      "wall_seconds": 0.3783149579539895,
+      "wall_seconds": 0.37444483395665884,
       "status": "ran",
       "converged": true,
       "objective": 71.0389475602929,
@@ -3999,7 +3999,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.36988595803268254,
+      "wall_seconds": 0.3668704590527341,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -4019,7 +4019,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.28370333404745907,
+      "wall_seconds": 0.28093295788858086,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -4039,7 +4039,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.27222629205789417,
+      "wall_seconds": 0.27462012507021427,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -4059,7 +4059,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.425349458004348,
+      "wall_seconds": 0.4250309580238536,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -4088,7 +4088,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "multistart_laplace",
-      "wall_seconds": 3.436191709013656,
+      "wall_seconds": 3.4443122500088066,
       "status": "ran",
       "converged": true,
       "objective": 71.03894756029287,
@@ -4102,7 +4102,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "direct_laplace",
-      "wall_seconds": 0.2957852919353172,
+      "wall_seconds": 0.30037866602651775,
       "status": "ran",
       "converged": true,
       "objective": 71.03897077275367,
@@ -4116,7 +4116,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.35577395802829415,
+      "wall_seconds": 0.3608403329271823,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -4136,7 +4136,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.2806151669938117,
+      "wall_seconds": 0.28376895911060274,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -4156,7 +4156,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.29657608293928206,
+      "wall_seconds": 0.30291629198472947,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -4176,7 +4176,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.3744206669507548,
+      "wall_seconds": 0.38005954190157354,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -4205,7 +4205,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "multistart_laplace",
-      "wall_seconds": 3.6361563749378547,
+      "wall_seconds": 3.6668991249753162,
       "status": "ran",
       "converged": true,
       "objective": 71.03894671725082,
@@ -4219,7 +4219,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 1.3088606670498848,
+      "wall_seconds": 1.271625875029713,
       "status": "ran",
       "converged": false,
       "objective": 221.00185709086028,
@@ -4233,7 +4233,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 1.5308548329630867,
+      "wall_seconds": 1.443849749979563,
       "initializer": {
         "converged": false,
         "terminal_reason": "iteration_budget_exhausted",
@@ -4253,7 +4253,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.3813705830834806,
+      "wall_seconds": 0.3624718750361353,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -4273,7 +4273,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.23880920791998506,
+      "wall_seconds": 0.23404658399522305,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -4293,7 +4293,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 1.6006627909373492,
+      "wall_seconds": 1.5577927909325808,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -4322,7 +4322,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 5.017200000002049,
+      "wall_seconds": 4.931606666999869,
       "status": "ran",
       "converged": true,
       "objective": 146.14086005819362,
@@ -4336,7 +4336,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 1.293539167032577,
+      "wall_seconds": 1.303738750051707,
       "status": "ran",
       "converged": false,
       "objective": 214.78700959061632,
@@ -4350,7 +4350,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.18996437499299645,
+      "wall_seconds": 0.201242332928814,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -4365,7 +4365,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 1.0507080419920385,
+      "wall_seconds": 1.048839750001207,
       "initializer": {
         "converged": false,
         "terminal_reason": "evaluation_budget_exhausted",
@@ -4385,7 +4385,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.2925849170424044,
+      "wall_seconds": 0.31601837498601526,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -4405,7 +4405,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 1.5447155829751864,
+      "wall_seconds": 1.523778000031598,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -4434,7 +4434,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 5.3182369590504095,
+      "wall_seconds": 5.177403833949938,
       "status": "ran",
       "converged": true,
       "objective": 146.14086005607172,
@@ -4448,7 +4448,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.41275429201778024,
+      "wall_seconds": 0.4085936249466613,
       "status": "ran",
       "converged": false,
       "objective": 243.50815013894396,
@@ -4462,7 +4462,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 1.4094724169699475,
+      "wall_seconds": 1.4062856659293175,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -4482,7 +4482,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.3097109169466421,
+      "wall_seconds": 0.3126777090365067,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -4502,7 +4502,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.2340421669650823,
+      "wall_seconds": 0.23979808297008276,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -4522,7 +4522,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 1.4215661250054836,
+      "wall_seconds": 1.4389280419563875,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -4551,7 +4551,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 3.946229291963391,
+      "wall_seconds": 3.8632764159701765,
       "status": "ran",
       "converged": true,
       "objective": 146.14086005604355,
@@ -4565,7 +4565,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.8192890000063926,
+      "wall_seconds": 0.8058977080509067,
       "status": "ran",
       "converged": true,
       "objective": 146.1408603681165,
@@ -4579,7 +4579,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 1.3418373750755563,
+      "wall_seconds": 1.3338502501137555,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -4599,7 +4599,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.44332820805720985,
+      "wall_seconds": 0.4383612920064479,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -4619,7 +4619,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.23790508299134672,
+      "wall_seconds": 0.23342662502545863,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -4639,7 +4639,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.7749860420590267,
+      "wall_seconds": 0.7800442909356207,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -4668,7 +4668,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 4.170765625080094,
+      "wall_seconds": 4.1198716250946745,
       "status": "ran",
       "converged": true,
       "objective": 146.14086005855683,
@@ -4682,7 +4682,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.8142518328968436,
+      "wall_seconds": 0.8217085830401629,
       "status": "ran",
       "converged": true,
       "objective": 146.14086022634095,
@@ -4696,7 +4696,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.3470402089878917,
+      "wall_seconds": 0.3455975839169696,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -4716,7 +4716,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.22997270908672363,
+      "wall_seconds": 0.2287506249267608,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -4736,7 +4736,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.22278366598766297,
+      "wall_seconds": 0.22419024992268533,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -4756,7 +4756,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.8608829160220921,
+      "wall_seconds": 0.8409292090218514,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -4785,7 +4785,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 4.221743292058818,
+      "wall_seconds": 4.171058167004958,
       "status": "ran",
       "converged": true,
       "objective": 146.14086005614075,
@@ -4799,7 +4799,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 1.119096041074954,
+      "wall_seconds": 1.1178817499894649,
       "status": "ran",
       "converged": true,
       "objective": 146.1408600560765,
@@ -4813,7 +4813,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 1.6907178749097511,
+      "wall_seconds": 1.685949958045967,
       "initializer": {
         "converged": false,
         "terminal_reason": "iteration_budget_exhausted",
@@ -4833,7 +4833,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 1.7887897089822218,
+      "wall_seconds": 1.7869720420567319,
       "initializer": {
         "converged": false,
         "terminal_reason": "evaluation_budget_exhausted",
@@ -4853,7 +4853,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.22269100008998066,
+      "wall_seconds": 0.22738716599997133,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -4873,7 +4873,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 1.364230417064391,
+      "wall_seconds": 1.3714494589949027,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -4902,7 +4902,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 5.821450417046435,
+      "wall_seconds": 5.816358041018248,
       "status": "ran",
       "converged": true,
       "objective": 146.14086005607646,
@@ -4916,7 +4916,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.8839600828941911,
+      "wall_seconds": 0.8629687499487773,
       "status": "ran",
       "converged": true,
       "objective": 146.14086011095628,
@@ -4930,7 +4930,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.08120975003112108,
+      "wall_seconds": 0.07584404200315475,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -4950,7 +4950,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.26758950005751103,
+      "wall_seconds": 0.26677441701758653,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -4970,7 +4970,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.2545754590537399,
+      "wall_seconds": 0.25941591593436897,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -4990,7 +4990,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.9768289589555934,
+      "wall_seconds": 0.9729954169597477,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -5019,7 +5019,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 4.179697374929674,
+      "wall_seconds": 4.171714709023945,
       "status": "ran",
       "converged": true,
       "objective": 146.14086006407098,
@@ -5033,7 +5033,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.9686735830036923,
+      "wall_seconds": 0.9612065419787541,
       "status": "ran",
       "converged": true,
       "objective": 146.14086007476433,
@@ -5047,7 +5047,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.07406058302149177,
+      "wall_seconds": 0.07592616695910692,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -5067,7 +5067,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.1878579999320209,
+      "wall_seconds": 0.18017816706560552,
       "initializer": {
         "converged": false,
         "terminal_reason": "iteration_budget_exhausted",
@@ -5082,7 +5082,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.26090774999465793,
+      "wall_seconds": 0.24834379204548895,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -5102,7 +5102,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 1.012967957998626,
+      "wall_seconds": 0.9897306659258902,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -5131,7 +5131,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 4.479076666990295,
+      "wall_seconds": 4.361088124918751,
       "status": "ran",
       "converged": true,
       "objective": 146.14086005608016,
@@ -5145,7 +5145,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "direct_laplace",
-      "wall_seconds": 0.22910458408296108,
+      "wall_seconds": 0.2112397919408977,
       "status": "ran",
       "converged": true,
       "objective": 146.14086019966737,
@@ -5159,7 +5159,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.33266529091633856,
+      "wall_seconds": 0.33162212499883026,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -5179,7 +5179,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.21657008293550462,
+      "wall_seconds": 0.21603391598910093,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -5199,7 +5199,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.21589179197326303,
+      "wall_seconds": 0.2153834579512477,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -5219,7 +5219,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.25133025005925447,
+      "wall_seconds": 0.25295766699127853,
       "initializer": {
         "converged": true,
         "terminal_reason": "converged",
@@ -5248,7 +5248,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "multistart_laplace",
-      "wall_seconds": 2.3903492079116404,
+      "wall_seconds": 2.3753143749199808,
       "status": "ran",
       "converged": true,
       "objective": 146.14085996348362,
@@ -5262,7 +5262,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "direct_laplace",
-      "wall_seconds": 0.23909616691526026,
+      "wall_seconds": 0.23943770793266594,
       "status": "ran",
       "converged": true,
       "objective": 146.14086010590805,
@@ -5276,7 +5276,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.3418545420281589,
+      "wall_seconds": 0.3380940000060946,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -5296,7 +5296,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.21600450004916638,
+      "wall_seconds": 0.21284433302935213,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -5316,7 +5316,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.21685716602951288,
+      "wall_seconds": 0.21431795903481543,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -5336,7 +5336,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.2782536669401452,
+      "wall_seconds": 0.2743935000617057,
       "initializer": {
         "converged": true,
         "terminal_reason": "converged",
@@ -5365,7 +5365,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "multistart_laplace",
-      "wall_seconds": 2.144978040945716,
+      "wall_seconds": 2.1543692080304027,
       "status": "ran",
       "converged": true,
       "objective": 146.14086005611102,
@@ -5379,7 +5379,7 @@
       "start": "eigen_weakest_d5_+",
       "start_kind": "eigen",
       "arm": "direct_laplace",
-      "wall_seconds": 0.30686216591857374,
+      "wall_seconds": 0.2652155419345945,
       "status": "ran",
       "converged": true,
       "objective": 146.14086005638353,
@@ -5393,7 +5393,7 @@
       "start": "eigen_weakest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.3901063329540193,
+      "wall_seconds": 0.3604658750118688,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -5413,7 +5413,7 @@
       "start": "eigen_weakest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.22841108299326152,
+      "wall_seconds": 0.22827595798298717,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -5433,7 +5433,7 @@
       "start": "eigen_weakest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.2289477080339566,
+      "wall_seconds": 0.22406187502201647,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -5453,7 +5453,7 @@
       "start": "eigen_weakest_d5_+",
       "start_kind": "eigen",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.30540325003676116,
+      "wall_seconds": 0.29897012503352016,
       "initializer": {
         "converged": true,
         "terminal_reason": "converged",
@@ -5482,7 +5482,7 @@
       "start": "eigen_weakest_d5_+",
       "start_kind": "eigen",
       "arm": "multistart_laplace",
-      "wall_seconds": 2.0505447910400108,
+      "wall_seconds": 2.0497046660166234,
       "status": "ran",
       "converged": true,
       "objective": 146.14086005603778,
@@ -5496,7 +5496,7 @@
       "start": "eigen_weakest_d5_-",
       "start_kind": "eigen",
       "arm": "direct_laplace",
-      "wall_seconds": 0.21710766688920557,
+      "wall_seconds": 0.21347862493712455,
       "status": "ran",
       "converged": true,
       "objective": 146.1408600567412,
@@ -5510,7 +5510,7 @@
       "start": "eigen_weakest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.3292201249860227,
+      "wall_seconds": 0.3241932080127299,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -5530,7 +5530,7 @@
       "start": "eigen_weakest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.21549066703300923,
+      "wall_seconds": 0.20945841702632606,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -5550,7 +5550,7 @@
       "start": "eigen_weakest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.21931683307047933,
+      "wall_seconds": 0.21257308300118893,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -5570,7 +5570,7 @@
       "start": "eigen_weakest_d5_-",
       "start_kind": "eigen",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.26612583303358406,
+      "wall_seconds": 0.25004499999340624,
       "initializer": {
         "converged": true,
         "terminal_reason": "converged",
@@ -5599,7 +5599,7 @@
       "start": "eigen_weakest_d5_-",
       "start_kind": "eigen",
       "arm": "multistart_laplace",
-      "wall_seconds": 2.333094874978997,
+      "wall_seconds": 2.2853754579555243,
       "status": "ran",
       "converged": true,
       "objective": 146.1408600561055,
@@ -5613,7 +5613,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "direct_laplace",
-      "wall_seconds": 0.19467620796058327,
+      "wall_seconds": 0.19523087504785508,
       "status": "ran",
       "converged": true,
       "objective": 146.1408600886292,
@@ -5627,7 +5627,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.3450907910009846,
+      "wall_seconds": 0.374934040941298,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -5647,7 +5647,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.22873945895116776,
+      "wall_seconds": 0.23880162497516721,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -5667,7 +5667,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.2257834590272978,
+      "wall_seconds": 0.2298614999745041,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -5687,7 +5687,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.23427437501959503,
+      "wall_seconds": 0.25014495896175504,
       "initializer": {
         "converged": true,
         "terminal_reason": "converged",
@@ -5716,7 +5716,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "multistart_laplace",
-      "wall_seconds": 2.289188750088215,
+      "wall_seconds": 2.2550778329605237,
       "status": "ran",
       "converged": true,
       "objective": 146.1408600612805,
@@ -5730,7 +5730,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.9142812499776483,
+      "wall_seconds": 0.9043853329494596,
       "status": "ran",
       "converged": false,
       "objective": 89.13282280869801,
@@ -5744,7 +5744,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.10757829202339053,
+      "wall_seconds": 0.1064254998927936,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -5759,7 +5759,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.1000425829552114,
+      "wall_seconds": 0.09706054104026407,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -5774,7 +5774,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.3702072079759091,
+      "wall_seconds": 0.36520141595974565,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -5794,7 +5794,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.7427014580462128,
+      "wall_seconds": 0.7336745830252767,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -5823,7 +5823,7 @@
       "start": "adverse_f+_r+_o+_c1",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 4.073658333043568,
+      "wall_seconds": 4.029538000002503,
       "status": "ran",
       "converged": true,
       "objective": 55.5298027976472,
@@ -5837,7 +5837,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.8486570829991251,
+      "wall_seconds": 0.8359754999401048,
       "status": "ran",
       "converged": false,
       "objective": 102.80623044879465,
@@ -5851,7 +5851,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.6099763329839334,
+      "wall_seconds": 0.6173629589611664,
       "initializer": {
         "converged": false,
         "terminal_reason": "iteration_budget_exhausted",
@@ -5871,7 +5871,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.7825324170989916,
+      "wall_seconds": 0.7714001670246944,
       "initializer": {
         "converged": false,
         "terminal_reason": "evaluation_budget_exhausted",
@@ -5891,7 +5891,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.33514325006399304,
+      "wall_seconds": 0.3273904169909656,
       "initializer": {
         "converged": false,
         "terminal_reason": "iteration_budget_exhausted",
@@ -5911,7 +5911,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 1.087902083992958,
+      "wall_seconds": 1.07439833402168,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -5940,7 +5940,7 @@
       "start": "adverse_f+_r+_o-_c0",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 4.572940499987453,
+      "wall_seconds": 4.4952640410047024,
       "status": "ran",
       "converged": false,
       "objective": 55.590180672042756,
@@ -5954,7 +5954,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.32929679192602634,
+      "wall_seconds": 0.3378054579952732,
       "status": "ran",
       "converged": false,
       "objective": 158.35821051702206,
@@ -5968,7 +5968,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.9607406249269843,
+      "wall_seconds": 0.9588175830431283,
       "initializer": {
         "converged": true,
         "terminal_reason": "objective_resolution",
@@ -5988,7 +5988,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.9372545420192182,
+      "wall_seconds": 0.9405971659580246,
       "initializer": {
         "converged": false,
         "terminal_reason": "iteration_budget_exhausted",
@@ -6008,7 +6008,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.6556999159511179,
+      "wall_seconds": 0.6532467500073835,
       "initializer": {
         "converged": false,
         "terminal_reason": "iteration_budget_exhausted",
@@ -6028,7 +6028,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.9987504159798846,
+      "wall_seconds": 0.9966009579366073,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -6057,7 +6057,7 @@
       "start": "adverse_f+_r-_o+_c0",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 3.4381793329957873,
+      "wall_seconds": 3.3877879169303924,
       "status": "ran",
       "converged": false,
       "objective": 92.74710559417626,
@@ -6071,7 +6071,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.8884300410281867,
+      "wall_seconds": 0.9039651659550145,
       "status": "ran",
       "converged": false,
       "objective": 115.32999867959113,
@@ -6085,7 +6085,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.5687825840432197,
+      "wall_seconds": 0.5758400419726968,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -6105,7 +6105,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.47712670895271003,
+      "wall_seconds": 0.47302325000055134,
       "initializer": {
         "converged": false,
         "terminal_reason": "iteration_budget_exhausted",
@@ -6125,7 +6125,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.4310442080022767,
+      "wall_seconds": 0.42433504201471806,
       "initializer": {
         "converged": false,
         "terminal_reason": "iteration_budget_exhausted",
@@ -6145,7 +6145,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.39626595797017217,
+      "wall_seconds": 0.3855902499053627,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -6174,7 +6174,7 @@
       "start": "adverse_f+_r-_o-_c1",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 4.389760875026695,
+      "wall_seconds": 4.342846459010616,
       "status": "ran",
       "converged": false,
       "objective": 97.0470222319174,
@@ -6188,7 +6188,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.5309927499620244,
+      "wall_seconds": 0.5381058750208467,
       "status": "ran",
       "converged": true,
       "objective": 55.529802022512605,
@@ -6202,7 +6202,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.6927488750079647,
+      "wall_seconds": 0.7016719999955967,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -6222,7 +6222,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.013710541068576276,
+      "wall_seconds": 0.013234667014330626,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -6237,7 +6237,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.21522300003562123,
+      "wall_seconds": 0.2118152080802247,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -6257,7 +6257,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.7439745409647003,
+      "wall_seconds": 0.7471088329330087,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -6286,7 +6286,7 @@
       "start": "adverse_f-_r+_o+_c0",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 3.5361981670139357,
+      "wall_seconds": 3.5745705000590533,
       "status": "ran",
       "converged": true,
       "objective": 55.529809495797785,
@@ -6300,7 +6300,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.874240499921143,
+      "wall_seconds": 0.8865728750824928,
       "status": "ran",
       "converged": true,
       "objective": 55.52980324517881,
@@ -6314,7 +6314,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.1134877500589937,
+      "wall_seconds": 0.11580458399839699,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -6329,7 +6329,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 1.3906890830257908,
+      "wall_seconds": 1.3789357079658657,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -6349,7 +6349,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.28604266699403524,
+      "wall_seconds": 0.2905432089464739,
       "initializer": {
         "converged": false,
         "terminal_reason": "iteration_budget_exhausted",
@@ -6369,7 +6369,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.6332404169952497,
+      "wall_seconds": 0.6346862909849733,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -6398,7 +6398,7 @@
       "start": "adverse_f-_r+_o-_c1",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 3.483246582909487,
+      "wall_seconds": 3.432813207968138,
       "status": "ran",
       "converged": true,
       "objective": 55.529802168227434,
@@ -6412,7 +6412,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.8771490409271792,
+      "wall_seconds": 0.896743124932982,
       "status": "ran",
       "converged": true,
       "objective": 55.52980200935817,
@@ -6426,7 +6426,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.04404908395372331,
+      "wall_seconds": 0.04219704098068178,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -6446,7 +6446,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.35018070798832923,
+      "wall_seconds": 0.36856487498153,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -6466,7 +6466,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.24047499999869615,
+      "wall_seconds": 0.2472180420299992,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -6486,7 +6486,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.7053132500732318,
+      "wall_seconds": 0.720804666983895,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -6515,7 +6515,7 @@
       "start": "adverse_f-_r-_o+_c1",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 4.578417042037472,
+      "wall_seconds": 4.556843666010536,
       "status": "ran",
       "converged": true,
       "objective": 55.52980200934425,
@@ -6529,7 +6529,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "direct_laplace",
-      "wall_seconds": 0.7145644170232117,
+      "wall_seconds": 0.7052814579801634,
       "status": "ran",
       "converged": true,
       "objective": 55.52980392198004,
@@ -6543,7 +6543,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.0423119580373168,
+      "wall_seconds": 0.04281558305956423,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -6563,7 +6563,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.5442207499872893,
+      "wall_seconds": 0.540387750021182,
       "initializer": {
         "converged": false,
         "terminal_reason": "no_admissible_direction",
@@ -6583,7 +6583,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.3139563339063898,
+      "wall_seconds": 0.309112208080478,
       "initializer": {
         "converged": false,
         "terminal_reason": "iteration_budget_exhausted",
@@ -6603,7 +6603,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.8440569170052186,
+      "wall_seconds": 0.8522060409886762,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -6632,7 +6632,7 @@
       "start": "adverse_f-_r-_o-_c0",
       "start_kind": "adverse",
       "arm": "multistart_laplace",
-      "wall_seconds": 3.3811345829162747,
+      "wall_seconds": 3.4395654590334743,
       "status": "ran",
       "converged": true,
       "objective": 55.529802092410364,
@@ -6646,7 +6646,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "direct_laplace",
-      "wall_seconds": 0.19393204106017947,
+      "wall_seconds": 0.19317970797419548,
       "status": "ran",
       "converged": true,
       "objective": 55.52980445438716,
@@ -6660,7 +6660,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.3697187079815194,
+      "wall_seconds": 0.3750647089909762,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -6680,7 +6680,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.3009609589353204,
+      "wall_seconds": 0.2995471670292318,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -6700,7 +6700,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.3409730000421405,
+      "wall_seconds": 0.3463766670320183,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -6720,7 +6720,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.2863291670801118,
+      "wall_seconds": 0.29787695896811783,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -6749,7 +6749,7 @@
       "start": "eigen_strongest_d5_+",
       "start_kind": "eigen",
       "arm": "multistart_laplace",
-      "wall_seconds": 2.4603671670192853,
+      "wall_seconds": 2.442359749926254,
       "status": "ran",
       "converged": true,
       "objective": 55.52980284280841,
@@ -6763,7 +6763,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "direct_laplace",
-      "wall_seconds": 0.3917522920528427,
+      "wall_seconds": 0.40221862494945526,
       "status": "ran",
       "converged": true,
       "objective": 55.5298020093438,
@@ -6777,7 +6777,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.36907124996650964,
+      "wall_seconds": 0.36579820804763585,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -6797,7 +6797,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.5412621669238433,
+      "wall_seconds": 0.5292726249899715,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -6817,7 +6817,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.3700666659278795,
+      "wall_seconds": 0.36564758291933686,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -6837,7 +6837,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.4838049579411745,
+      "wall_seconds": 0.4837937499396503,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -6866,7 +6866,7 @@
       "start": "eigen_strongest_d5_-",
       "start_kind": "eigen",
       "arm": "multistart_laplace",
-      "wall_seconds": 3.0263902919832617,
+      "wall_seconds": 3.047779000014998,
       "status": "ran",
       "converged": true,
       "objective": 55.52980200934381,
@@ -6880,7 +6880,7 @@
       "start": "eigen_weakest_d5_+",
       "start_kind": "eigen",
       "arm": "direct_laplace",
-      "wall_seconds": 0.2761903749778867,
+      "wall_seconds": 0.275657125050202,
       "status": "ran",
       "converged": true,
       "objective": 55.52980409384226,
@@ -6894,7 +6894,7 @@
       "start": "eigen_weakest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.4025400000391528,
+      "wall_seconds": 0.40197579097002745,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -6914,7 +6914,7 @@
       "start": "eigen_weakest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.2843703330727294,
+      "wall_seconds": 0.29561124998144805,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -6934,7 +6934,7 @@
       "start": "eigen_weakest_d5_+",
       "start_kind": "eigen",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.28553724999073893,
+      "wall_seconds": 0.29355004196986556,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -6954,7 +6954,7 @@
       "start": "eigen_weakest_d5_+",
       "start_kind": "eigen",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.3822330420371145,
+      "wall_seconds": 0.37071183300577104,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -6983,7 +6983,7 @@
       "start": "eigen_weakest_d5_+",
       "start_kind": "eigen",
       "arm": "multistart_laplace",
-      "wall_seconds": 2.4842711669625714,
+      "wall_seconds": 2.4886039999546483,
       "status": "ran",
       "converged": true,
       "objective": 55.52980200934353,
@@ -6997,7 +6997,7 @@
       "start": "eigen_weakest_d5_-",
       "start_kind": "eigen",
       "arm": "direct_laplace",
-      "wall_seconds": 0.3875565000344068,
+      "wall_seconds": 0.38559775007888675,
       "status": "ran",
       "converged": true,
       "objective": 55.52980867832623,
@@ -7011,7 +7011,7 @@
       "start": "eigen_weakest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.3447785839671269,
+      "wall_seconds": 0.34687749994918704,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -7031,7 +7031,7 @@
       "start": "eigen_weakest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.34859304199926555,
+      "wall_seconds": 0.34802241693250835,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -7051,7 +7051,7 @@
       "start": "eigen_weakest_d5_-",
       "start_kind": "eigen",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.40041095903143287,
+      "wall_seconds": 0.39838070794939995,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -7071,7 +7071,7 @@
       "start": "eigen_weakest_d5_-",
       "start_kind": "eigen",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.44545037508942187,
+      "wall_seconds": 0.44509879196994007,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -7100,7 +7100,7 @@
       "start": "eigen_weakest_d5_-",
       "start_kind": "eigen",
       "arm": "multistart_laplace",
-      "wall_seconds": 2.194881667033769,
+      "wall_seconds": 2.191475624917075,
       "status": "ran",
       "converged": true,
       "objective": 55.52980202540733,
@@ -7114,7 +7114,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "direct_laplace",
-      "wall_seconds": 0.257471791934222,
+      "wall_seconds": 0.2561552081024274,
       "status": "ran",
       "converged": true,
       "objective": 55.529803986004474,
@@ -7128,7 +7128,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "fo_chart_quasi_newton",
-      "wall_seconds": 0.3135384999914095,
+      "wall_seconds": 0.30366508301813155,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -7148,7 +7148,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "fo_fisher_line_search",
-      "wall_seconds": 0.31942175002768636,
+      "wall_seconds": 0.31838783307466656,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -7168,7 +7168,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "fo_fisher_trust_region",
-      "wall_seconds": 0.34722529200371355,
+      "wall_seconds": 0.3392729168990627,
       "initializer": {
         "converged": true,
         "terminal_reason": "geometric_gradient",
@@ -7188,7 +7188,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "laplace_trust_region_control",
-      "wall_seconds": 0.3284312919713557,
+      "wall_seconds": 0.31746470904909074,
       "initializer": {
         "converged": false,
         "terminal_reason": "not_converged",
@@ -7217,7 +7217,7 @@
       "start": "ordinary",
       "start_kind": "ordinary",
       "arm": "multistart_laplace",
-      "wall_seconds": 2.7293810829287395,
+      "wall_seconds": 2.7592005420010537,
       "status": "ran",
       "converged": true,
       "objective": 55.529802009497736,
@@ -7236,12 +7236,12 @@
           "recovered": 5,
           "recovered_interval": [
             0.5655085052479191,
-            1.0000000000000002
+            1.0
           ],
           "failed": 0,
           "not_run": 0,
-          "median_wall_seconds": 0.19467620796058327,
-          "p90_wall_seconds": 0.2957852919353172
+          "median_wall_seconds": 0.19523087504785508,
+          "p90_wall_seconds": 0.30037866602651775
         },
         "adverse": {
           "planned": 40,
@@ -7252,8 +7252,8 @@
           ],
           "failed": 4,
           "not_run": 0,
-          "median_wall_seconds": 0.6831932079512626,
-          "p90_wall_seconds": 1.1651191250421107
+          "median_wall_seconds": 0.7037054999964312,
+          "p90_wall_seconds": 1.1820570840500295
         },
         "eigen": {
           "planned": 18,
@@ -7264,8 +7264,8 @@
           ],
           "failed": 0,
           "not_run": 0,
-          "median_wall_seconds": 0.23030525003559887,
-          "p90_wall_seconds": 0.3917522920528427
+          "median_wall_seconds": 0.23141108406707644,
+          "p90_wall_seconds": 0.40221862494945526
         }
       },
       "fo_chart_quasi_newton": {
@@ -7278,8 +7278,8 @@
           ],
           "failed": 0,
           "not_run": 0,
-          "median_wall_seconds": 0.3450907910009846,
-          "p90_wall_seconds": 1.0964742499636486
+          "median_wall_seconds": 0.3608403329271823,
+          "p90_wall_seconds": 1.1068399579962716
         },
         "adverse": {
           "planned": 40,
@@ -7290,8 +7290,8 @@
           ],
           "failed": 10,
           "not_run": 0,
-          "median_wall_seconds": 0.18996437499299645,
-          "p90_wall_seconds": 1.3772781250299886
+          "median_wall_seconds": 0.201242332928814,
+          "p90_wall_seconds": 1.4062856659293175
         },
         "eigen": {
           "planned": 18,
@@ -7302,8 +7302,8 @@
           ],
           "failed": 1,
           "not_run": 0,
-          "median_wall_seconds": 0.36306820798199624,
-          "p90_wall_seconds": 1.0952887079911307
+          "median_wall_seconds": 0.3604658750118688,
+          "p90_wall_seconds": 1.194930832949467
         }
       },
       "fo_fisher_line_search": {
@@ -7316,8 +7316,8 @@
           ],
           "failed": 0,
           "not_run": 0,
-          "median_wall_seconds": 0.2806151669938117,
-          "p90_wall_seconds": 1.0492470839526504
+          "median_wall_seconds": 0.28376895911060274,
+          "p90_wall_seconds": 1.049955042079091
         },
         "adverse": {
           "planned": 40,
@@ -7328,8 +7328,8 @@
           ],
           "failed": 10,
           "not_run": 0,
-          "median_wall_seconds": 0.34968250000383705,
-          "p90_wall_seconds": 1.3906890830257908
+          "median_wall_seconds": 0.35232612502295524,
+          "p90_wall_seconds": 1.3789357079658657
         },
         "eigen": {
           "planned": 18,
@@ -7340,8 +7340,8 @@
           ],
           "failed": 0,
           "not_run": 0,
-          "median_wall_seconds": 0.28370333404745907,
-          "p90_wall_seconds": 1.0130411660065874
+          "median_wall_seconds": 0.28271249996032566,
+          "p90_wall_seconds": 1.0753934580134228
         }
       },
       "fo_fisher_trust_region": {
@@ -7354,8 +7354,8 @@
           ],
           "failed": 0,
           "not_run": 0,
-          "median_wall_seconds": 0.29657608293928206,
-          "p90_wall_seconds": 1.0141917909495533
+          "median_wall_seconds": 0.30291629198472947,
+          "p90_wall_seconds": 1.0181401249719784
         },
         "adverse": {
           "planned": 40,
@@ -7366,8 +7366,8 @@
           ],
           "failed": 0,
           "not_run": 0,
-          "median_wall_seconds": 0.30039570794906467,
-          "p90_wall_seconds": 1.0455431659938768
+          "median_wall_seconds": 0.3105688339564949,
+          "p90_wall_seconds": 1.0612814590567723
         },
         "eigen": {
           "planned": 18,
@@ -7378,8 +7378,8 @@
           ],
           "failed": 0,
           "not_run": 0,
-          "median_wall_seconds": 0.27577745798043907,
-          "p90_wall_seconds": 1.0075236670672894
+          "median_wall_seconds": 0.27462012507021427,
+          "p90_wall_seconds": 1.022877209004946
         }
       },
       "laplace_trust_region_control": {
@@ -7388,12 +7388,12 @@
           "recovered": 5,
           "recovered_interval": [
             0.5655085052479191,
-            1.0000000000000002
+            1.0
           ],
           "failed": 0,
           "not_run": 0,
-          "median_wall_seconds": 0.23427437501959503,
-          "p90_wall_seconds": 0.3744206669507548
+          "median_wall_seconds": 0.25014495896175504,
+          "p90_wall_seconds": 0.38005954190157354
         },
         "adverse": {
           "planned": 40,
@@ -7404,8 +7404,8 @@
           ],
           "failed": 5,
           "not_run": 0,
-          "median_wall_seconds": 0.7439745409647003,
-          "p90_wall_seconds": 1.4278109580045566
+          "median_wall_seconds": 0.7471088329330087,
+          "p90_wall_seconds": 1.451857417006977
         },
         "eigen": {
           "planned": 18,
@@ -7416,8 +7416,8 @@
           ],
           "failed": 0,
           "not_run": 0,
-          "median_wall_seconds": 0.2782536669401452,
-          "p90_wall_seconds": 0.4838049579411745
+          "median_wall_seconds": 0.2743935000617057,
+          "p90_wall_seconds": 0.4837937499396503
         }
       },
       "conditional_moment": {
@@ -7425,7 +7425,7 @@
           "planned": 5,
           "recovered": 0,
           "recovered_interval": [
-            -2.7755575615628914e-17,
+            0.0,
             0.43449149475208104
           ],
           "failed": 0,
@@ -7437,7 +7437,7 @@
           "planned": 40,
           "recovered": 0,
           "recovered_interval": [
-            -6.938893903907228e-18,
+            0.0,
             0.08762453925039232
           ],
           "failed": 0,
@@ -7464,12 +7464,12 @@
           "recovered": 5,
           "recovered_interval": [
             0.5655085052479191,
-            1.0000000000000002
+            1.0
           ],
           "failed": 0,
           "not_run": 0,
-          "median_wall_seconds": 2.289188750088215,
-          "p90_wall_seconds": 3.6361563749378547
+          "median_wall_seconds": 2.2550778329605237,
+          "p90_wall_seconds": 3.6668991249753162
         },
         "adverse": {
           "planned": 40,
@@ -7480,8 +7480,8 @@
           ],
           "failed": 4,
           "not_run": 0,
-          "median_wall_seconds": 3.5361981670139357,
-          "p90_wall_seconds": 5.3182369590504095
+          "median_wall_seconds": 3.5745705000590533,
+          "p90_wall_seconds": 5.189254333032295
         },
         "eigen": {
           "planned": 18,
@@ -7492,12 +7492,12 @@
           ],
           "failed": 0,
           "not_run": 0,
-          "median_wall_seconds": 2.1738347079372033,
-          "p90_wall_seconds": 3.436191709013656
+          "median_wall_seconds": 2.191475624917075,
+          "p90_wall_seconds": 3.4443122500088066
         }
       }
     }
   },
-  "head": "4cff389444cad7c96da51d2a4c74a2e4a4ba9f24",
-  "working_tree_dirty": true
+  "head": "371543c301a995ef9e59886a75f1ac10ebc307fa",
+  "working_tree_dirty": false
 }
