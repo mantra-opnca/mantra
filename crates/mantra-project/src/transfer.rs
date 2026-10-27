@@ -60,6 +60,17 @@ pub fn fit_estimates_of(store: &Store, attempt_id: &str) -> Result<(FitResult, S
     }
 }
 
+/// Where a fit attempt left its own objective: whether it converged and whether its reported
+/// point is a complete finite evaluation (issue #305: what a pipeline's continuation policy
+/// reads before a transfer from it).
+pub fn fit_standing_of(store: &Store, attempt_id: &str) -> Result<(bool, bool)> {
+    let (source, _, _) = source_fit(store, attempt_id)?;
+    Ok(match &source {
+        SourceFit::Marginal(result) => (result.converged, result.objective.is_finite()),
+        SourceFit::Stage(stage) => (stage.header.converged, stage.header.finite_accepted_point),
+    })
+}
+
 /// What a fit attempt recorded: a marginal fit's estimates (`fit_estimates`) or a stage result
 /// (`fit_stage_result`, issue #305).
 enum SourceFit {

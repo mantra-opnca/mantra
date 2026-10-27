@@ -1215,6 +1215,12 @@ enum Command {
         /// uncalibrated `provisional_v0` preset.
         #[arg(long)]
         fisher_rao_request: Option<PathBuf>,
+        /// A `mantra.fit-stage-request/v1alpha1` document: the optimizer and the whole fit
+        /// configuration of one pipeline stage (issue #305), the form a project's stage attempt
+        /// runs. It refuses every flag that sets the optimizer or the configuration; runtime
+        /// policy, held parameters and uncertainty flags still apply.
+        #[arg(long)]
+        stage_request: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long)]
@@ -1234,7 +1240,6 @@ enum Command {
         model: PathBuf,
         events: PathBuf,
         /// The `mantra.fit-pipeline-request/v1alpha1` document.
-        #[arg(long)]
         request: PathBuf,
         #[command(flatten)]
         runtime: RuntimePolicyArgs,
@@ -2467,6 +2472,13 @@ PFIM; issue #49)",
             contract_schema::<fit::pipeline::PipelineResult>(
                 fit::pipeline::FIT_PIPELINE_RESULT_SCHEMA,
                 "MANTRA fit pipeline result",
+            )?,
+        ),
+        (
+            "fit-stage-request.schema.json",
+            contract_schema::<fit::pipeline::StageFitRequest>(
+                fit::pipeline::FIT_STAGE_REQUEST_SCHEMA,
+                "MANTRA fit stage request",
             )?,
         ),
         (
@@ -5506,11 +5518,36 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             population_objective,
             first_order_information,
             fisher_rao_request,
+            stage_request,
             output,
             bundle,
             overwrite,
             latent_coordinates,
         } => {
+            let flag_config_is_default = max_iterations == fit::FitConfig::default().max_iterations
+                && optimizer == fit::OptimizerKind::default_kind().name()
+                && population_objective == "marginal-integral"
+                && first_order_information.is_none()
+                && fisher_rao_request.is_none()
+                && search_request.is_none()
+                && fixed_effect_metric == "auto"
+                && latent_coordinates == "centered"
+                && audit.conditional_hessian_flag_below.is_none()
+                && audit.covariance_pivot_floor.is_none()
+                && marginal.agq_nodes.is_none()
+                && marginal.agq_grid_factor.is_none()
+                && stopping.policy()?.is_default()
+                && saddle.request()?.is_default();
+            let stage_request: Option<fit::pipeline::StageFitRequest> =
+                stage_request.as_deref().map(read_json).transpose()?;
+            if let Some(stage) = &stage_request {
+                anyhow::ensure!(
+                    flag_config_is_default,
+                    "--stage-request sets the optimizer and the whole fit configuration; it \
+                     cannot be combined with a flag that sets either (issue #305)"
+                );
+                stage.validate().map_err(anyhow::Error::msg)?;
+            }
             let population_objective =
                 population_objective_of(&population_objective, first_order_information.as_deref())?;
             let fisher_rao: Option<fit::FisherRaoTrustRegionPolicy> =
@@ -5555,7 +5592,15 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 fisher_rao,
                 ..fit::FitConfig::default()
             };
-            let opt_kind: fit::OptimizerKind = optimizer.parse().map_err(anyhow::Error::msg)?;
+            let (config, opt_kind) = match &stage_request {
+                Some(stage) => (stage.config.clone(), stage.optimizer),
+                None => (
+                    config,
+                    optimizer
+                        .parse::<fit::OptimizerKind>()
+                        .map_err(anyhow::Error::msg)?,
+                ),
+            };
             let policy = runtime.policy(generic_ode_solver, marginal.max_points())?;
             let threads = runtime.threads;
             if config.population_objective.first_order().is_some() {
@@ -5573,9 +5618,17 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                      FirstOrderGaussianContinuous fit has none of (issue #305)"
                 );
                 let _phase = ctx.progress.phase("fit");
-                let stage =
-                    fit::stage::fit_stage("fit", opt_kind, &plan, &population, &policy, &config)
-                        .map_err(anyhow::Error::msg)?;
+                let stage = fit::stage::fit_stage(
+                    stage_request
+                        .as_ref()
+                        .map_or("fit", |stage| stage.stage_id.as_str()),
+                    opt_kind,
+                    &plan,
+                    &population,
+                    &policy,
+                    &config,
+                )
+                .map_err(anyhow::Error::msg)?;
                 let failures = stage.header.standing.failed_subjects;
                 ctx.progress.failures("failed_subjects", failures);
                 if let Some(ref bundle_dir) = bundle {

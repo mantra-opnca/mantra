@@ -288,6 +288,12 @@
     "runs": "Tests every commit (`cargo test -p mantra-information --test first_order_gaussian`); `just first-order-gaussian` (about 45 s, run by `just validation`)"
   },
   {
+    "dir": "first_order_recovery",
+    "evidence": "The preregistered poor-start ablation of issue #305: direct LaplaceContinuous/rtr against first-order recovery stages (chart quasi-Newton, full-Fisher line search, full-Fisher trust region), a same-target Laplace control, the #307 conditional-moment arm (not run until it lands) and an equal-work multistart control, on identical fixtures and starts, every failure in its denominator. Draft protocol: the development pilot sets the thresholds the owner freezes before the held-out phase may run.",
+    "tier": "on demand",
+    "runs": "`just first-order-recovery-smoke` (seconds, run by `just validation`); `just first-order-recovery-pilot` (development fixtures); `just first-order-recovery-held-out` (refused until the protocol is frozen)"
+  },
+  {
     "dir": "frem",
     "evidence": "Full random-effects models (issue #212): the joint observed-data likelihood of responses and baseline covariates against an independent stacked-Gaussian oracle (complete, partial and all-missing subjects; a recorded-unit change), the objective each wrong implementation would report, the translation identity, B_S/V_S against the sweep and the closures' derivatives (`exactness/`); recovery through `frem construct`, `fit` and `frem report` under MCAR, MAR and stress cases, the identity with a conventional fixed-effect model on complete data, the CLI support matrix and runtime; Pharmpy's FREM post-processing at matched inputs (`pharmpy/`); categorical covariates (issue #302, `categorical/`): nominal ones under the general location model against an independent finite-mixture oracle and ordinal ones under the latent threshold model against the oracle's conditioning, the Laplace gap and Genz's bivariate normal against quadrature (`categorical/exactness/`), and recovery of a four-level nominal covariate with a sparse level against Gaussian-dummy and per-dummy-threshold controls, with an ordinal arm.",
     "tier": "on demand",

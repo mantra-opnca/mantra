@@ -238,7 +238,7 @@ its records do not show complete.
 - #176: a tuning sweep is a project activity whose candidates are revisions and whose runs are
   attempts; its summary can accompany the selected standalone bundle without a bundle per
   candidate.
-- #180: the stages of a sequential fit are attempts linked by `initialized_from`.
+- #180: the stages of a sequential fit are attempts linked by `initialized_from`. A `fit-pipeline` step (issue #305, `docs/fit-pipeline.md`) is run that way: `project submit` starts a detached driver job (`project drive-pipeline`) that runs each stage as a `fit --stage-request` step of its own, on the step's revision or on the revision `initialized_from` its source stage's attempt (the same transfer `project transfer` makes, with an unconverged source accepted only under the stage's continuation policy), and writes `mantra.project-pipeline-run/v1alpha1` with every stage's attempt, revision and standing. A transfer reads a first-order stage's `fit_stage_result` as it reads a marginal fit's `fit_estimates`.
 - #202: a prior from a fit consumes a qualified uncertainty artifact by digest, never a name or
   an untyped parameter copy.
 - #236: an example from the library is a root with `imported_from` the library's digest.

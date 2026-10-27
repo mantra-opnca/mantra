@@ -1,0 +1,103 @@
+{
+ "schema": "mantra.first-order-recovery-protocol/v1alpha1",
+ "issue": 305,
+ "frozen": false,
+ "frozen_digest": null,
+ "note": "Draft. The pilot runs on development fixtures only and sets the thresholds below; the owner freezes them (frozen = the date, frozen_digest = protocol_digest of this document) before the held-out phase may run. Every change after the freeze is an amendment with its date and reason.",
+ "amendments": [],
+ "arms": [
+  "direct_laplace",
+  "fo_chart_quasi_newton",
+  "fo_fisher_line_search",
+  "fo_fisher_trust_region",
+  "laplace_trust_region_control",
+  "conditional_moment",
+  "multistart_laplace"
+ ],
+ "budgets": {
+  "final_stage_iterations": 60,
+  "first_order_iterations": 100,
+  "first_order_evaluations": 300,
+  "control_short_iterations": 10
+ },
+ "first_order_rules": null,
+ "multistart": {
+  "starts": 4,
+  "offset": 1.0
+ },
+ "eigen_distances": [
+  5
+ ],
+ "pilot_reference_basin_nats": 0.01,
+ "thresholds": {
+  "reference_basin_nats": null,
+  "oracle_tolerances": {
+   "value_relative": 1e-12,
+   "score_in_fisher_sd": 1e-10,
+   "fisher_in_fisher_sd": 1e-10
+  },
+  "minimum_adverse_recovery_improvement": null,
+  "improvement_interval_rule": null,
+  "ordinary_start_noninferiority_margin": null,
+  "maximum_median_total_cost_ratio": null,
+  "maximum_p90_total_cost_ratio": null,
+  "common_target_objective_margin_nats": null,
+  "unit_rescaling_tolerance": null,
+  "relaxed_execution_tolerance": null
+ },
+ "phases": {
+  "smoke": {
+   "split": "development",
+   "fixtures": [
+    "lmm"
+   ],
+   "adverse_starts": [
+    "adverse_f+_r+_o+_c1"
+   ],
+   "eigen_starts": false
+  },
+  "pilot": {
+   "split": "development",
+   "fixtures": [
+    "oral_rich",
+    "oral_sparse",
+    "oral_high_iiv_proportional",
+    "oral_near_boundary_omega",
+    "lmm"
+   ],
+   "adverse_starts": [
+    "adverse_f-_r-_o-_c0",
+    "adverse_f-_r-_o+_c1",
+    "adverse_f-_r+_o-_c1",
+    "adverse_f-_r+_o+_c0",
+    "adverse_f+_r-_o-_c1",
+    "adverse_f+_r-_o+_c0",
+    "adverse_f+_r+_o-_c0",
+    "adverse_f+_r+_o+_c1"
+   ],
+   "eigen_starts": true
+  },
+  "held_out": {
+   "split": "held_out",
+   "fixtures": [
+    "oral_rich",
+    "oral_sparse",
+    "oral_high_iiv_proportional",
+    "oral_near_boundary_omega",
+    "lmm"
+   ],
+   "eigen_starts": true
+  }
+ },
+ "outcome": {
+  "primary": "the proportion of all planned starts whose final LaplaceContinuous / rtr stage is a valid converged fit with no flagged conditional-Hessian block and an objective within reference_basin_nats of the fixture's reference fit (rtr from the truth with four times the final-stage budget); every initializer failure, downstream failure and not-run arm counts against its arm",
+  "secondary": [
+   "final objective and its gap",
+   "conditional-Hessian findings",
+   "failed subjects",
+   "final-stage iterations",
+   "initializer stop and evaluations",
+   "wall seconds of the whole arm (single-threaded), median and p90"
+  ]
+ }
+}

@@ -105,6 +105,25 @@
   "write": true
  },
  {
+  "script": "render_first_order_recovery.py",
+  "args": [
+   "--mode",
+   "smoke"
+  ],
+  "write": true
+ },
+ {
+  "script": "render_first_order_recovery.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/first_order_recovery/reports/pilot.json"
+  ]
+ },
+ {
   "script": "render_design_simest.py",
   "args": [
    "--mode",

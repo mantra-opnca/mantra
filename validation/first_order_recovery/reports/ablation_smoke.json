@@ -1,0 +1,434 @@
+{
+  "phase": "smoke",
+  "split": "development",
+  "protocol_frozen": false,
+  "references": {
+    "lmm": {
+      "objective": 126.99394369056245,
+      "converged": true
+    }
+  },
+  "runs": [
+    {
+      "fixture": "lmm",
+      "start": "adverse_f+_r+_o+_c1",
+      "start_kind": "adverse",
+      "arm": "direct_laplace",
+      "wall_seconds": 0.3534030830487609,
+      "status": "ran",
+      "converged": true,
+      "objective": 126.9939436905624,
+      "reference_gap": -4.263256414560601e-14,
+      "conditional_hessian_flagged": 0,
+      "final_iterations": 36,
+      "failed_subjects": 0
+    },
+    {
+      "fixture": "lmm",
+      "start": "adverse_f+_r+_o+_c1",
+      "start_kind": "adverse",
+      "arm": "fo_chart_quasi_newton",
+      "wall_seconds": 0.10163825005292892,
+      "initializer": {
+        "converged": true,
+        "terminal_reason": "geometric_gradient",
+        "iterations": 31,
+        "objective_evaluations": 82
+      },
+      "status": "ran",
+      "converged": true,
+      "objective": 126.99394369057889,
+      "reference_gap": 1.6441958905488718e-11,
+      "conditional_hessian_flagged": 0,
+      "final_iterations": 1,
+      "failed_subjects": 0
+    },
+    {
+      "fixture": "lmm",
+      "start": "adverse_f+_r+_o+_c1",
+      "start_kind": "adverse",
+      "arm": "fo_fisher_line_search",
+      "wall_seconds": 0.06395241699647158,
+      "initializer": {
+        "converged": true,
+        "terminal_reason": "geometric_gradient",
+        "iterations": 17,
+        "objective_evaluations": 19
+      },
+      "status": "ran",
+      "converged": true,
+      "objective": 126.99394369056623,
+      "reference_gap": 3.780087354243733e-12,
+      "conditional_hessian_flagged": 0,
+      "final_iterations": 1,
+      "failed_subjects": 0
+    },
+    {
+      "fixture": "lmm",
+      "start": "adverse_f+_r+_o+_c1",
+      "start_kind": "adverse",
+      "arm": "fo_fisher_trust_region",
+      "wall_seconds": 0.04124345805030316,
+      "initializer": {
+        "converged": true,
+        "terminal_reason": "geometric_gradient",
+        "iterations": 13,
+        "objective_evaluations": 14
+      },
+      "status": "ran",
+      "converged": true,
+      "objective": 126.99394369057694,
+      "reference_gap": 1.4495071809506044e-11,
+      "conditional_hessian_flagged": 0,
+      "final_iterations": 1,
+      "failed_subjects": 0
+    },
+    {
+      "fixture": "lmm",
+      "start": "adverse_f+_r+_o+_c1",
+      "start_kind": "adverse",
+      "arm": "laplace_trust_region_control",
+      "wall_seconds": 0.393627249985002,
+      "initializer": {
+        "converged": false,
+        "terminal_reason": "not_converged",
+        "iterations": 10,
+        "objective_evaluations": 11
+      },
+      "status": "ran",
+      "converged": true,
+      "objective": 126.99394369056243,
+      "reference_gap": -1.4210854715202004e-14,
+      "conditional_hessian_flagged": 0,
+      "final_iterations": 29,
+      "failed_subjects": 0
+    },
+    {
+      "fixture": "lmm",
+      "start": "adverse_f+_r+_o+_c1",
+      "start_kind": "adverse",
+      "arm": "conditional_moment",
+      "wall_seconds": 0.0,
+      "status": "not_run",
+      "reason": "#307 has not landed"
+    },
+    {
+      "fixture": "lmm",
+      "start": "adverse_f+_r+_o+_c1",
+      "start_kind": "adverse",
+      "arm": "multistart_laplace",
+      "wall_seconds": 1.5568659999407828,
+      "status": "ran",
+      "converged": true,
+      "objective": 126.9939436905624,
+      "reference_gap": -4.263256414560601e-14,
+      "conditional_hessian_flagged": 0,
+      "final_iterations": 36,
+      "failed_subjects": 0
+    },
+    {
+      "fixture": "lmm",
+      "start": "ordinary",
+      "start_kind": "ordinary",
+      "arm": "direct_laplace",
+      "wall_seconds": 0.0903454590588808,
+      "status": "ran",
+      "converged": true,
+      "objective": 126.99394369056245,
+      "reference_gap": 0.0,
+      "conditional_hessian_flagged": 0,
+      "final_iterations": 5,
+      "failed_subjects": 0
+    },
+    {
+      "fixture": "lmm",
+      "start": "ordinary",
+      "start_kind": "ordinary",
+      "arm": "fo_chart_quasi_newton",
+      "wall_seconds": 0.0848541670711711,
+      "initializer": {
+        "converged": true,
+        "terminal_reason": "geometric_gradient",
+        "iterations": 10,
+        "objective_evaluations": 50
+      },
+      "status": "ran",
+      "converged": true,
+      "objective": 126.993943690565,
+      "reference_gap": 2.5579538487363607e-12,
+      "conditional_hessian_flagged": 0,
+      "final_iterations": 1,
+      "failed_subjects": 0
+    },
+    {
+      "fixture": "lmm",
+      "start": "ordinary",
+      "start_kind": "ordinary",
+      "arm": "fo_fisher_line_search",
+      "wall_seconds": 0.036669834051281214,
+      "initializer": {
+        "converged": true,
+        "terminal_reason": "geometric_gradient",
+        "iterations": 4,
+        "objective_evaluations": 5
+      },
+      "status": "ran",
+      "converged": true,
+      "objective": 126.99394369056265,
+      "reference_gap": 1.9895196601282805e-13,
+      "conditional_hessian_flagged": 0,
+      "final_iterations": 1,
+      "failed_subjects": 0
+    },
+    {
+      "fixture": "lmm",
+      "start": "ordinary",
+      "start_kind": "ordinary",
+      "arm": "fo_fisher_trust_region",
+      "wall_seconds": 0.03315791697241366,
+      "initializer": {
+        "converged": true,
+        "terminal_reason": "geometric_gradient",
+        "iterations": 4,
+        "objective_evaluations": 5
+      },
+      "status": "ran",
+      "converged": true,
+      "objective": 126.99394369056265,
+      "reference_gap": 1.9895196601282805e-13,
+      "conditional_hessian_flagged": 0,
+      "final_iterations": 1,
+      "failed_subjects": 0
+    },
+    {
+      "fixture": "lmm",
+      "start": "ordinary",
+      "start_kind": "ordinary",
+      "arm": "laplace_trust_region_control",
+      "wall_seconds": 0.1200601669261232,
+      "initializer": {
+        "converged": true,
+        "terminal_reason": "converged",
+        "iterations": 5,
+        "objective_evaluations": 6
+      },
+      "status": "ran",
+      "converged": true,
+      "objective": 126.99394369056247,
+      "reference_gap": 2.842170943040401e-14,
+      "conditional_hessian_flagged": 0,
+      "final_iterations": 1,
+      "failed_subjects": 0
+    },
+    {
+      "fixture": "lmm",
+      "start": "ordinary",
+      "start_kind": "ordinary",
+      "arm": "conditional_moment",
+      "wall_seconds": 0.0,
+      "status": "not_run",
+      "reason": "#307 has not landed"
+    },
+    {
+      "fixture": "lmm",
+      "start": "ordinary",
+      "start_kind": "ordinary",
+      "arm": "multistart_laplace",
+      "wall_seconds": 0.7750876670470461,
+      "status": "ran",
+      "converged": true,
+      "objective": 126.99394369056242,
+      "reference_gap": -2.842170943040401e-14,
+      "conditional_hessian_flagged": 0,
+      "final_iterations": 5,
+      "failed_subjects": 0
+    }
+  ],
+  "summary": {
+    "reference_basin_nats_used": 0.01,
+    "arms": {
+      "direct_laplace": {
+        "ordinary": {
+          "planned": 1,
+          "recovered": 1,
+          "recovered_interval": [
+            0.20654329147389294,
+            1.0
+          ],
+          "failed": 0,
+          "not_run": 0,
+          "median_wall_seconds": 0.0903454590588808,
+          "p90_wall_seconds": 0.0903454590588808
+        },
+        "adverse": {
+          "planned": 1,
+          "recovered": 1,
+          "recovered_interval": [
+            0.20654329147389294,
+            1.0
+          ],
+          "failed": 0,
+          "not_run": 0,
+          "median_wall_seconds": 0.3534030830487609,
+          "p90_wall_seconds": 0.3534030830487609
+        }
+      },
+      "fo_chart_quasi_newton": {
+        "ordinary": {
+          "planned": 1,
+          "recovered": 1,
+          "recovered_interval": [
+            0.20654329147389294,
+            1.0
+          ],
+          "failed": 0,
+          "not_run": 0,
+          "median_wall_seconds": 0.0848541670711711,
+          "p90_wall_seconds": 0.0848541670711711
+        },
+        "adverse": {
+          "planned": 1,
+          "recovered": 1,
+          "recovered_interval": [
+            0.20654329147389294,
+            1.0
+          ],
+          "failed": 0,
+          "not_run": 0,
+          "median_wall_seconds": 0.10163825005292892,
+          "p90_wall_seconds": 0.10163825005292892
+        }
+      },
+      "fo_fisher_line_search": {
+        "ordinary": {
+          "planned": 1,
+          "recovered": 1,
+          "recovered_interval": [
+            0.20654329147389294,
+            1.0
+          ],
+          "failed": 0,
+          "not_run": 0,
+          "median_wall_seconds": 0.036669834051281214,
+          "p90_wall_seconds": 0.036669834051281214
+        },
+        "adverse": {
+          "planned": 1,
+          "recovered": 1,
+          "recovered_interval": [
+            0.20654329147389294,
+            1.0
+          ],
+          "failed": 0,
+          "not_run": 0,
+          "median_wall_seconds": 0.06395241699647158,
+          "p90_wall_seconds": 0.06395241699647158
+        }
+      },
+      "fo_fisher_trust_region": {
+        "ordinary": {
+          "planned": 1,
+          "recovered": 1,
+          "recovered_interval": [
+            0.20654329147389294,
+            1.0
+          ],
+          "failed": 0,
+          "not_run": 0,
+          "median_wall_seconds": 0.03315791697241366,
+          "p90_wall_seconds": 0.03315791697241366
+        },
+        "adverse": {
+          "planned": 1,
+          "recovered": 1,
+          "recovered_interval": [
+            0.20654329147389294,
+            1.0
+          ],
+          "failed": 0,
+          "not_run": 0,
+          "median_wall_seconds": 0.04124345805030316,
+          "p90_wall_seconds": 0.04124345805030316
+        }
+      },
+      "laplace_trust_region_control": {
+        "ordinary": {
+          "planned": 1,
+          "recovered": 1,
+          "recovered_interval": [
+            0.20654329147389294,
+            1.0
+          ],
+          "failed": 0,
+          "not_run": 0,
+          "median_wall_seconds": 0.1200601669261232,
+          "p90_wall_seconds": 0.1200601669261232
+        },
+        "adverse": {
+          "planned": 1,
+          "recovered": 1,
+          "recovered_interval": [
+            0.20654329147389294,
+            1.0
+          ],
+          "failed": 0,
+          "not_run": 0,
+          "median_wall_seconds": 0.393627249985002,
+          "p90_wall_seconds": 0.393627249985002
+        }
+      },
+      "conditional_moment": {
+        "ordinary": {
+          "planned": 1,
+          "recovered": 0,
+          "recovered_interval": [
+            0.0,
+            0.7934567085261071
+          ],
+          "failed": 0,
+          "not_run": 1,
+          "median_wall_seconds": null,
+          "p90_wall_seconds": null
+        },
+        "adverse": {
+          "planned": 1,
+          "recovered": 0,
+          "recovered_interval": [
+            0.0,
+            0.7934567085261071
+          ],
+          "failed": 0,
+          "not_run": 1,
+          "median_wall_seconds": null,
+          "p90_wall_seconds": null
+        }
+      },
+      "multistart_laplace": {
+        "ordinary": {
+          "planned": 1,
+          "recovered": 1,
+          "recovered_interval": [
+            0.20654329147389294,
+            1.0
+          ],
+          "failed": 0,
+          "not_run": 0,
+          "median_wall_seconds": 0.7750876670470461,
+          "p90_wall_seconds": 0.7750876670470461
+        },
+        "adverse": {
+          "planned": 1,
+          "recovered": 1,
+          "recovered_interval": [
+            0.20654329147389294,
+            1.0
+          ],
+          "failed": 0,
+          "not_run": 0,
+          "median_wall_seconds": 1.5568659999407828,
+          "p90_wall_seconds": 1.5568659999407828
+        }
+      }
+    }
+  }
+}

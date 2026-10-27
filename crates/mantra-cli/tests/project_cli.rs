@@ -1221,3 +1221,73 @@ fn a_step_in_a_managers_own_tree_resolves_by_relative_path_or_by_variable_after_
     let _ = fs::remove_dir_all(&study);
     let _ = fs::remove_dir_all(elsewhere.parent().unwrap());
 }
+
+/// Issue #305: a `fit-pipeline` step submitted to a project runs each stage as an attempt of its
+/// own, under a detached driver job, and the stage that starts from another is fitted on a
+/// revision `initialized_from` that stage's attempt.
+#[test]
+fn a_fit_pipeline_step_runs_each_stage_as_an_attempt_linked_by_initialized_from() {
+    let dir = scratch("pipeline-step");
+    let project = dir.join("project");
+    let p = s(&project);
+    json(&["project", "init", &p, "--name", "pipeline"]);
+    json(&[
+        "project",
+        "add-model",
+        "--project",
+        &p,
+        "validation/first_order_gaussian/fixtures/oral_combined.model.json",
+        "--name",
+        "base",
+    ]);
+    json(&[
+        "project",
+        "add-data",
+        "--project",
+        &p,
+        "validation/first_order_gaussian/fixtures/oral.events.json",
+        "--name",
+        "trial",
+    ]);
+    json(&[
+        "project",
+        "new-step",
+        "--project",
+        &p,
+        "staged",
+        "--revision",
+        "base",
+        "--view",
+        "trial",
+        "--command",
+        "fit-pipeline",
+        "--request",
+        "request=crates/mantra-cli/tests/fixtures/first_order_then_laplace.pipeline.json",
+    ]);
+    let run = submit(&project, "staged");
+    assert_eq!(
+        run["schema_version"],
+        "mantra.project-pipeline-run/v1alpha1"
+    );
+    assert_eq!(run["authoritative_stage"], "laplace", "{run:#}");
+    let stages = run["stages"].as_array().unwrap();
+    assert_eq!(stages.len(), 2);
+    let fo_attempt = stages[0]["attempt_id"].as_str().unwrap();
+    assert!(stages[0]["initialized_from"].is_null());
+    assert_eq!(stages[1]["initialized_from"], fo_attempt);
+    // The Laplace stage's revision records the transfer from the first-order attempt.
+    let revision = json(&[
+        "project",
+        "show",
+        "--project",
+        &p,
+        stages[1]["revision_id"].as_str().unwrap(),
+    ]);
+    let derivation = &revision["derivation"];
+    assert_eq!(derivation["kind"], "initialized_from", "{revision:#}");
+    assert_eq!(derivation["attempt"], fo_attempt);
+    assert_eq!(
+        derivation["transfer"]["source_status"]["objective"],
+        "FirstOrderGaussianContinuous"
+    );
+}

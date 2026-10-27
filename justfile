@@ -985,6 +985,26 @@ design-information:
 first-order-gaussian:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/first_order_gaussian_evidence.py .
 
+# Issue #305's poor-start ablation, smoke slice: the linear mixed model's ordinary and one adverse
+# start through every arm (`validation/first_order_recovery/PROTOCOL.md`), every planned run
+# counted; decides nothing. A few seconds with the release build.
+first-order-recovery-smoke:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/first_order_recovery_run.py . --phase smoke
+    python3 validation/scripts/render_first_order_recovery.py . --mode smoke
+
+# On demand (issue #305): the ablation's pilot on the development fixtures only, which sets the
+# thresholds the protocol freezes; it applies none. Writes reports/pilot.json and README.md.
+first-order-recovery-pilot:
+    cargo build --release -p mantra-cli
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/first_order_recovery_run.py . --phase pilot
+    python3 validation/scripts/render_first_order_recovery.py . --mode full
+
+# On demand (issue #305): the held-out ablation. Refuses to run until protocol.json is frozen with
+# its own digest.
+first-order-recovery-held-out:
+    cargo build --release -p mantra-cli
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/first_order_recovery_run.py . --phase held_out
+
 # Design criteria (issue #49): D, Ds, principal block, A, c (explicit and a derived-metric estimand) and the natural chart
 # against an independent sympy/scipy oracle (values, exact time gradients, optima), chart invariance and the singularity
 # policies; regenerates validation/design_criteria/ (README via render_design_criteria.py). Under a minute.
@@ -1393,6 +1413,7 @@ validation-serial:
     just design-sampling
     just design-information
     just first-order-gaussian
+    just first-order-recovery-smoke
     just design-criteria
     just design-constraints
     just design-allocation

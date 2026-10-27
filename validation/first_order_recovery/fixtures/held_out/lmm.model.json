@@ -1,0 +1,137 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "first-order-recovery-lmm",
+    "parameters": [
+      {
+        "id": "A",
+        "value": 10.0,
+        "unit": {
+          "symbol": "mg"
+        },
+        "domain": "real",
+        "role": "structural"
+      },
+      {
+        "id": "B",
+        "value": 0.5,
+        "unit": {
+          "symbol": "mg/h"
+        },
+        "domain": "real",
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA_ADD",
+        "value": 0.3,
+        "unit": {
+          "symbol": "mg"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_A",
+          "ETA_B"
+        ],
+        "covariance": [
+          [
+            1.0,
+            0.05
+          ],
+          [
+            0.05,
+            0.04
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "A_i",
+        "unit": {
+          "symbol": "mg"
+        },
+        "expression": {
+          "op": "add",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "A"
+            },
+            {
+              "op": "random_effect",
+              "id": "ETA_A"
+            }
+          ]
+        }
+      },
+      {
+        "id": "B_i",
+        "unit": {
+          "symbol": "mg/h"
+        },
+        "expression": {
+          "op": "add",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "B"
+            },
+            {
+              "op": "random_effect",
+              "id": "ETA_B"
+            }
+          ]
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "LINE",
+        "compartments": [
+          "X"
+        ],
+        "derivatives": [
+          {
+            "op": "individual",
+            "id": "B_i"
+          }
+        ],
+        "dosing": {
+          "mode": "direct",
+          "dose_compartment": "X"
+        },
+        "initial_state": {
+          "X": {
+            "source": "individual",
+            "id": "A_i"
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "DV",
+        "component": "LINE",
+        "prediction": {
+          "compartment": {
+            "id": "X"
+          }
+        },
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "SIGMA_ADD"
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [],
+  "extensions": {}
+}

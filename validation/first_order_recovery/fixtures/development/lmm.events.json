@@ -1,0 +1,1090 @@
+{
+  "schema_version": "mantra.events/v1alpha5",
+  "units": {
+    "time": "h",
+    "amount": "mg",
+    "concentration": "mg/L"
+  },
+  "records": [
+    {
+      "subject": "subject-1",
+      "time": 0.5,
+      "order": null,
+      "source_row": 0,
+      "kind": "observation",
+      "value": 10.802871
+    },
+    {
+      "subject": "subject-1",
+      "time": 8.0,
+      "order": null,
+      "source_row": 1,
+      "kind": "observation",
+      "value": 15.323231
+    },
+    {
+      "subject": "subject-2",
+      "time": 2.0,
+      "order": null,
+      "source_row": 2,
+      "kind": "observation",
+      "value": 10.220289
+    },
+    {
+      "subject": "subject-2",
+      "time": 3.0,
+      "order": null,
+      "source_row": 3,
+      "kind": "observation",
+      "value": 10.651405
+    },
+    {
+      "subject": "subject-2",
+      "time": 6.0,
+      "order": null,
+      "source_row": 4,
+      "kind": "observation",
+      "value": 12.527256
+    },
+    {
+      "subject": "subject-3",
+      "time": 0.5,
+      "order": null,
+      "source_row": 5,
+      "kind": "observation",
+      "value": 11.71957
+    },
+    {
+      "subject": "subject-3",
+      "time": 2.0,
+      "order": null,
+      "source_row": 6,
+      "kind": "observation",
+      "value": 12.992607
+    },
+    {
+      "subject": "subject-3",
+      "time": 8.0,
+      "order": null,
+      "source_row": 7,
+      "kind": "observation",
+      "value": 18.005471
+    },
+    {
+      "subject": "subject-3",
+      "time": 12.0,
+      "order": null,
+      "source_row": 8,
+      "kind": "observation",
+      "value": 21.302743
+    },
+    {
+      "subject": "subject-4",
+      "time": 0.5,
+      "order": null,
+      "source_row": 9,
+      "kind": "observation",
+      "value": 10.176642
+    },
+    {
+      "subject": "subject-4",
+      "time": 2.0,
+      "order": null,
+      "source_row": 10,
+      "kind": "observation",
+      "value": 11.715812
+    },
+    {
+      "subject": "subject-4",
+      "time": 4.0,
+      "order": null,
+      "source_row": 11,
+      "kind": "observation",
+      "value": 12.597804
+    },
+    {
+      "subject": "subject-4",
+      "time": 6.0,
+      "order": null,
+      "source_row": 12,
+      "kind": "observation",
+      "value": 13.375168
+    },
+    {
+      "subject": "subject-4",
+      "time": 8.0,
+      "order": null,
+      "source_row": 13,
+      "kind": "observation",
+      "value": 14.489123
+    },
+    {
+      "subject": "subject-5",
+      "time": 1.0,
+      "order": null,
+      "source_row": 14,
+      "kind": "observation",
+      "value": 10.066033
+    },
+    {
+      "subject": "subject-5",
+      "time": 2.0,
+      "order": null,
+      "source_row": 15,
+      "kind": "observation",
+      "value": 10.620833
+    },
+    {
+      "subject": "subject-5",
+      "time": 3.0,
+      "order": null,
+      "source_row": 16,
+      "kind": "observation",
+      "value": 10.830228
+    },
+    {
+      "subject": "subject-5",
+      "time": 4.0,
+      "order": null,
+      "source_row": 17,
+      "kind": "observation",
+      "value": 11.356951
+    },
+    {
+      "subject": "subject-5",
+      "time": 6.0,
+      "order": null,
+      "source_row": 18,
+      "kind": "observation",
+      "value": 12.324238
+    },
+    {
+      "subject": "subject-5",
+      "time": 12.0,
+      "order": null,
+      "source_row": 19,
+      "kind": "observation",
+      "value": 13.993968
+    },
+    {
+      "subject": "subject-6",
+      "time": 0.5,
+      "order": null,
+      "source_row": 20,
+      "kind": "observation",
+      "value": 11.573611
+    },
+    {
+      "subject": "subject-6",
+      "time": 1.0,
+      "order": null,
+      "source_row": 21,
+      "kind": "observation",
+      "value": 11.278963
+    },
+    {
+      "subject": "subject-6",
+      "time": 2.0,
+      "order": null,
+      "source_row": 22,
+      "kind": "observation",
+      "value": 11.960283
+    },
+    {
+      "subject": "subject-6",
+      "time": 3.0,
+      "order": null,
+      "source_row": 23,
+      "kind": "observation",
+      "value": 12.848562
+    },
+    {
+      "subject": "subject-6",
+      "time": 4.0,
+      "order": null,
+      "source_row": 24,
+      "kind": "observation",
+      "value": 13.302662
+    },
+    {
+      "subject": "subject-6",
+      "time": 6.0,
+      "order": null,
+      "source_row": 25,
+      "kind": "observation",
+      "value": 14.579698
+    },
+    {
+      "subject": "subject-6",
+      "time": 12.0,
+      "order": null,
+      "source_row": 26,
+      "kind": "observation",
+      "value": 19.523841
+    },
+    {
+      "subject": "subject-7",
+      "time": 0.5,
+      "order": null,
+      "source_row": 27,
+      "kind": "observation",
+      "value": 9.432825
+    },
+    {
+      "subject": "subject-7",
+      "time": 1.0,
+      "order": null,
+      "source_row": 28,
+      "kind": "observation",
+      "value": 9.601794
+    },
+    {
+      "subject": "subject-8",
+      "time": 3.0,
+      "order": null,
+      "source_row": 29,
+      "kind": "observation",
+      "value": 10.770896
+    },
+    {
+      "subject": "subject-8",
+      "time": 6.0,
+      "order": null,
+      "source_row": 30,
+      "kind": "observation",
+      "value": 11.781716
+    },
+    {
+      "subject": "subject-8",
+      "time": 8.0,
+      "order": null,
+      "source_row": 31,
+      "kind": "observation",
+      "value": 11.99869
+    },
+    {
+      "subject": "subject-9",
+      "time": 2.0,
+      "order": null,
+      "source_row": 32,
+      "kind": "observation",
+      "value": 12.576215
+    },
+    {
+      "subject": "subject-9",
+      "time": 3.0,
+      "order": null,
+      "source_row": 33,
+      "kind": "observation",
+      "value": 13.026362
+    },
+    {
+      "subject": "subject-9",
+      "time": 4.0,
+      "order": null,
+      "source_row": 34,
+      "kind": "observation",
+      "value": 13.610182
+    },
+    {
+      "subject": "subject-9",
+      "time": 6.0,
+      "order": null,
+      "source_row": 35,
+      "kind": "observation",
+      "value": 15.108622
+    },
+    {
+      "subject": "subject-10",
+      "time": 0.5,
+      "order": null,
+      "source_row": 36,
+      "kind": "observation",
+      "value": 9.080533
+    },
+    {
+      "subject": "subject-10",
+      "time": 1.0,
+      "order": null,
+      "source_row": 37,
+      "kind": "observation",
+      "value": 9.522986
+    },
+    {
+      "subject": "subject-10",
+      "time": 2.0,
+      "order": null,
+      "source_row": 38,
+      "kind": "observation",
+      "value": 9.694735
+    },
+    {
+      "subject": "subject-10",
+      "time": 6.0,
+      "order": null,
+      "source_row": 39,
+      "kind": "observation",
+      "value": 10.750466
+    },
+    {
+      "subject": "subject-10",
+      "time": 12.0,
+      "order": null,
+      "source_row": 40,
+      "kind": "observation",
+      "value": 12.192638
+    },
+    {
+      "subject": "subject-11",
+      "time": 1.0,
+      "order": null,
+      "source_row": 41,
+      "kind": "observation",
+      "value": 11.172416
+    },
+    {
+      "subject": "subject-11",
+      "time": 3.0,
+      "order": null,
+      "source_row": 42,
+      "kind": "observation",
+      "value": 11.351783
+    },
+    {
+      "subject": "subject-11",
+      "time": 4.0,
+      "order": null,
+      "source_row": 43,
+      "kind": "observation",
+      "value": 11.843513
+    },
+    {
+      "subject": "subject-11",
+      "time": 6.0,
+      "order": null,
+      "source_row": 44,
+      "kind": "observation",
+      "value": 12.380807
+    },
+    {
+      "subject": "subject-11",
+      "time": 8.0,
+      "order": null,
+      "source_row": 45,
+      "kind": "observation",
+      "value": 12.373
+    },
+    {
+      "subject": "subject-11",
+      "time": 12.0,
+      "order": null,
+      "source_row": 46,
+      "kind": "observation",
+      "value": 14.410373
+    },
+    {
+      "subject": "subject-12",
+      "time": 0.5,
+      "order": null,
+      "source_row": 47,
+      "kind": "observation",
+      "value": 8.675512
+    },
+    {
+      "subject": "subject-12",
+      "time": 1.0,
+      "order": null,
+      "source_row": 48,
+      "kind": "observation",
+      "value": 9.628168
+    },
+    {
+      "subject": "subject-12",
+      "time": 3.0,
+      "order": null,
+      "source_row": 49,
+      "kind": "observation",
+      "value": 10.742127
+    },
+    {
+      "subject": "subject-12",
+      "time": 4.0,
+      "order": null,
+      "source_row": 50,
+      "kind": "observation",
+      "value": 10.712887
+    },
+    {
+      "subject": "subject-12",
+      "time": 6.0,
+      "order": null,
+      "source_row": 51,
+      "kind": "observation",
+      "value": 11.728428
+    },
+    {
+      "subject": "subject-12",
+      "time": 8.0,
+      "order": null,
+      "source_row": 52,
+      "kind": "observation",
+      "value": 13.246765
+    },
+    {
+      "subject": "subject-12",
+      "time": 12.0,
+      "order": null,
+      "source_row": 53,
+      "kind": "observation",
+      "value": 15.789362
+    },
+    {
+      "subject": "subject-13",
+      "time": 3.0,
+      "order": null,
+      "source_row": 54,
+      "kind": "observation",
+      "value": 12.992032
+    },
+    {
+      "subject": "subject-13",
+      "time": 12.0,
+      "order": null,
+      "source_row": 55,
+      "kind": "observation",
+      "value": 18.969426
+    },
+    {
+      "subject": "subject-14",
+      "time": 0.5,
+      "order": null,
+      "source_row": 56,
+      "kind": "observation",
+      "value": 9.885202
+    },
+    {
+      "subject": "subject-14",
+      "time": 3.0,
+      "order": null,
+      "source_row": 57,
+      "kind": "observation",
+      "value": 10.410538
+    },
+    {
+      "subject": "subject-14",
+      "time": 6.0,
+      "order": null,
+      "source_row": 58,
+      "kind": "observation",
+      "value": 11.534051
+    },
+    {
+      "subject": "subject-15",
+      "time": 2.0,
+      "order": null,
+      "source_row": 59,
+      "kind": "observation",
+      "value": 13.247503
+    },
+    {
+      "subject": "subject-15",
+      "time": 3.0,
+      "order": null,
+      "source_row": 60,
+      "kind": "observation",
+      "value": 14.045921
+    },
+    {
+      "subject": "subject-15",
+      "time": 4.0,
+      "order": null,
+      "source_row": 61,
+      "kind": "observation",
+      "value": 15.080517
+    },
+    {
+      "subject": "subject-15",
+      "time": 8.0,
+      "order": null,
+      "source_row": 62,
+      "kind": "observation",
+      "value": 17.066753
+    },
+    {
+      "subject": "subject-16",
+      "time": 1.0,
+      "order": null,
+      "source_row": 63,
+      "kind": "observation",
+      "value": 10.325169
+    },
+    {
+      "subject": "subject-16",
+      "time": 3.0,
+      "order": null,
+      "source_row": 64,
+      "kind": "observation",
+      "value": 10.947394
+    },
+    {
+      "subject": "subject-16",
+      "time": 4.0,
+      "order": null,
+      "source_row": 65,
+      "kind": "observation",
+      "value": 11.114609
+    },
+    {
+      "subject": "subject-16",
+      "time": 6.0,
+      "order": null,
+      "source_row": 66,
+      "kind": "observation",
+      "value": 12.380357
+    },
+    {
+      "subject": "subject-16",
+      "time": 12.0,
+      "order": null,
+      "source_row": 67,
+      "kind": "observation",
+      "value": 14.823683
+    },
+    {
+      "subject": "subject-17",
+      "time": 1.0,
+      "order": null,
+      "source_row": 68,
+      "kind": "observation",
+      "value": 11.851693
+    },
+    {
+      "subject": "subject-17",
+      "time": 2.0,
+      "order": null,
+      "source_row": 69,
+      "kind": "observation",
+      "value": 11.86637
+    },
+    {
+      "subject": "subject-17",
+      "time": 3.0,
+      "order": null,
+      "source_row": 70,
+      "kind": "observation",
+      "value": 12.241136
+    },
+    {
+      "subject": "subject-17",
+      "time": 4.0,
+      "order": null,
+      "source_row": 71,
+      "kind": "observation",
+      "value": 13.119402
+    },
+    {
+      "subject": "subject-17",
+      "time": 6.0,
+      "order": null,
+      "source_row": 72,
+      "kind": "observation",
+      "value": 13.931443
+    },
+    {
+      "subject": "subject-17",
+      "time": 12.0,
+      "order": null,
+      "source_row": 73,
+      "kind": "observation",
+      "value": 16.925095
+    },
+    {
+      "subject": "subject-18",
+      "time": 0.5,
+      "order": null,
+      "source_row": 74,
+      "kind": "observation",
+      "value": 10.285481
+    },
+    {
+      "subject": "subject-18",
+      "time": 1.0,
+      "order": null,
+      "source_row": 75,
+      "kind": "observation",
+      "value": 10.309615
+    },
+    {
+      "subject": "subject-18",
+      "time": 2.0,
+      "order": null,
+      "source_row": 76,
+      "kind": "observation",
+      "value": 10.759233
+    },
+    {
+      "subject": "subject-18",
+      "time": 3.0,
+      "order": null,
+      "source_row": 77,
+      "kind": "observation",
+      "value": 10.888062
+    },
+    {
+      "subject": "subject-18",
+      "time": 4.0,
+      "order": null,
+      "source_row": 78,
+      "kind": "observation",
+      "value": 10.154612
+    },
+    {
+      "subject": "subject-18",
+      "time": 8.0,
+      "order": null,
+      "source_row": 79,
+      "kind": "observation",
+      "value": 12.332992
+    },
+    {
+      "subject": "subject-18",
+      "time": 12.0,
+      "order": null,
+      "source_row": 80,
+      "kind": "observation",
+      "value": 12.79442
+    },
+    {
+      "subject": "subject-19",
+      "time": 3.0,
+      "order": null,
+      "source_row": 81,
+      "kind": "observation",
+      "value": 11.277185
+    },
+    {
+      "subject": "subject-19",
+      "time": 12.0,
+      "order": null,
+      "source_row": 82,
+      "kind": "observation",
+      "value": 12.959009
+    },
+    {
+      "subject": "subject-20",
+      "time": 1.0,
+      "order": null,
+      "source_row": 83,
+      "kind": "observation",
+      "value": 9.367935
+    },
+    {
+      "subject": "subject-20",
+      "time": 2.0,
+      "order": null,
+      "source_row": 84,
+      "kind": "observation",
+      "value": 10.404633
+    },
+    {
+      "subject": "subject-20",
+      "time": 3.0,
+      "order": null,
+      "source_row": 85,
+      "kind": "observation",
+      "value": 10.468837
+    },
+    {
+      "subject": "subject-21",
+      "time": 0.5,
+      "order": null,
+      "source_row": 86,
+      "kind": "observation",
+      "value": 8.274372
+    },
+    {
+      "subject": "subject-21",
+      "time": 1.0,
+      "order": null,
+      "source_row": 87,
+      "kind": "observation",
+      "value": 8.623807
+    },
+    {
+      "subject": "subject-21",
+      "time": 3.0,
+      "order": null,
+      "source_row": 88,
+      "kind": "observation",
+      "value": 8.79609
+    },
+    {
+      "subject": "subject-21",
+      "time": 6.0,
+      "order": null,
+      "source_row": 89,
+      "kind": "observation",
+      "value": 9.909458
+    },
+    {
+      "subject": "subject-22",
+      "time": 0.5,
+      "order": null,
+      "source_row": 90,
+      "kind": "observation",
+      "value": 9.959205
+    },
+    {
+      "subject": "subject-22",
+      "time": 1.0,
+      "order": null,
+      "source_row": 91,
+      "kind": "observation",
+      "value": 9.909835
+    },
+    {
+      "subject": "subject-22",
+      "time": 4.0,
+      "order": null,
+      "source_row": 92,
+      "kind": "observation",
+      "value": 12.210361
+    },
+    {
+      "subject": "subject-22",
+      "time": 6.0,
+      "order": null,
+      "source_row": 93,
+      "kind": "observation",
+      "value": 13.494107
+    },
+    {
+      "subject": "subject-22",
+      "time": 8.0,
+      "order": null,
+      "source_row": 94,
+      "kind": "observation",
+      "value": 14.021414
+    },
+    {
+      "subject": "subject-23",
+      "time": 0.5,
+      "order": null,
+      "source_row": 95,
+      "kind": "observation",
+      "value": 9.240729
+    },
+    {
+      "subject": "subject-23",
+      "time": 1.0,
+      "order": null,
+      "source_row": 96,
+      "kind": "observation",
+      "value": 9.250866
+    },
+    {
+      "subject": "subject-23",
+      "time": 2.0,
+      "order": null,
+      "source_row": 97,
+      "kind": "observation",
+      "value": 10.442615
+    },
+    {
+      "subject": "subject-23",
+      "time": 4.0,
+      "order": null,
+      "source_row": 98,
+      "kind": "observation",
+      "value": 11.583634
+    },
+    {
+      "subject": "subject-23",
+      "time": 6.0,
+      "order": null,
+      "source_row": 99,
+      "kind": "observation",
+      "value": 12.478532
+    },
+    {
+      "subject": "subject-23",
+      "time": 8.0,
+      "order": null,
+      "source_row": 100,
+      "kind": "observation",
+      "value": 14.149909
+    },
+    {
+      "subject": "subject-24",
+      "time": 0.5,
+      "order": null,
+      "source_row": 101,
+      "kind": "observation",
+      "value": 9.853053
+    },
+    {
+      "subject": "subject-24",
+      "time": 1.0,
+      "order": null,
+      "source_row": 102,
+      "kind": "observation",
+      "value": 9.725814
+    },
+    {
+      "subject": "subject-24",
+      "time": 3.0,
+      "order": null,
+      "source_row": 103,
+      "kind": "observation",
+      "value": 10.467255
+    },
+    {
+      "subject": "subject-24",
+      "time": 4.0,
+      "order": null,
+      "source_row": 104,
+      "kind": "observation",
+      "value": 10.748084
+    },
+    {
+      "subject": "subject-24",
+      "time": 6.0,
+      "order": null,
+      "source_row": 105,
+      "kind": "observation",
+      "value": 11.340474
+    },
+    {
+      "subject": "subject-24",
+      "time": 8.0,
+      "order": null,
+      "source_row": 106,
+      "kind": "observation",
+      "value": 11.409356
+    },
+    {
+      "subject": "subject-24",
+      "time": 12.0,
+      "order": null,
+      "source_row": 107,
+      "kind": "observation",
+      "value": 13.186942
+    },
+    {
+      "subject": "subject-25",
+      "time": 1.0,
+      "order": null,
+      "source_row": 108,
+      "kind": "observation",
+      "value": 10.974547
+    },
+    {
+      "subject": "subject-25",
+      "time": 8.0,
+      "order": null,
+      "source_row": 109,
+      "kind": "observation",
+      "value": 17.690811
+    },
+    {
+      "subject": "subject-26",
+      "time": 0.5,
+      "order": null,
+      "source_row": 110,
+      "kind": "observation",
+      "value": 9.446602
+    },
+    {
+      "subject": "subject-26",
+      "time": 4.0,
+      "order": null,
+      "source_row": 111,
+      "kind": "observation",
+      "value": 12.813278
+    },
+    {
+      "subject": "subject-26",
+      "time": 8.0,
+      "order": null,
+      "source_row": 112,
+      "kind": "observation",
+      "value": 15.474075
+    },
+    {
+      "subject": "subject-27",
+      "time": 0.5,
+      "order": null,
+      "source_row": 113,
+      "kind": "observation",
+      "value": 9.758882
+    },
+    {
+      "subject": "subject-27",
+      "time": 3.0,
+      "order": null,
+      "source_row": 114,
+      "kind": "observation",
+      "value": 10.596011
+    },
+    {
+      "subject": "subject-27",
+      "time": 4.0,
+      "order": null,
+      "source_row": 115,
+      "kind": "observation",
+      "value": 11.000815
+    },
+    {
+      "subject": "subject-27",
+      "time": 8.0,
+      "order": null,
+      "source_row": 116,
+      "kind": "observation",
+      "value": 11.249337
+    },
+    {
+      "subject": "subject-28",
+      "time": 1.0,
+      "order": null,
+      "source_row": 117,
+      "kind": "observation",
+      "value": 10.773977
+    },
+    {
+      "subject": "subject-28",
+      "time": 2.0,
+      "order": null,
+      "source_row": 118,
+      "kind": "observation",
+      "value": 10.689479
+    },
+    {
+      "subject": "subject-28",
+      "time": 3.0,
+      "order": null,
+      "source_row": 119,
+      "kind": "observation",
+      "value": 11.324606
+    },
+    {
+      "subject": "subject-28",
+      "time": 4.0,
+      "order": null,
+      "source_row": 120,
+      "kind": "observation",
+      "value": 12.212107
+    },
+    {
+      "subject": "subject-28",
+      "time": 12.0,
+      "order": null,
+      "source_row": 121,
+      "kind": "observation",
+      "value": 16.310583
+    },
+    {
+      "subject": "subject-29",
+      "time": 0.5,
+      "order": null,
+      "source_row": 122,
+      "kind": "observation",
+      "value": 11.02005
+    },
+    {
+      "subject": "subject-29",
+      "time": 2.0,
+      "order": null,
+      "source_row": 123,
+      "kind": "observation",
+      "value": 11.366601
+    },
+    {
+      "subject": "subject-29",
+      "time": 3.0,
+      "order": null,
+      "source_row": 124,
+      "kind": "observation",
+      "value": 12.692992
+    },
+    {
+      "subject": "subject-29",
+      "time": 4.0,
+      "order": null,
+      "source_row": 125,
+      "kind": "observation",
+      "value": 13.377237
+    },
+    {
+      "subject": "subject-29",
+      "time": 8.0,
+      "order": null,
+      "source_row": 126,
+      "kind": "observation",
+      "value": 15.621766
+    },
+    {
+      "subject": "subject-29",
+      "time": 12.0,
+      "order": null,
+      "source_row": 127,
+      "kind": "observation",
+      "value": 17.450027
+    },
+    {
+      "subject": "subject-30",
+      "time": 0.5,
+      "order": null,
+      "source_row": 128,
+      "kind": "observation",
+      "value": 7.41717
+    },
+    {
+      "subject": "subject-30",
+      "time": 1.0,
+      "order": null,
+      "source_row": 129,
+      "kind": "observation",
+      "value": 7.47408
+    },
+    {
+      "subject": "subject-30",
+      "time": 3.0,
+      "order": null,
+      "source_row": 130,
+      "kind": "observation",
+      "value": 7.912105
+    },
+    {
+      "subject": "subject-30",
+      "time": 4.0,
+      "order": null,
+      "source_row": 131,
+      "kind": "observation",
+      "value": 8.382775
+    },
+    {
+      "subject": "subject-30",
+      "time": 6.0,
+      "order": null,
+      "source_row": 132,
+      "kind": "observation",
+      "value": 9.436784
+    },
+    {
+      "subject": "subject-30",
+      "time": 8.0,
+      "order": null,
+      "source_row": 133,
+      "kind": "observation",
+      "value": 10.341491
+    },
+    {
+      "subject": "subject-30",
+      "time": 12.0,
+      "order": null,
+      "source_row": 134,
+      "kind": "observation",
+      "value": 11.252993
+    }
+  ]
+}

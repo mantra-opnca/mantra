@@ -226,7 +226,6 @@ fn fit_pipeline_runs_first_order_then_laplace_and_names_the_authoritative_stage(
         "fit-pipeline",
         ORAL,
         ORAL_EVENTS,
-        "--request",
         "crates/mantra-cli/tests/fixtures/first_order_then_laplace.pipeline.json",
         "--bundle",
         bundle.to_str().unwrap(),

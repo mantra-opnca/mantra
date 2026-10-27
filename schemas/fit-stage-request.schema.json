@@ -1,0 +1,79 @@
+{
+  "$defs": {
+    "OptimizerKind": {
+      "description": "Supported population optimizer algorithms for fitting NLME models.",
+      "oneOf": [
+        {
+          "enum": [
+            "natural-gradient",
+            "fisher",
+            "euclidean",
+            "bfgs",
+            "lbfgs",
+            "rbfgs",
+            "rtr"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "joint-simultaneous",
+          "description": "The simultaneous joint `(theta, eta_1..N)` Newton step (issue #21), opt-in only — `Rtr`\nremains the default. On Tier-2-like regimes (correlated multi-eta Omega combined with\nsparse per-subject sampling, roughly ≤3 observations/subject) this method has a measured\nconvergence-budget gap `Rtr` does not share; see\n`validation/joint_simultaneous_step/README.md` §§8-12 before choosing it for that regime.",
+          "type": "string"
+        },
+        {
+          "const": "gage",
+          "description": "A population search (issue #306): a real-coded genetic algorithm with\npopulation-management operators over a declared box of chart coordinates. Opt-in only;\nneeds a search request (`FitConfig::global_search`). `docs/global-start.md`.",
+          "type": "string"
+        },
+        {
+          "const": "cma-es",
+          "description": "A population search (issue #306): CMA-ES with optional IPOP restarts and injection, over\na declared box of chart coordinates. Opt-in only; needs a search request.",
+          "type": "string"
+        },
+        {
+          "const": "multistart",
+          "description": "Local fits from scrambled Sobol' points in a declared box of chart coordinates (issue\n#306), the best converged one the result. Opt-in only; needs a search request whose polish\nnames the local optimizer.",
+          "type": "string"
+        },
+        {
+          "const": "full-fisher-rao-trust-region",
+          "description": "The first-order Fisher-Rao recovery step (issue #305): the natural-gradient step of the\n`FirstOrderGaussianContinuous` objective in its own full Fisher metric, inside a trust\nregion of that metric. Opt-in only; optimizes only that objective, and runs through\n`fit_first_order_gaussian` / `stage::fit_stage`, never `fit_with_optimizer`.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.fit-stage-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One stage's fit settings as a document: what `mantra fit --stage-request` runs, the form a\nproject's stage attempt takes (issue #305). The optimizer and the whole configuration come\nfrom the document and from nowhere else.",
+  "properties": {
+    "config": {
+      "default": {
+        "finite_difference_step": 0.0001,
+        "gradient_tolerance": 0.00001,
+        "initial_step": 1.0,
+        "max_iterations": 30,
+        "metric_ridge": 1e-6,
+        "objective_tolerance": 0.0001,
+        "plateau_gradient_multiplier": 100.0
+      }
+    },
+    "optimizer": {
+      "$ref": "#/$defs/OptimizerKind"
+    },
+    "schema_version": {
+      "const": "mantra.fit-stage-request/v1alpha1"
+    },
+    "stage_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "stage_id",
+    "optimizer"
+  ],
+  "title": "MANTRA fit stage request",
+  "type": "object"
+}

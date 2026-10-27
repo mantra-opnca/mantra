@@ -1967,6 +1967,13 @@
    ],
    "command": "just first-order-gaussian",
    "seconds": 45.0
+  },
+  {
+   "after": [
+    303
+   ],
+   "command": "just first-order-recovery-smoke",
+   "seconds": 5.0
   }
  ],
  "epilogue": [

@@ -1,0 +1,164 @@
+# First-order Gaussian recovery (issue #305)
+
+`FirstOrderGaussianContinuous` is a separately named population objective, and
+`full-fisher-rao-trust-region` is the bounded recovery fitter that optimizes it. Together they are
+a cheap stage that can move fixed effects, residual parameters and Omega from a poor start into a
+region where a fresh `LaplaceContinuous` fit converges economically (`docs/fit-pipeline.md`). The
+objective is a named approximation: it is not `LaplaceContinuous`, not a lower-order Laplace term,
+not FOCE/FOCEI and not "the FIM", and MANTRA makes no compatibility claim for it. A first-order fit
+is an initializer's result, never a final estimate.
+
+## The objective
+
+For subject `i`, linearized in the random effects at `eta = 0`,
+
+```text
+y_i ~ N(mu_i, V_i),  mu_i = f_i(theta, 0),  V_i = J_i Omega J_i^T + R_i
+l_i = 1/2 [n_i ln 2 pi + ln det V_i + r_i^T V_i^-1 r_i],  r_i = y_i - mu_i
+```
+
+`R_i` is the records' observation variance `Var(y | mu)` at `eta = 0` for the built-in normal
+family (additive, proportional, combined, power, SD-additive combined). It is never the
+`1 / fisher_weight` working variance a Laplace search metric uses. A log-normal record is stated on
+`ln y`, where `mu = ln f` and `J = (df/deta) / f`. The reported `value` is the density of the
+original data, with `ln y` added per such record, as `LaplaceContinuous`'s is. `log_scale_value`
+omits that term.
+
+The exact score is
+
+```text
+d_a l_i = -d_a mu_i^T V_i^-1 r_i + 1/2 tr(V_i^-1 d_a V_i) - 1/2 r_i^T V_i^-1 d_a V_i V_i^-1 r_i
+```
+
+and the metric is the full Fisher information of the same law,
+`F_ab = d_a mu^T V^-1 d_b mu + 1/2 tr(V^-1 d_a V V^-1 d_b V)`. These coordinates are the
+population closures' `[free fixed; free residual (log chart); omega_log_cholesky]`.
+
+Value, score and Fisher come from one differentiated-law assembly:
+`mantra-information/src/first_order_gaussian.rs` over `first_order_marginal.rs`'s `subject_law`.
+The Fisher is `first_order_fisher_rao_information`'s (issue #49), bit for bit, and nothing
+linearizes the model a second time. The experimental `block_diagonal` variant is a named
+comparator and never replaces `full` silently.
+
+`mantra evaluate-population --population-objective first-order-gaussian-continuous` writes one
+evaluation (`mantra.first-order-evaluation/v1alpha1`). It contains:
+
+- the declaration: name, observation scales, normalization, linearization point, random-effect
+  treatment, hierarchy, residual variance, Fisher source and variant, and execution provenance;
+- the layout, by block and label;
+- record counts (observed, dose, missing, excluded, censored, aggregate);
+- each subject's contribution, and every failure.
+
+## What it refuses
+
+Before any subject is evaluated, the objective refuses by name every plan whose density has a
+term the first-order law does not:
+
+- **Hierarchy:** occasion- and group-level random effects, `iov_lumped`, a population mixture.
+- **Likelihoods:** custom likelihoods, which include transform-both-sides, sample-size-scaled,
+  mixed, hidden-Markov, library-distribution and aggregate likelihoods (all desugar to custom).
+- **Plan features:** residual-effect bindings, observed lags, FREM covariate densities, free
+  omega/sigma leaf reads.
+
+A censored record, in any direction, fails its subject by name with its source rows. Missing and
+excluded records contribute nothing and are counted. Dose records shape the predictions and are
+counted.
+
+Every subject is evaluated. An evaluation with a failed subject carries no value, score or Fisher,
+and every subject stays in `total_subjects`. The refusal suite is
+`crates/mantra-information/tests/first_order_gaussian_refusals.rs`.
+
+## The recovery step
+
+At an accepted point `q` with score `g` and applied metric `G`:
+
+```text
+p = -G^-1 g,  s = min(1, radius / |p|_G) p,  pred = -(g's + s'Gs/2)
+ared = L(q) - L(R_q(s)),  rho = ared / pred
+```
+
+This is the minimizer of the model in the ball `|s|_G <= radius`. The model and the ball share
+one positive metric, so no general trust-region solver is needed. `R_q` is the chart's own
+retraction (`chart::apply_coordinates`). Every covariance moves on its log-Cholesky chart and is
+carried by its factor.
+
+A trial is eligible only when all of these hold:
+
+- `pred` is positive and finite;
+- its Omega is above `FitConfig::covariance_pivot_floor` (a trial at the floor is refused and
+  counted, never clamped);
+- its evaluation is complete and finite.
+
+The radius moves by the declared rules (`FisherRaoTrustRegionPolicy`): acceptance ratio, shrink
+threshold and factor, grow threshold and factor at the boundary, radius bounds, and an evaluation
+budget. Those rules are in every result. The `provisional_v0` preset is the marginal fitters'
+historical rule and is labelled uncalibrated (`calibrated: false`). Issue #305's preregistration
+calibrates and freezes the rules before any held-out comparison.
+
+The metric is factored unmodified first, in chart units (`metric_spectrum::regularize`).
+
+- Where it does not factor with full rank, it takes the repository's relative chart-unit ridge
+  schedule. It never takes an absolute raw-unit ridge.
+- A real-domain coordinate that carries exactly no information is refused by name.
+- A covariance coordinate the metric does not inform takes the random-effect information
+  `(N/2) tr(S S)`. The step records which coordinates did.
+
+Each iteration records:
+
+- the objective and the natural-gradient norm `sqrt(g' G^-1 g)`;
+- the unmodified metric's outcome, rank, smallest eigenvalue and condition, and the ridge taken;
+- the radius, the step's metric length and the fraction of the full step;
+- `pred`, `ared` and `rho`;
+- whether the step was accepted, the refusal and its detail;
+- the evaluations made.
+
+Every trial is evaluated in full, so an accepted trial's derivatives are the next iteration's.
+
+The episode stops on one of these, and only the first two can be convergence:
+
+- `geometric_gradient`: the natural-gradient norm under `gradient_tolerance`.
+- `objective_resolution`: an accepted step whose predicted and actual reductions are both within
+  `1e-12 max(1, |L|)`. It is convergence only under `gradient_tolerance x
+  plateau_gradient_multiplier`.
+- `radius_exhausted`.
+- `no_admissible_direction`.
+- `iteration_budget_exhausted` or `evaluation_budget_exhausted`.
+- `evaluation_failure`: the start could not be evaluated.
+
+A budget-limited point with a complete finite evaluation is reported as `finite_accepted_point`.
+It is a seed for a later stage only under an explicit continuation policy, and it is never
+convergence.
+
+The result (`FirstOrderFitResult`) has no conditional modes, no conditional-Hessian audit (the
+objective has no Laplace blocks; the declaration says so) and no uncertainty. `mantra fit` refuses
+uncertainty options on it. It still carries boundary diagnostics: Omega near singular, pivot-floor
+refusals, and a variance or residual scale whose coordinate the Fisher does not inform in chart
+units, which is collapsed.
+
+Two experimental step controls of the same fitter, `line_search` and `chart_quasi_newton`, are the
+ablation's comparators: the natural-gradient direction under the shared Armijo rules, and a BFGS
+direction in the chart's raw coordinates. Neither replaces the trust region silently.
+
+## Running it
+
+```sh
+mantra fit MODEL EVENTS --optimizer full-fisher-rao-trust-region \
+  --population-objective first-order-gaussian-continuous [--first-order-information block-diagonal] \
+  [--fisher-rao-request RULES.json] [--bundle DIR]
+```
+
+This writes a `mantra.stage-result/v1alpha1` (bundle artifact `fit_stage_result`). Every reader
+of a marginal fit (`--fit-result`) refuses a first-order stage result by name. Every other
+optimizer refuses the first-order objective, and `full-fisher-rao-trust-region` refuses the
+marginal one.
+
+## Evidence
+
+- `validation/first_order_gaussian/`: value, score and Fisher against an independent 50-digit
+  sympy/mpmath oracle, with a closed-form and a finite-difference score. It covers every residual
+  family, an ill-conditioned Omega and the linear mixed model, and checks mantra's score at the
+  oracle's maximum-likelihood point.
+- `crates/mantra-fit/tests/first_order_recovery.rs`: the fitter reaches the oracle optimum, its
+  trace, budgets, pivot-floor refusals, every refused request, thread invariance, the comparators,
+  and the same steps under a change of the data's units (`2^20`, `2^-20`).
+- `validation/first_order_recovery/`: the preregistered poor-start ablation.

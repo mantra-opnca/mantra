@@ -295,6 +295,15 @@
   "first-order-jac-bench": {
    "class": "record"
   },
+  "first-order-recovery-held-out": {
+   "class": "heavy"
+  },
+  "first-order-recovery-pilot": {
+   "class": "heavy"
+  },
+  "first-order-recovery-smoke": {
+   "class": "core"
+  },
   "first-order-sens-tape-bench": {
    "class": "record"
   },

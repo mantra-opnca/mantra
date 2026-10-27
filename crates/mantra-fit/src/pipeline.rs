@@ -448,3 +448,41 @@ fn not_run(stage: &StageRequest, reason: &str) -> PipelineStage {
         seed_available: false,
     }
 }
+
+/// The schema of a [`StageFitRequest`].
+pub const FIT_STAGE_REQUEST_SCHEMA: &str = "mantra.fit-stage-request/v1alpha1";
+
+/// One stage's fit settings as a document: what `mantra fit --stage-request` runs, the form a
+/// project's stage attempt takes (issue #305). The optimizer and the whole configuration come
+/// from the document and from nowhere else.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StageFitRequest {
+    pub schema_version: String,
+    pub stage_id: String,
+    pub optimizer: OptimizerKind,
+    #[serde(default)]
+    #[schemars(with = "serde_json::Value")]
+    pub config: FitConfig,
+}
+
+impl StageFitRequest {
+    pub fn of(stage: &StageRequest) -> Self {
+        Self {
+            schema_version: FIT_STAGE_REQUEST_SCHEMA.into(),
+            stage_id: stage.id.clone(),
+            optimizer: stage.optimizer,
+            config: stage.config.clone(),
+        }
+    }
+
+    pub fn validate(&self) -> Result<()> {
+        if self.schema_version != FIT_STAGE_REQUEST_SCHEMA {
+            return Err(MantraError::Validation(format!(
+                "a fit stage request is {FIT_STAGE_REQUEST_SCHEMA}, not {}",
+                self.schema_version
+            )));
+        }
+        crate::first_order::validate_population_objective(self.optimizer, &self.config)
+    }
+}

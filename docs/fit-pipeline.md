@@ -1,0 +1,120 @@
+# Fit pipelines (issues #180, #305)
+
+A fit pipeline runs ordered heterogeneous stages, each from the one before. The first supported
+chain is
+
+```text
+FirstOrderGaussianContinuous / full-fisher-rao-trust-region  ->  LaplaceContinuous / rtr
+```
+
+A pipeline is an analysis request, never model grammar. Its order, budgets, thread counts and
+policies live in the request and in runtime policy, never in the model package.
+
+## The request
+
+`mantra.fit-pipeline-request/v1alpha1` lists stages. Each stage declares:
+
+- `id`;
+- `optimizer`;
+- `config`: a `FitConfig` holding the objective, metric, budget and stopping rules. A field left
+  out takes its default.
+- `from`: the earlier stage it starts from. None starts from the package.
+- `on_failure`: `stop`, or `fallback` to a named later stage.
+- `continuation`: `require_converged` (the default), or `allow_finite_seed`, under which a stage
+  whose last accepted point is a complete finite evaluation is a start, converged or not.
+- `transfer`: renames, `only` and `unmatched`.
+
+```json
+{"schema_version": "mantra.fit-pipeline-request/v1alpha1",
+ "stages": [
+  {"id": "fo", "optimizer": "full-fisher-rao-trust-region",
+   "config": {"max_iterations": 200,
+              "population_objective": {"kind": "first_order_gaussian_continuous"}}},
+  {"id": "laplace", "optimizer": "rtr", "from": "fo", "config": {"max_iterations": 60}}
+ ]}
+```
+
+The request is validated before any stage runs. Stage ids must be unique. `from` names an earlier
+stage and a fallback names a later one. Each stage's objective and optimizer must belong together.
+
+## The hand-over
+
+A stage that starts from another receives exactly what the shared estimate transfer writes from
+the source stage's fitted model into the original package
+(`mantra_model::estimate_transfer::transfer_estimates`, the same function a project's
+`initialized_from` revision uses). That is population parameters and covariance cells, by stable
+identity, on the package's declared scale. The destination recompiles that package, applies the
+held request, and starts a fresh fit: a new evaluation, conditional modes, metric, audits,
+optimizer state, finalization and uncertainty.
+
+Nothing else crosses. The transfer record lists what was discarded (`DISCARDED_AT_HANDOVER`):
+
+- metric factors, repairs, ridges and spectra;
+- the trust radius, the gradient norm and predicted-reduction state;
+- quasi-Newton history;
+- stopping and convergence state;
+- failure exclusions;
+- uncertainty;
+- saddle and approximation diagnostics.
+
+A first-order stage hands over no conditional modes. A stage that carries a latent seed (#307) has
+it discarded until a destination can reconverge and verify it.
+
+The no-leak property is a test: the Laplace stage's `FitResult` equals, byte for byte, an ordinary
+Rtr fit from the transferred package (`crates/mantra-fit/tests/fit_pipeline.rs`).
+
+## The result
+
+`mantra.fit-pipeline-result/v1alpha1` holds every declared stage:
+
+- `ran`, with its `StageResult` (`mantra.stage-result/v1alpha1`: a common header over the stage's
+  own payload, either a marginal `FitResult` or a `FirstOrderFitResult`);
+- `failed`, with the error and the time it took;
+- `not_run`, with the reason.
+
+It also holds each `transfer_in` record, the denominators (`planned`, `ran`, `failed`, `not_run`)
+and the total wall time.
+
+- One trace per objective. A first-order value and a Laplace value are never compared as one
+  decreasing trace.
+- `authoritative_stage` names the final stage only when it is a marginal-integral fit that met its
+  own convergence rule. A first-order stage is never authoritative.
+- A failed Laplace stage is a pipeline failure that stays in the result. It is never reported as a
+  successful initialization.
+
+A stage header holds:
+
+- the fitted model;
+- the objective, optimizer and metric;
+- the active and held identities, and the source chart;
+- convergence and the terminal reason, and whether the point is finite;
+- its standing under its own objective;
+- boundary diagnostics, execution provenance and cost.
+
+```sh
+mantra fit-pipeline MODEL EVENTS REQUEST.json [--held-request H.json] [--no-uncertainty] [--bundle DIR]
+```
+
+The default uncertainty is computed for the authoritative stage alone. The bundle holds the
+request, the result and each stage's result (`stage-<id>.json`, kind `fit_stage_result`). A reader
+of a marginal fit reads a marginal stage result as its fit, and refuses a first-order one by name.
+
+## In a project
+
+A `fit-pipeline` step submitted with `mantra project submit` runs each stage as an attempt of its
+own, under a detached driver job (`project drive-pipeline`; `docs/project-contract.md`):
+
+- Each stage is a `fit --stage-request` step (`mantra.fit-stage-request/v1alpha1`).
+- A stage with a source runs on the revision `initialized_from` that source's attempt.
+- An unconverged source is accepted only under the stage's continuation policy, and the transfer
+  record says so.
+
+The driver writes `mantra.project-pipeline-run/v1alpha1` with every stage's attempt, revision and
+standing. With `--wait` that is what `project submit` prints.
+
+## Shared with #307
+
+The stage-result envelope, the transfer and the ablation harness
+(`validation/first_order_recovery`) are the ones issue #307's conditional-moment stage uses.
+`StageHeader::latent_seed` and the `StagePayload` enum are where its result goes. Neither issue
+adds a parallel envelope, transfer or harness.

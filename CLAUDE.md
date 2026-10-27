@@ -18,7 +18,17 @@ languages. Do not describe MANTRA as NONMEM/FOCEI-compatible; the population
 objective is named `LaplaceContinuous` deliberately to avoid that claim. An opt-in
 `AdaptiveGaussHermiteContinuous { nodes_per_dimension }` objective (issue #252, `docs/agq.md`) is an
 analysis request on `FitConfig`, never part of the model package or runtime policy, and is always named
-and declared; `n = 1` resolves to `LaplaceContinuous`.
+and declared; `n = 1` resolves to `LaplaceContinuous`. `FirstOrderGaussianContinuous` (issue #305,
+`docs/first-order-recovery.md`) is a separately declared objective (`FitConfig::population_objective`,
+never a `MarginalApproximation`): the first-order Gaussian law at `eta = 0` with the observation
+variance `Var(y | mu)`, its exact score and full same-law Fisher from one assembly
+(`mantra-information`'s `first_order_gaussian.rs`), optimized only by `full-fisher-rao-trust-region`,
+whose result is a `mantra.stage-result` (`mantra-fit`'s `stage.rs`) with no modes, Laplace audit or
+uncertainty: a recovery stage, never a final estimate. `mantra fit-pipeline` (`mantra-fit`'s
+`pipeline.rs`, `docs/fit-pipeline.md`) runs ordered stages, each starting from exactly what the shared
+estimate transfer (`mantra_model::estimate_transfer`, also behind `project transfer`) writes into the
+package; a project runs each stage as an attempt linked by `initialized_from`. Only a final
+marginal-integral stage meeting its own convergence rule is authoritative.
 
 ## Scientific constraints
 

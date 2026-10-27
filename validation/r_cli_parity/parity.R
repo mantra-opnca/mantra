@@ -38,6 +38,9 @@ parity_cases <- function() {
   group_events <- file.path(fx, "one_compartment_iv_bolus_group_iov.events.json")
   simple_model <- file.path(basic, "simple_initial.model.json")
   simple_events <- file.path(basic, "simple_population.events.json")
+  fo_model <- file.path("validation", "first_order_gaussian", "fixtures", "oral_combined.model.json")
+  fo_events <- file.path("validation", "first_order_gaussian", "fixtures", "oral.events.json")
+  fo_pipeline <- file.path("crates", "mantra-cli", "tests", "fixtures", "first_order_then_laplace.pipeline.json")
   children <- c(
     pk = file.path(composition, "pk_oral_concentration.model.json"),
     pd = file.path(composition, "pd_effect_emax.model.json")
@@ -492,6 +495,27 @@ parity_cases <- function() {
         search_request = file.path("crates", "mantra-cli", "tests", "fixtures", "probe_search_multistart.json")),
       function(out) c("fit", simple_model, simple_events, "--optimizer", "multistart", "--no-uncertainty",
         "--search-request", file.path("crates", "mantra-cli", "tests", "fixtures", "probe_search_multistart.json"))),
+    # Issue #305: the first-order Gaussian objective, its recovery fit (a stage result) and a
+    # first-order-then-Laplace pipeline. A stage result records its wall time.
+    case("evaluate-population (first-order)", "evaluate-population",
+      function(out) mantra::mantra_evaluate_population(fo_model, fo_events,
+        population_objective = "first-order-gaussian-continuous"),
+      function(out) c("evaluate-population", fo_model, fo_events,
+        "--population-objective", "first-order-gaussian-continuous")),
+    case("fit (first-order recovery)", "fit",
+      function(out) mantra::mantra_fit(fo_model, fo_events, optimizer = "full-fisher-rao-trust-region",
+        population_objective = "first-order-gaussian-continuous", max_iterations = 100,
+        bundle = file.path(out, "bundle")),
+      function(out) c("fit", fo_model, fo_events, "--optimizer", "full-fisher-rao-trust-region",
+        "--population-objective", "first-order-gaussian-continuous", "--max-iterations", "100",
+        "--bundle", file.path(out, "bundle")),
+      bundle = TRUE, volatile = "wall_seconds$"),
+    case("fit-pipeline", "fit-pipeline",
+      function(out) mantra::mantra_fit_pipeline(fo_model, fo_events, fo_pipeline, no_uncertainty = TRUE,
+        bundle = file.path(out, "bundle")),
+      function(out) c("fit-pipeline", fo_model, fo_events, fo_pipeline, "--no-uncertainty",
+        "--bundle", file.path(out, "bundle")),
+      bundle = TRUE, volatile = "wall_seconds$"),
     case("fit-occasion", "fit-occasion",
       function(out) mantra::mantra_fit_occasion(iov_model, iov_events, max_iterations = 5,
         bundle = file.path(out, "bundle")),

@@ -142,6 +142,21 @@ pub enum ProjectCommand {
         )]
         args: Vec<String>,
     },
+    /// Runs a `fit-pipeline` step's stages as attempts of their own (issue #305): each stage a
+    /// `fit --stage-request` step on its revision, a stage that starts from another on the
+    /// revision `initialized_from` that stage's attempt. `project submit` starts it as a detached
+    /// job; it is not run by hand.
+    #[command(hide = true)]
+    DrivePipeline {
+        #[arg(long)]
+        step: PathBuf,
+        #[arg(long)]
+        project: Option<PathBuf>,
+        #[arg(long)]
+        jobs_root: Option<PathBuf>,
+        #[arg(long)]
+        output: PathBuf,
+    },
     /// Submits a step: hashes its model (the origin revision is reused, or a transform of
     /// unknown capture is recorded), records the analysis, starts the command as a detached
     /// job under `<project>/jobs/<job id>/` whose result is a run record, and prints the step
@@ -449,6 +464,7 @@ impl ProjectCommand {
             Self::AddView { .. } => "project-add-view",
             Self::NewStep { .. } => "project-new-step",
             Self::Submit { .. } => "project-submit",
+            Self::DrivePipeline { .. } => "project-drive-pipeline",
             Self::RecordAttempt { .. } => "project-record-attempt",
             Self::Materialize { .. } => "project-materialize",
             Self::Verify { .. } => "project-verify",
@@ -909,6 +925,16 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
             }),
         )? {
             Submitted::Receipt(receipt) => print(ctx, receipt.as_ref())?,
+            Submitted::Pipeline(report) => {
+                let failed = report
+                    .get("failed")
+                    .and_then(serde_json::Value::as_bool)
+                    .unwrap_or(false);
+                print(ctx, &report)?;
+                if failed {
+                    return Ok(Exit::Failure);
+                }
+            }
             Submitted::Attempt(attempt) => {
                 print(ctx, attempt.as_ref())?;
                 if !matches!(
@@ -919,6 +945,15 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
                 }
             }
         },
+        ProjectCommand::DrivePipeline {
+            step,
+            project,
+            jobs_root,
+            output,
+        } => {
+            let run = drive_pipeline(ctx, &step, project.as_deref(), jobs_root.as_deref())?;
+            write_json_atomically(&output, &run)?;
+        }
         ProjectCommand::RecordAttempt {
             project,
             bundle,
@@ -1563,6 +1598,9 @@ fn submit(
         step_analysis.command,
         BUNDLE_WRITING_COMMANDS.join(", ")
     );
+    if step_analysis.command == "fit-pipeline" {
+        return submit_pipeline(ctx, &source, rebind, jobs_root, wait, store);
+    }
     let request_file = |role: &str| step_analysis.requests.get(role).map(|f| source.join(f));
     let resolved_policy = resolve_policy(&step_analysis, &request_file)?;
     let submission = project::prepare_submission(
@@ -1642,8 +1680,12 @@ fn submit(
         return Ok(Submitted::Receipt(Box::new(receipt)));
     }
     super::jobs_cli::wait_for_end(&job_dir, None, &|_| {});
-    // The supervisor registers the attempt on exit; registering again is idempotent and covers
-    // a supervisor that could not (its log says why).
+    // The supervisor registers the attempt on exit: that record is the attempt. Registering
+    // covers a supervisor that could not (its log says why); a submitter running inside another
+    // job (a pipeline's driver, issue #305) would otherwise record its own environment over it.
+    if let Ok(attempt) = store.attempt(job_id.as_str()) {
+        return Ok(Submitted::Attempt(Box::new(attempt)));
+    }
     let attempt = project::record_attempt_from_job(
         store,
         &job_dir,
@@ -1662,6 +1704,349 @@ fn submit(
 enum Submitted {
     Receipt(Box<StepReceipt>),
     Attempt(Box<project::Attempt>),
+    /// A `fit-pipeline` step: its driver job, or with `--wait` the run of its stages.
+    Pipeline(serde_json::Value),
+}
+
+/// The schema of what a `fit-pipeline` step's driver writes.
+pub const PROJECT_PIPELINE_RUN_SCHEMA: &str = "mantra.project-pipeline-run/v1alpha1";
+
+/// One stage of a `fit-pipeline` step run as attempts (issue #305).
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+struct ProjectPipelineStage {
+    stage_id: String,
+    /// `ran` or `not_run`.
+    outcome: String,
+    /// The revision the stage was fitted on: the step's own, or the one `initialized_from` its
+    /// source stage's attempt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    revision_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    attempt_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    initialized_from: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    state: Option<String>,
+    converged: bool,
+    seed_available: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    reason: Option<String>,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+struct ProjectPipelineRun {
+    schema_version: String,
+    step: String,
+    stages: Vec<ProjectPipelineStage>,
+    /// The final stage, when it is a marginal-integral fit that converged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    authoritative_stage: Option<String>,
+    /// No stage is authoritative.
+    failed: bool,
+}
+
+/// Starts a `fit-pipeline` step's driver as a detached job; with `wait`, waits for it and
+/// returns what it wrote.
+fn submit_pipeline(
+    ctx: &Ctx<'_>,
+    source: &Path,
+    rebind: Option<&Path>,
+    jobs_root: Option<&Path>,
+    wait: bool,
+    store: &Store,
+) -> Result<Submitted> {
+    let recorder = recorder(ctx.frontend);
+    let root = jobs::jobs_root(jobs_root, Some(store.root()), &jobs::root::process_env);
+    let (job_id, job_dir) = jobs::create_job_directory(&root.path, "project-drive-pipeline")
+        .with_context(|| format!("create a job directory under {}", root.path.display()))?;
+    let output = job_dir.join("pipeline-run.json");
+    let mut argv = vec![
+        "mantra".to_string(),
+        "project".into(),
+        "drive-pipeline".into(),
+        "--step".into(),
+        source.display().to_string(),
+        "--output".into(),
+        output.display().to_string(),
+    ];
+    if let Some(rebind) = rebind {
+        argv.extend(["--project".into(), absolute(rebind).display().to_string()]);
+    }
+    argv.extend(["--jobs-root".into(), root.path.display().to_string()]);
+    let request = JobRequest {
+        schema_version: JOB_REQUEST_SCHEMA.into(),
+        job_id: job_id.clone(),
+        created_at: now(),
+        argv,
+        cwd: source.display().to_string(),
+        result: JobResult::Output {
+            path: output.display().to_string(),
+        },
+        submitted_by: Submitter {
+            frontend: recorder.agent.frontend.clone(),
+            pid: std::process::id(),
+            hostname: jobs::state::local_hostname(),
+        },
+        project: None,
+        external: None,
+    };
+    write_json_atomically(&job_dir.join(jobs::record::REQUEST_FILE), &request)?;
+    super::jobs_cli::spawn_supervisor(&job_dir)?;
+    if !wait {
+        return Ok(Submitted::Pipeline(serde_json::json!({
+            "pipeline_job": job_id.as_str(),
+            "job_dir": job_dir.display().to_string(),
+        })));
+    }
+    let state = super::jobs_cli::wait_for_end(&job_dir, None, &|_| {});
+    let run: serde_json::Value = match fs::read(&output) {
+        Ok(bytes) => serde_json::from_slice(&bytes).context("parse the pipeline run")?,
+        Err(_) => anyhow::bail!(
+            "the pipeline driver job {} ended {} without writing its run; see {}",
+            job_id.as_str(),
+            state.word(),
+            job_dir.join("stderr.log").display()
+        ),
+    };
+    Ok(Submitted::Pipeline(run))
+}
+
+/// Runs a `fit-pipeline` step's stages as attempts (see `ProjectCommand::DrivePipeline`).
+fn drive_pipeline(
+    ctx: &Ctx<'_>,
+    step: &Path,
+    rebind: Option<&Path>,
+    jobs_root: Option<&Path>,
+) -> Result<ProjectPipelineRun> {
+    use mantra_api::fit::pipeline::{
+        ContinuationPolicy, PipelineRequest, StageFailurePolicy, StageFitRequest,
+    };
+    let source = absolute(step);
+    let resolved = project::resolve_step(&source, rebind, &jobs::root::process_env)
+        .map_err(anyhow::Error::msg)?;
+    let store = &resolved.store;
+    let recorder = recorder(ctx.frontend);
+    let analysis: StepAnalysis =
+        project::register::read_json_file(&source.join(&resolved.descriptor.inputs.analysis))
+            .map_err(anyhow::Error::msg)?;
+    anyhow::ensure!(
+        analysis.command == "fit-pipeline",
+        "a pipeline driver runs a fit-pipeline step, not `{}`",
+        analysis.command
+    );
+    let request_file = analysis
+        .requests
+        .get("request")
+        .context("a fit-pipeline step names its pipeline request under the role `request`")?;
+    let pipeline: PipelineRequest = read_json_value(&source.join(request_file))?;
+    pipeline.validate().map_err(anyhow::Error::msg)?;
+    let base = resolved.descriptor.origin.revision_id.clone();
+    let view = store
+        .view(&resolved.descriptor.origin.view_id)
+        .map_err(anyhow::Error::msg)?;
+    let step_name = source
+        .parent()
+        .filter(|_| source.ends_with("source"))
+        .unwrap_or(&source)
+        .file_name()
+        .map_or_else(
+            || "pipeline".to_string(),
+            |n| n.to_string_lossy().into_owned(),
+        );
+    let work = std::env::temp_dir().join(format!(
+        "mantra-pipeline-{}-{}",
+        std::process::id(),
+        now().replace([':', '-'], "")
+    ));
+    fs::create_dir_all(&work)?;
+    // (attempt, converged, seed available) of every stage that ran, by id.
+    let mut ran: BTreeMap<String, (String, bool, bool)> = BTreeMap::new();
+    let mut stages = Vec::new();
+    let mut stopped = false;
+    let mut skip_until: Option<String> = None;
+    let last = pipeline.stages.len() - 1;
+    for (index, stage) in pipeline.stages.iter().enumerate() {
+        let not_run = |reason: String| ProjectPipelineStage {
+            stage_id: stage.id.clone(),
+            outcome: "not_run".into(),
+            revision_id: None,
+            attempt_id: None,
+            initialized_from: None,
+            state: None,
+            converged: false,
+            seed_available: false,
+            reason: Some(reason),
+        };
+        if stopped {
+            stages.push(not_run(
+                "an earlier stage failed and its policy stops the pipeline".into(),
+            ));
+            continue;
+        }
+        if let Some(target) = &skip_until {
+            if &stage.id != target {
+                stages.push(not_run(format!(
+                    "an earlier stage failed and fell back to `{target}`"
+                )));
+                continue;
+            }
+            skip_until = None;
+        }
+        let fail = |stopped: &mut bool, skip_until: &mut Option<String>| match &stage.on_failure {
+            StageFailurePolicy::Stop => {
+                *stopped = pipeline
+                    .stages
+                    .iter()
+                    .any(|s| s.from.as_deref() == Some(stage.id.as_str()))
+            }
+            StageFailurePolicy::Fallback { stage: target } => *skip_until = Some(target.clone()),
+        };
+        let (revision_id, initialized_from) = match &stage.from {
+            None => (base.clone(), None),
+            Some(from) => match ran.get(from) {
+                Some((attempt, converged, true)) => {
+                    let request = project::TransferRequest {
+                        mappings: stage.transfer.mappings.clone(),
+                        only: stage.transfer.only.clone(),
+                        unmatched: stage.transfer.unmatched,
+                        allow_unconverged: !converged,
+                    };
+                    let revision = project::transfer_parameters(
+                        store,
+                        attempt,
+                        &base,
+                        &request,
+                        Some(format!(
+                            "fit-pipeline step {step_name}: stage {} starts from stage {from}",
+                            stage.id
+                        )),
+                        &recorder,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                    (revision.revision_id, Some(attempt.clone()))
+                }
+                _ => {
+                    stages.push(not_run(format!(
+                        "its source stage `{from}` produced no start under its continuation policy"
+                    )));
+                    fail(&mut stopped, &mut skip_until);
+                    continue;
+                }
+            },
+        };
+        let stage_file = work.join(format!("stage-{}.json", stage.id));
+        write_json_atomically(&stage_file, &StageFitRequest::of(stage))?;
+        let mut arguments = analysis.arguments.clone();
+        // The default uncertainty is computed for the final stage alone, and never for a
+        // first-order stage, which has none.
+        if (index != last || !stage.optimizer.fits_marginal_objective())
+            && !arguments.iter().any(|a| a == "--no-uncertainty")
+        {
+            arguments.push("--no-uncertainty".into());
+        }
+        let mut request_names = BTreeMap::new();
+        let mut request_bytes = BTreeMap::new();
+        request_names.insert(
+            "stage_request".to_string(),
+            "stage-request.json".to_string(),
+        );
+        request_bytes.insert("stage_request".to_string(), fs::read(&stage_file)?);
+        for (role, file) in &analysis.requests {
+            if role == "request" {
+                continue;
+            }
+            request_names.insert(role.clone(), file.clone());
+            request_bytes.insert(role.clone(), fs::read(source.join(file))?);
+        }
+        let stage_analysis = StepAnalysis {
+            schema_version: STEP_ANALYSIS_SCHEMA.into(),
+            command: "fit".into(),
+            arguments,
+            requests: request_names,
+        };
+        stage_analysis.validate().map_err(anyhow::Error::msg)?;
+        for (role, bytes) in &request_bytes {
+            fs::write(work.join(&stage_analysis.requests[role]), bytes)?;
+        }
+        let runtime_policy = resolve_policy(&stage_analysis, &|role| {
+            stage_analysis.requests.get(role).map(|f| work.join(f))
+        })?;
+        let revision = store.revision(&revision_id).map_err(anyhow::Error::msg)?;
+        let dir = project::create_step(
+            store,
+            &NewStep {
+                name: format!("{step_name}-{}", stage.id),
+                revision: &revision,
+                view: &view,
+                analysis: stage_analysis,
+                request_bytes,
+                runtime_policy,
+                external: None,
+                parent: None,
+                resolver: None,
+            },
+        )
+        .map_err(anyhow::Error::msg)?;
+        let attempt = match submit(ctx, &dir, None, jobs_root, true, None)? {
+            Submitted::Attempt(attempt) => attempt,
+            _ => anyhow::bail!("stage {} did not record an attempt", stage.id),
+        };
+        let wrote = matches!(
+            attempt.execution.state,
+            jobs::JobState::Completed | jobs::JobState::Partial
+        );
+        let (converged, finite) = if wrote {
+            project::fit_standing_of(store, &attempt.attempt_id).unwrap_or((false, false))
+        } else {
+            (false, false)
+        };
+        let seed =
+            converged || (stage.continuation == ContinuationPolicy::AllowFiniteSeed && finite);
+        ran.insert(
+            stage.id.clone(),
+            (attempt.attempt_id.clone(), converged, seed),
+        );
+        stages.push(ProjectPipelineStage {
+            stage_id: stage.id.clone(),
+            outcome: "ran".into(),
+            revision_id: Some(revision_id),
+            attempt_id: Some(attempt.attempt_id.clone()),
+            initialized_from,
+            state: Some(attempt.execution.state.word().to_string()),
+            converged,
+            seed_available: seed,
+            reason: None,
+        });
+        if !seed {
+            fail(&mut stopped, &mut skip_until);
+        }
+    }
+    let _ = fs::remove_dir_all(&work);
+    let authoritative_stage = stages
+        .iter()
+        .rev()
+        .find(|s| s.outcome == "ran")
+        .filter(|s| {
+            s.converged
+                && pipeline
+                    .stages
+                    .iter()
+                    .find(|r| r.id == s.stage_id)
+                    .is_some_and(|r| r.optimizer.fits_marginal_objective())
+        })
+        .map(|s| s.stage_id.clone());
+    Ok(ProjectPipelineRun {
+        schema_version: PROJECT_PIPELINE_RUN_SCHEMA.into(),
+        step: source.display().to_string(),
+        failed: authoritative_stage.is_none(),
+        stages,
+        authoritative_stage,
+    })
+}
+
+fn read_json_value<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
+    let bytes = fs::read(path).with_context(|| format!("read {}", path.display()))?;
+    serde_json::from_slice(&bytes).with_context(|| format!("parse {}", path.display()))
 }
 
 #[cfg(test)]

@@ -107,6 +107,19 @@ which returns the matrix's own terms or `None`, and turns `None` into `no_laplac
 factors a shifted matrix for a result. `tests/block_evaluations.rs` holds each of the four
 fitters to a block built to have no factor where a capped search stops.
 
+## Population objective
+
+Every optimizer states the population objective it optimizes (`OptimizerSpec::objective`, issue
+#305). The marginal-integral optimizers run through `fit_with_optimizer` and return a `FitResult`;
+`full-fisher-rao-trust-region` optimizes `FirstOrderGaussianContinuous`
+(`docs/first-order-recovery.md`), runs through `fit_first_order_gaussian` or
+`stage::fit_stage`, and returns a `FirstOrderFitResult` inside a `StageResult`.
+`first_order::validate_population_objective` refuses, by name, an optimizer with the other
+objective and every request the first-order fitter would ignore. A loop over
+`OptimizerKind::ALL` that fits the marginal objective skips `!fits_marginal_objective()`, and a
+benchmark excludes the first-order step with its reason (`optimizer_catalog.py`'s
+`objective_exclusions`).
+
 ## Episodes and the saddle audit
 
 A single-level fitter opens its `FitRunContext`, runs its loop as an episode and finishes the run

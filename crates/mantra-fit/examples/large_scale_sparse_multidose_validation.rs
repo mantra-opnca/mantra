@@ -373,6 +373,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         max_iterations: 1,
         ..FitConfig::default()
     };
+    let first_order_config = FitConfig {
+        population_objective: mantra_fit::PopulationObjective::FirstOrderGaussianContinuous {
+            information: mantra_information::FirstOrderInformationVariant::Full,
+        },
+        ..optimizer_config.clone()
+    };
     // Issue #190's opt-in fixed-effect metric block (conditional Gauss-Newton at the accepted
     // iterate's conditional modes): a new preconditioner, so it gets its own scaling/bitwise row.
     let conditional_gauss_newton_config = FitConfig {
@@ -505,6 +511,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         GageGeneration,
         CmaEsGeneration,
         MultistartStarts,
+        FirstOrderRecovery,
     }
 
     let optimizers = [
@@ -563,11 +570,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "multistart-starts",
             PolicyVariant::MultistartStarts,
         ),
+        // Issue #305: one first-order Fisher-Rao recovery step on the FirstOrderGaussianContinuous
+        // objective; its objective is that objective's, never compared with a Laplace row's.
+        (
+            OptimizerKind::FullFisherRaoTrustRegion,
+            "full-fisher-rao-trust-region",
+            PolicyVariant::FirstOrderRecovery,
+        ),
     ];
-    OptimizerKind::require_accounted_for(
-        &optimizers.map(|(kind, _, _)| kind),
-        &[(OptimizerKind::FullFisherRaoTrustRegion, "optimizes another objective (FirstOrderGaussianContinuous, issue #305) and returns a stage result; its own step costs are measured in validation/first_order_recovery")],
-    )
+    OptimizerKind::require_accounted_for(&optimizers.map(|(kind, _, _)| kind), &[])
         .expect("every catalog optimizer is run or explicitly excluded");
 
     let mut optimizer_scaling_results = Vec::new();
@@ -589,7 +600,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             | PolicyVariant::SaddleAudit
             | PolicyVariant::GageGeneration
             | PolicyVariant::CmaEsGeneration
-            | PolicyVariant::MultistartStarts => (&single_policy, &parallel_policy),
+            | PolicyVariant::MultistartStarts
+            | PolicyVariant::FirstOrderRecovery => (&single_policy, &parallel_policy),
             PolicyVariant::RtrMatrixFree => (
                 &rtr_matrix_free_single_policy,
                 &rtr_matrix_free_parallel_policy,
@@ -602,34 +614,36 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             PolicyVariant::GageGeneration => &gage_config,
             PolicyVariant::CmaEsGeneration => &cma_es_config,
             PolicyVariant::MultistartStarts => &multistart_config,
+            PolicyVariant::FirstOrderRecovery => &first_order_config,
             _ => &optimizer_config,
         };
+        // The row's objective at its reported point, under its own objective.
+        let run_row = |policy: &RuntimePolicy| -> mantra_types::Result<f64> {
+            if kind.fits_marginal_objective() {
+                fit_with_optimizer(kind, &initial_plan, &population, policy, row_config)
+                    .map(|fit| fit.objective)
+            } else {
+                mantra_fit::stage::fit_stage(
+                    label,
+                    kind,
+                    &initial_plan,
+                    &population,
+                    policy,
+                    row_config,
+                )
+                .map(|stage| stage.header.standing.objective)
+            }
+        };
         let start = Instant::now();
-        let (sequential, sequential_memory) = run_benchmark(|| {
-            fit_with_optimizer(
-                kind,
-                &initial_plan,
-                &population,
-                row_single_policy,
-                row_config,
-            )
-        });
+        let (sequential, sequential_memory) = run_benchmark(|| run_row(row_single_policy));
         let sequential = sequential?;
         let t_seq = start.elapsed().as_secs_f64();
         let start = Instant::now();
-        let (parallel, parallel_memory) = run_benchmark(|| {
-            fit_with_optimizer(
-                kind,
-                &initial_plan,
-                &population,
-                row_parallel_policy,
-                row_config,
-            )
-        });
+        let (parallel, parallel_memory) = run_benchmark(|| run_row(row_parallel_policy));
         let parallel = parallel?;
         let t_par = start.elapsed().as_secs_f64();
         let speedup = t_seq / t_par;
-        let objective_diff = (parallel.objective - sequential.objective).abs();
+        let objective_diff = (parallel - sequential).abs();
         println!(
             "  Testing {:<18} | Multi-Core ({}T) ... {:>5.1}s | Single-Core (1T): {:>6.1}s | Speedup: {:>4.2}x | diff: {:.1e}",
             label, max_benchmark_threads, t_par, t_seq, speedup, objective_diff
@@ -642,8 +656,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "single_core_wall_clock_s": t_seq,
             "parallel_speedup": speedup,
             "parallel_efficiency_pct": 100.0 * (speedup / max_benchmark_threads as f64),
-            "parallel_objective": parallel.objective,
-            "single_core_objective": sequential.objective,
+            "parallel_objective": parallel,
+            "single_core_objective": sequential,
             "objective_absolute_diff": objective_diff,
             "bitwise_agreement": objective_diff == 0.0,
         });

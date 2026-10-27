@@ -69,5 +69,7 @@ pub use store::{
     CollectedMarker, CollectionLock, ManifestCheck, ManifestWrite, PayloadCheck, PayloadState,
     PublicationGuard, Store, StoreError, StoreVerification, WithheldMarker,
 };
-pub use transfer::{fit_estimates_of, transfer_parameters, TransferRequest, Unmatched};
+pub use transfer::{
+    fit_estimates_of, fit_standing_of, transfer_parameters, TransferRequest, Unmatched,
+};
 pub use transform::{apply_operations, ModelDiff, NewParameter, TransformOperation};
