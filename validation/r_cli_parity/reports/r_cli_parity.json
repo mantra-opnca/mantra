@@ -113,7 +113,7 @@
         }
       ],
       "volatile_keys_removed": [],
-      "seconds": 0.76,
+      "seconds": 0.79,
       "passed": true
     },
     {
@@ -141,7 +141,7 @@
         "model",
         "output"
       ],
-      "seconds": 0.09,
+      "seconds": 0.07,
       "passed": true
     },
     {
@@ -407,7 +407,7 @@
         "model",
         "output"
       ],
-      "seconds": 0.04,
+      "seconds": 0.03,
       "passed": true
     },
     {
@@ -479,7 +479,7 @@
         "model",
         "output"
       ],
-      "seconds": 0.04,
+      "seconds": 0.03,
       "passed": true
     },
     {
@@ -588,7 +588,7 @@
       "report_bytes": 41453,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.01,
+      "seconds": 0.02,
       "passed": true
     },
     {
@@ -618,7 +618,7 @@
       "report_bytes": 38926,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.03,
+      "seconds": 0.04,
       "passed": true
     },
     {
@@ -638,7 +638,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 26.35,
+      "seconds": 26.73,
       "passed": true
     },
     {
@@ -658,7 +658,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.4,
+      "seconds": 0.39,
       "passed": true
     },
     {
@@ -675,7 +675,7 @@
       "volatile_keys_removed": [
         "package"
       ],
-      "seconds": 0.03,
+      "seconds": 0.04,
       "passed": true
     },
     {
@@ -745,7 +745,7 @@
       "report_bytes": 7776,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.02,
+      "seconds": 0.03,
       "passed": true
     },
     {
@@ -755,14 +755,14 @@
       "report_bytes": 1112,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.01,
+      "seconds": 0.02,
       "passed": true
     },
     {
       "id": "design-sampling",
       "command": "design-sampling",
       "report_identical": true,
-      "report_bytes": 106026,
+      "report_bytes": 106034,
       "files": [],
       "bundle": {
         "command": "experimental-design-sampling",
@@ -780,7 +780,7 @@
         "simulation_estimation_wall_seconds",
         "total_wall_seconds"
       ],
-      "seconds": 0.57,
+      "seconds": 0.61,
       "passed": true
     },
     {
@@ -920,7 +920,7 @@
       "report_bytes": 333866,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.05,
+      "seconds": 0.04,
       "passed": true
     },
     {
@@ -980,7 +980,7 @@
       "report_bytes": 47321,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.8,
+      "seconds": 0.79,
       "passed": true
     },
     {
@@ -1015,7 +1015,7 @@
         }
       ],
       "volatile_keys_removed": [],
-      "seconds": 0.36,
+      "seconds": 0.39,
       "passed": true
     },
     {
@@ -1035,7 +1035,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.16,
+      "seconds": 0.15,
       "passed": true
     },
     {
@@ -1052,10 +1052,40 @@
       "id": "fit (saddle audit)",
       "command": "fit",
       "report_identical": true,
-      "report_bytes": 615636,
+      "report_bytes": 615696,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.15,
+      "passed": true
+    },
+    {
+      "id": "fit (population search)",
+      "command": "fit",
+      "report_identical": true,
+      "report_bytes": 83505,
+      "files": [],
+      "bundle": {
+        "command": "fit",
+        "status": "partial",
+        "manifest_identical": true,
+        "files": 9,
+        "files_identical": 9,
+        "frontend": "mantra-r",
+        "argv_recorded": true,
+        "r_bundle_valid": true
+      },
+      "volatile_keys_removed": [],
+      "seconds": 0.12,
+      "passed": true
+    },
+    {
+      "id": "fit (multistart)",
+      "command": "fit",
+      "report_identical": true,
+      "report_bytes": 302941,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.14,
       "passed": true
     },
     {
@@ -1095,7 +1125,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.17,
+      "seconds": 0.16,
       "passed": true
     },
     {
@@ -1115,7 +1145,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.18,
+      "seconds": 0.16,
       "passed": true
     },
     {
@@ -1135,7 +1165,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.23,
+      "seconds": 0.22,
       "passed": true
     },
     {
@@ -1155,7 +1185,7 @@
       "report_bytes": 80044,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.01,
+      "seconds": 0.02,
       "passed": true
     },
     {
@@ -1262,17 +1292,17 @@
       "id": "optimizers",
       "command": "optimizers",
       "report_identical": true,
-      "report_bytes": 3720,
+      "report_bytes": 4959,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.01,
       "passed": true
     }
   ],
-  "head": "b48415773560d624e868604c72f25747a6a988a9",
+  "head": "d8eda231e37d4bb89bcff5e607696a0afc572d7e",
   "working_tree_dirty": false,
   "bindings_r": {
-    "head": "095457c57c352bf73a29a6c1820bb0e76309ef3d",
+    "head": "988c2b95a6f8975fbb45d0891b50678d5a1d5d0b",
     "working_tree_dirty": false
   }
 }

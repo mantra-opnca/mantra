@@ -76,15 +76,15 @@ two path keys.
 <!-- summary:start -->
 |  |  |
 |---|---|
-| Cases identical | 85 / 85 |
+| Cases identical | 87 / 87 |
 | CLI subcommands covered (all but `schema`) | 68 / 68 |
-| Run bundles compared | 14 |
+| Run bundles compared | 15 |
 | Cases with keys masked | `model-new`, `model-apply`, `model-patch`, `model-add-parameter`, `model-set-parameter`, `model-remove-parameter`, `model-add-effect`, `model-remove-effect`, `model-set-covariance`, `model-add-individual`, `model-set-expression`, `model-remove-individual`, `model-add-component`, `model-add-endpoint`, `model-remove-endpoint`, `model-set-dose-value`, `model-rename`, `frem-construct`, `design-sampling` |
 | `mantra` CLI version | 0.1.0 |
 | R package version | 0.1.0 |
 | R | R version 4.6.1 (2026-06-24) |
-| MANTRA revision | `b48415773560d624e868604c72f25747a6a988a9` |
-| `bindings/r` revision | `095457c57c352bf73a29a6c1820bb0e76309ef3d` |
+| MANTRA revision | `d8eda231e37d4bb89bcff5e607696a0afc572d7e` |
+| `bindings/r` revision | `988c2b95a6f8975fbb45d0891b50678d5a1d5d0b` |
 <!-- summary:end -->
 
 ![R/CLI parity matrix](assets/r-cli-parity.svg)
@@ -160,6 +160,8 @@ two path keys.
 | fit | `fit` | identical | — | 9 / 9 files; manifest identical; verifies: yes | — |
 | fit (held parameters) | `fit` | identical | — | — | — |
 | fit (saddle audit) | `fit` | identical | — | — | — |
+| fit (population search) | `fit` | identical | — | 9 / 9 files; manifest identical; verifies: yes | — |
+| fit (multistart) | `fit` | identical | — | — | — |
 | fit-occasion | `fit-occasion` | identical | — | 9 / 9 files; manifest identical; verifies: yes | — |
 | fit-group (single tier) | `fit-group` | identical | — | 8 / 8 files; manifest identical; verifies: yes | — |
 | fit-group (group chain) | `fit-group` | identical | — | 8 / 8 files; manifest identical; verifies: yes | — |
