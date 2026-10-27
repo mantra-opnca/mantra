@@ -212,8 +212,10 @@ def wide_block(analysis, calibration):
                     f"{row['median_wall_seconds']:.1f}", str(row["failed_runs"])]
                    for row in wide["arms"]]
     statement = analysis["recommendation"]["statement"]
-    return (f"The confirmation was computed at {describe(analysis)}, over {wide['boxes']} held-out boxes. "
-            f"Decision: {statement}.\n\n"
+    partial = ", ".join(f"`{box}`" for box in wide["partial_boxes"]) or "none"
+    return (f"The confirmation was computed at {describe(analysis)}. Of {wide['planned_boxes']} planned held-out "
+            f"boxes, {wide['boxes']} ran in every arm; partly run: {partial}; the rest were not run "
+            f"(`PROTOCOL.md`, deviation 1). Decision: {statement}.\n\n"
             "Budgets, set on the development box (multistart's work there is the target):\n\n"
             + table(["Fixture", "Multistart's work (calls)", "`gage` candidates", "`cma-es` candidates"],
                     ["---", "---:", "---:", "---:"], budgets)

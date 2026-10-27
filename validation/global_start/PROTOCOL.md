@@ -178,3 +178,23 @@ Each is in `protocol.json`'s `amendments` with its date and reason. All four wer
      `cma_ipop_injection`, the unpolished searches and `saddle_escape`.
    - **Amendment 3 stands.** The ablation and stage 6 run only if `gage_full` passes, the ablation
      then on the wide held-out boxes of S3, full TMDD and uncensored TCL.
+
+## Deviations
+
+Unlike an amendment, a deviation is made after held-out runs began. Each is in `protocol.json`'s
+`deviations` with its date and reason.
+
+1. **The wide-box confirmation was stopped before its last seven boxes** (2026-10-27, the owner's
+   decision).
+   - **Not run:** `emax_turnover`'s boxes 2 to 7, and `gage_full` and `cma_ipop` on its box 1.
+     Direct `rtr` and `multistart` ran there. 41 of the 48 boxes are complete in every arm.
+   - **Why it was stopped.** `gage_full`'s `rtr` polish on box 1 had run for five hours in a stiff
+     corner of the box. Each iteration took minutes of BDF solves with sensitivities, at 30
+     iterations per fit.
+   - **Why the decision was already settled.** On the 41 complete boxes, multistart solved 25,
+     `gage` 13 and `cma-es` 14. Suppose every remaining box had been solved by a search and none
+     by multistart. Neither search could then have reached multistart's count, let alone the
+     +10-point margin.
+   - **How the rule is applied.** The decision rule uses the boxes every compared arm ran. The
+     boxes not run are counted on the page, never scored as successes or failures.
+

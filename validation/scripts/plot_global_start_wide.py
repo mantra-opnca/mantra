@@ -74,13 +74,17 @@ def main():
             right.scatter(xs[success], work[success], s=16, color=COLOR[arm], zorder=3,
                           label=LABEL[arm] if name_index == 0 else None)
             right.scatter(xs[~success], work[~success], s=16, facecolors="none", edgecolors=COLOR[arm], zorder=3)
+    # A box not run (protocol deviation 1) is in no bar; each label says how many boxes ran in every arm.
+    complete = {name: sum(1 for k in {r["start"] for r in runs if r["fixture"] == name}
+                          if {r["arm"] for r in runs if r["fixture"] == name and r["start"] == k} >= set(ARMS))
+                for name in fixtures}
     for ax in (left, right):
         ax.set_xticks(range(len(fixtures)))
-        ax.set_xticklabels(fixtures, rotation=20, ha="right", fontsize=8)
+        ax.set_xticklabels([f"{name}\n({complete[name]} boxes)" for name in fixtures], fontsize=8)
     left.set_ylim(0, 1.05)
     left.set_ylabel("success rate over the held-out wide boxes")
     left.set_title("Success per fixture (Wilson 95% interval)", fontsize=10)
-    left.legend(fontsize=8, loc="lower left")
+    left.legend(fontsize=8, loc="upper right")
     right.set_yscale("log")
     right.set_ylabel("work (conditional-objective calls)")
     right.set_title("Work per box (filled: succeeded, hollow: missed)", fontsize=10)

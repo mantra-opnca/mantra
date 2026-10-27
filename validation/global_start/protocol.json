@@ -346,5 +346,15 @@
     "decision": "an arm passes when, pooled over the 48 held-out boxes, its paired difference from multistart is at least +10 points, the lower bound of its Newcombe interval is above zero, and its median work is at most 1.25 times multistart's. If both searches pass, the tie-break of `decision` applies. Direct rtr is reported, never recommended",
     "secondary": "per fixture: success rates with Wilson intervals, objective gap, work, wall time, the failed-candidate fraction (amendment 3)",
     "trial": "before this protocol was committed, a harness trial (--fixture s3 --limit 1, written to `_limited` files and never read as evidence) ran S3's held-out box 0 to check the pipeline. Its work figures prompted the check of the budget rule above, which was then made on the development box alone. The trial's outcomes are not part of the confirmation, which reruns that box"
-  }
+  },
+  "deviations": [
+    {
+      "number": 1,
+      "date": "2026-10-27",
+      "after_held_out": true,
+      "what": "the wide-box confirmation was stopped before its last seven boxes: emax_turnover's boxes 2 to 7 were not run, nor gage_full and cma_ipop on its box 1 (direct and multistart ran there). 41 of the 48 boxes are complete in every arm",
+      "reason": "gage_full's rtr polish on emax_turnover's box 1 had run for five hours in a stiff corner of the box (each iteration minutes of BDF solves with sensitivities, 30 iterations per fit) when the decision was already settled: on the 41 complete boxes multistart solved 25, gage 13 and cma-es 14, so even with every remaining box solved by a search and none by multistart neither search could reach multistart's count, let alone the +10-point margin. The owner chose to stop and record",
+      "effect": "the decision rule is applied to the boxes every compared arm ran; the boxes not run are counted on the page, never scored as successes or failures"
+    }
+  ]
 }

@@ -187,17 +187,24 @@ def main():
                 passes = (difference["difference"] >= decision["superiority_percentage_points"] / 100
                           and difference["interval"][0] > decision["interval_lower_bound_above"]
                           and ratio <= decision["work_ceiling_ratio"])
-            successes = {arm: sum(bool(r["result"].get("success")) for r in wide if r["arm"] == arm)
-                         for arm in (candidate, "multistart")}
+            # Successes over the boxes both arms ran (a box not run is never scored, deviation 1).
             wide_pooled[candidate] = {"paired": difference, "median_work_ratio": ratio, "passes": passes,
-                                      "successes": successes[candidate], "multistart_successes": successes["multistart"]}
+                                      "successes": difference.get("both", 0) + difference.get("only_candidate", 0),
+                                      "multistart_successes": difference.get("both", 0) + difference.get("only_control", 0)}
         fractions = {}
         for run in wide:
             value = run["result"].get("failed_candidate_fraction")
             if value is not None:
                 fractions.setdefault(f"{run['fixture']}|{run['arm']}", []).append(value)
-        report["wide"] = {"arms": arms_table, "pooled": wide_pooled,
-                          "boxes": len({(r["fixture"], r["start"]) for r in wide}),
+        arms_by_box = {}
+        for run in wide:
+            arms_by_box.setdefault((run["fixture"], run["start"]), set()).add(run["arm"])
+        planned = protocol["wide_confirmation"]["boxes_per_fixture"] * len(
+            [f for f in protocol["fixtures"] if f["role"] == "comparison"])
+        report["wide"] = {"arms": arms_table, "pooled": wide_pooled, "planned_boxes": planned,
+                          "boxes": sum(len(arms) == 4 for arms in arms_by_box.values()),
+                          "partial_boxes": sorted(f"{f}/{k}" for (f, k), arms in arms_by_box.items() if len(arms) < 4),
+                          "deviations": protocol.get("deviations", []),
                           "failed_candidate_fraction": {key: {"median": median(v), "max": max(v), "runs": len(v)}
                                                         for key, v in sorted(fractions.items())}}
         pooled = {**pooled, **{arm: {**wide_pooled[arm], "adverse": wide_pooled[arm]["paired"]}
