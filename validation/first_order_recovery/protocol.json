@@ -1,9 +1,9 @@
 {
  "schema": "mantra.first-order-recovery-protocol/v1alpha1",
  "issue": 305,
- "frozen": false,
- "frozen_digest": null,
- "note": "Draft. The pilot runs on development fixtures only and sets the thresholds below; the owner freezes them (frozen = the date, frozen_digest = protocol_digest of this document) before the held-out phase may run. Every change after the freeze is an amendment with its date and reason.",
+ "frozen": "2026-10-27",
+ "frozen_digest": "7ae0dd15a7eb4245f39716ab069adc171abb3458988b6d620f9f474135ed866d",
+ "note": "Frozen 2026-10-27 by the owner from the development pilot (reports/pilot.json at 371543c3), before any held-out run. Every change after freezing is an amendment below, with its date and reason. PROTOCOL.md states the same in prose.",
  "amendments": [],
  "arms": [
   "direct_laplace",
@@ -30,20 +30,20 @@
  ],
  "pilot_reference_basin_nats": 0.01,
  "thresholds": {
-  "reference_basin_nats": null,
+  "reference_basin_nats": 0.01,
   "oracle_tolerances": {
    "value_relative": 1e-12,
    "score_in_fisher_sd": 1e-10,
    "fisher_in_fisher_sd": 1e-10
   },
-  "minimum_adverse_recovery_improvement": null,
-  "improvement_interval_rule": null,
-  "ordinary_start_noninferiority_margin": null,
-  "maximum_median_total_cost_ratio": null,
-  "maximum_p90_total_cost_ratio": null,
-  "common_target_objective_margin_nats": null,
-  "unit_rescaling_tolerance": null,
-  "relaxed_execution_tolerance": null
+  "minimum_adverse_recovery_improvement": 0.1,
+  "improvement_interval_rule": "Newcombe's hybrid score interval (method 10) for the paired difference in adverse-start recovery, fo_fisher_trust_region minus direct_laplace, at 95%: its lower bound above 0, and the point estimate at least minimum_adverse_recovery_improvement",
+  "ordinary_start_noninferiority_margin": 0.05,
+  "maximum_median_total_cost_ratio": 2.0,
+  "maximum_p90_total_cost_ratio": 3.0,
+  "common_target_objective_margin_nats": 0.01,
+  "unit_rescaling_tolerance": 1e-09,
+  "relaxed_execution_tolerance": "the relaxed-mode tolerance docs/execution-contract.md states; strict results bitwise"
  },
  "phases": {
   "smoke": {
@@ -99,5 +99,6 @@
    "initializer stop and evaluations",
    "wall seconds of the whole arm (single-threaded), median and p90"
   ]
- }
+ },
+ "decision_rule": "recommended only if every criterion holds on the held-out phase: improvement (the interval rule), non-inferiority on ordinary and eigen starts pooled (paired Newcombe interval lower bound above -ordinary_start_noninferiority_margin), the median and p90 of the per-start wall-time ratio fo_fisher_trust_region / direct_laplace within their ceilings, and every start both arms recover within common_target_objective_margin_nats of each other; unresolved where the improvement's point estimate clears the minimum but its interval does not exclude zero; not recommended otherwise. Arms 5 and 7 are reported beside it, not gated."
 }

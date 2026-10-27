@@ -7,10 +7,19 @@ converged and in the reference basin? `PROTOCOL.md` states the question, the sev
 fixtures, the starts, the outcome and the decision rule. `protocol.json` is its machine-readable
 form.
 
-**This page is the pilot, on the development fixtures only.** The protocol is a draft: every
-acceptance threshold is `null` until the owner freezes them from this pilot, and the held-out phase
-(`just first-order-recovery-held-out`) refuses to run before then. Nothing on this page is a
-recovery claim. It is what the thresholds are set from.
+The protocol was frozen on 2026-10-27 from the development pilot below, before any held-out run.
+The held-out decision comes first; the pilot it was frozen from follows it.
+
+## The held-out decision
+
+<!-- held-out:start -->
+The held-out phase has not run.
+<!-- held-out:end -->
+
+## The development pilot
+
+The pilot ran on the development fixtures only, and its thresholds come from it. It is not a
+recovery claim.
 
 The recovered fraction below uses the pilot's provisional reference-basin tolerance
 (`pilot_reference_basin_nats`, stated beside the tables). Every planned run is in the denominator.
@@ -83,6 +92,7 @@ factor) are not starts: they are named here and never run.
 ## Reproduce
 
 ```sh
+just first-order-recovery-held-out  # on demand, frozen protocol: writes reports/held_out.json
 just first-order-recovery-pilot     # on demand: development fixtures, writes reports/pilot.json
 just first-order-recovery-smoke     # every commit: the smoke slice, README.smoke.md
 ```

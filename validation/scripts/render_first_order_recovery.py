@@ -23,6 +23,41 @@ def fmt(value, digits=2):
     return "-" if value is None else f"{value:.{digits}f}"
 
 
+def held_out_block(layer):
+    """The frozen decision on the held-out phase, or that it has not run."""
+    path = layer / "reports" / "held_out.json"
+    if not path.is_file():
+        return "The held-out phase has not run."
+    report = json.loads(path.read_text())
+    d = report["decision"]
+    lo, hi = d["adverse_improvement_interval"]
+    nlo, nhi = d["ordinary_and_eigen_interval"]
+    rows = [
+        ["adverse-start recovery, FO trust region minus direct", f"{d['adverse_improvement']:+.3f}",
+         f"{lo:+.3f} to {hi:+.3f}", str(d["criteria"]["improvement"]).lower()],
+        ["ordinary and eigen starts, FO trust region minus direct", f"{d['ordinary_and_eigen_difference']:+.3f}",
+         f"{nlo:+.3f} to {nhi:+.3f}", str(d["criteria"]["noninferiority"]).lower()],
+        ["median wall-time ratio", fmt(d["median_cost_ratio"]), "-", str(d["criteria"]["median_cost"]).lower()],
+        ["p90 wall-time ratio", fmt(d["p90_cost_ratio"]), "-", str(d["criteria"]["p90_cost"]).lower()],
+        ["largest common-target objective difference (nats)",
+         f"{d['largest_common_target_objective_difference']:.1e}", "-", str(d["criteria"]["common_target"]).lower()],
+    ]
+    summary = table(["criterion", "estimate", "95% interval (Newcombe, paired)", "met"],
+                    ["---", "---:", "---:", "---"], rows)
+    arms = report["summary"]["arms"]
+    arm_rows = []
+    for arm, kinds in arms.items():
+        for kind in KINDS:
+            if kind in kinds:
+                e = kinds[kind]
+                arm_rows.append([f"`{arm}`", kind, str(e["planned"]), str(e["recovered"]), str(e["failed"]),
+                                 str(e["not_run"])])
+    arms_table = table(["arm", "starts", "planned", "recovered", "failed", "not run"],
+                       ["---", "---", "---:", "---:", "---:", "---:"], arm_rows)
+    return (f"**Verdict: `{d['verdict']}`** (frozen protocol, held-out fixtures, {len(report['runs'])} runs).\n\n"
+            + summary + "\n\n" + arms_table)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -79,6 +114,8 @@ def main():
     skipped = table(["fixture", "start", "why it is no model"], ["---", "---", "---"], skipped_rows) \
         if skipped_rows else "None: every generated start is a model."
     blocks = {"summary": summary, "per-fixture": per_fixture, "references": references, "skipped": skipped}
+    if args.mode == "full":
+        blocks["held-out"] = held_out_block(layer)
     render(evidence_tier.readme_path(layer, args.mode), blocks, args.check,
            f"python3 validation/scripts/render_first_order_recovery.py --mode {args.mode}")
 

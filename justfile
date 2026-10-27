@@ -1004,6 +1004,7 @@ first-order-recovery-pilot:
 first-order-recovery-held-out:
     cargo build --release -p mantra-cli
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/first_order_recovery_run.py . --phase held_out
+    python3 validation/scripts/render_first_order_recovery.py . --mode full
 
 # Design criteria (issue #49): D, Ds, principal block, A, c (explicit and a derived-metric estimand) and the natural chart
 # against an independent sympy/scipy oracle (values, exact time gradients, optima), chart invariance and the singularity

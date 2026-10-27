@@ -1,11 +1,9 @@
 # Preregistration: first-order recovery before `LaplaceContinuous` (issue #305)
 
-**Status: draft, not frozen.** `protocol.json` is the machine-readable form, with `frozen: false`
-and every acceptance threshold `null`. The pilot below runs on the development fixtures only, and
-its sole purpose is to set those thresholds. The owner then freezes them: `frozen` becomes the
-date, and `frozen_digest` the digest `first_order_recovery_run.py` computes. Only after that may
-the held-out phase run, and the runner refuses it otherwise. Every later change is an amendment,
-with its date and reason, as in `validation/global_start`.
+**Status: frozen 2026-10-27** by the owner, from the development pilot (`reports/pilot.json`,
+computed at `371543c3`), before any held-out run. `protocol.json` holds the same values and its
+`frozen_digest`. The held-out runner refuses to run unless that digest is the protocol's own, so
+any later edit has to be an amendment, with its date and reason.
 
 ## Question
 
@@ -81,29 +79,35 @@ Secondary outcomes are the objective gap, the audit findings, failed subjects, f
 iterations, how the initializer stopped and what it cost, and the whole arm's wall seconds
 (single-threaded), median and p90.
 
-## Thresholds set by the pilot, then frozen
+## Frozen thresholds
 
-These are all `null` until the freeze:
-
-- `reference_basin_nats`;
-- the minimum adverse-start recovery improvement and its interval rule;
-- the ordinary-start non-inferiority margin;
-- the maximum median and p90 total-cost ratios;
-- the common-target objective margin;
-- the unit-rescaling and relaxed-execution tolerances.
-
-The FO trust-region rules, `first_order_rules`, are `provisional_v0` until then; the pilot may
-calibrate them. Oracle tolerances are already stated, from `validation/first_order_gaussian`.
+- `reference_basin_nats` = 0.01. In the pilot the gaps to the reference fell into two groups:
+  within 1e-4 nats, or 0.17 nats and more. Every tolerance between those two classifies the runs
+  identically.
+- The minimum adverse-start recovery improvement is 10 percentage points over `direct_laplace`.
+  Its interval rule: the 95% Newcombe hybrid score interval (method 10) for the paired difference
+  must have its lower bound above 0.
+- Ordinary-start non-inferiority, on ordinary and eigen starts pooled: the paired interval's lower
+  bound must be above -5 percentage points.
+- Total cost: the median of the per-start wall-time ratio `fo_fisher_trust_region /
+  direct_laplace` at most 2, and its p90 at most 3.
+- Common target: every start both arms recover is within 0.01 nats of each other.
+- Unit rescaling: 1e-9 relative. Relaxed execution: the tolerance `docs/execution-contract.md`
+  states; strict results are bitwise.
+- The FO trust-region rules stay `provisional_v0`, uncalibrated. The pilot did not calibrate them.
 
 ## Decision
 
-The FO recovery preset is recommended only if all of these hold on the held-out phase:
+The verdict is `recommended`, `unresolved` or `not_recommended` (`decide` in
+`first_order_recovery_run.py`). The FO recovery preset is recommended only if all of these hold on
+the held-out phase:
 
 - arm 4's adverse-start recovery clears the frozen improvement rule over arm 1;
 - its ordinary starts clear non-inferiority;
 - its common-target objective stays within the margin;
-- its total cost clears the ceiling against arms 1, 5 and 7.
+- its total cost clears the median and p90 ceilings against arm 1.
 
-If an interval leaves the comparison unresolved, it is reported unresolved. A negative result
+It is `unresolved` where the improvement's point estimate clears the minimum but its interval does
+not exclude zero. Arms 5 and 7 are reported beside it and not gated. A negative result
 leaves `FirstOrderGaussianContinuous` a valid, explicitly requested estimator and closes the
 recovery claim honestly.

@@ -300,6 +300,83 @@ def wilson(successes, n, z=1.96):
     return [max(0.0, centre - half), min(1.0, centre + half)]
 
 
+def recovered(row, tolerance):
+    return (row.get("status") == "ran" and row["converged"] and row["conditional_hessian_flagged"] == 0
+            and row["reference_gap"] is not None and abs(row["reference_gap"]) <= tolerance)
+
+
+def paired_difference(pairs):
+    """Newcombe's hybrid score interval (his method 10) for the difference of two paired
+    proportions, `pairs` a list of (treated recovered, control recovered)."""
+    n = len(pairs)
+    if n == 0:
+        return None, [None, None]
+    a = sum(1 for x, y in pairs if x and y)
+    b = sum(1 for x, y in pairs if x and not y)
+    c = sum(1 for x, y in pairs if y and not x)
+    d = n - a - b - c
+    p1, p2 = (a + b) / n, (a + c) / n
+    l1, u1 = wilson(a + b, n)
+    l2, u2 = wilson(a + c, n)
+    denominator = (a + b) * (c + d) * (a + c) * (b + d)
+    phi = (a * d - b * c) / math.sqrt(denominator) if denominator > 0 else 0.0
+    delta = p1 - p2
+    low = delta - math.sqrt(max(0.0, (p1 - l1) ** 2 - 2 * phi * (p1 - l1) * (u2 - p2) + (u2 - p2) ** 2))
+    high = delta + math.sqrt(max(0.0, (u1 - p1) ** 2 - 2 * phi * (u1 - p1) * (p2 - l2) + (p2 - l2) ** 2))
+    return delta, [low, high]
+
+
+def decide(rows, protocol, treated="fo_fisher_trust_region", control="direct_laplace"):
+    """The frozen decision rule of `PROTOCOL.md`, applied to `rows` (the held-out phase only)."""
+    t = protocol["thresholds"]
+    tolerance = t["reference_basin_nats"]
+    by = {(r["fixture"], r["start"], r["arm"]): r for r in rows}
+    starts = sorted({(r["fixture"], r["start"], r["start_kind"]) for r in rows})
+
+    def pairs(kinds):
+        return [(recovered(by[(f, s, treated)], tolerance), recovered(by[(f, s, control)], tolerance))
+                for f, s, k in starts if k in kinds]
+
+    improvement, improvement_interval = paired_difference(pairs({"adverse"}))
+    noninferiority, noninferiority_interval = paired_difference(pairs({"ordinary", "eigen"}))
+
+    def walls(arm):
+        return [by[(f, s, arm)]["wall_seconds"] for f, s, _ in starts]
+
+    ratios = sorted(x / y for x, y in zip(walls(treated), walls(control)) if y > 0)
+    median_ratio = ratios[len(ratios) // 2] if ratios else None
+    p90_ratio = ratios[min(len(ratios) - 1, int(0.9 * len(ratios)))] if ratios else None
+    shared = [abs(by[(f, s, treated)]["objective"] - by[(f, s, control)]["objective"])
+              for f, s, _ in starts
+              if recovered(by[(f, s, treated)], tolerance) and recovered(by[(f, s, control)], tolerance)]
+    margin = max(shared) if shared else 0.0
+    criteria = {
+        "improvement": improvement is not None and improvement >= t["minimum_adverse_recovery_improvement"]
+                       and improvement_interval[0] > 0.0,
+        "noninferiority": noninferiority is not None
+                          and noninferiority_interval[0] > -t["ordinary_start_noninferiority_margin"],
+        "median_cost": median_ratio is not None and median_ratio <= t["maximum_median_total_cost_ratio"],
+        "p90_cost": p90_ratio is not None and p90_ratio <= t["maximum_p90_total_cost_ratio"],
+        "common_target": margin <= t["common_target_objective_margin_nats"],
+    }
+    # Unresolved: the point estimate clears the improvement but its interval does not exclude zero.
+    if all(criteria.values()):
+        verdict = "recommended"
+    elif (improvement is not None and improvement >= t["minimum_adverse_recovery_improvement"]
+          and not criteria["improvement"]):
+        verdict = "unresolved"
+    else:
+        verdict = "not_recommended"
+    return {
+        "treated": treated, "control": control,
+        "adverse_improvement": improvement, "adverse_improvement_interval": improvement_interval,
+        "ordinary_and_eigen_difference": noninferiority, "ordinary_and_eigen_interval": noninferiority_interval,
+        "median_cost_ratio": median_ratio, "p90_cost_ratio": p90_ratio,
+        "largest_common_target_objective_difference": margin,
+        "criteria": criteria, "verdict": verdict,
+    }
+
+
 def summarize(rows, protocol):
     tolerance = protocol["thresholds"]["reference_basin_nats"] or protocol["pilot_reference_basin_nats"]
     summary = {}
@@ -378,6 +455,8 @@ def main():
     rows.sort(key=lambda r: (r["fixture"], r["start"], ARMS.index(r["arm"])))
     report = {"phase": args.phase, "split": split, "protocol_frozen": bool(protocol.get("frozen")),
               "references": references, "skipped_starts": skipped_starts, "runs": rows, "summary": summarize(rows, protocol)}
+    if args.phase == "held_out":
+        report["decision"] = decide(rows, protocol)
     if args.phase != "smoke":
         sys.path.insert(0, str(HERE))
         import evidence_provenance  # noqa: E402
