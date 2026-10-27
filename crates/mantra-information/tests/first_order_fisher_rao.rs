@@ -526,3 +526,35 @@ fn a_custom_likelihood_has_no_first_order_law() {
         "{error}"
     );
 }
+
+/// A FREM plan's covariate density is not a term of the first-order law and its covariate
+/// coordinates are not rows of its layout, so the information refuses it by name rather than
+/// return a matrix whose labels outnumber its rows (issue #305).
+#[test]
+fn a_frem_plan_is_refused_by_name() {
+    let plan = load_model_package(include_bytes!(
+        "../../../fixtures/frem/one_compartment_oral_frem.model.json"
+    ))
+    .unwrap()
+    .package
+    .compile()
+    .unwrap();
+    let events = load_event_document(include_bytes!(
+        "../../../fixtures/frem/one_compartment_oral_frem.events.json"
+    ))
+    .unwrap();
+    let population = mantra_data::compile_event_document(&events.document).unwrap();
+    assert!(plan.frem().is_some());
+    let error = first_order_fisher_rao_information(
+        &plan,
+        &population,
+        FirstOrderInformationVariant::Full,
+        &RuntimePolicy::default(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("does not support FREM covariates"),
+        "{error}"
+    );
+}

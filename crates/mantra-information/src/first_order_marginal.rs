@@ -492,6 +492,9 @@ pub(crate) fn require_first_order_information(
     mantra_engine::reject_group_level_random_effects(model, entry_point)?;
     mantra_engine::reject_residual_effect_bindings(model, entry_point)?;
     mantra_engine::reject_iov_lumped(model, entry_point)?;
+    // A FREM plan's covariate density is no term of the first-order law, and its covariate
+    // coordinates are no rows of its layout (issue #305).
+    mantra_engine::reject_frem_covariate_density(model, entry_point)?;
     if model.uses_observed_lag() {
         return Err(MantraError::Unsupported(format!(
             "{entry_point}: an observed-lag likelihood conditions each record on the previous \
