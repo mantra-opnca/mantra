@@ -153,15 +153,24 @@ pub use laplace_hessian_vector::{
     SubjectLaplaceHessianVectorOperator, SubjectLaplaceHessianVectorProductWithLogdetTrace,
 };
 
+pub mod first_order_gaussian;
 pub mod first_order_marginal;
 mod frem_term;
 pub mod laplace_expected;
 pub mod monte_carlo;
+pub use first_order_gaussian::{
+    first_order_gaussian_declaration, first_order_gaussian_evaluation, first_order_gaussian_layout,
+    FirstOrderBlock, FirstOrderBlockSpan, FirstOrderEndpointScale, FirstOrderEvaluation,
+    FirstOrderObjectiveDeclaration, FirstOrderParameterLayout, FirstOrderSubjectContribution,
+    FirstOrderSubjectFailure, FirstOrderSubjectFailureCode, FirstOrderWant,
+    FIRST_ORDER_GAUSSIAN_OBJECTIVE,
+};
 pub use first_order_marginal::{
     expected_fim_eta_zero_time_derivatives, first_order_fisher_rao_information,
     first_order_fisher_rao_time_derivatives, first_order_marginal_law, observation_rate_package,
     FirstOrderInformationVariant, FirstOrderLawError, FirstOrderMarginalLaw,
-    FirstOrderSkippedRecords, RecordTimeDerivative,
+    FirstOrderRecordCounts, FirstOrderSkippedRecords, FirstOrderUnsupportedRecordState,
+    RecordTimeDerivative,
 };
 pub use laplace_expected::{
     laplace_expected_information, laplace_expected_score_information, LaplaceDrawFailure,

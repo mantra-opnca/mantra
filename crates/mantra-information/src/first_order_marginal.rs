@@ -113,14 +113,14 @@ impl std::fmt::Display for FirstOrderLawError {
 
 /// The scale an endpoint's FO law is stated on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum LawScale {
+pub(crate) enum LawScale {
     /// The observation itself (the built-in normal family).
     Natural,
     /// The log of the observation (a log-normal residual).
     Log,
 }
 
-fn law_scale(residual: &ResidualError) -> Option<LawScale> {
+pub(crate) fn law_scale(residual: &ResidualError) -> Option<LawScale> {
     match residual {
         ResidualError::Additive { .. }
         | ResidualError::Proportional { .. }
@@ -517,17 +517,19 @@ pub(crate) fn require_first_order_information(
 /// One observed record's prediction jets at `eta = 0` over the joint `[fixed (every declared);
 /// eta]` coordinate, and its endpoint.
 #[derive(Debug, Clone)]
-struct RecordJets<S> {
-    source_row: usize,
-    endpoint: usize,
-    value: S,
+pub(crate) struct RecordJets<S> {
+    pub(crate) source_row: usize,
+    pub(crate) endpoint: usize,
+    /// The record's observed value (`None` only on a record that is not observed).
+    pub(crate) observation: Option<f64>,
+    pub(crate) value: S,
     gradient: Vec<S>,
     /// Only the `fixed x eta` block is read.
     hessian: Vec<Vec<S>>,
 }
 
 /// One record's contribution to the FO law and its derivatives over `[fixed; residual; omega]`.
-struct RecordTerms<S> {
+pub(crate) struct RecordTerms<S> {
     /// `d mu / d theta_a` (nonzero on the fixed effects only).
     dmu: Vec<S>,
     j: Vec<S>,
@@ -539,19 +541,19 @@ struct RecordTerms<S> {
 }
 
 /// The coordinate layout of the FO information on one plan.
-struct Layout {
+pub(crate) struct Layout {
     p_full: usize,
     q: usize,
-    free_fixed: Vec<usize>,
-    free_residual: Vec<usize>,
+    pub(crate) free_fixed: Vec<usize>,
+    pub(crate) free_residual: Vec<usize>,
     chart: Vec<(f64, f64, f64, f64)>,
     omega: Vec<Vec<f64>>,
     omega_derivatives: Vec<Vec<Vec<f64>>>,
-    dimension: usize,
+    pub(crate) dimension: usize,
 }
 
 impl Layout {
-    fn of(plan: &ExecutableModelPlan) -> Result<Self> {
+    pub(crate) fn of(plan: &ExecutableModelPlan) -> Result<Self> {
         let free_fixed = plan.free_fixed_indices();
         let free_residual = plan.free_residual_indices();
         let omega_derivatives = crate::omega_log_cholesky_natural_derivatives(plan)?;
@@ -568,18 +570,61 @@ impl Layout {
         })
     }
 
-    fn p(&self) -> usize {
+    pub(crate) fn p(&self) -> usize {
         self.free_fixed.len()
     }
 }
 
-#[allow(clippy::needless_range_loop)]
-fn record_terms<S: Real>(
+/// Why one record has no term in the FO law.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum RecordTermFailure {
+    /// A log-normal record's prediction is not positive and finite.
+    NonpositiveLogNormalPrediction { row: usize, value: f64 },
+    /// The record's residual variance is not positive and finite.
+    ZeroOrNonfiniteVariance { row: usize, value: f64 },
+}
+
+impl RecordTermFailure {
+    pub(crate) fn row(&self) -> usize {
+        match *self {
+            Self::NonpositiveLogNormalPrediction { row, .. }
+            | Self::ZeroOrNonfiniteVariance { row, .. } => row,
+        }
+    }
+
+    /// Worded as the information has always worded it.
+    pub(crate) fn message(&self, subject: &SubjectId) -> String {
+        match *self {
+            Self::NonpositiveLogNormalPrediction { row, value } => format!(
+                "first-order Fisher-Rao information: row {row} of {} predicts {value}, which a \
+                 log-normal law cannot take",
+                subject.0
+            ),
+            Self::ZeroOrNonfiniteVariance { row, value } => format!(
+                "first-order Fisher-Rao information: row {row} of {} has residual variance {value}",
+                subject.0
+            ),
+        }
+    }
+}
+
+pub(crate) fn record_terms<S: Real>(
     plan: &ExecutableModelPlan,
     layout: &Layout,
     jets: &RecordJets<S>,
     subject: &SubjectId,
 ) -> Result<RecordTerms<S>> {
+    record_terms_checked(plan, layout, jets)
+        .map_err(|failure| MantraError::Numerical(failure.message(subject)))
+}
+
+/// One record's terms, or the typed reason it has none.
+#[allow(clippy::needless_range_loop)]
+pub(crate) fn record_terms_checked<S: Real>(
+    plan: &ExecutableModelPlan,
+    layout: &Layout,
+    jets: &RecordJets<S>,
+) -> std::result::Result<RecordTerms<S>, RecordTermFailure> {
     let (p, q, p_full) = (layout.p(), layout.q, layout.p_full);
     let endpoint = &plan.endpoints[jets.endpoint];
     let residual = &endpoint.residual;
@@ -600,13 +645,10 @@ fn record_terms<S: Real>(
         LawScale::Natural => (fixed_gradient.clone(), eta_gradient.clone(), cross),
         LawScale::Log => {
             if !(f.value() > 0.0 && f.value().is_finite()) {
-                return Err(MantraError::Numerical(format!(
-                    "first-order Fisher-Rao information: row {} of {} predicts {}, which a \
-                     log-normal law cannot take",
-                    jets.source_row,
-                    subject.0,
-                    f.value()
-                )));
+                return Err(RecordTermFailure::NonpositiveLogNormalPrediction {
+                    row: jets.source_row,
+                    value: f.value(),
+                });
             }
             let dmu: Vec<S> = fixed_gradient.iter().map(|&v| v / f).collect();
             let j: Vec<S> = eta_gradient.iter().map(|&v| v / f).collect();
@@ -622,12 +664,10 @@ fn record_terms<S: Real>(
     };
     let (var, dvar_df, dvar_dscale) = natural_variance(residual, f);
     if !(var.value() > 0.0 && var.value().is_finite()) {
-        return Err(MantraError::Numerical(format!(
-            "first-order Fisher-Rao information: row {} of {} has residual variance {}",
-            jets.source_row,
-            subject.0,
-            var.value()
-        )));
+        return Err(RecordTermFailure::ZeroOrNonfiniteVariance {
+            row: jets.source_row,
+            value: var.value(),
+        });
     }
     let zero = S::constant(0.0);
     let mut dvar = vec![zero; layout.dimension];
@@ -682,7 +722,7 @@ fn cholesky_of<S: Real>(m: &[Vec<S>]) -> Option<Vec<Vec<S>>> {
 }
 
 /// `V^-1 b` from `V`'s lower factor.
-fn solve<S: Real>(lower: &[Vec<S>], b: &[S]) -> Vec<S> {
+pub(crate) fn solve<S: Real>(lower: &[Vec<S>], b: &[S]) -> Vec<S> {
     let n = b.len();
     let zero = S::constant(0.0);
     let mut y = vec![zero; n];
@@ -705,20 +745,55 @@ fn solve<S: Real>(lower: &[Vec<S>], b: &[S]) -> Vec<S> {
 }
 
 /// One subject's FO Fisher-Rao information from its records' terms.
-#[allow(clippy::needless_range_loop)]
 fn subject_information<S: Real>(
     layout: &Layout,
     terms: &[RecordTerms<S>],
     variant: FirstOrderInformationVariant,
     subject: &SubjectId,
 ) -> Result<Vec<Vec<S>>> {
+    let law = subject_law(layout, terms, subject, true)?;
+    Ok(law_information(&law, layout, variant))
+}
+
+/// One subject's differentiated FO law over its observed records: the one assembly its value,
+/// score and Fisher-Rao information are all read from (issue #305).
+pub(crate) struct SubjectLaw<S> {
+    /// Observed records.
+    pub(crate) n: usize,
+    /// Lower Cholesky factor of `V`.
+    pub(crate) lower: Vec<Vec<S>>,
+    /// `d V / d theta_a`, one per coordinate (empty when derivatives were not asked for).
+    pub(crate) derivatives: Vec<Vec<Vec<S>>>,
+    /// `V^-1 d V / d theta_a`.
+    pub(crate) scored: Vec<Vec<Vec<S>>>,
+    /// `d mu / d theta_a`, one column per coordinate.
+    pub(crate) dmu_columns: Vec<Vec<S>>,
+    /// `V^-1 d mu / d theta_a`.
+    pub(crate) solved_dmu: Vec<Vec<S>>,
+}
+
+/// `V = J Omega J^T + diag(Var)`, its factor and, with `derivatives`, every `d V / d theta_a` and
+/// the solves the score and information read. An `Err` is a `V` that is not positive definite.
+#[allow(clippy::needless_range_loop)]
+pub(crate) fn subject_law<S: Real>(
+    layout: &Layout,
+    terms: &[RecordTerms<S>],
+    subject: &SubjectId,
+    derivatives: bool,
+) -> Result<SubjectLaw<S>> {
     let (p, q, d) = (layout.p(), layout.q, layout.dimension);
     let r = layout.free_residual.len();
     let n = terms.len();
     let zero = S::constant(0.0);
-    let mut information = vec![vec![zero; d]; d];
     if n == 0 {
-        return Ok(information);
+        return Ok(SubjectLaw {
+            n,
+            lower: Vec::new(),
+            derivatives: Vec::new(),
+            scored: Vec::new(),
+            dmu_columns: Vec::new(),
+            solved_dmu: Vec::new(),
+        });
     }
     let omega = |a: usize, b: usize| S::constant(layout.omega[a][b]);
     // V = J Omega J^T + diag(Var), and J Omega.
@@ -738,10 +813,20 @@ fn subject_information<S: Real>(
     }
     let lower = cholesky_of(&covariance).ok_or_else(|| {
         MantraError::Numerical(format!(
-            "first_order_marginal_covariance_not_positive_definite: {}",
+            "{FIRST_ORDER_COVARIANCE_NOT_POSITIVE_DEFINITE}: {}",
             subject.0
         ))
     })?;
+    if !derivatives {
+        return Ok(SubjectLaw {
+            n,
+            lower,
+            derivatives: Vec::new(),
+            scored: Vec::new(),
+            dmu_columns: Vec::new(),
+            solved_dmu: Vec::new(),
+        });
+    }
     // d V / d theta_a.
     let mut derivatives = Vec::with_capacity(d);
     for a in 0..d {
@@ -795,6 +880,31 @@ fn subject_information<S: Real>(
         .map(|a| (0..n).map(|i| terms[i].dmu[a]).collect())
         .collect();
     let solved_dmu: Vec<Vec<S>> = dmu_columns.iter().map(|c| solve(&lower, c)).collect();
+    Ok(SubjectLaw {
+        n,
+        lower,
+        derivatives,
+        scored,
+        dmu_columns,
+        solved_dmu,
+    })
+}
+
+/// The Fisher-Rao information of one subject's differentiated law:
+/// `F_ab = d_a mu^T V^-1 d_b mu + 1/2 tr(V^-1 d_a V V^-1 d_b V)` (see the module doc).
+#[allow(clippy::needless_range_loop)]
+pub(crate) fn law_information<S: Real>(
+    law: &SubjectLaw<S>,
+    layout: &Layout,
+    variant: FirstOrderInformationVariant,
+) -> Vec<Vec<S>> {
+    let (p, d, n) = (layout.p(), layout.dimension, law.n);
+    let zero = S::constant(0.0);
+    let mut information = vec![vec![zero; d]; d];
+    if n == 0 {
+        return information;
+    }
+    let (scored, dmu_columns, solved_dmu) = (&law.scored, &law.dmu_columns, &law.solved_dmu);
     let fixed = |a: usize| a < p;
     for a in 0..d {
         for b in 0..=a {
@@ -817,7 +927,142 @@ fn subject_information<S: Real>(
             information[b][a] = value;
         }
     }
-    Ok(information)
+    information
+}
+
+/// The stable code of a subject whose FO marginal covariance is not positive definite.
+pub(crate) const FIRST_ORDER_COVARIANCE_NOT_POSITIVE_DEFINITE: &str =
+    "first_order_marginal_covariance_not_positive_definite";
+
+/// A record state the first-order law has no term for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FirstOrderUnsupportedRecordState {
+    Censored,
+    Aggregate,
+}
+
+/// A subject's records by state, as the first-order law reads them (issue #305): dose records
+/// shape the predictions and are not observation rows; missing and excluded records contribute
+/// nothing; censored and aggregate records have no term in the law.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FirstOrderRecordCounts {
+    pub observed: u64,
+    pub dose: u64,
+    pub missing: u64,
+    pub excluded: u64,
+    pub censored: u64,
+    pub aggregate: u64,
+}
+
+impl FirstOrderRecordCounts {
+    pub(crate) fn add(&mut self, other: &Self) {
+        self.observed += other.observed;
+        self.dose += other.dose;
+        self.missing += other.missing;
+        self.excluded += other.excluded;
+        self.censored += other.censored;
+        self.aggregate += other.aggregate;
+    }
+}
+
+/// One subject's records at `eta = 0`: the observed records' jets in record order, every
+/// record counted by state, and the rows the law has no term for.
+pub(crate) struct SubjectRecords {
+    pub(crate) jets: Vec<RecordJets<f64>>,
+    pub(crate) counts: FirstOrderRecordCounts,
+    pub(crate) unsupported: Vec<(usize, FirstOrderUnsupportedRecordState)>,
+}
+
+/// The records of `subject` at `eta = 0` under `plan` (covariates bound), every one counted.
+pub(crate) fn subject_records(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    solver: GenericOdeSolverPolicy,
+) -> Result<SubjectRecords> {
+    let bound = mantra_engine::covariates::bind_subject_covariates(plan, subject)?;
+    let plan = bound.as_ref().unwrap_or(plan);
+    let passes = mantra_engine::simulate_subject_with_joint_second_order_sensitivities(
+        plan,
+        subject,
+        &vec![0.0; plan.eta_dimension()],
+        solver,
+    )?;
+    let mut counts = FirstOrderRecordCounts {
+        dose: subject
+            .events
+            .iter()
+            .filter(|e| matches!(e.event, mantra_data::EventKind::Dose { .. }))
+            .count() as u64,
+        ..FirstOrderRecordCounts::default()
+    };
+    let mut jets = Vec::new();
+    let mut unsupported = Vec::new();
+    for pass in passes {
+        let prediction = &pass.prediction;
+        match prediction.record_state {
+            PredictionRecordState::Observed => counts.observed += 1,
+            PredictionRecordState::Missing => {
+                counts.missing += 1;
+                continue;
+            }
+            PredictionRecordState::Excluded => {
+                counts.excluded += 1;
+                continue;
+            }
+            PredictionRecordState::Censored => {
+                counts.censored += 1;
+                unsupported.push((
+                    prediction.source_row,
+                    FirstOrderUnsupportedRecordState::Censored,
+                ));
+                continue;
+            }
+            PredictionRecordState::Aggregate => {
+                counts.aggregate += 1;
+                unsupported.push((
+                    prediction.source_row,
+                    FirstOrderUnsupportedRecordState::Aggregate,
+                ));
+                continue;
+            }
+        }
+        jets.push(RecordJets {
+            source_row: prediction.source_row,
+            endpoint: prediction.endpoint,
+            observation: prediction.observation,
+            value: prediction.prediction,
+            gradient: pass.gradient,
+            hessian: pass.hessian,
+        });
+    }
+    Ok(SubjectRecords {
+        jets,
+        counts,
+        unsupported,
+    })
+}
+
+/// The refusal of the first unsupported record, worded as the information has always worded it.
+pub(crate) fn unsupported_record_error(
+    what: &str,
+    subject: &SubjectId,
+    row: usize,
+    state: FirstOrderUnsupportedRecordState,
+) -> MantraError {
+    match state {
+        FirstOrderUnsupportedRecordState::Censored => MantraError::Unsupported(format!(
+            "{what}: row {row} of {} is censored; the Gaussian law of the records has no \
+             censored-record treatment",
+            subject.0
+        )),
+        FirstOrderUnsupportedRecordState::Aggregate => MantraError::Unsupported(format!(
+            "{what}: row {row} of {} is an aggregate record, whose law is not a single \
+             observation's",
+            subject.0
+        )),
+    }
 }
 
 /// The observed records' jets of `subject` at `eta = 0` under `plan` (covariates bound), in record
@@ -828,44 +1073,11 @@ fn subject_jets(
     solver: GenericOdeSolverPolicy,
     what: &str,
 ) -> Result<Vec<RecordJets<f64>>> {
-    let bound = mantra_engine::covariates::bind_subject_covariates(plan, subject)?;
-    let plan = bound.as_ref().unwrap_or(plan);
-    let passes = mantra_engine::simulate_subject_with_joint_second_order_sensitivities(
-        plan,
-        subject,
-        &vec![0.0; plan.eta_dimension()],
-        solver,
-    )?;
-    let mut out = Vec::new();
-    for pass in passes {
-        let prediction = &pass.prediction;
-        match prediction.record_state {
-            PredictionRecordState::Observed => {}
-            PredictionRecordState::Missing | PredictionRecordState::Excluded => continue,
-            PredictionRecordState::Censored => {
-                return Err(MantraError::Unsupported(format!(
-                    "{what}: row {} of {} is censored; the Gaussian law of the records has no \
-                     censored-record treatment",
-                    prediction.source_row, subject.subject.0
-                )))
-            }
-            PredictionRecordState::Aggregate => {
-                return Err(MantraError::Unsupported(format!(
-                    "{what}: row {} of {} is an aggregate record, whose law is not a single \
-                     observation's",
-                    prediction.source_row, subject.subject.0
-                )))
-            }
-        }
-        out.push(RecordJets {
-            source_row: prediction.source_row,
-            endpoint: prediction.endpoint,
-            value: prediction.prediction,
-            gradient: pass.gradient,
-            hessian: pass.hessian,
-        });
+    let records = subject_records(plan, subject, solver)?;
+    if let Some(&(row, state)) = records.unsupported.first() {
+        return Err(unsupported_record_error(what, &subject.subject, row, state));
     }
-    Ok(out)
+    Ok(records.jets)
 }
 
 fn real_jets(jets: &RecordJets<f64>) -> RecordJets<f64> {
@@ -879,6 +1091,7 @@ fn tangent_jets(jets: &RecordJets<f64>, rate: Option<&RecordJets<f64>>) -> Recor
         None => RecordJets {
             source_row: jets.source_row,
             endpoint: jets.endpoint,
+            observation: jets.observation,
             value: t(jets.value, 0.0),
             gradient: jets.gradient.iter().map(|&v| t(v, 0.0)).collect(),
             hessian: jets
@@ -890,6 +1103,7 @@ fn tangent_jets(jets: &RecordJets<f64>, rate: Option<&RecordJets<f64>>) -> Recor
         Some(rate) => RecordJets {
             source_row: jets.source_row,
             endpoint: jets.endpoint,
+            observation: jets.observation,
             value: t(jets.value, rate.value),
             gradient: jets
                 .gradient
