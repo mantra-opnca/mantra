@@ -161,4 +161,9 @@ marginal one.
 - `crates/mantra-fit/tests/first_order_recovery.rs`: the fitter reaches the oracle optimum, its
   trace, budgets, pivot-floor refusals, every refused request, thread invariance, the comparators,
   and the same steps under a change of the data's units (`2^20`, `2^-20`).
-- `validation/first_order_recovery/`: the preregistered poor-start ablation.
+- `validation/first_order_recovery/`: the preregistered poor-start ablation. The protocol was frozen
+  from a development pilot on 2026-10-27. On the held-out fixtures the recovery step raised
+  adverse-start recovery of the final Laplace fit from 39/80 to 65/80 (paired interval excluding
+  zero). It missed the frozen ordinary-start non-inferiority margin narrowly, and the p90 total-cost
+  ceiling (4.7 against 3). Under the frozen rule the recovery preset is **not recommended**, and the
+  stage stays opt-in.

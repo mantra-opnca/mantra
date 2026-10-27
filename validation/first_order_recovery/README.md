@@ -12,9 +12,56 @@ The held-out decision comes first; the pilot it was frozen from follows it.
 
 ## The held-out decision
 
+![held-out recovery](assets/recovery_held_out.png)
+
 <!-- held-out:start -->
-The held-out phase has not run.
+**Verdict: `not_recommended`** (frozen protocol, held-out fixtures, 728 runs).
+
+| criterion | estimate | 95% interval (Newcombe, paired) | met |
+|---|---:|---:|---|
+| adverse-start recovery, FO trust region minus direct | +0.325 | +0.212 to +0.426 | true |
+| ordinary and eigen starts, FO trust region minus direct | +0.083 | -0.051 to +0.252 | false |
+| median wall-time ratio | 0.39 | - | true |
+| p90 wall-time ratio | 4.71 | - | false |
+| largest common-target objective difference (nats) | 1.1e-05 | - | true |
+
+| arm | starts | planned | recovered | failed | not run |
+|---|---|---:|---:|---:|---:|
+| `direct_laplace` | ordinary | 5 | 5 | 0 | 0 |
+| `direct_laplace` | adverse | 80 | 39 | 8 | 0 |
+| `direct_laplace` | eigen | 19 | 16 | 0 | 0 |
+| `fo_chart_quasi_newton` | ordinary | 5 | 4 | 0 | 0 |
+| `fo_chart_quasi_newton` | adverse | 80 | 26 | 14 | 0 |
+| `fo_chart_quasi_newton` | eigen | 19 | 16 | 1 | 0 |
+| `fo_fisher_line_search` | ordinary | 5 | 4 | 0 | 0 |
+| `fo_fisher_line_search` | adverse | 80 | 36 | 12 | 0 |
+| `fo_fisher_line_search` | eigen | 19 | 14 | 1 | 0 |
+| `fo_fisher_trust_region` | ordinary | 5 | 5 | 0 | 0 |
+| `fo_fisher_trust_region` | adverse | 80 | 65 | 3 | 0 |
+| `fo_fisher_trust_region` | eigen | 19 | 18 | 0 | 0 |
+| `laplace_trust_region_control` | ordinary | 5 | 5 | 0 | 0 |
+| `laplace_trust_region_control` | adverse | 80 | 40 | 8 | 0 |
+| `laplace_trust_region_control` | eigen | 19 | 16 | 0 | 0 |
+| `conditional_moment` | ordinary | 5 | 0 | 0 | 5 |
+| `conditional_moment` | adverse | 80 | 0 | 0 | 80 |
+| `conditional_moment` | eigen | 19 | 0 | 0 | 19 |
+| `multistart_laplace` | ordinary | 5 | 5 | 0 | 0 |
+| `multistart_laplace` | adverse | 80 | 58 | 8 | 0 |
+| `multistart_laplace` | eigen | 19 | 19 | 0 | 0 |
 <!-- held-out:end -->
+
+Under the frozen rule the FO recovery preset is not recommended. It meets the improvement criterion
+on adverse starts and the cost criterion at the median. It misses two others:
+
+- **Non-inferiority on ordinary and eigen starts.** The point estimate favours FO, but the paired
+  interval's lower bound sits just below the frozen -5 point margin.
+- **The p90 cost ceiling.** The cost tail is long: a minority of starts where the first-order episode
+  runs its whole budget before the final stage.
+
+So `FirstOrderGaussianContinuous` and `full-fisher-rao-trust-region` stay explicitly requested
+stages, not a default. On adverse starts, the step's recovery gain over direct Laplace and over the
+same-target control (arm 5) is the result this phase measured. The decision rule is the
+preregistration's, and was not changed after the result.
 
 ## The development pilot
 
@@ -26,7 +73,7 @@ The recovered fraction below uses the pilot's provisional reference-basin tolera
 A failed initializer, a failed or not-run final stage, and a failed run all count as not
 recovered. Wall seconds are single-threaded runs of the whole arm on one machine, seven at a time.
 
-![recovery](assets/recovery.png)
+![pilot recovery](assets/recovery_pilot.png)
 
 <!-- summary:start -->
 | arm | starts | planned | recovered | 95% interval (Wilson) | failed | not run | median wall s | p90 wall s |

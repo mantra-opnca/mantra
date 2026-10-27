@@ -660,6 +660,13 @@
    "reports": [],
    "seconds": 62.1
   },
+  "first-order-recovery-held-out": {
+   "head": "87b8c9b32ab93fdf7c64445c70e8116408619ed8",
+   "reports": [
+    "validation/first_order_recovery/reports/held_out.json"
+   ],
+   "seconds": 79.2
+  },
   "first-order-recovery-pilot": {
    "head": "371543c301a995ef9e59886a75f1ac10ebc307fa",
    "reports": [

@@ -466,11 +466,11 @@ def main():
     path = evidence_tier.report_path(layer / "reports", stem, mode)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes((json.dumps(report, indent=2) + "\n").encode())
-    figure(report, layer, mode)
+    figure(report, layer, mode, "recovery" if args.phase == "smoke" else f"recovery_{args.phase}")
     print(f"wrote {path.relative_to(root)}: {len(rows)} runs")
 
 
-def figure(report, layer, mode):
+def figure(report, layer, mode, stem):
     """The recovered fraction of every arm, by start kind, with its Wilson interval."""
     import matplotlib.pyplot as plt
     import dashboard_style as style
@@ -494,14 +494,15 @@ def figure(report, layer, mode):
             ys.append(fraction)
             low.append(fraction - lo)
             high.append(hi - fraction)
-        ax.bar(xs, ys, width, yerr=[low, high], capsize=2, label=kind, color=colors[k % len(colors)])
+        ax.bar(xs, ys, width, yerr=[low, high], capsize=2, label=kind, color=colors[k % len(colors)],
+               ecolor=style.TEXT_MUTED)
     ax.set_xticks(range(len(arms)))
     ax.set_xticklabels(arms, rotation=25, ha="right", fontsize=7)
     ax.set_ylim(0, 1.05)
     ax.set_ylabel("final Laplace fit recovered")
     ax.legend(frameon=False, fontsize=8)
     fig.tight_layout()
-    path = evidence_tier.asset_path(layer / "assets", "recovery", "png", mode)
+    path = evidence_tier.asset_path(layer / "assets", stem, "png", mode)
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=130)
     plt.close(fig)
