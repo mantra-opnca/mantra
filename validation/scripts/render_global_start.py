@@ -141,8 +141,49 @@ def figure_block(mode):
     return f"![The population searches' study](assets/{asset_name('global-start', 'svg', mode)})"
 
 
-def blocks(study, oracle, mode):
-    return {
+PILOT_ARMS = {"direct": "direct `rtr`", "sobol_multistart": "Sobol' multistart", "gage_full": "`gage`",
+              "cma_ipop": "`cma-es`"}
+
+
+def pilot_block(pilot):
+    """The visual pilot (full tier only): one development start per fixture, four arms, two boxes."""
+    if pilot is None:
+        return "Not run: `just global-start-pilot` writes `reports/comparison_pilot.json`."
+    rows = []
+    for name, fixture in pilot["fixtures"].items():
+        for scenario in ("near", "wide"):
+            entry = fixture["scenarios"][scenario]
+            for arm in entry["arms"]:
+                r = arm["result"]
+                failed = (arm["bands"] or {}).get("failed_subject_simulations")
+                rows.append([f"`{name}`", scenario, PILOT_ARMS[arm["arm"]], number(r.get("gap")), number(r.get("success")),
+                             number(r.get("converged")), f"{r.get('work', 0):,}", f"{r.get('wall_seconds', 0):.1f}",
+                             "—" if failed is None else str(failed)])
+    summary = []
+    for scenario in ("near", "wide"):
+        for arm in PILOT_ARMS:
+            results = [a["result"] for f in pilot["fixtures"].values() for a in f["scenarios"][scenario]["arms"]
+                       if a["arm"] == arm]
+            summary.append([scenario, PILOT_ARMS[arm], f"{sum(bool(r.get('success')) for r in results)} of {len(results)}",
+                            f"{sum(r.get('work', 0) for r in results):,}",
+                            f"{sum(r.get('wall_seconds', 0) for r in results) / 60:.1f}"])
+    figures = "\n\n".join(f"![{name} ({scenario}): data and simulations from each fitted model]"
+                           f"(assets/global-start-pilot-{name}-{scenario}.svg)"
+                           for name in pilot["fixtures"] for scenario in ("near", "wide"))
+    return (f"The pilot was computed at {describe(pilot)}, from development start {pilot['development_start']} "
+            "(never a held-out start). A success is a converged fit within 0.01 of the reference.\n\n"
+            + table(["Box", "Arm", "Successes", "Work, all fixtures (calls)", "Wall, all fixtures (min)"],
+                    ["---", "---", "---:", "---:", "---:"], summary)
+            + "\n\n"
+            + table(["Fixture", "Box", "Arm", "Objective above the reference", "Success", "Converged",
+                     "Work (calls)", "Wall (s)", "Failed subject simulations (of 100 replicates)"],
+                    ["---", "---", "---", "---:", "---", "---", "---:", "---:", "---:"], rows)
+            + "\n\n" + figures)
+
+
+def blocks(study, oracle, mode, pilot=None):
+    extra = {"pilot": pilot_block(pilot)} if mode == "full" else {}
+    return {**extra, 
         "provenance": f"The study was computed at {describe(study)} (`{mode}` tier).",
         "figure": figure_block(mode),
         "oracle": oracle_block(oracle),
@@ -162,7 +203,9 @@ def main():
     layer = Path(args.root) / "validation" / "global_start"
     study = json.loads(report_path(layer / "reports", "study", args.mode).read_text())
     oracle = json.loads(report_path(layer / "reports", "oracle", args.mode).read_text())
-    path, text = rendered_readme(layer, args.mode, blocks(study, oracle, args.mode), TITLE, FULL_RECIPE)
+    pilot_path = layer / "reports" / "comparison_pilot.json"
+    pilot = json.loads(pilot_path.read_text()) if args.mode == "full" and pilot_path.exists() else None
+    path, text = rendered_readme(layer, args.mode, blocks(study, oracle, args.mode, pilot), TITLE, FULL_RECIPE)
     if args.check:
         if not path.exists() or path.read_text() != text:
             raise SystemExit(f"{path} is out of date; run python3 validation/scripts/render_global_start.py "

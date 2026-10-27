@@ -8,7 +8,14 @@ Arms that reached the same optimum (objectives within 0.01) give the same fitted
 band, labelled with every arm in it. A band is the median over 100 simulated replicates of the 5th
 and 95th percentile of the simulated observations in a time bin, the line the median of the 50th;
 the white lines are the same percentiles of the observed data, drawn where no record in the bin is
-censored. A censored record is drawn as a cross at its limit.
+censored. A censored record is drawn as a cross at its limit. A panel's vertical range is the data's
+(a decade either side on a log axis), and a fit whose median leaves it entirely is named "off scale". The shading of each fitted model is the
+range (5th to 95th percentile over the replicates) of its simulated 5th, 50th and 95th percentiles,
+the line the median of the 50th: an observed percentile outside its shading is a misfit, one inside
+it is within what the model's own replicates give at this design. A work trace is the best objective
+any of the arm's fits or candidates reached so far; the dot is the fit the arm reports, which is
+above the trace's end where the lowest objective seen belongs to a fit that did not converge (a
+multistart reports its best converged fit).
 
     python3 validation/scripts/plot_global_start_pilot.py [ROOT]
 """
@@ -70,7 +77,8 @@ def main():
     layer = root / "validation" / "global_start"
     report = json.loads((layer / "reports" / "comparison_pilot.json").read_text())
     ds.use()
-    for (name, fixture), scenario in [(item, s) for item in report["fixtures"].items() for s in ("near", "wide")]:
+    for (name, fixture), scenario in [(item, s) for item in report["fixtures"].items() for s in ("near", "wide")
+                                      if s in item[1]["scenarios"]]:
         arms = fixture["scenarios"][scenario]["arms"]
         strata = sorted(fixture["observed"])
         endpoints = sorted({s.split("|")[0] for s in strata})
@@ -91,9 +99,10 @@ def main():
                     times = [c["upper_edge"] for c in cells]
                 color = COLOR[group[0]["arm"]]
                 label = ", ".join(LABEL[a["arm"]] for a in group)
-                ax.fill_between(times, [c["p05"]["median"] for c in cells], [c["p95"]["median"] for c in cells],
-                                color=color, alpha=0.18, linewidth=0)
-                ax.plot(times, [c["p50"]["median"] for c in cells], color=color, linewidth=1.6, label=label)
+                for q, alpha in (("p05", 0.22), ("p50", 0.32), ("p95", 0.22)):
+                    ax.fill_between(times, [c[q]["low"] for c in cells], [c[q]["high"] for c in cells],
+                                    color=color, alpha=alpha, linewidth=0)
+                ax.plot(times, [c["p50"]["median"] for c in cells], color=color, linewidth=1.4, label=label)
             plain = [p for p in points if not p["censored"]]
             ax.scatter([p["time"] for p in plain], [p["value"] for p in plain], s=6, color=ds.TEXT_MUTED, alpha=0.45, zorder=3)
             limits = [p for p in points if p["censored"]]
@@ -107,21 +116,46 @@ def main():
                     ax.plot(t, [o[1][k] for o in observed], color=ds.TEXT_LIGHT, linestyle=style, linewidth=1.0,
                             label="observed 5/50/95%" if k == 1 else None)
             values = np.array([p["value"] for p in points])
-            if values.min() > 0 and values.max() / values.min() > 50:
+            low, high = values.min(), values.max()
+            if low > 0 and high / low > 50:
                 ax.set_yscale("log")
+                view = (low / 10, high * 10)
+            else:
+                pad = 0.5 * (high - low) if high > low else max(abs(high), 1.0)
+                view = (low - pad, high + pad)
+            ax.set_ylim(*view)
+            off = [", ".join(LABEL[a["arm"]] for a in group) for group in fits
+                   if not any(view[0] <= c["p50"]["median"] <= view[1]
+                              for c in group[0]["bands"]["strata"].get(stratum, []))]
+            if off:
+                ax.text(0.02, 0.97, "off scale: " + "; ".join(off), transform=ax.transAxes, fontsize=6.5,
+                        va="top", color=ds.TEXT_LIGHT)
             ax.set_title(stratum_title(stratum), fontsize=9)
             ax.set_xlabel("time", fontsize=8)
             ax.tick_params(labelsize=7)
             if stratum == strata[0]:
                 ax.legend(fontsize=6.5, loc="best")
         ax = fig.add_subplot(grid[:, cols])
-        for arm in arms:
-            trace = np.array(arm["trace"])
-            if trace.size == 0:
+        # Direct rtr last and dashed: Sobol' multistart's first fit starts where it does.
+        for arm in sorted(arms, key=lambda a: a["arm"] == "direct"):
+            points = [tuple(p) for p in arm["trace"] if p[1] is not None]
+            result = arm["result"]
+            if result.get("objective") is not None:
+                points.append((float(result["work"]), min([result["objective"]] + [p[1] for p in points])))
+            if not points:
+                reason = result.get("failed", "no finite objective").split(":")[0]
+                ax.plot([], [], color=COLOR[arm["arm"]], linestyle="--" if arm["arm"] == "direct" else "-",
+                        label=f"{LABEL[arm['arm']]}: failed ({reason})")
                 continue
+            trace = np.array(points)
             gap = np.maximum(trace[:, 1] - fixture["reference"], 1e-4)
             ax.step(trace[:, 0], gap, where="post", color=COLOR[arm["arm"]], linewidth=1.5,
-                    label=f"{LABEL[arm['arm']]} ({arm['result'].get('wall_seconds', 0):.1f} s)")
+                    linestyle="--" if arm["arm"] == "direct" else "-",
+                    label=f"{LABEL[arm['arm']]} ({result.get('wall_seconds', 0):.1f} s)")
+            if result.get("objective") is not None:
+                ax.plot([float(result["work"])], [max(result["objective"] - fixture["reference"], 1e-4)], "o",
+                        color=COLOR[arm["arm"]], markersize=5, zorder=4)
+        ax.plot([], [], "o", color=ds.TEXT_LIGHT, markersize=5, label="reported fit")
         ax.axhline(0.01, color=ds.TEXT_MUTED, linestyle="--", linewidth=0.8, label="success: within 0.01")
         ax.set_yscale("log")
         ax.set_xscale("log")

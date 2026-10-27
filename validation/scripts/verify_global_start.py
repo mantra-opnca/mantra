@@ -68,6 +68,42 @@ def main():
                     claim(run["stop"] == "budget_exhausted" and run["best"] < 0.995,
                           f"{row['surface']}: a cma_es_ipop run missed the global basin, not only its budget")
 
+    pilot_path = layer / "reports" / "comparison_pilot.json"
+    if args.mode == "full" and pilot_path.exists():
+        pilot = json.loads(pilot_path.read_text())
+        # The visual pilot's successes (a converged fit within 0.01 of the reference), per box and arm,
+        # and the fixtures each arm misses.
+        misses = {("near", "direct"): {"s3", "calibration_tier2", "tcl_viral"},
+                  ("near", "sobol_multistart"): set(), ("near", "cma_ipop"): set(),
+                  ("near", "gage_full"): {"tcl_viral", "emax_turnover"},
+                  ("wide", "sobol_multistart"): {"emax_turnover"},
+                  ("wide", "cma_ipop"): {"full_tmdd", "emax_turnover"},
+                  ("wide", "gage_full"): {"full_tmdd", "tcl_viral", "emax_turnover"},
+                  ("wide", "direct"): {"calibration_tier2", "full_tmdd", "emax_turnover", "tcl_viral_censored"}}
+        wall = {}
+        for (scenario, arm), expected in misses.items():
+            found = set()
+            for name, fixture in pilot["fixtures"].items():
+                result = next(a for a in fixture["scenarios"][scenario]["arms"] if a["arm"] == arm)["result"]
+                wall[(scenario, arm)] = wall.get((scenario, arm), 0) + result.get("wall_seconds", 0)
+                if not result.get("success"):
+                    found.add(name)
+            claim(found == expected, f"pilot {scenario} {arm} misses {sorted(found)}, the page says {sorted(expected)}")
+        emax = {a["arm"]: a["result"] for a in pilot["fixtures"]["emax_turnover"]["scenarios"]["wide"]["arms"]}
+        claim(emax["gage_full"]["converged"] is False or emax["gage_full"]["gap"] > 1, "pilot: gage reached Emax wide")
+        claim(min(r["gap"] for r in emax.values()) > 200, "pilot: an arm came within 200 nats of Emax's optimum, wide")
+        near_gage = next(a for a in pilot["fixtures"]["emax_turnover"]["scenarios"]["near"]["arms"]
+                         if a["arm"] == "gage_full")["result"]
+        claim(near_gage["gap"] < 1e-6 and not near_gage["converged"], "pilot: gage on Emax near is not the stated case")
+        claim(pilot["fixtures"]["tcl_viral_censored"]["scenarios"]["wide"]["arms"][0]["result"].get("objective") is None,
+              "pilot: direct rtr evaluated the censored viral fixture at the wide box's centre")
+        claim(wall[("wide", "sobol_multistart")] < min(wall[("wide", "gage_full")], wall[("wide", "cma_ipop")]),
+              "pilot: the multistart was not the faster in the wide box")
+        work = {arm: sum(next(a for a in f["scenarios"]["wide"]["arms"] if a["arm"] == arm)["result"]["work"]
+                         for f in pilot["fixtures"].values()) for arm in ("sobol_multistart", "gage_full", "cma_ipop")}
+        claim(work["sobol_multistart"] < min(work["gage_full"], work["cma_ipop"]),
+              "pilot: the searches spent less work than the multistart in the wide box")
+
     if FAILURES:
         for failure in FAILURES:
             print(f"FAILED: {failure}", file=sys.stderr)
