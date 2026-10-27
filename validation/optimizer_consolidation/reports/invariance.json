@@ -1,18 +1,20 @@
 {
  "issue": 231,
- "baseline": "d07080f596e94556b87598f96ddaedf57ba93e90",
- "head": "36a5b3debc83f9feb7a7f8326b10d9f2510b0d2c",
+ "baseline": "411758342a3609dde21c5ed6c9b226dfb9e23336",
+ "head": "0a0dee585dfe040b079221d4ef30a507c6616e52",
  "working_tree_dirty": false,
  "filter": null,
  "cases": 255,
- "identical": 253,
+ "identical": 252,
  "expected_differences": [
   "cli/fit/unknown-optimizer",
-  "cli/help/fit"
+  "cli/help/fit",
+  "cli/help/root"
  ],
  "expected_patterns": [
+  "cli/fit/unknown-optimizer",
   "cli/help/fit",
-  "cli/fit/unknown-optimizer"
+  "cli/help/root"
  ],
  "unexpected_differences": [],
  "expected_patterns_without_a_difference": [],
@@ -259,12 +261,12 @@
    "new": "fb7fae7d54544114ad6c43ab82a3de426b7c989263dccd1a9664995ecb3366bf"
   },
   "cli/fit/unknown-optimizer": {
-   "baseline": "759385f27edec9318c932ea892033b921976fd8a4eee34f31df4663dc60eec00",
-   "new": "7e95ca1e0f56961e9dea0860b61fcc42543567ef020e87201bafa1149b511c87"
+   "baseline": "7e95ca1e0f56961e9dea0860b61fcc42543567ef020e87201bafa1149b511c87",
+   "new": "ac23d46d2cb1a015afa417dbd582dea0ed2d2e9819475e53c9711d092b521d41"
   },
   "cli/help/fit": {
-   "baseline": "f50910a69101b62e9acc2b9a19b58debbf19c64e439807969508637887ec7af2",
-   "new": "ef607d7391dc8a57426e68670f8e751807b206bb98928abfc418a50777d9c5fd"
+   "baseline": "ef607d7391dc8a57426e68670f8e751807b206bb98928abfc418a50777d9c5fd",
+   "new": "29f2abe7ba8d1c2037a13e4906dc1375188212efcaec108113d51506743d518f"
   },
   "cli/help/fit-group": {
    "baseline": "386bcff4384152cec85458498d14f8a0d11bd18bc501c24f954ee4c812a64521",
@@ -280,7 +282,7 @@
   },
   "cli/help/root": {
    "baseline": "2becf0a4d020ffc5a263ba750df0cbc3bad5c37505361a79372b1fef449fa58a",
-   "new": "2becf0a4d020ffc5a263ba750df0cbc3bad5c37505361a79372b1fef449fa58a"
+   "new": "1c0c086ca169f03e1181b0f34e6b3a3030032adf0e913c97f58f4a5d436eba62"
   },
   "cli/help/sir": {
    "baseline": "c077151817e7c9888bfc264e59d1d17bebc19c20f873f94870e8410dec0b969c",
