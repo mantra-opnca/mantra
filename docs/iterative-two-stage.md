@@ -360,18 +360,21 @@ byte for byte, an ordinary fit from the transferred package started from the sam
 stage is an attempt with an `initialized_from` edge; its seed travels as an artifact of the source
 attempt.
 
-## Independent evidence (planned)
+## Evidence
 
-- `mantra-reference`: closed-form EM on a linear-Gaussian model (random intercept and slope, dense
-  Omega, additive normal), where the E-step is exact; production ITS with the CM step run to
-  convergence matches the EM sequence iterate by iterate and the exact MLE at the fixed point.
-- Low-dimensional nonlinear fixtures: Gauss-Hermite posterior moments against the E-step's
-  `(m_i, C_i)`; quadrature nodes fed as weighted points to the production M-step against a reference
-  M-step, which exercises the interface #54 and #304 use.
-- Mu-reference proofs and refusals, every structure, every refused feature and record state, both
-  failed-subject policies.
-- The ablation inside #305's frozen factorial (`its_laplace`, `fo_its_laplace`) under a dated
-  protocol amendment written before any held-out run.
+- `validation/iterative_two_stage/README.md`: on a linear Gaussian model, with and without a
+  regressed time-invariant covariate, the stage is `mantra-reference`'s EM / ECM iterate by iterate
+  and stops at the exact maximum-likelihood estimate; the hand-over into Laplace on two nonlinear
+  fixtures, seeded and cold, beside a direct Laplace fit.
+- `crates/mantra-fit/tests/iterative_two_stage.rs`: the same oracles, the weighted-point M-step
+  against the reference M-step (draws without covariances included), the structured M-step
+  (block-diagonal, `same` replicas) by complete-data stationarity, mu-referenced covariate terms
+  (regressed, time-varying, shared), failed subjects, every refusal, bitwise thread invariance.
+- `validation/first_order_recovery` (amendment 1): `its_laplace` recovers 57 of 80 adverse held-out
+  starts against direct Laplace's 39 (an improvement whose interval excludes zero), but misses the
+  frozen p90 cost ceiling and the ordinary-start bound, so the preset is `not_recommended`;
+  `fo_its_laplace` recovers what FO alone does. The stage stays opt-in and pipeable.
+- `validation/parallel`: the stage's benchmark row, bitwise identical at 1 and 14 threads.
 
 ## References
 

@@ -11,8 +11,8 @@ It validates that:
 The current measured headline, regenerated from the checked-in report by `validation/scripts/render_parallel_readmes.py` (as is every table below):
 
 <!-- generated:headline:begin -->
-- **Strong scaling.** A least-squares fit of the measured median closure times to Amdahl's model gives a serial time of 0.037 s (bound 0.089 s) and a parallel fraction $p = 0.9428$ (reported, not gated). The exact closure runs 8.69x faster on 14 threads than on one (62.1% efficiency) and the population evaluation 6.97x.
-- **Optimizers.** One outer step of each of the 16 population optimizer configurations is 5.03x to 7.81x faster on 14 threads than on one, and the serial time those two timings imply is within its bound in every row.
+- **Strong scaling.** A least-squares fit of the measured median closure times to Amdahl's model gives a serial time of 0.036 s (bound 0.089 s) and a parallel fraction $p = 0.9433$ (reported, not gated). The exact closure runs 8.65x faster on 14 threads than on one (61.8% efficiency) and the population evaluation 8.73x.
+- **Optimizers.** One outer step of each of the 17 population optimizer configurations is 4.59x to 7.99x faster on 14 threads than on one, and the serial time those two timings imply is within its bound in every row.
 - **Bitwise agreement.** Objective, gradient, observed Hessian and every optimizer's objective are identical to the one-thread result at every thread count.
 <!-- generated:headline:end -->
 
@@ -63,13 +63,13 @@ The scaling benchmark evaluates a large-scale chronic multidose cohort:
 <!-- generated:sweep:begin -->
 | Threads | Evaluation (s) | Speed-up | Efficiency | Closure (s) | Speed-up | Efficiency | Closure with its report (s) | Objective difference from one thread | Closure bitwise |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| 1 | 0.087 | 1.00x | 100.0% | 0.639 | 1.00x | 100.0% | 0.650 | 0.0e+00 | yes |
-| 2 | 0.051 | 1.72x | 85.8% | 0.373 | 1.71x | 85.7% | 0.378 | 0.0e+00 | yes |
-| 4 | 0.025 | 3.52x | 88.1% | 0.206 | 3.10x | 77.5% | 0.188 | 0.0e+00 | yes |
-| 8 | 0.013 | 6.70x | 83.7% | 0.094 | 6.78x | 84.8% | 0.103 | 0.0e+00 | yes |
-| 14 | 0.013 | 6.97x | 49.8% | 0.074 | 8.69x | 62.1% | 0.079 | 0.0e+00 | yes |
+| 1 | 0.086 | 1.00x | 100.0% | 0.623 | 1.00x | 100.0% | 0.634 | 0.0e+00 | yes |
+| 2 | 0.051 | 1.69x | 84.6% | 0.369 | 1.69x | 84.4% | 0.375 | 0.0e+00 | yes |
+| 4 | 0.026 | 3.32x | 83.0% | 0.190 | 3.27x | 81.8% | 0.193 | 0.0e+00 | yes |
+| 8 | 0.013 | 6.66x | 83.3% | 0.097 | 6.40x | 80.0% | 0.102 | 0.0e+00 | yes |
+| 14 | 0.010 | 8.73x | 62.4% | 0.072 | 8.65x | 61.8% | 0.086 | 0.0e+00 | yes |
 
-Each time is the median of 3 runs; the raw samples are in the report. The fit $T(n) = T_{serial} + T_{parallel}/n$ to the closure medians gives $T_{serial} = 0.037$ s, $T_{parallel} = 0.616$ s, $p = 0.9428$ and $R^2 = 0.9925$. The same fit to the closure with its report gives $T_{serial} = 0.036$ s and $p = 0.9455$: its 56,401 record entries are built on the calling thread.
+Each time is the median of 3 runs; the raw samples are in the report. The fit $T(n) = T_{serial} + T_{parallel}/n$ to the closure medians gives $T_{serial} = 0.036$ s, $T_{parallel} = 0.601$ s, $p = 0.9433$ and $R^2 = 0.9928$. The same fit to the closure with its report gives $T_{serial} = 0.043$ s and $p = 0.9337$: its 56,401 record entries are built on the calling thread.
 <!-- generated:sweep:end -->
 
 "Closure" is a single `population_laplace_nll_implicit_function_theorem_closure_subject_level_cached` call (one population-wide gradient + observed-Hessian pass with each subject's contribution), not an iterative fit. It is the call a fit makes. "Closure with its report" is `population_laplace_nll_implicit_function_theorem_closure`, which returns the same gradient and matrix (checked bit for bit at every thread count) plus one report entry per source record.
@@ -115,22 +115,23 @@ Every population optimizer in `mantra-fit` consumes parallelized gradient and He
 <!-- generated:optimizers:begin -->
 | Optimizer | Metric or preconditioner | 14 threads (s) | One thread (s) | Speed-up | Serial time implied (s) | Its bound (s) | Objective vs one thread |
 |:---|:---|:---:|:---:|:---:|:---:|:---:|:---:|
-| `natural-gradient` | Block-diagonal Fisher FIM and observed curvature | 0.155 | 0.921 | 5.93x | 0.096 | 0.212 | bitwise identical |
-| `fisher` | Dense REML expected FIM across all blocks | 0.160 | 1.072 | 6.70x | 0.090 | 0.249 | bitwise identical |
-| `bfgs` | Dense quasi-Newton (Powell damped) | 0.348 | 2.414 | 6.93x | 0.190 | 0.560 | bitwise identical |
-| `lbfgs` | Limited-memory BFGS (m = 10, Powell damped) | 0.356 | 2.405 | 6.75x | 0.199 | 0.546 | bitwise identical |
-| `rbfgs` | Riemannian BFGS (isometric vector transport) | 0.235 | 1.669 | 7.10x | 0.125 | 0.335 | bitwise identical |
-| `rtr` | Riemannian trust region (Steihaug-Toint tCG), dense `HessianAction` | 0.244 | 1.641 | 6.73x | 0.136 | 0.331 | bitwise identical |
-| `rtr-matrix-free` | Riemannian trust region, matrix-free `ImplicitAdjoint` `RtrHessianAction` (issue #152) | 0.234 | 1.482 | 6.32x | 0.138 | 0.465 | bitwise identical |
-| `rtr-conditional-gauss-newton` | Riemannian trust region with the opt-in conditional Gauss-Newton fixed-effect metric block (issue #190) | 0.246 | 1.644 | 6.68x | 0.139 | 0.343 | bitwise identical |
-| `euclidean` | Unconditioned steepest descent | 0.159 | 0.990 | 6.21x | 0.096 | 0.233 | bitwise identical |
-| `joint-simultaneous` | Simultaneous joint `(theta, eta_1..N)` Newton step in a block-Jacobi metric (issue #21, opt-in) | 0.107 | 0.562 | 5.25x | 0.072 | 0.186 | bitwise identical |
-| `joint-simultaneous-non-centered` | The same step with the random effects carried as `w`, `eta = B(theta) w` (issue #282, `--latent-coordinates non-centered`) | 0.111 | 0.556 | 5.03x | 0.076 | 0.078 | bitwise identical |
-| `rtr-saddle-audit` | One saddle audit of the cohort at the start, declared converged (issue #286, `--saddle-policy audit --saddle-metric unit-reference`): the observed Hessian and its stationary reference, cold evaluations | 0.417 | 3.164 | 7.58x | 0.206 | 0.211 | bitwise identical |
-| `gage-generation` | One generation of the `gage` population search (issue #306, 28 candidates in a box of one chart unit about the start, unpolished): cold marginal evaluations over `Axis::Candidate` | 0.440 | 3.340 | 7.59x | 0.217 | 0.269 | bitwise identical |
-| `cma-es-generation` | One generation of the `cma-es` population search (issue #306, 28 candidates in the same box, unpolished): cold marginal evaluations over `Axis::Candidate` | 0.411 | 2.862 | 6.96x | 0.222 | 0.268 | bitwise identical |
-| `multistart-starts` | Sobol' multistart (issue #306): the package start and 27 Sobol' points in the same box scored cold over `Axis::Candidate`, then one `rtr` iteration from the best | 0.618 | 4.828 | 7.81x | 0.294 | 0.355 | bitwise identical |
-| `full-fisher-rao-trust-region` |  | 0.099 | 0.531 | 5.34x | 0.066 | 0.090 | bitwise identical |
+| `natural-gradient` | Block-diagonal Fisher FIM and observed curvature | 0.149 | 0.983 | 6.59x | 0.085 | 0.212 | bitwise identical |
+| `fisher` | Dense REML expected FIM across all blocks | 0.170 | 1.079 | 6.36x | 0.100 | 0.249 | bitwise identical |
+| `bfgs` | Dense quasi-Newton (Powell damped) | 0.324 | 2.375 | 7.33x | 0.166 | 0.560 | bitwise identical |
+| `lbfgs` | Limited-memory BFGS (m = 10, Powell damped) | 0.340 | 2.412 | 7.09x | 0.181 | 0.546 | bitwise identical |
+| `rbfgs` | Riemannian BFGS (isometric vector transport) | 0.260 | 1.663 | 6.39x | 0.152 | 0.335 | bitwise identical |
+| `rtr` | Riemannian trust region (Steihaug-Toint tCG), dense `HessianAction` | 0.265 | 1.621 | 6.11x | 0.161 | 0.331 | bitwise identical |
+| `rtr-matrix-free` | Riemannian trust region, matrix-free `ImplicitAdjoint` `RtrHessianAction` (issue #152) | 0.229 | 1.465 | 6.41x | 0.134 | 0.465 | bitwise identical |
+| `rtr-conditional-gauss-newton` | Riemannian trust region with the opt-in conditional Gauss-Newton fixed-effect metric block (issue #190) | 0.233 | 1.643 | 7.05x | 0.124 | 0.343 | bitwise identical |
+| `euclidean` | Unconditioned steepest descent | 0.151 | 0.970 | 6.41x | 0.088 | 0.233 | bitwise identical |
+| `joint-simultaneous` | Simultaneous joint `(theta, eta_1..N)` Newton step in a block-Jacobi metric (issue #21, opt-in) | 0.120 | 0.550 | 4.59x | 0.087 | 0.186 | bitwise identical |
+| `joint-simultaneous-non-centered` | The same step with the random effects carried as `w`, `eta = B(theta) w` (issue #282, `--latent-coordinates non-centered`) | 0.105 | 0.541 | 5.17x | 0.071 | 0.078 | bitwise identical |
+| `rtr-saddle-audit` | One saddle audit of the cohort at the start, declared converged (issue #286, `--saddle-policy audit --saddle-metric unit-reference`): the observed Hessian and its stationary reference, cold evaluations | 0.390 | 3.116 | 7.99x | 0.180 | 0.211 | bitwise identical |
+| `gage-generation` | One generation of the `gage` population search (issue #306, 28 candidates in a box of one chart unit about the start, unpolished): cold marginal evaluations over `Axis::Candidate` | 0.437 | 3.272 | 7.48x | 0.219 | 0.269 | bitwise identical |
+| `cma-es-generation` | One generation of the `cma-es` population search (issue #306, 28 candidates in the same box, unpolished): cold marginal evaluations over `Axis::Candidate` | 0.425 | 2.874 | 6.76x | 0.237 | 0.268 | bitwise identical |
+| `multistart-starts` | Sobol' multistart (issue #306): the package start and 27 Sobol' points in the same box scored cold over `Axis::Candidate`, then one `rtr` iteration from the best | 0.631 | 4.810 | 7.62x | 0.310 | 0.355 | bitwise identical |
+| `full-fisher-rao-trust-region` |  | 0.107 | 0.525 | 4.91x | 0.075 | 0.090 | bitwise identical |
+| `iterative-two-stage` |  | 0.681 | 5.371 | 7.89x | 0.320 | 0.537 | bitwise identical |
 <!-- generated:optimizers:end -->
 
 **A row is judged by serial seconds, as the closure is.** Until issue #17 every row had to reach
