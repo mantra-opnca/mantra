@@ -100,6 +100,11 @@
   "write": true
  },
  {
+  "script": "render_first_order_gaussian.py",
+  "args": [],
+  "write": true
+ },
+ {
   "script": "render_design_simest.py",
   "args": [
    "--mode",

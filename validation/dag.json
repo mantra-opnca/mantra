@@ -1960,6 +1960,13 @@
    "after": [
     301
    ]
+  },
+  {
+   "after": [
+    150
+   ],
+   "command": "just first-order-gaussian",
+   "seconds": 45.0
   }
  ],
  "epilogue": [

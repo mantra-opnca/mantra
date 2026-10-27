@@ -1,0 +1,248 @@
+{
+  "oracle_digits": 50,
+  "cases": {
+    "oral_additive": {
+      "value": 67.23052517338132,
+      "value_relative_difference": 4.650250803904609e-15,
+      "score_difference_in_fisher_sd": 1.916254621035173e-13,
+      "fisher_difference_in_fisher_sd": 2.0020371726838596e-15,
+      "score_norm_in_fisher_sd": 20.885621650954604,
+      "fisher_condition_number": 4.366921229500923,
+      "coordinates": 10,
+      "oracle_finite_difference_vs_closed_form_score_in_fisher_sd": 0.0,
+      "subjects": 8,
+      "records_per_subject": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        12
+      ],
+      "records": {
+        "observed": 41,
+        "dose": 8,
+        "missing": 0,
+        "excluded": 0,
+        "censored": 0,
+        "aggregate": 0
+      }
+    },
+    "oral_proportional": {
+      "value": 9.274327899938106,
+      "value_relative_difference": 3.83069664684188e-16,
+      "score_difference_in_fisher_sd": 2.817246669353742e-15,
+      "fisher_difference_in_fisher_sd": 1.085982296491165e-15,
+      "score_norm_in_fisher_sd": 1.6262704828107617,
+      "fisher_condition_number": 17.860573947637302,
+      "coordinates": 10,
+      "oracle_finite_difference_vs_closed_form_score_in_fisher_sd": 0.0,
+      "subjects": 8,
+      "records_per_subject": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        12
+      ],
+      "records": {
+        "observed": 41,
+        "dose": 8,
+        "missing": 0,
+        "excluded": 0,
+        "censored": 0,
+        "aggregate": 0
+      }
+    },
+    "oral_combined": {
+      "value": 15.196333364642005,
+      "value_relative_difference": 1.1689377935952496e-16,
+      "score_difference_in_fisher_sd": 1.4577978868252278e-15,
+      "fisher_difference_in_fisher_sd": 4.1054087049590977e-16,
+      "score_norm_in_fisher_sd": 1.7651688324255292,
+      "fisher_condition_number": 7.513933751155982,
+      "coordinates": 11,
+      "oracle_finite_difference_vs_closed_form_score_in_fisher_sd": 0.0,
+      "subjects": 8,
+      "records_per_subject": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        12
+      ],
+      "records": {
+        "observed": 41,
+        "dose": 8,
+        "missing": 0,
+        "excluded": 0,
+        "censored": 0,
+        "aggregate": 0
+      }
+    },
+    "oral_power": {
+      "value": 10.308139703557764,
+      "value_relative_difference": 1.7232564657492533e-16,
+      "score_difference_in_fisher_sd": 1.899958358689239e-15,
+      "fisher_difference_in_fisher_sd": 7.958682212142532e-16,
+      "score_norm_in_fisher_sd": 1.741188514084317,
+      "fisher_condition_number": 24.628729145667535,
+      "coordinates": 11,
+      "oracle_finite_difference_vs_closed_form_score_in_fisher_sd": 0.0,
+      "subjects": 8,
+      "records_per_subject": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        12
+      ],
+      "records": {
+        "observed": 41,
+        "dose": 8,
+        "missing": 0,
+        "excluded": 0,
+        "censored": 0,
+        "aggregate": 0
+      }
+    },
+    "oral_combined_sd": {
+      "value": 17.654666729336718,
+      "value_relative_difference": 2.0123368700565523e-16,
+      "score_difference_in_fisher_sd": 9.704568739851955e-16,
+      "fisher_difference_in_fisher_sd": 3.654643856127085e-16,
+      "score_norm_in_fisher_sd": 2.3099227152032777,
+      "fisher_condition_number": 9.66644042396889,
+      "coordinates": 11,
+      "oracle_finite_difference_vs_closed_form_score_in_fisher_sd": 0.0,
+      "subjects": 8,
+      "records_per_subject": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        12
+      ],
+      "records": {
+        "observed": 41,
+        "dose": 8,
+        "missing": 0,
+        "excluded": 0,
+        "censored": 0,
+        "aggregate": 0
+      }
+    },
+    "oral_lognormal": {
+      "value": 7.863138962088719,
+      "value_relative_difference": 1.1295468946719396e-16,
+      "score_difference_in_fisher_sd": 1.859498791283031e-15,
+      "fisher_difference_in_fisher_sd": 4.938662173325466e-16,
+      "score_norm_in_fisher_sd": 1.4808085752295779,
+      "fisher_condition_number": 5.2201072146934875,
+      "coordinates": 10,
+      "oracle_finite_difference_vs_closed_form_score_in_fisher_sd": 1.7153782867822122e-16,
+      "subjects": 8,
+      "records_per_subject": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        12
+      ],
+      "records": {
+        "observed": 41,
+        "dose": 8,
+        "missing": 0,
+        "excluded": 0,
+        "censored": 0,
+        "aggregate": 0
+      }
+    },
+    "oral_ill": {
+      "value": 31.63736568478699,
+      "value_relative_difference": 8.983589124827396e-16,
+      "score_difference_in_fisher_sd": 2.376396858102993e-13,
+      "fisher_difference_in_fisher_sd": 5.2597403365083576e-14,
+      "score_norm_in_fisher_sd": 13.18513046401174,
+      "fisher_condition_number": 160.77309485679046,
+      "coordinates": 11,
+      "oracle_finite_difference_vs_closed_form_score_in_fisher_sd": 0.0,
+      "subjects": 8,
+      "records_per_subject": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        12
+      ],
+      "records": {
+        "observed": 41,
+        "dose": 8,
+        "missing": 0,
+        "excluded": 0,
+        "censored": 0,
+        "aggregate": 0
+      }
+    },
+    "lmm": {
+      "value": 44.205218004117285,
+      "value_relative_difference": 1.6073729931473699e-16,
+      "score_difference_in_fisher_sd": 8.498379086217993e-15,
+      "fisher_difference_in_fisher_sd": 8.571656302063401e-16,
+      "score_norm_in_fisher_sd": 3.1067094432176714,
+      "fisher_condition_number": 1.3799151640672462,
+      "coordinates": 6,
+      "oracle_finite_difference_vs_closed_form_score_in_fisher_sd": 0.0,
+      "subjects": 10,
+      "records_per_subject": [
+        2,
+        2,
+        3,
+        3,
+        4,
+        4,
+        5,
+        5,
+        6,
+        7
+      ],
+      "records": {
+        "observed": 41,
+        "dose": 0,
+        "missing": 0,
+        "excluded": 0,
+        "censored": 0,
+        "aggregate": 0
+      }
+    }
+  },
+  "lmm_optimum": {
+    "value": 37.304776062937165,
+    "value_relative_difference": 3.809392848579702e-16,
+    "score_difference_in_fisher_sd": 4.203423186159994e-15,
+    "fisher_difference_in_fisher_sd": 1.865353527373086e-15,
+    "score_norm_in_fisher_sd": 1.4087306903075071e-11,
+    "fisher_condition_number": 8.100692307772421,
+    "coordinates": 6
+  }
+}

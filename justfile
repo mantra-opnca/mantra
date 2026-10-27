@@ -976,6 +976,15 @@ design-sampling:
 design-information:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/design_information_evidence.py .
 
+# The FirstOrderGaussianContinuous objective (issue #305): its value, exact score and full Fisher
+# information against an independent sympy/mpmath oracle (50 digits, a closed-form and a
+# finite-difference score) on the oral model under every supported residual family, an
+# ill-conditioned Omega and the linear mixed model, and mantra's score at the oracle's maximum-
+# likelihood point of the linear model; regenerates validation/first_order_gaussian/ (README via
+# render_first_order_gaussian.py). About 45 s, the oracle's 50-digit arithmetic.
+first-order-gaussian:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/first_order_gaussian_evidence.py .
+
 # Design criteria (issue #49): D, Ds, principal block, A, c (explicit and a derived-metric estimand) and the natural chart
 # against an independent sympy/scipy oracle (values, exact time gradients, optima), chart invariance and the singularity
 # policies; regenerates validation/design_criteria/ (README via render_design_criteria.py). Under a minute.
@@ -1383,6 +1392,7 @@ validation-serial:
     just decision-optimize
     just design-sampling
     just design-information
+    just first-order-gaussian
     just design-criteria
     just design-constraints
     just design-allocation

@@ -1,0 +1,410 @@
+{
+  "schema_version": "mantra.events/v1alpha5",
+  "units": {
+    "time": "h",
+    "amount": "mg",
+    "concentration": "mg/L"
+  },
+  "records": [
+    {
+      "subject": "subject-1",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "subject-1",
+      "time": 6.0,
+      "order": null,
+      "source_row": 1,
+      "kind": "observation",
+      "value": 1.471231
+    },
+    {
+      "subject": "subject-2",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 2,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "subject-2",
+      "time": 0.25,
+      "order": null,
+      "source_row": 3,
+      "kind": "observation",
+      "value": 0.534053
+    },
+    {
+      "subject": "subject-2",
+      "time": 4.0,
+      "order": null,
+      "source_row": 4,
+      "kind": "observation",
+      "value": 2.0739
+    },
+    {
+      "subject": "subject-3",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 5,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "subject-3",
+      "time": 0.5,
+      "order": null,
+      "source_row": 6,
+      "kind": "observation",
+      "value": 2.280567
+    },
+    {
+      "subject": "subject-3",
+      "time": 2.0,
+      "order": null,
+      "source_row": 7,
+      "kind": "observation",
+      "value": 3.713506
+    },
+    {
+      "subject": "subject-3",
+      "time": 24.0,
+      "order": null,
+      "source_row": 8,
+      "kind": "observation",
+      "value": 0.058003
+    },
+    {
+      "subject": "subject-4",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 9,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "subject-4",
+      "time": 0.25,
+      "order": null,
+      "source_row": 10,
+      "kind": "observation",
+      "value": 2.179947
+    },
+    {
+      "subject": "subject-4",
+      "time": 1.5,
+      "order": null,
+      "source_row": 11,
+      "kind": "observation",
+      "value": 4.718034
+    },
+    {
+      "subject": "subject-4",
+      "time": 8.0,
+      "order": null,
+      "source_row": 12,
+      "kind": "observation",
+      "value": 0.898285
+    },
+    {
+      "subject": "subject-4",
+      "time": 10.0,
+      "order": null,
+      "source_row": 13,
+      "kind": "observation",
+      "value": 0.721123
+    },
+    {
+      "subject": "subject-5",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 14,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "subject-5",
+      "time": 0.25,
+      "order": null,
+      "source_row": 15,
+      "kind": "observation",
+      "value": 1.233262
+    },
+    {
+      "subject": "subject-5",
+      "time": 0.5,
+      "order": null,
+      "source_row": 16,
+      "kind": "observation",
+      "value": 1.567837
+    },
+    {
+      "subject": "subject-5",
+      "time": 1.0,
+      "order": null,
+      "source_row": 17,
+      "kind": "observation",
+      "value": 3.1473
+    },
+    {
+      "subject": "subject-5",
+      "time": 3.0,
+      "order": null,
+      "source_row": 18,
+      "kind": "observation",
+      "value": 4.014335
+    },
+    {
+      "subject": "subject-5",
+      "time": 24.0,
+      "order": null,
+      "source_row": 19,
+      "kind": "observation",
+      "value": 0.049037
+    },
+    {
+      "subject": "subject-6",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 20,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "subject-6",
+      "time": 0.25,
+      "order": null,
+      "source_row": 21,
+      "kind": "observation",
+      "value": 1.419692
+    },
+    {
+      "subject": "subject-6",
+      "time": 1.5,
+      "order": null,
+      "source_row": 22,
+      "kind": "observation",
+      "value": 2.442695
+    },
+    {
+      "subject": "subject-6",
+      "time": 2.0,
+      "order": null,
+      "source_row": 23,
+      "kind": "observation",
+      "value": 2.717089
+    },
+    {
+      "subject": "subject-6",
+      "time": 3.0,
+      "order": null,
+      "source_row": 24,
+      "kind": "observation",
+      "value": 2.716229
+    },
+    {
+      "subject": "subject-6",
+      "time": 8.0,
+      "order": null,
+      "source_row": 25,
+      "kind": "observation",
+      "value": 0.944145
+    },
+    {
+      "subject": "subject-6",
+      "time": 24.0,
+      "order": null,
+      "source_row": 26,
+      "kind": "observation",
+      "value": 0.025625
+    },
+    {
+      "subject": "subject-7",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 27,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "subject-7",
+      "time": 0.25,
+      "order": null,
+      "source_row": 28,
+      "kind": "observation",
+      "value": 1.72166
+    },
+    {
+      "subject": "subject-7",
+      "time": 0.5,
+      "order": null,
+      "source_row": 29,
+      "kind": "observation",
+      "value": 3.186064
+    },
+    {
+      "subject": "subject-7",
+      "time": 1.0,
+      "order": null,
+      "source_row": 30,
+      "kind": "observation",
+      "value": 3.58651
+    },
+    {
+      "subject": "subject-7",
+      "time": 1.5,
+      "order": null,
+      "source_row": 31,
+      "kind": "observation",
+      "value": 2.893024
+    },
+    {
+      "subject": "subject-7",
+      "time": 3.0,
+      "order": null,
+      "source_row": 32,
+      "kind": "observation",
+      "value": 2.599539
+    },
+    {
+      "subject": "subject-7",
+      "time": 6.0,
+      "order": null,
+      "source_row": 33,
+      "kind": "observation",
+      "value": 1.258547
+    },
+    {
+      "subject": "subject-7",
+      "time": 8.0,
+      "order": null,
+      "source_row": 34,
+      "kind": "observation",
+      "value": 0.840377
+    },
+    {
+      "subject": "subject-7",
+      "time": 24.0,
+      "order": null,
+      "source_row": 35,
+      "kind": "observation",
+      "value": 0.008792
+    },
+    {
+      "subject": "subject-8",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 36,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "subject-8",
+      "time": 0.25,
+      "order": null,
+      "source_row": 37,
+      "kind": "observation",
+      "value": 1.155572
+    },
+    {
+      "subject": "subject-8",
+      "time": 0.5,
+      "order": null,
+      "source_row": 38,
+      "kind": "observation",
+      "value": 2.4417
+    },
+    {
+      "subject": "subject-8",
+      "time": 1.0,
+      "order": null,
+      "source_row": 39,
+      "kind": "observation",
+      "value": 2.69369
+    },
+    {
+      "subject": "subject-8",
+      "time": 1.5,
+      "order": null,
+      "source_row": 40,
+      "kind": "observation",
+      "value": 3.069189
+    },
+    {
+      "subject": "subject-8",
+      "time": 2.0,
+      "order": null,
+      "source_row": 41,
+      "kind": "observation",
+      "value": 3.04219
+    },
+    {
+      "subject": "subject-8",
+      "time": 3.0,
+      "order": null,
+      "source_row": 42,
+      "kind": "observation",
+      "value": 3.129294
+    },
+    {
+      "subject": "subject-8",
+      "time": 4.0,
+      "order": null,
+      "source_row": 43,
+      "kind": "observation",
+      "value": 2.677696
+    },
+    {
+      "subject": "subject-8",
+      "time": 6.0,
+      "order": null,
+      "source_row": 44,
+      "kind": "observation",
+      "value": 1.905617
+    },
+    {
+      "subject": "subject-8",
+      "time": 8.0,
+      "order": null,
+      "source_row": 45,
+      "kind": "observation",
+      "value": 0.745163
+    },
+    {
+      "subject": "subject-8",
+      "time": 10.0,
+      "order": null,
+      "source_row": 46,
+      "kind": "observation",
+      "value": 0.641072
+    },
+    {
+      "subject": "subject-8",
+      "time": 12.0,
+      "order": null,
+      "source_row": 47,
+      "kind": "observation",
+      "value": 0.275278
+    },
+    {
+      "subject": "subject-8",
+      "time": 24.0,
+      "order": null,
+      "source_row": 48,
+      "kind": "observation",
+      "value": 0.01153
+    }
+  ]
+}
