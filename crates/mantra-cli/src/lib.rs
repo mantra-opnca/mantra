@@ -924,6 +924,17 @@ enum Command {
         /// Issue #199: see `Command::Simulate`'s own doc comment.
         #[arg(long)]
         held_request: Option<PathBuf>,
+        /// The population objective to evaluate (issue #305): `marginal-integral` (the
+        /// conditional modes and `LaplaceContinuous` objective, the default) or
+        /// `first-order-gaussian-continuous` (the first-order Gaussian marginal law's value,
+        /// exact score and Fisher information, reported as `mantra.first-order-evaluation`).
+        #[arg(long, default_value = "marginal-integral", value_parser = POPULATION_OBJECTIVES)]
+        population_objective: String,
+        /// The first-order objective's Fisher information variant: `full` or the experimental
+        /// `block-diagonal` comparator. Only with `--population-objective
+        /// first-order-gaussian-continuous`.
+        #[arg(long, value_parser = ["full", "block-diagonal"])]
+        first_order_information: Option<String>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -1669,6 +1680,20 @@ fn load_events(path: &Path) -> Result<data::EventLoadResult> {
     data::load_event_document(&bytes).map_err(anyhow::Error::msg)
 }
 
+/// The `--population-objective` values (issue #305).
+const POPULATION_OBJECTIVES: [&str; 2] = ["marginal-integral", FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG];
+const FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG: &str = "first-order-gaussian-continuous";
+
+/// `--first-order-information`, `full` when absent.
+fn first_order_information_variant(
+    value: Option<&str>,
+) -> information::FirstOrderInformationVariant {
+    match value {
+        Some("block-diagonal") => information::FirstOrderInformationVariant::BlockDiagonal,
+        _ => information::FirstOrderInformationVariant::Full,
+    }
+}
+
 fn contract_schema<T: JsonSchema>(id: &str, title: &str) -> Result<Value> {
     let mut schema = serde_json::to_value(schemars::schema_for!(T))?;
     let object = schema
@@ -2338,6 +2363,13 @@ PFIM; issue #49)",
         (
             "plot-spec.schema.json",
             contract_schema::<plot::PlotSpec>(plot::PLOT_SPEC_SCHEMA, "MANTRA plot specification")?,
+        ),
+        (
+            "first-order-evaluation.schema.json",
+            contract_schema::<information::FirstOrderEvaluationReport>(
+                information::FIRST_ORDER_EVALUATION_SCHEMA,
+                "MANTRA first-order Gaussian objective evaluation",
+            )?,
         ),
         (
             "step-analysis.schema.json",
@@ -4422,8 +4454,17 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             unidentifiable_eta_policy,
             identifiability_threshold,
             held_request,
+            population_objective,
+            first_order_information,
             output,
         } => {
+            let first_order = population_objective == FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG;
+            if !first_order && first_order_information.is_some() {
+                anyhow::bail!(
+                    "--first-order-information applies only to --population-objective \
+                     {FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG}"
+                );
+            }
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
             let _phase = ctx.progress.phase("evaluation");
@@ -4443,7 +4484,23 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 event_fingerprint: data::semantic_fingerprint(&load_events(&events)?.document)
                     .map_err(anyhow::Error::msg)?,
             };
-            if !plan.group_chain.is_empty() {
+            if first_order {
+                let variant = first_order_information_variant(first_order_information.as_deref());
+                let evaluation = information::first_order_gaussian_evaluation(
+                    &plan,
+                    &population,
+                    variant,
+                    information::FirstOrderWant::ValueScoreFisher,
+                    &policy,
+                )
+                .map_err(anyhow::Error::msg)?;
+                let report = information::FirstOrderEvaluationReport {
+                    schema_version: information::FIRST_ORDER_EVALUATION_SCHEMA.into(),
+                    source: Some(source),
+                    evaluation,
+                };
+                ctx.write_json(&report, output.as_deref())?;
+            } else if !plan.group_chain.is_empty() {
                 // A group-bearing model: the evaluation is its conditional modes (group-level and
                 // each member's latent vector), which `mantra outputs --evaluation` reads.
                 let settings = engine::group_occasion_population::GroupOccasionPopulationSettings {

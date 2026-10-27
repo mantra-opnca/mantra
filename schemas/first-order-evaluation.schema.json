@@ -1,0 +1,695 @@
+{
+  "$defs": {
+    "EvaluationSource": {
+      "additionalProperties": false,
+      "description": "Semantic hash of the model package and event fingerprint behind an evaluation artifact.",
+      "properties": {
+        "event_fingerprint": {
+          "type": "string"
+        },
+        "model_hash": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "model_hash",
+        "event_fingerprint"
+      ],
+      "type": "object"
+    },
+    "ExecutionProvenance": {
+      "additionalProperties": false,
+      "description": "How a report's numbers were computed: enough to say what they may be compared with bit for\nbit. Two reports with the same `ExecutionProvenance`, model, data and request agree exactly,\nwhatever thread counts produced them. Reports with different ones agree to a tolerance.",
+      "properties": {
+        "numerical_mode": {
+          "$ref": "#/$defs/NumericalMode"
+        },
+        "reduction": {
+          "$ref": "#/$defs/ReductionOrder"
+        }
+      },
+      "required": [
+        "numerical_mode",
+        "reduction"
+      ],
+      "type": "object"
+    },
+    "FirstOrderBlock": {
+      "description": "A coordinate block of the objective's layout.",
+      "enum": [
+        "fixed",
+        "residual",
+        "omega"
+      ],
+      "type": "string"
+    },
+    "FirstOrderBlockSpan": {
+      "additionalProperties": false,
+      "description": "One block's span of the layout, `[start, end)`.",
+      "properties": {
+        "block": {
+          "$ref": "#/$defs/FirstOrderBlock"
+        },
+        "end": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "block",
+        "start",
+        "end"
+      ],
+      "type": "object"
+    },
+    "FirstOrderEndpointScale": {
+      "additionalProperties": false,
+      "description": "One endpoint's observation scale.",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "scale": {
+          "description": "`natural` (the observation) or `log` (its logarithm, a log-normal residual).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "endpoint",
+        "scale"
+      ],
+      "type": "object"
+    },
+    "FirstOrderEvaluation": {
+      "additionalProperties": false,
+      "description": "One evaluation of the objective over a population. `value`, `score` and `fisher` are present\nonly when every subject was evaluated (`failures` empty); an incomplete evaluation keeps every\nsubject in `total_subjects` and names each failure.",
+      "properties": {
+        "counts": {
+          "$ref": "#/$defs/FirstOrderRecordCounts"
+        },
+        "declaration": {
+          "$ref": "#/$defs/FirstOrderObjectiveDeclaration"
+        },
+        "failures": {
+          "items": {
+            "$ref": "#/$defs/FirstOrderSubjectFailure"
+          },
+          "type": "array"
+        },
+        "fisher": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InformationMatrix"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "layout": {
+          "$ref": "#/$defs/FirstOrderParameterLayout"
+        },
+        "log_scale_value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "score": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "subjects": {
+          "items": {
+            "$ref": "#/$defs/FirstOrderSubjectContribution"
+          },
+          "type": "array"
+        },
+        "total_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "declaration",
+        "layout",
+        "total_subjects",
+        "counts",
+        "subjects"
+      ],
+      "type": "object"
+    },
+    "FirstOrderInformationVariant": {
+      "description": "Which terms of the FO Fisher-Rao information are kept.",
+      "oneOf": [
+        {
+          "const": "full",
+          "description": "Every term of the Gaussian law's Fisher information.",
+          "type": "string"
+        },
+        {
+          "const": "block_diagonal",
+          "description": "The fixed-effect block without the dependence of `V` on the fixed effects, and no\nfixed-effect/variance cross block (the population-design literature's \"reduced\" FIM).",
+          "type": "string"
+        }
+      ]
+    },
+    "FirstOrderObjectiveDeclaration": {
+      "additionalProperties": false,
+      "description": "What the objective is, stated beside every number it gives.",
+      "properties": {
+        "execution": {
+          "$ref": "#/$defs/ExecutionProvenance"
+        },
+        "laplace_blocks": {
+          "type": "string"
+        },
+        "linearization_point": {
+          "type": "string"
+        },
+        "model_fisher_source": {
+          "type": "string"
+        },
+        "model_fisher_variant": {
+          "$ref": "#/$defs/FirstOrderInformationVariant"
+        },
+        "normalization": {
+          "type": "string"
+        },
+        "objective_name": {
+          "type": "string"
+        },
+        "observation_scales": {
+          "items": {
+            "$ref": "#/$defs/FirstOrderEndpointScale"
+          },
+          "type": "array"
+        },
+        "random_effect_treatment": {
+          "type": "string"
+        },
+        "residual_variance": {
+          "type": "string"
+        },
+        "supported_hierarchy": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "objective_name",
+        "observation_scales",
+        "normalization",
+        "linearization_point",
+        "random_effect_treatment",
+        "supported_hierarchy",
+        "residual_variance",
+        "laplace_blocks",
+        "model_fisher_source",
+        "model_fisher_variant",
+        "execution"
+      ],
+      "type": "object"
+    },
+    "FirstOrderParameterLayout": {
+      "additionalProperties": false,
+      "description": "The coordinates the score and Fisher are over: `[free fixed; free residual (log chart);\nomega_log_cholesky]`, the population closures' theta order and labels. A fitter's chart order\ndiffers, and converting between them is a checked map, never an assumed one.",
+      "properties": {
+        "blocks": {
+          "items": {
+            "$ref": "#/$defs/FirstOrderBlockSpan"
+          },
+          "type": "array"
+        },
+        "chart": {
+          "type": "string"
+        },
+        "parameters": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "parameters",
+        "blocks",
+        "chart"
+      ],
+      "type": "object"
+    },
+    "FirstOrderRecordCounts": {
+      "additionalProperties": false,
+      "description": "A subject's records by state, as the first-order law reads them (issue #305): dose records\nshape the predictions and are not observation rows; missing and excluded records contribute\nnothing; censored and aggregate records have no term in the law.",
+      "properties": {
+        "aggregate": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "censored": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "dose": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "excluded": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "missing": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "observed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "observed",
+        "dose",
+        "missing",
+        "excluded",
+        "censored",
+        "aggregate"
+      ],
+      "type": "object"
+    },
+    "FirstOrderSubjectContribution": {
+      "additionalProperties": false,
+      "description": "One subject's contribution to a complete evaluation.",
+      "properties": {
+        "counts": {
+          "$ref": "#/$defs/FirstOrderRecordCounts"
+        },
+        "log_scale_value": {
+          "format": "double",
+          "type": "number"
+        },
+        "score": {
+          "description": "Empty when only the value was asked for.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "subject",
+        "counts",
+        "value",
+        "log_scale_value"
+      ],
+      "type": "object"
+    },
+    "FirstOrderSubjectFailure": {
+      "additionalProperties": false,
+      "description": "A subject that failed, with the rows the failure is about.",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/FirstOrderSubjectFailureCode"
+        },
+        "message": {
+          "type": "string"
+        },
+        "record_state": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FirstOrderUnsupportedRecordState"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_rows": {
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "code",
+        "message"
+      ],
+      "type": "object"
+    },
+    "FirstOrderSubjectFailureCode": {
+      "description": "Why a subject has no FO contribution. The serialized names are stable codes.",
+      "oneOf": [
+        {
+          "const": "unsupported_record",
+          "description": "A censored or aggregate record, which the law has no term for.",
+          "type": "string"
+        },
+        {
+          "const": "missing_observation",
+          "description": "An observed record with no observed value.",
+          "type": "string"
+        },
+        {
+          "const": "nonpositive_log_normal_observation",
+          "description": "A log-normal record whose observation is not positive.",
+          "type": "string"
+        },
+        {
+          "const": "nonpositive_log_normal_prediction",
+          "description": "A log-normal record whose prediction is not positive.",
+          "type": "string"
+        },
+        {
+          "const": "zero_or_nonfinite_variance",
+          "description": "A record whose residual variance is not positive and finite.",
+          "type": "string"
+        },
+        {
+          "const": "marginal_covariance_not_positive_definite",
+          "description": "The subject's `V` does not factor.",
+          "type": "string"
+        },
+        {
+          "const": "nonfinite_contribution",
+          "description": "The subject's value or score is not finite.",
+          "type": "string"
+        },
+        {
+          "const": "subject_evaluation",
+          "description": "The subject could not be simulated or its covariates bound.",
+          "type": "string"
+        }
+      ]
+    },
+    "FirstOrderUnsupportedRecordState": {
+      "description": "A record state the first-order law has no term for.",
+      "enum": [
+        "censored",
+        "aggregate"
+      ],
+      "type": "string"
+    },
+    "GridFactor": {
+      "description": "Which factor `A` with `A A^T = H^-1` scales the adaptive grid, `eta_k = eta_hat + sqrt(2) A x_k`.\n\nA tensor Gauss-Hermite grid is not rotation-invariant, so two factors of the same `H^-1` give\ndifferent finite-`n` objectives (they agree at `n = 1` and in the limit). Both depend on the\norder of the random effects. The choice is part of the analysis request and of every number's\ndeclaration: compare values, likelihood-ratio statistics and differences of objective values only\nat the same `(n, grid factor, eta order)`.",
+      "oneOf": [
+        {
+          "const": "lower_cholesky_of_inverse",
+          "description": "`A` is the lower Cholesky factor of `H^-1` (MANTRA's default; lower triangular).",
+          "type": "string"
+        },
+        {
+          "const": "inverse_transpose_cholesky",
+          "description": "`A = L_H^-T` with `H = L_H L_H^T` the lower Cholesky factor of `H` (upper triangular): the\nconvention of FeRx's `ferx-core`.",
+          "type": "string"
+        }
+      ]
+    },
+    "InformationKind": {
+      "oneOf": [
+        {
+          "enum": [
+            "individual_expected_fim_at_eta_zero",
+            "conditional_gauss_newton",
+            "population_observed_hessian",
+            "subject_score_outer_product",
+            "omega_expected_information_log_cholesky",
+            "residual_expected_information_log_positive"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Exact realized-data observed negative Hessian of the adaptive Gauss-Hermite population\nobjective (issue #252): the second derivative of the same finite-`n` tensor-grid\napproximation the value path evaluates, through the conditional mode, the Hessian scale\nand every node. Named by its node count so a curvature is never confused with the\n`PopulationLaplaceNllObservedHessian` (the `n = 1` case of the same operator), with an\nexpected information, a score outer product or a Riemannian metric.",
+          "properties": {
+            "population_agq_nll_observed_hessian": {
+              "properties": {
+                "grid_factor": {
+                  "$ref": "#/$defs/GridFactor",
+                  "description": "The grid factor the node count is paired with; the curvature of one factor is not the\ncurvature of the other at a finite `n`."
+                },
+                "nodes_per_dimension": {
+                  "format": "uint",
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "nodes_per_dimension"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "population_agq_nll_observed_hessian"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "population_conditional_nll_observed_hessian",
+          "description": "Exact `conditional_nll`-only curvature via the implicit function theorem (issue #25,\nPhase 1) — *not* a drop-in replacement for `PopulationObservedHessian`: it deliberately\nexcludes the Laplace log-determinant's `theta`-sensitivity (see\n`population_conditional_nll_closure`'s module doc). Its `random_effect_treatment` states\nthis exclusion explicitly on every value this crate produces.",
+          "type": "string"
+        },
+        {
+          "const": "population_laplace_nll_observed_hessian",
+          "description": "Exact **full** `laplace_nll` curvature (`conditional_nll` plus the log-determinant term)\nvia the implicit function theorem (issue #27) — the exact closed-form replacement for\n`PopulationObservedHessian`'s finite-difference implementation, produced by\n`population_laplace_nll_implicit_function_theorem_closure`.",
+          "type": "string"
+        },
+        {
+          "const": "monte_carlo_expected_fim",
+          "description": "Monte Carlo expected Fisher Information Matrix (Spec §6.2, §7.2, AGENTS.md G0 items 4 and 8),\nevaluating E_{Y ~ p(Y|theta)} [ score(Y; theta) score(Y; theta)^T ] over stochastic population\nreplicates drawn with deterministic keyed RNG streams.",
+          "type": "string"
+        },
+        {
+          "const": "population_mixture_laplace_nll_observed_hessian",
+          "description": "Exact class-marginalized `laplace_nll` curvature for a `population_mixture`-bearing plan\n(issue #175): each class's own exact implicit-function-theorem closure combined via the\nposterior-weighted finite-mixture Hessian identity (`mixture_information` module). Only\n`MixtureWeights::Fixed` is supported; `Fit` weights are rejected (no simplex chart wired\ninto the fitting coordinates yet).",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The exact observed negative Hessian of the class-marginalized adaptive Gauss-Hermite\nobjective of a `population_mixture` plan (issue #252), `n` nodes per dimension inside each\nclass marginal. Reduces to `PopulationMixtureLaplaceNllObservedHessian` at `n = 1`; never\nreported as Laplace.",
+          "properties": {
+            "population_mixture_agq_nll_observed_hessian": {
+              "properties": {
+                "grid_factor": {
+                  "$ref": "#/$defs/GridFactor"
+                },
+                "nodes_per_dimension": {
+                  "format": "uint",
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "nodes_per_dimension"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "population_mixture_agq_nll_observed_hessian"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "fixed_effect_expected_fim_at_latent_zero",
+          "description": "Occasion/group generalization of [`InformationKind::IndividualExpectedFimAtEtaZero`]\n(issue #81 axis 1 item C, phase C-xiv): the fixed-effect-only Gauss-Newton block at\n`latent = 0` (every eta/kappa_occasion/kappa_period/kappa_group at `0`), self-dispatching\non the compiled plan's own occasion/group shape — occasion/period-only, a single\nunparented group tier, a connected `group_chain` of any depth, or the group+occasion\ncombination. Rejected for a plan with neither an occasion nor a group block; use\n`IndividualExpectedFimAtEtaZero` there instead. `accumulate_fixed_information`'s own\nper-record Gauss-Newton sum stays additive even when its evaluation point came from a\ncross-subject joint mode search, so subject/record attribution is populated for every\nfamily (unlike the variance-component sandwich, see\n`VarianceComponentExpectedInformationLogCholesky`'s own doc).",
+          "type": "string"
+        },
+        {
+          "const": "fixed_effect_conditional_gauss_newton_latent_modes",
+          "description": "[`InformationKind::FixedEffectExpectedFimAtLatentZero`] at each unit's own joint\nconditional mode instead of `latent = 0` — the occasion/group generalization of\n[`InformationKind::ConditionalGaussNewton`] (issues #190/#191's rank-deficiency fallback).\n\"Unit\" is one subject for occasion-only, one group for every group-bearing family (the\njoint mode is solved across the whole group, but the resulting Gauss-Newton sum stays\nrecord-additive).",
+          "type": "string"
+        },
+        {
+          "const": "variance_component_expected_information_log_cholesky",
+          "description": "Occasion/group generalization of\n[`InformationKind::OmegaExpectedInformationLogCholesky`] (issue #81 axis 1 item C, phase\nC-xiv): the dense Omega/Pi/Rho/Sigma_group/residual expected-information sandwich plus\nevery pairwise cross term, at each unit's own conditional mode, self-dispatching on the\ncompiled plan's own shape exactly like `FixedEffectExpectedFimAtLatentZero`. Unlike that\nkind, this is **not** additive per subject once a group block couples multiple subjects\nthrough a shared `Sigma_group` hub — `subjects`/`records` are left empty for every\ngroup-bearing family, with the reason (\"no such split exists\") stated in\n`random_effect_treatment`, mirroring `MonteCarloExpectedFim`'s own empty-attribution\nprecedent. For occasion-only (no cross-subject coupling, so mathematically well-defined\nper subject) `subjects`/`records` are *also* currently left empty, but for a different,\nstated reason: `occasion_expected_information_blocks_cached` does not yet expose that\nper-subject split before summing it away — a real follow-up, not attempted this pass.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The Fisher-Rao information of each subject's first-order Gaussian marginal law of its\nobserved records (issue #49, `first_order_marginal`): linearized in eta at zero, over the\npopulation closures' `[fixed; residual; omega_log_cholesky]` layout, exact in theta. The\nvariant names which terms are kept; the two are distinct quantities.",
+          "properties": {
+            "first_order_fisher_rao": {
+              "properties": {
+                "variant": {
+                  "$ref": "#/$defs/FirstOrderInformationVariant"
+                }
+              },
+              "required": [
+                "variant"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "first_order_fisher_rao"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "InformationMatrix": {
+      "additionalProperties": false,
+      "properties": {
+        "censoring_treatment": {
+          "type": "string"
+        },
+        "chart": {
+          "type": "string"
+        },
+        "expectation": {
+          "type": "string"
+        },
+        "factorization_status": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/InformationKind"
+        },
+        "missing_treatment": {
+          "type": "string"
+        },
+        "observation_model": {
+          "type": "string"
+        },
+        "parameters": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "random_effect_treatment": {
+          "type": "string"
+        },
+        "regularization": {
+          "description": "Largest per-subject `cholesky_with_damping_floor` damping applied while assembling this\nmatrix (issue #155), or `0.0` for a kind that never needed it. Nonzero means at least one\nsubject's mathematically-guaranteed-PD covariance lost that property to floating-point\nerror at some extreme scaling and was regularized rather than exact — reported here per\nthe scientific-development spec's requirement that a FIM-shaped report always state\n\"regularization applied\", not silently apply it.",
+          "format": "double",
+          "type": "number"
+        },
+        "values": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "parameters",
+        "chart",
+        "expectation",
+        "random_effect_treatment",
+        "observation_model",
+        "censoring_treatment",
+        "missing_treatment",
+        "regularization",
+        "factorization_status",
+        "values"
+      ],
+      "type": "object"
+    },
+    "NumericalMode": {
+      "description": "What the floating-point result of a computation is allowed to depend on (issue #17).\n\nThis is runtime policy: it never enters the model package or its hashes. Neither mode lets a\nresult depend on the thread count or on how the work was scheduled.",
+      "oneOf": [
+        {
+          "const": "strict",
+          "description": "Every reduction is a left fold in canonical index order, with no fused multiply-add and no\nreassociation. Two strict results of the same request are the same bits.",
+          "type": "string"
+        },
+        {
+          "const": "relaxed",
+          "description": "The sums over subjects that make up the population objective and its exact derivatives\nare a [`ReductionOrder::PairwiseTree`] over the terms the strict fold adds, in the same\norder. `docs/execution-contract.md` lists those sums, and the ones that are a left fold in\nboth modes. Everything inside one subject is computed as in [`NumericalMode::Strict`]. A\nrelaxed result is not the bits of the strict one: it agrees with it to a tolerance, which\n`validation/execution` measures and that document states. Opt-in, and named in the result\nof a fit run under it.",
+          "type": "string"
+        }
+      ]
+    },
+    "ReductionOrder": {
+      "description": "The order in which per-task results are combined.",
+      "oneOf": [
+        {
+          "const": "ordered_left_fold",
+          "description": "Tasks are mapped in parallel into an index-ordered list and folded serially from the left.",
+          "type": "string"
+        },
+        {
+          "const": "pairwise_tree",
+          "description": "The index-ordered list is summed in adjacent pairs, level by level, an unpaired last term\ncarried up unchanged: the shape a reduction takes when it is itself run in parallel. The\nshape depends on the number of terms and on nothing else.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.first-order-evaluation/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What `mantra evaluate-population --population-objective first-order-gaussian-continuous`\nwrites: one evaluation of the objective at the package's own values, and what it was of.",
+  "properties": {
+    "evaluation": {
+      "$ref": "#/$defs/FirstOrderEvaluation"
+    },
+    "schema_version": {
+      "const": "mantra.first-order-evaluation/v1alpha1"
+    },
+    "source": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EvaluationSource"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "evaluation"
+  ],
+  "title": "MANTRA first-order Gaussian objective evaluation",
+  "type": "object"
+}

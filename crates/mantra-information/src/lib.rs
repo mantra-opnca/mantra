@@ -161,9 +161,9 @@ pub mod monte_carlo;
 pub use first_order_gaussian::{
     first_order_gaussian_declaration, first_order_gaussian_evaluation, first_order_gaussian_layout,
     FirstOrderBlock, FirstOrderBlockSpan, FirstOrderEndpointScale, FirstOrderEvaluation,
-    FirstOrderObjectiveDeclaration, FirstOrderParameterLayout, FirstOrderSubjectContribution,
-    FirstOrderSubjectFailure, FirstOrderSubjectFailureCode, FirstOrderWant,
-    FIRST_ORDER_GAUSSIAN_OBJECTIVE,
+    FirstOrderEvaluationReport, FirstOrderObjectiveDeclaration, FirstOrderParameterLayout,
+    FirstOrderSubjectContribution, FirstOrderSubjectFailure, FirstOrderSubjectFailureCode,
+    FirstOrderWant, FIRST_ORDER_EVALUATION_SCHEMA, FIRST_ORDER_GAUSSIAN_OBJECTIVE,
 };
 pub use first_order_marginal::{
     expected_fim_eta_zero_time_derivatives, first_order_fisher_rao_information,

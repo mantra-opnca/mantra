@@ -580,3 +580,17 @@ fn law_value_and_score(
     }
     (value, score)
 }
+
+/// The schema of a [`FirstOrderEvaluationReport`].
+pub const FIRST_ORDER_EVALUATION_SCHEMA: &str = "mantra.first-order-evaluation/v1alpha1";
+
+/// What `mantra evaluate-population --population-objective first-order-gaussian-continuous`
+/// writes: one evaluation of the objective at the package's own values, and what it was of.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FirstOrderEvaluationReport {
+    pub schema_version: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<mantra_engine::EvaluationSource>,
+    pub evaluation: FirstOrderEvaluation,
+}
