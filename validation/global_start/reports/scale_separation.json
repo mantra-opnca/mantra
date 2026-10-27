@@ -1,0 +1,300 @@
+{
+  "fixtures": {
+    "calibration_tier2": {
+      "parameters": {
+        "CL": {
+          "refused": {
+            "kind": "not_a_plain_individual",
+            "readers": [
+              "CL_i"
+            ]
+          }
+        },
+        "Ka": {
+          "refused": {
+            "kind": "read_elsewhere",
+            "places": [
+              "components.0.absorption_rate"
+            ]
+          }
+        },
+        "V": {
+          "refused": {
+            "kind": "not_a_plain_individual",
+            "readers": [
+              "V_i"
+            ]
+          }
+        }
+      },
+      "proven": 0
+    },
+    "emax_turnover": {
+      "parameters": {
+        "CL": {
+          "refused": {
+            "kind": "not_a_plain_individual",
+            "readers": [
+              "CL_i"
+            ]
+          }
+        },
+        "EC50": {
+          "refused": {
+            "kind": "read_elsewhere",
+            "places": [
+              "components.0.derivatives.2.args.1.arg.args.1.args.1.denominator.args.0.id"
+            ]
+          }
+        },
+        "EMAX": {
+          "refused": {
+            "kind": "read_elsewhere",
+            "places": [
+              "components.0.derivatives.2.args.1.arg.args.1.args.1.numerator.args.0.id"
+            ]
+          }
+        },
+        "KA": {
+          "refused": {
+            "kind": "read_elsewhere",
+            "places": [
+              "components.0.derivatives.0.arg.args.0.id",
+              "components.0.derivatives.1.args.0.args.0.id"
+            ]
+          }
+        },
+        "KOUT": {
+          "refused": {
+            "kind": "read_elsewhere",
+            "places": [
+              "components.0.derivatives.2.args.0.args.0.id",
+              "components.0.derivatives.2.args.1.arg.args.0.id"
+            ]
+          }
+        },
+        "R0": {
+          "refused": {
+            "kind": "not_a_plain_individual",
+            "readers": [
+              "R0_i"
+            ]
+          }
+        },
+        "V": {
+          "refused": {
+            "kind": "not_a_plain_individual",
+            "readers": [
+              "V_i"
+            ]
+          }
+        }
+      },
+      "proven": 0
+    },
+    "full_tmdd": {
+      "parameters": {
+        "KDEG": {
+          "refused": {
+            "kind": "not_a_plain_individual",
+            "readers": [
+              "R0_i",
+              "KDEG_i"
+            ]
+          }
+        },
+        "KEL": {
+          "refused": {
+            "kind": "not_a_plain_individual",
+            "readers": [
+              "KEL_i"
+            ]
+          }
+        },
+        "KINT": {
+          "refused": {
+            "kind": "read_elsewhere",
+            "places": [
+              "components.0.derivatives.2.args.1.arg.args.0.args.1.id"
+            ]
+          }
+        },
+        "KOFF": {
+          "refused": {
+            "kind": "read_elsewhere",
+            "places": [
+              "components.0.derivatives.0.args.2.args.0.id",
+              "components.0.derivatives.1.args.3.args.0.id",
+              "components.0.derivatives.2.args.1.arg.args.0.args.0.id"
+            ]
+          }
+        },
+        "KON": {
+          "refused": {
+            "kind": "read_elsewhere",
+            "places": [
+              "components.0.derivatives.0.args.1.arg.args.0.id",
+              "components.0.derivatives.1.args.2.arg.args.0.id",
+              "components.0.derivatives.2.args.0.args.0.id"
+            ]
+          }
+        },
+        "KSYN": {
+          "refused": {
+            "kind": "not_a_plain_individual",
+            "readers": [
+              "KSYN_i",
+              "R0_i"
+            ]
+          }
+        }
+      },
+      "proven": 0
+    },
+    "one_compartment_k_v": {
+      "parameters": {
+        "K": {
+          "refused": {
+            "kind": "not_a_plain_individual",
+            "readers": [
+              "K_i"
+            ]
+          }
+        },
+        "V": {
+          "proven": {
+            "endpoint": "DV",
+            "form": "divisor",
+            "individual": "V_i",
+            "output": "CONC",
+            "parameter": "V",
+            "profile": "proportional"
+          }
+        }
+      },
+      "proven": 1
+    },
+    "s3": {
+      "parameters": {
+        "A": {
+          "refused": {
+            "kind": "not_a_plain_individual",
+            "readers": [
+              "A_i"
+            ]
+          }
+        },
+        "KA": {
+          "refused": {
+            "kind": "not_a_plain_individual",
+            "readers": [
+              "Ka_i",
+              "V_i"
+            ]
+          }
+        },
+        "KE": {
+          "refused": {
+            "kind": "not_a_plain_individual",
+            "readers": [
+              "CL_i"
+            ]
+          }
+        }
+      },
+      "proven": 0
+    },
+    "tcl_viral": {
+      "parameters": {
+        "BETA": {
+          "refused": {
+            "kind": "not_a_plain_individual",
+            "readers": [
+              "BETA_i"
+            ]
+          }
+        },
+        "CLEAR": {
+          "refused": {
+            "kind": "read_elsewhere",
+            "places": [
+              "components.0.derivatives.2.args.1.arg.id"
+            ]
+          }
+        },
+        "DELTA": {
+          "refused": {
+            "kind": "not_a_plain_individual",
+            "readers": [
+              "DELTA_i"
+            ]
+          }
+        },
+        "PT0": {
+          "refused": {
+            "kind": "read_elsewhere",
+            "places": [
+              "components.0.derivatives.2.args.0.args.0.numerator.id"
+            ]
+          }
+        },
+        "V0": {
+          "refused": {
+            "kind": "not_a_plain_individual",
+            "readers": [
+              "W0_i"
+            ]
+          }
+        }
+      },
+      "proven": 0
+    },
+    "tcl_viral_censored": {
+      "parameters": {
+        "BETA": {
+          "refused": {
+            "kind": "not_a_plain_individual",
+            "readers": [
+              "BETA_i"
+            ]
+          }
+        },
+        "CLEAR": {
+          "refused": {
+            "kind": "read_elsewhere",
+            "places": [
+              "components.0.derivatives.2.args.1.arg.id"
+            ]
+          }
+        },
+        "DELTA": {
+          "refused": {
+            "kind": "not_a_plain_individual",
+            "readers": [
+              "DELTA_i"
+            ]
+          }
+        },
+        "PT0": {
+          "refused": {
+            "kind": "read_elsewhere",
+            "places": [
+              "components.0.derivatives.2.args.0.args.0.numerator.id"
+            ]
+          }
+        },
+        "V0": {
+          "refused": {
+            "kind": "not_a_plain_individual",
+            "readers": [
+              "W0_i"
+            ]
+          }
+        }
+      },
+      "proven": 0
+    }
+  },
+  "head": "f859edfad1e8168beff80da55ae9a7c5a8027a75",
+  "working_tree_dirty": false
+}

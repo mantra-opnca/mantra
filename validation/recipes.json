@@ -794,6 +794,13 @@
    ],
    "seconds": 697.6
   },
+  "global-start-prover": {
+   "head": "f859edfad1e8168beff80da55ae9a7c5a8027a75",
+   "reports": [
+    "validation/global_start/reports/scale_separation.json"
+   ],
+   "seconds": 1.3
+  },
   "global-start-wide": {
    "head": "5a53cdbab3321587c78eecc1998ab082decae390",
    "reports": [

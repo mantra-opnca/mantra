@@ -389,7 +389,7 @@ single endpoint's output as a quotient or product.
   ablation found.
 
 <!-- prover:start -->
-The prover ran at `24cabb5cc1`: 1 of 31 structural parameters over 7 fixtures is proven a pure output scale.
+The prover ran at `f859edfad1`: 1 of 31 structural parameters over 7 fixtures is proven a pure output scale.
 
 | Fixture | Parameter | Verdict | Why |
 |---|---|---|---|
