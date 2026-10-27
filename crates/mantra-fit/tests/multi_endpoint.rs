@@ -226,6 +226,11 @@ fn assert_estimates_each_endpoints_own_sigma(optimizer: OptimizerKind) {
 #[test]
 fn every_optimizer_estimates_both_endpoints_error_models() {
     for optimizer in OptimizerKind::ALL {
+        // The first-order recovery step optimizes another objective and returns a stage
+        // result, not a marginal fit (issue #305; `tests/first_order_recovery.rs`).
+        if !optimizer.fits_marginal_objective() {
+            continue;
+        }
         assert_estimates_each_endpoints_own_sigma(optimizer);
     }
 }

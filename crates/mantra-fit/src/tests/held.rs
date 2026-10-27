@@ -44,6 +44,11 @@ fn holding_a_nonzero_omega_group_converges_free_parameters_on_every_supported_op
         .value;
 
     for optimizer in OptimizerKind::ALL {
+        // The first-order recovery step optimizes another objective and returns a stage
+        // result, not a marginal fit (issue #305; `tests/first_order_recovery.rs`).
+        if !optimizer.fits_marginal_objective() {
+            continue;
+        }
         let config = crate::global_search::polished_probe_config(optimizer, &initial, &config);
         let result = fit_with_optimizer(optimizer, &initial, &population, &policy, &config)
             .unwrap_or_else(|error| {

@@ -52,10 +52,14 @@ pub struct FitIteration {
 pub(crate) const REJECTION_DETAIL_MAX_CHARS: usize = 300;
 
 pub(crate) fn rejection_detail(error: &MantraError) -> String {
-    let message = error.to_string();
+    rejection_detail_text(&error.to_string())
+}
+
+/// [`rejection_detail`] of a message.
+pub(crate) fn rejection_detail_text(message: &str) -> String {
     match message.char_indices().nth(REJECTION_DETAIL_MAX_CHARS) {
         Some((end, _)) => format!("{}...", &message[..end]),
-        None => message,
+        None => message.to_string(),
     }
 }
 

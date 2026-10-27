@@ -400,6 +400,11 @@ fn every_optimizer_stops_on_a_nearly_singular_block_when_asked() {
         ..StoppingPolicy::default()
     };
     for optimizer in OptimizerKind::ALL {
+        // The first-order recovery step optimizes another objective and returns a stage
+        // result, not a marginal fit (issue #305; `tests/first_order_recovery.rs`).
+        if !optimizer.fits_marginal_objective() {
+            continue;
+        }
         // A population search has no step for the audit's stop to refuse; its result carries
         // the audit at the point it reports (`finalize_result`), as `tests/global_search_fit.rs`
         // reads.

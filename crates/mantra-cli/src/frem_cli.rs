@@ -186,7 +186,7 @@ pub(crate) fn run(ctx: &Ctx<'_>, action: FremCommand) -> Result<Exit> {
             output,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
-            let fit: FitResult = read_json(&fit_result)?;
+            let fit: FitResult = crate::read_fit_result(&fit_result)?;
             let uncertainty = match uncertainty {
                 Some(path) => Some(read_json(&path)?),
                 None => fit.uncertainty.clone(),

@@ -1197,6 +1197,23 @@ enum Command {
         /// declares, and put in the searched chart coordinates before the fit.
         #[arg(long, requires = "search_request")]
         search_project: Option<PathBuf>,
+        /// The population objective (issue #305): `marginal-integral` (the default; the
+        /// `LaplaceContinuous` or adaptive Gauss-Hermite objective) or
+        /// `first-order-gaussian-continuous`, the first-order Gaussian marginal law, optimized
+        /// only by `--optimizer full-fisher-rao-trust-region`. A first-order fit is a recovery
+        /// stage, not a final estimate: it computes no uncertainty and writes a
+        /// `mantra.stage-result` (`docs/first-order-recovery.md`).
+        #[arg(long, default_value = "marginal-integral", value_parser = POPULATION_OBJECTIVES)]
+        population_objective: String,
+        /// The first-order objective's Fisher information: `full` (the default) or the
+        /// experimental `block-diagonal` comparator.
+        #[arg(long, value_parser = ["full", "block-diagonal"])]
+        first_order_information: Option<String>,
+        /// The first-order recovery step's declared rules, a JSON `FisherRaoTrustRegionPolicy`
+        /// (step control, radius rules, ratio thresholds, evaluation budget); omitted, the
+        /// uncalibrated `provisional_v0` preset.
+        #[arg(long)]
+        fisher_rao_request: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long)]
@@ -1659,6 +1676,29 @@ fn polish_failures(result: &fit::FitResult) -> usize {
         })
 }
 
+/// A marginal fit result from `path`: a `fit_estimates` document, or a stage result whose payload
+/// is one. A first-order stage result is refused by name: it has no conditional modes, Laplace
+/// diagnostics or uncertainty for a reader of a marginal fit to read (issue #305).
+pub(crate) fn read_fit_result(path: &Path) -> Result<fit::FitResult> {
+    let value: Value = read_json(path)?;
+    if value.get("schema_version").and_then(Value::as_str) == Some(fit::stage::STAGE_RESULT_SCHEMA)
+    {
+        let stage: fit::stage::StageResult =
+            serde_json::from_value(value).with_context(|| format!("parse {}", path.display()))?;
+        let stage = stage.verified().map_err(anyhow::Error::msg)?;
+        return match stage.payload {
+            fit::stage::StagePayload::MarginalFit(fit) => Ok(*fit),
+            fit::stage::StagePayload::FirstOrderGaussian(_) => anyhow::bail!(
+                "{} is a FirstOrderGaussianContinuous stage result: a recovery stage's point, \
+                 with no conditional modes, Laplace diagnostics or uncertainty; fit a marginal \
+                 objective from it first (`mantra fit-pipeline`, issue #305)",
+                path.display()
+            ),
+        };
+    }
+    serde_json::from_value(value).with_context(|| format!("parse {}", path.display()))
+}
+
 fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
     let bytes = fs::read(path).with_context(|| format!("read {}", path.display()))?;
     serde_json::from_slice(&bytes).with_context(|| format!("parse {}", path.display()))
@@ -1683,6 +1723,24 @@ fn load_events(path: &Path) -> Result<data::EventLoadResult> {
 /// The `--population-objective` values (issue #305).
 const POPULATION_OBJECTIVES: [&str; 2] = ["marginal-integral", FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG];
 const FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG: &str = "first-order-gaussian-continuous";
+
+/// The population objective `--population-objective` and `--first-order-information` declare.
+fn population_objective_of(
+    objective: &str,
+    information: Option<&str>,
+) -> Result<fit::PopulationObjective> {
+    if objective == FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG {
+        return Ok(fit::PopulationObjective::FirstOrderGaussianContinuous {
+            information: first_order_information_variant(information),
+        });
+    }
+    anyhow::ensure!(
+        information.is_none(),
+        "--first-order-information applies only to --population-objective \
+         {FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG}"
+    );
+    Ok(fit::PopulationObjective::MarginalIntegral)
+}
 
 /// `--first-order-information`, `full` when absent.
 fn first_order_information_variant(
@@ -2363,6 +2421,13 @@ PFIM; issue #49)",
         (
             "plot-spec.schema.json",
             contract_schema::<plot::PlotSpec>(plot::PLOT_SPEC_SCHEMA, "MANTRA plot specification")?,
+        ),
+        (
+            "stage-result.schema.json",
+            contract_schema::<fit::stage::StageResult>(
+                fit::stage::STAGE_RESULT_SCHEMA,
+                "MANTRA fit stage result",
+            )?,
         ),
         (
             "first-order-evaluation.schema.json",
@@ -3394,13 +3459,8 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 packages.insert(namespace.to_string(), package);
             }
             let events: Value = serde_json::from_slice(&fs::read(&events)?)?;
-            let upstream: Option<fit::FitResult> = match upstream_fit {
-                Some(path) => Some(
-                    serde_json::from_slice(&fs::read(&path)?)
-                        .with_context(|| format!("parse {}", path.display()))?,
-                ),
-                None => None,
-            };
+            let upstream: Option<fit::FitResult> =
+                upstream_fit.as_deref().map(read_fit_result).transpose()?;
             let stage = fit::composition_stage::build_stage(
                 &request,
                 &document,
@@ -4265,7 +4325,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     .with_context(|| format!("parse {}", request.display()))?;
             match (&exploration_request.anchor, &fit_report) {
                 (explore::AnchorSpec::FitReport, Some(path)) => {
-                    let fitted: fit::FitResult = read_json(path)?;
+                    let fitted: fit::FitResult = read_fit_result(path)?;
                     require_matching_fit_objective(
                         &fitted,
                         exploration_request.marginal_approximation,
@@ -4397,7 +4457,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             let mut anchor_objective: Option<String> = None;
             let anchor_kind = match (&sensitivity_request.anchor, &fit_report) {
                 (explore::AnchorSpec::FitReport, Some(path)) => {
-                    let fitted: fit::FitResult = read_json(path)?;
+                    let fitted: fit::FitResult = read_fit_result(path)?;
                     // Output-trace and derived-metric sensitivities differentiate the structural
                     // prediction at the anchor's fixed values; they never evaluate a marginal
                     // objective, so an adaptive fit's estimate anchors them as any estimate does.
@@ -4837,7 +4897,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
         } => {
             let (mut package, population) = ctx.load(&source, &events)?;
             if let Some(path) = fit_result {
-                let fitted: fit::FitResult = read_json(&path)?;
+                let fitted: fit::FitResult = read_fit_result(&path)?;
                 package.scientific_model = fitted.model;
             }
             let plan = ctx.compile_checked(&package, &population)?;
@@ -5156,7 +5216,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             let _phase = ctx.progress.phase("identifiability");
             let (plan, fitted_model_hash) = match (request_document.mode, &fit_report) {
                 (identifiability::AssessmentMode::PostFit, Some(path)) => {
-                    let fitted: fit::FitResult = read_json(path)?;
+                    let fitted: fit::FitResult = read_fit_result(path)?;
                     require_matching_fit_objective(
                         &fitted,
                         request_document.marginal_approximation,
@@ -5211,7 +5271,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
         } => {
             let (package, population) = ctx.load(&source, &events)?;
             let _phase = ctx.progress.phase("uncertainty");
-            let mut fitted: fit::FitResult = read_json(&fit_result)?;
+            let mut fitted: fit::FitResult = read_fit_result(&fit_result)?;
             let request_document = parameter_uncertainty_request(request.as_deref(), draws, d_ofv)?;
             let policy = model::RuntimePolicy {
                 num_threads: threads,
@@ -5291,7 +5351,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
         } => {
             let (package, population) = ctx.load(&source, &events)?;
             let _phase = ctx.progress.phase("sir");
-            let fitted: fit::FitResult = read_json(&fit_result)?;
+            let fitted: fit::FitResult = read_fit_result(&fit_result)?;
             let request_document: fit::SirRequest = request
                 .as_deref()
                 .map(read_json)
@@ -5396,11 +5456,18 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             output_trace_request,
             search_request,
             search_project,
+            population_objective,
+            first_order_information,
+            fisher_rao_request,
             output,
             bundle,
             overwrite,
             latent_coordinates,
         } => {
+            let population_objective =
+                population_objective_of(&population_objective, first_order_information.as_deref())?;
+            let fisher_rao: Option<fit::FisherRaoTrustRegionPolicy> =
+                fisher_rao_request.as_deref().map(read_json).transpose()?;
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
             let (plan, held_request_document) =
@@ -5437,11 +5504,99 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 marginal_approximation: marginal.approximation()?,
                 saddle_audit: saddle.request()?,
                 global_search,
+                population_objective,
+                fisher_rao,
                 ..fit::FitConfig::default()
             };
             let opt_kind: fit::OptimizerKind = optimizer.parse().map_err(anyhow::Error::msg)?;
             let policy = runtime.policy(generic_ode_solver, marginal.max_points())?;
             let threads = runtime.threads;
+            if config.population_objective.first_order().is_some() {
+                anyhow::ensure!(
+                    uncertainty_request.is_none()
+                        && uncertainty_draws.is_none()
+                        && !uncertainty_d_ofv,
+                    "a FirstOrderGaussianContinuous fit is a recovery stage and computes no \
+                     parameter uncertainty; its uncertainty options would have no effect (issue \
+                     #305)"
+                );
+                anyhow::ensure!(
+                    trace_request.is_none(),
+                    "--output-trace-request reads a marginal fit's conditional modes, which a \
+                     FirstOrderGaussianContinuous fit has none of (issue #305)"
+                );
+                let _phase = ctx.progress.phase("fit");
+                let stage =
+                    fit::stage::fit_stage("fit", opt_kind, &plan, &population, &policy, &config)
+                        .map_err(anyhow::Error::msg)?;
+                let failures = stage.header.standing.failed_subjects;
+                ctx.progress.failures("failed_subjects", failures);
+                if let Some(ref bundle_dir) = bundle {
+                    let model_bytes = fs::read(&source)
+                        .with_context(|| format!("read model package from {}", source.display()))?;
+                    let events_bytes = fs::read(&events)
+                        .with_context(|| format!("read events from {}", events.display()))?;
+                    let status = if stage.header.converged {
+                        bundle::RunBundleStatus::Success
+                    } else {
+                        bundle::RunBundleStatus::Partial
+                    };
+                    let bundle_id = format!(
+                        "run-{}",
+                        bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                            .replace(['-', ':', 'T', 'Z'], "")
+                    );
+                    let mut builder = bundle::RunBundleBuilder::new(
+                        bundle_id,
+                        "fit",
+                        status,
+                        ctx.frontend.environment(),
+                        model_bytes,
+                        events_bytes,
+                        serde_json::to_vec_pretty(&policy).context("serialize runtime policy")?,
+                    )
+                    .with_artifact(
+                        "stage-result",
+                        "stage-result.json",
+                        "fit_stage_result",
+                        serde_json::to_vec_pretty(&stage).context("serialize the stage result")?,
+                    )
+                    .with_artifact(
+                        "configuration",
+                        "configuration.json",
+                        "fit_configuration",
+                        serde_json::to_vec_pretty(&config).context("serialize configuration")?,
+                    )
+                    .with_counts(failures, failures);
+                    if let Some(fo) = stage.first_order() {
+                        if !fo.evaluation.failures.is_empty() {
+                            builder = builder.with_artifact(
+                                "failures",
+                                "failures.json",
+                                "first_order_subject_failures",
+                                serde_json::to_vec_pretty(&fo.evaluation.failures)?,
+                            );
+                        }
+                    }
+                    if let Some(ref held_document) = held_request_document {
+                        builder = builder.with_artifact(
+                            "held-request",
+                            "held-request.json",
+                            "held_parameter_request",
+                            serde_json::to_vec_pretty(held_document)?,
+                        );
+                    }
+                    let manifest = ctx.write_bundle(builder, bundle_dir, overwrite)?;
+                    if output.is_none() {
+                        ctx.frontend
+                            .stdout(&serde_json::to_string_pretty(&manifest)?);
+                    }
+                }
+                if output.is_some() || bundle.is_none() {
+                    ctx.write_json(&stage, output.as_deref())?;
+                }
+                return Ok(Exit::Success);
+            }
             let _phase = ctx.progress.phase_with(
                 "fit",
                 None,

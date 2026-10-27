@@ -58,7 +58,7 @@ SIZES = [1, 2, 3, 4, 5, 6, 8, 12]
 
 
 def write(name, value):
-    (FIX / name).write_text(json.dumps(value, indent=2) + "\n")
+    (FIX / name).write_bytes((json.dumps(value, indent=2) + "\n").encode())
 
 
 def oral_concentration(cl, v, ka, t):

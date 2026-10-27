@@ -129,6 +129,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 OptimizerKind::Multistart,
                 "outside this study: its local fits are `rtr` fits, measured as rtr; its start scoring consumes no gradient",
             ),
+            (OptimizerKind::FullFisherRaoTrustRegion, "optimizes another objective (FirstOrderGaussianContinuous, issue #305) and returns a stage result; its own step costs are measured in validation/first_order_recovery"),
         ],
     )
     .expect("every catalog optimizer is run or explicitly excluded");

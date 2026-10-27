@@ -34,6 +34,11 @@ fn search_request_args(spelling: &str) -> Vec<&'static str> {
             "--search-request",
             "crates/mantra-cli/tests/fixtures/probe_search_multistart.json",
         ],
+        // The first-order recovery step optimizes its own objective (issue #305) and writes a
+        // stage result.
+        Ok(OptimizerKind::FullFisherRaoTrustRegion) => {
+            vec!["--population-objective", "first-order-gaussian-continuous"]
+        }
         _ => Vec::new(),
     }
 }
@@ -57,7 +62,12 @@ fn fitted_optimizer_label(spelling: &str) -> String {
         String::from_utf8_lossy(&output.stderr)
     );
     let result: Value = serde_json::from_slice(&output.stdout).unwrap();
-    result["optimizer"].as_str().unwrap().to_owned()
+    // A first-order stage result names its optimizer in its header.
+    result["optimizer"]
+        .as_str()
+        .or_else(|| result["header"]["optimizer"].as_str())
+        .unwrap()
+        .to_owned()
 }
 
 /// Fails under: the CLI keeping its own list of accepted values, which rejected six spellings the

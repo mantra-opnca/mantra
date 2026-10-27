@@ -83,6 +83,11 @@ fn every_fit_family_lowers_each_subjects_stream_once() {
     // Every optimizer, under the Laplace objective and, where the optimizer accepts it, under
     // adaptive Gauss-Hermite quadrature.
     for optimizer in OptimizerKind::ALL {
+        // The first-order recovery step optimizes another objective and returns a stage
+        // result, not a marginal fit (issue #305; `tests/first_order_recovery.rs`).
+        if !optimizer.fits_marginal_objective() {
+            continue;
+        }
         let short = mantra_fit::global_search::probe_config(optimizer, &basic_plan, &short);
         let laplace = lowered(|| {
             fit_with_optimizer(optimizer, &basic_plan, &basic, &policy, &short).unwrap();

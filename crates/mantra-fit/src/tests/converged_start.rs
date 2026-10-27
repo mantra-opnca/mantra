@@ -10,6 +10,11 @@ fn every_optimizer_reports_a_start_that_meets_the_gradient_test_without_moving()
     let initial = perturbed_initial_model();
     let population = truth_population();
     for optimizer in OptimizerKind::ALL {
+        // The first-order recovery step optimizes another objective and returns a stage
+        // result, not a marginal fit (issue #305; `tests/first_order_recovery.rs`).
+        if !optimizer.fits_marginal_objective() {
+            continue;
+        }
         // A population search takes no step and has no trace entry to stop on: what it reports
         // at a start is `tests/global_search_fit.rs`'s.
         if optimizer.is_population_search() {

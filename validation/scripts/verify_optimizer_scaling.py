@@ -76,6 +76,7 @@ def main():
                 "joint-simultaneous": "iterates theta and eta together, so its step is not "
                 "comparable per iteration (validation/joint_simultaneous_step)",
                 **optimizer_catalog.search_exclusions(),
+                **optimizer_catalog.objective_exclusions(),
             },
             what=f"optimizer scaling tier {tier['tier']}",
         )

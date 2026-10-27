@@ -19,6 +19,7 @@ mod descent;
 mod dispatch;
 mod episode;
 mod finalize;
+pub mod first_order;
 #[doc(hidden)]
 pub mod fixed_point;
 mod frem_cells;
@@ -60,6 +61,7 @@ pub mod saddle_audit;
 mod simulate_occasion_uncertainty;
 mod simulate_uncertainty;
 pub mod sir;
+pub mod stage;
 mod stopping_policy;
 mod trust_region;
 pub mod uncertainty;
@@ -67,10 +69,14 @@ mod uncertainty_pipeline;
 
 pub use bfgs::{fit_bfgs, fit_lbfgs};
 pub use catalog::{
-    AutoGradientBackend, OptimizerAlias, OptimizerFamily, OptimizerKind, OptimizerSpec,
-    OptimizerStatus,
+    AutoGradientBackend, ObjectiveSupport, OptimizerAlias, OptimizerFamily, OptimizerKind,
+    OptimizerSpec, OptimizerStatus,
 };
 pub(crate) use coordinates::{CoordinateLayout, JointCoordinates, ParameterBlockKind};
+pub use first_order::{
+    fit_first_order_gaussian, FirstOrderFitResult, FirstOrderStop, FisherRaoStepControl,
+    FisherRaoTrustRegionPolicy, PopulationObjective,
+};
 pub use group_occasion_uncertainty::{
     estimate_group_occasion_parameter_uncertainty, GroupOccasionFitQualification,
     GroupOccasionParameterSummary, GroupOccasionParameterUncertaintyReport,

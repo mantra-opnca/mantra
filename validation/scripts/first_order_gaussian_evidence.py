@@ -79,7 +79,7 @@ def main():
     optimum = dict(oracle["lmm_optimum"], parameters=oracle["cases"]["lmm"]["parameters"])
     at_optimum = compare(evaluate("lmm_optimum.model.json", "lmm.events.json"), optimum)
     report = {"oracle_digits": oracle["digits"], "cases": cases, "lmm_optimum": at_optimum}
-    (REP / "comparison.json").write_text(json.dumps(report, indent=2) + "\n")
+    (REP / "comparison.json").write_bytes((json.dumps(report, indent=2) + "\n").encode())
 
     style.use()
     names = list(cases)

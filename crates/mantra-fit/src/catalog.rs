@@ -39,6 +39,11 @@ pub enum OptimizerKind {
     /// #306), the best converged one the result. Opt-in only; needs a search request whose polish
     /// names the local optimizer.
     Multistart,
+    /// The first-order Fisher-Rao recovery step (issue #305): the natural-gradient step of the
+    /// `FirstOrderGaussianContinuous` objective in its own full Fisher metric, inside a trust
+    /// region of that metric. Opt-in only; optimizes only that objective, and runs through
+    /// `fit_first_order_gaussian` / `stage::fit_stage`, never `fit_with_optimizer`.
+    FullFisherRaoTrustRegion,
 }
 
 /// Whether an optimizer is what a fit runs when none is named.
@@ -67,6 +72,19 @@ pub enum OptimizerFamily {
     /// A population of candidates over a declared box, ranked by the objective's value; no
     /// gradient and no stationarity test (issue #306).
     PopulationSearch,
+    /// The first-order objective's natural-gradient step in a trust region of its own Fisher
+    /// metric (issue #305).
+    FirstOrderTrustRegion,
+}
+
+/// The population objective an optimizer optimizes (issue #305).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ObjectiveSupport {
+    /// The subject-marginal integral (`LaplaceContinuous` or adaptive Gauss-Hermite).
+    MarginalIntegral,
+    /// `FirstOrderGaussianContinuous`.
+    FirstOrderGaussian,
 }
 
 /// What `LaplaceGradientBackend::Auto` resolves to.
@@ -124,10 +142,12 @@ pub struct OptimizerSpec {
     /// `FitConfig::marginal_approximation` (issue #252). An optimizer that is not routed rejects a
     /// non-default approximation by name instead of silently optimizing `LaplaceContinuous`.
     pub marginal_approximation: bool,
+    /// The population objective it optimizes (issue #305).
+    pub objective: ObjectiveSupport,
 }
 
 /// One entry per [`OptimizerKind`], in declaration order.
-static CATALOG: [OptimizerSpec; 11] = [
+static CATALOG: [OptimizerSpec; 12] = [
     OptimizerSpec {
         kind: OptimizerKind::NaturalGradient,
         name: "natural-gradient",
@@ -141,6 +161,7 @@ static CATALOG: [OptimizerSpec; 11] = [
         auto_gradient_backend: AutoGradientBackend::Closure,
         adaptive_curvature: false,
         marginal_approximation: true,
+        objective: ObjectiveSupport::MarginalIntegral,
     },
     OptimizerSpec {
         kind: OptimizerKind::Fisher,
@@ -155,6 +176,7 @@ static CATALOG: [OptimizerSpec; 11] = [
         auto_gradient_backend: AutoGradientBackend::Closure,
         adaptive_curvature: false,
         marginal_approximation: true,
+        objective: ObjectiveSupport::MarginalIntegral,
     },
     OptimizerSpec {
         kind: OptimizerKind::Euclidean,
@@ -169,6 +191,7 @@ static CATALOG: [OptimizerSpec; 11] = [
         auto_gradient_backend: AutoGradientBackend::Closure,
         adaptive_curvature: false,
         marginal_approximation: true,
+        objective: ObjectiveSupport::MarginalIntegral,
     },
     OptimizerSpec {
         kind: OptimizerKind::Bfgs,
@@ -183,6 +206,7 @@ static CATALOG: [OptimizerSpec; 11] = [
         auto_gradient_backend: AutoGradientBackend::AdjointOnGenericOde,
         adaptive_curvature: false,
         marginal_approximation: true,
+        objective: ObjectiveSupport::MarginalIntegral,
     },
     OptimizerSpec {
         kind: OptimizerKind::Lbfgs,
@@ -197,6 +221,7 @@ static CATALOG: [OptimizerSpec; 11] = [
         auto_gradient_backend: AutoGradientBackend::AdjointOnGenericOde,
         adaptive_curvature: false,
         marginal_approximation: true,
+        objective: ObjectiveSupport::MarginalIntegral,
     },
     OptimizerSpec {
         kind: OptimizerKind::Rbfgs,
@@ -211,6 +236,7 @@ static CATALOG: [OptimizerSpec; 11] = [
         auto_gradient_backend: AutoGradientBackend::AdjointOnGenericOde,
         adaptive_curvature: false,
         marginal_approximation: true,
+        objective: ObjectiveSupport::MarginalIntegral,
     },
     OptimizerSpec {
         kind: OptimizerKind::Rtr,
@@ -231,6 +257,7 @@ static CATALOG: [OptimizerSpec; 11] = [
         auto_gradient_backend: AutoGradientBackend::Closure,
         adaptive_curvature: true,
         marginal_approximation: true,
+        objective: ObjectiveSupport::MarginalIntegral,
     },
     OptimizerSpec {
         kind: OptimizerKind::JointSimultaneous,
@@ -245,6 +272,7 @@ static CATALOG: [OptimizerSpec; 11] = [
         auto_gradient_backend: AutoGradientBackend::Closure,
         adaptive_curvature: false,
         marginal_approximation: false,
+        objective: ObjectiveSupport::MarginalIntegral,
     },
     OptimizerSpec {
         kind: OptimizerKind::Gage,
@@ -259,6 +287,7 @@ static CATALOG: [OptimizerSpec; 11] = [
         auto_gradient_backend: AutoGradientBackend::Closure,
         adaptive_curvature: false,
         marginal_approximation: true,
+        objective: ObjectiveSupport::MarginalIntegral,
     },
     OptimizerSpec {
         kind: OptimizerKind::CmaEs,
@@ -273,6 +302,7 @@ static CATALOG: [OptimizerSpec; 11] = [
         auto_gradient_backend: AutoGradientBackend::Closure,
         adaptive_curvature: false,
         marginal_approximation: true,
+        objective: ObjectiveSupport::MarginalIntegral,
     },
     OptimizerSpec {
         kind: OptimizerKind::Multistart,
@@ -287,12 +317,28 @@ static CATALOG: [OptimizerSpec; 11] = [
         auto_gradient_backend: AutoGradientBackend::Closure,
         adaptive_curvature: false,
         marginal_approximation: true,
+        objective: ObjectiveSupport::MarginalIntegral,
+    },
+    OptimizerSpec {
+        kind: OptimizerKind::FullFisherRaoTrustRegion,
+        name: "full-fisher-rao-trust-region",
+        aliases: &[alias("full_fisher_rao_trust_region")],
+        status: OptimizerStatus::OptIn,
+        family: OptimizerFamily::FirstOrderTrustRegion,
+        entry_point: "fit_first_order_gaussian",
+        display_name: "Full Fisher-Rao trust region (FO recovery)",
+        fisher_fixed_effect_metric: false,
+        eta_predictor: false,
+        auto_gradient_backend: AutoGradientBackend::Closure,
+        adaptive_curvature: false,
+        marginal_approximation: false,
+        objective: ObjectiveSupport::FirstOrderGaussian,
     },
 ];
 
 impl OptimizerKind {
     /// Every production optimizer, in the order reports and help text list them.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::NaturalGradient,
         Self::Fisher,
         Self::Euclidean,
@@ -304,12 +350,19 @@ impl OptimizerKind {
         Self::Gage,
         Self::CmaEs,
         Self::Multistart,
+        Self::FullFisherRaoTrustRegion,
     ];
 
     /// Whether this optimizer is a population search (issue #306): it ranks candidates by the
     /// objective's value, takes no gradient and needs a search request.
     pub fn is_population_search(self) -> bool {
         self.spec().family == OptimizerFamily::PopulationSearch
+    }
+
+    /// Whether this optimizer fits the subject-marginal integral through `fit_with_optimizer`
+    /// (every optimizer but the first-order recovery step, issue #305).
+    pub fn fits_marginal_objective(self) -> bool {
+        self.spec().objective == ObjectiveSupport::MarginalIntegral
     }
 
     /// This optimizer's catalog entry.
@@ -514,8 +567,9 @@ mod tests {
     }
 
     /// The accepted spellings and the message for an unknown one are part of the public surface;
-    /// they are pinned here against the literals the hand-written parser carried, with the two
-    /// population searches of issue #306 appended.
+    /// they are pinned here against the literals the hand-written parser carried, with the
+    /// population searches of issue #306 and the first-order recovery step of issue #305
+    /// appended.
     #[test]
     fn the_accepted_spellings_and_the_unknown_optimizer_message_are_unchanged() {
         assert_eq!(
@@ -540,6 +594,8 @@ mod tests {
                 "cma-es",
                 "cma_es",
                 "multistart",
+                "full-fisher-rao-trust-region",
+                "full_fisher_rao_trust_region",
             ]
         );
         assert_eq!(
@@ -547,7 +603,8 @@ mod tests {
             MantraError::Validation(
                 "unknown optimizer 'nope'; expected one of 'natural-gradient', 'fisher', \
                  'euclidean', 'bfgs', 'lbfgs', 'rbfgs', 'rtr', 'riemannian-trust-region', \
-                 'joint-simultaneous', 'gage', 'cma-es', 'multistart'"
+                 'joint-simultaneous', 'gage', 'cma-es', 'multistart', \
+                 'full-fisher-rao-trust-region'"
                     .into()
             )
             .to_string()

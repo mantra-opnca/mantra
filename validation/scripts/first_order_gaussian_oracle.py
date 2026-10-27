@@ -276,14 +276,14 @@ def main():
             xo = lmm_optimum(model, subjects, x)
             vo, so, fo = evaluate(model, subjects, xo)
             package = optimum_package(document, model, xo)
-            (FIX / "lmm_optimum.model.json").write_text(json.dumps(package, indent=2) + "\n")
+            (FIX / "lmm_optimum.model.json").write_bytes((json.dumps(package, indent=2) + "\n").encode())
             report["lmm_optimum"] = {
                 "coordinates": floats(xo),
                 "value": float(vo),
                 "score": floats(so),
                 "fisher": [floats(row) for row in fo],
             }
-    (OUT / "oracle.json").write_text(json.dumps(report, indent=2) + "\n")
+    (OUT / "oracle.json").write_bytes((json.dumps(report, indent=2) + "\n").encode())
 
 
 if __name__ == "__main__":

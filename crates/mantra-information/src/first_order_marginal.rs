@@ -51,10 +51,11 @@ use crate::{
 };
 
 /// Which terms of the FO Fisher-Rao information are kept.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum FirstOrderInformationVariant {
     /// Every term of the Gaussian law's Fisher information.
+    #[default]
     Full,
     /// The fixed-effect block without the dependence of `V` on the fixed effects, and no
     /// fixed-effect/variance cross block (the population-design literature's "reduced" FIM).

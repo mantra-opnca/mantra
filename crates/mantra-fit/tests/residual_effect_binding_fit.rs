@@ -76,8 +76,14 @@ fn every_supported_optimizer_converges_to_a_stationary_point_on_a_subject_level_
         (OptimizerKind::CmaEs, &cma_config, true),
         (OptimizerKind::Multistart, &multistart_config, true),
     ];
-    OptimizerKind::require_accounted_for(&cases.map(|(optimizer, _, _)| optimizer), &[])
-        .expect("every optimizer is covered");
+    OptimizerKind::require_accounted_for(
+        &cases.map(|(optimizer, _, _)| optimizer),
+        &[(
+            OptimizerKind::FullFisherRaoTrustRegion,
+            "its objective refuses residual-effect bindings (issue #305)",
+        )],
+    )
+    .expect("every optimizer is covered");
     for (optimizer, config, require_converged) in cases {
         let result = fit_with_optimizer(optimizer, &model, &population, &policy, config)
             .unwrap_or_else(|error| {

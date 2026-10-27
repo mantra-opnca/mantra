@@ -74,6 +74,11 @@ fn fit_default_optimizer_reaches_an_iov_lumped_model() {
 #[test]
 fn fit_every_optimizer_reaches_an_iov_lumped_model_via_cli() {
     for kind in mantra_api::fit::OptimizerKind::ALL {
+        // The first-order recovery step optimizes another objective and returns a stage
+        // result, not a marginal fit (issue #305; `tests/first_order_recovery.rs`).
+        if !kind.fits_marginal_objective() {
+            continue;
+        }
         let optimizer = kind.name();
         let mut args = vec![
             "fit",

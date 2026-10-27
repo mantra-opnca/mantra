@@ -40,9 +40,11 @@ def default_first(local_only=False):
     """Canonical names with the default optimizer first, the rest in catalog order.
 
     `local_only` leaves out the population searches (issue #306), which need a search request
-    declared for the model they search and take no per-iteration step.
+    declared for the model they search and take no per-iteration step, and the first-order
+    recovery step (issue #305), which optimizes another objective.
     """
-    specs = [s for s in catalog() if not (local_only and s["family"] == "population-search")]
+    specs = [s for s in catalog()
+             if not (local_only and s["family"] in ("population-search", "first-order-trust-region"))]
     return [s["name"] for s in specs if s["status"] == "default"] + [s["name"] for s in specs if s["status"] != "default"]
 
 
@@ -55,6 +57,18 @@ def search_exclusions(reason="a population search has no per-iteration step to c
                       "candidate and per generation is recorded in validation/global_start"):
     """`require_accounted_for`'s exclusions for every population search, with one reason."""
     return {name: reason for name in population_searches()}
+
+
+def first_order_optimizers():
+    """The optimizers of the FirstOrderGaussianContinuous objective (issue #305), catalog order."""
+    return [spec["name"] for spec in catalog() if spec["family"] == "first-order-trust-region"]
+
+
+def objective_exclusions(reason="optimizes another objective (FirstOrderGaussianContinuous, issue "
+                         "#305) and returns a stage result; its own step costs are measured in "
+                         "validation/first_order_recovery"):
+    """`require_accounted_for`'s exclusions for every optimizer of another objective."""
+    return {name: reason for name in first_order_optimizers()}
 
 
 def display_names():

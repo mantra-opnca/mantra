@@ -27,6 +27,11 @@ fn fitting_rejects_occasion_level_random_effects() {
     let config = FitConfig::default();
     let is_rejection = |error: MantraError| matches!(&error, MantraError::Unsupported(message) if message.contains("issue #52"));
     for optimizer in OptimizerKind::ALL {
+        // The first-order recovery step optimizes another objective and returns a stage
+        // result, not a marginal fit (issue #305; `tests/first_order_recovery.rs`).
+        if !optimizer.fits_marginal_objective() {
+            continue;
+        }
         let error =
             fit_with_optimizer(optimizer, &initial, &population, &policy, &config).unwrap_err();
         assert!(
@@ -232,6 +237,11 @@ fn fit_with_optimizer_dispatches_all_variants() {
     };
 
     for optimizer in OptimizerKind::ALL {
+        // The first-order recovery step optimizes another objective and returns a stage
+        // result, not a marginal fit (issue #305; `tests/first_order_recovery.rs`).
+        if !optimizer.fits_marginal_objective() {
+            continue;
+        }
         let config = crate::global_search::probe_config(optimizer, &initial, &config);
         let res = fit_with_optimizer(optimizer, &initial, &population, &policy, &config);
         assert!(
@@ -325,6 +335,11 @@ fn fit_with_optimizer_dispatches_all_variants_for_an_iov_lumped_model() {
     };
 
     for optimizer in OptimizerKind::ALL {
+        // The first-order recovery step optimizes another objective and returns a stage
+        // result, not a marginal fit (issue #305; `tests/first_order_recovery.rs`).
+        if !optimizer.fits_marginal_objective() {
+            continue;
+        }
         let config = crate::global_search::probe_config(optimizer, &initial, &config);
         let res = fit_with_optimizer(optimizer, &initial, &population, &policy, &config);
         assert!(

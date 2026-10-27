@@ -78,6 +78,20 @@ pub struct FitConfig {
     /// nothing, so every other fit's configuration is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub global_search: Option<Box<crate::global_search::GlobalSearchRequest>>,
+    /// The population objective (issue #305): an analysis request. The default is the
+    /// subject-marginal integral `marginal_approximation` approximates, every earlier release's,
+    /// and serializes to nothing; `first_order_gaussian_continuous` is optimized only by
+    /// `full-fisher-rao-trust-region`, and every other optimizer refuses it by name.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::PopulationObjective::is_default"
+    )]
+    pub population_objective: crate::PopulationObjective,
+    /// The declared rules of the first-order recovery step (issue #305); `None` is the
+    /// `provisional_v0` preset and serializes to nothing. Refused by name for any other
+    /// objective.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fisher_rao: Option<crate::FisherRaoTrustRegionPolicy>,
 }
 
 /// The default of [`FitConfig::covariance_pivot_floor`]: the fraction at or below which
@@ -105,6 +119,8 @@ impl Default for FitConfig {
             latent_coordinates: LatentCoordinates::default(),
             saddle_audit: crate::SaddleAuditRequest::default(),
             global_search: None,
+            population_objective: crate::PopulationObjective::default(),
+            fisher_rao: None,
         }
     }
 }

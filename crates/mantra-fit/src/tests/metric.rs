@@ -561,6 +561,11 @@ fn fixed_effect_metric_is_rejected_for_optimizers_without_a_fisher_block() {
     // The catalog states which optimizers have the block; the entry points must agree with
     // it in both directions, so neither a new optimizer nor a moved validator can drift.
     for optimizer in OptimizerKind::ALL {
+        // The first-order recovery step optimizes another objective and returns a stage
+        // result, not a marginal fit (issue #305; `tests/first_order_recovery.rs`).
+        if !optimizer.fits_marginal_objective() {
+            continue;
+        }
         let config = crate::global_search::probe_config(optimizer, &initial, &config);
         let outcome = fit_with_optimizer(
             optimizer,

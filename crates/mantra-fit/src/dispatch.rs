@@ -67,21 +67,18 @@ pub const PATHWAY_OVERLAP_DRAWS: mantra_information::LaplaceDraws =
         run_id: None,
     };
 
-/// Dispatches to the chosen population optimizer algorithm.
-pub fn fit_with_optimizer(
-    optimizer: OptimizerKind,
-    initial: &ExecutableModelPlan,
+/// `initial` bound to `population`'s declarations where it reads a covariate the population
+/// declares as an event series, or carries FREM covariates (issues #60, #212): the plan a fit
+/// runs on. A plan already bound is returned as it is.
+pub(crate) fn bind_for_fit<'a>(
+    initial: &'a ExecutableModelPlan,
     population: &SegmentedPopulation,
-    policy: &RuntimePolicy,
-    config: &FitConfig,
-) -> Result<FitResult> {
-    policy.generic_ode_solver.tolerances.validate()?;
+) -> Result<std::borrow::Cow<'a, ExecutableModelPlan>> {
     // A covariate the plan reads that the population declares as an event series is read as that
     // series only once the plan is bound to the declarations (issue #60). The CLI and the
     // uncertainty paths bind before they fit; a library caller that did not had the covariate
     // misread as time-invariant, and its fit failed far from the cause (found under issue #34).
     // Binding here makes the two the same; a plan already bound is not bound again.
-    let bound;
     // A FREM plan's covariates (issue #212) are checked against the declarations the same way.
     // A section of categorical covariates alone (issue #302) records no unit scale to tell, and
     // is checked every time: the check reads only the declarations.
@@ -92,19 +89,43 @@ pub fn fit_with_optimizer(
             .any(|covariate| covariate.recorded_scale.is_none())
             || (block.covariates.is_empty() && block.categories.is_some())
     });
-    let initial = if unbound_frem
+    if unbound_frem
         || initial.covariate_ids().iter().any(|id| {
             population.declarations.series(&id.0).is_some()
                 && !initial.series_backed_covariates.contains_key(id)
-        }) {
-        bound = mantra_engine::covariates::bind_series_backed_covariates(
-            initial.clone(),
-            &population.declarations,
-        )?;
-        &bound
+        })
+    {
+        Ok(std::borrow::Cow::Owned(
+            mantra_engine::covariates::bind_series_backed_covariates(
+                initial.clone(),
+                &population.declarations,
+            )?,
+        ))
     } else {
-        initial
-    };
+        Ok(std::borrow::Cow::Borrowed(initial))
+    }
+}
+
+/// Dispatches to the chosen population optimizer algorithm.
+pub fn fit_with_optimizer(
+    optimizer: OptimizerKind,
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+) -> Result<FitResult> {
+    policy.generic_ode_solver.tolerances.validate()?;
+    if !optimizer.fits_marginal_objective() {
+        return Err(mantra_types::MantraError::Validation(format!(
+            "{} optimizes the FirstOrderGaussianContinuous objective, whose result is a stage \
+             result and not a marginal fit: run it through mantra_fit::fit_first_order_gaussian \
+             or mantra_fit::stage::fit_stage (issue #305)",
+            optimizer.name()
+        )));
+    }
+    crate::first_order::validate_population_objective(optimizer, config)?;
+    let bound = bind_for_fit(initial, population)?;
+    let initial = bound.as_ref();
     // Issue #81 axis 3 phase 4b: relaxed to the narrower guard so `OptimizerKind::Rtr`'s default
     // path (the only one with real Subject-level-binding support) can reach it; every other
     // optimizer keeps its own independent blanket guard below, so a non-`Rtr` choice still fails
@@ -198,6 +219,9 @@ pub fn fit_with_optimizer(
                 policy,
                 config,
             )
+        }
+        OptimizerKind::FullFisherRaoTrustRegion => {
+            unreachable!("refused at the top of fit_with_optimizer")
         }
     };
 

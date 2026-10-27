@@ -215,6 +215,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             (OptimizerKind::Gage, "a population search has no per-iteration step to compare; its cost per candidate and per generation is recorded in validation/global_start"),
             (OptimizerKind::CmaEs, "a population search has no per-iteration step to compare; its cost per candidate and per generation is recorded in validation/global_start"),
             (OptimizerKind::Multistart, "its local fits are the local optimizer the request names, measured under that optimizer's own row; scoring its starts is the cost per candidate recorded in validation/global_start"),
+            (OptimizerKind::FullFisherRaoTrustRegion, "optimizes another objective (FirstOrderGaussianContinuous, issue #305) and returns a stage result; its own step costs are measured in validation/first_order_recovery"),
         ],
     )
     .expect("every catalog optimizer is run or explicitly excluded");

@@ -289,6 +289,9 @@
    "class": "heavy",
    "external": "the FeRx harness (nightly Rust, native nlopt)"
   },
+  "first-order-gaussian": {
+   "class": "core"
+  },
   "first-order-jac-bench": {
    "class": "record"
   },

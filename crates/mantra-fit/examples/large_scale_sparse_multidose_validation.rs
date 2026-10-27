@@ -564,7 +564,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             PolicyVariant::MultistartStarts,
         ),
     ];
-    OptimizerKind::require_accounted_for(&optimizers.map(|(kind, _, _)| kind), &[])
+    OptimizerKind::require_accounted_for(
+        &optimizers.map(|(kind, _, _)| kind),
+        &[(OptimizerKind::FullFisherRaoTrustRegion, "optimizes another objective (FirstOrderGaussianContinuous, issue #305) and returns a stage result; its own step costs are measured in validation/first_order_recovery")],
+    )
         .expect("every catalog optimizer is run or explicitly excluded");
 
     let mut optimizer_scaling_results = Vec::new();
