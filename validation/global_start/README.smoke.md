@@ -3,7 +3,7 @@
 > **Smoke slice.** This page is the reduced run of this study at the current tree, rewritten by `just validation`. The full study is [`README.md`](README.md), regenerated on demand by `just global-start-full`; a smoke run never writes it.
 
 <!-- provenance:start -->
-The study was computed at a working tree based at `150d648d3a` with uncommitted changes to the code (`smoke` tier).
+The study was computed at `dcc9938084` (`smoke` tier).
 <!-- provenance:end -->
 
 <!-- figure:start -->
@@ -11,7 +11,7 @@ The study was computed at a working tree based at `150d648d3a` with uncommitted 
 <!-- figure:end -->
 
 <!-- oracle:start -->
-The NumPy oracle re-derived every recorded update of 9 searches (3870 candidates): 15225 checks, 0 failed. Computed at a working tree based at `150d648d3a` with uncommitted changes to the code.
+The NumPy oracle re-derived every recorded update of 9 searches (3870 candidates): 15225 checks, 0 failed. Computed at `dcc9938084`.
 
 | Check | Count |
 |---|---:|
@@ -73,6 +73,7 @@ Reference minimum 391.4926 (`validation/uncertainty_failure`). Each search ranks
 |---|---:|---:|---|---:|---:|---:|---|---|---|---:|---:|
 | `cma-es` | 400 | 403.3442 | `budget_exhausted` | 1 | 1 | 391.4925738 | yes | yes | KA > KE | 0 | 0 |
 | `gage` | 400 | 640.4441 | `budget_exhausted` | 10 | 2 | 391.4925738 | yes | yes | KA < KE | 0 | 1 |
+| `multistart` | 9 | 2286.588 | `budget_exhausted` | — | 9 | 391.4925738 | yes | yes | KA < KE, KA > KE | 3 | 1 |
 <!-- s3:end -->
 
 <!-- unpolished:start -->
@@ -89,6 +90,7 @@ The same searches with no polish: the result is the search's best candidate, and
 |---|---|---|---|
 | `cma-es` | 1 vs 4 | yes | `dd1273edde7ec3b7` |
 | `gage` | 1 vs 4 | yes | `c290c013e8e77135` |
+| `multistart` | 1 vs 4 | yes | `ef0d0aec3aad5a69` |
 <!-- threads:end -->
 
 <!-- evidence-tier: smoke -->
