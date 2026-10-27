@@ -1168,6 +1168,6 @@
     "budget",
     "seed"
   ],
-  "title": "MANTRA population search request: gage or cma-es over a declared box of chart coordinates (issue #306)",
+  "title": "MANTRA global search request: gage, cma-es or multistart over a declared box of chart coordinates (issue #306)",
   "type": "object"
 }

@@ -1173,12 +1173,12 @@ enum Command {
         #[arg(long, requires = "bundle")]
         output_trace_request: Option<PathBuf>,
         /// Issue #306: a `mantra.global-search-request/v1alpha1` document, required by the
-        /// population searches (`--optimizer gage` or `cma-es`) and refused for every other
-        /// optimizer: the searched chart coordinates and their boxes, the algorithm and its
+        /// global searches (`--optimizer gage`, `cma-es` or `multistart`) and refused for every
+        /// other optimizer: the searched chart coordinates and their boxes, the algorithm and its
         /// operators, the budget, seed and stop tests, and an optional basin inventory and local
-        /// polish. The search ranks candidates by the fit's own objective and tests no gradient;
-        /// see `docs/global-start.md`. The bundle carries the request and every candidate
-        /// (`search-archive.ndjson`).
+        /// polish (multistart's local fits). Every candidate is scored by the fit's own objective,
+        /// and `gage` and `cma-es` test no gradient; see `docs/global-start.md`. The bundle
+        /// carries the request and every candidate (`search-archive.ndjson`).
         #[arg(long)]
         search_request: Option<PathBuf>,
         /// The project a search request's seeds name attempts of (issue #306): each such seed is
@@ -1897,8 +1897,8 @@ certificates",
             "global-search-request.schema.json",
             contract_schema::<fit::global_search::GlobalSearchRequest>(
                 fit::global_search::GLOBAL_SEARCH_REQUEST_SCHEMA,
-                "MANTRA population search request: gage or cma-es over a declared box of chart \
-coordinates (issue #306)",
+                "MANTRA global search request: gage, cma-es or multistart over a declared box of \
+chart coordinates (issue #306)",
             )?,
         ),
         (
