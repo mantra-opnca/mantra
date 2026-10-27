@@ -1291,3 +1291,52 @@ fn a_fit_pipeline_step_runs_each_stage_as_an_attempt_linked_by_initialized_from(
         "FirstOrderGaussianContinuous"
     );
 }
+
+/// Issue #307: an iterative two-stage stage's latent seed travels to the Laplace stage's attempt
+/// as a recorded request file, and the run record says it seeded the stage.
+#[test]
+fn a_project_pipeline_hands_the_iterative_two_stage_modes_to_the_next_attempt() {
+    let dir = scratch("pipeline-its");
+    let project = dir.join("project");
+    let p = s(&project);
+    json(&["project", "init", &p, "--name", "pipeline"]);
+    json(&[
+        "project",
+        "add-model",
+        "--project",
+        &p,
+        "validation/first_order_gaussian/fixtures/oral_combined.model.json",
+        "--name",
+        "base",
+    ]);
+    json(&[
+        "project",
+        "add-data",
+        "--project",
+        &p,
+        "validation/first_order_gaussian/fixtures/oral.events.json",
+        "--name",
+        "trial",
+    ]);
+    json(&[
+        "project",
+        "new-step",
+        "--project",
+        &p,
+        "staged",
+        "--revision",
+        "base",
+        "--view",
+        "trial",
+        "--command",
+        "fit-pipeline",
+        "--request",
+        "request=crates/mantra-cli/tests/fixtures/iterative_two_stage_then_laplace.pipeline.json",
+    ]);
+    let run = submit(&project, "staged");
+    assert_eq!(run["authoritative_stage"], "laplace", "{run:#}");
+    let stages = run["stages"].as_array().unwrap();
+    assert!(stages[0]["latent_seed"].is_null());
+    assert_eq!(stages[1]["latent_seed"], "seeded from stage its", "{run:#}");
+    assert_eq!(stages[1]["initialized_from"], stages[0]["attempt_id"]);
+}

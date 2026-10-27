@@ -1974,6 +1974,11 @@
    ],
    "command": "just first-order-recovery-smoke",
    "seconds": 5.0
+  },
+  {
+   "after": [],
+   "command": "just iterative-two-stage",
+   "seconds": 6.0
   }
  ],
  "epilogue": [

@@ -985,6 +985,14 @@ design-information:
 first-order-gaussian:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/first_order_gaussian_evidence.py .
 
+# Issue #307's evidence: the iterative two-stage stage against mantra-reference's linear-Gaussian EM
+# and ECM (iterate by iterate, and the exact marginal score at its fixed point), and its hand-over
+# into a Laplace stage on two nonlinear fixtures; regenerates validation/iterative_two_stage/ (README
+# via render_iterative_two_stage.py). About 6 s with the release example.
+iterative-two-stage:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/iterative_two_stage_evidence.py .
+    python3 validation/scripts/render_iterative_two_stage.py .
+
 # Issue #305's poor-start ablation, smoke slice: the linear mixed model's ordinary and one adverse
 # start through every arm (`validation/first_order_recovery/PROTOCOL.md`), every planned run
 # counted; decides nothing. A few seconds with the release build.
@@ -1414,6 +1422,7 @@ validation-serial:
     just design-sampling
     just design-information
     just first-order-gaussian
+    just iterative-two-stage
     just first-order-recovery-smoke
     just design-criteria
     just design-constraints

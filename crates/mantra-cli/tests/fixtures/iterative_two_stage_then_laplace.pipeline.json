@@ -1,0 +1,6 @@
+{"schema_version": "mantra.fit-pipeline-request/v1alpha1",
+ "stages": [
+  {"id": "its", "optimizer": "iterative-two-stage", "continuation": "allow_finite_seed",
+   "config": {"max_iterations": 40, "population_objective": {"kind": "iterative_two_stage_gaussian"}}},
+  {"id": "laplace", "optimizer": "rtr", "from": "its", "config": {"max_iterations": 60}}
+ ]}

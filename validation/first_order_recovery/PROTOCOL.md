@@ -32,8 +32,10 @@ budget).
    stage. This isolates the trust region.
 5. `laplace_trust_region_control`: a budget-limited `rtr` stage on the final objective, then a fresh
    final stage. This is the same-target control.
-6. `conditional_moment` (#307): ITS to Laplace, and FO to ITS to Laplace. Not run until #307 lands;
-   its rows are kept as not run.
+6. `its_laplace` and `fo_its_laplace` (#307, amendment 1): the iterative two-stage stage, then the
+   final stage from its modes; and the FO trust-region stage, then the iterative two-stage stage
+   from it, then the final stage. (Until amendment 1 this was one not-run placeholder,
+   `conditional_moment`.)
 7. `multistart_laplace`: Sobol' multistart around the start, its local fits the final stage. This
    is the equal-work control; its starts count is set from the pilot's costs.
 
@@ -111,3 +113,17 @@ It is `unresolved` where the improvement's point estimate clears the minimum but
 not exclude zero. Arms 5 and 7 are reported beside it and not gated. A negative result
 leaves `FirstOrderGaussianContinuous` a valid, explicitly requested estimator and closes the
 recovery claim honestly.
+
+## Amendment 1 (2026-10-27, issue #307)
+
+Written when #307 landed, before any run of its arms on either split. The placeholder arm
+`conditional_moment` became two declared arms, `its_laplace` and `fo_its_laplace` (arm 6 above).
+The stage runs under `allow_finite_seed` with an a-priori budget of 50 iterations
+(`budgets.its_iterations`) and its default policy otherwise: three conditional-maximization steps per
+M-step, fixed-point tolerance `1e-4`, a failed subject refusing the iteration; the final stage
+starts its mode searches from the stage's latent seed. Each ITS arm is judged against
+`direct_laplace` by the same frozen decision rule and thresholds as the FO arm, and its verdict is
+reported beside the FO one (`iterative_two_stage_decisions` in the held-out report). A recovery
+benefit of the stage is claimed only where its verdict is `recommended`. Nothing about the FO arms,
+fixtures, starts, budgets or thresholds changed; `protocol.json` records the amendment and its new
+digest.

@@ -57,9 +57,13 @@ ARMS = [
     "fo_fisher_line_search",
     "fo_fisher_trust_region",
     "laplace_trust_region_control",
-    "conditional_moment",
+    "its_laplace",
+    "fo_its_laplace",
     "multistart_laplace",
 ]
+# The iterative two-stage arms (issue #307, amendment 1): each judged against direct_laplace by the
+# frozen decision rule, beside the FO verdict.
+ITS_ARMS = ["its_laplace", "fo_its_laplace"]
 
 
 def load(path):
@@ -94,6 +98,15 @@ def first_order_stage(protocol, control):
                        "fisher_rao": rules}}
 
 
+def its_stage(protocol, source=None):
+    stage = {"id": "its", "optimizer": "iterative-two-stage", "continuation": "allow_finite_seed",
+             "config": {"max_iterations": protocol["budgets"]["its_iterations"],
+                        "population_objective": {"kind": "iterative_two_stage_gaussian"}}}
+    if source:
+        stage["from"] = source
+    return stage
+
+
 def pipeline(protocol, arm):
     stages = {
         "direct_laplace": [final_stage(protocol)],
@@ -105,6 +118,9 @@ def pipeline(protocol, arm):
              "config": {"max_iterations": protocol["budgets"]["control_short_iterations"]}},
             final_stage(protocol, source="laplace_short"),
         ],
+        "its_laplace": [its_stage(protocol), final_stage(protocol, source="its")],
+        "fo_its_laplace": [first_order_stage(protocol, "trust_region"), its_stage(protocol, source="fo"),
+                           final_stage(protocol, source="its")],
     }[arm]
     return {"schema_version": "mantra.fit-pipeline-request/v1alpha1", "stages": stages}
 
@@ -233,7 +249,7 @@ def eigen_starts(cli, model_path, events_path, model, protocol, skipped):
 def outcome_of(arm, completed, wall, reference):
     row = {"arm": arm, "wall_seconds": wall}
     if completed is None:
-        row.update(status="not_run", reason="#307 has not landed")
+        row.update(status="not_run", reason="not run")
         return row
     if completed.returncode != 0:
         row.update(status="failed", error=(completed.stderr or completed.stdout).strip()[-400:])
@@ -241,7 +257,7 @@ def outcome_of(arm, completed, wall, reference):
     result = json.loads(completed.stdout)
     if result.get("schema_version") == "mantra.fit-pipeline-result/v1alpha1":
         final = result["stages"][-1]
-        initializer = result["stages"][0] if len(result["stages"]) > 1 else None
+        initializer = result["stages"][-2] if len(result["stages"]) > 1 else None
         if initializer is not None:
             outcome = initializer["outcome"]
             if outcome["kind"] == "ran":
@@ -270,8 +286,6 @@ def outcome_of(arm, completed, wall, reference):
 
 
 def run_one(cli, work, fixture, start, arm, protocol, labels, model, reference):
-    if arm == "conditional_moment":
-        return {"fixture": fixture, "start": start["id"], "start_kind": start["kind"], **outcome_of(arm, None, 0.0, None)}
     run_dir = work / fixture / start["id"] / arm
     run_dir.mkdir(parents=True, exist_ok=True)
     model_path = run_dir / "model.json"
@@ -457,6 +471,7 @@ def main():
               "references": references, "skipped_starts": skipped_starts, "runs": rows, "summary": summarize(rows, protocol)}
     if args.phase == "held_out":
         report["decision"] = decide(rows, protocol)
+        report["iterative_two_stage_decisions"] = [decide(rows, protocol, treated=arm) for arm in ITS_ARMS]
     if args.phase != "smoke":
         sys.path.insert(0, str(HERE))
         import evidence_provenance  # noqa: E402

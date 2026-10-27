@@ -2,23 +2,38 @@
  "schema": "mantra.first-order-recovery-protocol/v1alpha1",
  "issue": 305,
  "frozen": "2026-10-27",
- "frozen_digest": "7ae0dd15a7eb4245f39716ab069adc171abb3458988b6d620f9f474135ed866d",
+ "frozen_digest": "f498e3dcce518b2c3165ded0c9b502d4909df11494cb60d353d86a037893c72e",
  "note": "Frozen 2026-10-27 by the owner from the development pilot (reports/pilot.json at 371543c3), before any held-out run. Every change after freezing is an amendment below, with its date and reason. PROTOCOL.md states the same in prose.",
- "amendments": [],
+ "amendments": [
+  {
+   "number": 1,
+   "date": "2026-10-27",
+   "issue": 307,
+   "reason": "Issue #307 landed the iterative two-stage stage. The not-run `conditional_moment` placeholder becomes its two declared arms, written before any run of them on either split.",
+   "changes": [
+    "arm `conditional_moment` is replaced by `its_laplace` (iterative-two-stage, then the final stage) and `fo_its_laplace` (the FO trust-region stage, then iterative-two-stage from it, then the final stage)",
+    "budget `its_iterations` = 50, declared a priori: every other ITS setting is the stage's default policy (3 conditional-maximization steps, fixed-point tolerance 1e-4, refuse_iteration), under allow_finite_seed, the latent seed used by the final stage",
+    "decision: each ITS arm is judged against direct_laplace by the same frozen rule and thresholds as the FO arm, its verdict reported beside the FO verdict (`iterative_two_stage_decisions`); a recovery benefit of the stage is claimed only where its verdict is `recommended`",
+    "the FO arms, fixtures, starts, budgets and thresholds are unchanged"
+   ]
+  }
+ ],
  "arms": [
   "direct_laplace",
   "fo_chart_quasi_newton",
   "fo_fisher_line_search",
   "fo_fisher_trust_region",
   "laplace_trust_region_control",
-  "conditional_moment",
+  "its_laplace",
+  "fo_its_laplace",
   "multistart_laplace"
  ],
  "budgets": {
   "final_stage_iterations": 60,
   "first_order_iterations": 100,
   "first_order_evaluations": 300,
-  "control_short_iterations": 10
+  "control_short_iterations": 10,
+  "its_iterations": 50
  },
  "first_order_rules": null,
  "multistart": {

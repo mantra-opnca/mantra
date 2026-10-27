@@ -54,8 +54,22 @@ def held_out_block(layer):
                                  str(e["not_run"])])
     arms_table = table(["arm", "starts", "planned", "recovered", "failed", "not run"],
                        ["---", "---", "---:", "---:", "---:", "---:"], arm_rows)
+    its = report.get("iterative_two_stage_decisions") or []
+    its_rows = []
+    for e in its:
+        lo, hi = e["adverse_improvement_interval"]
+        nlo, nhi = e["ordinary_and_eigen_interval"]
+        its_rows.append([f"`{e['treated']}`", f"{e['adverse_improvement']:+.3f} ({lo:+.3f} to {hi:+.3f})",
+                         f"{e['ordinary_and_eigen_difference']:+.3f} ({nlo:+.3f} to {nhi:+.3f})",
+                         fmt(e["median_cost_ratio"]), fmt(e["p90_cost_ratio"]),
+                         f"{e['largest_common_target_objective_difference']:.1e}", f"`{e['verdict']}`"])
+    its_table = ("\n\nThe iterative two-stage arms (amendment 1, issue #307), each against `direct_laplace` "
+                 "by the same frozen rule:\n\n"
+                 + table(["arm", "adverse recovery difference (95%)", "ordinary and eigen difference (95%)",
+                          "median cost ratio", "p90 cost ratio", "common-target difference (nats)", "verdict"],
+                         ["---", "---:", "---:", "---:", "---:", "---:", "---"], its_rows)) if its_rows else ""
     return (f"**Verdict: `{d['verdict']}`** (frozen protocol, held-out fixtures, {len(report['runs'])} runs).\n\n"
-            + summary + "\n\n" + arms_table)
+            + summary + "\n\n" + arms_table + its_table)
 
 
 def main():

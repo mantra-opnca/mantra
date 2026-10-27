@@ -41,6 +41,7 @@ parity_cases <- function() {
   fo_model <- file.path("validation", "first_order_gaussian", "fixtures", "oral_combined.model.json")
   fo_events <- file.path("validation", "first_order_gaussian", "fixtures", "oral.events.json")
   fo_pipeline <- file.path("crates", "mantra-cli", "tests", "fixtures", "first_order_then_laplace.pipeline.json")
+  its_pipeline <- file.path("crates", "mantra-cli", "tests", "fixtures", "iterative_two_stage_then_laplace.pipeline.json")
   children <- c(
     pk = file.path(composition, "pk_oral_concentration.model.json"),
     pd = file.path(composition, "pd_effect_emax.model.json")
@@ -514,6 +515,22 @@ parity_cases <- function() {
       function(out) mantra::mantra_fit_pipeline(fo_model, fo_events, fo_pipeline, no_uncertainty = TRUE,
         bundle = file.path(out, "bundle")),
       function(out) c("fit-pipeline", fo_model, fo_events, fo_pipeline, "--no-uncertainty",
+        "--bundle", file.path(out, "bundle")),
+      bundle = TRUE, volatile = "wall_seconds$"),
+    # Issue #307: the iterative two-stage stage (a stage result) and its pipeline into Laplace,
+    # whose final stage starts from the stage's modes.
+    case("fit (iterative two-stage)", "fit",
+      function(out) mantra::mantra_fit(fo_model, fo_events, optimizer = "iterative-two-stage",
+        population_objective = "iterative-two-stage-gaussian", max_iterations = 20,
+        bundle = file.path(out, "bundle")),
+      function(out) c("fit", fo_model, fo_events, "--optimizer", "iterative-two-stage",
+        "--population-objective", "iterative-two-stage-gaussian", "--max-iterations", "20",
+        "--bundle", file.path(out, "bundle")),
+      bundle = TRUE, volatile = "wall_seconds$"),
+    case("fit-pipeline (iterative two-stage)", "fit-pipeline",
+      function(out) mantra::mantra_fit_pipeline(fo_model, fo_events, its_pipeline, no_uncertainty = TRUE,
+        bundle = file.path(out, "bundle")),
+      function(out) c("fit-pipeline", fo_model, fo_events, its_pipeline, "--no-uncertainty",
         "--bundle", file.path(out, "bundle")),
       bundle = TRUE, volatile = "wall_seconds$"),
     case("fit-occasion", "fit-occasion",

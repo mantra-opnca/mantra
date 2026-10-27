@@ -40,11 +40,12 @@ def default_first(local_only=False):
     """Canonical names with the default optimizer first, the rest in catalog order.
 
     `local_only` leaves out the population searches (issue #306), which need a search request
-    declared for the model they search and take no per-iteration step, and the first-order
-    recovery step (issue #305), which optimizes another objective.
+    declared for the model they search and take no per-iteration step, and the recovery stages
+    (issues #305, #307), which optimize another objective.
     """
     specs = [s for s in catalog()
-             if not (local_only and s["family"] in ("population-search", "first-order-trust-region"))]
+             if not (local_only and s["family"] in ("population-search", "first-order-trust-region",
+                                                    "expectation-maximization"))]
     return [s["name"] for s in specs if s["status"] == "default"] + [s["name"] for s in specs if s["status"] != "default"]
 
 
@@ -60,13 +61,16 @@ def search_exclusions(reason="a population search has no per-iteration step to c
 
 
 def first_order_optimizers():
-    """The optimizers of the FirstOrderGaussianContinuous objective (issue #305), catalog order."""
-    return [spec["name"] for spec in catalog() if spec["family"] == "first-order-trust-region"]
+    """The recovery stages that optimize another objective than the marginal integral: the
+    FirstOrderGaussianContinuous step (issue #305) and the IterativeTwoStageGaussian stage (issue
+    #307), catalog order."""
+    return [spec["name"] for spec in catalog()
+            if spec["family"] in ("first-order-trust-region", "expectation-maximization")]
 
 
-def objective_exclusions(reason="optimizes another objective (FirstOrderGaussianContinuous, issue "
-                         "#305) and returns a stage result; its own step costs are measured in "
-                         "validation/first_order_recovery"):
+def objective_exclusions(reason="a recovery stage of another objective (FirstOrderGaussianContinuous, "
+                         "issue #305; IterativeTwoStageGaussian, issue #307) that returns a stage "
+                         "result; its own costs are measured in validation/first_order_recovery"):
     """`require_accounted_for`'s exclusions for every optimizer of another objective."""
     return {name: reason for name in first_order_optimizers()}
 

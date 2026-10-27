@@ -73,6 +73,11 @@ OPTIMIZER_SERIAL_TIME_WHEN_ADDED_S = {
     # cohort's start (one value, exact score and Fisher evaluation per trial; one step alone, about
     # ten milliseconds, was too short to time). The rtr row's `a` in the same run was 0.1293.
     "full-fisher-rao-trust-region": 0.0720,
+    # Issue #307, measured on the tree of d17e04df plus the row (14 threads): three iterative
+    # two-stage iterations of the cohort from its start (each a complete LaplaceContinuous E-step,
+    # the closed-form M-step and up to three trust-region steps of the surrogate, whose plan is
+    # rebuilt per evaluation). The rtr row's `a` in the same run was 0.1746.
+    "iterative-two-stage": 0.4299,
 }
 OPTIMIZER_SERIAL_TIME_MARGIN = 1.25
 

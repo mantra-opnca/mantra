@@ -23,16 +23,18 @@ such.
 | `fo_fisher_trust_region` | adverse | 1 | 1 | 0.21-1.00 | 0 | 0 |
 | `laplace_trust_region_control` | ordinary | 1 | 1 | 0.21-1.00 | 0 | 0 |
 | `laplace_trust_region_control` | adverse | 1 | 1 | 0.21-1.00 | 0 | 0 |
-| `conditional_moment` | ordinary | 1 | 0 | 0.00-0.79 | 0 | 1 |
-| `conditional_moment` | adverse | 1 | 0 | 0.00-0.79 | 0 | 1 |
+| `its_laplace` | ordinary | 1 | 1 | 0.21-1.00 | 0 | 0 |
+| `its_laplace` | adverse | 1 | 1 | 0.21-1.00 | 0 | 0 |
+| `fo_its_laplace` | ordinary | 1 | 1 | 0.21-1.00 | 0 | 0 |
+| `fo_its_laplace` | adverse | 1 | 1 | 0.21-1.00 | 0 | 0 |
 | `multistart_laplace` | ordinary | 1 | 1 | 0.21-1.00 | 0 | 0 |
 | `multistart_laplace` | adverse | 1 | 1 | 0.21-1.00 | 0 | 0 |
 <!-- summary:end -->
 
 <!-- per-fixture:start -->
-| fixture | `direct_laplace` | `fo_chart_quasi_newton` | `fo_fisher_line_search` | `fo_fisher_trust_region` | `laplace_trust_region_control` | `conditional_moment` | `multistart_laplace` |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| `lmm` | 2/2 | 2/2 | 2/2 | 2/2 | 2/2 | 0/2 | 2/2 |
+| fixture | `direct_laplace` | `fo_chart_quasi_newton` | `fo_fisher_line_search` | `fo_fisher_trust_region` | `laplace_trust_region_control` | `its_laplace` | `fo_its_laplace` | `multistart_laplace` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `lmm` | 2/2 | 2/2 | 2/2 | 2/2 | 2/2 | 2/2 | 2/2 | 2/2 |
 <!-- per-fixture:end -->
 
 <!-- references:start -->

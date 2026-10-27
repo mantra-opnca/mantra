@@ -1,0 +1,222 @@
+{
+  "handover": [
+    {
+      "case": "oral_combined, CL x1.5, V x0.8",
+      "direct_laplace": {
+        "converged": true,
+        "iterations": 33,
+        "objective": 2.427824062975879,
+        "objective_evaluations": 86
+      },
+      "iterative_two_stage": {
+        "final_laplace_objective": 2.581760479671962,
+        "iterations": 50,
+        "laplace_evaluations": 51,
+        "laplace_trace": [
+          20.810806265171546,
+          9.85007288974797,
+          6.56695326123233,
+          5.17077334828214,
+          4.478143460632509,
+          4.089124088505864,
+          3.8228470260402525,
+          3.6129362820962982,
+          3.4334151975242997,
+          3.27435550358861,
+          3.133808424686519,
+          3.0132575807473985,
+          2.9141126982216305,
+          2.8358006771331152,
+          2.7757464401559777,
+          2.7304292183998498,
+          2.6964016335512597,
+          2.670797041099822,
+          2.651420192846136,
+          2.6366511072293775,
+          2.6253090582622414,
+          2.616533753198817,
+          2.6096953506053295,
+          2.604329676511296,
+          2.6000922348261564,
+          2.5967255401584945,
+          2.594035819647233,
+          2.5918760607888944,
+          2.5901341279189762,
+          2.588723708947571,
+          2.5875778903091216,
+          2.586644380730337,
+          2.585882162860409,
+          2.5852581150711047,
+          2.584746185941419,
+          2.5843251738045994,
+          2.5839777820643,
+          2.583689781182738,
+          2.583449364800282,
+          2.5832467562955626,
+          2.583073425615335,
+          2.5829223515870594,
+          2.582787347117612,
+          2.5826632932892877,
+          2.582545478848632,
+          2.5824297626308135,
+          2.5823124038003207,
+          2.582189980087304,
+          2.5820592583410904,
+          2.5819171221552186
+        ],
+        "stop": "budget",
+        "surrogate_evaluations": 161
+      },
+      "laplace_cold_after_stage": {
+        "converged": true,
+        "iterations": 18,
+        "latent_seed": "discarded",
+        "objective": 2.427824054393306,
+        "objective_evaluations": 51
+      },
+      "laplace_from_seed": {
+        "converged": true,
+        "iterations": 18,
+        "latent_seed": "seeded",
+        "objective": 2.427824054394306,
+        "objective_evaluations": 51
+      },
+      "subjects": 8
+    },
+    {
+      "case": "basic one-compartment, declared start",
+      "direct_laplace": {
+        "converged": true,
+        "iterations": 7,
+        "objective": -32.98432451841072,
+        "objective_evaluations": 8
+      },
+      "iterative_two_stage": {
+        "final_laplace_objective": -32.98209177657791,
+        "iterations": 6,
+        "laplace_evaluations": 7,
+        "laplace_trace": [
+          -26.765215378752103,
+          -32.806618632136086,
+          -32.97126443999225,
+          -32.98081656956595,
+          -32.98197231296555,
+          -32.98209177657791
+        ],
+        "stop": "laplace_increase",
+        "surrogate_evaluations": 17
+      },
+      "laplace_cold_after_stage": {
+        "converged": true,
+        "iterations": 2,
+        "latent_seed": "discarded",
+        "objective": -32.98432449883719,
+        "objective_evaluations": 3
+      },
+      "laplace_from_seed": {
+        "converged": true,
+        "iterations": 2,
+        "latent_seed": "seeded",
+        "objective": -32.98432449875178,
+        "objective_evaluations": 3
+      },
+      "subjects": 8
+    }
+  ],
+  "issue": 307,
+  "oracles": [
+    {
+      "case": "linear_gaussian",
+      "fixed_point": {
+        "exact_negative_log_likelihood": 168.7118821187731,
+        "iterations": 15,
+        "laplace_objective": 168.71188211877848,
+        "largest_scaled_marginal_score": 0.000017672166548918956,
+        "regressed_coefficients": [],
+        "stop": "laplace_resolved"
+      },
+      "reference": "EM",
+      "sequence": [
+        {
+          "iteration": 1,
+          "laplace_objective": 168.91220810833184,
+          "largest_relative_difference": 1.2212453270876722e-15
+        },
+        {
+          "iteration": 2,
+          "laplace_objective": 168.74604143027378,
+          "largest_relative_difference": 2.330319789206598e-13
+        },
+        {
+          "iteration": 3,
+          "laplace_objective": 168.7176055992272,
+          "largest_relative_difference": 9.5460979241007e-14
+        },
+        {
+          "iteration": 4,
+          "laplace_objective": 168.71282657041178,
+          "largest_relative_difference": 5.595289152266791e-10
+        },
+        {
+          "iteration": 5,
+          "laplace_objective": 168.712036915911,
+          "largest_relative_difference": 2.2369491355943452e-10
+        },
+        {
+          "iteration": 6,
+          "laplace_objective": 168.71190741980774,
+          "largest_relative_difference": 9.039106424206404e-11
+        }
+      ],
+      "subjects": 40
+    },
+    {
+      "case": "linear_gaussian_with_covariate",
+      "fixed_point": {
+        "exact_negative_log_likelihood": 168.6718211315516,
+        "iterations": 15,
+        "laplace_objective": 168.67182113155556,
+        "largest_scaled_marginal_score": 0.000018405721671067063,
+        "regressed_coefficients": [
+          "BETA"
+        ],
+        "stop": "laplace_resolved"
+      },
+      "reference": "ECM (GLS of the posterior means at the current Omega, then Omega and sigma^2)",
+      "sequence": [
+        {
+          "iteration": 1,
+          "laplace_objective": 168.9119004318434,
+          "largest_relative_difference": 3.2407557463510916e-14
+        },
+        {
+          "iteration": 2,
+          "laplace_objective": 168.70977468543407,
+          "largest_relative_difference": 3.566708626949723e-13
+        },
+        {
+          "iteration": 3,
+          "laplace_objective": 168.67818431684492,
+          "largest_relative_difference": 1.4492594551566955e-13
+        },
+        {
+          "iteration": 4,
+          "laplace_objective": 168.67287184440187,
+          "largest_relative_difference": 6.913034752486293e-10
+        },
+        {
+          "iteration": 5,
+          "laplace_objective": 168.67199338349025,
+          "largest_relative_difference": 2.952039517143817e-10
+        },
+        {
+          "iteration": 6,
+          "laplace_objective": 168.67184928702054,
+          "largest_relative_difference": 1.1920182418612466e-10
+        }
+      ],
+      "subjects": 40
+    }
+  ],
+  "schema": "mantra.iterative-two-stage-evidence/v1alpha1"
+}

@@ -383,6 +383,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         ..optimizer_config.clone()
     };
+    // Issue #307: three iterations, the fixed-point stop out of reach so each row runs all three.
+    let iterative_two_stage_config = FitConfig {
+        max_iterations: 3,
+        population_objective: mantra_fit::PopulationObjective::IterativeTwoStageGaussian,
+        iterative_two_stage: Some(mantra_fit::IterativeTwoStagePolicy {
+            fixed_point_tolerance: 1e-300,
+            ..mantra_fit::IterativeTwoStagePolicy::default()
+        }),
+        ..optimizer_config.clone()
+    };
     // Issue #190's opt-in fixed-effect metric block (conditional Gauss-Newton at the accepted
     // iterate's conditional modes): a new preconditioner, so it gets its own scaling/bitwise row.
     let conditional_gauss_newton_config = FitConfig {
@@ -516,6 +526,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         CmaEsGeneration,
         MultistartStarts,
         FirstOrderRecovery,
+        IterativeTwoStage,
     }
 
     let optimizers = [
@@ -581,6 +592,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "full-fisher-rao-trust-region",
             PolicyVariant::FirstOrderRecovery,
         ),
+        // Issue #307: three iterative two-stage iterations, each a complete LaplaceContinuous
+        // E-step, the closed-form M-step and the surrogate's conditional maximization.
+        (
+            OptimizerKind::IterativeTwoStage,
+            "iterative-two-stage",
+            PolicyVariant::IterativeTwoStage,
+        ),
     ];
     OptimizerKind::require_accounted_for(&optimizers.map(|(kind, _, _)| kind), &[])
         .expect("every catalog optimizer is run or explicitly excluded");
@@ -605,7 +623,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             | PolicyVariant::GageGeneration
             | PolicyVariant::CmaEsGeneration
             | PolicyVariant::MultistartStarts
-            | PolicyVariant::FirstOrderRecovery => (&single_policy, &parallel_policy),
+            | PolicyVariant::FirstOrderRecovery
+            | PolicyVariant::IterativeTwoStage => (&single_policy, &parallel_policy),
             PolicyVariant::RtrMatrixFree => (
                 &rtr_matrix_free_single_policy,
                 &rtr_matrix_free_parallel_policy,
@@ -619,6 +638,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             PolicyVariant::CmaEsGeneration => &cma_es_config,
             PolicyVariant::MultistartStarts => &multistart_config,
             PolicyVariant::FirstOrderRecovery => &first_order_config,
+            PolicyVariant::IterativeTwoStage => &iterative_two_stage_config,
             _ => &optimizer_config,
         };
         // The row's objective at its reported point, under its own objective.

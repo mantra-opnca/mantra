@@ -544,6 +544,18 @@ pub fn fit_iterative_two_stage(
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<IterativeTwoStageFitResult> {
+    // The policy's thread count and the population's prepared streams, as every fitter runs in.
+    mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
+        fit_in_region(initial, population, policy, config)
+    })?
+}
+
+fn fit_in_region(
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+) -> Result<IterativeTwoStageFitResult> {
     crate::first_order::validate_population_objective(OptimizerKind::IterativeTwoStage, config)?;
     policy.generic_ode_solver.tolerances.validate()?;
     let bound = crate::dispatch::bind_for_fit(initial, population)?;
