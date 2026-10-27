@@ -64,6 +64,10 @@ OPTIMIZER_SERIAL_TIME_WHEN_ADDED_S = {
     # row's `a` in the same run was 0.1081.
     "gage-generation": 0.2151,
     "cma-es-generation": 0.2144,
+    # Issue #306, measured on the tree of abef54f4 (14 threads): Sobol' multistart's 28 starts
+    # scored cold in the same box, then one `rtr` iteration from the best. The rtr row's `a` in the
+    # same run was 0.1220.
+    "multistart-starts": 0.2836,
 }
 OPTIMIZER_SERIAL_TIME_MARGIN = 1.25
 
