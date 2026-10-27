@@ -373,7 +373,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         max_iterations: 1,
         ..FitConfig::default()
     };
+    // Twenty recovery steps, not one: a single first-order step takes about ten milliseconds on
+    // this cohort, too short for its serial time to be read from two wall clocks (issue #305).
     let first_order_config = FitConfig {
+        max_iterations: 20,
+        gradient_tolerance: 0.0,
         population_objective: mantra_fit::PopulationObjective::FirstOrderGaussianContinuous {
             information: mantra_information::FirstOrderInformationVariant::Full,
         },

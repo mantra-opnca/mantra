@@ -68,11 +68,11 @@ OPTIMIZER_SERIAL_TIME_WHEN_ADDED_S = {
     # scored cold in the same box, then one `rtr` iteration from the best. The rtr row's `a` in the
     # same run was 0.1220.
     "multistart-starts": 0.2836,
-    # Issue #305, measured on the tree of 4cff3894 plus the row (14 threads): one first-order
-    # Fisher-Rao recovery step of the FirstOrderGaussianContinuous objective from the cohort's
-    # start (one value, exact score and Fisher evaluation per trial). The rtr row's `a` in the same
-    # run was 0.1189.
-    "full-fisher-rao-trust-region": 0.0080,
+    # Issue #305, measured on the tree of e057b876 plus the row's twenty steps (14 threads): twenty
+    # first-order Fisher-Rao recovery steps of the FirstOrderGaussianContinuous objective from the
+    # cohort's start (one value, exact score and Fisher evaluation per trial; one step alone, about
+    # ten milliseconds, was too short to time). The rtr row's `a` in the same run was 0.1293.
+    "full-fisher-rao-trust-region": 0.0720,
 }
 OPTIMIZER_SERIAL_TIME_MARGIN = 1.25
 
