@@ -36,7 +36,7 @@ declared pattern matches nothing, so a fix that silently does nothing is caught 
 ### Latest run
 
 <!-- invariance-table:begin -->
-Baseline `411758342a` against `0a0dee585d`: **252 of 255 cases byte-identical**; declared intentional differences: 3.
+Baseline `327c45445e` against dirty working tree on `fba070ff72`: **253 of 255 cases byte-identical**; declared intentional differences: 2.
 
 | Case group | Cases | Identical | Differing |
 |---|---:|---:|---:|
@@ -47,7 +47,7 @@ Baseline `411758342a` against `0a0dee585d`: **252 of 255 cases byte-identical**;
 | `cli/fit-group` | 1 | 1 | 0 |
 | `cli/fit-group-occasion` | 1 | 1 | 0 |
 | `cli/fit-occasion` | 1 | 1 | 0 |
-| `cli/help` | 7 | 5 | 2 |
+| `cli/help` | 7 | 6 | 1 |
 | `failures` | 24 | 24 | 0 |
 | `fixed-metric` | 16 | 16 | 0 |
 | `generic-ode` | 8 | 8 | 0 |
@@ -69,7 +69,7 @@ Baseline `411758342a` against `0a0dee585d`: **252 of 255 cases byte-identical**;
 <!-- invariance-table:end -->
 
 <!-- latest-note:start -->
-This run (`411758342a` against `0a0dee585d`) declares 3 patterns (`cli/fit/unknown-optimizer`, `cli/help/fit`, `cli/help/root`) and 3 cases differ: `cli/fit/unknown-optimizer`, `cli/help/fit`, `cli/help/root`. Every other one of the 255 cases is byte-identical.
+This run (`327c45445e` against `fba070ff72`) declares 2 patterns (`cli/fit/unknown-optimizer`, `cli/help/fit`) and 2 cases differ: `cli/fit/unknown-optimizer`, `cli/help/fit`. Every other one of the 255 cases is byte-identical.
 <!-- latest-note:end -->
 
 ### The whole of issue #231
