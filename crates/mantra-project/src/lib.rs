@@ -70,6 +70,7 @@ pub use store::{
     PublicationGuard, Store, StoreError, StoreVerification, WithheldMarker,
 };
 pub use transfer::{
-    fit_estimates_of, fit_standing_of, transfer_parameters, TransferRequest, Unmatched,
+    fit_estimates_of, fit_standing_of, latent_seed_of, transfer_parameters, TransferRequest,
+    Unmatched,
 };
 pub use transform::{apply_operations, ModelDiff, NewParameter, TransformOperation};

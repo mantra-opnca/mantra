@@ -27,6 +27,7 @@ pub use mammillary_backend::{
     ANALYTICAL_PERIPHERAL_LIMIT,
 };
 pub mod mbma;
+pub mod mu_reference;
 #[cfg(test)]
 mod positive_zero;
 mod prior_factors;
@@ -4690,6 +4691,10 @@ pub struct PlanBody {
     /// see `CompiledRandomEffectTransform`'s own doc comment for why no evaluator needs to
     /// consult it.
     pub random_effect_transforms: Vec<CompiledRandomEffectTransform>,
+    /// Which individual parameters are mu-referenced (issue #307): from the `bounded_variability`
+    /// declarations and a structural proof over the desugared expressions
+    /// (`mu_reference::analyze`). Read by the EM M-step's closed-form fixed-effect update.
+    pub mu_reference: mu_reference::MuReferenceAnalysis,
     /// The occasion-level random-effect block, when the model declares one (issue #52 Stage 2).
     /// Execution (kernels, Laplace, information, fit) that does not yet understand occasions must
     /// check this and reject explicitly rather than silently ignoring it — see
@@ -15487,7 +15492,8 @@ model-sourced {name} would make event times depend on them (issue #99)"
         let desugared_tbs = desugared_sss.desugar_transform_both_sides_likelihoods()?;
         // Bounded-variability declarations wrap `RandomEffect` leaves, which a declared
         // random-effect transform then rewrites, so this pass runs first (issue #109).
-        let desugared_bounded = desugared_tbs.desugar_bounded_variability()?;
+        let (desugared_bounded, declared_mu_references) =
+            desugared_tbs.desugar_bounded_variability()?;
         let desugared = desugared_bounded.desugar_random_effect_transforms()?;
         // A categorical FREM section's response-effect shifts (issue #302) rewrite every read of
         // a shifted effect, inside any transform the pass above wrapped it in.
@@ -15499,6 +15505,7 @@ model-sourced {name} would make event times depend on them (issue #99)"
             None => desugared,
         };
         let mut plan = desugared.compile_desugared()?;
+        plan.mu_reference = mu_reference::analyze(&desugared, &declared_mu_references);
         // Restore the ORIGINAL, undesugared model on the plan (matches every other declarative
         // sugar's precedent — e.g. `iov_lumped`/`same` are likewise stored un-expanded) and
         // resolve reporting indices against it (issue #110).
@@ -17249,6 +17256,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             // Resolved by the outer `compile()` wrapper against the ORIGINAL (undesugared)
             // model, once this desugared plan's `eta_ids` are known (issue #110).
             random_effect_transforms: Vec::new(),
+            mu_reference: mu_reference::MuReferenceAnalysis::default(),
             occasion_block,
             period_block,
             group_chain,
@@ -18062,9 +18070,11 @@ for n",
 
     /// Validates and expands `bounded_variability` declarations (issue #109) into ordinary
     /// individual-parameter expressions. A no-op clone when there are none.
-    fn desugar_bounded_variability(&self) -> Result<ScientificModel> {
+    fn desugar_bounded_variability(
+        &self,
+    ) -> Result<(ScientificModel, Vec<mu_reference::DeclaredMuReference>)> {
         if self.bounded_variability.is_empty() {
-            return Ok(self.clone());
+            return Ok((self.clone(), Vec::new()));
         }
         let subject_effects: BTreeSet<SemanticId> = self
             .random_effects
@@ -18079,6 +18089,9 @@ for n",
         let mut claimed_effects: BTreeSet<SemanticId> = BTreeSet::new();
         let mut claimed_parameters: BTreeSet<SemanticId> = BTreeSet::new();
         let mut desugared = self.clone();
+        // What each declaration states, emitted here where it is expanded (issue #307): the
+        // mu-reference analysis reads it, never the expression written below.
+        let mut declared = Vec::with_capacity(self.bounded_variability.len());
         for declaration in &self.bounded_variability {
             let name = &declaration.id.0;
             if !claimed_parameters.insert(declaration.parameter.clone()) {
@@ -18168,6 +18181,15 @@ role 'structural'",
                     population.0
                 )));
             }
+            declared.push(mu_reference::DeclaredMuReference {
+                declaration: declaration.id.clone(),
+                parameter: declaration.parameter.clone(),
+                population: population.clone(),
+                form: declaration.form,
+                domain: population_parameter.domain,
+                effects: declaration.effects.clone(),
+                chart_terms: declaration.chart_terms.clone(),
+            });
             let theta = || Expression::Fixed {
                 id: population.clone(),
             };
@@ -18287,7 +18309,7 @@ for every subject. Declare it positive or greater_than",
                 }
             };
         }
-        Ok(desugared)
+        Ok((desugared, declared))
     }
 
     /// Validates and expands `random_effect_transforms` declarations (issue #110) into ordinary
@@ -24979,6 +25001,12 @@ pub struct RuntimePolicy {
     /// policy. See [`LogDetHessianModel`].
     #[serde(skip)]
     pub logdet_hessian: LogDetHessianModel,
+    /// Set by the iterative two-stage stage (issue #307) on a private copy of the policy; never
+    /// part of a serialized policy. A single-level evaluation then keeps each subject's whitened
+    /// conditional covariance `W^-1`, from the factor its Laplace term already formed
+    /// (`SubjectEvaluation::conditional_covariance_whitened`). It changes no result.
+    #[serde(skip)]
+    pub retain_conditional_covariance: bool,
 }
 
 impl Default for RuntimePolicy {
@@ -25008,6 +25036,7 @@ impl Default for RuntimePolicy {
             rtr_curvature: RtrCurvature::default(),
             max_quadrature_points_per_subject: default_max_quadrature_points_per_subject(),
             logdet_hessian: LogDetHessianModel::default(),
+            retain_conditional_covariance: false,
         }
     }
 }
@@ -31807,6 +31836,7 @@ got {a1}"
             rtr_curvature: RtrCurvature::Adaptive,
             max_quadrature_points_per_subject: 1_000,
             logdet_hessian: LogDetHessianModel::Excluded,
+            retain_conditional_covariance: true,
         };
         assert_ne!(
             serde_json::to_string(&default_policy).unwrap(),

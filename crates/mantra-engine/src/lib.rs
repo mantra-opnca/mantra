@@ -414,6 +414,15 @@ pub struct SubjectEvaluation {
     #[serde(skip)]
     #[schemars(skip)]
     pub eta_whitened: Option<Vec<f64>>,
+    /// `W^-1`, the inverse of the whitened conditional Hessian `W = I + L^T A L` at the mode, in
+    /// the basis of [`Self::eta_whitened`] (issue #307): the conditional covariance of `z` under the
+    /// Gaussian approximation at the mode, from the Cholesky factor the Laplace term was read from,
+    /// by triangular solves. Present only where the policy asks for it
+    /// (`RuntimePolicy::retain_conditional_covariance`) and `eta_whitened` is present; never part of
+    /// the report.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub conditional_covariance_whitened: Option<Vec<Vec<f64>>>,
     /// On a FREM plan (issue #212), the part of `laplace_nll` that does not depend on the
     /// response data: the observed covariates' marginal density `-ln phi(z_O; mu_O, Omega_OO)`
     /// minus the transform's log-Jacobian in recorded units. `laplace_nll` minus it is the
@@ -8687,10 +8696,24 @@ fn evaluate_subject_detailed_inner(
     let free_q = laplace_basis.dimension();
     let conditional_nll = laplace_basis.objective(&z, observation.conditional_nll);
     let laplace = conditional_nll + 0.5 * logdet - 0.5 * free_q as f64 * math::ln(2.0 * PI);
+    let eta_whitened = (!shrinks && z.len() == eta.len()).then(|| z.clone());
+    let conditional_covariance_whitened = match &eta_whitened {
+        Some(_) if policy.retain_conditional_covariance => Some(
+            prior_whitening::inverse_from_cholesky(&lower).map_err(|err| SubjectFailure {
+                subject: subject.subject.clone(),
+                stage: EvaluationStage::LaplaceLogDeterminant,
+                error_kind: classify_subject_error(&err),
+                message: err.to_string(),
+                partial_state: None,
+            })?,
+        ),
+        _ => None,
+    };
 
     Ok(SubjectEvaluation {
         quadrature: None,
-        eta_whitened: (!shrinks && z.len() == eta.len()).then(|| z.clone()),
+        eta_whitened,
+        conditional_covariance_whitened,
         subject: subject.subject.clone(),
         eta,
         conditional_nll,

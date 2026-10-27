@@ -1203,8 +1203,11 @@ enum Command {
         /// `first-order-gaussian-continuous`, the first-order Gaussian marginal law, optimized
         /// only by `--optimizer full-fisher-rao-trust-region`. A first-order fit is a recovery
         /// stage, not a final estimate: it computes no uncertainty and writes a
-        /// `mantra.stage-result` (`docs/first-order-recovery.md`).
-        #[arg(long, default_value = "marginal-integral", value_parser = POPULATION_OBJECTIVES)]
+        /// `mantra.stage-result` (`docs/first-order-recovery.md`). `iterative-two-stage-gaussian`
+        /// is the iterative two-stage recovery stage, run only by `--optimizer
+        /// iterative-two-stage` (issue #307, `docs/iterative-two-stage.md`), whose iterates
+        /// `LaplaceContinuous` evaluates; it too is a recovery stage with no uncertainty.
+        #[arg(long, default_value = "marginal-integral", value_parser = FIT_POPULATION_OBJECTIVES)]
         population_objective: String,
         /// The first-order objective's Fisher information: `full` (the default) or the
         /// experimental `block-diagonal` comparator.
@@ -1215,6 +1218,17 @@ enum Command {
         /// uncalibrated `provisional_v0` preset.
         #[arg(long)]
         fisher_rao_request: Option<PathBuf>,
+        /// The iterative two-stage stage's declared rules, a JSON `IterativeTwoStagePolicy`
+        /// (conditional-maximization steps, fixed-point tolerance, failed-subject policy);
+        /// omitted, the defaults (issue #307).
+        #[arg(long)]
+        its_request: Option<PathBuf>,
+        /// A latent seed (`mantra.stage-result`'s `header.latent_seed`: whitened modes with the
+        /// factor they are whitened by, by effect id) to start each subject's first mode search
+        /// from (issue #307). Every search still runs. What a project's pipeline stage passes on
+        /// from an iterative two-stage source.
+        #[arg(long)]
+        latent_seed: Option<PathBuf>,
         /// A `mantra.fit-stage-request/v1alpha1` document: the optimizer and the whole fit
         /// configuration of one pipeline stage (issue #305), the form a project's stage attempt
         /// runs. It refuses every flag that sets the optimizer or the configuration; runtime
@@ -1732,6 +1746,12 @@ pub(crate) fn read_fit_result(path: &Path) -> Result<fit::FitResult> {
                  objective from it first (`mantra fit-pipeline`, issue #305)",
                 path.display()
             ),
+            fit::stage::StagePayload::IterativeTwoStage(_) => anyhow::bail!(
+                "{} is an IterativeTwoStageGaussian stage result: a recovery stage's point, \
+                 never a final estimate, with no uncertainty; fit a marginal objective from it \
+                 first (`mantra fit-pipeline`, issue #307)",
+                path.display()
+            ),
         };
     }
     serde_json::from_value(value).with_context(|| format!("parse {}", path.display()))
@@ -1761,6 +1781,14 @@ fn load_events(path: &Path) -> Result<data::EventLoadResult> {
 /// The `--population-objective` values (issue #305).
 const POPULATION_OBJECTIVES: [&str; 2] = ["marginal-integral", FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG];
 const FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG: &str = "first-order-gaussian-continuous";
+/// The `fit --population-objective` values: the evaluable objectives and the iterative two-stage
+/// stage (issue #307), which has no objective of its own to evaluate.
+const FIT_POPULATION_OBJECTIVES: [&str; 3] = [
+    "marginal-integral",
+    FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG,
+    ITERATIVE_TWO_STAGE_OBJECTIVE_FLAG,
+];
+const ITERATIVE_TWO_STAGE_OBJECTIVE_FLAG: &str = "iterative-two-stage-gaussian";
 
 /// The population objective `--population-objective` and `--first-order-information` declare.
 fn population_objective_of(
@@ -1771,6 +1799,14 @@ fn population_objective_of(
         return Ok(fit::PopulationObjective::FirstOrderGaussianContinuous {
             information: first_order_information_variant(information),
         });
+    }
+    if objective == ITERATIVE_TWO_STAGE_OBJECTIVE_FLAG {
+        anyhow::ensure!(
+            information.is_none(),
+            "--first-order-information applies only to --population-objective \
+             {FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG}"
+        );
+        return Ok(fit::PopulationObjective::IterativeTwoStageGaussian);
     }
     anyhow::ensure!(
         information.is_none(),
@@ -3445,7 +3481,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             let migration = loaded.migration;
             let package = loaded.package;
             let plan = package.compile().map_err(anyhow::Error::msg)?;
-            let report = json!({"schema_version":package.schema_version,"scientific_model":package.scientific_model.id,"semantic_hash":package.semantic_hash().map_err(anyhow::Error::msg)?,"capability_requirements":package.capability_requirements,"migration":migration,"random_effect_transforms":package.scientific_model.random_effect_transforms,"execution":ctx.execution_summary(&plan)});
+            let report = json!({"schema_version":package.schema_version,"scientific_model":package.scientific_model.id,"semantic_hash":package.semantic_hash().map_err(anyhow::Error::msg)?,"capability_requirements":package.capability_requirements,"migration":migration,"random_effect_transforms":package.scientific_model.random_effect_transforms,"mu_reference":plan.mu_reference,"execution":ctx.execution_summary(&plan)});
             ctx.write_json(&report, output.as_deref())?;
         }
         Command::Compose {
@@ -5518,6 +5554,8 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             population_objective,
             first_order_information,
             fisher_rao_request,
+            its_request,
+            latent_seed,
             stage_request,
             output,
             bundle,
@@ -5529,6 +5567,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 && population_objective == "marginal-integral"
                 && first_order_information.is_none()
                 && fisher_rao_request.is_none()
+                && its_request.is_none()
                 && search_request.is_none()
                 && fixed_effect_metric == "auto"
                 && latent_coordinates == "centered"
@@ -5552,6 +5591,10 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 population_objective_of(&population_objective, first_order_information.as_deref())?;
             let fisher_rao: Option<fit::FisherRaoTrustRegionPolicy> =
                 fisher_rao_request.as_deref().map(read_json).transpose()?;
+            let iterative_two_stage: Option<fit::IterativeTwoStagePolicy> =
+                its_request.as_deref().map(read_json).transpose()?;
+            let latent_seed: Option<fit::stage::LatentSeed> =
+                latent_seed.as_deref().map(read_json).transpose()?;
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
             let (plan, held_request_document) =
@@ -5590,6 +5633,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 global_search,
                 population_objective,
                 fisher_rao,
+                iterative_two_stage,
                 ..fit::FitConfig::default()
             };
             let (config, opt_kind) = match &stage_request {
@@ -5601,21 +5645,38 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                         .map_err(anyhow::Error::msg)?,
                 ),
             };
+            let mut config = config;
+            // A latent seed starts the mode searches of a fitter that has them (issue #307).
+            if let Some(seed) = &latent_seed {
+                anyhow::ensure!(
+                    fit::pipeline::starts_from_modes(opt_kind),
+                    "--latent-seed starts conditional-mode searches, which {} does not start from \
+                     (issue #307)",
+                    opt_kind.name()
+                );
+                let start = fit::pipeline::latent_start_of(seed, &plan, &Default::default())
+                    .map_err(|why| anyhow::anyhow!("--latent-seed: {why}"))?;
+                config.latent_start = Some(std::sync::Arc::new(start));
+            }
             let policy = runtime.policy(generic_ode_solver, marginal.max_points())?;
             let threads = runtime.threads;
-            if config.population_objective.first_order().is_some() {
+            if !config.population_objective.is_default() {
+                let (objective, issue) = if config.population_objective.is_iterative_two_stage() {
+                    ("an IterativeTwoStageGaussian", "#307")
+                } else {
+                    ("a FirstOrderGaussianContinuous", "#305")
+                };
                 anyhow::ensure!(
                     uncertainty_request.is_none()
                         && uncertainty_draws.is_none()
                         && !uncertainty_d_ofv,
-                    "a FirstOrderGaussianContinuous fit is a recovery stage and computes no \
-                     parameter uncertainty; its uncertainty options would have no effect (issue \
-                     #305)"
+                    "{objective} fit is a recovery stage and computes no parameter uncertainty; \
+                     its uncertainty options would have no effect (issue {issue})"
                 );
                 anyhow::ensure!(
                     trace_request.is_none(),
-                    "--output-trace-request reads a marginal fit's conditional modes, which a \
-                     FirstOrderGaussianContinuous fit has none of (issue #305)"
+                    "--output-trace-request reads a marginal fit's conditional modes, which {objective} \
+                     stage result does not report as one (issue {issue})"
                 );
                 let _phase = ctx.progress.phase("fit");
                 let stage = fit::stage::fit_stage(
@@ -5675,6 +5736,16 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                                 "failures.json",
                                 "first_order_subject_failures",
                                 serde_json::to_vec_pretty(&fo.evaluation.failures)?,
+                            );
+                        }
+                    }
+                    if let Some(its) = stage.iterative_two_stage() {
+                        if !its.failures.is_empty() {
+                            builder = builder.with_artifact(
+                                "failures",
+                                "failures.json",
+                                "iterative_two_stage_subject_failures",
+                                serde_json::to_vec_pretty(&its.failures)?,
                             );
                         }
                     }

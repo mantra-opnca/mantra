@@ -125,7 +125,7 @@ pub fn hermite_rule(n: usize) -> Vec<(f64, f64)> {
         .collect()
 }
 
-fn gauss_jordan_inverse(a: &[Vec<f64>]) -> Vec<Vec<f64>> {
+pub(crate) fn gauss_jordan_inverse(a: &[Vec<f64>]) -> Vec<Vec<f64>> {
     let n = a.len();
     let mut m: Vec<Vec<f64>> = (0..n)
         .map(|i| {
@@ -158,7 +158,7 @@ fn gauss_jordan_inverse(a: &[Vec<f64>]) -> Vec<Vec<f64>> {
     m.into_iter().map(|row| row[n..].to_vec()).collect()
 }
 
-fn cholesky_lower(a: &[Vec<f64>]) -> Option<Vec<Vec<f64>>> {
+pub(crate) fn cholesky_lower(a: &[Vec<f64>]) -> Option<Vec<Vec<f64>>> {
     let n = a.len();
     let mut l = vec![vec![0.0; n]; n];
     for i in 0..n {

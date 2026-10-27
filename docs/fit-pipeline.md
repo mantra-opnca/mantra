@@ -1,4 +1,4 @@
-# Fit pipelines (issues #180, #305)
+# Fit pipelines (issues #180, #305, #307)
 
 A fit pipeline runs ordered heterogeneous stages, each from the one before. The first supported
 chain is
@@ -57,11 +57,21 @@ Nothing else crosses. The transfer record lists what was discarded (`DISCARDED_A
 - uncertainty;
 - saddle and approximation diagnostics.
 
-A first-order stage hands over no conditional modes. A stage that carries a latent seed (#307) has
-it discarded until a destination can reconverge and verify it.
+A first-order stage hands over no conditional modes. An iterative two-stage stage (#307,
+`docs/iterative-two-stage.md`) also carries a **latent seed**: each subject's mode in the whitened
+basis of its reported Omega, with that factor and the effects by id (`StageHeader::latent_seed`).
+A stage declares what it does with one (`latent_seed`: `use`, the default, or `discard`). Used, the
+seed's modes are mapped to the destination's effects by id (after the transfer's renames) and
+start each subject's first mode search; every search still runs to its own convergence, and
+everything else is recomputed as above. A destination optimizer that does not start from modes
+(`joint-simultaneous`, the population searches, the first-order step), a seed whose effects are
+not exactly the destination's, or `discard`, discards it. The transfer record states which
+(`latent_seed`: `none`, `seeded` or `discarded`, with `latent_seed_note` saying why).
 
 The no-leak property is a test: the Laplace stage's `FitResult` equals, byte for byte, an ordinary
-Rtr fit from the transferred package (`crates/mantra-fit/tests/fit_pipeline.rs`).
+Rtr fit from the transferred package (`crates/mantra-fit/tests/fit_pipeline.rs`), started from the
+same modes where a seed was used (`FitConfig::latent_start`, never serialized) and cold where it
+was discarded.
 
 ## The result
 
@@ -108,6 +118,10 @@ own, under a detached driver job (`project drive-pipeline`; `docs/project-contra
 - A stage with a source runs on the revision `initialized_from` that source's attempt.
 - An unconverged source is accepted only under the stage's continuation policy, and the transfer
   record says so.
+- A source attempt's latent seed travels as a recorded request file of the stage's step
+  (`latent-seed.json`, role `latent_seed`, so the command is `fit --stage-request ... --latent-seed
+  latent-seed.json`), its effects renamed by the stage's mappings; the run record states `seeded` or
+  `discarded` per stage.
 
 The driver writes `mantra.project-pipeline-run/v1alpha1` with every stage's attempt, revision and
 standing. With `--wait` that is what `project submit` prints.
@@ -115,6 +129,16 @@ standing. With `--wait` that is what `project submit` prints.
 ## Shared with #307
 
 The stage-result envelope, the transfer and the ablation harness
-(`validation/first_order_recovery`) are the ones issue #307's conditional-moment stage uses.
-`StageHeader::latent_seed` and the `StagePayload` enum are where its result goes. Neither issue
-adds a parallel envelope, transfer or harness.
+(`validation/first_order_recovery`) are the ones issue #307's iterative two-stage stage uses: its
+result is `StagePayload::IterativeTwoStage` with `StageHeader::latent_seed` set. Neither issue adds
+a parallel envelope, transfer or harness.
+
+```json
+{"schema_version": "mantra.fit-pipeline-request/v1alpha1",
+ "stages": [
+  {"id": "its", "optimizer": "iterative-two-stage", "continuation": "allow_finite_seed",
+   "config": {"max_iterations": 50,
+              "population_objective": {"kind": "iterative_two_stage_gaussian"}}},
+  {"id": "laplace", "optimizer": "rtr", "from": "its", "config": {"max_iterations": 60}}
+ ]}
+```

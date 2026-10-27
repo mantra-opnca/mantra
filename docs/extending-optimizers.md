@@ -120,6 +120,15 @@ objective and every request the first-order fitter would ignore. A loop over
 benchmark excludes the first-order step with its reason (`optimizer_catalog.py`'s
 `objective_exclusions`).
 
+`iterative-two-stage` (issue #307, `docs/iterative-two-stage.md`) runs the
+`IterativeTwoStageGaussian` stage through `fit_iterative_two_stage` or `stage::fit_stage` and
+returns an `IterativeTwoStageFitResult` inside a `StageResult`. It is an episode over the shared
+`FitRunContext` (`EpisodeDriver`), so its E-step evaluations reuse the run's warm modes, pivot-floor
+refusal and trial path (`FitRunContext::try_plan`). A new EM-type method (SAEM, importance EM)
+adds an E-step provider that fills `expectation_maximization::SubjectLatentSet`s and calls the
+same `closed_form_m_step` and `ConditionalSurrogate`; it does not write a second M-step. Benchmarks
+exclude it with the first-order step, as a recovery stage.
+
 ## Episodes and the saddle audit
 
 A single-level fitter opens its `FitRunContext`, runs its loop as an episode and finishes the run

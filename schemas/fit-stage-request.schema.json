@@ -39,6 +39,11 @@
           "const": "full-fisher-rao-trust-region",
           "description": "The first-order Fisher-Rao recovery step (issue #305): the natural-gradient step of the\n`FirstOrderGaussianContinuous` objective in its own full Fisher metric, inside a trust\nregion of that metric. Opt-in only; optimizes only that objective, and runs through\n`fit_first_order_gaussian` / `stage::fit_stage`, never `fit_with_optimizer`.",
           "type": "string"
+        },
+        {
+          "const": "iterative-two-stage",
+          "description": "The iterative two-stage recovery stage (issue #307): an EM iteration with a Gaussian\nE-step at each subject's conditional mode, a moment update of Omega and a declared\nsurrogate for the other parameters. Opt-in only; runs only the `IterativeTwoStageGaussian`\nstage, through `fit_iterative_two_stage` / `stage::fit_stage`, never `fit_with_optimizer`.",
+          "type": "string"
         }
       ]
     }

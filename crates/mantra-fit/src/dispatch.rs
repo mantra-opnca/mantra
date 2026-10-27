@@ -116,11 +116,21 @@ pub fn fit_with_optimizer(
 ) -> Result<FitResult> {
     policy.generic_ode_solver.tolerances.validate()?;
     if !optimizer.fits_marginal_objective() {
+        let objective = if optimizer == OptimizerKind::IterativeTwoStage {
+            ("runs the IterativeTwoStageGaussian stage", "#307")
+        } else {
+            (
+                "optimizes the FirstOrderGaussianContinuous objective",
+                "#305",
+            )
+        };
         return Err(mantra_types::MantraError::Validation(format!(
-            "{} optimizes the FirstOrderGaussianContinuous objective, whose result is a stage \
-             result and not a marginal fit: run it through mantra_fit::fit_first_order_gaussian \
-             or mantra_fit::stage::fit_stage (issue #305)",
-            optimizer.name()
+            "{} {}, whose result is a stage result and not a marginal fit: run it through \
+             mantra_fit::{} or mantra_fit::stage::fit_stage (issue {})",
+            optimizer.name(),
+            objective.0,
+            optimizer.spec().entry_point,
+            objective.1
         )));
     }
     crate::first_order::validate_population_objective(optimizer, config)?;
@@ -220,7 +230,7 @@ pub fn fit_with_optimizer(
                 config,
             )
         }
-        OptimizerKind::FullFisherRaoTrustRegion => {
+        OptimizerKind::FullFisherRaoTrustRegion | OptimizerKind::IterativeTwoStage => {
             unreachable!("refused at the top of fit_with_optimizer")
         }
     };

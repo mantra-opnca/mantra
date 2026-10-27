@@ -1,5 +1,221 @@
 {
   "$defs": {
+    "BlockEvaluationReport": {
+      "additionalProperties": false,
+      "description": "What a reader's evaluations said of their blocks (issues #276, #283). Present only when a\nblock was damped or its search stopped short in an evaluation the reader used; absent means\nnone was, in any of them.",
+      "properties": {
+        "block_evaluations": {
+          "description": "Blocks evaluated, summed over every population evaluation whose value the reader used.\nFor a fit: the start, every trial that evaluated (adopted or refused), and each closure\nthe fitter takes apart from its objective.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "block_kind": {
+          "$ref": "#/$defs/BlockKind"
+        },
+        "blocks": {
+          "description": "Every block either happened to, by name.",
+          "items": {
+            "$ref": "#/$defs/EvaluatedBlock"
+          },
+          "type": "array"
+        },
+        "damped_block_evaluations": {
+          "description": "Of those, the ones in which a closure eliminated the block's latent vector through a\nshifted factor, so that its conditional gradient and Hessian are the shifted block's. (A\nblock's Laplace term is never read from one: such an evaluation has no value.)",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "largest_damping": {
+          "description": "The largest shift, in the basis where the block's priors are the identity.",
+          "format": "double",
+          "type": "number"
+        },
+        "messages": {
+          "description": "The sentences this record adds to the reader's diagnostics.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "total_blocks": {
+          "description": "Blocks the reader's population has.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unconverged_block_evaluations": {
+          "description": "Of `block_evaluations`, the ones in which a mode search behind the block's terms (its\nown, or a re-solve behind its log-determinant gradient) stopped before it converged, at\na point where the block's Hessian has a factor. A search capped by a fit's own declared\ntreatment is not counted.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "block_kind",
+        "total_blocks",
+        "block_evaluations",
+        "damped_block_evaluations",
+        "unconverged_block_evaluations",
+        "blocks",
+        "messages"
+      ],
+      "type": "object"
+    },
+    "BlockFinding": {
+      "oneOf": [
+        {
+          "const": "nearly_singular",
+          "description": "Positive definite, with a prior-whitened eigenvalue below the threshold.",
+          "type": "string"
+        },
+        {
+          "const": "not_positive_definite",
+          "description": "Not numerically positive definite. No evaluation returns a Laplace term for such a block\n(issue #276), so it is not a point a fit reports; a block listed in a fit in progress,\nor one whose Hessian lost its factor to rounding between the evaluation and the audit,\ncan be.",
+          "type": "string"
+        }
+      ]
+    },
+    "BlockKind": {
+      "description": "What one Laplace block of an evaluation is.",
+      "oneOf": [
+        {
+          "const": "subject",
+          "description": "One subject's random effects.",
+          "type": "string"
+        },
+        {
+          "const": "subject_mixture_class",
+          "description": "One mixture class's term of one subject's marginal, under a `population_mixture`: each\nclass has its own mode, its own Hessian and, where it overrides it, its own `Omega`.",
+          "type": "string"
+        },
+        {
+          "const": "subject_with_occasions",
+          "description": "One subject's `[eta; kappa; period]` latent vector.",
+          "type": "string"
+        },
+        {
+          "const": "group",
+          "description": "One group's `[kappa_g; eta..]`.",
+          "type": "string"
+        },
+        {
+          "const": "group_with_occasions",
+          "description": "One group's `[kappa_g; latent..]` over occasion-aware members.",
+          "type": "string"
+        },
+        {
+          "const": "group_chain_unit",
+          "description": "One top-level unit of a group chain, `[hub; eta..]`.",
+          "type": "string"
+        }
+      ]
+    },
+    "ConditionalCurvature": {
+      "description": "Which conditional curvature the E-step's covariance is the inverse of.",
+      "oneOf": [
+        {
+          "const": "observed",
+          "description": "The exact observed conditional Hessian, whose factor the Laplace term reads.",
+          "type": "string"
+        }
+      ]
+    },
+    "ConditionalHessianAudit": {
+      "additionalProperties": false,
+      "description": "The finding of a fit's audit. Present on a fit result only when a block was flagged or could\nnot be audited; absent means every evaluated block was audited and none was flagged.",
+      "properties": {
+        "audited_blocks": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "block_kind": {
+          "$ref": "#/$defs/BlockKind"
+        },
+        "blocks_without_evaluation": {
+          "description": "Subjects (or groups) the closing evaluation failed: in the denominator, with no mode to\naudit a Hessian at.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "flag_below": {
+          "description": "A block is `nearly_singular` below this.",
+          "format": "double",
+          "type": "number"
+        },
+        "flagged": {
+          "description": "Most nearly singular first.",
+          "items": {
+            "$ref": "#/$defs/FlaggedBlock"
+          },
+          "type": "array"
+        },
+        "message": {
+          "type": "string"
+        },
+        "nodes_per_dimension": {
+          "description": "Its nodes per dimension, for adaptive Gauss-Hermite quadrature. The audited Hessian is\nthen the grid's anchor, the matrix the nodes are placed and scaled by.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "not_audited": {
+          "items": {
+            "$ref": "#/$defs/UnauditedBlock"
+          },
+          "type": "array"
+        },
+        "objective": {
+          "description": "The objective the fit minimised, under its own name.",
+          "type": "string"
+        },
+        "statistic": {
+          "description": "What was measured, in full.",
+          "type": "string"
+        },
+        "total_blocks": {
+          "description": "Blocks the fit has, evaluated or not.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "statistic",
+        "objective",
+        "block_kind",
+        "flag_below",
+        "total_blocks",
+        "audited_blocks",
+        "blocks_without_evaluation",
+        "flagged",
+        "not_audited",
+        "message"
+      ],
+      "type": "object"
+    },
+    "DirectionComponent": {
+      "additionalProperties": false,
+      "description": "One component of a block's widest direction.",
+      "properties": {
+        "coordinate": {
+          "type": "string"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "coordinate",
+        "value"
+      ],
+      "type": "object"
+    },
     "EigenvalueSign": {
       "description": "The sign class of an eigenvalue at the rank tolerance.",
       "oneOf": [
@@ -18,6 +234,44 @@
         }
       ]
     },
+    "EvaluatedBlock": {
+      "additionalProperties": false,
+      "description": "One block of a [`BlockEvaluationReport`].",
+      "properties": {
+        "block": {
+          "type": "string"
+        },
+        "damped_at_the_reported_point": {
+          "description": "Whether the block is still damped at the point the reader reports.",
+          "type": "boolean"
+        },
+        "damped_evaluations": {
+          "description": "Evaluations in which a closure eliminated the block's latent vector through a shifted\nfactor.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "largest_damping": {
+          "description": "The largest shift, in the basis where the block's priors are the identity: a multiple of\nthe prior's own curvature.",
+          "format": "double",
+          "type": "number"
+        },
+        "unconverged_at_the_reported_point": {
+          "description": "Whether the block's mode search is still unconverged at the point the reader reports.",
+          "type": "boolean"
+        },
+        "unconverged_evaluations": {
+          "description": "Evaluations in which a mode search behind the block's terms stopped short.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "block"
+      ],
+      "type": "object"
+    },
     "ExecutionProvenance": {
       "additionalProperties": false,
       "description": "How a report's numbers were computed: enough to say what they may be compared with bit for\nbit. Two reports with the same `ExecutionProvenance`, model, data and request agree exactly,\nwhatever thread counts produced them. Reports with different ones agree to a tolerance.",
@@ -34,6 +288,21 @@
         "reduction"
       ],
       "type": "object"
+    },
+    "FailedSubjectPolicy": {
+      "description": "What the M-step does for a subject with no Gaussian at an iterate.",
+      "oneOf": [
+        {
+          "const": "refuse_iteration",
+          "description": "The iteration is refused and the stage stops at its last accepted iterate.",
+          "type": "string"
+        },
+        {
+          "const": "carry_previous",
+          "description": "The subject's last good Gaussian stands in for it, its age traced; a subject that never had\none refuses the iteration.",
+          "type": "string"
+        }
+      ]
     },
     "FirstOrderBlock": {
       "description": "A coordinate block of the objective's layout.",
@@ -926,6 +1195,74 @@
       ],
       "type": "object"
     },
+    "FlaggedBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "block": {
+          "type": "string"
+        },
+        "class": {
+          "description": "The mixture class, where the block is one class's term of a subject's marginal.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "class_posterior_probability": {
+          "description": "The posterior probability the subject belongs to that class.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "finding": {
+          "$ref": "#/$defs/BlockFinding"
+        },
+        "hessian_log_determinant": {
+          "description": "`ln|H|` from an undamped factor of the audited matrix; absent where there is none.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reported_hessian_log_determinant": {
+          "description": "`ln|H|` as the fit's evaluation reported it for this block.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "smallest_prior_whitened_eigenvalue": {
+          "format": "double",
+          "type": "number"
+        },
+        "variance_ratio_to_prior": {
+          "description": "`1 / smallest_prior_whitened_eigenvalue`: the approximating Gaussian's variance along its\nwidest direction in units of the prior's. Absent where the eigenvalue is not positive.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "widest_direction": {
+          "description": "The latent displacement of one prior standard deviation along that direction.",
+          "items": {
+            "$ref": "#/$defs/DirectionComponent"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "block",
+        "finding",
+        "smallest_prior_whitened_eigenvalue",
+        "widest_direction"
+      ],
+      "type": "object"
+    },
     "GridFactor": {
       "description": "Which factor `A` with `A A^T = H^-1` scales the adaptive grid, `eta_k = eta_hat + sqrt(2) A x_k`.\n\nA tensor Gauss-Hermite grid is not rotation-invariant, so two factors of the same `H^-1` give\ndifferent finite-`n` objectives (they agree at `n = 1` and in the limit). Both depend on the\norder of the random effects. The choice is part of the analysis request and of every number's\ndeclaration: compare values, likelihood-ratio statistics and differences of objective values only\nat the same `(n, grid factor, eta order)`.",
       "oneOf": [
@@ -1196,6 +1533,411 @@
       ],
       "type": "object"
     },
+    "IterativeTwoStageFitResult": {
+      "additionalProperties": false,
+      "properties": {
+        "block_evaluations": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BlockEvaluationReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "boundary_diagnostics": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "conditional_hessian_audit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConditionalHessianAudit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "converged": {
+          "type": "boolean"
+        },
+        "evaluator": {
+          "description": "The evaluator whose value the trace and `objective` report.",
+          "type": "string"
+        },
+        "execution": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExecutionProvenance"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "failures": {
+          "description": "The subjects with no Gaussian at the reported point.",
+          "items": {
+            "$ref": "#/$defs/SubjectUpdateFailure"
+          },
+          "type": "array"
+        },
+        "finite_accepted_point": {
+          "description": "The reported point is a complete finite Laplace evaluation, every subject included.",
+          "type": "boolean"
+        },
+        "held": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeldParameterRequest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "iterations": {
+          "items": {
+            "$ref": "#/$defs/IterativeTwoStageIteration"
+          },
+          "type": "array"
+        },
+        "laplace_evaluations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "latent_seed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IterativeTwoStageLatentSeed"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "metric": {
+          "type": "string"
+        },
+        "model": {
+          "description": "The fitted model: the last iterate the E-step evaluated."
+        },
+        "mu_reference": {
+          "$ref": "#/$defs/MuReferenceAnalysis",
+          "description": "Which population parameters the closed form moved and why the others were not."
+        },
+        "objective": {
+          "description": "`LaplaceContinuous` at the reported point.",
+          "format": "double",
+          "type": "number"
+        },
+        "objective_name": {
+          "type": "string"
+        },
+        "optimizer": {
+          "type": "string"
+        },
+        "regressed_coefficients": {
+          "description": "The mu-referenced covariate coefficients the closed form's regression moved.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "rules": {
+          "$ref": "#/$defs/IterativeTwoStagePolicy"
+        },
+        "stop": {
+          "$ref": "#/$defs/IterativeTwoStageStop"
+        },
+        "surrogate": {
+          "type": "string"
+        },
+        "surrogate_evaluations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "total_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unregressed_coefficients": {
+          "description": "The covariate coefficients of mu-referenced parameters left to the surrogate, with why.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "objective_name",
+        "evaluator",
+        "surrogate",
+        "optimizer",
+        "metric",
+        "rules",
+        "model",
+        "objective",
+        "converged",
+        "stop",
+        "finite_accepted_point",
+        "total_subjects",
+        "iterations",
+        "mu_reference",
+        "boundary_diagnostics",
+        "laplace_evaluations",
+        "surrogate_evaluations"
+      ],
+      "type": "object"
+    },
+    "IterativeTwoStageIteration": {
+      "additionalProperties": false,
+      "description": "One iteration: the E-step at the iterate, the M-step's candidate and whether it was taken.",
+      "properties": {
+        "accepted": {
+          "type": "boolean"
+        },
+        "candidate_laplace_objective": {
+          "description": "`LaplaceContinuous` at the candidate.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "carried_subjects": {
+          "description": "Subjects whose last good Gaussian stood in, with the iteration it is from.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "chart_change": {
+          "description": "The largest change from the iterate to the candidate, in chart units.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "failed_subjects": {
+          "items": {
+            "$ref": "#/$defs/SubjectUpdateFailure"
+          },
+          "type": "array"
+        },
+        "iteration": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "laplace_objective": {
+          "description": "`LaplaceContinuous` at the iterate (its E-step evaluation).",
+          "format": "double",
+          "type": "number"
+        },
+        "population_moves": {
+          "description": "The closed form's moves of the mu-referenced population parameters.",
+          "items": {
+            "$ref": "#/$defs/PopulationMove"
+          },
+          "type": "array"
+        },
+        "refusal": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "surrogate_after": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "surrogate_before": {
+          "description": "The surrogate at the start and the end of its conditional maximization (absent when no\ncoordinate is left to it).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "surrogate_iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "surrogate_stop": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "iteration",
+        "laplace_objective",
+        "surrogate_iterations",
+        "accepted"
+      ],
+      "type": "object"
+    },
+    "IterativeTwoStageLatentSeed": {
+      "additionalProperties": false,
+      "description": "The modes the stage ends with, in the whitened basis of its reported Omega.",
+      "properties": {
+        "covariance_factor": {
+          "description": "The lower factor `L` of the reported Omega; `eta = L z`.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "effects": {
+          "description": "The effects, in the order of every vector below.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "subjects": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "effects",
+        "covariance_factor",
+        "subjects"
+      ],
+      "type": "object"
+    },
+    "IterativeTwoStagePolicy": {
+      "additionalProperties": false,
+      "description": "The declared rules of the stage. The iteration budget is `FitConfig::max_iterations`.",
+      "properties": {
+        "conditional_curvature": {
+          "$ref": "#/$defs/ConditionalCurvature",
+          "default": "observed"
+        },
+        "conditional_maximization_steps": {
+          "description": "Trust-region iterations of the surrogate's conditional maximization per M-step.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed_subject": {
+          "$ref": "#/$defs/FailedSubjectPolicy",
+          "default": "refuse_iteration"
+        },
+        "fixed_point_tolerance": {
+          "description": "The fixed-point stop: the largest change of a coordinate in chart units.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "conditional_maximization_steps",
+        "fixed_point_tolerance"
+      ],
+      "type": "object"
+    },
+    "IterativeTwoStageStop": {
+      "description": "Why the stage stopped. Only `fixed_point` and `laplace_resolved` are convergence.",
+      "oneOf": [
+        {
+          "const": "fixed_point",
+          "description": "The largest chart-unit change of an iterate was below `fixed_point_tolerance`.",
+          "type": "string"
+        },
+        {
+          "const": "laplace_resolved",
+          "description": "The Laplace value changed by no more than its resolution on two consecutive iterates.",
+          "type": "string"
+        },
+        {
+          "const": "laplace_increase",
+          "description": "The Laplace value rose by more than its resolution: the last accepted iterate is kept.",
+          "type": "string"
+        },
+        {
+          "const": "budget",
+          "description": "The iteration budget ran out.",
+          "type": "string"
+        },
+        {
+          "const": "failed_subject_update",
+          "description": "A subject had no Gaussian under the `refuse_iteration` policy (or under `carry_previous`\nwith nothing to carry).",
+          "type": "string"
+        },
+        {
+          "const": "failed_evaluation",
+          "description": "The Laplace evaluation of a candidate failed.",
+          "type": "string"
+        },
+        {
+          "const": "covariance_pivot_floor",
+          "description": "The M-step's Omega was at or below the fit's covariance pivot floor.",
+          "type": "string"
+        },
+        {
+          "const": "m_step_failed",
+          "description": "The M-step could not be formed (a moment matrix with no factor, a population value off\nits chart).",
+          "type": "string"
+        }
+      ]
+    },
     "LatentSeed": {
       "additionalProperties": false,
       "description": "A whitened latent vector per subject with the exact covariance factor it is whitened by: the\nhand-over a conditional-moment stage (#307) may make. A destination stage reconverges and\nverifies it; a first-order stage never sets one.",
@@ -1203,6 +1945,13 @@
         "coordinates": {
           "description": "`eta = L w`; `prior_whitened` is the only basis.",
           "type": "string"
+        },
+        "effects": {
+          "description": "The effects, by stable identity, in the order of `source_covariance_factor`'s rows and of\nevery subject's vector.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "source_covariance_factor": {
           "description": "The lower factor `L` of the source stage's Omega.",
@@ -1238,6 +1987,7 @@
       },
       "required": [
         "coordinates",
+        "effects",
         "source_covariance_factor",
         "subjects"
       ],
@@ -1450,6 +2200,409 @@
       ],
       "type": "object"
     },
+    "MuChart": {
+      "description": "The chart `g` of a mu-referenced population parameter's domain, on which the effect is added.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`g(theta) = theta` (a `real` domain).",
+          "properties": {
+            "kind": {
+              "const": "identity",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`g(theta) = ln theta` (a `positive` domain).",
+          "properties": {
+            "kind": {
+              "const": "log",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`g(theta) = ln(theta - lower)` (a `greater_than` domain).",
+          "properties": {
+            "kind": {
+              "const": "shifted_log",
+              "type": "string"
+            },
+            "lower": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "lower"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`g(theta) = ln((theta - lower) / (upper - theta))` (a `bounded` domain).",
+          "properties": {
+            "kind": {
+              "const": "logit",
+              "type": "string"
+            },
+            "lower": {
+              "format": "double",
+              "type": "number"
+            },
+            "upper": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "lower",
+            "upper"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`g(theta) = ln(upper - theta)` (a `less_than` domain). The effect enters with a minus sign\non the parameter (`P = upper - (upper - theta) exp(S)`), and with a plus sign on `g`.",
+          "properties": {
+            "kind": {
+              "const": "reflected_log",
+              "type": "string"
+            },
+            "upper": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "upper"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "MuCovariateTerm": {
+      "additionalProperties": false,
+      "description": "One covariate term of a mu-referenced parameter: `coefficient * regressor` on its chart.",
+      "properties": {
+        "coefficient": {
+          "type": "string"
+        },
+        "regressor": {
+          "description": "A data-only expression (constants and covariates)."
+        }
+      },
+      "required": [
+        "coefficient",
+        "regressor"
+      ],
+      "type": "object"
+    },
+    "MuReference": {
+      "additionalProperties": false,
+      "description": "One mu-referenced individual parameter.",
+      "properties": {
+        "chart": {
+          "$ref": "#/$defs/MuChart"
+        },
+        "covariate_terms": {
+          "description": "Terms `beta * x` added on the chart, each with a coefficient read nowhere else and a\ndata-only regressor: what joins the closed form's regression when the regressor is\nconstant within each subject (the fit decides that on the bound plan). Data-only terms with\nno coefficient (a fixed allometric adjustment such as `(WT/70)^0.75`) are known offsets and\nare not listed; a term of any other shape leaves its parameters to the surrogate.",
+          "items": {
+            "$ref": "#/$defs/MuCovariateTerm"
+          },
+          "type": "array"
+        },
+        "effect": {
+          "description": "The one subject-level effect added on `g`.",
+          "type": "string"
+        },
+        "parameter": {
+          "description": "The individual parameter `P`.",
+          "type": "string"
+        },
+        "population": {
+          "description": "Its population parameter `theta`.",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/MuReferenceSource"
+        }
+      },
+      "required": [
+        "parameter",
+        "population",
+        "effect",
+        "chart",
+        "source"
+      ],
+      "type": "object"
+    },
+    "MuReferenceAnalysis": {
+      "additionalProperties": false,
+      "description": "The plan's mu-reference analysis: every individual parameter that reads a subject-level random\neffect is either referenced or not, with its reason.",
+      "properties": {
+        "not_referenced": {
+          "items": {
+            "$ref": "#/$defs/NotMuReferenced"
+          },
+          "type": "array"
+        },
+        "referenced": {
+          "items": {
+            "$ref": "#/$defs/MuReference"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "referenced",
+        "not_referenced"
+      ],
+      "type": "object"
+    },
+    "MuReferenceSource": {
+      "description": "Where a mu-reference comes from.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A `bounded_variability` declaration states it.",
+          "properties": {
+            "declaration": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "declared",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "declaration"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The individual parameter's expression was proved to have the form.",
+          "properties": {
+            "kind": {
+              "const": "proved",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "NotAuditedReason": {
+      "oneOf": [
+        {
+          "const": "hessian_recompute_failed",
+          "description": "The block's Hessian could not be recomputed at its reported mode.",
+          "type": "string"
+        },
+        {
+          "const": "log_determinant_mismatch",
+          "description": "The recomputed Hessian is positive definite but its log-determinant is not the one the\nevaluation reported, so it is not the matrix behind the block's term.",
+          "type": "string"
+        }
+      ]
+    },
+    "NotMuReferenced": {
+      "additionalProperties": false,
+      "properties": {
+        "parameter": {
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/NotMuReferencedReason"
+        }
+      },
+      "required": [
+        "parameter",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "NotMuReferencedReason": {
+      "description": "Why an individual parameter that reads a random effect is not mu-referenced. Every such\nparameter's population and effects are moved by the surrogate's conditional-maximization step\ninstead.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The expression is not one of the proved forms.",
+          "properties": {
+            "kind": {
+              "const": "form_not_recognized",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "More than one random effect enters it.",
+          "properties": {
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "several_random_effects",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Its effect is read through a declared transform, so it does not enter additively.",
+          "properties": {
+            "effect": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "transformed_effect",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effect"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Its effect is not a subject-level effect.",
+          "properties": {
+            "effect": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "not_subject_level",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effect"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The chart its form adds the effect on is not its population parameter's domain's chart.",
+          "properties": {
+            "kind": {
+              "const": "domain_chart",
+              "type": "string"
+            },
+            "population": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "population"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Its population parameter is not a structural parameter.",
+          "properties": {
+            "kind": {
+              "const": "population_not_structural",
+              "type": "string"
+            },
+            "population": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "population"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Its population parameter is read outside this individual parameter.",
+          "properties": {
+            "kind": {
+              "const": "population_read_elsewhere",
+              "type": "string"
+            },
+            "population": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "population"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Its effect is read outside this individual parameter.",
+          "properties": {
+            "effect": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "effect_read_elsewhere",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effect"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Another parameter that reads the same population parameter or effect claims it too.",
+          "properties": {
+            "kind": {
+              "const": "shared",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "NumericalMode": {
       "description": "What the floating-point result of a computation is allowed to depend on (issue #17).\n\nThis is runtime policy: it never enters the model package or its hashes. Neither mode lets a\nresult depend on the thread count or on how the work was scheduled.",
       "oneOf": [
@@ -1556,6 +2709,33 @@
       ],
       "type": "object"
     },
+    "PopulationMove": {
+      "additionalProperties": false,
+      "description": "A mu-referenced population parameter's closed-form move.",
+      "properties": {
+        "effect": {
+          "type": "string"
+        },
+        "from": {
+          "format": "double",
+          "type": "number"
+        },
+        "population": {
+          "type": "string"
+        },
+        "to": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "population",
+        "effect",
+        "from",
+        "to"
+      ],
+      "type": "object"
+    },
     "PopulationObjective": {
       "description": "The population objective a fit optimizes: an analysis request, never model grammar. The\ndefault is the subject-marginal integral `FitConfig::marginal_approximation` approximates\n(`LaplaceContinuous` or adaptive Gauss-Hermite), every release before issue #305, and it\nserializes to nothing.",
       "oneOf": [
@@ -1583,6 +2763,20 @@
             },
             "kind": {
               "const": "first_order_gaussian_continuous",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The iterative two-stage recovery stage (issue #307, `docs/iterative-two-stage.md`): an EM\niteration with a Gaussian E-step at each subject's conditional mode, a moment update of\nOmega and the declared `ConditionalGaussianMomentSurrogate` for the other parameters, whose\nevery iterate is evaluated by `LaplaceContinuous`. Not `LaplaceContinuous`, not FOCE/FOCEI,\nnot NONMEM's ITS. Only [`OptimizerKind::IterativeTwoStage`] runs it.",
+          "properties": {
+            "kind": {
+              "const": "iterative_two_stage_gaussian",
               "type": "string"
             }
           },
@@ -1894,6 +3088,23 @@
             "result"
           ],
           "type": "object"
+        },
+        {
+          "description": "An iterative two-stage recovery stage (issue #307).",
+          "properties": {
+            "kind": {
+              "const": "iterative_two_stage",
+              "type": "string"
+            },
+            "result": {
+              "$ref": "#/$defs/IterativeTwoStageFitResult"
+            }
+          },
+          "required": [
+            "kind",
+            "result"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -1945,6 +3156,28 @@
       ],
       "type": "object"
     },
+    "SubjectUpdateFailure": {
+      "additionalProperties": false,
+      "description": "Why a subject has no points at an iterate.",
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "stage": {
+          "description": "The evaluation stage or rule that failed (`laplace_log_determinant` for a conditional\nHessian with no Cholesky factor at its mode, issue #276).",
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "stage",
+        "message"
+      ],
+      "type": "object"
+    },
     "TransferRecord": {
       "additionalProperties": false,
       "description": "What the hand-over into a stage wrote and discarded.",
@@ -1979,8 +3212,15 @@
           "type": "array"
         },
         "latent_seed": {
-          "description": "`none`, or `discarded` for a source that carried a latent seed.",
+          "description": "`none` (the source carried no latent seed), `seeded` (its modes start the destination's\nsearches) or `discarded`.",
           "type": "string"
+        },
+        "latent_seed_note": {
+          "description": "Why a seed was discarded, or what it seeded.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "source_attempt": {
           "description": "The project attempts of the two stages, when the pipeline ran as attempts.",
@@ -2062,6 +3302,32 @@
         "objective",
         "conditional_hessian_flagged",
         "accepted_unconverged"
+      ],
+      "type": "object"
+    },
+    "UnauditedBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "block": {
+          "type": "string"
+        },
+        "class": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "detail": {
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/NotAuditedReason"
+        }
+      },
+      "required": [
+        "block",
+        "reason",
+        "detail"
       ],
       "type": "object"
     }

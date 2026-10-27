@@ -39,6 +39,10 @@ fn search_request_args(spelling: &str) -> Vec<&'static str> {
         Ok(OptimizerKind::FullFisherRaoTrustRegion) => {
             vec!["--population-objective", "first-order-gaussian-continuous"]
         }
+        // So does the iterative two-stage stage (issue #307).
+        Ok(OptimizerKind::IterativeTwoStage) => {
+            vec!["--population-objective", "iterative-two-stage-gaussian"]
+        }
         _ => Vec::new(),
     }
 }
@@ -62,7 +66,7 @@ fn fitted_optimizer_label(spelling: &str) -> String {
         String::from_utf8_lossy(&output.stderr)
     );
     let result: Value = serde_json::from_slice(&output.stdout).unwrap();
-    // A first-order stage result names its optimizer in its header.
+    // A recovery stage's result names its optimizer in its header.
     result["optimizer"]
         .as_str()
         .or_else(|| result["header"]["optimizer"].as_str())

@@ -34,6 +34,9 @@ pub enum EpisodeStop {
     RadiusCollapsed,
     /// A line search accepted no step and the gradient is outside the plateau bound.
     NoStep,
+    /// An EM iterate stopped moving: its largest change in chart units met the declared
+    /// fixed-point tolerance (issue #307).
+    FixedPoint,
 }
 
 impl EpisodeStop {
@@ -47,6 +50,7 @@ impl EpisodeStop {
             Self::StoppedAtAcceptedPoint => "stopped_at_accepted_point",
             Self::RadiusCollapsed => "radius_collapsed",
             Self::NoStep => "no_step",
+            Self::FixedPoint => "fixed_point",
         }
     }
 }

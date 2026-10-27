@@ -29,6 +29,25 @@ uncertainty: a recovery stage, never a final estimate. `mantra fit-pipeline` (`m
 estimate transfer (`mantra_model::estimate_transfer`, also behind `project transfer`) writes into the
 package; a project runs each stage as an attempt linked by `initialized_from`. Only a final
 marginal-integral stage meeting its own convergence rule is authoritative.
+`IterativeTwoStageGaussian` (issue #307, `docs/iterative-two-stage.md`; optimizer
+`iterative-two-stage`) is a second recovery stage, an EM iteration over the shared run context:
+each E-step is a complete production `LaplaceContinuous` evaluation read as a Gaussian at each
+subject's mode (`eta_whitened` and `W^-1` from the Laplace term's own factor, kept by the
+never-serialized `RuntimePolicy::retain_conditional_covariance`), and the M-step is the shared one
+in `mantra-fit`'s `expectation_maximization/` that SAEM (#54) and importance EM (#304) are to call
+unchanged: weighted latent points per subject, sufficient statistics through the one reducer,
+Omega in closed form through its factor (`L chol(S_w)`; dense, block-diagonal, held and `same`
+structures, never a projection), mu-referenced population parameters by GLS in the whitened basis
+(`mantra-model`'s `mu_reference.rs`: declared by `bounded_variability` at its desugaring or proved
+structurally; a time-invariant covariate's coefficient read by no other parameter is part of the
+mu, fixed adjustments are offsets, a time-varying or shared one goes to the surrogate, named), and
+the declared `ConditionalGaussianMomentSurrogate` (`Q = sum w [nll_obs + 1/2 tr(C A)]`, exact
+derivatives from the joint fourth-order pass) for everything else, by `rtr_core`. Its stops are
+named (`fixed_point`, `laplace_resolved`, `laplace_increase`, `budget`, `failed_subject_update`,
+...); a failed subject refuses the iteration by default, never leaves `N`. Its result carries a
+latent seed that a following stage uses by default (`StageRequest::latent_seed`,
+`FitConfig::latent_start`): it only starts the destination's searches. Linear-Gaussian EM/ECM and
+complete-data stationarity oracles are in `mantra-reference`'s `em.rs`.
 
 ## Scientific constraints
 

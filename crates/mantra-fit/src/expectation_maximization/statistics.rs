@@ -1,0 +1,230 @@
+//! The sufficient statistics every EM M-step reads (issue #307), whatever E-step formed them.
+//!
+//! An E-step provider supplies, for each subject, a weighted set of latent points in the whitened
+//! basis `eta = L z` of the factor it was formed under, each with an optional covariance around it:
+//! the iterative two-stage stage's one Gaussian per subject, an importance sampler's draws (#304) or
+//! an MCMC chain's states (#54). The statistics are their weighted first and second moments per
+//! prior block, summed over subjects through the one reduction (`mantra_exec::reduce::Accumulator`)
+//! in canonical subject order. A subject without points is a named failure and is never summed
+//! away: the provider's policy decides before accumulation what stands in for it.
+
+#![allow(clippy::needless_range_loop)]
+
+use mantra_engine::solve_cholesky_forward_substitution;
+use mantra_exec::reduce::Accumulator;
+use mantra_types::{MantraError, ReductionOrder, Result, SubjectId};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+/// One latent point: a whitened effect vector, its normalized weight within its subject, and an
+/// optional covariance of `z` around it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LatentPoint {
+    pub z: Vec<f64>,
+    pub weight: f64,
+    pub covariance: Option<Vec<Vec<f64>>>,
+}
+
+/// Why a subject has no points at an iterate.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SubjectUpdateFailure {
+    pub subject: SubjectId,
+    /// The evaluation stage or rule that failed (`laplace_log_determinant` for a conditional
+    /// Hessian with no Cholesky factor at its mode, issue #276).
+    pub stage: String,
+    pub message: String,
+}
+
+/// A subject's points at an iterate, or the reason it has none.
+#[derive(Debug, Clone, PartialEq)]
+pub enum SubjectLatentSet {
+    Points {
+        subject: SubjectId,
+        points: Vec<LatentPoint>,
+    },
+    Failed(SubjectUpdateFailure),
+}
+
+impl SubjectLatentSet {
+    pub fn subject(&self) -> &SubjectId {
+        match self {
+            Self::Points { subject, .. } => subject,
+            Self::Failed(failure) => &failure.subject,
+        }
+    }
+}
+
+/// One prior block's moments, in the whitened basis of `basis`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BlockStatistics {
+    /// The lower factor `L` the points are whitened by: Omega's whole factor for the subject-level
+    /// block.
+    pub basis: Vec<Vec<f64>>,
+    /// `sum_i sum_s w_is z_is`.
+    pub first: Vec<f64>,
+    /// `sum_i sum_s w_is (z_is z_is^T + C_is)`.
+    pub second: Vec<Vec<f64>>,
+    /// Each subject's weighted mean `sum_s w_is z_is`, in the order accumulated: what a
+    /// regression with subject-specific regressors (mu-referenced covariate terms) reads.
+    pub subject_first: Vec<Vec<f64>>,
+}
+
+/// The statistics of one iterate: one entry per prior block (the subject-level block only, for a
+/// single-level plan) over every subject of the population.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SufficientStatistics {
+    pub blocks: Vec<BlockStatistics>,
+    /// The number of subjects summed: the population's, since a failed subject refuses
+    /// accumulation.
+    pub subjects: usize,
+}
+
+/// The tolerance on a subject's weights summing to one.
+const WEIGHT_SUM_TOLERANCE: f64 = 1e-12;
+
+impl SufficientStatistics {
+    /// Sums the subjects' sets, in the order given (the population's canonical subject order),
+    /// under `order`. `basis` is the subject-level block's factor. A failed subject is an error
+    /// that names it: the provider applies its declared policy first.
+    pub fn accumulate(
+        sets: &[SubjectLatentSet],
+        basis: &[Vec<f64>],
+        order: ReductionOrder,
+    ) -> Result<Self> {
+        let q = basis.len();
+        let mut first = Accumulator::vector(order, q);
+        let mut second = Accumulator::matrix(order, q, q);
+        let mut subject_first = Vec::with_capacity(sets.len());
+        for set in sets {
+            let (subject, points) = match set {
+                SubjectLatentSet::Points { subject, points } => (subject, points),
+                SubjectLatentSet::Failed(failure) => {
+                    return Err(MantraError::Numerical(format!(
+                        "subject {} has no latent points at this iterate ({}: {})",
+                        failure.subject.0, failure.stage, failure.message
+                    )))
+                }
+            };
+            let total: f64 = points.iter().map(|p| p.weight).sum();
+            if points.is_empty() || (total - 1.0).abs() > WEIGHT_SUM_TOLERANCE * points.len() as f64
+            {
+                return Err(MantraError::Validation(format!(
+                    "subject {}'s latent weights sum to {total}, not one",
+                    subject.0
+                )));
+            }
+            let mut subject_first_point = vec![0.0; q];
+            let mut subject_second = vec![vec![0.0; q]; q];
+            for point in points {
+                if point.z.len() != q {
+                    return Err(MantraError::Validation(format!(
+                        "subject {}: a latent point of dimension {} where {q} was expected",
+                        subject.0,
+                        point.z.len()
+                    )));
+                }
+                for i in 0..q {
+                    subject_first_point[i] += point.weight * point.z[i];
+                    for j in 0..q {
+                        let spread = point.covariance.as_ref().map_or(0.0, |c| c[i][j]);
+                        subject_second[i][j] += point.weight * (point.z[i] * point.z[j] + spread);
+                    }
+                }
+            }
+            first.add(&subject_first_point);
+            second.add(&subject_second);
+            subject_first.push(subject_first_point);
+        }
+        Ok(Self {
+            blocks: vec![BlockStatistics {
+                basis: basis.to_vec(),
+                first: first.finish(),
+                second: second.finish(),
+                subject_first,
+            }],
+            subjects: sets.len(),
+        })
+    }
+
+    /// The same statistics in the whitened basis of `new_basis` (a factor of the same dimension):
+    /// `z' = M z`, `C' = M C M^T` with `M = L_new^-1 L_old`, by triangular solves. What a
+    /// stochastic-approximation average carried across iterates (#54) needs before it is blended
+    /// with statistics formed at the new point.
+    pub fn rebased(&self, new_basis: &[Vec<f64>]) -> Result<Self> {
+        let block = &self.blocks[0];
+        let q = block.basis.len();
+        if new_basis.len() != q {
+            return Err(MantraError::Validation(
+                "a basis of another dimension than the statistics'".into(),
+            ));
+        }
+        // Column j of M is L_new^-1 (L_old e_j).
+        let mut m = vec![vec![0.0; q]; q];
+        for j in 0..q {
+            let column: Vec<f64> = (0..q).map(|i| block.basis[i][j]).collect();
+            let solved = solve_cholesky_forward_substitution(new_basis, &column)?;
+            for i in 0..q {
+                m[i][j] = solved[i];
+            }
+        }
+        let apply = |v: &[f64]| -> Vec<f64> {
+            (0..q)
+                .map(|i| (0..q).map(|k| m[i][k] * v[k]).sum())
+                .collect()
+        };
+        let first = apply(&block.first);
+        let subject_first = block.subject_first.iter().map(|v| apply(v)).collect();
+        let mut second = vec![vec![0.0; q]; q];
+        for i in 0..q {
+            for j in 0..q {
+                second[i][j] = (0..q)
+                    .flat_map(|a| (0..q).map(move |b| (a, b)))
+                    .map(|(a, b)| m[i][a] * block.second[a][b] * m[j][b])
+                    .sum();
+            }
+        }
+        Ok(Self {
+            blocks: vec![BlockStatistics {
+                basis: new_basis.to_vec(),
+                first,
+                second,
+                subject_first,
+            }],
+            subjects: self.subjects,
+        })
+    }
+
+    /// `S <- (1 - gamma) S + gamma S_new` in `new`'s basis: the stochastic-approximation step of
+    /// SAEM (#54). The iterative two-stage stage replaces its statistics outright and never calls
+    /// it.
+    pub fn blend(&mut self, new: &Self, gamma: f64) -> Result<()> {
+        if !(0.0..=1.0).contains(&gamma) {
+            return Err(MantraError::Validation(format!(
+                "a stochastic-approximation step of {gamma} is outside [0, 1]"
+            )));
+        }
+        if self.subjects != new.subjects {
+            return Err(MantraError::Validation(
+                "statistics over different subject counts cannot be blended".into(),
+            ));
+        }
+        let mut rebased = self.rebased(&new.blocks[0].basis)?;
+        let (old, fresh) = (&mut rebased.blocks[0], &new.blocks[0]);
+        for (a, b) in old.first.iter_mut().zip(&fresh.first) {
+            *a = (1.0 - gamma) * *a + gamma * b;
+        }
+        for (row, fresh_row) in old
+            .second
+            .iter_mut()
+            .chain(old.subject_first.iter_mut())
+            .zip(fresh.second.iter().chain(&fresh.subject_first))
+        {
+            for (a, b) in row.iter_mut().zip(fresh_row) {
+                *a = (1.0 - gamma) * *a + gamma * b;
+            }
+        }
+        *self = rebased;
+        Ok(())
+    }
+}

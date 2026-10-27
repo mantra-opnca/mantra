@@ -79,8 +79,14 @@ impl<'a> FitRunContext<'a> {
         // directly reports the previous fit's closing evaluations in its first trace entry.
         mantra_engine::eval_counts::reset();
         clear_closure_cache();
-        let cache = SubjectModeCache::new();
+        let mut cache = SubjectModeCache::new();
         let mixture_cache = MixtureModeCache::new();
+        // A stage hand-over's modes (issue #307): where each subject's first search begins.
+        if let Some(start) = &config.latent_start {
+            for (subject, eta) in &start.modes {
+                cache.record(subject.clone(), eta.clone());
+            }
+        }
 
         // Omega's log-Cholesky block has eta_dimension * (eta_dimension + 1) / 2 free coordinates;
         // with fewer subjects than that, population covariance estimation is not well-posed (the
@@ -200,6 +206,16 @@ impl<'a> FitRunContext<'a> {
         target_theta: Option<&[f64]>,
     ) -> Result<Trial> {
         let model = apply_coordinates(&self.model, coordinates)?;
+        self.try_plan(model, target_theta)
+    }
+
+    /// [`Self::try_trial`] at a candidate plan that is already built (issue #307: the plan an EM
+    /// M-step wrote), with the same pivot-floor refusal, warm modes and evaluation.
+    pub(crate) fn try_plan(
+        &self,
+        model: ExecutableModelPlan,
+        target_theta: Option<&[f64]>,
+    ) -> Result<Trial> {
         crate::chart::require_covariance_pivots_above_floor(
             &model,
             self.config.covariance_pivot_floor()?,

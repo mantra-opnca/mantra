@@ -44,6 +44,11 @@ pub enum OptimizerKind {
     /// region of that metric. Opt-in only; optimizes only that objective, and runs through
     /// `fit_first_order_gaussian` / `stage::fit_stage`, never `fit_with_optimizer`.
     FullFisherRaoTrustRegion,
+    /// The iterative two-stage recovery stage (issue #307): an EM iteration with a Gaussian
+    /// E-step at each subject's conditional mode, a moment update of Omega and a declared
+    /// surrogate for the other parameters. Opt-in only; runs only the `IterativeTwoStageGaussian`
+    /// stage, through `fit_iterative_two_stage` / `stage::fit_stage`, never `fit_with_optimizer`.
+    IterativeTwoStage,
 }
 
 /// Whether an optimizer is what a fit runs when none is named.
@@ -75,6 +80,9 @@ pub enum OptimizerFamily {
     /// The first-order objective's natural-gradient step in a trust region of its own Fisher
     /// metric (issue #305).
     FirstOrderTrustRegion,
+    /// Fixed-point EM updates: a closed-form M-step and a bounded conditional maximization of a
+    /// declared surrogate, with no outer metric or line search (issue #307).
+    ExpectationMaximization,
 }
 
 /// The population objective an optimizer optimizes (issue #305).
@@ -85,6 +93,8 @@ pub enum ObjectiveSupport {
     MarginalIntegral,
     /// `FirstOrderGaussianContinuous`.
     FirstOrderGaussian,
+    /// The `IterativeTwoStageGaussian` stage, whose iterates `LaplaceContinuous` evaluates.
+    IterativeTwoStageGaussian,
 }
 
 /// What `LaplaceGradientBackend::Auto` resolves to.
@@ -147,7 +157,7 @@ pub struct OptimizerSpec {
 }
 
 /// One entry per [`OptimizerKind`], in declaration order.
-static CATALOG: [OptimizerSpec; 12] = [
+static CATALOG: [OptimizerSpec; 13] = [
     OptimizerSpec {
         kind: OptimizerKind::NaturalGradient,
         name: "natural-gradient",
@@ -334,11 +344,26 @@ static CATALOG: [OptimizerSpec; 12] = [
         marginal_approximation: false,
         objective: ObjectiveSupport::FirstOrderGaussian,
     },
+    OptimizerSpec {
+        kind: OptimizerKind::IterativeTwoStage,
+        name: "iterative-two-stage",
+        aliases: &[alias("iterative_two_stage")],
+        status: OptimizerStatus::OptIn,
+        family: OptimizerFamily::ExpectationMaximization,
+        entry_point: "fit_iterative_two_stage",
+        display_name: "Iterative two-stage (conditional Gaussian moment EM)",
+        fisher_fixed_effect_metric: false,
+        eta_predictor: false,
+        auto_gradient_backend: AutoGradientBackend::Closure,
+        adaptive_curvature: false,
+        marginal_approximation: false,
+        objective: ObjectiveSupport::IterativeTwoStageGaussian,
+    },
 ];
 
 impl OptimizerKind {
     /// Every production optimizer, in the order reports and help text list them.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::NaturalGradient,
         Self::Fisher,
         Self::Euclidean,
@@ -351,6 +376,7 @@ impl OptimizerKind {
         Self::CmaEs,
         Self::Multistart,
         Self::FullFisherRaoTrustRegion,
+        Self::IterativeTwoStage,
     ];
 
     /// Whether this optimizer is a population search (issue #306): it ranks candidates by the
@@ -360,7 +386,7 @@ impl OptimizerKind {
     }
 
     /// Whether this optimizer fits the subject-marginal integral through `fit_with_optimizer`
-    /// (every optimizer but the first-order recovery step, issue #305).
+    /// (every optimizer but the recovery stages, issues #305 and #307).
     pub fn fits_marginal_objective(self) -> bool {
         self.spec().objective == ObjectiveSupport::MarginalIntegral
     }
@@ -568,8 +594,8 @@ mod tests {
 
     /// The accepted spellings and the message for an unknown one are part of the public surface;
     /// they are pinned here against the literals the hand-written parser carried, with the
-    /// population searches of issue #306 and the first-order recovery step of issue #305
-    /// appended.
+    /// population searches of issue #306, the first-order recovery step of issue #305 and the
+    /// iterative two-stage stage of issue #307 appended.
     #[test]
     fn the_accepted_spellings_and_the_unknown_optimizer_message_are_unchanged() {
         assert_eq!(
@@ -596,6 +622,8 @@ mod tests {
                 "multistart",
                 "full-fisher-rao-trust-region",
                 "full_fisher_rao_trust_region",
+                "iterative-two-stage",
+                "iterative_two_stage",
             ]
         );
         assert_eq!(
@@ -604,7 +632,7 @@ mod tests {
                 "unknown optimizer 'nope'; expected one of 'natural-gradient', 'fisher', \
                  'euclidean', 'bfgs', 'lbfgs', 'rbfgs', 'rtr', 'riemannian-trust-region', \
                  'joint-simultaneous', 'gage', 'cma-es', 'multistart', \
-                 'full-fisher-rao-trust-region'"
+                 'full-fisher-rao-trust-region', 'iterative-two-stage'"
                     .into()
             )
             .to_string()

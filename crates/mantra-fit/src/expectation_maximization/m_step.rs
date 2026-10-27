@@ -1,0 +1,540 @@
+//! The closed-form part of the EM M-step (issue #307, `docs/iterative-two-stage.md`): Omega's new
+//! free factor and the mu-referenced population parameters, from the sufficient statistics alone.
+//!
+//! The mu-referenced means come first (a GLS of the expected chart values on the population
+//! intercepts and the regressed covariate terms, solved as least squares in the whitened basis), then Omega from the second moments
+//! centered at the new means: each a conditional maximization of the complete-data likelihood,
+//! together an ECM cycle. Omega's update is the constrained maximizer of every structure a
+//! single-level plan can declare, never a projection of the unconstrained average.
+
+#![allow(clippy::needless_range_loop)]
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use mantra_engine::solve_cholesky_forward_substitution;
+use mantra_exec::reduce::Accumulator;
+use mantra_model::{cholesky, ExecutableModelPlan, SemanticId};
+use mantra_types::{MantraError, ReductionOrder, Result};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use super::statistics::SufficientStatistics;
+
+/// A mu-referenced population parameter's closed-form move.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PopulationMove {
+    pub population: SemanticId,
+    pub effect: SemanticId,
+    pub from: f64,
+    pub to: f64,
+}
+
+/// What the closed form wrote.
+#[derive(Debug, Clone)]
+pub struct ClosedFormUpdate {
+    /// The plan with the new mu-referenced population values and the new Omega.
+    pub plan: ExecutableModelPlan,
+    /// Each subject's whitened shift of its points (in the statistics' basis), in the statistics'
+    /// subject order: the effects move as `z -> z - shift_i` so that every individual parameter
+    /// stays where the E-step found it.
+    pub shift: Vec<Vec<f64>>,
+    pub moves: Vec<PopulationMove>,
+    /// The moved population parameters' new natural values: what a caller writes into a plan
+    /// that keeps the E-step's Omega (the surrogate's base, issue #307).
+    pub values: Vec<(SemanticId, f64)>,
+    /// The new free factor of Omega.
+    pub free_factor: Vec<Vec<f64>>,
+}
+
+fn product_lower(left: &[Vec<f64>], right: &[Vec<f64>]) -> Vec<Vec<f64>> {
+    let n = left.len();
+    let mut out = vec![vec![0.0; n]; n];
+    for i in 0..n {
+        for j in 0..=i {
+            out[i][j] = (j..=i).map(|k| left[i][k] * right[k][j]).sum();
+        }
+    }
+    out
+}
+
+fn congruence(factor: &[Vec<f64>], middle: &[Vec<f64>]) -> Vec<Vec<f64>> {
+    let n = factor.len();
+    let mut out = vec![vec![0.0; n]; n];
+    for i in 0..n {
+        for j in 0..n {
+            out[i][j] = (0..n)
+                .flat_map(|a| (0..n).map(move |b| (a, b)))
+                .map(|(a, b)| factor[i][a] * middle[a][b] * factor[j][b])
+                .sum();
+        }
+    }
+    out
+}
+
+fn sub(matrix: &[Vec<f64>], rows: &[usize], columns: &[usize]) -> Vec<Vec<f64>> {
+    rows.iter()
+        .map(|&i| columns.iter().map(|&j| matrix[i][j]).collect())
+        .collect()
+}
+
+fn no_factor(what: &str, err: MantraError) -> MantraError {
+    MantraError::Numerical(format!(
+        "the M-step's {what} has no Cholesky factor ({err}); the moment update is not positive \
+definite"
+    ))
+}
+
+/// The mu-referenced effects the closed form moves: free, not a replica, population not held.
+fn mu_referenced_effects(
+    plan: &ExecutableModelPlan,
+) -> Vec<(usize, &mantra_model::mu_reference::MuReference)> {
+    let free = plan.omega_free_indices();
+    plan.mu_reference
+        .referenced
+        .iter()
+        .filter(|r| !plan.held_fixed_parameter_ids.contains(&r.population))
+        .filter_map(|r| {
+            let index = plan.eta_ids.iter().position(|id| *id == r.effect)?;
+            free.contains(&index).then_some((index, r))
+        })
+        .collect()
+}
+
+/// Which mu-referenced covariate terms join the closed form's regression, and every subject's
+/// resolved covariates, in the statistics' subject order. Decided once, on the plan bound to the
+/// population's declarations: a term joins when its coefficient is a free `real` parameter and its
+/// regressor reads only covariates that are constant within a subject (declared once per subject,
+/// never an event series), evaluated for every subject. Any other term's coefficient is moved by
+/// the surrogate, and its parameter's intercept keeps its closed form all the same.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MuDesign {
+    pub covariates: Vec<BTreeMap<SemanticId, f64>>,
+    pub regressed: BTreeSet<SemanticId>,
+    /// The coefficients left to the surrogate, each with why.
+    pub not_regressed: Vec<(SemanticId, String)>,
+}
+
+impl MuDesign {
+    pub fn new(plan: &ExecutableModelPlan, covariates: Vec<BTreeMap<SemanticId, f64>>) -> Self {
+        let series: BTreeSet<&SemanticId> = plan
+            .series_backed_covariates
+            .keys()
+            .chain(plan.series_backed_categorical_covariates.keys())
+            .collect();
+        let mut regressed = BTreeSet::new();
+        let mut not_regressed = Vec::new();
+        for (_, reference) in mu_referenced_effects(plan) {
+            for term in &reference.covariate_terms {
+                let coefficient = &term.coefficient;
+                let domain = plan
+                    .model
+                    .parameters
+                    .iter()
+                    .find(|p| p.id == *coefficient)
+                    .map(|p| p.domain);
+                let read = mantra_model::mu_reference::covariates_read(&term.regressor);
+                let why = if plan.held_fixed_parameter_ids.contains(coefficient) {
+                    Some("it is held".to_string())
+                } else if domain != Some(mantra_model::ParameterDomain::Real) {
+                    Some("its domain is not real, so a linear move could leave it".to_string())
+                } else if let Some(varying) = read.iter().find(|c| series.contains(c)) {
+                    Some(format!(
+                        "its regressor reads the time-varying covariate {}",
+                        varying.0
+                    ))
+                } else if let Some((i, error)) = covariates.iter().enumerate().find_map(|(i, c)| {
+                    mantra_model::mu_reference::evaluate_data_expression(&term.regressor, c)
+                        .err()
+                        .map(|e| (i, e))
+                }) {
+                    Some(format!(
+                        "its regressor has no value for subject {} of the population ({error})",
+                        i + 1
+                    ))
+                } else {
+                    None
+                };
+                match why {
+                    None => {
+                        regressed.insert(coefficient.clone());
+                    }
+                    Some(why) => not_regressed.push((coefficient.clone(), why)),
+                }
+            }
+        }
+        Self {
+            covariates,
+            regressed,
+            not_regressed,
+        }
+    }
+}
+
+/// One column of the mean regression: an effect's intercept or one of its regressed terms.
+struct Column {
+    effect: usize,
+    coefficient: SemanticId,
+    intercept: bool,
+    /// The regressor per subject (one for an intercept).
+    values: Vec<f64>,
+}
+
+/// The closed-form M-step at `plan` (the point the statistics were formed at), with `design`'s
+/// regressors, summing over subjects under `order`.
+pub fn closed_form_m_step(
+    plan: &ExecutableModelPlan,
+    stats: &SufficientStatistics,
+    design: &MuDesign,
+    order: ReductionOrder,
+) -> Result<ClosedFormUpdate> {
+    let block = &stats.blocks[0];
+    let basis = &block.basis;
+    let q = basis.len();
+    let subjects = stats.subjects;
+    let n = subjects as f64;
+    if design.covariates.len() != subjects || block.subject_first.len() != subjects {
+        return Err(MantraError::Validation(
+            "an M-step design over another population than its statistics".into(),
+        ));
+    }
+
+    // The columns: each moved effect's intercept, then its regressed terms.
+    let moved = mu_referenced_effects(plan);
+    let mut columns = Vec::new();
+    for (index, reference) in &moved {
+        columns.push(Column {
+            effect: *index,
+            coefficient: reference.population.clone(),
+            intercept: true,
+            values: vec![1.0; subjects],
+        });
+        for term in &reference.covariate_terms {
+            if design.regressed.contains(&term.coefficient) {
+                let values = design
+                    .covariates
+                    .iter()
+                    .map(|c| {
+                        mantra_model::mu_reference::evaluate_data_expression(&term.regressor, c)
+                    })
+                    .collect::<Result<Vec<f64>>>()?;
+                columns.push(Column {
+                    effect: *index,
+                    coefficient: term.coefficient.clone(),
+                    intercept: false,
+                    values,
+                });
+            }
+        }
+    }
+    // u_j = L^-1 e_j, the whitened direction of a moved effect.
+    let directions: BTreeMap<usize, Vec<f64>> = moved
+        .iter()
+        .map(|(index, _)| {
+            let mut unit = vec![0.0; q];
+            unit[*index] = 1.0;
+            Ok((*index, solve_cholesky_forward_substitution(basis, &unit)?))
+        })
+        .collect::<Result<_>>()?;
+    let dot = |a: &[f64], b: &[f64]| -> f64 { a.iter().zip(b).map(|(x, y)| x * y).sum() };
+    let k = columns.len();
+
+    // The GLS in the whitened basis: min sum_i |zbar_i - X_i delta|^2 with column c of X_i equal
+    // to u_{j(c)} a_ic.
+    let delta: Vec<f64> = if k == 0 {
+        Vec::new()
+    } else {
+        let inner: Vec<Vec<f64>> = (0..k)
+            .map(|c| {
+                (0..k)
+                    .map(|d| {
+                        dot(
+                            &directions[&columns[c].effect],
+                            &directions[&columns[d].effect],
+                        )
+                    })
+                    .collect()
+            })
+            .collect();
+        let mut gram = Accumulator::matrix(order, k, k);
+        let mut rhs = Accumulator::vector(order, k);
+        for i in 0..subjects {
+            let a: Vec<f64> = columns.iter().map(|c| c.values[i]).collect();
+            let term: Vec<Vec<f64>> = (0..k)
+                .map(|c| (0..k).map(|d| a[c] * a[d] * inner[c][d]).collect())
+                .collect();
+            gram.add(&term);
+            let projected: Vec<f64> = (0..k)
+                .map(|c| a[c] * dot(&directions[&columns[c].effect], &block.subject_first[i]))
+                .collect();
+            rhs.add(&projected);
+        }
+        let gram_factor = cholesky(&gram.finish()).map_err(|e| no_factor("mean regression", e))?;
+        mantra_engine::solve_cholesky(&gram_factor, &rhs.finish())?
+    };
+    // Each subject's whitened shift d_i = X_i delta.
+    let shift: Vec<Vec<f64>> = (0..subjects)
+        .map(|i| {
+            (0..q)
+                .map(|r| {
+                    columns
+                        .iter()
+                        .zip(&delta)
+                        .map(|(c, d)| directions[&c.effect][r] * c.values[i] * d)
+                        .sum()
+                })
+                .collect()
+        })
+        .collect();
+
+    // The second moments centered at the new means:
+    // (1/N) [sum w z z' + C - sum_i (zbar_i d_i' + d_i zbar_i' - d_i d_i')].
+    let mut correction = Accumulator::matrix(order, q, q);
+    for i in 0..subjects {
+        let (m, d) = (&block.subject_first[i], &shift[i]);
+        let term: Vec<Vec<f64>> = (0..q)
+            .map(|r| {
+                (0..q)
+                    .map(|c| m[r] * d[c] + d[r] * m[c] - d[r] * d[c])
+                    .collect()
+            })
+            .collect();
+        correction.add(&term);
+    }
+    let correction = correction.finish();
+    let mut centered = vec![vec![0.0; q]; q];
+    for r in 0..q {
+        for c in 0..q {
+            centered[r][c] = (block.second[r][c] - correction[r][c]) / n;
+        }
+    }
+
+    let free = plan.omega_free_indices();
+    let free_basis = sub(basis, &free, &free);
+    let mut free_moments = sub(&centered, &free, &free);
+    let free_factor = if plan.omega_replicas.is_empty() {
+        // The constrained maximizer of a block-diagonal structure is each group's own average: the
+        // cross-group moments are not part of it.
+        if let Some(groups) = plan.free_omega_structure() {
+            let mut group_of = vec![0usize; free.len()];
+            for (g, members) in groups.iter().enumerate() {
+                for &position in members {
+                    group_of[position] = g;
+                }
+            }
+            for (i, row) in free_moments.iter_mut().enumerate() {
+                for (j, cell) in row.iter_mut().enumerate() {
+                    if group_of[i] != group_of[j] {
+                        *cell = 0.0;
+                    }
+                }
+            }
+        }
+        let root = cholesky(&free_moments).map_err(|e| no_factor("second-moment matrix", e))?;
+        product_lower(&free_basis, &root)
+    } else {
+        replica_free_factor(plan, basis, &centered, &free, &free_basis, &free_moments)?
+    };
+
+    // The new population values: an intercept on its population parameter's chart, a regressed
+    // coefficient on its own (real) value.
+    let mut moves = Vec::new();
+    let mut values: Vec<(SemanticId, f64)> = Vec::new();
+    for (column, d) in columns.iter().zip(&delta) {
+        let from = parameter_value(plan, &column.coefficient)?;
+        let to = if column.intercept {
+            let reference = plan
+                .mu_reference
+                .of_population(&column.coefficient)
+                .ok_or_else(|| MantraError::Numerical("a mu-reference disappeared".into()))?;
+            reference.chart.inverse(reference.chart.forward(from) + d)
+        } else {
+            from + d
+        };
+        if !to.is_finite() {
+            return Err(MantraError::Numerical(format!(
+                "the closed-form update of {} left its chart ({from} by {d})",
+                column.coefficient.0
+            )));
+        }
+        moves.push(PopulationMove {
+            population: column.coefficient.clone(),
+            effect: plan.eta_ids[column.effect].clone(),
+            from,
+            to,
+        });
+        values.push((column.coefficient.clone(), to));
+    }
+    let with_values = with_fixed_values(plan, &values)?;
+    let updated = with_values.with_free_omega_factor(&free_factor)?;
+    Ok(ClosedFormUpdate {
+        plan: updated,
+        shift,
+        moves,
+        values,
+        free_factor,
+    })
+}
+
+/// Omega's free factor where `same` replicas tie a principal sub-block of the free effects to
+/// replica blocks uncorrelated with everything else. With the source ordered first in its group,
+/// `p(eta_s) p(eta_o | eta_s)` separates the complete-data likelihood into
+/// `Omega_ss = (S_ss + sum_r S_rr) / (1 + R)`, `B = S_os S_ss^-1` and
+/// `Omega_o|s = S_oo - S_os S_ss^-1 S_so`, all in latent units; the new free matrix is assembled
+/// from them and factored once (the free block's structure kept).
+fn replica_free_factor(
+    plan: &ExecutableModelPlan,
+    basis: &[Vec<f64>],
+    centered: &[Vec<f64>],
+    free: &[usize],
+    free_basis: &[Vec<f64>],
+    free_moments: &[Vec<f64>],
+) -> Result<Vec<Vec<f64>>> {
+    let latent_free = congruence(free_basis, free_moments);
+    let m = free.len();
+    let groups: Vec<Vec<usize>> = plan
+        .free_omega_structure()
+        .unwrap_or_else(|| vec![(0..m).collect()]);
+    let mut omega = vec![vec![0.0; m]; m];
+    // The replicas of each source, in the source's order (one compiled replica per block).
+    let mut sources: Vec<(Vec<usize>, Vec<Vec<usize>>)> = Vec::new();
+    for replica in &plan.omega_replicas {
+        match sources
+            .iter_mut()
+            .find(|(source, _)| *source == replica.source_indices)
+        {
+            Some((_, blocks)) => blocks.push(replica.replica_indices.clone()),
+            None => sources.push((
+                replica.source_indices.clone(),
+                vec![replica.replica_indices.clone()],
+            )),
+        }
+    }
+    let mut done = vec![false; groups.len()];
+    for (source_indices, replicas) in &sources {
+        let source: Vec<usize> = source_indices
+            .iter()
+            .map(|index| {
+                free.iter().position(|f| f == index).ok_or_else(|| {
+                    MantraError::Validation("a covariance replica's source is not free".into())
+                })
+            })
+            .collect::<Result<_>>()?;
+        let g = groups
+            .iter()
+            .position(|members| members.contains(&source[0]))
+            .ok_or_else(|| {
+                MantraError::Validation("a replica source outside every group".into())
+            })?;
+        if done[g] || !source.iter().all(|p| groups[g].contains(p)) {
+            return Err(MantraError::Unsupported(
+                "replica sources that share a group or span groups have no derived joint update \
+(issue #307)"
+                    .into(),
+            ));
+        }
+        done[g] = true;
+        let others: Vec<usize> = groups[g]
+            .iter()
+            .copied()
+            .filter(|p| !source.contains(p))
+            .collect();
+        // Every replica block of this source, in latent units, in the source's order.
+        let mut pooled = sub(&latent_free, &source, &source);
+        for indices in replicas {
+            let local_basis = sub(basis, indices, indices);
+            let local = congruence(&local_basis, &sub(centered, indices, indices));
+            for (a, row) in pooled.iter_mut().enumerate() {
+                for (b, cell) in row.iter_mut().enumerate() {
+                    *cell += local[a][b];
+                }
+            }
+        }
+        let count = 1.0 + replicas.len() as f64;
+        for row in pooled.iter_mut() {
+            for cell in row.iter_mut() {
+                *cell /= count;
+            }
+        }
+        let s_ss = sub(&latent_free, &source, &source);
+        let s_os = sub(&latent_free, &others, &source);
+        let s_oo = sub(&latent_free, &others, &others);
+        let ss_factor = cholesky(&s_ss).map_err(|e| no_factor("source moment block", e))?;
+        // B = S_os S_ss^-1, row by row.
+        let b: Vec<Vec<f64>> = s_os
+            .iter()
+            .map(|row| mantra_engine::solve_cholesky(&ss_factor, row))
+            .collect::<Result<_>>()?;
+        // Omega_os = B Omega_ss; Omega_oo = Omega_o|s + B Omega_ss B^T with
+        // Omega_o|s = S_oo - B S_so.
+        let o = others.len();
+        let s = source.len();
+        for (a, &pa) in source.iter().enumerate() {
+            for (c, &pc) in source.iter().enumerate() {
+                omega[pa][pc] = pooled[a][c];
+            }
+        }
+        for i in 0..o {
+            for (c, &pc) in source.iter().enumerate() {
+                let value: f64 = (0..s).map(|a| b[i][a] * pooled[a][c]).sum();
+                omega[others[i]][pc] = value;
+                omega[pc][others[i]] = value;
+            }
+            for j in 0..o {
+                let conditional = s_oo[i][j] - (0..s).map(|a| b[i][a] * s_os[j][a]).sum::<f64>();
+                let explained: f64 = (0..s)
+                    .flat_map(|a| (0..s).map(move |c| (a, c)))
+                    .map(|(a, c)| b[i][a] * pooled[a][c] * b[j][c])
+                    .sum();
+                omega[others[i]][others[j]] = conditional + explained;
+            }
+        }
+    }
+    for (g, members) in groups.iter().enumerate() {
+        if done[g] {
+            continue;
+        }
+        for &i in members {
+            for &j in members {
+                omega[i][j] = latent_free[i][j];
+            }
+        }
+    }
+    cholesky(&omega).map_err(|e| no_factor("replica-tied Omega", e))
+}
+
+fn parameter_value(plan: &ExecutableModelPlan, id: &SemanticId) -> Result<f64> {
+    plan.model
+        .parameters
+        .iter()
+        .find(|p| p.id == *id)
+        .map(|p| p.value)
+        .ok_or_else(|| MantraError::Validation(format!("no population parameter {}", id.0)))
+}
+
+/// The plan with the given structural parameters at the given natural values, every other free
+/// fixed effect where it is.
+pub(crate) fn with_fixed_values(
+    plan: &ExecutableModelPlan,
+    values: &[(SemanticId, f64)],
+) -> Result<ExecutableModelPlan> {
+    if values.is_empty() {
+        return Ok(plan.clone());
+    }
+    let free = plan.free_fixed_parameter_ids();
+    let mut coordinates = plan.free_fixed_coordinates();
+    for (id, value) in values {
+        let position = free.iter().position(|f| f == id).ok_or_else(|| {
+            MantraError::Validation(format!("{} is not a free fixed effect", id.0))
+        })?;
+        let domain = plan
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id == *id)
+            .map(|p| p.domain)
+            .ok_or_else(|| MantraError::Validation(format!("no population parameter {}", id.0)))?;
+        coordinates[position] = domain.to_coordinate(*value)?;
+    }
+    plan.with_free_fixed_coordinates(&coordinates)
+}

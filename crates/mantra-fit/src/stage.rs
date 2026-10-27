@@ -16,7 +16,10 @@ use mantra_types::{MantraError, Result, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::{FirstOrderFitResult, FitConfig, FitResult, OptimizerKind, PopulationObjective};
+use crate::{
+    FirstOrderFitResult, FitConfig, FitResult, IterativeTwoStageFitResult, ObjectiveSupport,
+    OptimizerKind, PopulationObjective,
+};
 
 /// The schema of a serialized [`StageResult`].
 pub const STAGE_RESULT_SCHEMA: &str = "mantra.stage-result/v1alpha1";
@@ -54,6 +57,9 @@ pub struct StageCost {
 pub struct LatentSeed {
     /// `eta = L w`; `prior_whitened` is the only basis.
     pub coordinates: String,
+    /// The effects, by stable identity, in the order of `source_covariance_factor`'s rows and of
+    /// every subject's vector.
+    pub effects: Vec<String>,
     /// The lower factor `L` of the source stage's Omega.
     pub source_covariance_factor: Vec<Vec<f64>>,
     pub subjects: Vec<(SubjectId, Vec<f64>)>,
@@ -100,6 +106,8 @@ pub enum StagePayload {
     MarginalFit(#[schemars(with = "serde_json::Value")] Box<FitResult>),
     /// A first-order recovery fit.
     FirstOrderGaussian(Box<FirstOrderFitResult>),
+    /// An iterative two-stage recovery stage (issue #307).
+    IterativeTwoStage(Box<IterativeTwoStageFitResult>),
 }
 
 /// One stage's result: its header and its payload.
@@ -196,7 +204,7 @@ impl StageResult {
     pub fn marginal_fit(&self) -> Option<&FitResult> {
         match &self.payload {
             StagePayload::MarginalFit(fit) => Some(fit),
-            StagePayload::FirstOrderGaussian(_) => None,
+            StagePayload::FirstOrderGaussian(_) | StagePayload::IterativeTwoStage(_) => None,
         }
     }
 
@@ -204,7 +212,15 @@ impl StageResult {
     pub fn first_order(&self) -> Option<&FirstOrderFitResult> {
         match &self.payload {
             StagePayload::FirstOrderGaussian(fit) => Some(fit),
-            StagePayload::MarginalFit(_) => None,
+            StagePayload::MarginalFit(_) | StagePayload::IterativeTwoStage(_) => None,
+        }
+    }
+
+    /// The iterative two-stage stage this is, if it is one.
+    pub fn iterative_two_stage(&self) -> Option<&IterativeTwoStageFitResult> {
+        match &self.payload {
+            StagePayload::IterativeTwoStage(fit) => Some(fit),
+            _ => None,
         }
     }
 }
@@ -288,11 +304,50 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
                 latent_seed: None,
             }
         }
+        StagePayload::IterativeTwoStage(fit) => {
+            let (active, held) = identities(&fit.model, fit.held.as_ref());
+            StageHeader {
+                stage_id: stage_id.into(),
+                objective_name: fit.objective_name.clone(),
+                population_objective: PopulationObjective::IterativeTwoStageGaussian,
+                optimizer: fit.optimizer.clone(),
+                metric: fit.metric.clone(),
+                model: fit.model.clone(),
+                active,
+                held,
+                source_chart: "the marginal fitters' joint chart (log/identity/square fixed \
+                               effects, log residual scales, log-Cholesky covariances)"
+                    .into(),
+                converged: fit.converged,
+                terminal_reason: fit.stop.name().into(),
+                finite_accepted_point: fit.finite_accepted_point,
+                // The stage's iterates are scored by its evaluator, `LaplaceContinuous`.
+                standing: StageStanding {
+                    objective: fit.objective,
+                    total_subjects: fit.total_subjects,
+                    failed_subjects: fit.failures.len(),
+                },
+                boundary_diagnostics: fit.boundary_diagnostics.clone(),
+                execution: fit.execution,
+                cost: StageCost {
+                    iterations: fit.iterations.len(),
+                    objective_evaluations: fit.laplace_evaluations as u64,
+                    gradient_evaluations: 0,
+                    wall_seconds,
+                },
+                latent_seed: fit.latent_seed.as_ref().map(|seed| LatentSeed {
+                    coordinates: "prior_whitened".into(),
+                    effects: seed.effects.clone(),
+                    source_covariance_factor: seed.covariance_factor.clone(),
+                    subjects: seed.subjects.clone(),
+                }),
+            }
+        }
     }
 }
 
 /// Runs one stage: `optimizer` on `config`'s objective from `initial`, and its result with its
-/// header. A first-order objective runs the recovery fitter, a marginal one `fit_with_optimizer`;
+/// header. A recovery objective runs its stage's fitter, a marginal one `fit_with_optimizer`;
 /// either refuses a request that does not belong to it by name.
 pub fn fit_stage(
     stage_id: &str,
@@ -303,14 +358,16 @@ pub fn fit_stage(
     config: &FitConfig,
 ) -> Result<StageResult> {
     let started = std::time::Instant::now();
-    let payload = if optimizer.fits_marginal_objective() {
-        StagePayload::MarginalFit(Box::new(crate::fit_with_optimizer(
-            optimizer, initial, population, policy, config,
-        )?))
-    } else {
-        StagePayload::FirstOrderGaussian(Box::new(crate::fit_first_order_gaussian(
-            initial, population, policy, config,
-        )?))
+    let payload = match optimizer.spec().objective {
+        ObjectiveSupport::MarginalIntegral => StagePayload::MarginalFit(Box::new(
+            crate::fit_with_optimizer(optimizer, initial, population, policy, config)?,
+        )),
+        ObjectiveSupport::FirstOrderGaussian => StagePayload::FirstOrderGaussian(Box::new(
+            crate::fit_first_order_gaussian(initial, population, policy, config)?,
+        )),
+        ObjectiveSupport::IterativeTwoStageGaussian => StagePayload::IterativeTwoStage(Box::new(
+            crate::fit_iterative_two_stage(initial, population, policy, config)?,
+        )),
     };
     Ok(StageResult::new(
         stage_id,

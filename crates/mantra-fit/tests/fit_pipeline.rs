@@ -67,6 +67,7 @@ fn first_order_stage(max_iterations: usize) -> StageRequest {
         on_failure: StageFailurePolicy::Stop,
         continuation: ContinuationPolicy::RequireConverged,
         transfer: Default::default(),
+        latent_seed: Default::default(),
     }
 }
 
@@ -82,6 +83,7 @@ fn laplace_stage(id: &str, from: Option<&str>) -> StageRequest {
         on_failure: StageFailurePolicy::Stop,
         continuation: ContinuationPolicy::RequireConverged,
         transfer: Default::default(),
+        latent_seed: Default::default(),
     }
 }
 
@@ -351,5 +353,119 @@ fn a_stage_request_states_only_what_it_changes() {
     assert_eq!(
         request.stages[1].config.gradient_tolerance,
         FitConfig::default().gradient_tolerance
+    );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Issue #307: the iterative two-stage stage hands its modes to the Laplace stage.
+
+fn iterative_two_stage_stage(max_iterations: usize) -> StageRequest {
+    StageRequest {
+        id: "its".into(),
+        optimizer: OptimizerKind::IterativeTwoStage,
+        config: FitConfig {
+            max_iterations,
+            population_objective: PopulationObjective::IterativeTwoStageGaussian,
+            ..FitConfig::default()
+        },
+        from: None,
+        on_failure: StageFailurePolicy::Stop,
+        continuation: ContinuationPolicy::AllowFiniteSeed,
+        transfer: Default::default(),
+        latent_seed: Default::default(),
+    }
+}
+
+/// The Laplace stage after an iterative two-stage one is exactly an ordinary Rtr fit from the
+/// transferred package started from the stage's modes: the values and the modes are all that
+/// cross, and every search still runs.
+#[test]
+fn the_laplace_stage_after_iterative_two_stage_is_an_ordinary_fit_from_its_modes() {
+    let package = far_start();
+    let population = oral_population();
+    let policy = RuntimePolicy::default();
+    let result = run_pipeline(
+        &package,
+        &population,
+        &policy,
+        &request(vec![
+            iterative_two_stage_stage(40),
+            laplace_stage("laplace", Some("its")),
+        ]),
+        &compile,
+    )
+    .unwrap();
+    assert_eq!((result.ran, result.failed), (2, 0), "{result:#?}");
+    let its = result.stage("its").unwrap();
+    assert!(its.iterative_two_stage().is_some());
+    assert_eq!(its.header.objective_name, "IterativeTwoStageGaussian");
+    let seed = its
+        .header
+        .latent_seed
+        .as_ref()
+        .expect("a finite stage carries its modes");
+    assert_eq!(seed.coordinates, "prior_whitened");
+    assert_eq!(seed.subjects.len(), population.subjects.len());
+    let record = result.stages[1].transfer_in.as_ref().unwrap();
+    assert_eq!(
+        record.latent_seed, "seeded",
+        "{:?}",
+        record.latent_seed_note
+    );
+    assert_eq!(result.authoritative_stage.as_deref(), Some("laplace"));
+    // Verified by reading it back: the stage result round-trips and its header is its payload's.
+    let text = serde_json::to_string(its).unwrap();
+    let back: mantra_fit::stage::StageResult = serde_json::from_str(&text).unwrap();
+    back.verified().unwrap();
+
+    // The same fit, run directly from the transferred package with the same modes.
+    let (transferred, _) =
+        mantra_fit::pipeline::handover_package(its, &package, &Default::default()).unwrap();
+    let plan = transferred.compile().unwrap();
+    let start = mantra_fit::pipeline::latent_start_of(seed, &plan, &Default::default()).unwrap();
+    let config = FitConfig {
+        max_iterations: 60,
+        latent_start: Some(std::sync::Arc::new(start)),
+        ..FitConfig::default()
+    };
+    let direct =
+        fit_with_optimizer(OptimizerKind::Rtr, &plan, &population, &policy, &config).unwrap();
+    let laplace = result.stage("laplace").unwrap().marginal_fit().unwrap();
+    let strip = |fit: &mantra_fit::FitResult| {
+        let mut fit = fit.clone();
+        for iteration in &mut fit.iterations {
+            iteration.evaluations = Default::default();
+        }
+        serde_json::to_string(&fit).unwrap()
+    };
+    assert_eq!(strip(laplace), strip(&direct));
+
+    // Discarded by declaration, the Laplace stage is the unseeded fit, and says so.
+    let mut discard = laplace_stage("laplace", Some("its"));
+    discard.latent_seed = mantra_fit::pipeline::LatentSeedPolicy::Discard;
+    let unseeded = run_pipeline(
+        &package,
+        &population,
+        &policy,
+        &request(vec![iterative_two_stage_stage(40), discard]),
+        &compile,
+    )
+    .unwrap();
+    let record = unseeded.stages[1].transfer_in.as_ref().unwrap();
+    assert_eq!(record.latent_seed, "discarded");
+    let cold = fit_with_optimizer(
+        OptimizerKind::Rtr,
+        &plan,
+        &population,
+        &policy,
+        &FitConfig {
+            max_iterations: 60,
+            ..FitConfig::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        strip(unseeded.stage("laplace").unwrap().marginal_fit().unwrap()),
+        strip(&cold)
     );
 }

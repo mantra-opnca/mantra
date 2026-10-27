@@ -56,8 +56,26 @@ pub fn fit_estimates_of(store: &Store, attempt_id: &str) -> Result<(FitResult, S
                  (issue #305)",
                 stage.header.objective_name
             ))),
+            StagePayload::IterativeTwoStage(_) => Err(invalid(format!(
+                "attempt {attempt_id} is a {} stage, which has no marginal fit estimates \
+                 (issue #307)",
+                stage.header.objective_name
+            ))),
         },
     }
+}
+
+/// The latent seed a stage attempt handed over, if its result carries one (issue #307: an
+/// iterative two-stage stage's modes, which a later stage's attempt reconverges and verifies).
+pub fn latent_seed_of(
+    store: &Store,
+    attempt_id: &str,
+) -> Result<Option<mantra_fit::stage::LatentSeed>> {
+    let (source, _, _) = source_fit(store, attempt_id)?;
+    Ok(match source {
+        SourceFit::Marginal(_) => None,
+        SourceFit::Stage(stage) => stage.header.latent_seed,
+    })
 }
 
 /// Where a fit attempt left its own objective: whether it converged and whether its reported

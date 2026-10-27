@@ -28,6 +28,12 @@ pub enum PopulationObjective {
         #[serde(default, skip_serializing_if = "is_full")]
         information: FirstOrderInformationVariant,
     },
+    /// The iterative two-stage recovery stage (issue #307, `docs/iterative-two-stage.md`): an EM
+    /// iteration with a Gaussian E-step at each subject's conditional mode, a moment update of
+    /// Omega and the declared `ConditionalGaussianMomentSurrogate` for the other parameters, whose
+    /// every iterate is evaluated by `LaplaceContinuous`. Not `LaplaceContinuous`, not FOCE/FOCEI,
+    /// not NONMEM's ITS. Only [`OptimizerKind::IterativeTwoStage`] runs it.
+    IterativeTwoStageGaussian,
 }
 
 fn is_full(variant: &FirstOrderInformationVariant) -> bool {
@@ -43,8 +49,13 @@ impl PopulationObjective {
     pub fn first_order(&self) -> Option<FirstOrderInformationVariant> {
         match *self {
             Self::FirstOrderGaussianContinuous { information } => Some(information),
-            Self::MarginalIntegral => None,
+            Self::MarginalIntegral | Self::IterativeTwoStageGaussian => None,
         }
+    }
+
+    /// Whether the objective is the iterative two-stage stage's (issue #307).
+    pub fn is_iterative_two_stage(&self) -> bool {
+        *self == Self::IterativeTwoStageGaussian
     }
 
     /// The objective's name as a result reports it; the marginal integral's is its
@@ -54,6 +65,9 @@ impl PopulationObjective {
             Self::MarginalIntegral => config.marginal_approximation.objective_name().to_string(),
             Self::FirstOrderGaussianContinuous { .. } => {
                 mantra_information::FIRST_ORDER_GAUSSIAN_OBJECTIVE.into()
+            }
+            Self::IterativeTwoStageGaussian => {
+                crate::iterative_two_stage::ITERATIVE_TWO_STAGE_OBJECTIVE.into()
             }
         }
     }
@@ -189,13 +203,20 @@ pub(crate) fn validate_population_objective(
     config: &FitConfig,
 ) -> Result<()> {
     let first_order = config.population_objective.first_order().is_some();
-    let fits_first_order =
-        optimizer.spec().objective == crate::ObjectiveSupport::FirstOrderGaussian;
+    let iterative = config.population_objective.is_iterative_two_stage();
+    let support = optimizer.spec().objective;
+    let fits_first_order = support == crate::ObjectiveSupport::FirstOrderGaussian;
+    let fits_iterative = support == crate::ObjectiveSupport::IterativeTwoStageGaussian;
     if first_order && !fits_first_order {
         return Err(MantraError::Validation(format!(
-            "{} optimizes the subject-marginal integral; the FirstOrderGaussianContinuous \
-             objective is optimized only by full-fisher-rao-trust-region (issue #305)",
-            optimizer.name()
+            "{} optimizes {}; the FirstOrderGaussianContinuous objective is optimized only by \
+             full-fisher-rao-trust-region (issue #305)",
+            optimizer.name(),
+            if fits_iterative {
+                "the IterativeTwoStageGaussian stage"
+            } else {
+                "the subject-marginal integral"
+            }
         )));
     }
     if fits_first_order && !first_order {
@@ -206,14 +227,36 @@ pub(crate) fn validate_population_objective(
             optimizer.name()
         )));
     }
-    if !first_order {
-        if config.fisher_rao.is_some() {
-            return Err(MantraError::Validation(
-                "fisher_rao rules are read only by the first-order recovery step \
-                 (full-fisher-rao-trust-region, issue #305)"
-                    .into(),
-            ));
-        }
+    if iterative && !fits_iterative {
+        return Err(MantraError::Validation(format!(
+            "{} does not run the IterativeTwoStageGaussian stage, which only iterative-two-stage \
+             does (issue #307)",
+            optimizer.name()
+        )));
+    }
+    if fits_iterative && !iterative {
+        return Err(MantraError::Validation(format!(
+            "{} runs the IterativeTwoStageGaussian stage; declare it \
+             (FitConfig::population_objective; `--population-objective \
+             iterative-two-stage-gaussian`) (issue #307)",
+            optimizer.name()
+        )));
+    }
+    if !first_order && config.fisher_rao.is_some() {
+        return Err(MantraError::Validation(
+            "fisher_rao rules are read only by the first-order recovery step \
+             (full-fisher-rao-trust-region, issue #305)"
+                .into(),
+        ));
+    }
+    if !iterative && config.iterative_two_stage.is_some() {
+        return Err(MantraError::Validation(
+            "iterative_two_stage rules are read only by the iterative two-stage stage \
+             (iterative-two-stage, issue #307)"
+                .into(),
+        ));
+    }
+    if !first_order && !iterative {
         return Ok(());
     }
     let mut ignored = Vec::new();
@@ -232,19 +275,37 @@ pub(crate) fn validate_population_objective(
     if !config.fixed_effect_metric.is_default() {
         ignored.push("fixed_effect_metric");
     }
-    if config.conditional_hessian_flag_below.is_some()
-        || config.stopping.conditional_hessian_stop_below.is_some()
+    if first_order
+        && (config.conditional_hessian_flag_below.is_some()
+            || config.stopping.conditional_hessian_stop_below.is_some())
     {
         ignored.push("conditional-Hessian audit (the objective has no Laplace blocks)");
     }
+    if iterative && config.stopping.conditional_hessian_stop_below.is_some() {
+        ignored.push(
+            "conditional_hessian_stop_below (the stage audits its Laplace blocks at the point it \
+             reports, with no per-iteration stop)",
+        );
+    }
     if !ignored.is_empty() {
-        return Err(MantraError::Validation(format!(
-            "the FirstOrderGaussianContinuous objective has no conditional-mode search and no \
-             marginal approximation, so {} would have no effect (issue #305)",
-            ignored.join(", ")
-        )));
+        return Err(MantraError::Validation(if first_order {
+            format!(
+                "the FirstOrderGaussianContinuous objective has no conditional-mode search and no \
+                 marginal approximation, so {} would have no effect (issue #305)",
+                ignored.join(", ")
+            )
+        } else {
+            format!(
+                "the IterativeTwoStageGaussian stage's E-step is the LaplaceContinuous evaluation \
+                 and its M-step takes no metric, so {} would have no effect (issue #307)",
+                ignored.join(", ")
+            )
+        }));
     }
     if let Some(rules) = &config.fisher_rao {
+        rules.validate()?;
+    }
+    if let Some(rules) = &config.iterative_two_stage {
         rules.validate()?;
     }
     Ok(())

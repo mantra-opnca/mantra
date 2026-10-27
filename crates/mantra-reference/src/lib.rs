@@ -4,6 +4,7 @@ use mantra_types::math;
 pub mod agq;
 pub mod diagnostics;
 pub mod distributions;
+pub mod em;
 pub mod frem;
 pub mod frem_trajectory;
 pub mod generic_ode_transit;

@@ -1,0 +1,764 @@
+//! Which individual parameters are mu-referenced (issue #307): `g(P_i) = g(theta) + eta_j + r_i`,
+//! with `g` the chart of `theta`'s domain, `eta_j` one subject-level effect and `r_i` terms that read
+//! neither. Where it holds, `theta` enters the complete-data likelihood only through the prior of
+//! `phi_i = g(theta) + eta_j`, so an EM M-step updates it in closed form
+//! (`docs/iterative-two-stage.md`).
+//!
+//! The decomposition has two sources, and nothing else decides it:
+//!
+//! - **declared**: a `bounded_variability` declaration (issue #109) states it, and its desugaring
+//!   emits a [`DeclaredMuReference`] at the one site where it expands the declaration;
+//! - **proved**: a structural rewrite of a hand-written expression, on the pattern of
+//!   `affine_state.rs` (issue #139): `theta * exp(S)` and `exp(ln theta + S)` on a positive
+//!   `theta`, `theta + S` on a real one, with `S` a sum holding the effect once.
+//!
+//! Either is then held to the plan-wide rule that `theta` and `eta_j` are read nowhere else: no
+//! other expression, component field, likelihood field or declaration outside their own
+//! declarations names them. Ids are compared, never names' spellings.
+
+use std::collections::BTreeSet;
+
+use mantra_types::math;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::{
+    BoundedVariabilityForm, Expression, ParameterDomain, ParameterRole, ScientificModel, SemanticId,
+};
+
+/// The chart `g` of a mu-referenced population parameter's domain, on which the effect is added.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum MuChart {
+    /// `g(theta) = theta` (a `real` domain).
+    Identity,
+    /// `g(theta) = ln theta` (a `positive` domain).
+    Log,
+    /// `g(theta) = ln(theta - lower)` (a `greater_than` domain).
+    ShiftedLog { lower: f64 },
+    /// `g(theta) = ln((theta - lower) / (upper - theta))` (a `bounded` domain).
+    Logit { lower: f64, upper: f64 },
+    /// `g(theta) = ln(upper - theta)` (a `less_than` domain). The effect enters with a minus sign
+    /// on the parameter (`P = upper - (upper - theta) exp(S)`), and with a plus sign on `g`.
+    ReflectedLog { upper: f64 },
+}
+
+impl MuChart {
+    /// `g(theta)`.
+    pub fn forward(&self, theta: f64) -> f64 {
+        match *self {
+            Self::Identity => theta,
+            Self::Log => math::ln(theta),
+            Self::ShiftedLog { lower } => math::ln(theta - lower),
+            Self::Logit { lower, upper } => math::ln((theta - lower) / (upper - theta)),
+            Self::ReflectedLog { upper } => math::ln(upper - theta),
+        }
+    }
+
+    /// `g^-1(c)`.
+    pub fn inverse(&self, c: f64) -> f64 {
+        match *self {
+            Self::Identity => c,
+            Self::Log => math::exp(c),
+            Self::ShiftedLog { lower } => lower + math::exp(c),
+            Self::Logit { lower, upper } => {
+                // `lower + (upper - lower) expit(c)`, written so a large |c| rounds to a bound's
+                // neighbourhood rather than overflowing.
+                let e = math::exp(-c.abs());
+                let expit = if c >= 0.0 {
+                    1.0 / (1.0 + e)
+                } else {
+                    e / (1.0 + e)
+                };
+                lower + (upper - lower) * expit
+            }
+            Self::ReflectedLog { upper } => upper - math::exp(c),
+        }
+    }
+}
+
+/// Where a mu-reference comes from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum MuReferenceSource {
+    /// A `bounded_variability` declaration states it.
+    Declared { declaration: SemanticId },
+    /// The individual parameter's expression was proved to have the form.
+    Proved,
+}
+
+/// One mu-referenced individual parameter.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MuReference {
+    /// The individual parameter `P`.
+    pub parameter: SemanticId,
+    /// Its population parameter `theta`.
+    pub population: SemanticId,
+    /// The one subject-level effect added on `g`.
+    pub effect: SemanticId,
+    pub chart: MuChart,
+    pub source: MuReferenceSource,
+    /// Terms `beta * x` added on the chart, each with a coefficient read nowhere else and a
+    /// data-only regressor: what joins the closed form's regression when the regressor is
+    /// constant within each subject (the fit decides that on the bound plan). Data-only terms with
+    /// no coefficient (a fixed allometric adjustment such as `(WT/70)^0.75`) are known offsets and
+    /// are not listed; a term of any other shape leaves its parameters to the surrogate.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub covariate_terms: Vec<MuCovariateTerm>,
+}
+
+/// One covariate term of a mu-referenced parameter: `coefficient * regressor` on its chart.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MuCovariateTerm {
+    pub coefficient: SemanticId,
+    /// A data-only expression (constants and covariates).
+    #[schemars(with = "serde_json::Value")]
+    pub regressor: Expression,
+}
+
+/// Why an individual parameter that reads a random effect is not mu-referenced. Every such
+/// parameter's population and effects are moved by the surrogate's conditional-maximization step
+/// instead.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum NotMuReferencedReason {
+    /// The expression is not one of the proved forms.
+    FormNotRecognized,
+    /// More than one random effect enters it.
+    SeveralRandomEffects { effects: Vec<SemanticId> },
+    /// Its effect is read through a declared transform, so it does not enter additively.
+    TransformedEffect { effect: SemanticId },
+    /// Its effect is not a subject-level effect.
+    NotSubjectLevel { effect: SemanticId },
+    /// The chart its form adds the effect on is not its population parameter's domain's chart.
+    DomainChart { population: SemanticId },
+    /// Its population parameter is not a structural parameter.
+    PopulationNotStructural { population: SemanticId },
+    /// Its population parameter is read outside this individual parameter.
+    PopulationReadElsewhere { population: SemanticId },
+    /// Its effect is read outside this individual parameter.
+    EffectReadElsewhere { effect: SemanticId },
+    /// Another parameter that reads the same population parameter or effect claims it too.
+    Shared,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NotMuReferenced {
+    pub parameter: SemanticId,
+    pub reason: NotMuReferencedReason,
+}
+
+/// The plan's mu-reference analysis: every individual parameter that reads a subject-level random
+/// effect is either referenced or not, with its reason.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MuReferenceAnalysis {
+    pub referenced: Vec<MuReference>,
+    pub not_referenced: Vec<NotMuReferenced>,
+}
+
+impl MuReferenceAnalysis {
+    /// The mu-reference of `parameter`'s population parameter, if any.
+    pub fn of_population(&self, population: &SemanticId) -> Option<&MuReference> {
+        self.referenced.iter().find(|r| r.population == *population)
+    }
+}
+
+/// What a `bounded_variability` desugaring states about the declaration it expanded: emitted at
+/// that one site (`ScientificModel::desugar_bounded_variability`), never re-derived from the
+/// expression it wrote.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DeclaredMuReference {
+    pub declaration: SemanticId,
+    pub parameter: SemanticId,
+    pub population: SemanticId,
+    pub form: BoundedVariabilityForm,
+    pub domain: ParameterDomain,
+    pub effects: Vec<SemanticId>,
+    /// The declaration's chart terms, which must read neither the population parameter nor the
+    /// effect.
+    pub chart_terms: Vec<Expression>,
+}
+
+fn chart_of_declared(form: BoundedVariabilityForm, domain: ParameterDomain) -> Option<MuChart> {
+    match (form, domain) {
+        (BoundedVariabilityForm::Additive, ParameterDomain::Real) => Some(MuChart::Identity),
+        (BoundedVariabilityForm::Exponential, ParameterDomain::Positive) => Some(MuChart::Log),
+        (BoundedVariabilityForm::Exponential, ParameterDomain::GreaterThan { lower }) => {
+            Some(MuChart::ShiftedLog { lower })
+        }
+        (BoundedVariabilityForm::InverseLogit, ParameterDomain::Bounded { lower, upper }) => {
+            Some(MuChart::Logit { lower, upper })
+        }
+        (BoundedVariabilityForm::ReflectedExponential, ParameterDomain::LessThan { upper }) => {
+            Some(MuChart::ReflectedLog { upper })
+        }
+        _ => None,
+    }
+}
+
+/// The ids an expression reads through leaves of kind `op`.
+fn leaf_ids(expression: &Expression, op: &str) -> BTreeSet<SemanticId> {
+    crate::expression_leaf_ids(expression, op)
+}
+
+fn reads(expression: &Expression, id: &SemanticId) -> bool {
+    leaf_ids(expression, "fixed").contains(id)
+        || leaf_ids(expression, "random_effect").contains(id)
+        || leaf_ids(expression, "transformed_random_effect").contains(id)
+}
+
+/// The summands of `expression` read as a sum (an `add` node's arguments, or the expression itself).
+fn summands(expression: &Expression) -> Vec<&Expression> {
+    match expression {
+        Expression::Add { args } => args.iter().collect(),
+        other => vec![other],
+    }
+}
+
+/// A proved form: the population parameter and the chart its effect is added on.
+struct ProvedForm {
+    population: SemanticId,
+    chart_kind: ProvedChart,
+}
+
+#[derive(Clone, Copy)]
+enum ProvedChart {
+    Identity,
+    Log,
+}
+
+/// Whether `sum`, read as a sum, holds `effect` as exactly one bare summand and nothing else that
+/// reads it or `population`.
+fn sum_holds_effect_once(
+    sum: &[&Expression],
+    effect: &SemanticId,
+    population: &SemanticId,
+) -> bool {
+    let mut bare = 0;
+    for term in sum {
+        match term {
+            Expression::RandomEffect { id } if id == effect => bare += 1,
+            other => {
+                if reads(other, effect) || reads(other, population) {
+                    return false;
+                }
+            }
+        }
+    }
+    bare == 1
+}
+
+/// The structural proof over one expression with exactly one random effect `effect`.
+fn prove(expression: &Expression, effect: &SemanticId) -> Option<ProvedForm> {
+    // `theta + S` (identity chart).
+    if let Expression::Add { args } = expression {
+        let fixed_bare: Vec<&SemanticId> = args
+            .iter()
+            .filter_map(|a| match a {
+                Expression::Fixed { id } => Some(id),
+                _ => None,
+            })
+            .collect();
+        for population in fixed_bare {
+            let rest: Vec<&Expression> = args
+                .iter()
+                .filter(|a| !matches!(a, Expression::Fixed { id } if id == population))
+                .collect();
+            let once = args
+                .iter()
+                .filter(|a| matches!(a, Expression::Fixed { id } if id == population))
+                .count()
+                == 1;
+            if once && sum_holds_effect_once(&rest, effect, population) {
+                return Some(ProvedForm {
+                    population: population.clone(),
+                    chart_kind: ProvedChart::Identity,
+                });
+            }
+        }
+    }
+    // `theta * exp(S) * F` (log chart), every other factor reading neither.
+    if let Expression::Multiply { args } = expression {
+        let fixed_bare: Vec<&SemanticId> = args
+            .iter()
+            .filter_map(|a| match a {
+                Expression::Fixed { id } => Some(id),
+                _ => None,
+            })
+            .collect();
+        for population in fixed_bare {
+            let mut theta_factors = 0;
+            let mut exp_factors = 0;
+            let mut clean = true;
+            for factor in args {
+                match factor {
+                    Expression::Fixed { id } if id == population => theta_factors += 1,
+                    Expression::Exp { arg } if reads(arg, effect) => {
+                        if sum_holds_effect_once(&summands(arg), effect, population) {
+                            exp_factors += 1;
+                        } else {
+                            clean = false;
+                        }
+                    }
+                    other => {
+                        if reads(other, effect) || reads(other, population) {
+                            clean = false;
+                        }
+                    }
+                }
+            }
+            if clean && theta_factors == 1 && exp_factors == 1 {
+                return Some(ProvedForm {
+                    population: population.clone(),
+                    chart_kind: ProvedChart::Log,
+                });
+            }
+        }
+    }
+    // `exp(ln theta + S)` (log chart).
+    if let Expression::Exp { arg } = expression {
+        let sum = summands(arg);
+        for term in &sum {
+            if let Expression::Log { arg: inner } = term {
+                if let Expression::Fixed { id: population } = inner.as_ref() {
+                    let rest: Vec<&Expression> = sum
+                        .iter()
+                        .filter(|t| !std::ptr::eq(**t, *term))
+                        .copied()
+                        .collect();
+                    if sum_holds_effect_once(&rest, effect, population) {
+                        return Some(ProvedForm {
+                            population: population.clone(),
+                            chart_kind: ProvedChart::Log,
+                        });
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+/// The leaf kinds a data-only expression may not read: parameters, effects, states and every
+/// record-level leaf.
+const NOT_DATA: [&str; 19] = [
+    "fixed",
+    "random_effect",
+    "transformed_random_effect",
+    "individual",
+    "state",
+    "prediction",
+    "observation",
+    "lloq",
+    "uloq",
+    "lag",
+    "has_lag",
+    "dt",
+    "summary",
+    "has_summary",
+    "has_covariate_occurred",
+    "categorical_covariate_equals",
+    "mixture_class_equals",
+    "omega",
+    "sigma",
+];
+
+fn reads_any_op(value: &Value, ops: &[&str]) -> bool {
+    match value {
+        Value::Object(object) => {
+            object
+                .get("op")
+                .and_then(Value::as_str)
+                .is_some_and(|op| ops.contains(&op))
+                || object.values().any(|v| reads_any_op(v, ops))
+        }
+        Value::Array(items) => items.iter().any(|v| reads_any_op(v, ops)),
+        _ => false,
+    }
+}
+
+/// Whether `expression` reads only constants and covariates.
+pub fn is_data_only(expression: &Expression) -> bool {
+    serde_json::to_value(expression).is_ok_and(|value| !reads_any_op(&value, &NOT_DATA))
+}
+
+/// The value of a data-only expression (`is_data_only`) at one subject's resolved covariates.
+pub fn evaluate_data_expression(
+    expression: &Expression,
+    covariates: &std::collections::BTreeMap<SemanticId, f64>,
+) -> mantra_types::Result<f64> {
+    if !is_data_only(expression) {
+        return Err(mantra_types::MantraError::Validation(
+            "a regressor reads something other than constants and covariates".into(),
+        ));
+    }
+    crate::evaluate_expression(
+        expression,
+        &std::collections::BTreeMap::new(),
+        covariates,
+        &std::collections::BTreeMap::new(),
+        &mut std::collections::BTreeMap::new(),
+        &mut BTreeSet::new(),
+        None,
+    )
+}
+
+/// The covariates a data-only expression reads.
+pub fn covariates_read(expression: &Expression) -> BTreeSet<SemanticId> {
+    leaf_ids(expression, "covariate")
+}
+
+/// What one summand on a chart is.
+enum Summand {
+    /// `beta * x` with `x` data-only.
+    Term(MuCovariateTerm),
+    /// Data only: a known offset.
+    Offset,
+    /// Anything else.
+    Other,
+}
+
+fn product(mut factors: Vec<Expression>) -> Expression {
+    if factors.len() == 1 {
+        factors.remove(0)
+    } else {
+        Expression::Multiply { args: factors }
+    }
+}
+
+fn classify(summand: &Expression) -> Summand {
+    if is_data_only(summand) {
+        return Summand::Offset;
+    }
+    if let Expression::Multiply { args } = summand {
+        let coefficients: Vec<&SemanticId> = args
+            .iter()
+            .filter_map(|a| match a {
+                Expression::Fixed { id } => Some(id),
+                _ => None,
+            })
+            .collect();
+        let rest: Vec<Expression> = args
+            .iter()
+            .filter(|a| !matches!(a, Expression::Fixed { .. }))
+            .cloned()
+            .collect();
+        if coefficients.len() == 1 && !rest.is_empty() && rest.iter().all(is_data_only) {
+            return Summand::Term(MuCovariateTerm {
+                coefficient: coefficients[0].clone(),
+                regressor: product(rest),
+            });
+        }
+    }
+    Summand::Other
+}
+
+/// The covariate terms of a parameter's chart value: the summands of `S` and, on the log chart,
+/// the other factors of the product (`x^beta` is `beta ln x` on the chart).
+fn covariate_terms(
+    expression: &Expression,
+    declared: Option<&DeclaredMuReference>,
+    population: &SemanticId,
+    effect: &SemanticId,
+) -> Vec<MuCovariateTerm> {
+    let mut terms = Vec::new();
+    let take = |summand: &Expression, terms: &mut Vec<MuCovariateTerm>| {
+        if let Summand::Term(term) = classify(summand) {
+            terms.push(term);
+        }
+    };
+    let is_effect = |e: &Expression| matches!(e, Expression::RandomEffect { id } if id == effect);
+    let is_population = |e: &Expression| matches!(e, Expression::Fixed { id } if id == population);
+    if let Some(declaration) = declared {
+        for term in &declaration.chart_terms {
+            take(term, &mut terms);
+        }
+        return terms;
+    }
+    match expression {
+        Expression::Add { args } => {
+            for summand in args.iter().filter(|a| !is_effect(a) && !is_population(a)) {
+                take(summand, &mut terms);
+            }
+        }
+        Expression::Multiply { args } => {
+            for factor in args.iter().filter(|a| !is_population(a)) {
+                match factor {
+                    Expression::Exp { arg } => {
+                        for summand in summands(arg).into_iter().filter(|a| !is_effect(a)) {
+                            take(summand, &mut terms);
+                        }
+                    }
+                    Expression::Pow { base, exponent } => {
+                        if let Expression::Fixed { id } = exponent.as_ref() {
+                            if is_data_only(base) {
+                                terms.push(MuCovariateTerm {
+                                    coefficient: id.clone(),
+                                    regressor: Expression::Log { arg: base.clone() },
+                                });
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        Expression::Exp { arg } => {
+            for summand in summands(arg).into_iter().filter(|a| {
+                !is_effect(a) && !matches!(a, Expression::Log { arg } if is_population(arg))
+            }) {
+                take(summand, &mut terms);
+            }
+        }
+        _ => {}
+    }
+    terms
+}
+
+/// Every occurrence of `id` in `value`: a leaf `{"op": .., "id": id}` or any string equal to it.
+fn occurrences(value: &Value, id: &str) -> usize {
+    match value {
+        Value::String(s) => usize::from(s == id),
+        Value::Array(items) => items.iter().map(|v| occurrences(v, id)).sum(),
+        Value::Object(object) => object.values().map(|v| occurrences(v, id)).sum(),
+        _ => 0,
+    }
+}
+
+/// How many times `id` is named in `model` outside its own declarations (`parameters`,
+/// `random_effects`, `bounded_variability`) and outside the individual parameter `except`.
+fn read_elsewhere(model: &Value, id: &str, except: &SemanticId) -> usize {
+    let Value::Object(object) = model else {
+        return 0;
+    };
+    object
+        .iter()
+        .map(|(key, value)| match key.as_str() {
+            "parameters" | "random_effects" | "bounded_variability" | "id" => 0,
+            "individual_parameters" => value
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|parameter| parameter["id"].as_str() != Some(except.0.as_str()))
+                .map(|parameter| occurrences(parameter, id))
+                .sum(),
+            _ => occurrences(value, id),
+        })
+        .sum()
+}
+
+/// The mu-reference analysis of a fully desugared model, with the declarations its
+/// `bounded_variability` pass emitted.
+pub(crate) fn analyze(
+    desugared: &ScientificModel,
+    declared: &[DeclaredMuReference],
+) -> MuReferenceAnalysis {
+    let subject_effects: BTreeSet<SemanticId> = desugared
+        .random_effects
+        .iter()
+        .filter(|block| block.level.is_subject())
+        .flat_map(|block| block.effects.iter().cloned())
+        .collect();
+    let transformed: BTreeSet<SemanticId> = desugared
+        .random_effect_transforms
+        .iter()
+        .map(|t| t.effect.clone())
+        .collect();
+    let written = serde_json::to_value(desugared).unwrap_or(Value::Null);
+
+    let mut candidates: Vec<Result<MuReference, NotMuReferenced>> = Vec::new();
+    for parameter in &desugared.individual_parameters {
+        let not = |reason| {
+            Err(NotMuReferenced {
+                parameter: parameter.id.clone(),
+                reason,
+            })
+        };
+        let declaration = declared.iter().find(|d| d.parameter == parameter.id);
+        let effects: Vec<SemanticId> = match declaration {
+            Some(d) => d.effects.clone(),
+            None => {
+                let mut all: BTreeSet<SemanticId> =
+                    leaf_ids(&parameter.expression, "random_effect");
+                all.extend(leaf_ids(&parameter.expression, "transformed_random_effect"));
+                all.into_iter().collect()
+            }
+        };
+        if effects.is_empty() {
+            continue;
+        }
+        if effects.len() > 1 {
+            candidates.push(not(NotMuReferencedReason::SeveralRandomEffects { effects }));
+            continue;
+        }
+        let effect = effects[0].clone();
+        if !subject_effects.contains(&effect) {
+            candidates.push(not(NotMuReferencedReason::NotSubjectLevel { effect }));
+            continue;
+        }
+        if transformed.contains(&effect) {
+            candidates.push(not(NotMuReferencedReason::TransformedEffect { effect }));
+            continue;
+        }
+        let (population, chart, source) = match declaration {
+            Some(d) => {
+                let Some(chart) = chart_of_declared(d.form, d.domain) else {
+                    candidates.push(not(NotMuReferencedReason::DomainChart {
+                        population: d.population.clone(),
+                    }));
+                    continue;
+                };
+                if d.chart_terms
+                    .iter()
+                    .any(|t| reads(t, &d.population) || reads(t, &effect))
+                {
+                    candidates.push(not(NotMuReferencedReason::FormNotRecognized));
+                    continue;
+                }
+                (
+                    d.population.clone(),
+                    chart,
+                    MuReferenceSource::Declared {
+                        declaration: d.declaration.clone(),
+                    },
+                )
+            }
+            None => {
+                let Some(form) = prove(&parameter.expression, &effect) else {
+                    candidates.push(not(NotMuReferencedReason::FormNotRecognized));
+                    continue;
+                };
+                let domain = desugared
+                    .parameters
+                    .iter()
+                    .find(|p| p.id == form.population)
+                    .map(|p| p.domain);
+                let chart = match (form.chart_kind, domain) {
+                    (ProvedChart::Identity, Some(ParameterDomain::Real)) => MuChart::Identity,
+                    (ProvedChart::Log, Some(ParameterDomain::Positive)) => MuChart::Log,
+                    _ => {
+                        candidates.push(not(NotMuReferencedReason::DomainChart {
+                            population: form.population,
+                        }));
+                        continue;
+                    }
+                };
+                (form.population, chart, MuReferenceSource::Proved)
+            }
+        };
+        let structural = desugared
+            .parameters
+            .iter()
+            .any(|p| p.id == population && p.role == ParameterRole::Structural);
+        if !structural {
+            candidates.push(not(NotMuReferencedReason::PopulationNotStructural {
+                population,
+            }));
+            continue;
+        }
+        if read_elsewhere(&written, &population.0, &parameter.id) > 0 {
+            candidates.push(not(NotMuReferencedReason::PopulationReadElsewhere {
+                population,
+            }));
+            continue;
+        }
+        if read_elsewhere(&written, &effect.0, &parameter.id) > 0 {
+            candidates.push(not(NotMuReferencedReason::EffectReadElsewhere { effect }));
+            continue;
+        }
+        // A coefficient read anywhere but this one term (another parameter, another term, a
+        // likelihood) is not this parameter's: it stays with the surrogate.
+        let mut covariate_terms =
+            covariate_terms(&parameter.expression, declaration, &population, &effect);
+        let counts: Vec<usize> = covariate_terms
+            .iter()
+            .map(|t| {
+                covariate_terms
+                    .iter()
+                    .filter(|u| u.coefficient == t.coefficient)
+                    .count()
+            })
+            .collect();
+        let mut kept = Vec::new();
+        for (term, count) in covariate_terms.drain(..).zip(counts) {
+            let structural = desugared
+                .parameters
+                .iter()
+                .any(|p| p.id == term.coefficient && p.role == ParameterRole::Structural);
+            if count == 1
+                && structural
+                && read_elsewhere(&written, &term.coefficient.0, &parameter.id) == 0
+            {
+                kept.push(term);
+            }
+        }
+        candidates.push(Ok(MuReference {
+            parameter: parameter.id.clone(),
+            population,
+            effect,
+            chart,
+            source,
+            covariate_terms: kept,
+        }));
+    }
+
+    // A population parameter or effect two candidates claim is nobody's (the read-elsewhere rule
+    // already refuses it; this keeps the analysis a function, whatever the order).
+    let claimed = |pick: fn(&MuReference) -> &SemanticId| {
+        let mut seen: BTreeSet<SemanticId> = BTreeSet::new();
+        let mut shared: BTreeSet<SemanticId> = BTreeSet::new();
+        for reference in candidates.iter().flatten() {
+            if !seen.insert(pick(reference).clone()) {
+                shared.insert(pick(reference).clone());
+            }
+        }
+        shared
+    };
+    let shared_population = claimed(|r| &r.population);
+    let shared_effect = claimed(|r| &r.effect);
+    let mut analysis = MuReferenceAnalysis::default();
+    for candidate in candidates {
+        match candidate {
+            Ok(reference)
+                if shared_population.contains(&reference.population)
+                    || shared_effect.contains(&reference.effect) =>
+            {
+                analysis.not_referenced.push(NotMuReferenced {
+                    parameter: reference.parameter,
+                    reason: NotMuReferencedReason::Shared,
+                })
+            }
+            Ok(reference) => analysis.referenced.push(reference),
+            Err(not) => analysis.not_referenced.push(not),
+        }
+    }
+    analysis
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_charts_invert() {
+        for chart in [
+            MuChart::Identity,
+            MuChart::Log,
+            MuChart::ShiftedLog { lower: 2.0 },
+            MuChart::Logit {
+                lower: -1.0,
+                upper: 3.0,
+            },
+            MuChart::ReflectedLog { upper: 5.0 },
+        ] {
+            let theta = 2.5;
+            let back = chart.inverse(chart.forward(theta));
+            assert!((back - theta).abs() < 1e-12, "{chart:?}: {back}");
+        }
+    }
+}

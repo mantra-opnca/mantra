@@ -18,6 +18,7 @@ mod derivatives;
 mod descent;
 mod dispatch;
 mod episode;
+pub mod expectation_maximization;
 mod finalize;
 pub mod first_order;
 #[doc(hidden)]
@@ -43,6 +44,7 @@ pub mod group_occasion_uncertainty;
 pub mod group_uncertainty;
 #[doc(hidden)]
 pub mod intrinsic_hessian;
+pub mod iterative_two_stage;
 #[doc(hidden)]
 pub mod joint_simultaneous;
 mod line_search;
@@ -92,6 +94,10 @@ pub use group_uncertainty::{
     GROUP_PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
 };
 pub use intrinsic_hessian::fit_rtr_intrinsic_experimental;
+pub use iterative_two_stage::{
+    fit_iterative_two_stage, FailedSubjectPolicy, IterativeTwoStageFitResult,
+    IterativeTwoStagePolicy, IterativeTwoStageStop, ITERATIVE_TWO_STAGE_OBJECTIVE,
+};
 pub use mantra_information::block_evaluations::{BlockEvaluationReport, EvaluatedBlock};
 pub use metric_spectrum::{
     spectrum_without_ridge, EigenvalueSign, MetricOutcome, MetricSpectrum, SpectralDirection,

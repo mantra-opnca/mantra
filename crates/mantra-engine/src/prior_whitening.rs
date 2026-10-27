@@ -555,6 +555,26 @@ impl PriorWhitening {
     }
 }
 
+/// `W^-1` from the lower Cholesky factor of `W`, by one pair of triangular solves per column and
+/// symmetrized: the whitened conditional covariance an EM E-step reads (issue #307). The factor is
+/// the one the caller already formed; nothing is factored here.
+pub fn inverse_from_cholesky(lower: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
+    let n = lower.len();
+    let mut columns = Vec::with_capacity(n);
+    for j in 0..n {
+        let mut basis = vec![0.0; n];
+        basis[j] = 1.0;
+        columns.push(solve_cholesky(lower, &basis)?);
+    }
+    Ok((0..n)
+        .map(|i| {
+            (0..n)
+                .map(|j| 0.5 * (columns[j][i] + columns[i][j]))
+                .collect()
+        })
+        .collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

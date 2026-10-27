@@ -95,6 +95,17 @@ pub struct FitConfig {
     /// objective.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fisher_rao: Option<crate::FisherRaoTrustRegionPolicy>,
+    /// The declared rules of the iterative two-stage recovery stage (issue #307); `None` is the
+    /// default policy and serializes to nothing. Refused by name for any other objective.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub iterative_two_stage: Option<crate::IterativeTwoStagePolicy>,
+    /// Conditional modes to start each subject's first mode search from (issue #307): a stage
+    /// hand-over's latent seed, set by the pipeline or `mantra fit --latent-seed` on the fit's own
+    /// copy of the configuration, never part of a serialized request. Every search still runs; a
+    /// seed only chooses where it begins. Read by the fitters that start through the shared run
+    /// context.
+    #[serde(skip)]
+    pub latent_start: Option<std::sync::Arc<crate::pipeline::LatentStart>>,
 }
 
 /// The default of [`FitConfig::covariance_pivot_floor`]: the fraction at or below which
@@ -124,6 +135,8 @@ impl Default for FitConfig {
             global_search: None,
             population_objective: crate::PopulationObjective::default(),
             fisher_rao: None,
+            iterative_two_stage: None,
+            latent_start: None,
         }
     }
 }

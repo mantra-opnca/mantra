@@ -78,10 +78,16 @@ fn every_supported_optimizer_converges_to_a_stationary_point_on_a_subject_level_
     ];
     OptimizerKind::require_accounted_for(
         &cases.map(|(optimizer, _, _)| optimizer),
-        &[(
-            OptimizerKind::FullFisherRaoTrustRegion,
-            "its objective refuses residual-effect bindings (issue #305)",
-        )],
+        &[
+            (
+                OptimizerKind::FullFisherRaoTrustRegion,
+                "its objective refuses residual-effect bindings (issue #305)",
+            ),
+            (
+                OptimizerKind::IterativeTwoStage,
+                "a recovery stage whose result is a stage result, not a marginal fit (issue #307)",
+            ),
+        ],
     )
     .expect("every optimizer is covered");
     for (optimizer, config, require_converged) in cases {

@@ -28,7 +28,7 @@ use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::stage::{fit_stage, StageCost, StageResult};
+use crate::stage::{fit_stage, LatentSeed, StageCost, StageResult};
 use crate::{FitConfig, OptimizerKind};
 
 pub const FIT_PIPELINE_REQUEST_SCHEMA: &str = "mantra.fit-pipeline-request/v1alpha1";
@@ -79,6 +79,9 @@ pub struct StageRequest {
     /// How the source stage's estimates are written into this stage's start.
     #[serde(default)]
     pub transfer: EstimateTransferRequest,
+    /// What the stage does with a latent seed its source hands over (issue #307).
+    #[serde(default, skip_serializing_if = "LatentSeedPolicy::is_default")]
+    pub latent_seed: LatentSeedPolicy,
 }
 
 /// An ordered list of stages.
@@ -158,8 +161,110 @@ pub struct TransferRecord {
     pub continued_from_unconverged: bool,
     /// The source state not carried over.
     pub discarded: Vec<String>,
-    /// `none`, or `discarded` for a source that carried a latent seed.
+    /// `none` (the source carried no latent seed), `seeded` (its modes start the destination's
+    /// searches) or `discarded`.
     pub latent_seed: String,
+    /// Why a seed was discarded, or what it seeded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub latent_seed_note: Option<String>,
+}
+
+/// What a stage does with a latent seed its source hands over (issue #307).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LatentSeedPolicy {
+    /// Start every subject's first mode search from the source's mode; every search still runs.
+    #[default]
+    Use,
+    Discard,
+}
+
+impl LatentSeedPolicy {
+    pub fn is_default(&self) -> bool {
+        *self == Self::Use
+    }
+}
+
+/// Conditional modes in latent units, by subject, ordered as the destination plan's effects.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LatentStart {
+    pub modes: Vec<(mantra_types::SubjectId, Vec<f64>)>,
+}
+
+/// Whether `optimizer` starts its fit from conditional modes (through the shared run context).
+pub fn starts_from_modes(optimizer: OptimizerKind) -> bool {
+    matches!(
+        optimizer,
+        OptimizerKind::NaturalGradient
+            | OptimizerKind::Fisher
+            | OptimizerKind::Euclidean
+            | OptimizerKind::Bfgs
+            | OptimizerKind::Lbfgs
+            | OptimizerKind::Rbfgs
+            | OptimizerKind::Rtr
+            | OptimizerKind::IterativeTwoStage
+    )
+}
+
+/// The destination's start from a source's latent seed: each subject's `eta = L z` in the
+/// source's effects, renamed by `mappings` and placed in `plan`'s effect order. Refused, with why,
+/// where the seed is not in the whitened basis or its effects are not exactly the plan's.
+pub fn latent_start_of(
+    seed: &LatentSeed,
+    plan: &ExecutableModelPlan,
+    mappings: &std::collections::BTreeMap<String, String>,
+) -> std::result::Result<LatentStart, String> {
+    if seed.coordinates != "prior_whitened" {
+        return Err(format!(
+            "the seed is in `{}` coordinates, not prior_whitened",
+            seed.coordinates
+        ));
+    }
+    let q = seed.effects.len();
+    if seed.source_covariance_factor.len() != q {
+        return Err("the seed's factor does not match its effects".into());
+    }
+    let renamed: Vec<String> = seed
+        .effects
+        .iter()
+        .map(|e| mappings.get(e).cloned().unwrap_or_else(|| e.clone()))
+        .collect();
+    let target: Vec<String> = plan.eta_ids.iter().map(|e| e.0.clone()).collect();
+    let mut order = Vec::with_capacity(target.len());
+    for effect in &target {
+        match renamed.iter().position(|e| e == effect) {
+            Some(position) => order.push(position),
+            None => {
+                return Err(format!(
+                    "the destination's effect {effect} has no mode in the seed"
+                ))
+            }
+        }
+    }
+    if target.len() != q {
+        return Err(format!(
+            "the seed holds {q} effects and the destination {}",
+            target.len()
+        ));
+    }
+    let lower = &seed.source_covariance_factor;
+    let mut modes = Vec::with_capacity(seed.subjects.len());
+    for (subject, z) in &seed.subjects {
+        if z.len() != q {
+            return Err(format!(
+                "subject {}'s seed has the wrong dimension",
+                subject.0
+            ));
+        }
+        let eta: Vec<f64> = (0..q)
+            .map(|i| (0..=i).map(|k| lower[i][k] * z[k]).sum())
+            .collect();
+        if !eta.iter().all(|v| v.is_finite()) {
+            return Err(format!("subject {}'s seed is not finite", subject.0));
+        }
+        modes.push((subject.clone(), order.iter().map(|&p| eta[p]).collect()));
+    }
+    Ok(LatentStart { modes })
 }
 
 /// What became of one declared stage.
@@ -313,7 +418,7 @@ pub fn run_pipeline(
             }
             skip_until = None;
         }
-        let (start, transfer_in) = match &stage.from {
+        let (start, mut transfer_in) = match &stage.from {
             None => (Ok(package.clone()), None),
             Some(from) => {
                 let source = stages.iter().find(|s| &s.stage_id == from);
@@ -345,6 +450,7 @@ pub fn run_pipeline(
                                     "none"
                                 }
                                 .into(),
+                                latent_seed_note: None,
                             }),
                         ),
                         Err(error) => (Err(error), None),
@@ -365,14 +471,29 @@ pub fn run_pipeline(
             }
         };
         let attempt_started = std::time::Instant::now();
+        let seed = stage.from.as_ref().and_then(|from| {
+            stages
+                .iter()
+                .find(|s| &s.stage_id == from)
+                .and_then(|s| match &s.outcome {
+                    StageOutcome::Ran { result } => result.header.latent_seed.clone(),
+                    _ => None,
+                })
+        });
         let outcome = start.and_then(|start| compile(&start)).and_then(|plan| {
+            let mut config = stage.config.clone();
+            if let (Some(seed), Some(record)) = (&seed, transfer_in.as_mut()) {
+                let (state, note) = apply_latent_seed(seed, stage, &plan, &mut config);
+                record.latent_seed = state.into();
+                record.latent_seed_note = Some(note);
+            }
             fit_stage(
                 &stage.id,
                 stage.optimizer,
                 &plan,
                 population,
                 policy,
-                &stage.config,
+                &config,
             )
         });
         let entry = match outcome {
@@ -436,6 +557,43 @@ pub fn run_pipeline(
         stages,
         total_wall_seconds: started.elapsed().as_secs_f64(),
     })
+}
+
+/// Applies a source's latent seed to a stage's configuration under its policy: the state the
+/// transfer record states (`seeded` or `discarded`) and what it seeded or why not.
+pub fn apply_latent_seed(
+    seed: &LatentSeed,
+    stage: &StageRequest,
+    plan: &ExecutableModelPlan,
+    config: &mut FitConfig,
+) -> (&'static str, String) {
+    if stage.latent_seed == LatentSeedPolicy::Discard {
+        return (
+            "discarded",
+            "the stage's latent_seed policy is discard".into(),
+        );
+    }
+    if !starts_from_modes(stage.optimizer) {
+        return (
+            "discarded",
+            format!(
+                "{} does not start its fit from conditional modes",
+                stage.optimizer.name()
+            ),
+        );
+    }
+    match latent_start_of(seed, plan, &stage.transfer.mappings) {
+        Ok(start) => {
+            let note = format!(
+                "{} subjects' first mode searches start from the source's modes; every search \
+                 still runs",
+                start.modes.len()
+            );
+            config.latent_start = Some(std::sync::Arc::new(start));
+            ("seeded", note)
+        }
+        Err(why) => ("discarded", why),
+    }
 }
 
 fn not_run(stage: &StageRequest, reason: &str) -> PipelineStage {

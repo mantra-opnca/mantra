@@ -1731,6 +1731,10 @@ struct ProjectPipelineStage {
     seed_available: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     reason: Option<String>,
+    /// What became of a latent seed the source stage handed over (issue #307): `seeded` or
+    /// `discarded`, with why.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    latent_seed: Option<String>,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -1876,6 +1880,7 @@ fn drive_pipeline(
             converged: false,
             seed_available: false,
             reason: Some(reason),
+            latent_seed: None,
         };
         if stopped {
             stages.push(not_run(
@@ -1934,6 +1939,39 @@ fn drive_pipeline(
                 }
             },
         };
+        // A source's latent seed (issue #307) travels as a recorded request file of the stage's
+        // step, its effects already renamed by the stage's mappings.
+        let mut seed_file = None;
+        let mut latent_seed_state = None;
+        if let (Some(from), Some((attempt, _, _))) = (
+            &stage.from,
+            stage.from.as_ref().and_then(|from| ran.get(from)),
+        ) {
+            if let Some(mut seed) =
+                project::latent_seed_of(store, attempt).map_err(anyhow::Error::msg)?
+            {
+                latent_seed_state = Some(
+                    if stage.latent_seed == mantra_api::fit::pipeline::LatentSeedPolicy::Discard {
+                        "discarded: the stage's latent_seed policy is discard".to_string()
+                    } else if !mantra_api::fit::pipeline::starts_from_modes(stage.optimizer) {
+                        format!(
+                            "discarded: {} does not start its fit from conditional modes",
+                            stage.optimizer.name()
+                        )
+                    } else {
+                        for effect in &mut seed.effects {
+                            if let Some(target) = stage.transfer.mappings.get(effect) {
+                                *effect = target.clone();
+                            }
+                        }
+                        let path = work.join(format!("latent-seed-{}.json", stage.id));
+                        write_json_atomically(&path, &seed)?;
+                        seed_file = Some(path);
+                        format!("seeded from stage {from}")
+                    },
+                );
+            }
+        }
         let stage_file = work.join(format!("stage-{}.json", stage.id));
         write_json_atomically(&stage_file, &StageFitRequest::of(stage))?;
         let mut arguments = analysis.arguments.clone();
@@ -1951,6 +1989,10 @@ fn drive_pipeline(
             "stage-request.json".to_string(),
         );
         request_bytes.insert("stage_request".to_string(), fs::read(&stage_file)?);
+        if let Some(path) = &seed_file {
+            request_names.insert("latent_seed".to_string(), "latent-seed.json".to_string());
+            request_bytes.insert("latent_seed".to_string(), fs::read(path)?);
+        }
         for (role, file) in &analysis.requests {
             if role == "request" {
                 continue;
@@ -2016,6 +2058,7 @@ fn drive_pipeline(
             converged,
             seed_available: seed,
             reason: None,
+            latent_seed: latent_seed_state,
         });
         if !seed {
             fail(&mut stopped, &mut skip_until);

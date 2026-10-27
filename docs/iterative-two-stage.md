@@ -1,7 +1,17 @@
 # Iterative two-stage recovery and the shared EM M-step (issue #307)
 
-Status: **stage 1, derivation and interface, reviewed 2026-10-27.** The *Decision* notes record the
-owner's choices at the stage-1 gate; the sections are updated as later stages land.
+Status: derivation reviewed at the stage-1 gate (2026-10-27); the substrate, the stage, its
+oracles and its pipeline hand-off are implemented as described (`mantra-fit`'s
+`expectation_maximization/` and `iterative_two_stage/`, `mantra-model`'s `mu_reference.rs`). The
+*Decision* notes record the owner's choices.
+
+```sh
+mantra fit MODEL EVENTS --optimizer iterative-two-stage \
+  --population-objective iterative-two-stage-gaussian [--its-request RULES.json]
+```
+
+writes a `mantra.stage-result` (no uncertainty); `mantra fit-pipeline` chains it into a Laplace
+stage (`docs/fit-pipeline.md`).
 
 `IterativeTwoStageGaussian` (optimizer `iterative-two-stage`) is a separately declared recovery stage: an EM-type
 iteration whose E-step is a Gaussian approximation at each subject's conditional mode and whose
@@ -53,9 +63,11 @@ factor as a covariance.
 The evaluation is an ordinary production evaluation, so everything that applies to one applies
 here: the conditional-Hessian audit, stopped-short searches through the fit's `block_evaluations`
 collector, record-state counts. The engine change is one opt-in retention of `C_{w,i}` beside
-`eta_whitened` (a `#[serde(skip)]` field computed from the existing factor through a full-matrix
-sibling of `PriorWhitening::latent_inverse_diagonal`). Off by default, so every existing evaluation is
-byte-identical.
+`eta_whitened` (`SubjectEvaluation::conditional_covariance_whitened`, computed from the existing
+factor by `prior_whitening::inverse_from_cholesky`), asked for by the never-serialized
+`RuntimePolicy::retain_conditional_covariance` on the stage's private copy of the policy. Off by
+default, so every existing evaluation is byte-identical. The stage's copy also captures subject
+failures, so a failed subject is named rather than failing the evaluation as a whole.
 
 ## The shared interface (for #54 and #304)
 
@@ -166,9 +178,12 @@ log-likelihood separates:
   Omega_o|s = S_oo - S_os S_ss^-1 S_so
   ```
 
-  All three are read from the whitened statistics in the source-first order, where the leading
-  block of the factor is the source's own factor, so the new factor is assembled by blocks
-  (`[L_ss, 0; B L_ss, L_o|s]`) without inverting a latent-basis matrix.
+  The moments are taken to latent units through the factors they were whitened by, the three
+  blocks are formed there (`S_ss^-1` only through a Cholesky solve of the source block), and the new
+  free matrix (each other group its own average) is factored once by `mantra_model::cholesky`, the
+  relative-pivot test included. This is the one place the update forms a matrix before its factor:
+  the source need not lead its block, so the block factor `[L_ss, 0; B L_ss, L_o|s]` is not a
+  factor of the free block in its own order.
 - **A fully fixed block** is unchanged.
 
 *Decision (taken):* every structure in scope has a closed form, so the first release has **no
@@ -203,7 +218,21 @@ a Gaussian regression of the expected chart values on the population terms.
   fixed at zero) does not reduce to the mean: the GLS then shifts the mu-referenced means by the
   regression on the other effects' means, `Omega_jk Omega_kk^-1`, which the whitened least squares
   gives without forming it.
-- *With covariates:* the same least squares with `x_i` in `D_i`.
+- *With covariates (Decision, taken 2026-10-27):* a covariate term `beta * x` on a parameter's
+  chart is part of its mu, and `beta` joins the same least squares (`x_i` in `D_i`, so each subject
+  has its own design and its own shift), when `beta` is a free `real` parameter read nowhere else
+  (no other parameter, mu-referenced or not, shares it) and `x` is constant within each subject. On
+  the log chart an estimated exponent is such a term, `x^beta = exp(beta ln x)`, and a fixed
+  adjustment (standard allometry, `(WT/70)^0.75`) is a known offset that neither blocks the closed
+  form nor moves. Within-subject constancy is decided on the plan bound to the population's
+  declarations: a regressor reading only covariates declared once per subject qualifies, one reading
+  an event series does not (`MuDesign`, `mantra-fit`'s `expectation_maximization/m_step.rs`). A term
+  that does not qualify leaves its `beta` to the surrogate, named in the result
+  (`unregressed_coefficients`), and the intercept keeps its closed form: with `beta` held,
+  `phi_i = g(theta) + eta_j` still carries `theta` into the prior alone. The statistics keep each
+  subject's weighted mean for this regression. With subject-specific regressors the joint maximizer
+  of the means and Omega has no closed form, so the regression at `Omega_k` and Omega at the new
+  means are two conditional maximizations; the reference oracle runs the same ECM.
 - The CM cycle is: the regression update at `Omega_k`, then the Omega update from the second
   moments **centered at the new means** (in the whitened basis: `z_is - L_k^-1 D_i delta`). Each is a conditional maximization of the
   complete-data likelihood, so the cycle is an ECM iteration.
@@ -213,10 +242,14 @@ The decomposition is recorded once in the compiled plan (*Decision, taken: both 
 1. `desugar_bounded_variability` (#109) emits a typed `CompiledMuReference` for each declaration as
    it expands it (`source: declared`), at that one site; nothing re-derives it from the desugared
    expression.
-2. A structural proof over hand-written individual expressions (`source: proved`), on the
-   `affine_state.rs` pattern: a recursive rewrite of the expression into `g^-1(intercept + linear
-   terms + eta)` over the forms `theta * exp(S)`, `exp(ln theta + S)`, `theta + S`, and the bounded
-   and shifted forms the desugaring emits; anything else is `NotMuReferenced { reason }`.
+2. A structural proof over hand-written individual expressions (`source: proved`,
+   `mantra-model`'s `mu_reference.rs`), on the `affine_state.rs` pattern: `theta * exp(S) * F` and
+   `exp(ln theta + S)` on a `positive` `theta`, `theta + S` on a `real` one, where `S` is a sum that
+   holds the effect once as a bare summand and `F` and the rest of `S` read neither `theta` nor the
+   effect (they may read covariates, other fixed effects and other individual parameters). The
+   bounded, shifted and reflected forms are recognized only through their declaration. Anything else
+   is `not_referenced` with its reason (`form_not_recognized`, `several_random_effects`,
+   `transformed_effect`, `domain_chart`, `population_read_elsewhere`, `effect_read_elsewhere`, ...).
 
 Both are followed by the plan-wide check that `theta`, `beta` and `eta_j` are read nowhere else (every
 expression the plan executes: individual parameters, components, likelihoods, residual bindings).
@@ -277,12 +310,14 @@ An approximate E-step does not inherit EM's monotonicity, so the stops are disti
 
 | Stop | Rule | `converged` |
 |---|---|---|
-| `fixed_point` | max chart-unit change below `fixed_point_tolerance` (default `1e-4`) | yes |
-| `laplace_resolved` | Laplace change below the evaluator's resolution (`population_objective_noise_floor`) for two consecutive iterations | yes |
+| `fixed_point` | max chart-unit change below `fixed_point_tolerance` (default `1e-4`); a `real` fixed effect, which has no chart unit, measured relative to its own size | yes |
+| `laplace_resolved` | Laplace change within its resolution, `max(population_objective_noise_floor, 1e-12 max(1, abs(L)))`, on two consecutive iterations, over the subjects both iterates evaluated | yes |
 | `laplace_increase` | Laplace value up by more than that resolution: the last accepted iterate is kept and the event reported | no |
 | `budget` | iteration budget spent; `seed_available` when the last point is finite | no |
 | `failed_subject_update` | a subject has no Gaussian under the `refuse_iteration` policy | no |
 | `failed_evaluation` | the Laplace evaluation itself failed | no |
+| `covariance_pivot_floor` | the M-step's Omega is at or below `covariance_pivot_floor` | no |
+| `m_step_failed` | a moment matrix has no factor, a population value leaves its chart, or the surrogate cannot be evaluated at its start | no |
 
 The reported point is always the last point the E-step evaluated, so the reported Laplace value,
 the modes and the seed all describe the same point.
@@ -296,9 +331,13 @@ traced, and a subject with no previous set refuses). A subject is never dropped 
 The first release covers single-level, Gaussian-effect plans with continuous likelihoods that the
 production single-level `LaplaceContinuous` evaluation supports. Refused by feature name: population
 mixtures; occasion, period and group effects (Pi, Rho, group sigma, `iov_lumped`); FREM terms;
-hidden-Markov and observed-lag likelihoods; censored records; non-continuous likelihood families; the
-AGQ marginal approximation; `ShrinkToPriorMean`; the saddle audit, global search and latent-coordinate
-requests. Missing, excluded, dose and aggregate records keep their states and counts. Statistics are
+hidden-Markov, mixed and observed-lag likelihoods; censored records (an aggregate record with
+limits included); the discrete and time-to-event families (`poisson`, `negative_binomial`,
+`bernoulli_logit`, `exponential_tte`, a discrete library distribution); free `omega` cell reads;
+held-zero effects; a scaled chart; the AGQ marginal approximation; the saddle audit, global search,
+latent-coordinate and fixed-effect-metric requests; and the per-iteration
+`conditional_hessian_stop_below` (the audit runs at the reported point). A user-written `custom`
+likelihood is taken as written. Missing, excluded, dose and aggregate records keep their states and counts. Statistics are
 per prior block, so occasion and group blocks are a later provider and M-step extension, not a
 rewrite.
 
@@ -310,8 +349,10 @@ field), the exact free factor `L` of the reported point, and each subject's `z_i
 
 The transfer stays `mantra_model::estimate_transfer` for the population values. The seed is used
 when the transfer request says so (*Decision, taken:* `latent_seed: use` by default, `discard`
-available): the destination maps effects by id, converts `eta = L_s z`, refuses a subject or effect it
-cannot place (named, the seed then discarded and recorded so), and seeds its mode cache. It still
+available): the destination maps effects by id, converts `eta = L_s z`, discards a seed whose
+effects are not exactly its own (named, and recorded so), and starts its mode cache from it
+(`FitConfig::latent_start`; `mantra fit --latent-seed`). An optimizer that does not start from
+modes discards it by name. It still
 recompiles, re-searches every mode and recomputes every Hessian, Laplace term, derivative, metric,
 audit, optimizer state and uncertainty; optimizer and metric state, exclusions and stopping state are
 discarded as `DISCARDED_AT_HANDOVER` lists. The no-leak test becomes: a seeded Laplace stage equals,
