@@ -58,10 +58,12 @@ on adverse starts and the cost criterion at the median. It misses two others:
 - **The p90 cost ceiling.** The cost tail is long: a minority of starts where the first-order episode
   runs its whole budget before the final stage.
 
-So `FirstOrderGaussianContinuous` and `full-fisher-rao-trust-region` stay explicitly requested
-stages, not a default. On adverse starts, the step's recovery gain over direct Laplace and over the
-same-target control (arm 5) is the result this phase measured. The decision rule is the
-preregistration's, and was not changed after the result.
+The verdict is about one thing only: whether the documentation recommends the FO-then-Laplace
+preset for poor starts. It was never a question of a default. `FirstOrderGaussianContinuous` and
+`full-fisher-rao-trust-region` are opt-in, and pipeable as a declared stage of `mantra fit-pipeline`
+(`docs/fit-pipeline.md`, #180), whatever the verdict. On adverse starts, the step's recovery gain
+over direct Laplace and over the same-target control (arm 5) is what this phase measured. The
+decision rule is the preregistration's, and was not changed after the result.
 
 ## The development pilot
 

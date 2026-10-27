@@ -165,5 +165,6 @@ marginal one.
   from a development pilot on 2026-10-27. On the held-out fixtures the recovery step raised
   adverse-start recovery of the final Laplace fit from 39/80 to 65/80 (paired interval excluding
   zero). It missed the frozen ordinary-start non-inferiority margin narrowly, and the p90 total-cost
-  ceiling (4.7 against 3). Under the frozen rule the recovery preset is **not recommended**, and the
-  stage stays opt-in.
+  ceiling (4.7 against 3). Under the frozen rule the documentation does not recommend the
+  FO-then-Laplace preset for poor starts. The stage is opt-in and pipeable either way (a declared
+  stage of `mantra fit-pipeline`; it was never a candidate for a default).
