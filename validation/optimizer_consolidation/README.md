@@ -36,18 +36,18 @@ declared pattern matches nothing, so a fix that silently does nothing is caught 
 ### Latest run
 
 <!-- invariance-table:begin -->
-Baseline `638ec9ef8d` against `aedf748521`: **254 of 255 cases byte-identical**; declared intentional differences: 1.
+Baseline `d07080f596` against `36a5b3debc`: **253 of 255 cases byte-identical**; declared intentional differences: 2.
 
 | Case group | Cases | Identical | Differing |
 |---|---:|---:|---:|
 | `backend` | 16 | 16 | 0 |
 | `base` | 27 | 27 | 0 |
 | `canonicalize` | 8 | 8 | 0 |
-| `cli/fit` | 7 | 7 | 0 |
+| `cli/fit` | 7 | 6 | 1 |
 | `cli/fit-group` | 1 | 1 | 0 |
 | `cli/fit-group-occasion` | 1 | 1 | 0 |
 | `cli/fit-occasion` | 1 | 1 | 0 |
-| `cli/help` | 7 | 7 | 0 |
+| `cli/help` | 7 | 6 | 1 |
 | `failures` | 24 | 24 | 0 |
 | `fixed-metric` | 16 | 16 | 0 |
 | `generic-ode` | 8 | 8 | 0 |
@@ -65,7 +65,7 @@ Baseline `638ec9ef8d` against `aedf748521`: **254 of 255 cases byte-identical**;
 | `uncertainty/group` | 2 | 2 | 0 |
 | `uncertainty/group-chain` | 2 | 2 | 0 |
 | `uncertainty/group-occasion` | 2 | 2 | 0 |
-| `uncertainty/occasion` | 2 | 1 | 1 |
+| `uncertainty/occasion` | 2 | 2 | 0 |
 <!-- invariance-table:end -->
 
 <!-- latest-note:start -->
