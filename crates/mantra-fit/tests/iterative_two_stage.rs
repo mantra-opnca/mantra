@@ -929,3 +929,56 @@ fn a_coefficient_shared_by_two_parameters_is_not_in_either_mu() {
         assert!(reference.covariate_terms.is_empty(), "{population}");
     }
 }
+
+/// The relaxed numerical mode (docs/execution-contract.md): every sum of the stage, the E-step's,
+/// the M-step's statistics and the surrogate's, goes through the declared pairwise tree, the
+/// result is the same bits at every thread count and says so, and it ends where the strict stage
+/// does to its fixed-point tolerance.
+#[test]
+fn the_relaxed_mode_is_thread_invariant_named_and_ends_where_strict_does() {
+    use mantra_types::{ExecutionPolicy, NumericalMode};
+    let plan = plan(LMM_MODEL);
+    let (_, population) = lmm_data(20);
+    let config = FitConfig {
+        iterative_two_stage: Some(IterativeTwoStagePolicy {
+            conditional_maximization_steps: 60,
+            fixed_point_tolerance: 1e-9,
+            ..IterativeTwoStagePolicy::default()
+        }),
+        ..exact_config(3000)
+    };
+    let fit = |mode: NumericalMode, threads: usize| {
+        let policy = RuntimePolicy {
+            execution: ExecutionPolicy {
+                numerical_mode: mode,
+            },
+            num_threads: Some(threads),
+            ..RuntimePolicy::default()
+        };
+        fit_iterative_two_stage(&plan, &population, &policy, &config).unwrap()
+    };
+    let strict = fit(NumericalMode::Strict, 2);
+    assert!(strict.execution.is_none());
+    let recording = mantra_exec::recording::Recording::new();
+    let relaxed = recording.run(|| fit(NumericalMode::Relaxed, 2));
+    let counted = recording.counters();
+    assert!(counted.reductions_pairwise_tree > 0, "{counted:?}");
+    assert_eq!(counted.reductions_left_fold, 0, "{counted:?}");
+    let written = serde_json::to_value(&relaxed).unwrap();
+    assert_eq!(
+        written["execution"],
+        json!({"numerical_mode": "relaxed", "reduction": "pairwise_tree"})
+    );
+    for threads in [1, 5] {
+        assert_eq!(
+            serde_json::to_value(fit(NumericalMode::Relaxed, threads)).unwrap(),
+            written
+        );
+    }
+    assert!(strict.converged && relaxed.converged);
+    let (a, b) = (
+        point_of(&serde_json::to_value(&strict.model).unwrap()),
+        point_of(&serde_json::to_value(&relaxed.model).unwrap()),
+    );
+    close(&b, &a, 1e-7).unwrap();
+}
