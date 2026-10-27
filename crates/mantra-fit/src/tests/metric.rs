@@ -569,6 +569,18 @@ fn fixed_effect_metric_is_rejected_for_optimizers_without_a_fisher_block() {
             &RuntimePolicy::default(),
             &config,
         );
+        let polish = config
+            .global_search
+            .as_deref()
+            .and_then(|request| request.polish.as_ref())
+            .map(|polish| polish.optimizer);
+        if let Some(polish) = polish {
+            // A polished search (multistart's local fits are its polish) checks the block against
+            // its polish optimizer, which takes it (issue #306).
+            assert!(polish.spec().fisher_fixed_effect_metric);
+            assert!(outcome.is_ok(), "{optimizer:?}: {:?}", outcome.err());
+            continue;
+        }
         if optimizer.is_population_search() {
             // An unpolished search takes no local step: the declared metric block is refused as
             // one it would drop (issue #306).

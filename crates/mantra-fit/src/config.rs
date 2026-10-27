@@ -74,7 +74,7 @@ pub struct FitConfig {
     #[serde(default, skip_serializing_if = "crate::SaddleAuditRequest::is_default")]
     pub saddle_audit: crate::SaddleAuditRequest,
     /// The request a population search runs from (issue #306): an analysis request, required by
-    /// the `gage` and `cma-es` optimizers and refused by name on every other. `None` serializes to
+    /// the `gage`, `cma-es` and `multistart` optimizers and refused by name on every other. `None` serializes to
     /// nothing, so every other fit's configuration is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub global_search: Option<Box<crate::global_search::GlobalSearchRequest>>,
@@ -128,7 +128,7 @@ impl FitConfig {
             } else {
                 format!(
                     "a search request (FitConfig::global_search) is read only by a population \
-                     search (gage, cma-es); {entry_point} would ignore it (issue #306)"
+                     search (gage, cma-es, multistart); {entry_point} would ignore it (issue #306)"
                 )
             }));
         }

@@ -1,4 +1,4 @@
-# Population searches: gage and cma-es (issue #306)
+# Population searches: gage, cma-es and multistart (issue #306)
 
 > **Smoke slice.** This page is the reduced run of this study at the current tree, rewritten by `just validation`. The full study is [`README.md`](README.md), regenerated on demand by `just global-start-full`; a smoke run never writes it.
 
@@ -67,7 +67,7 @@ The NumPy oracle re-derived every recorded update of 9 searches (3870 candidates
 <!-- analytic:end -->
 
 <!-- s3:start -->
-Reference minimum 391.4926 (`validation/uncertainty_failure`). Each search ranks by `LaplaceContinuous` over all six coordinates, and its two best basins are polished by `rtr`.
+Reference minimum 391.4926 (`validation/uncertainty_failure`). Each search ranks by `LaplaceContinuous` over all six coordinates, and its two best basins are polished by `rtr`. `multistart` scores the package start and eight Sobol' points in the same box and fits each by `rtr`; it builds no basin inventory.
 
 | Search | Candidates | Search's best | Search stop | Basins | Polished | Fit objective | Converged | Reaches the reference | Twins reached | Alternative optima | Same optimum |
 |---|---:|---:|---|---:|---:|---:|---|---|---|---:|---:|
@@ -85,7 +85,7 @@ The same searches with no polish: the result is the search's best candidate, and
 <!-- unpolished:end -->
 
 <!-- threads:start -->
-| Search (S3, 120 candidates) | Threads | Result and archive bitwise equal | SHA-256 (prefix) |
+| Search (S3: 120 candidates, unpolished; multistart: 5 starts, each fitted) | Threads | Result and archive bitwise equal | SHA-256 (prefix) |
 |---|---|---|---|
 | `cma-es` | 1 vs 4 | yes | `dd1273edde7ec3b7` |
 | `gage` | 1 vs 4 | yes | `c290c013e8e77135` |

@@ -485,12 +485,12 @@ fn search_request(
             evaluations: budget,
         },
         seed,
-        stops: SearchStops {
+        stops: Some(SearchStops {
             sigma_tolerance: 1e-3,
             flat_window: 10,
             flat_resolution: 1e-3,
             max_consecutive_refusals: 5,
-        },
+        }),
         inventory: Some(InventorySpec {
             cluster_radius: 0.5,
             value_quantile: 0.05,
@@ -893,16 +893,25 @@ fn pilot_arm(
                     ));
                 }
             }
-            if let Some(polish) = fit
-                .as_ref()
-                .ok()
-                .and_then(|f| f.global_search.as_deref())
-                .and_then(|g| g.polish.as_ref())
-            {
+            if let Some((selected_fit, polish)) = fit.as_ref().ok().and_then(|f| {
+                f.global_search
+                    .as_deref()
+                    .and_then(|g| g.polish.as_ref())
+                    .map(|p| (f, p))
+            }) {
+                // The selected polish fit is the result itself (its record in the report is
+                // moved into the result), so its iterations are the result's.
                 let fits: Vec<&FitResult> = polish
                     .fits
                     .iter()
-                    .filter_map(|f| f.result.as_deref())
+                    .enumerate()
+                    .filter_map(|(i, f)| {
+                        if polish.selected == Some(i) {
+                            Some(selected_fit)
+                        } else {
+                            f.result.as_deref()
+                        }
+                    })
                     .collect();
                 let iterations: usize = fits.iter().map(|f| f.iterations.len().max(1)).sum();
                 let polish_work = (work as f64 - search_work).max(0.0);
@@ -1538,6 +1547,9 @@ fn main() {
                                     }
                                     SearchAlgorithm::CmaEs(spec) => {
                                         spec.injection.seeded = vec![injection.clone()]
+                                    }
+                                    SearchAlgorithm::Multistart(_) => {
+                                        unreachable!("the seed-quality arms are gage and cma-es")
                                     }
                                 },
                             );

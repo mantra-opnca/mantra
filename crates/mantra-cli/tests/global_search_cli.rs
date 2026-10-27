@@ -1,6 +1,6 @@
-//! `mantra fit --optimizer gage|cma-es --search-request` (issue #306) through the binary: the
-//! bundle carries the request and the candidate archive, the archive's hash is the one the
-//! estimates record, and a seed named by a project attempt is resolved from that attempt's
+//! `mantra fit --optimizer gage|cma-es|multistart --search-request` (issue #306) through the
+//! binary: the bundle carries the request and the candidate archive, the archive's hash is the one
+//! the estimates record, and a seed named by a project attempt is resolved from that attempt's
 //! recorded estimates, checked against the digest it declares.
 
 use serde_json::{json, Value};
@@ -264,4 +264,27 @@ fn a_seed_from_a_project_attempt_is_resolved_and_its_digest_checked() {
         .unwrap();
     let expected = mantra_api::types::math::ln(cl);
     assert!((log_cl - expected).abs() < 1e-12, "{log_cl} vs ln {cl}");
+}
+
+/// `mantra fit --optimizer multistart` reads the same request file: the package start and the
+/// Sobol' points are scored, each fitted by the polish optimizer, and the result names multistart.
+#[test]
+fn multistart_runs_from_the_same_request_file() {
+    let fit = json_of(&[
+        "fit",
+        MODEL,
+        EVENTS,
+        "--optimizer",
+        "multistart",
+        "--search-request",
+        "crates/mantra-cli/tests/fixtures/probe_search_multistart.json",
+        "--no-uncertainty",
+    ]);
+    assert_eq!(fit["optimizer"], "multistart");
+    let report = &fit["global_search"];
+    assert_eq!(report["algorithm"], "multistart");
+    assert_eq!(report["totals"]["evaluated"], 3);
+    assert_eq!(report["totals"]["by_origin"]["sobol_start"], 2);
+    assert_eq!(report["polish"]["fits"].as_array().unwrap().len(), 3);
+    assert_eq!(report["polish"]["optimizer"], "rtr");
 }

@@ -125,6 +125,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 OptimizerKind::CmaEs,
                 "outside this study: a population search ranks values and consumes no gradient",
             ),
+            (
+                OptimizerKind::Multistart,
+                "outside this study: its local fits are `rtr` fits, measured as rtr; its start scoring consumes no gradient",
+            ),
         ],
     )
     .expect("every catalog optimizer is run or explicitly excluded");

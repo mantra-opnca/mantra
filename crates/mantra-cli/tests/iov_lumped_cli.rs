@@ -95,6 +95,10 @@ fn fit_every_optimizer_reaches_an_iov_lumped_model_via_cli() {
                 "--search-request",
                 "crates/mantra-cli/tests/fixtures/probe_search_cma_es.json",
             ]),
+            mantra_api::fit::OptimizerKind::Multistart => args.extend([
+                "--search-request",
+                "crates/mantra-cli/tests/fixtures/probe_search_multistart.json",
+            ]),
             _ => {}
         }
         let output = run_mantra(&args);

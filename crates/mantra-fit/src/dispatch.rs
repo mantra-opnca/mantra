@@ -189,14 +189,16 @@ pub fn fit_with_optimizer(
             fit.metric = result.metric;
             Ok(fit)
         }
-        OptimizerKind::Gage | OptimizerKind::CmaEs => crate::global_search::run(
-            optimizer,
-            initial,
-            population,
-            caller_policy,
-            policy,
-            config,
-        ),
+        OptimizerKind::Gage | OptimizerKind::CmaEs | OptimizerKind::Multistart => {
+            crate::global_search::run(
+                optimizer,
+                initial,
+                population,
+                caller_policy,
+                policy,
+                config,
+            )
+        }
     };
 
     // Counters are per thread and `pool.install` may hop threads: reset inside the closure that

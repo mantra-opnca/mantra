@@ -35,6 +35,8 @@ pub enum Origin {
     Restart,
     /// The CMA-ES mean, evaluated as a candidate.
     Mean,
+    /// A multistart start: a scrambled Sobol' point in the box.
+    SobolStart,
 }
 
 impl Origin {
@@ -53,6 +55,7 @@ impl Origin {
             Self::Sampled => "sampled",
             Self::Restart => "restart",
             Self::Mean => "mean",
+            Self::SobolStart => "sobol_start",
         }
     }
 

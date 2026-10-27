@@ -214,6 +214,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             (OptimizerKind::JointSimultaneous, "joint-simultaneous iterates theta and eta together, so its step is not comparable per iteration (see validation/joint_simultaneous_step)"),
             (OptimizerKind::Gage, "a population search has no per-iteration step to compare; its cost per candidate and per generation is recorded in validation/global_start"),
             (OptimizerKind::CmaEs, "a population search has no per-iteration step to compare; its cost per candidate and per generation is recorded in validation/global_start"),
+            (OptimizerKind::Multistart, "its local fits are the local optimizer the request names, measured under that optimizer's own row; scoring its starts is the cost per candidate recorded in validation/global_start"),
         ],
     )
     .expect("every catalog optimizer is run or explicitly excluded");

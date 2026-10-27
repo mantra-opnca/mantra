@@ -190,7 +190,8 @@ is never a minimum certificate; negative curvature left when the resets run out 
 `escape` fit by name. `validation/saddle_reset` is the evidence.
 A population search tests no gradient (issue #306, `docs/global-start.md`). The opt-in `gage` (a
 real-coded GA with the owner's population-management operators) and `cma-es` (Hansen's tutorial,
-IPOP, Hansen 2011 injection) optimizers take a search request (`FitConfig::global_search`,
+IPOP, Hansen 2011 injection) optimizers, and `multistart` (local fits from the package start and
+scrambled Sobol' points, every start scored cold first), take a search request (`FitConfig::global_search`,
 `mantra fit --search-request`; every other optimizer refuses one by name and they refuse to run
 without one) and rank candidates over a declared box of chart coordinates, in chart units, by the
 fit's own `marginal_approximation`, every candidate evaluated cold. A candidate that cannot be
@@ -198,7 +199,9 @@ scored is failed, ranks last, stays in its generation's denominator by reason an
 search is `converged` only on a declared stop test (`objective_flat`, `sigma_collapsed`), never on
 its budget, and says it applied no stationarity test; a declared polish fits the inventory's basin
 representatives afresh (any local optimizer, `joint-simultaneous` included) and the result is that
-fit, an `alternative_optimum` only where another basin's fit agrees and lies elsewhere. Every draw is
+fit, an `alternative_optimum` only where another basin's fit agrees and lies elsewhere (multistart
+fits its best-scored starts, never a failed one, and its declared `same_optimum_radius` decides
+one optimum or two). Every draw is
 keyed per `(seed, run, restart, generation, operator, index)`, results are bitwise thread-invariant,
 and an independent NumPy oracle replays every update. `validation/global_start` is the evidence.
 

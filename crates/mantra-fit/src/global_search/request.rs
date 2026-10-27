@@ -31,7 +31,10 @@ pub struct GlobalSearchRequest {
     pub budget: SearchBudget,
     /// The seed every stream of the search is keyed by.
     pub seed: u64,
-    pub stops: SearchStops,
+    /// The stop tests of `gage` and `cma-es`, required there. `multistart` has none: it ends when
+    /// every start is scored, and a request for it that declares stops is refused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stops: Option<SearchStops>,
     /// How the archive is clustered into basins. Without it the report has no basin inventory.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub inventory: Option<InventorySpec>,
@@ -51,7 +54,7 @@ pub struct InventorySpec {
     pub value_quantile: f64,
 }
 
-/// The two search algorithms, on equal footing (neither is a default).
+/// The search algorithms, on equal footing (none is a default).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SearchAlgorithm {
@@ -61,6 +64,31 @@ pub enum SearchAlgorithm {
     /// The covariance matrix adaptation evolution strategy (Hansen 2016), with optional IPOP
     /// restarts and injection of external solutions (Hansen 2011).
     CmaEs(CmaEsSpec),
+    /// Local fits from scrambled Sobol' points in the box (and the package start, if declared),
+    /// run as the request's polish.
+    Multistart(MultistartSpec),
+}
+
+/// Multistart's starts: `starts` scrambled Sobol' points in the box, keyed by the request's
+/// seed, and the package's own point where `include_package_start`. Each start is scored once
+/// cold by the fit's objective; the polish fits from the best `polish.representatives` of them by
+/// that score.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MultistartSpec {
+    pub starts: usize,
+    pub include_package_start: bool,
+    /// Two converged fits whose objectives agree within the polish's tolerance and whose points
+    /// lie within this distance, in chart units, are one optimum reached twice; farther apart,
+    /// alternative optima, never merged.
+    pub same_optimum_radius: f64,
+}
+
+impl MultistartSpec {
+    /// The number of starts scored: the Sobol' points and the package start.
+    pub fn total_starts(&self) -> usize {
+        self.starts + usize::from(self.include_package_start)
+    }
 }
 
 impl SearchAlgorithm {
@@ -69,6 +97,7 @@ impl SearchAlgorithm {
         match self {
             Self::Gage(_) => OptimizerKind::Gage,
             Self::CmaEs(_) => OptimizerKind::CmaEs,
+            Self::Multistart(_) => OptimizerKind::Multistart,
         }
     }
 
@@ -76,6 +105,7 @@ impl SearchAlgorithm {
         match self {
             Self::Gage(_) => "gage",
             Self::CmaEs(_) => "cma_es",
+            Self::Multistart(_) => "multistart",
         }
     }
 }
@@ -589,22 +619,22 @@ impl GlobalSearchRequest {
                 "global search: the evaluation budget must be positive".into(),
             ));
         }
-        finite_positive(self.stops.sigma_tolerance, "stops.sigma_tolerance")?;
-        if self.stops.flat_window < 2 {
-            return Err(MantraError::Validation(
-                "global search: stops.flat_window must be at least 2 generations".into(),
-            ));
-        }
-        if !(self.stops.flat_resolution.is_finite() && self.stops.flat_resolution >= 0.0) {
-            return Err(MantraError::Validation(format!(
-                "global search: stops.flat_resolution must be finite and not negative, got {}",
-                self.stops.flat_resolution
-            )));
-        }
-        if self.stops.max_consecutive_refusals == 0 {
-            return Err(MantraError::Validation(
-                "global search: stops.max_consecutive_refusals must be at least 1".into(),
-            ));
+        match (&self.algorithm, &self.stops) {
+            (SearchAlgorithm::Multistart(_), Some(_)) => {
+                return Err(MantraError::Validation(
+                    "global search: multistart has no stop tests (it ends when every start is \
+                     scored); remove `stops`"
+                        .into(),
+                ))
+            }
+            (SearchAlgorithm::Multistart(_), None) => {}
+            (algorithm, None) => {
+                return Err(MantraError::Validation(format!(
+                    "global search: {} needs its stop tests; declare `stops`",
+                    algorithm.label()
+                )))
+            }
+            (_, Some(stops)) => stops.validate()?,
         }
         if let BoxPolicy::Resample { max_redraws } = self.box_policy {
             if max_redraws == 0 {
@@ -612,6 +642,9 @@ impl GlobalSearchRequest {
                     "global search: a resample box policy needs at least one redraw".into(),
                 ));
             }
+        }
+        if let SearchAlgorithm::Multistart(spec) = &self.algorithm {
+            spec.validate(self)?;
         }
         if let Some(inventory) = self.inventory {
             finite_positive(inventory.cluster_radius, "inventory.cluster_radius")?;
@@ -635,7 +668,8 @@ impl GlobalSearchRequest {
                     "global search: polish.representatives must be at least 1".into(),
                 ));
             }
-            if self.inventory.is_none() {
+            if self.inventory.is_none() && !matches!(self.algorithm, SearchAlgorithm::Multistart(_))
+            {
                 return Err(MantraError::Validation(
                     "global search: a polish fits the inventory's basin representatives; declare \
                      the inventory"
@@ -655,7 +689,73 @@ impl GlobalSearchRequest {
         match &self.algorithm {
             SearchAlgorithm::Gage(spec) => spec.validate(self.budget.evaluations),
             SearchAlgorithm::CmaEs(spec) => spec.validate(),
+            SearchAlgorithm::Multistart(_) => Ok(()),
         }
+    }
+}
+
+impl SearchStops {
+    fn validate(&self) -> Result<()> {
+        finite_positive(self.sigma_tolerance, "stops.sigma_tolerance")?;
+        if self.flat_window < 2 {
+            return Err(MantraError::Validation(
+                "global search: stops.flat_window must be at least 2 generations".into(),
+            ));
+        }
+        if !(self.flat_resolution.is_finite() && self.flat_resolution >= 0.0) {
+            return Err(MantraError::Validation(format!(
+                "global search: stops.flat_resolution must be finite and not negative, got {}",
+                self.flat_resolution
+            )));
+        }
+        if self.max_consecutive_refusals == 0 {
+            return Err(MantraError::Validation(
+                "global search: stops.max_consecutive_refusals must be at least 1".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
+impl MultistartSpec {
+    fn validate(&self, request: &GlobalSearchRequest) -> Result<()> {
+        let total = self.total_starts();
+        if total == 0 {
+            return Err(MantraError::Validation(
+                "global search: multistart needs at least one start".into(),
+            ));
+        }
+        finite_positive(self.same_optimum_radius, "multistart.same_optimum_radius")?;
+        if request.budget.evaluations != total {
+            return Err(MantraError::Validation(format!(
+                "global search: multistart scores each of its {total} starts once, so its budget \
+                 is {total} evaluations, got {}; the local fits are bounded by their own \
+                 iteration limit",
+                request.budget.evaluations
+            )));
+        }
+        if request.inventory.is_some() {
+            return Err(MantraError::Validation(
+                "global search: multistart fits from its best starts directly and builds no \
+                 basin inventory; remove `inventory`"
+                    .into(),
+            ));
+        }
+        let Some(polish) = &request.polish else {
+            return Err(MantraError::Validation(
+                "global search: multistart's local fits are its polish; declare `polish` with \
+                 the local optimizer"
+                    .into(),
+            ));
+        };
+        if polish.representatives > total {
+            return Err(MantraError::Validation(format!(
+                "global search: multistart has {total} starts, so polish.representatives can be \
+                 at most {total}, got {}",
+                polish.representatives
+            )));
+        }
+        Ok(())
     }
 }
 

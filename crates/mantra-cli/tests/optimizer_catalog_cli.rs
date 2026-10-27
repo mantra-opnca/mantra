@@ -30,6 +30,10 @@ fn search_request_args(spelling: &str) -> Vec<&'static str> {
             "--search-request",
             "crates/mantra-cli/tests/fixtures/probe_search_cma_es.json",
         ],
+        Ok(OptimizerKind::Multistart) => vec![
+            "--search-request",
+            "crates/mantra-cli/tests/fixtures/probe_search_multistart.json",
+        ],
         _ => Vec::new(),
     }
 }

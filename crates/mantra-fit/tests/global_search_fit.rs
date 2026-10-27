@@ -48,12 +48,12 @@ fn request(algorithm: SearchAlgorithm, evaluations: usize) -> GlobalSearchReques
         box_policy: BoxPolicy::Reflect,
         budget: SearchBudget { evaluations },
         seed: 7,
-        stops: SearchStops {
+        stops: Some(SearchStops {
             sigma_tolerance: 1e-3,
             flat_window: 4,
             flat_resolution: 1e-3,
             max_consecutive_refusals: 2,
-        },
+        }),
         inventory: Some(InventorySpec {
             cluster_radius: 0.3,
             value_quantile: 0.2,

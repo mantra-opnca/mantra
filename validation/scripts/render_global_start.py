@@ -18,7 +18,7 @@ from evidence_provenance import describe  # noqa: E402
 from evidence_tier import add_mode_argument, asset_name, rendered_readme, report_path  # noqa: E402
 from render_parallel_readmes import table  # noqa: E402
 
-TITLE = "Population searches: gage and cma-es (issue #306)"
+TITLE = "Population searches: gage, cma-es and multistart (issue #306)"
 FULL_RECIPE = "global-start-full"
 
 
@@ -90,7 +90,7 @@ def s3_block(study):
             str(arm["evaluated"]),
             number(arm["search_best"], 7),
             f"`{arm['search_stop']}`",
-            str(arm["basins"]),
+            "—" if arm["optimizer"] == "multistart" else str(arm["basins"]),
             str(len(arm["polished"])),
             number(arm["objective"], 10),
             "yes" if arm["converged"] else "no",
@@ -102,7 +102,8 @@ def s3_block(study):
     return (
         f"Reference minimum {s3['reference_objective']} (`validation/uncertainty_failure`). "
         "Each search ranks by `LaplaceContinuous` over all six coordinates, and its two best "
-        "basins are polished by `rtr`.\n\n"
+        "basins are polished by `rtr`. `multistart` scores the package start and eight Sobol' "
+        "points in the same box and fits each by `rtr`; it builds no basin inventory.\n\n"
         + table(
             ["Search", "Candidates", "Search's best", "Search stop", "Basins", "Polished",
              "Fit objective", "Converged", "Reaches the reference", "Twins reached",
@@ -133,7 +134,7 @@ def threads_block(study):
     rows = [[f"`{row['optimizer']}`", " vs ".join(str(t) for t in row["threads"]),
              "yes" if row["identical"] else "**no**", f"`{row['sha256'][:16]}`"]
             for row in study["thread_invariance"]]
-    return table(["Search (S3, 120 candidates)", "Threads", "Result and archive bitwise equal",
+    return table(["Search (S3: 120 candidates, unpolished; multistart: 5 starts, each fitted)", "Threads", "Result and archive bitwise equal",
                   "SHA-256 (prefix)"], ["---", "---", "---", "---"], rows)
 
 

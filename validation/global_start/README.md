@@ -1,4 +1,4 @@
-# Population searches: gage and cma-es (issue #306)
+# Population searches: gage, cma-es and multistart (issue #306)
 
 <!-- provenance:start -->
 The study was computed at `61b9e4d6cf` (`full` tier).
@@ -107,13 +107,14 @@ budget ran out, and no run converged to another minimum. `verify_global_start.py
 ## 3. S3: an exchange-symmetric population model
 
 S3 of `validation/uncertainty_failure` is exactly symmetric under exchanging its absorption and
-elimination rates, with twin minima at 391.4926. Both searches run through the catalog
-(`fit_with_optimizer`), and the two best basins are polished by `rtr`. A polish fit that reaches the
+elimination rates, with twin minima at 391.4926. Each search runs through the catalog
+(`fit_with_optimizer`). For `gage` and `cma-es` the two best basins are polished by `rtr`; `multistart`
+fits each of its nine starts by `rtr`. A polish fit that reaches the
 selected point from another basin is counted under `same_optimum`. One at an equal objective
 elsewhere (the other twin) is an `alternative_optimum`, reported and never merged.
 
 <!-- s3:start -->
-Reference minimum 391.4926 (`validation/uncertainty_failure`). Each search ranks by `LaplaceContinuous` over all six coordinates, and its two best basins are polished by `rtr`.
+Reference minimum 391.4926 (`validation/uncertainty_failure`). Each search ranks by `LaplaceContinuous` over all six coordinates, and its two best basins are polished by `rtr`. `multistart` scores the package start and eight Sobol' points in the same box and fits each by `rtr`; it builds no basin inventory.
 
 | Search | Candidates | Search's best | Search stop | Basins | Polished | Fit objective | Converged | Reaches the reference | Twins reached | Alternative optima | Same optimum |
 |---|---:|---:|---|---:|---:|---:|---|---|---|---:|---:|
@@ -136,7 +137,7 @@ The same searches with no polish: the result is the search's best candidate, and
 ## 4. Thread invariance
 
 <!-- threads:start -->
-| Search (S3, 120 candidates) | Threads | Result and archive bitwise equal | SHA-256 (prefix) |
+| Search (S3: 120 candidates, unpolished; multistart: 5 starts, each fitted) | Threads | Result and archive bitwise equal | SHA-256 (prefix) |
 |---|---|---|---|
 | `cma-es` | 1 vs 4 | yes | `dd1273edde7ec3b7` |
 | `gage` | 1 vs 4 | yes | `c290c013e8e77135` |

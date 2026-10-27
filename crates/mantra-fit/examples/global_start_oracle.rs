@@ -50,12 +50,12 @@ fn request(
         box_policy,
         budget: SearchBudget { evaluations },
         seed: 20_261_026,
-        stops: SearchStops {
+        stops: Some(SearchStops {
             sigma_tolerance: 1e-9,
             flat_window: 8,
             flat_resolution: 1e-12,
             max_consecutive_refusals: 3,
-        },
+        }),
         inventory: Some(InventorySpec {
             cluster_radius: 0.5,
             value_quantile: 0.05,
@@ -220,7 +220,7 @@ fn main() {
             if let SearchAlgorithm::CmaEs(spec) = &mut request.algorithm {
                 spec.initial_mean = InitialMean::PackageStart;
             }
-            request.stops.max_consecutive_refusals = 50;
+            request.stops.as_mut().unwrap().max_consecutive_refusals = 50;
             request
         }),
         (

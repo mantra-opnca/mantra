@@ -115,12 +115,12 @@ fn request_with(profile: Option<&str>, rule: ScaleProfileRule) -> GlobalSearchRe
         box_policy: BoxPolicy::Reflect,
         budget: SearchBudget { evaluations: 30 },
         seed: 6,
-        stops: SearchStops {
+        stops: Some(SearchStops {
             sigma_tolerance: 1e-9,
             flat_window: 5,
             flat_resolution: 0.0,
             max_consecutive_refusals: 2,
-        },
+        }),
         inventory: None,
         polish: None,
     }

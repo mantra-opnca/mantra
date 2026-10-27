@@ -1599,6 +1599,8 @@ fn resolve_attempt_seeds(
     let injections = match &mut request.algorithm {
         SearchAlgorithm::Gage(spec) => &mut spec.engineering.seeded_injection,
         SearchAlgorithm::CmaEs(spec) => &mut spec.injection.seeded,
+        // A multistart declares no seeds: its starts are the package start and Sobol' points.
+        SearchAlgorithm::Multistart(_) => return Ok(()),
     };
     for injection in injections.iter_mut() {
         let SeedProvenance::Attempt { attempt, sha256 } = &injection.seed.provenance else {

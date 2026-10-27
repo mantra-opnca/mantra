@@ -224,6 +224,20 @@
             "kind"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A multistart start: a scrambled Sobol' point in the box.",
+          "properties": {
+            "kind": {
+              "const": "sobol_start",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
         }
       ]
     },

@@ -436,12 +436,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     evaluations: SEARCH_POPULATION,
                 },
                 seed: 306,
-                stops: SearchStops {
+                stops: Some(SearchStops {
                     sigma_tolerance: 1e-3,
                     flat_window: 10,
                     flat_resolution: 1e-3,
                     max_consecutive_refusals: 5,
-                },
+                }),
                 inventory: None,
                 polish: None,
             })),
@@ -473,6 +473,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             injection: Default::default(),
         },
     ));
+    // Multistart scores its starts as one generation over `Axis::Candidate` (the package start
+    // and 27 Sobol' points, the same box and count), then fits the best start by `rtr` at the
+    // rtr row's one iteration.
+    let multistart_config = {
+        let mut config = search_config(mantra_fit::global_search::SearchAlgorithm::Multistart(
+            mantra_fit::global_search::MultistartSpec {
+                starts: SEARCH_POPULATION - 1,
+                include_package_start: true,
+                same_optimum_radius: 0.05,
+            },
+        ));
+        let request = config.global_search.as_mut().unwrap();
+        request.stops = None;
+        request.polish = Some(mantra_fit::global_search::PolishSpec {
+            optimizer: OptimizerKind::Rtr,
+            representatives: 1,
+            alternative_optimum_tolerance: 1e-3,
+        });
+        config.max_iterations = optimizer_config.max_iterations;
+        config
+    };
 
     #[derive(Clone, Copy)]
     enum PolicyVariant {
@@ -483,6 +504,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         SaddleAudit,
         GageGeneration,
         CmaEsGeneration,
+        MultistartStarts,
     }
 
     let optimizers = [
@@ -536,6 +558,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "cma-es-generation",
             PolicyVariant::CmaEsGeneration,
         ),
+        (
+            OptimizerKind::Multistart,
+            "multistart-starts",
+            PolicyVariant::MultistartStarts,
+        ),
     ];
     OptimizerKind::require_accounted_for(&optimizers.map(|(kind, _, _)| kind), &[])
         .expect("every catalog optimizer is run or explicitly excluded");
@@ -558,7 +585,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             | PolicyVariant::NonCenteredLatentCoordinates
             | PolicyVariant::SaddleAudit
             | PolicyVariant::GageGeneration
-            | PolicyVariant::CmaEsGeneration => (&single_policy, &parallel_policy),
+            | PolicyVariant::CmaEsGeneration
+            | PolicyVariant::MultistartStarts => (&single_policy, &parallel_policy),
             PolicyVariant::RtrMatrixFree => (
                 &rtr_matrix_free_single_policy,
                 &rtr_matrix_free_parallel_policy,
@@ -570,6 +598,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             PolicyVariant::SaddleAudit => &saddle_audit_config,
             PolicyVariant::GageGeneration => &gage_config,
             PolicyVariant::CmaEsGeneration => &cma_es_config,
+            PolicyVariant::MultistartStarts => &multistart_config,
             _ => &optimizer_config,
         };
         let start = Instant::now();

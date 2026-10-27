@@ -1,14 +1,15 @@
-# Population searches: `gage` and `cma-es`
+# Population searches: `gage`, `cma-es` and `multistart`
 
-Issue #306. Two optimizers in `mantra-fit`'s catalog, `gage` and `cma-es`, both opt-in. Each searches
-a declared box of a population model's chart coordinates with a population of candidates. It ranks
-the candidates by the fit's own declared objective and returns an ordinary `FitResult`. A request
+Issue #306. Three optimizers in `mantra-fit`'s catalog, `gage`, `cma-es` and `multistart`, all opt-in.
+Each searches a declared box of a population model's chart coordinates. `gage` and `cma-es` search it
+with a population of candidates, ranked by the fit's own declared objective. `multistart` fits a local
+optimizer from points spread through it. Each returns an ordinary `FitResult`. A request
 (`mantra.global-search-request/v1alpha1`) declares everything scientific: the searched coordinates
 and their boxes, the algorithm and its operators, the budget, the seed, the stop tests, and
 optionally a basin inventory and a local polish. The request is an analysis request, carried in
 `FitConfig::global_search` and passed to `mantra fit` with `--search-request`. It is never model
-grammar and never runtime policy. Every other optimizer refuses a request by name, and both searches
-refuse to run without one. A fit that names neither search is unchanged, bit for bit.
+grammar and never runtime policy. Every other optimizer refuses a request by name, and the three
+refuse to run without one. A fit that names none of the three is unchanged, bit for bit.
 
 ```sh
 mantra fit model.json events.json --optimizer cma-es --search-request search.json --bundle run/
@@ -193,6 +194,34 @@ point replaces a sample, and its step enters the update clipped to Mahalanobis l
 evaluated as a candidate. A sample the box policy moved is clipped the same way. Fewer than `mu`
 finite candidates refuses the update, and the state is unchanged.
 
+## `multistart`
+
+The practice of refitting from several starting points, declared. `starts` points of the
+Owen-scrambled Sobol' sequence (Joe & Kuo's direction numbers, keyed by the request's seed) are spread
+through the box, and the package's own point joins them where `include_package_start`. Each start is
+scored once, cold, by the fit's objective, as a search candidate is: a start that cannot be scored is
+a failed candidate, counted by its reason, and is never fitted. The request's `polish` names the local
+optimizer, and it fits from the best `representatives` starts by that score, every start where
+`representatives` is their number. The fits run one after another; each is parallel over subjects
+as any fit is. The result is selected as a polish's is: the lowest objective among the fits that met
+their own convergence rule, every fit kept. Two converged fits within the polish's tolerance are one
+optimum reached twice when their points lie within `same_optimum_radius` (chart units), and
+alternative optima, never merged, when they lie farther apart.
+
+A `multistart` request declares no `stops` (it ends when every start is scored) and no `inventory`
+(it fits from its starts directly). Its `budget.evaluations` is the number of starts it scores, and
+the local fits are bounded by their own iteration limit.
+
+```json
+{"schema_version": "mantra.global-search-request/v1alpha1",
+ "algorithm": {"kind": "multistart", "starts": 8, "include_package_start": true,
+               "same_optimum_radius": 0.05},
+ "coordinates": [{"label": "log_CL", "range": {"offset": [-2.3, 2.3]}}],
+ "held": "package_values", "box_policy": {"kind": "reflect"},
+ "budget": {"evaluations": 9}, "seed": 306,
+ "polish": {"optimizer": "rtr", "representatives": 9, "alternative_optimum_tolerance": 0.01}}
+```
+
 ## Determinism
 
 Every draw comes from the engine's keyed generator, one stream per
@@ -220,7 +249,7 @@ counts evaluations only; wall time is recorded, never a stop.
 
 Every candidate records its origin: `initial`, `package_start`, `pilot`, `pilot_initial`,
 `offspring`, `immigrant`, `archive_reinsertion` (with trigger), `seed` (with provenance), `centroid`
-(with temperature), `sampled`, `restart` or `mean`. The bundle carries the request and every
+(with temperature), `sampled`, `restart`, `mean` or `sobol_start`. The bundle carries the request and every
 candidate (`search-archive.ndjson`, header first, hashed in the report).
 
 ## Refusals, before any evaluation
@@ -232,7 +261,9 @@ candidate (`search-archive.ndjson`, header first, hashed in the report).
 - a seed outside the box or missing a coordinate;
 - a polish optimizer that is a search (any local optimizer may polish, `joint-simultaneous`
   included);
-- a polish without an inventory;
+- a polish without an inventory (`gage`, `cma-es`);
+- `gage` or `cma-es` without `stops`; `multistart` with `stops`, with an `inventory`, without a
+  polish, with a budget other than its number of starts, or with more representatives than starts;
 - on an unpolished search, any local-step knob (`stopping`, `saddle_audit`, `latent_coordinates`,
   `fixed_effect_metric`), which it would drop;
 - occasion, group and group-chain plans (as every catalog optimizer refuses them), population

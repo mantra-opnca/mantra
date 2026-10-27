@@ -35,6 +35,10 @@ pub enum OptimizerKind {
     /// A population search (issue #306): CMA-ES with optional IPOP restarts and injection, over
     /// a declared box of chart coordinates. Opt-in only; needs a search request.
     CmaEs,
+    /// Local fits from scrambled Sobol' points in a declared box of chart coordinates (issue
+    /// #306), the best converged one the result. Opt-in only; needs a search request whose polish
+    /// names the local optimizer.
+    Multistart,
 }
 
 /// Whether an optimizer is what a fit runs when none is named.
@@ -123,7 +127,7 @@ pub struct OptimizerSpec {
 }
 
 /// One entry per [`OptimizerKind`], in declaration order.
-static CATALOG: [OptimizerSpec; 10] = [
+static CATALOG: [OptimizerSpec; 11] = [
     OptimizerSpec {
         kind: OptimizerKind::NaturalGradient,
         name: "natural-gradient",
@@ -270,11 +274,25 @@ static CATALOG: [OptimizerSpec; 10] = [
         adaptive_curvature: false,
         marginal_approximation: true,
     },
+    OptimizerSpec {
+        kind: OptimizerKind::Multistart,
+        name: "multistart",
+        aliases: &[],
+        status: OptimizerStatus::OptIn,
+        family: OptimizerFamily::PopulationSearch,
+        entry_point: "fit_multistart",
+        display_name: "Sobol' multistart",
+        fisher_fixed_effect_metric: false,
+        eta_predictor: false,
+        auto_gradient_backend: AutoGradientBackend::Closure,
+        adaptive_curvature: false,
+        marginal_approximation: true,
+    },
 ];
 
 impl OptimizerKind {
     /// Every production optimizer, in the order reports and help text list them.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::NaturalGradient,
         Self::Fisher,
         Self::Euclidean,
@@ -285,6 +303,7 @@ impl OptimizerKind {
         Self::JointSimultaneous,
         Self::Gage,
         Self::CmaEs,
+        Self::Multistart,
     ];
 
     /// Whether this optimizer is a population search (issue #306): it ranks candidates by the
@@ -520,6 +539,7 @@ mod tests {
                 "gage",
                 "cma-es",
                 "cma_es",
+                "multistart",
             ]
         );
         assert_eq!(
@@ -527,7 +547,7 @@ mod tests {
             MantraError::Validation(
                 "unknown optimizer 'nope'; expected one of 'natural-gradient', 'fisher', \
                  'euclidean', 'bfgs', 'lbfgs', 'rbfgs', 'rtr', 'riemannian-trust-region', \
-                 'joint-simultaneous', 'gage', 'cma-es'"
+                 'joint-simultaneous', 'gage', 'cma-es', 'multistart'"
                     .into()
             )
             .to_string()

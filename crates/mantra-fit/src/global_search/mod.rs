@@ -1,6 +1,7 @@
 //! Population search optimizers (issue #306): `gage`, a real-coded genetic algorithm with
-//! population-management operators, and `cma_es`, over a declared box of a population model's
-//! chart coordinates, ranking candidates by the fit's own declared objective.
+//! population-management operators, `cma_es`, and `multistart`, local fits from scrambled Sobol'
+//! points, over a declared box of a population model's chart coordinates, ranking candidates by
+//! the fit's own declared objective.
 //!
 //! A search is an estimator in its own right: its result is an ordinary [`crate::FitResult`] at the
 //! best candidate, or, when the request declares a polish, the best of fresh local fits from the
@@ -16,6 +17,7 @@ mod cluster;
 mod cma_es;
 mod driver;
 mod gage;
+mod multistart;
 mod objective;
 mod report;
 mod request;
@@ -43,6 +45,7 @@ use crate::{FitConfig, FitResult, OptimizerKind};
 use cma_es::{CmaEs, ResolvedSeed};
 use driver::{drive, RunEnd, SearchContext};
 use gage::Gage;
+use multistart::Multistart;
 use streams::Streams;
 
 /// How a search is executed: runtime policy, never part of the request or its hash.
@@ -136,7 +139,10 @@ pub fn search(
                         &mut algorithm,
                         objective,
                         &mut context,
-                        &request.stops,
+                        request
+                            .stops
+                            .as_ref()
+                            .expect("validated: gage declares its stops"),
                         pilot.population * pilot.generations,
                     )?;
                     pilot_stops.push(end.stop);
@@ -166,7 +172,10 @@ pub fn search(
                 &mut algorithm,
                 objective,
                 &mut context,
-                &request.stops,
+                request
+                    .stops
+                    .as_ref()
+                    .expect("validated: gage declares its stops"),
                 remaining,
             )?;
             let elite = ((spec.elite_fraction * spec.population as f64).ceil() as usize).max(1);
@@ -202,7 +211,10 @@ pub fn search(
                 &mut algorithm,
                 objective,
                 &mut context,
-                &request.stops,
+                request
+                    .stops
+                    .as_ref()
+                    .expect("validated: cma-es declares its stops"),
                 request.budget.evaluations,
             )?;
             let constants = serde_json::json!({
@@ -216,6 +228,30 @@ pub fn search(
                  result",
             )?;
             (end, constants, spread)
+        }
+        SearchAlgorithm::Multistart(spec) => {
+            let mut algorithm = Multistart::new(spec, space, request.seed)?;
+            // Multistart declares no stop test: one generation, every start, then its budget
+            // (validated to be the number of starts) ends it. No test below can fire first.
+            let none = SearchStops {
+                sigma_tolerance: f64::MIN_POSITIVE,
+                flat_window: usize::MAX,
+                flat_resolution: 0.0,
+                max_consecutive_refusals: usize::MAX,
+            };
+            let end = drive(
+                &mut algorithm,
+                objective,
+                &mut context,
+                &none,
+                request.budget.evaluations,
+            )?;
+            let constants = serde_json::json!({
+                "starts": spec.starts,
+                "include_package_start": spec.include_package_start,
+                "same_optimum_radius": spec.same_optimum_radius,
+            });
+            (end, constants, None)
         }
     };
     let converged = end.converged();
@@ -280,7 +316,13 @@ fn assemble(
         labels: space.labels.clone(),
     };
     let archive_text = archive_ndjson(&header, &context.archive)?;
-    let convergence = if end.converged() {
+    let convergence = if let SearchAlgorithm::Multistart(spec) = &request.algorithm {
+        format!(
+            "multistart scored each of its {} starts once; its result is the local fit the \
+             polish selects from them, converged by that fit's own rule",
+            spec.total_starts()
+        )
+    } else if end.converged() {
         format!(
             "converged: the search ended on its declared stop test ({}); no gradient or \
              stationarity test was applied, so the point is the best candidate the search \
@@ -458,7 +500,7 @@ pub(crate) fn run(
             .as_ref()
             .map(|profile| scale_profiler(initial, &space, profile))
             .transpose()?,
-        SearchAlgorithm::CmaEs(_) => None,
+        SearchAlgorithm::CmaEs(_) | SearchAlgorithm::Multistart(_) => None,
     };
     let objective = objective::PopulationObjective {
         field: &field,
@@ -539,14 +581,32 @@ pub(crate) fn run(
         global_search: None,
         ..config.clone()
     };
+    // Multistart fits from its best starts by their score, a failed start never; the others from
+    // their inventory's basin representatives.
+    let representatives: Vec<NamedCandidate> = match &request.algorithm {
+        SearchAlgorithm::Multistart(_) => {
+            let mut finite: Vec<&Candidate> = report
+                .archive_rows
+                .iter()
+                .filter(|c| c.value().is_some())
+                .collect();
+            finite.sort_by(|a, b| rank_order(a, b));
+            finite
+                .into_iter()
+                .take(polish.representatives)
+                .filter_map(NamedCandidate::of)
+                .collect()
+        }
+        _ => report
+            .inventory
+            .iter()
+            .take(polish.representatives)
+            .map(|entry| entry.representative.clone())
+            .collect(),
+    };
     let mut fits = Vec::new();
-    for (basin, entry) in report
-        .inventory
-        .iter()
-        .enumerate()
-        .take(polish.representatives)
-    {
-        let start = field.apply_coordinates(&space.full(&entry.representative.point))?;
+    for (basin, representative) in representatives.into_iter().enumerate() {
+        let start = field.apply_coordinates(&space.full(&representative.point))?;
         let fitted = crate::fit_with_optimizer(
             polish.optimizer,
             &start,
@@ -557,7 +617,7 @@ pub(crate) fn run(
         fits.push(match fitted {
             Ok(fit) => PolishedFit {
                 basin,
-                representative: entry.representative.clone(),
+                representative: representative.clone(),
                 point: fit
                     .model
                     .compile()
@@ -569,7 +629,7 @@ pub(crate) fn run(
             },
             Err(error) => PolishedFit {
                 basin,
-                representative: entry.representative.clone(),
+                representative: representative.clone(),
                 point: None,
                 result: None,
                 failure: Some(error.to_string()),
@@ -601,9 +661,12 @@ pub(crate) fn run(
     // A converged fit from another basin at the selected objective is an alternative optimum
     // only where it is somewhere else: within the cluster radius it is the same optimum, reached
     // from two basins.
-    let radius = request
-        .inventory
-        .map_or(0.0, |inventory| inventory.cluster_radius);
+    let radius = match &request.algorithm {
+        SearchAlgorithm::Multistart(spec) => spec.same_optimum_radius,
+        _ => request
+            .inventory
+            .map_or(0.0, |inventory| inventory.cluster_radius),
+    };
     let (alternative_optima, same_optimum): (Vec<usize>, Vec<usize>) = match selected {
         Some(chosen) => {
             let value = fits[chosen].result.as_ref().unwrap().objective;
@@ -670,9 +733,14 @@ pub(crate) fn run(
         .take()
         .expect("a reported fit returned");
     let polished_by = format!(
-        "{}; the result is the {} polish fit from basin {} (representative {}, origin {}){}",
+        "{}; the result is the {} polish fit from {} {} (representative {}, origin {}){}",
         statement(&report),
         polish.optimizer.spec().name,
+        if matches!(request.algorithm, SearchAlgorithm::Multistart(_)) {
+            "ranked start"
+        } else {
+            "basin"
+        },
         fits[reported].basin,
         fits[reported].representative.id,
         fits[reported].representative.origin.kind(),
@@ -744,6 +812,11 @@ pub fn probe_config(
             },
             engineering: Engineering::default(),
         }),
+        OptimizerKind::Multistart => SearchAlgorithm::Multistart(MultistartSpec {
+            starts: 3,
+            include_package_start: true,
+            same_optimum_radius: 0.01,
+        }),
         _ => SearchAlgorithm::CmaEs(CmaEsSpec {
             population: Some(4),
             initial_step: 0.02,
@@ -753,6 +826,8 @@ pub fn probe_config(
             injection: CmaInjection::default(),
         }),
     };
+    // Multistart's local fits are its polish: four starts, each fitted by `rtr`.
+    let multistart = optimizer == OptimizerKind::Multistart;
     FitConfig {
         global_search: Some(Box::new(GlobalSearchRequest {
             schema_version: GLOBAL_SEARCH_REQUEST_SCHEMA.into(),
@@ -760,16 +835,22 @@ pub fn probe_config(
             coordinates,
             held: HeldCoordinates::PackageValues,
             box_policy: BoxPolicy::Reflect,
-            budget: SearchBudget { evaluations: 8 },
+            budget: SearchBudget {
+                evaluations: if multistart { 4 } else { 8 },
+            },
             seed: 306,
-            stops: SearchStops {
+            stops: (!multistart).then_some(SearchStops {
                 sigma_tolerance: 1e-12,
                 flat_window: 2,
                 flat_resolution: 0.0,
                 max_consecutive_refusals: 1,
-            },
+            }),
             inventory: None,
-            polish: None,
+            polish: multistart.then_some(PolishSpec {
+                optimizer: OptimizerKind::Rtr,
+                representatives: 4,
+                alternative_optimum_tolerance: 0.0,
+            }),
         })),
         ..config.clone()
     }
@@ -784,6 +865,9 @@ pub fn polished_probe_config(
     config: &FitConfig,
 ) -> FitConfig {
     let mut probe = probe_config(optimizer, plan, config);
+    if optimizer == OptimizerKind::Multistart {
+        return probe;
+    }
     if let Some(request) = probe.global_search.as_deref_mut() {
         request.inventory = Some(InventorySpec {
             cluster_radius: 0.01,

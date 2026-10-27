@@ -102,7 +102,7 @@ fn request(algorithm: SearchAlgorithm, evaluations: usize) -> GlobalSearchReques
         box_policy: BoxPolicy::Reflect,
         budget: SearchBudget { evaluations },
         seed: 20_261_026,
-        stops: stops(),
+        stops: Some(stops()),
         inventory: Some(InventorySpec {
             cluster_radius: 0.5,
             value_quantile: 0.05,
@@ -232,7 +232,7 @@ fn cma_es_reaches_a_himmelblau_minimum_and_stops_on_a_declared_test() {
 #[test]
 fn gage_charges_every_injection_inside_its_generation_and_counts_each_operator() {
     let mut req = request(gage(full_engineering()), 4000);
-    req.stops.flat_window = 40;
+    req.stops.as_mut().unwrap().flat_window = 40;
     let outcome = run(&req, &HIMMELBLAU, 1);
     let report = &outcome.report;
     assert!(report.best.value < 0.5, "{}", report.best.value);
@@ -277,8 +277,8 @@ fn ipop_restarts_share_one_budget() {
         cma(Restarts::Ipop { max_restarts: 50 }, CmaInjection::default()),
         3000,
     );
-    req.stops.flat_window = 5;
-    req.stops.flat_resolution = 1e-3;
+    req.stops.as_mut().unwrap().flat_window = 5;
+    req.stops.as_mut().unwrap().flat_resolution = 1e-3;
     let outcome = run(
         &req,
         &Surface {
@@ -555,8 +555,8 @@ fn the_inventory_keeps_separate_basins_apart() {
         cma(Restarts::Ipop { max_restarts: 6 }, CmaInjection::default()),
         6000,
     );
-    req.stops.flat_window = 5;
-    req.stops.flat_resolution = 1e-9;
+    req.stops.as_mut().unwrap().flat_window = 5;
+    req.stops.as_mut().unwrap().flat_resolution = 1e-9;
     req.inventory = Some(InventorySpec {
         cluster_radius: 0.5,
         value_quantile: 0.05,

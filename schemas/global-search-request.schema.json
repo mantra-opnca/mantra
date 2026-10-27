@@ -608,6 +608,11 @@
           "const": "cma-es",
           "description": "A population search (issue #306): CMA-ES with optional IPOP restarts and injection, over\na declared box of chart coordinates. Opt-in only; needs a search request.",
           "type": "string"
+        },
+        {
+          "const": "multistart",
+          "description": "Local fits from scrambled Sobol' points in a declared box of chart coordinates (issue\n#306), the best converged one the result. Opt-in only; needs a search request whose polish\nnames the local optimizer.",
+          "type": "string"
         }
       ]
     },
@@ -756,7 +761,7 @@
       "type": "object"
     },
     "SearchAlgorithm": {
-      "description": "The two search algorithms, on equal footing (neither is a default).",
+      "description": "The search algorithms, on equal footing (none is a default).",
       "oneOf": [
         {
           "additionalProperties": false,
@@ -867,6 +872,36 @@
             "initial_step",
             "initial_mean",
             "restarts"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Local fits from scrambled Sobol' points in the box (and the package start, if declared),\nrun as the request's polish.",
+          "properties": {
+            "include_package_start": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "multistart",
+              "type": "string"
+            },
+            "same_optimum_radius": {
+              "description": "Two converged fits whose objectives agree within the polish's tolerance and whose points\nlie within this distance, in chart units, are one optimum reached twice; farther apart,\nalternative optima, never merged.",
+              "format": "double",
+              "type": "number"
+            },
+            "starts": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "starts",
+            "include_package_start",
+            "same_optimum_radius"
           ],
           "type": "object"
         }
@@ -1113,7 +1148,15 @@
       "type": "integer"
     },
     "stops": {
-      "$ref": "#/$defs/SearchStops"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SearchStops"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The stop tests of `gage` and `cma-es`, required there. `multistart` has none: it ends when\nevery start is scored, and a request for it that declares stops is refused."
     }
   },
   "required": [
@@ -1123,8 +1166,7 @@
     "held",
     "box_policy",
     "budget",
-    "seed",
-    "stops"
+    "seed"
   ],
   "title": "MANTRA population search request: gage or cma-es over a declared box of chart coordinates (issue #306)",
   "type": "object"

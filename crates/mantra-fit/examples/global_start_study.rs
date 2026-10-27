@@ -133,12 +133,12 @@ fn request(
         box_policy: BoxPolicy::Reflect,
         budget: SearchBudget { evaluations },
         seed,
-        stops: SearchStops {
+        stops: Some(SearchStops {
             sigma_tolerance: 1e-6,
             flat_window: 10,
             flat_resolution: 1e-8,
             max_consecutive_refusals: 3,
-        },
+        }),
         inventory: Some(inventory),
         polish: None,
     }
@@ -309,12 +309,12 @@ fn s3_request(algorithm: SearchAlgorithm, evaluations: usize, polish: bool) -> G
             value_quantile: 0.1,
         },
     );
-    req.stops = SearchStops {
+    req.stops = Some(SearchStops {
         sigma_tolerance: 1e-3,
         flat_window: 8,
         flat_resolution: 1e-3,
         max_consecutive_refusals: 3,
-    };
+    });
     if polish {
         req.polish = Some(PolishSpec {
             optimizer: OptimizerKind::Rtr,
@@ -323,6 +323,24 @@ fn s3_request(algorithm: SearchAlgorithm, evaluations: usize, polish: bool) -> G
         });
     }
     req
+}
+
+/// Sobol' multistart in the S3 box: `starts` Sobol' points and the package start, each fitted by
+/// `rtr`; two fits within the inventory's cluster radius are one optimum.
+fn s3_multistart(starts: usize) -> GlobalSearchRequest {
+    let mut request = s3_request(
+        SearchAlgorithm::Multistart(MultistartSpec {
+            starts,
+            include_package_start: true,
+            same_optimum_radius: 0.5,
+        }),
+        starts + 1,
+        true,
+    );
+    request.stops = None;
+    request.inventory = None;
+    request.polish.as_mut().unwrap().representatives = starts + 1;
+    request
 }
 
 fn fit(optimizer: OptimizerKind, request: GlobalSearchRequest, threads: usize) -> (FitResult, f64) {
@@ -357,14 +375,20 @@ fn parameter(fit: &FitResult, id: &str) -> f64 {
 fn s3_arms(full: bool) -> Value {
     let budget = if full { 1_200 } else { 400 };
     let mut arms = Vec::new();
-    for (optimizer, algorithm) in [
+    let multistart = s3_multistart(8);
+    for (optimizer, request) in [
         (
             OptimizerKind::CmaEs,
-            cma(None, 1.0, Restarts::Ipop { max_restarts: 4 }),
+            s3_request(
+                cma(None, 1.0, Restarts::Ipop { max_restarts: 4 }),
+                budget,
+                true,
+            ),
         ),
-        (OptimizerKind::Gage, gage(40)),
+        (OptimizerKind::Gage, s3_request(gage(40), budget, true)),
+        (OptimizerKind::Multistart, multistart),
     ] {
-        let (fitted, wall) = fit(optimizer, s3_request(algorithm, budget, true), 2);
+        let (fitted, wall) = fit(optimizer, request, 2);
         let report = fitted.global_search.as_deref().unwrap();
         let polish = report.polish.as_ref().unwrap();
         let polished: Vec<Value> = polish
@@ -468,25 +492,21 @@ fn digest(fit: &FitResult) -> String {
 
 fn thread_invariance() -> Value {
     let mut rows = Vec::new();
-    for (optimizer, algorithm) in [
+    for (optimizer, request) in [
         (
             OptimizerKind::CmaEs,
-            cma(None, 1.0, Restarts::Ipop { max_restarts: 2 }),
+            s3_request(
+                cma(None, 1.0, Restarts::Ipop { max_restarts: 2 }),
+                120,
+                false,
+            ),
         ),
-        (OptimizerKind::Gage, gage(20)),
+        (OptimizerKind::Gage, s3_request(gage(20), 120, false)),
+        (OptimizerKind::Multistart, s3_multistart(4)),
     ] {
         let digests: Vec<String> = [1, 4]
             .into_iter()
-            .map(|threads| {
-                digest(
-                    &fit(
-                        optimizer,
-                        s3_request(algorithm.clone(), 120, false),
-                        threads,
-                    )
-                    .0,
-                )
-            })
+            .map(|threads| digest(&fit(optimizer, request.clone(), threads).0))
             .collect();
         rows.push(json!({
             "optimizer": optimizer.name(),
