@@ -545,6 +545,42 @@
       "constant_terms": 0
     },
     {
+      "path": "validation/first_order_gaussian/fixtures/lmm.model.json",
+      "model": "first-order-gaussian-lmm",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 0,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/first_order_gaussian/fixtures/lmm_optimum.model.json",
+      "model": "first-order-gaussian-lmm-optimum",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 0,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/first_order_recovery/fixtures/development/lmm.model.json",
+      "model": "first-order-recovery-lmm",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 0,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/first_order_recovery/fixtures/held_out/lmm.model.json",
+      "model": "first-order-recovery-lmm",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 0,
+      "constant_terms": 1
+    },
+    {
       "path": "validation/frem/longitudinal/fixtures/flat_trajectory.model.json",
       "model": "flat-trajectory-frem",
       "compartments": 2,

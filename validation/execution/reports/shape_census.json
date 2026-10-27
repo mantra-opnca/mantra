@@ -8107,6 +8107,1119 @@
     },
     {
       "exact": {
+        "buckets": 10,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 1,
+        "singleton_buckets": 10
+      },
+      "fixture": "validation/first_order_gaussian/fixtures/lmm.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 41,
+          "subjects": 10
+        },
+        "lowered": {
+          "records": 41,
+          "subjects": 10
+        },
+        "source_records": 41
+      },
+      "kind_counts": {
+        "observation": 41
+      },
+      "length": {
+        "buckets": 6,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.6829268292682927,
+            "subject_share": 0.8
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 2,
+        "singleton_buckets": 2
+      },
+      "lowered_records": 41,
+      "records_per_subject": {
+        "max": 7,
+        "mean": 4.1,
+        "min": 2
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.024390243902439025
+        },
+        "lanes_4": {
+          "padding_per_record": 0.12195121951219512
+        },
+        "lanes_8": {
+          "padding_per_record": 0.3170731707317073
+        }
+      },
+      "subjects": 10,
+      "topology": {
+        "buckets": 6,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.6829268292682927,
+            "subject_share": 0.8
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 2,
+        "singleton_buckets": 2
+      }
+    },
+    {
+      "exact": {
+        "buckets": 8,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 1,
+        "singleton_buckets": 8
+      },
+      "fixture": "validation/first_order_gaussian/fixtures/oral.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 49,
+          "subjects": 8
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 49
+      },
+      "kind_counts": {
+        "extravascular_dose": 8,
+        "observation": 41
+      },
+      "length": {
+        "buckets": 8,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 1,
+        "singleton_buckets": 8
+      },
+      "lowered_records": 49,
+      "records_per_subject": {
+        "max": 13,
+        "mean": 6.125,
+        "min": 2
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.14285714285714285
+        },
+        "lanes_4": {
+          "padding_per_record": 0.46938775510204084
+        },
+        "lanes_8": {
+          "padding_per_record": 1.1224489795918366
+        }
+      },
+      "subjects": 8,
+      "topology": {
+        "buckets": 8,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 1,
+        "singleton_buckets": 8
+      }
+    },
+    {
+      "exact": {
+        "buckets": 26,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.2222222222222222,
+            "subject_share": 0.2
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 3,
+        "singleton_buckets": 23
+      },
+      "fixture": "validation/first_order_recovery/fixtures/development/lmm.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 135,
+          "subjects": 30
+        },
+        "lowered": {
+          "records": 135,
+          "subjects": 30
+        },
+        "source_records": 135
+      },
+      "kind_counts": {
+        "observation": 135
+      },
+      "length": {
+        "buckets": 6,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.8,
+            "subject_share": 0.8
+          },
+          "lanes_4": {
+            "record_share": 0.8,
+            "subject_share": 0.8
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 5,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 135,
+      "records_per_subject": {
+        "max": 7,
+        "mean": 4.5,
+        "min": 2
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.022222222222222223
+        },
+        "lanes_4": {
+          "padding_per_record": 0.05185185185185185
+        },
+        "lanes_8": {
+          "padding_per_record": 0.14074074074074075
+        }
+      },
+      "subjects": 30,
+      "topology": {
+        "buckets": 6,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.8,
+            "subject_share": 0.8
+          },
+          "lanes_4": {
+            "record_share": 0.8,
+            "subject_share": 0.8
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 5,
+        "singleton_buckets": 0
+      }
+    },
+    {
+      "exact": {
+        "buckets": 39,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.05,
+            "subject_share": 0.05
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 2,
+        "singleton_buckets": 38
+      },
+      "fixture": "validation/first_order_recovery/fixtures/development/oral_high_iiv_proportional.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 280,
+          "subjects": 40
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 280
+      },
+      "kind_counts": {
+        "extravascular_dose": 40,
+        "observation": 240
+      },
+      "length": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          }
+        },
+        "largest_bucket": 40,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 280,
+      "records_per_subject": {
+        "max": 7,
+        "mean": 7.0,
+        "min": 7
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.0
+        },
+        "lanes_4": {
+          "padding_per_record": 0.0
+        },
+        "lanes_8": {
+          "padding_per_record": 0.0
+        }
+      },
+      "subjects": 40,
+      "topology": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          }
+        },
+        "largest_bucket": 40,
+        "singleton_buckets": 0
+      }
+    },
+    {
+      "exact": {
+        "buckets": 40,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 1,
+        "singleton_buckets": 40
+      },
+      "fixture": "validation/first_order_recovery/fixtures/development/oral_near_boundary_omega.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 280,
+          "subjects": 40
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 280
+      },
+      "kind_counts": {
+        "extravascular_dose": 40,
+        "observation": 240
+      },
+      "length": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          }
+        },
+        "largest_bucket": 40,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 280,
+      "records_per_subject": {
+        "max": 7,
+        "mean": 7.0,
+        "min": 7
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.0
+        },
+        "lanes_4": {
+          "padding_per_record": 0.0
+        },
+        "lanes_8": {
+          "padding_per_record": 0.0
+        }
+      },
+      "subjects": 40,
+      "topology": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          }
+        },
+        "largest_bucket": 40,
+        "singleton_buckets": 0
+      }
+    },
+    {
+      "exact": {
+        "buckets": 39,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.05,
+            "subject_share": 0.05
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 2,
+        "singleton_buckets": 38
+      },
+      "fixture": "validation/first_order_recovery/fixtures/development/oral_rich.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 360,
+          "subjects": 40
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 360
+      },
+      "kind_counts": {
+        "extravascular_dose": 40,
+        "observation": 320
+      },
+      "length": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          }
+        },
+        "largest_bucket": 40,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 360,
+      "records_per_subject": {
+        "max": 9,
+        "mean": 9.0,
+        "min": 9
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.0
+        },
+        "lanes_4": {
+          "padding_per_record": 0.0
+        },
+        "lanes_8": {
+          "padding_per_record": 0.0
+        }
+      },
+      "subjects": 40,
+      "topology": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          }
+        },
+        "largest_bucket": 40,
+        "singleton_buckets": 0
+      }
+    },
+    {
+      "exact": {
+        "buckets": 35,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.24285714285714285,
+            "subject_share": 0.25
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 2,
+        "singleton_buckets": 30
+      },
+      "fixture": "validation/first_order_recovery/fixtures/development/oral_sparse.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 140,
+          "subjects": 40
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 140
+      },
+      "kind_counts": {
+        "extravascular_dose": 40,
+        "observation": 100
+      },
+      "length": {
+        "buckets": 2,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 0.8,
+            "subject_share": 0.8
+          }
+        },
+        "largest_bucket": 20,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 140,
+      "records_per_subject": {
+        "max": 4,
+        "mean": 3.5,
+        "min": 3
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.0
+        },
+        "lanes_4": {
+          "padding_per_record": 0.0
+        },
+        "lanes_8": {
+          "padding_per_record": 0.02857142857142857
+        }
+      },
+      "subjects": 40,
+      "topology": {
+        "buckets": 2,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 0.8,
+            "subject_share": 0.8
+          }
+        },
+        "largest_bucket": 20,
+        "singleton_buckets": 0
+      }
+    },
+    {
+      "exact": {
+        "buckets": 29,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.1037037037037037,
+            "subject_share": 0.06666666666666667
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 2,
+        "singleton_buckets": 28
+      },
+      "fixture": "validation/first_order_recovery/fixtures/held_out/lmm.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 135,
+          "subjects": 30
+        },
+        "lowered": {
+          "records": 135,
+          "subjects": 30
+        },
+        "source_records": 135
+      },
+      "kind_counts": {
+        "observation": 135
+      },
+      "length": {
+        "buckets": 6,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.8,
+            "subject_share": 0.8
+          },
+          "lanes_4": {
+            "record_share": 0.8,
+            "subject_share": 0.8
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 5,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 135,
+      "records_per_subject": {
+        "max": 7,
+        "mean": 4.5,
+        "min": 2
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.022222222222222223
+        },
+        "lanes_4": {
+          "padding_per_record": 0.05185185185185185
+        },
+        "lanes_8": {
+          "padding_per_record": 0.14074074074074075
+        }
+      },
+      "subjects": 30,
+      "topology": {
+        "buckets": 6,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.8,
+            "subject_share": 0.8
+          },
+          "lanes_4": {
+            "record_share": 0.8,
+            "subject_share": 0.8
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 5,
+        "singleton_buckets": 0
+      }
+    },
+    {
+      "exact": {
+        "buckets": 39,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.05,
+            "subject_share": 0.05
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 2,
+        "singleton_buckets": 38
+      },
+      "fixture": "validation/first_order_recovery/fixtures/held_out/oral_high_iiv_proportional.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 280,
+          "subjects": 40
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 280
+      },
+      "kind_counts": {
+        "extravascular_dose": 40,
+        "observation": 240
+      },
+      "length": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          }
+        },
+        "largest_bucket": 40,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 280,
+      "records_per_subject": {
+        "max": 7,
+        "mean": 7.0,
+        "min": 7
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.0
+        },
+        "lanes_4": {
+          "padding_per_record": 0.0
+        },
+        "lanes_8": {
+          "padding_per_record": 0.0
+        }
+      },
+      "subjects": 40,
+      "topology": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          }
+        },
+        "largest_bucket": 40,
+        "singleton_buckets": 0
+      }
+    },
+    {
+      "exact": {
+        "buckets": 39,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.05,
+            "subject_share": 0.05
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 2,
+        "singleton_buckets": 38
+      },
+      "fixture": "validation/first_order_recovery/fixtures/held_out/oral_near_boundary_omega.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 280,
+          "subjects": 40
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 280
+      },
+      "kind_counts": {
+        "extravascular_dose": 40,
+        "observation": 240
+      },
+      "length": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          }
+        },
+        "largest_bucket": 40,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 280,
+      "records_per_subject": {
+        "max": 7,
+        "mean": 7.0,
+        "min": 7
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.0
+        },
+        "lanes_4": {
+          "padding_per_record": 0.0
+        },
+        "lanes_8": {
+          "padding_per_record": 0.0
+        }
+      },
+      "subjects": 40,
+      "topology": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          }
+        },
+        "largest_bucket": 40,
+        "singleton_buckets": 0
+      }
+    },
+    {
+      "exact": {
+        "buckets": 39,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.05,
+            "subject_share": 0.05
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 2,
+        "singleton_buckets": 38
+      },
+      "fixture": "validation/first_order_recovery/fixtures/held_out/oral_rich.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 360,
+          "subjects": 40
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 360
+      },
+      "kind_counts": {
+        "extravascular_dose": 40,
+        "observation": 320
+      },
+      "length": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          }
+        },
+        "largest_bucket": 40,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 360,
+      "records_per_subject": {
+        "max": 9,
+        "mean": 9.0,
+        "min": 9
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.0
+        },
+        "lanes_4": {
+          "padding_per_record": 0.0
+        },
+        "lanes_8": {
+          "padding_per_record": 0.0
+        }
+      },
+      "subjects": 40,
+      "topology": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          }
+        },
+        "largest_bucket": 40,
+        "singleton_buckets": 0
+      }
+    },
+    {
+      "exact": {
+        "buckets": 38,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.08571428571428572,
+            "subject_share": 0.1
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 2,
+        "singleton_buckets": 36
+      },
+      "fixture": "validation/first_order_recovery/fixtures/held_out/oral_sparse.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 140,
+          "subjects": 40
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 140
+      },
+      "kind_counts": {
+        "extravascular_dose": 40,
+        "observation": 100
+      },
+      "length": {
+        "buckets": 2,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 0.8,
+            "subject_share": 0.8
+          }
+        },
+        "largest_bucket": 20,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 140,
+      "records_per_subject": {
+        "max": 4,
+        "mean": 3.5,
+        "min": 3
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.0
+        },
+        "lanes_4": {
+          "padding_per_record": 0.0
+        },
+        "lanes_8": {
+          "padding_per_record": 0.02857142857142857
+        }
+      },
+      "subjects": 40,
+      "topology": {
+        "buckets": 2,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 0.8,
+            "subject_share": 0.8
+          }
+        },
+        "largest_bucket": 20,
+        "singleton_buckets": 0
+      }
+    },
+    {
+      "exact": {
         "buckets": 4,
         "coverage": {
           "lanes_2": {
@@ -18300,7 +19413,7 @@
       }
     }
   ],
-  "fixtures_found": 196,
+  "fixtures_found": 208,
   "fixtures_unreadable": 0,
   "issue": 17,
   "lane_widths": [

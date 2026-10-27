@@ -56,10 +56,10 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | verdict | packages |
 |:--|--:|
 | affine | 14 |
-| affine, with constant input | 20 |
+| affine, with constant input | 24 |
 | not affine | 50 |
 | does not compile | 2 |
-| **total** | 86 |
+| **total** | 90 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
@@ -117,6 +117,10 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `validation/ferx/cases/tier0_random_slope/mantra/model.template.json` | 1 | affine, with constant input | 0 rates, 1 constant terms |
 | `validation/ferx/cases/warfarin_ode_laplace/mantra/model.template.json` | 2 | affine | 3 rates, 0 constant terms |
 | `validation/ferx/cases/warfarin_ode_laplace_as_shipped/mantra/model.template.json` | 2 | affine | 3 rates, 0 constant terms |
+| `validation/first_order_gaussian/fixtures/lmm.model.json` | 1 | affine, with constant input | 0 rates, 1 constant terms |
+| `validation/first_order_gaussian/fixtures/lmm_optimum.model.json` | 1 | affine, with constant input | 0 rates, 1 constant terms |
+| `validation/first_order_recovery/fixtures/development/lmm.model.json` | 1 | affine, with constant input | 0 rates, 1 constant terms |
+| `validation/first_order_recovery/fixtures/held_out/lmm.model.json` | 1 | affine, with constant input | 0 rates, 1 constant terms |
 | `validation/frem/longitudinal/fixtures/flat_trajectory.model.json` | 2 | affine, with constant input | 0 rates, 2 constant terms |
 | `validation/frem/longitudinal/fixtures/linear_trajectory.model.json` | 2 | affine, with constant input | 0 rates, 2 constant terms |
 | `validation/frem/longitudinal/fixtures/weight_pk/pk.model.json` | 1 | affine | 1 rates, 0 constant terms |

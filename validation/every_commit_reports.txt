@@ -271,6 +271,9 @@ validation/execution/reports/shape_census.json
 validation/explore/reports/cl_held.report.json
 validation/explore/reports/cl_materialized.report.json
 validation/explore/reports/cl_profile.report.json
+validation/first_order_gaussian/reports/comparison.json
+validation/first_order_gaussian/reports/oracle.json
+validation/first_order_recovery/reports/ablation_smoke.json
 validation/frem/categorical/exactness/reports/exactness.json
 validation/frem/categorical/reports/recovery_smoke.json
 validation/frem/exactness/reports/exactness.json

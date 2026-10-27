@@ -1906,6 +1906,188 @@
         "depot"
       ],
       "concentration_output": "central_concentration",
+      "fixture": "validation/first_order_gaussian/fixtures/oral_additive.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": 3.131704178190344,
+        "generic_ode": 3.1317041781903403,
+        "relative_gap": 8.598664196613814e-16
+      },
+      "max_relative_gap": {
+        "conditional_nll": 3.6970052552619825e-16,
+        "gradient": 8.516373811287106e-15,
+        "hessian": 8.403196213907575e-15,
+        "prediction": 5.390667835745824e-16
+      },
+      "smallest_prediction_at_modes": 0.21465113686646378,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/first_order_gaussian/fixtures/oral_combined.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": 2.877730197371081,
+        "generic_ode": 2.877730197371097,
+        "relative_gap": 4.122827205833136e-15
+      },
+      "max_relative_gap": {
+        "conditional_nll": 3.852181220987864e-15,
+        "gradient": 5.342908927914943e-15,
+        "hessian": 6.068945560130517e-15,
+        "prediction": 5.390667835745824e-16
+      },
+      "smallest_prediction_at_modes": 0.22429655282867944,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/first_order_gaussian/fixtures/oral_combined_sd.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": 5.72577375284809,
+        "generic_ode": 5.725773752848092,
+        "relative_gap": 2.6411189324470444e-16
+      },
+      "max_relative_gap": {
+        "conditional_nll": 3.1148426785410758e-15,
+        "gradient": 6.2444560527317334e-15,
+        "hessian": 4.323697870145832e-15,
+        "prediction": 5.390667835745824e-16
+      },
+      "smallest_prediction_at_modes": 0.21858711274881504,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/first_order_gaussian/fixtures/oral_ill.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": -0.6621048806679619,
+        "generic_ode": -0.6621048806679761,
+        "relative_gap": 8.549914557432059e-15
+      },
+      "max_relative_gap": {
+        "conditional_nll": 0.0,
+        "gradient": 5.342908927914943e-15,
+        "hessian": 6.068945560130517e-15,
+        "prediction": 5.390667835745824e-16
+      },
+      "smallest_prediction_at_modes": 0.23168408474500005,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/first_order_gaussian/fixtures/oral_lognormal.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": 4.751957174687278,
+        "generic_ode": 4.751957174687277,
+        "relative_gap": 1.5441325321557416e-16
+      },
+      "max_relative_gap": {
+        "conditional_nll": 4.2321957470867655e-15,
+        "gradient": 5.294203960180467e-15,
+        "hessian": 3.680213604258973e-15,
+        "prediction": 5.390667835745824e-16
+      },
+      "smallest_prediction_at_modes": 0.2334760459475501,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/first_order_gaussian/fixtures/oral_power.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": 2.9455065654772623,
+        "generic_ode": 2.9455065654772756,
+        "relative_gap": 3.376670669382165e-15
+      },
+      "max_relative_gap": {
+        "conditional_nll": 8.373578037999964e-15,
+        "gradient": 1.0656151221319544e-14,
+        "hessian": 3.4904751352705445e-14,
+        "prediction": 5.390667835745824e-16
+      },
+      "smallest_prediction_at_modes": 0.2336600029593954,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/first_order_gaussian/fixtures/oral_proportional.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": 1.2597098681903995,
+        "generic_ode": 1.2597098681903942,
+        "relative_gap": 2.3582985555877266e-15
+      },
+      "max_relative_gap": {
+        "conditional_nll": 7.23842830561643e-15,
+        "gradient": 7.05232588618399e-15,
+        "hessian": 6.77573063933967e-15,
+        "prediction": 5.390667835745824e-16
+      },
+      "smallest_prediction_at_modes": 0.23045563594768081,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
       "fixture": "validation/frem/fixtures/base.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
