@@ -282,10 +282,16 @@ The pilot was computed at `7bbb9675f8`, from development start 0 (never a held-o
 ![tcl_viral_censored (wide): data and simulations from each fitted model](assets/global-start-pilot-tcl_viral_censored-wide.svg)
 <!-- pilot:end -->
 
-## Comparison
+## Wide-box confirmation
 
-The preregistered equal-work comparison against Sobol' multistart, the population-management
-ablation, the seed-quality test and the mechanistic fixtures with their identifiability gates are
-recorded in [`PROTOCOL.md`](PROTOCOL.md) and their own reports.
+The held-out comparison, as [`PROTOCOL.md`](PROTOCOL.md)'s amendment 4 sets it: eight truth-blind wide
+boxes per comparison fixture, built as the pilot's wide box was, each searched from its centre by
+direct `rtr`, `multistart`, `gage` and `cma-es`. The two searches' budgets hold them to multistart's
+work on the development box. `just global-start-wide` runs it (about eight hours). The mechanistic
+fixtures' identifiability gates are in [`IDENTIFIABILITY.md`](IDENTIFIABILITY.md).
+
+<!-- wide:start -->
+Not run: `just global-start-wide` writes `reports/comparison.json`.
+<!-- wide:end -->
 
 <!-- evidence-tier: full -->

@@ -182,8 +182,55 @@ def pilot_block(pilot):
             + "\n\n" + figures)
 
 
-def blocks(study, oracle, mode, pilot=None):
-    extra = {"pilot": pilot_block(pilot)} if mode == "full" else {}
+WIDE_ARMS = {"direct": "direct `rtr`", "multistart": "`multistart`", "gage_full": "`gage`", "cma_ipop": "`cma-es`"}
+
+
+def wide_block(analysis, calibration):
+    """Amendment 4's wide-box confirmation (full tier only): the budgets, the pooled decision and
+    each fixture's rates."""
+    if analysis is None or "wide" not in analysis or calibration is None:
+        return "Not run: `just global-start-wide` writes `reports/comparison.json`."
+    wide = analysis["wide"]
+    budgets = [[f"`{name}`", f"{entry['target_work']:,.0f}",
+                *(f"{entry['budgets'][arm]['budget']:,} (first {entry['budgets'][arm]['first_budget']:,})"
+                  for arm in ("gage_full", "cma_ipop"))]
+               for name, entry in calibration.items() if isinstance(entry, dict) and "budgets" in entry]
+    pooled = []
+    for arm in ("gage_full", "cma_ipop", "direct"):
+        row = wide["pooled"][arm]
+        paired = row["paired"]
+        pooled.append([WIDE_ARMS[arm], f"{row['successes']} of {paired['n']}",
+                       f"{row['multistart_successes']} of {paired['n']}",
+                       f"{paired['only_candidate']} / {paired['only_control']}",
+                       f"{100 * paired['difference']:+.1f}",
+                       f"[{100 * paired['interval'][0]:+.1f}, {100 * paired['interval'][1]:+.1f}]",
+                       number(row["median_work_ratio"], 3),
+                       "—" if row["passes"] is None else ("yes" if row["passes"] else "no")])
+    per_fixture = [[f"`{row['fixture']}`", WIDE_ARMS[row["arm"]], f"{row['successes']} of {row['runs']}",
+                    f"[{100 * row['interval'][0]:.0f}, {100 * row['interval'][1]:.0f}]",
+                    f"{row['median_work']:,.0f}", number(row["work_ratio_to_multistart"], 3),
+                    f"{row['median_wall_seconds']:.1f}", str(row["failed_runs"])]
+                   for row in wide["arms"]]
+    statement = analysis["recommendation"]["statement"]
+    return (f"The confirmation was computed at {describe(analysis)}, over {wide['boxes']} held-out boxes. "
+            f"Decision: {statement}.\n\n"
+            "Budgets, set on the development box (multistart's work there is the target):\n\n"
+            + table(["Fixture", "Multistart's work (calls)", "`gage` candidates", "`cma-es` candidates"],
+                    ["---", "---:", "---:", "---:"], budgets)
+            + "\n\nPooled over every box, each arm against `multistart` on the same box (Newcombe's "
+            "method-10 interval of the paired difference, in percentage points):\n\n"
+            + table(["Arm", "Successes", "Multistart's", "Boxes only it / only multistart solved",
+                     "Difference (points)", "95% interval", "Median work / multistart's", "Passes"],
+                    ["---", "---:", "---:", "---:", "---:", "---", "---:", "---"], pooled)
+            + "\n\nPer fixture (Wilson 95% interval of the success rate, in percent):\n\n"
+            + table(["Fixture", "Arm", "Successes", "Interval (%)", "Median work (calls)",
+                     "Work / multistart's", "Median wall (s)", "Runs that failed outright"],
+                    ["---", "---", "---:", "---", "---:", "---:", "---:", "---:"], per_fixture)
+            + "\n\n![Wide-box confirmation: success per fixture and arm, and work per box](assets/global-start-wide.svg)")
+
+
+def blocks(study, oracle, mode, pilot=None, analysis=None, calibration=None):
+    extra = {"pilot": pilot_block(pilot), "wide": wide_block(analysis, calibration)} if mode == "full" else {}
     return {**extra, 
         "provenance": f"The study was computed at {describe(study)} (`{mode}` tier).",
         "figure": figure_block(mode),
@@ -206,7 +253,12 @@ def main():
     oracle = json.loads(report_path(layer / "reports", "oracle", args.mode).read_text())
     pilot_path = layer / "reports" / "comparison_pilot.json"
     pilot = json.loads(pilot_path.read_text()) if args.mode == "full" and pilot_path.exists() else None
-    path, text = rendered_readme(layer, args.mode, blocks(study, oracle, args.mode, pilot), TITLE, FULL_RECIPE)
+    loaded = {}
+    for key, name in (("analysis", "comparison.json"), ("calibration", "comparison_wide_calibration.json")):
+        source = layer / "reports" / name
+        loaded[key] = json.loads(source.read_text()) if args.mode == "full" and source.exists() else None
+    path, text = rendered_readme(layer, args.mode, blocks(study, oracle, args.mode, pilot, **loaded), TITLE,
+                                 FULL_RECIPE)
     if args.check:
         if not path.exists() or path.read_text() != text:
             raise SystemExit(f"{path} is out of date; run python3 validation/scripts/render_global_start.py "
