@@ -794,6 +794,18 @@
    ],
    "seconds": 697.6
   },
+  "global-start-wide": {
+   "head": "5a53cdbab3321587c78eecc1998ab082decae390",
+   "reports": [
+    "validation/global_start/reports/comparison.json",
+    "validation/global_start/reports/comparison_ablation.jsonl",
+    "validation/global_start/reports/comparison_stage_6.jsonl",
+    "validation/global_start/reports/comparison_wide_calibrate.jsonl",
+    "validation/global_start/reports/comparison_wide_calibration.json",
+    "validation/global_start/reports/comparison_wide_held_out.jsonl"
+   ],
+   "seconds": 34771.3
+  },
   "group-hub-mbma-recovery-full": {
    "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
    "reports": [

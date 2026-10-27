@@ -147,8 +147,9 @@ The same searches with no polish: the result is the search's best candidate, and
 
 ## Visual pilot
 
-The preregistered comparison below is sized at about a day of compute, which is a lot to spend
-before any picture of what the searches do on these models. This pilot is that picture. It fits
+The comparison as first preregistered was sized at about a day of compute, which is a lot to spend
+before any picture of what the searches do on these models. This pilot is that picture, and what it
+showed turned the held-out comparison into the wide-box confirmation below (amendment 4). It fits
 each of the six comparison fixtures by four arms, from one development start, and simulates every
 fitted model beside the data. It is not the comparison: one start per fixture, no confidence
 intervals, and work is not equalized. `just global-start-pilot` runs it (about two hours).
@@ -290,8 +291,84 @@ direct `rtr`, `multistart`, `gage` and `cma-es`. The two searches' budgets hold 
 work on the development box. `just global-start-wide` runs it (about eight hours). The mechanistic
 fixtures' identifiability gates are in [`IDENTIFIABILITY.md`](IDENTIFIABILITY.md).
 
+What it found:
+
+- **Neither search passes, and multistart beats both.** On the 41 boxes every arm ran, `multistart`
+  solved 25. `gage` solved 13, 29 points behind (95% interval −44 to −12). `cma-es` solved 14,
+  27 points behind (−43 to −8). Each interval lies wholly below zero. A search solved a box
+  multistart missed 2 times (`gage`) and 3 times (`cma-es`); multistart solved 14 boxes each
+  search missed.
+- **The loss is not a shortfall of work.** Over the boxes, the searches' median work was 1.24 (`gage`)
+  and 1.10 (`cma-es`) times multistart's, inside the rule's 1.25 ceiling. With that work, eight
+  local fits from spread-out starts reached the reference basin more often than the populations
+  did.
+- **Where it differs most is viral dynamics.** Uncensored, multistart solved 5 of 8 boxes and
+  neither search any. Censored, multistart 5, `cma-es` 2, `gage` 1. On full TMDD, multistart 3,
+  each search 1. S3 is easy for both CMA-ES and multistart (8 of 8); the tier-2 calibration
+  fixture is a draw (3 or 4 of 8 each).
+- **Emax turnover remains unsolved from a wide box.** No arm reached its reference minimum on the
+  boxes that ran, as in the pilot. The run was stopped before its last seven Emax boxes
+  (`PROTOCOL.md`, deviation 1).
+- **Gage's phases do not run.** With neither gage arm passing, the population-management ablation and
+  stage 6 are recorded as not run (amendment 3; `reports/comparison_ablation.jsonl`,
+  `reports/comparison_stage_6.jsonl`). `gage` and `cma-es` stay opt-in research optimizers.
+  `multistart` is the catalog's global start.
+
+The records come from two commits, `5a53cdba` (the amendment) and `e9b6c037` (its renderer), with
+no change to the code between them. The analysis is stamped where the deviation was recorded.
+
 <!-- wide:start -->
-Not run: `just global-start-wide` writes `reports/comparison.json`.
+The confirmation was computed at `96e9c5d25d`. Of 48 planned held-out boxes, 41 ran in every arm; partly run: `emax_turnover/1`; the rest were not run (`PROTOCOL.md`, deviation 1). Decision: neither algorithm clears the preregistered rule; both stay opt-in research options, and the negative result is recorded.
+
+Budgets, set on the development box (multistart's work there is the target):
+
+| Fixture | Multistart's work (calls) | `gage` candidates | `cma-es` candidates |
+|---|---:|---:|---:|
+| `calibration_tier2` | 507,952 | 372 (first 379) | 677 (first 538) |
+| `emax_turnover` | 499,294 | 227 (first 232) | 229 (first 261) |
+| `full_tmdd` | 292,143 | 195 (first 160) | 155 (first 157) |
+| `s3` | 429,030 | 722 (first 661) | 721 (first 561) |
+| `tcl_viral` | 372,579 | 331 (first 343) | 395 (first 364) |
+| `tcl_viral_censored` | 162,701 | 215 (first 254) | 252 (first 265) |
+
+Pooled over every box, each arm against `multistart` on the same box (Newcombe's method-10 interval of the paired difference, in percentage points):
+
+| Arm | Successes | Multistart's | Boxes only it / only multistart solved | Difference (points) | 95% interval | Median work / multistart's | Passes |
+|---|---:|---:|---:|---:|---|---:|---|
+| `gage` | 13 of 41 | 25 of 41 | 2 / 14 | -29.3 | [-44.1, -11.6] | 1.24 | no |
+| `cma-es` | 14 of 41 | 25 of 41 | 3 / 14 | -26.8 | [-42.6, -8.2] | 1.1 | no |
+| direct `rtr` | 12 of 42 | 25 of 42 | 0 / 13 | -31.0 | [-43.2, -16.3] | 0.1 | — |
+
+Per fixture (Wilson 95% interval of the success rate, in percent):
+
+| Fixture | Arm | Successes | Interval (%) | Median work (calls) | Work / multistart's | Median wall (s) | Runs that failed outright |
+|---|---|---:|---|---:|---:|---:|---:|
+| `calibration_tier2` | `cma-es` | 3 of 8 | [14, 69] | 373,506 | 0.931 | 0.4 | 0 |
+| `calibration_tier2` | direct `rtr` | 3 of 8 | [14, 69] | 49,724 | 0.124 | 0.1 | 0 |
+| `calibration_tier2` | `gage` | 4 of 8 | [22, 78] | 377,542 | 0.941 | 0.3 | 0 |
+| `calibration_tier2` | `multistart` | 4 of 8 | [22, 78] | 401,332 | 1 | 1.3 | 0 |
+| `emax_turnover` | `cma-es` | 0 of 1 | [0, 79] | 587,764 | 4.53 | 136.4 | 0 |
+| `emax_turnover` | direct `rtr` | 0 of 2 | [0, 66] | 22,962 | 0.177 | 9.7 | 1 |
+| `emax_turnover` | `gage` | 0 of 1 | [0, 79] | 560,511 | 4.32 | 110.9 | 0 |
+| `emax_turnover` | `multistart` | 0 of 2 | [0, 66] | 129,692 | 1 | 99.7 | 1 |
+| `full_tmdd` | `cma-es` | 1 of 8 | [2, 47] | 208,803 | 1.61 | 56.5 | 0 |
+| `full_tmdd` | direct `rtr` | 0 of 8 | [0, 32] | 8,901 | 0.0686 | 1.0 | 4 |
+| `full_tmdd` | `gage` | 1 of 8 | [2, 47] | 360,363 | 2.78 | 103.6 | 0 |
+| `full_tmdd` | `multistart` | 3 of 8 | [14, 69] | 129,690 | 1 | 105.6 | 0 |
+| `s3` | `cma-es` | 8 of 8 | [68, 100] | 443,614 | 1.72 | 0.4 | 0 |
+| `s3` | direct `rtr` | 5 of 8 | [31, 86] | 29,814 | 0.116 | 0.1 | 0 |
+| `s3` | `gage` | 7 of 8 | [53, 98] | 408,948 | 1.59 | 0.4 | 0 |
+| `s3` | `multistart` | 8 of 8 | [68, 100] | 257,648 | 1 | 1.1 | 0 |
+| `tcl_viral` | `cma-es` | 0 of 8 | [0, 32] | 297,178 | 1.24 | 162.6 | 0 |
+| `tcl_viral` | direct `rtr` | 2 of 8 | [7, 59] | 20,540 | 0.086 | 11.3 | 3 |
+| `tcl_viral` | `gage` | 0 of 8 | [0, 32] | 276,023 | 1.16 | 165.3 | 0 |
+| `tcl_viral` | `multistart` | 5 of 8 | [31, 86] | 238,834 | 1 | 271.0 | 0 |
+| `tcl_viral_censored` | `cma-es` | 2 of 8 | [7, 59] | 196,038 | 0.805 | 109.7 | 0 |
+| `tcl_viral_censored` | direct `rtr` | 2 of 8 | [7, 59] | 15,123 | 0.0621 | 9.2 | 2 |
+| `tcl_viral_censored` | `gage` | 1 of 8 | [2, 47] | 212,114 | 0.871 | 89.3 | 0 |
+| `tcl_viral_censored` | `multistart` | 5 of 8 | [31, 86] | 243,574 | 1 | 181.3 | 0 |
+
+![Wide-box confirmation: success per fixture and arm, and work per box](assets/global-start-wide.svg)
 <!-- wide:end -->
 
 <!-- evidence-tier: full -->

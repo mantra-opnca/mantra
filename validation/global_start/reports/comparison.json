@@ -1,0 +1,601 @@
+{
+  "protocol_sha256": "84625a8f9eca0d1aaa06d46dd6a786a7387f813e3543f356d2920d898c086905",
+  "arms": [],
+  "pooled": {
+    "gage_full": {
+      "adverse": {
+        "n": 0
+      },
+      "ordinary": {
+        "n": 0
+      },
+      "median_work_ratio": null,
+      "passes": null
+    },
+    "gage_core": {
+      "adverse": {
+        "n": 0
+      },
+      "ordinary": {
+        "n": 0
+      },
+      "median_work_ratio": null,
+      "passes": null
+    },
+    "cma_ipop": {
+      "adverse": {
+        "n": 0
+      },
+      "ordinary": {
+        "n": 0
+      },
+      "median_work_ratio": null,
+      "passes": null
+    },
+    "cma_ipop_injection": {
+      "adverse": {
+        "n": 0
+      },
+      "ordinary": {
+        "n": 0
+      },
+      "median_work_ratio": null,
+      "passes": null
+    },
+    "direct": {
+      "adverse": {
+        "n": 0
+      },
+      "ordinary": {
+        "n": 0
+      },
+      "median_work_ratio": null,
+      "passes": null
+    }
+  },
+  "failed_candidate_fraction": {},
+  "wide": {
+    "arms": [
+      {
+        "fixture": "calibration_tier2",
+        "arm": "cma_ipop",
+        "successes": 3,
+        "runs": 8,
+        "failed_runs": 0,
+        "rate": 0.375,
+        "interval": [
+          0.13684428582359742,
+          0.6942576053973727
+        ],
+        "median_work": 373506.5,
+        "median_wall_seconds": 0.37478112500000005,
+        "work_ratio_to_multistart": 0.9306682879365312
+      },
+      {
+        "fixture": "calibration_tier2",
+        "arm": "direct",
+        "successes": 3,
+        "runs": 8,
+        "failed_runs": 0,
+        "rate": 0.375,
+        "interval": [
+          0.13684428582359742,
+          0.6942576053973727
+        ],
+        "median_work": 49723.5,
+        "median_wall_seconds": 0.1400483125,
+        "work_ratio_to_multistart": 0.12389633009120889
+      },
+      {
+        "fixture": "calibration_tier2",
+        "arm": "gage_full",
+        "successes": 4,
+        "runs": 8,
+        "failed_runs": 0,
+        "rate": 0.5,
+        "interval": [
+          0.21521606221387757,
+          0.7847839377861224
+        ],
+        "median_work": 377541.5,
+        "median_wall_seconds": 0.2804872085,
+        "work_ratio_to_multistart": 0.9407223205753847
+      },
+      {
+        "fixture": "calibration_tier2",
+        "arm": "multistart",
+        "successes": 4,
+        "runs": 8,
+        "failed_runs": 0,
+        "rate": 0.5,
+        "interval": [
+          0.21521606221387757,
+          0.7847839377861224
+        ],
+        "median_work": 401331.5,
+        "median_wall_seconds": 1.3397564375,
+        "work_ratio_to_multistart": 1.0
+      },
+      {
+        "fixture": "emax_turnover",
+        "arm": "cma_ipop",
+        "successes": 0,
+        "runs": 1,
+        "failed_runs": 0,
+        "rate": 0.0,
+        "interval": [
+          0.0,
+          0.7934506856227626
+        ],
+        "median_work": 587764,
+        "median_wall_seconds": 136.390405292,
+        "work_ratio_to_multistart": 4.531998889677081
+      },
+      {
+        "fixture": "emax_turnover",
+        "arm": "direct",
+        "successes": 0,
+        "runs": 2,
+        "failed_runs": 1,
+        "rate": 0.0,
+        "interval": [
+          0.0,
+          0.6576197724933469
+        ],
+        "median_work": 22962.0,
+        "median_wall_seconds": 9.6680493955,
+        "work_ratio_to_multistart": 0.17705024211208092
+      },
+      {
+        "fixture": "emax_turnover",
+        "arm": "gage_full",
+        "successes": 0,
+        "runs": 1,
+        "failed_runs": 0,
+        "rate": 0.0,
+        "interval": [
+          0.0,
+          0.7934506856227626
+        ],
+        "median_work": 560511,
+        "median_wall_seconds": 110.942247291,
+        "work_ratio_to_multistart": 4.321862566696481
+      },
+      {
+        "fixture": "emax_turnover",
+        "arm": "multistart",
+        "successes": 0,
+        "runs": 2,
+        "failed_runs": 1,
+        "rate": 0.0,
+        "interval": [
+          0.0,
+          0.6576197724933469
+        ],
+        "median_work": 129692.0,
+        "median_wall_seconds": 99.72320462500001,
+        "work_ratio_to_multistart": 1.0
+      },
+      {
+        "fixture": "full_tmdd",
+        "arm": "cma_ipop",
+        "successes": 1,
+        "runs": 8,
+        "failed_runs": 0,
+        "rate": 0.125,
+        "interval": [
+          0.02241749145005667,
+          0.4708881822128535
+        ],
+        "median_work": 208803.0,
+        "median_wall_seconds": 56.473178021,
+        "work_ratio_to_multistart": 1.6100161924589405
+      },
+      {
+        "fixture": "full_tmdd",
+        "arm": "direct",
+        "successes": 0,
+        "runs": 8,
+        "failed_runs": 4,
+        "rate": 0.0,
+        "interval": [
+          0.0,
+          0.32440756488388023
+        ],
+        "median_work": 8901.0,
+        "median_wall_seconds": 1.0033773335,
+        "work_ratio_to_multistart": 0.06863289382373351
+      },
+      {
+        "fixture": "full_tmdd",
+        "arm": "gage_full",
+        "successes": 1,
+        "runs": 8,
+        "failed_runs": 0,
+        "rate": 0.125,
+        "interval": [
+          0.02241749145005667,
+          0.4708881822128535
+        ],
+        "median_work": 360363.0,
+        "median_wall_seconds": 103.64006929199999,
+        "work_ratio_to_multistart": 2.778649086282674
+      },
+      {
+        "fixture": "full_tmdd",
+        "arm": "multistart",
+        "successes": 3,
+        "runs": 8,
+        "failed_runs": 0,
+        "rate": 0.375,
+        "interval": [
+          0.13684428582359742,
+          0.6942576053973727
+        ],
+        "median_work": 129690.0,
+        "median_wall_seconds": 105.56650583300001,
+        "work_ratio_to_multistart": 1.0
+      },
+      {
+        "fixture": "s3",
+        "arm": "cma_ipop",
+        "successes": 8,
+        "runs": 8,
+        "failed_runs": 0,
+        "rate": 1.0,
+        "interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "median_work": 443613.5,
+        "median_wall_seconds": 0.4347248955,
+        "work_ratio_to_multistart": 1.7217812674656896
+      },
+      {
+        "fixture": "s3",
+        "arm": "direct",
+        "successes": 5,
+        "runs": 8,
+        "failed_runs": 0,
+        "rate": 0.625,
+        "interval": [
+          0.30574239460262737,
+          0.8631557141764026
+        ],
+        "median_work": 29814.0,
+        "median_wall_seconds": 0.0997481665,
+        "work_ratio_to_multistart": 0.1157160156492579
+      },
+      {
+        "fixture": "s3",
+        "arm": "gage_full",
+        "successes": 7,
+        "runs": 8,
+        "failed_runs": 0,
+        "rate": 0.875,
+        "interval": [
+          0.5291118177871464,
+          0.9775825085499433
+        ],
+        "median_work": 408947.5,
+        "median_wall_seconds": 0.3579702085,
+        "work_ratio_to_multistart": 1.5872333571384214
+      },
+      {
+        "fixture": "s3",
+        "arm": "multistart",
+        "successes": 8,
+        "runs": 8,
+        "failed_runs": 0,
+        "rate": 1.0,
+        "interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "median_work": 257648.0,
+        "median_wall_seconds": 1.0625129580000001,
+        "work_ratio_to_multistart": 1.0
+      },
+      {
+        "fixture": "tcl_viral",
+        "arm": "cma_ipop",
+        "successes": 0,
+        "runs": 8,
+        "failed_runs": 0,
+        "rate": 0.0,
+        "interval": [
+          0.0,
+          0.32440756488388023
+        ],
+        "median_work": 297178.5,
+        "median_wall_seconds": 162.64738881300002,
+        "work_ratio_to_multistart": 1.2442863154192547
+      },
+      {
+        "fixture": "tcl_viral",
+        "arm": "direct",
+        "successes": 2,
+        "runs": 8,
+        "failed_runs": 3,
+        "rate": 0.25,
+        "interval": [
+          0.071479212752109,
+          0.5907245696898311
+        ],
+        "median_work": 20540.5,
+        "median_wall_seconds": 11.2940969375,
+        "work_ratio_to_multistart": 0.08600306907084194
+      },
+      {
+        "fixture": "tcl_viral",
+        "arm": "gage_full",
+        "successes": 0,
+        "runs": 8,
+        "failed_runs": 0,
+        "rate": 0.0,
+        "interval": [
+          0.0,
+          0.32440756488388023
+        ],
+        "median_work": 276023.0,
+        "median_wall_seconds": 165.31856845800002,
+        "work_ratio_to_multistart": 1.1557082414810256
+      },
+      {
+        "fixture": "tcl_viral",
+        "arm": "multistart",
+        "successes": 5,
+        "runs": 8,
+        "failed_runs": 0,
+        "rate": 0.625,
+        "interval": [
+          0.30574239460262737,
+          0.8631557141764026
+        ],
+        "median_work": 238834.5,
+        "median_wall_seconds": 270.9550835415,
+        "work_ratio_to_multistart": 1.0
+      },
+      {
+        "fixture": "tcl_viral_censored",
+        "arm": "cma_ipop",
+        "successes": 2,
+        "runs": 8,
+        "failed_runs": 0,
+        "rate": 0.25,
+        "interval": [
+          0.071479212752109,
+          0.5907245696898311
+        ],
+        "median_work": 196038.0,
+        "median_wall_seconds": 109.70515589600001,
+        "work_ratio_to_multistart": 0.804841249150667
+      },
+      {
+        "fixture": "tcl_viral_censored",
+        "arm": "direct",
+        "successes": 2,
+        "runs": 8,
+        "failed_runs": 2,
+        "rate": 0.25,
+        "interval": [
+          0.071479212752109,
+          0.5907245696898311
+        ],
+        "median_work": 15123.0,
+        "median_wall_seconds": 9.181116979,
+        "work_ratio_to_multistart": 0.06208803502844111
+      },
+      {
+        "fixture": "tcl_viral_censored",
+        "arm": "gage_full",
+        "successes": 1,
+        "runs": 8,
+        "failed_runs": 0,
+        "rate": 0.125,
+        "interval": [
+          0.02241749145005667,
+          0.4708881822128535
+        ],
+        "median_work": 212113.5,
+        "median_wall_seconds": 89.31503847900001,
+        "work_ratio_to_multistart": 0.8708398081072037
+      },
+      {
+        "fixture": "tcl_viral_censored",
+        "arm": "multistart",
+        "successes": 5,
+        "runs": 8,
+        "failed_runs": 0,
+        "rate": 0.625,
+        "interval": [
+          0.30574239460262737,
+          0.8631557141764026
+        ],
+        "median_work": 243573.5,
+        "median_wall_seconds": 181.270321604,
+        "work_ratio_to_multistart": 1.0
+      }
+    ],
+    "pooled": {
+      "gage_full": {
+        "paired": {
+          "n": 41,
+          "both": 11,
+          "only_candidate": 2,
+          "only_control": 14,
+          "neither": 14,
+          "difference": -0.2926829268292683,
+          "interval": [
+            -0.44065304350805656,
+            -0.11603054389138609
+          ]
+        },
+        "median_work_ratio": 1.243874991780719,
+        "passes": false,
+        "successes": 13,
+        "multistart_successes": 25
+      },
+      "cma_ipop": {
+        "paired": {
+          "n": 41,
+          "both": 11,
+          "only_candidate": 3,
+          "only_control": 14,
+          "neither": 13,
+          "difference": -0.26829268292682923,
+          "interval": [
+            -0.4263243433607906,
+            -0.082415964988519
+          ]
+        },
+        "median_work_ratio": 1.096566688897865,
+        "passes": false,
+        "successes": 14,
+        "multistart_successes": 25
+      },
+      "direct": {
+        "paired": {
+          "n": 42,
+          "both": 12,
+          "only_candidate": 0,
+          "only_control": 13,
+          "neither": 17,
+          "difference": -0.30952380952380953,
+          "interval": [
+            -0.4322906621400649,
+            -0.16266586396576155
+          ]
+        },
+        "median_work_ratio": 0.10024892679673483,
+        "passes": null,
+        "successes": 12,
+        "multistart_successes": 25
+      }
+    },
+    "planned_boxes": 48,
+    "boxes": 41,
+    "partial_boxes": [
+      "emax_turnover/1"
+    ],
+    "deviations": [
+      {
+        "number": 1,
+        "date": "2026-10-27",
+        "after_held_out": true,
+        "what": "the wide-box confirmation was stopped before its last seven boxes: emax_turnover's boxes 2 to 7 were not run, nor gage_full and cma_ipop on its box 1 (direct and multistart ran there). 41 of the 48 boxes are complete in every arm",
+        "reason": "gage_full's rtr polish on emax_turnover's box 1 had run for five hours in a stiff corner of the box (each iteration minutes of BDF solves with sensitivities, 30 iterations per fit) when the decision was already settled: on the 41 complete boxes multistart solved 25, gage 13 and cma-es 14, so even with every remaining box solved by a search and none by multistart neither search could reach multistart's count, let alone the +10-point margin. The owner chose to stop and record",
+        "effect": "the decision rule is applied to the boxes every compared arm ran; the boxes not run are counted on the page, never scored as successes or failures"
+      }
+    ],
+    "failed_candidate_fraction": {
+      "calibration_tier2|cma_ipop": {
+        "median": 0.0,
+        "max": 0.0,
+        "runs": 8
+      },
+      "calibration_tier2|gage_full": {
+        "median": 0.0,
+        "max": 0.002688172043010753,
+        "runs": 8
+      },
+      "calibration_tier2|multistart": {
+        "median": 0.0,
+        "max": 0.0,
+        "runs": 8
+      },
+      "emax_turnover|cma_ipop": {
+        "median": 0.1615720524017467,
+        "max": 0.1615720524017467,
+        "runs": 1
+      },
+      "emax_turnover|gage_full": {
+        "median": 0.2599118942731278,
+        "max": 0.2599118942731278,
+        "runs": 1
+      },
+      "emax_turnover|multistart": {
+        "median": 0.375,
+        "max": 0.375,
+        "runs": 1
+      },
+      "full_tmdd|cma_ipop": {
+        "median": 0.23225806451612901,
+        "max": 0.9870967741935484,
+        "runs": 8
+      },
+      "full_tmdd|gage_full": {
+        "median": 0.3282051282051282,
+        "max": 0.4461538461538462,
+        "runs": 8
+      },
+      "full_tmdd|multistart": {
+        "median": 0.625,
+        "max": 0.875,
+        "runs": 8
+      },
+      "s3|cma_ipop": {
+        "median": 0.0,
+        "max": 0.0,
+        "runs": 8
+      },
+      "s3|gage_full": {
+        "median": 0.0,
+        "max": 0.0,
+        "runs": 8
+      },
+      "s3|multistart": {
+        "median": 0.0,
+        "max": 0.0,
+        "runs": 8
+      },
+      "tcl_viral_censored|cma_ipop": {
+        "median": 0.007936507936507936,
+        "max": 0.9126984126984127,
+        "runs": 8
+      },
+      "tcl_viral_censored|gage_full": {
+        "median": 0.05116279069767442,
+        "max": 0.2,
+        "runs": 8
+      },
+      "tcl_viral_censored|multistart": {
+        "median": 0.125,
+        "max": 0.5,
+        "runs": 8
+      },
+      "tcl_viral|cma_ipop": {
+        "median": 0.01518987341772152,
+        "max": 0.1569620253164557,
+        "runs": 8
+      },
+      "tcl_viral|gage_full": {
+        "median": 0.07552870090634442,
+        "max": 0.30513595166163143,
+        "runs": 8
+      },
+      "tcl_viral|multistart": {
+        "median": 0.1875,
+        "max": 0.375,
+        "runs": 8
+      }
+    }
+  },
+  "recommendation": {
+    "recommended": null,
+    "passing": {
+      "gage": [],
+      "cma_es": []
+    },
+    "statement": "neither algorithm clears the preregistered rule; both stay opt-in research options, and the negative result is recorded"
+  },
+  "ablation": {
+    "not_run": "no gage arm passed the preregistered decision rule on the held-out starts, so the gage-only phases do not run (protocol amendment 3)"
+  },
+  "seed_quality": {},
+  "stage_6": {
+    "not_run": "no gage arm passed the preregistered decision rule on the held-out starts, so the gage-only phases do not run (protocol amendment 3)"
+  },
+  "head": "96e9c5d25d40bc11af2df0d7a4cae61b2945c02e",
+  "working_tree_dirty": false
+}

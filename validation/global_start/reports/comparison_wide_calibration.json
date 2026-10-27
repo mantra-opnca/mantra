@@ -1,0 +1,124 @@
+{
+  "calibration_tier2": {
+    "budgets": {
+      "cma_ipop": {
+        "budget": 677,
+        "first_budget": 538,
+        "first_budget_work": 403842.0,
+        "per_candidate_work": 871.42,
+        "polish_work": 38835.0
+      },
+      "gage_full": {
+        "budget": 372,
+        "first_budget": 379,
+        "first_budget_work": 517313.0,
+        "per_candidate_work": 1157.95,
+        "polish_work": 69083.0
+      }
+    },
+    "reference": 72.60577603762961,
+    "target_work": 507952.0
+  },
+  "emax_turnover": {
+    "budgets": {
+      "cma_ipop": {
+        "budget": 229,
+        "first_budget": 261,
+        "first_budget_work": 568274.0,
+        "per_candidate_work": 1629.36,
+        "polish_work": 74104.0
+      },
+      "gage_full": {
+        "budget": 227,
+        "first_budget": 232,
+        "first_budget_work": 509812.0,
+        "per_candidate_work": 2097.41,
+        "polish_work": 13194.0
+      }
+    },
+    "reference": 717.5810460568326,
+    "target_work": 499294.0
+  },
+  "full_tmdd": {
+    "budgets": {
+      "cma_ipop": {
+        "budget": 155,
+        "first_budget": 157,
+        "first_budget_work": 296218.0,
+        "per_candidate_work": 1500.565,
+        "polish_work": 55993.0
+      },
+      "gage_full": {
+        "budget": 195,
+        "first_budget": 160,
+        "first_budget_work": 240032.0,
+        "per_candidate_work": 1362.375,
+        "polish_work": 74110.0
+      }
+    },
+    "reference": 551.8999354704273,
+    "target_work": 292143.0
+  },
+  "head": "e9b6c0370ff431b0f24b895da7b22846e53a90fc",
+  "s3": {
+    "budgets": {
+      "cma_ipop": {
+        "budget": 721,
+        "first_budget": 561,
+        "first_budget_work": 333967.0,
+        "per_candidate_work": 719.265,
+        "polish_work": 25179.0
+      },
+      "gage_full": {
+        "budget": 722,
+        "first_budget": 661,
+        "first_budget_work": 392574.0,
+        "per_candidate_work": 605.95,
+        "polish_work": 28596.0
+      }
+    },
+    "reference": 391.4925737946625,
+    "target_work": 429030.0
+  },
+  "tcl_viral": {
+    "budgets": {
+      "cma_ipop": {
+        "budget": 395,
+        "first_budget": 364,
+        "first_budget_work": 343225.0,
+        "per_candidate_work": 895.82,
+        "polish_work": 46102.0
+      },
+      "gage_full": {
+        "budget": 331,
+        "first_budget": 343,
+        "first_budget_work": 386267.0,
+        "per_candidate_work": 944.19,
+        "polish_work": 48342.0
+      }
+    },
+    "reference": 125.80447491308934,
+    "target_work": 372579.0
+  },
+  "tcl_viral_censored": {
+    "budgets": {
+      "cma_ipop": {
+        "budget": 252,
+        "first_budget": 265,
+        "first_budget_work": 171012.0,
+        "per_candidate_work": 480.835,
+        "polish_work": 35213.0
+      },
+      "gage_full": {
+        "budget": 215,
+        "first_budget": 254,
+        "first_budget_work": 192139.0,
+        "per_candidate_work": 522.265,
+        "polish_work": 30005.0
+      }
+    },
+    "reference": 128.55268616098132,
+    "target_work": 162701.0
+  },
+  "working_tree_dirty": false
+}

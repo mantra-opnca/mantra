@@ -104,6 +104,42 @@ def main():
         claim(work["sobol_multistart"] < min(work["gage_full"], work["cma_ipop"]),
               "pilot: the searches spent less work than the multistart in the wide box")
 
+    analysis_path = layer / "reports" / "comparison.json"
+    if args.mode == "full" and analysis_path.exists():
+        analysis = json.loads(analysis_path.read_text())
+        wide = analysis.get("wide")
+        claim(wide is not None, "the wide-box confirmation is missing from comparison.json")
+        if wide:
+            pooled = wide["pooled"]
+            # The counts, differences and intervals the page states, on the 41 boxes every arm ran.
+            claim(wide["boxes"] == 41 and wide["planned_boxes"] == 48 and wide["partial_boxes"] == ["emax_turnover/1"],
+                  "wide: the boxes run are not the page's")
+            for arm, k, low, high, ratio in (("gage_full", 13, -0.45, -0.11, 1.25), ("cma_ipop", 14, -0.43, -0.08, 1.25)):
+                row = pooled[arm]
+                claim(row["successes"] == k and row["multistart_successes"] == 25 and row["paired"]["n"] == 41,
+                      f"wide {arm}: successes are not the page's")
+                claim(row["paired"]["interval"][1] < 0 and low <= row["paired"]["interval"][0] and row["paired"]["interval"][1] <= high,
+                      f"wide {arm}: the interval is not wholly below zero as stated")
+                claim(row["median_work_ratio"] <= ratio and row["passes"] is False, f"wide {arm}: work or verdict differs")
+            claim((pooled["gage_full"]["paired"]["only_candidate"], pooled["cma_ipop"]["paired"]["only_candidate"]) == (2, 3)
+                  and pooled["gage_full"]["paired"]["only_control"] == 14 == pooled["cma_ipop"]["paired"]["only_control"],
+                  "wide: the discordant boxes are not the page's")
+            rates = {(r["fixture"], r["arm"]): r["successes"] for r in wide["arms"]}
+            stated = {("tcl_viral", "multistart"): 5, ("tcl_viral", "gage_full"): 0, ("tcl_viral", "cma_ipop"): 0,
+                      ("tcl_viral_censored", "multistart"): 5, ("tcl_viral_censored", "cma_ipop"): 2,
+                      ("tcl_viral_censored", "gage_full"): 1, ("full_tmdd", "multistart"): 3,
+                      ("full_tmdd", "gage_full"): 1, ("full_tmdd", "cma_ipop"): 1, ("s3", "cma_ipop"): 8,
+                      ("s3", "multistart"): 8}
+            for key, k in stated.items():
+                claim(rates.get(key) == k, f"wide {key}: {rates.get(key)} successes, the page says {k}")
+            claim(all(rates.get(("calibration_tier2", arm)) in (3, 4) for arm in ("direct", "multistart", "gage_full", "cma_ipop")),
+                  "wide: calibration tier 2 is not the stated draw")
+            claim(all(rates.get(("emax_turnover", arm), 0) == 0 for arm in ("direct", "multistart", "gage_full", "cma_ipop")),
+                  "wide: an arm solved an Emax box")
+            claim(analysis["recommendation"]["recommended"] is None, "wide: a search was recommended")
+            claim(all("not_run" in v for v in (analysis["ablation"], analysis["stage_6"])),
+                  "the gage-only phases ran though no gage arm passed")
+
     if FAILURES:
         for failure in FAILURES:
             print(f"FAILED: {failure}", file=sys.stderr)

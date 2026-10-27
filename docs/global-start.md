@@ -297,8 +297,16 @@ testing both algorithms against an equal-work multistart control (`validation/gl
 
 Issue #306 carries the full reference list.
 
+## Which to use
+
+Start with `multistart`. In the held-out wide-box confirmation (`validation/global_start`,
+`PROTOCOL.md` amendment 4), it reached the reference minimum on 25 of 41 truth-blind boxes. Held to
+about the same work, `gage` reached 13 and `cma-es` 14, each worse by an interval wholly below zero.
+`gage` and `cma-es` stay opt-in research optimizers. Neither was shown better on these models.
+
 ## Evidence
 
 `validation/global_start/README.md`: the independent NumPy oracle of every update, the analytic
-surfaces, S3, the mechanistic fixtures with their identifiability gates, and the preregistered
-equal-work comparison against Sobol' multistart, with the population-management ablation.
+surfaces, S3, the mechanistic fixtures with their identifiability gates, the visual pilot, and the
+preregistered equal-work wide-box confirmation against Sobol' multistart. The population-management
+ablation and stage 6 were not run, because no gage arm passed (amendment 3).
