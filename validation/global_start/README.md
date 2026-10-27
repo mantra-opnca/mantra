@@ -371,4 +371,59 @@ Per fixture (Wilson 95% interval of the success rate, in percent):
 ![Wide-box confirmation: success per fixture and arm, and work per box](assets/global-start-wide.svg)
 <!-- wide:end -->
 
+## Stage 6's prover
+
+Stage 6 would add a gage proposal that resets a proven pure output scale to its pooled closed form
+(`docs/global-start.md`, operator 10). Its operator comparison did not run (amendment 3), but the
+protocol records the prover over every fixture, so that the reach of the operator is on the page.
+`just global-start-prover` runs it in a few seconds. A parameter is proven only where one
+individual parameter `fixed(P)`, with no random effect, reads it, and nothing reads that one but a
+single endpoint's output as a quotient or product.
+
+- **Only the unit fixture's `V` is proven.** In the one-compartment (k, V) fixture the concentration
+  is `A / V_i`, and the proportional error has a closed-form profile.
+- **No mechanistic fixture has a pure scale.** Every structural parameter of S3, the tier-2
+  fixture, TMDD, both viral-dynamics fixtures and Emax turnover is refused: its individual
+  parameter is more than `fixed(P)` (it carries a random effect or another factor), or the
+  dynamics read it. On these fixtures the operator would never fire, whatever an
+  ablation found.
+
+<!-- prover:start -->
+The prover ran at `24cabb5cc1`: 1 of 31 structural parameters over 7 fixtures is proven a pure output scale.
+
+| Fixture | Parameter | Verdict | Why |
+|---|---|---|---|
+| `calibration_tier2` | `CL` | refused | not exactly one individual parameter reads it as `fixed(P)` (read by `CL_i`) |
+| `calibration_tier2` | `Ka` | refused | read in 1 place outside one endpoint's output, such as `components.0.absorption_rate` |
+| `calibration_tier2` | `V` | refused | not exactly one individual parameter reads it as `fixed(P)` (read by `V_i`) |
+| `emax_turnover` | `CL` | refused | not exactly one individual parameter reads it as `fixed(P)` (read by `CL_i`) |
+| `emax_turnover` | `EC50` | refused | read in 1 place outside one endpoint's output, such as `components.0.derivatives.2.args.1.arg.args.1.args.1.denominator.args.0.id` |
+| `emax_turnover` | `EMAX` | refused | read in 1 place outside one endpoint's output, such as `components.0.derivatives.2.args.1.arg.args.1.args.1.numerator.args.0.id` |
+| `emax_turnover` | `KA` | refused | read in 2 places outside one endpoint's output, such as `components.0.derivatives.0.arg.args.0.id` |
+| `emax_turnover` | `KOUT` | refused | read in 2 places outside one endpoint's output, such as `components.0.derivatives.2.args.0.args.0.id` |
+| `emax_turnover` | `R0` | refused | not exactly one individual parameter reads it as `fixed(P)` (read by `R0_i`) |
+| `emax_turnover` | `V` | refused | not exactly one individual parameter reads it as `fixed(P)` (read by `V_i`) |
+| `full_tmdd` | `KDEG` | refused | not exactly one individual parameter reads it as `fixed(P)` (read by `R0_i`, `KDEG_i`) |
+| `full_tmdd` | `KEL` | refused | not exactly one individual parameter reads it as `fixed(P)` (read by `KEL_i`) |
+| `full_tmdd` | `KINT` | refused | read in 1 place outside one endpoint's output, such as `components.0.derivatives.2.args.1.arg.args.0.args.1.id` |
+| `full_tmdd` | `KOFF` | refused | read in 3 places outside one endpoint's output, such as `components.0.derivatives.0.args.2.args.0.id` |
+| `full_tmdd` | `KON` | refused | read in 3 places outside one endpoint's output, such as `components.0.derivatives.0.args.1.arg.args.0.id` |
+| `full_tmdd` | `KSYN` | refused | not exactly one individual parameter reads it as `fixed(P)` (read by `KSYN_i`, `R0_i`) |
+| `one_compartment_k_v` | `K` | refused | not exactly one individual parameter reads it as `fixed(P)` (read by `K_i`) |
+| `one_compartment_k_v` | `V` | proven | `CONC` of `DV` is a divisor by `V_i`; proportional profile |
+| `s3` | `A` | refused | not exactly one individual parameter reads it as `fixed(P)` (read by `A_i`) |
+| `s3` | `KA` | refused | not exactly one individual parameter reads it as `fixed(P)` (read by `Ka_i`, `V_i`) |
+| `s3` | `KE` | refused | not exactly one individual parameter reads it as `fixed(P)` (read by `CL_i`) |
+| `tcl_viral` | `BETA` | refused | not exactly one individual parameter reads it as `fixed(P)` (read by `BETA_i`) |
+| `tcl_viral` | `CLEAR` | refused | read in 1 place outside one endpoint's output, such as `components.0.derivatives.2.args.1.arg.id` |
+| `tcl_viral` | `DELTA` | refused | not exactly one individual parameter reads it as `fixed(P)` (read by `DELTA_i`) |
+| `tcl_viral` | `PT0` | refused | read in 1 place outside one endpoint's output, such as `components.0.derivatives.2.args.0.args.0.numerator.id` |
+| `tcl_viral` | `V0` | refused | not exactly one individual parameter reads it as `fixed(P)` (read by `W0_i`) |
+| `tcl_viral_censored` | `BETA` | refused | not exactly one individual parameter reads it as `fixed(P)` (read by `BETA_i`) |
+| `tcl_viral_censored` | `CLEAR` | refused | read in 1 place outside one endpoint's output, such as `components.0.derivatives.2.args.1.arg.id` |
+| `tcl_viral_censored` | `DELTA` | refused | not exactly one individual parameter reads it as `fixed(P)` (read by `DELTA_i`) |
+| `tcl_viral_censored` | `PT0` | refused | read in 1 place outside one endpoint's output, such as `components.0.derivatives.2.args.0.args.0.numerator.id` |
+| `tcl_viral_censored` | `V0` | refused | not exactly one individual parameter reads it as `fixed(P)` (read by `W0_i`) |
+<!-- prover:end -->
+
 <!-- evidence-tier: full -->

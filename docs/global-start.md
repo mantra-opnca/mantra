@@ -139,7 +139,8 @@ A generation is `population` candidates, and every injection is charged inside i
 10. **Proven scale profiling** (optional, stage 6; `scale_profile`). Every sampled candidate's value
     of a coordinate the compiler proves a pure output scale is replaced before scoring, with
     `median_ratio` (the prototype's `vadj`) or the likelihood's closed-form `eta = 0` profile. It is
-    refused by name where the separation is not proven.
+    refused by name where the separation is not proven. Of the study's fixtures, only the
+    one-compartment (k, V) fixture's `V` is proven; no mechanistic fixture has a pure scale.
 
 The step `sigma_collapsed` reads is the largest standard deviation of a coordinate over the pool's
 distinct points. Random-reset mutation and crossover find basins well and refine within one poorly.
@@ -309,4 +310,5 @@ about the same work, `gage` reached 13 and `cma-es` 14, each worse by an interva
 `validation/global_start/README.md`: the independent NumPy oracle of every update, the analytic
 surfaces, S3, the mechanistic fixtures with their identifiability gates, the visual pilot, and the
 preregistered equal-work wide-box confirmation against Sobol' multistart. The population-management
-ablation and stage 6 were not run, because no gage arm passed (amendment 3).
+ablation and stage 6 were not run, because no gage arm passed (amendment 3). Stage 6's prover was,
+over every fixture.

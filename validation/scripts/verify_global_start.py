@@ -140,6 +140,14 @@ def main():
             claim(all("not_run" in v for v in (analysis["ablation"], analysis["stage_6"])),
                   "the gage-only phases ran though no gage arm passed")
 
+    prover_path = layer / "reports" / "scale_separation.json"
+    if args.mode == "full" and prover_path.exists():
+        prover = json.loads(prover_path.read_text())["fixtures"]
+        proven = {(name, parameter) for name, entry in prover.items()
+                  for parameter, verdict in entry["parameters"].items() if "proven" in verdict}
+        claim(proven == {("one_compartment_k_v", "V")}, f"prover: proven scales are {sorted(proven)}, the page says only (k, V)'s V")
+        claim(all(len(entry["parameters"]) > 0 for entry in prover.values()), "prover: a fixture has no structural parameter")
+
     if FAILURES:
         for failure in FAILURES:
             print(f"FAILED: {failure}", file=sys.stderr)

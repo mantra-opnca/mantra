@@ -231,8 +231,45 @@ def wide_block(analysis, calibration):
             + "\n\n![Wide-box confirmation: success per fixture and arm, and work per box](assets/global-start-wide.svg)")
 
 
-def blocks(study, oracle, mode, pilot=None, analysis=None, calibration=None):
-    extra = {"pilot": pilot_block(pilot), "wide": wide_block(analysis, calibration)} if mode == "full" else {}
+REASONS = {
+    "not_a_plain_individual": "not exactly one individual parameter reads it as `fixed(P)` (read by {readers})",
+    "read_elsewhere": "read in {count} {places} outside one endpoint's output, such as `{first}`",
+    "not_a_scaled_output": "the endpoint's output is not a quotient or product by it",
+    "no_closed_form_profile": "the endpoint's likelihood admits no closed-form profile",
+}
+
+
+def prover_block(prover):
+    """Stage 6's prover over every protocol fixture (full tier only): which structural parameters it
+    proves a pure output scale, and why it refuses the rest."""
+    if prover is None:
+        return "Not run: `just global-start-prover` writes `reports/scale_separation.json`."
+    rows = []
+    for name, entry in prover["fixtures"].items():
+        for parameter, verdict in entry["parameters"].items():
+            if "proven" in verdict:
+                proof = verdict["proven"]
+                rows.append([f"`{name}`", f"`{parameter}`", "proven",
+                             f"`{proof['output']}` of `{proof['endpoint']}` is a {proof['form']} by "
+                             f"`{proof['individual']}`; {proof['profile']} profile"])
+                continue
+            reason = verdict["refused"]
+            places = reason.get("places", [])
+            text = REASONS[reason["kind"]].format(
+                readers=", ".join(f"`{r}`" for r in reason.get("readers", [])),
+                count=len(places), places="place" if len(places) == 1 else "places",
+                first=places[0] if places else "")
+            rows.append([f"`{name}`", f"`{parameter}`", "refused", text])
+    proven = sum(entry["proven"] for entry in prover["fixtures"].values())
+    total = sum(len(entry["parameters"]) for entry in prover["fixtures"].values())
+    return (f"The prover ran at {describe(prover)}: {proven} of {total} structural parameters over "
+            f"{len(prover['fixtures'])} fixtures {'is' if proven == 1 else 'are'} proven a pure output scale.\n\n"
+            + table(["Fixture", "Parameter", "Verdict", "Why"], ["---", "---", "---", "---"], rows))
+
+
+def blocks(study, oracle, mode, pilot=None, analysis=None, calibration=None, prover=None):
+    extra = ({"pilot": pilot_block(pilot), "wide": wide_block(analysis, calibration),
+              "prover": prover_block(prover)} if mode == "full" else {})
     return {**extra, 
         "provenance": f"The study was computed at {describe(study)} (`{mode}` tier).",
         "figure": figure_block(mode),
@@ -256,7 +293,8 @@ def main():
     pilot_path = layer / "reports" / "comparison_pilot.json"
     pilot = json.loads(pilot_path.read_text()) if args.mode == "full" and pilot_path.exists() else None
     loaded = {}
-    for key, name in (("analysis", "comparison.json"), ("calibration", "comparison_wide_calibration.json")):
+    for key, name in (("analysis", "comparison.json"), ("calibration", "comparison_wide_calibration.json"),
+                      ("prover", "scale_separation.json")):
         source = layer / "reports" / name
         loaded[key] = json.loads(source.read_text()) if args.mode == "full" and source.exists() else None
     path, text = rendered_readme(layer, args.mode, blocks(study, oracle, args.mode, pilot, **loaded), TITLE,

@@ -424,6 +424,9 @@
   "global-start-pilot": {
    "class": "record"
   },
+  "global-start-prover": {
+   "class": "record"
+  },
   "global-start-wide": {
    "class": "record"
   },

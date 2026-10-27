@@ -360,6 +360,14 @@ global-start-comparison:
     ./target/release/examples/global_start_comparison --phase stage_6
     python3 validation/scripts/analyze_global_start_comparison.py .
 
+# Issue #306 (on demand, seconds): stage 6's prover over every protocol fixture (which structural parameters are proven pure
+# output scales, and why the rest are refused), recorded even though stage 6's comparison does not run. Commit the code,
+# run on a clean tree, commit the report.
+global-start-prover:
+    cargo build -q --release -p mantra-fit --example global_start_comparison
+    ./target/release/examples/global_start_comparison --phase prover
+    python3 validation/scripts/render_global_start.py . --mode full
+
 # Issue #306, amendment 4 (on demand, heavy: about 8 hours): the wide-box confirmation of validation/global_start/PROTOCOL.md.
 # The development box (the visual pilot's) sizes the two searches' budgets to multistart's work
 # (reports/comparison_wide_calibration.json), then eight held-out wide boxes per comparison fixture are searched by direct rtr,
