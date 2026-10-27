@@ -1,7 +1,7 @@
 # Population searches: gage, cma-es and multistart (issue #306)
 
 <!-- provenance:start -->
-The study was computed at `61b9e4d6cf` (`full` tier).
+The study was computed at `958dbb4611` (`full` tier).
 <!-- provenance:end -->
 
 `gage` (a real-coded genetic algorithm with the owner's population-management operators) and
@@ -35,7 +35,7 @@ unweighted means, no step-size update, a hypermutation exponent of `d`, and a re
 that never fires.
 
 <!-- oracle:start -->
-The NumPy oracle re-derived every recorded update of 9 searches (13397 candidates): 49306 checks, 0 failed. Computed at `61b9e4d6cf`.
+The NumPy oracle re-derived every recorded update of 9 searches (13397 candidates): 49306 checks, 0 failed. Computed at `958dbb4611`.
 
 | Check | Count |
 |---|---:|
@@ -120,6 +120,7 @@ Reference minimum 391.4926 (`validation/uncertainty_failure`). Each search ranks
 |---|---:|---:|---|---:|---:|---:|---|---|---|---:|---:|
 | `cma-es` | 1200 | 391.7042 | `budget_exhausted` | 1 | 1 | 391.4925738 | yes | yes | KA > KE | 0 | 0 |
 | `gage` | 1200 | 516.6987 | `budget_exhausted` | 21 | 2 | 391.4925738 | yes | yes | KA < KE, KA > KE | 1 | 0 |
+| `multistart` | 9 | 2286.588 | `budget_exhausted` | — | 9 | 391.4925738 | yes | yes | KA < KE, KA > KE | 3 | 1 |
 <!-- s3:end -->
 
 Without a polish the search is the estimator: the same requests, the result the search's best
@@ -141,6 +142,7 @@ The same searches with no polish: the result is the search's best candidate, and
 |---|---|---|---|
 | `cma-es` | 1 vs 4 | yes | `dd1273edde7ec3b7` |
 | `gage` | 1 vs 4 | yes | `c290c013e8e77135` |
+| `multistart` | 1 vs 4 | yes | `ef0d0aec3aad5a69` |
 <!-- threads:end -->
 
 ## Visual pilot

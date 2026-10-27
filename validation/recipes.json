@@ -770,12 +770,12 @@
    "seconds": 143.9
   },
   "global-start-full": {
-   "head": "61b9e4d6cf628d32ac95551ba1bee72efbbd8308",
+   "head": "958dbb4611687b5f07c6174fb0545f499200cfa7",
    "reports": [
     "validation/global_start/reports/oracle.json",
     "validation/global_start/reports/study.json"
    ],
-   "seconds": 23.4
+   "seconds": 27.0
   },
   "global-start-identifiability": {
    "head": "150d648d3ae7654db3442f25c8ba783762c6130b",
