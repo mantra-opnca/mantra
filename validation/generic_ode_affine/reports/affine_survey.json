@@ -636,6 +636,108 @@
       ]
     },
     {
+      "path": "validation/global_start/fixtures/emax_turnover.model.json",
+      "model": "global_start_emax_turnover",
+      "compartments": 3,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "RESPONSE",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/global_start/fixtures/full_tmdd.model.json",
+      "model": "global_start_full_tmdd",
+      "compartments": 3,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "C",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        },
+        {
+          "compartment": "R",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        },
+        {
+          "compartment": "RC",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/global_start/fixtures/tcl_viral.model.json",
+      "model": "global_start_target_cell_limited",
+      "compartments": 3,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "TAU",
+          "reason": {
+            "kind": "nonlinear_operation",
+            "op": "exp"
+          }
+        },
+        {
+          "compartment": "IOTA",
+          "reason": {
+            "kind": "nonlinear_operation",
+            "op": "exp"
+          }
+        },
+        {
+          "compartment": "W",
+          "reason": {
+            "kind": "nonlinear_operation",
+            "op": "exp"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/global_start/fixtures/tcl_viral_censored.model.json",
+      "model": "global_start_target_cell_limited",
+      "compartments": 3,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "TAU",
+          "reason": {
+            "kind": "nonlinear_operation",
+            "op": "exp"
+          }
+        },
+        {
+          "compartment": "IOTA",
+          "reason": {
+            "kind": "nonlinear_operation",
+            "op": "exp"
+          }
+        },
+        {
+          "compartment": "W",
+          "reason": {
+            "kind": "nonlinear_operation",
+            "op": "exp"
+          }
+        }
+      ]
+    },
+    {
       "path": "validation/hidden_markov_likelihoods/fixtures/seizure_chain.model.json",
       "model": "weekly-seizure-hidden-chain",
       "compartments": 1,

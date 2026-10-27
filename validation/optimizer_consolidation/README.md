@@ -69,7 +69,7 @@ Baseline `d07080f596` against `36a5b3debc`: **253 of 255 cases byte-identical**;
 <!-- invariance-table:end -->
 
 <!-- latest-note:start -->
-This run (`638ec9ef8d` against `aedf748521`) declares 1 pattern (`uncertainty/occasion/connection-aware`) and 1 case differs: `uncertainty/occasion/connection-aware`. Every other one of the 255 cases is byte-identical.
+This run (`d07080f596` against `36a5b3debc`) declares 2 patterns (`cli/help/fit`, `cli/fit/unknown-optimizer`) and 2 cases differ: `cli/fit/unknown-optimizer`, `cli/help/fit`. Every other one of the 255 cases is byte-identical.
 <!-- latest-note:end -->
 
 ### The whole of issue #231

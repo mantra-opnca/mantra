@@ -57,17 +57,17 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 |:--|--:|
 | affine | 14 |
 | affine, with constant input | 20 |
-| not affine | 46 |
+| not affine | 50 |
 | does not compile | 2 |
-| **total** | 82 |
+| **total** | 86 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
 | reason (a package may have several) | packages |
 |:--|--:|
-| product of state-reading factors | 8 |
-| state in a denominator | 25 |
-| nonlinear operation on the state | 2 |
+| product of state-reading factors | 9 |
+| state in a denominator | 26 |
+| nonlinear operation on the state | 4 |
 | coefficient reads a smooth covariate | 5 |
 | transit input | 9 |
 <!-- generated:affine-survey-reasons:end -->
@@ -124,6 +124,10 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `validation/frem/longitudinal/fixtures/weight_pk/weight.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
 | `validation/frem/longitudinal/fixtures/weight_pk/weight_pk.composed.model.json` | 2 | not affine | `pow` of the state in dpk.A/dt |
 | `validation/frem/longitudinal/fixtures/weight_pk/weight_pk_frem.model.json` | 2 | not affine | `pow` of the state in dpk.A/dt |
+| `validation/global_start/fixtures/emax_turnover.model.json` | 3 | not affine | state in a denominator in dRESPONSE/dt |
+| `validation/global_start/fixtures/full_tmdd.model.json` | 3 | not affine | product of state-reading factors in dC/dt; product of state-reading factors in dR/dt; product of state-reading factors in dRC/dt |
+| `validation/global_start/fixtures/tcl_viral.model.json` | 3 | not affine | `exp` of the state in dTAU/dt; `exp` of the state in dIOTA/dt; `exp` of the state in dW/dt |
+| `validation/global_start/fixtures/tcl_viral_censored.model.json` | 3 | not affine | `exp` of the state in dTAU/dt; `exp` of the state in dIOTA/dt; `exp` of the state in dW/dt |
 | `validation/hidden_markov_likelihoods/fixtures/seizure_chain.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
 | `validation/mbma/fixtures/biomarker_meta_analysis.model.json` | 2 | not affine | state in a denominator in dBiomarker/dt |
 | `validation/mbma/fixtures/biomarker_meta_analysis.naive.model.json` | 2 | not affine | state in a denominator in dBiomarker/dt |
