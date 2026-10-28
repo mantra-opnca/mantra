@@ -117,6 +117,11 @@ pub struct StageResult {
     pub schema_version: String,
     pub header: StageHeader,
     pub payload: StagePayload,
+    /// The records a declared exclusion removed before this stage ran (issue #312,
+    /// `--exclude-zero-variance-records`). Omitted when there was none, so such a result is
+    /// unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zero_variance_exclusion: Option<mantra_engine::zero_variance::ZeroVarianceExclusion>,
 }
 
 fn identities(
@@ -167,6 +172,7 @@ impl StageResult {
     pub fn new(stage_id: &str, payload: StagePayload, wall_seconds: f64) -> Self {
         Self {
             schema_version: STAGE_RESULT_SCHEMA.into(),
+            zero_variance_exclusion: None,
             header: header_of(stage_id, &payload, wall_seconds),
             payload,
         }

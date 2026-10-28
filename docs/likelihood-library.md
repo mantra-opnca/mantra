@@ -34,6 +34,47 @@ so they work with the default `Rtr` optimizer out of the box.
 `bounded` to pin it to a fixed value (e.g. `power = 1` reproduces `proportional_normal`, `power =
 0.5` a "power-of-a-half" model). Evidence: [`validation/likelihood/README.md`](../validation/likelihood/README.md).
 
+### A record at zero residual variance (issue #312)
+
+`proportional_normal` and `power_normal` have zero variance at a zero prediction: for example, a
+sample taken before the first dose or inside an absorption lag. `additive_normal`,
+`combined_normal` and `combined_sd_normal` have zero variance only where their additive scale is
+zero. The model then says the record cannot vary, so there is no Gaussian density to score it with.
+
+Such a record is **refused by name**, never scored against a floor:
+- The test is `ResidualError::scorable_variance`: a variance of exactly zero, or one that is not
+  finite. A tiny positive variance, such as a proportional error at a prediction of `1e-14` at an
+  extreme quadrature node or trial point, is the model's own number: its density exists, so it is
+  scored as it is, however large the term.
+- The refusal names the subject, every such source row with its time, prediction and variance, and
+  three remedies.
+- Every path refuses: the population objective and its derivatives, the conditional-mode search,
+  the expected-curvature term, the first-order laws, every expected-information operator, the
+  screening separation and the identifiability probe.
+- A diagnostic reports its weighted residuals unavailable, under the name `zero_residual_variance`.
+- A failed subject is filed as `zero_residual_variance`.
+- Before issue #312 the variance was floored at `1e-24`, so such a record contributed `(y - 0)^2 /
+  1e-24` to `LaplaceContinuous`. On FeRx's `oral_with_lagtime` that gave an objective of `1.9e24`.
+
+The remedies are:
+- **A combined error model**, whose additive part keeps the variance positive.
+- **Declare the records censored**, if they are below a limit of quantification.
+- **Exclude them, as a declared part of the analysis**, with `--exclude-zero-variance-records`. This
+  flag is an analysis request, not runtime policy, and works as follows:
+  - It decides the set once, from the package's population parameters with every random effect at
+    zero (`mantra_engine::zero_variance::exclude_zero_variance_records`).
+  - Each record in the set becomes `excluded` with the reason `zero_residual_variance`.
+  - The output and any bundle list the records under `zero_variance_exclusion`, with the record
+    counts by state. Observed, censored, aggregate, missing and excluded are kept distinct.
+  - The set does not move with the parameters. A record that reaches zero variance later, such as
+    a sample a lengthening lag comes to cover, is still refused by name, so the data an analysis
+    scores never change mid-fit.
+  - A censored or aggregate record at zero variance is refused rather than excluded.
+  - `uncertainty` and `sir` apply the set the fit result recorded, not a new one.
+
+Simulation is unchanged: a draw at zero variance is exactly the prediction, which is the model's own
+statement.
+
 ## Wire form
 
 ```json

@@ -78,7 +78,15 @@ result, its boundary diagnostics and on stderr, and a block that could not be
 audited is named too. The threshold (`conditional_hessian_flag_below`, default
 0.3) is an analysis request on `FitConfig`; the stop on such a block
 (`StoppingPolicy::conditional_hessian_stop_below`) is opt-in.
-`validation/laplace_curvature/README.md` is the evidence. No evaluation reads a Laplace term from a shifted
+`validation/laplace_curvature/README.md` is the evidence. A record whose residual variance is zero (a
+proportional or power error at a zero prediction: before the first dose, inside a lag) has no density
+and is refused by name on every path that scores or weights it (issue #312,
+`ResidualError::scorable_variance`: zero or non-finite, never a floor; a tiny positive variance is scored;
+`mantra-engine`'s `zero_variance.rs`), naming every such row; the declared way out is the analysis
+request `--exclude-zero-variance-records`, whose set is decided once at the package's start (every
+random effect at zero), recorded as `zero_variance_exclusion` in the output, bundle and stage result,
+and re-applied by a reader of the fit; a record reaching zero variance later is still refused
+(`docs/likelihood-library.md`). No evaluation reads a Laplace term from a shifted
 factor (issue #276): a block whose conditional Hessian has no Cholesky factor where its mode search ended has no
 Laplace term, and its evaluation fails by name (`mantra_engine`'s `no_laplace_term`, the single-level
 `NonPositiveDefiniteHessian` rule on every occasion treatment and the three group searches;

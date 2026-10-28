@@ -23,7 +23,12 @@
 //! than a loop's output, were regenerated for two rounding-level changes: the scalar record
 //! derivatives became the same closed form as the joint ones, and each record's curvature is
 //! assembled as `d2 * (g_i * g_j)`, symmetric by construction. The two refusals and every loop
-//! entry are unchanged.
+//! entry are unchanged. At issue #312 every entry that scores a likelihood (the occasion
+//! `joint_gradient_hessian`, `third_order_directional` and `block_elimination_*` ones) moved to
+//! `scored_subject`: in `subject` the three samples after the reset have a prediction of exactly
+//! zero, which has no density under the proportional error and is now refused by name, and the
+//! recorded results had scored them against the old `1e-24` variance floor. Every loop entry is
+//! unchanged.
 use mantra_types::math;
 
 use std::collections::BTreeMap;
@@ -140,6 +145,34 @@ fn subject(administration: DoseAdministration, infusion: bool) -> SubjectEvents 
         }
     }
     compile_events(&records).unwrap().subjects.remove(0)
+}
+
+/// [`subject`] with a dose half an hour after the reset, for the entries that score a likelihood
+/// (issue #312). In [`subject`] the reset at 30 h empties every compartment and no dose follows, so
+/// its three later samples have a prediction of exactly zero, which has no density under the
+/// proportional error; the recorded results of these entries carried those samples scored against
+/// the old `1e-24` variance floor. With the dose the samples after the reset are positive and still
+/// see the reset. The loop entries keep [`subject`], so they stay the pre-#99 records.
+fn scored_subject(administration: DoseAdministration, infusion: bool) -> SubjectEvents {
+    let mut subject = subject(administration, infusion);
+    let reset = subject
+        .events
+        .iter()
+        .position(|e| matches!(e.event, EventKind::Reset { .. }))
+        .unwrap();
+    subject.events.insert(
+        reset + 1,
+        dose(
+            13,
+            30.5,
+            administration,
+            60.0,
+            infusion.then_some(1.0),
+            None,
+            None,
+        ),
+    );
+    subject
 }
 
 fn parameters() -> Value {
@@ -326,6 +359,14 @@ fn occasion_scenarios(out: &mut BTreeMap<String, String>) {
                 &model, &subject, &schedule, &latent, solver,
             )),
         );
+        // The entries below score a likelihood, on the subject whose samples all have a density.
+        let subject = scored_subject(administration, infusion);
+        let schedule =
+            build_subject_schedule(&model.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let latent: Vec<f64> = (0..model.eta_dimension()
+            + model.kappa_dimension() * schedule.group_count())
+            .map(|i| 0.12 * (math::sin(i as f64 * 1.7)) + 0.05)
+            .collect();
         put(
             "joint_gradient_hessian",
             fingerprint(conditional_nll_occasion_aware_joint_gradient_hessian(
@@ -469,7 +510,7 @@ fn the_misfit_block_searches_have_no_laplace_term() {
     let solver = GenericOdeSolverPolicy::default();
     for (kernel, route, misfit) in [("analytical", "iv_bolus", false), ("ode", "iv_bolus", true)] {
         let model = plan_of(&occasion_document(kernel, route));
-        let subject = subject(DoseAdministration::Iv, false);
+        let subject = scored_subject(DoseAdministration::Iv, false);
         let schedule =
             build_subject_schedule(&model.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
         let mut stopped = Vec::new();
@@ -495,12 +536,8 @@ fn the_misfit_block_searches_have_no_laplace_term() {
             }
         }
         if misfit {
-            // One search ran out of iterations and the other reports convergence.
-            assert!(
-                stopped[0].contains("IterationLimit after 25"),
-                "{}",
-                stopped[0]
-            );
+            // One search stopped short and the other reports convergence.
+            assert!(!stopped[0].contains("Converged after"), "{}", stopped[0]);
             assert!(stopped[1].contains("Converged after"), "{}", stopped[1]);
         }
     }
@@ -516,7 +553,7 @@ fn the_composed_treatment_falls_back_from_a_converged_block_search_with_no_lapla
         evaluate_subject_occasion_aware_composed, ComposedLatentTreatmentPolicy, FallbackReason,
     };
     let model = plan_of(&occasion_document("ode", "iv_bolus"));
-    let subject = subject(DoseAdministration::Iv, false);
+    let subject = scored_subject(DoseAdministration::Iv, false);
     let schedule =
         build_subject_schedule(&model.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
     let outcome = evaluate_subject_occasion_aware_composed(

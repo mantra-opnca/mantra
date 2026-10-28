@@ -128,7 +128,7 @@ where
                     base[row].prediction,
                     base[row].lag,
                     base[row].summary.as_ref(),
-                );
+                )?;
                 records.push(WeightedRecordSensitivity {
                     weight,
                     gradient: sensitivities[row].fixed_log_derivatives.clone(),

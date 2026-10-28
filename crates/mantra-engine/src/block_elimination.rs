@@ -255,7 +255,7 @@ pub(crate) fn truncated_observation_carrier(
         ) {
             let weight = record
                 .prediction
-                .fisher_weight(model.endpoint_residual(record.prediction.endpoint));
+                .fisher_weight(model.endpoint_residual(record.prediction.endpoint))?;
             // A coordinate's sensitivity is the sum over every live slot it owns.
             let mut merged: Vec<(usize, f64)> = Vec::with_capacity(slots.len());
             for &(local, global) in &slots {

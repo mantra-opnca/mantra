@@ -355,12 +355,12 @@ mod tests {
         let predictions = [0.5, 2.0, 7.5];
         let step = 1.0e-4;
         let weight = |plan: &ExecutableModelPlan, row: usize| -> Result<f64> {
-            Ok(crate::fisher_weight(
+            crate::fisher_weight(
                 &plan.resolved_endpoint_residual(0, &eta, &[])?,
                 predictions[row],
                 None,
                 None,
-            ))
+            )
         };
         let perturbed = PerturbedPlans::new(
             step,

@@ -4128,7 +4128,7 @@ pub(crate) fn subject_occasion_aware_data_fisher_information_with_period(
         ) {
             continue;
         }
-        let weight = prediction.fisher_weight(model.endpoint_residual(prediction.endpoint));
+        let weight = prediction.fisher_weight(model.endpoint_residual(prediction.endpoint))?;
         for (row, left) in information.iter_mut().zip(&sensitivity.eta_gradient) {
             for (cell, right) in row.iter_mut().zip(&sensitivity.eta_gradient) {
                 *cell += weight * left * right;
@@ -4175,7 +4175,7 @@ pub(crate) fn subject_occasion_aware_screening_inputs_with_period(
         ) {
             continue;
         }
-        let weight = prediction.fisher_weight(model.endpoint_residual(prediction.endpoint));
+        let weight = prediction.fisher_weight(model.endpoint_residual(prediction.endpoint))?;
         for (cell, g) in information_diagonal
             .iter_mut()
             .zip(&sensitivity.eta_gradient)
@@ -6756,7 +6756,10 @@ mod tests {
                 dose(2, 12.0),
                 observe(3, 13.0),
                 reset(4, 18.0),
-                observe(5, 19.0),
+                // After the reset and before the next dose the prediction is exactly zero, and a
+                // proportional error then has no density (issue #312): the sample is recorded
+                // missing, so the reset is still crossed and nothing is scored there.
+                event(5, 19.0, EventKind::MissingObservation),
                 dose(6, 24.0),
                 observe(7, 25.0),
                 dose(8, 36.0),

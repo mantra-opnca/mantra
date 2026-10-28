@@ -425,7 +425,14 @@ pub fn reference_record_nll_with_lag(
                 Ok(0.5 * (math::ln(2.0 * PI * variance) + diff.powi(2) / variance) + math::ln(y))
             }
             _ => {
-                let variance = residual.variance(prediction, lag).max(1e-24);
+                // A record whose variance is zero has no Gaussian density (issue #312); this
+                // oracle refuses it on its own test rather than score it against a floor.
+                let variance = residual.variance(prediction, lag);
+                if !(variance > 0.0 && variance.is_finite()) {
+                    return Err(format!(
+                        "zero residual variance at prediction {prediction}: no density to score"
+                    ));
+                }
                 let diff = y - prediction;
                 Ok(0.5 * (math::ln(2.0 * PI * variance) + diff.powi(2) / variance))
             }
@@ -1054,7 +1061,7 @@ mod tests {
         };
         for pred in [0.5, 1.2, 5.0, 15.0, -2.0, -7.5_f64] {
             // sigma = sigma_prop * |pred|^power, variance = sigma^2.
-            let power_expected = (0.2_f64 * math::powf(pred.abs(), 1.3)).powi(2).max(1e-24);
+            let power_expected = (0.2_f64 * math::powf(pred.abs(), 1.3)).powi(2);
             let power_actual = power.variance(pred, None);
             assert!(
                 (power_actual - power_expected).abs() < 1e-12 * power_expected.max(1.0),

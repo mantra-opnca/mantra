@@ -101,7 +101,7 @@ fn failure(
 
 /// The expected information `sum_j w_j g_j g_j^T` of `subject`'s observed records at `eta` under
 /// `model` (covariates bound), in the eta basis. A censored or aggregate record, and a record whose
-/// variance is not positive and finite, are an error naming the row.
+/// variance is zero (issue #312), are an error naming the row.
 pub fn expected_curvature_information(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -111,6 +111,11 @@ pub fn expected_curvature_information(
     let q = eta.len();
     let sensitivities =
         crate::eta_first_order_sensitivities(model, subject, eta, policy.generic_ode_solver)?;
+    // Issue #312: name every zero-variance record of the subject, not only the first.
+    let predictions: Vec<_> = sensitivities.iter().map(|s| s.prediction.clone()).collect();
+    crate::zero_variance::require_positive_variances(&predictions, |p| {
+        Ok(model.endpoint_residual(p.endpoint).clone())
+    })?;
     let mut information = vec![vec![0.0; q]; q];
     for sensitivity in &sensitivities {
         let prediction = &sensitivity.prediction;
@@ -132,19 +137,15 @@ pub fn expected_curvature_information(
             }
         }
         let residual = model.endpoint_residual(prediction.endpoint);
-        let variance = residual.variance(prediction.prediction, None);
-        let positive_prediction =
-            !matches!(residual, ResidualError::LogNormal { .. }) || prediction.prediction > 0.0;
-        // At or below the residual's own `1e-24` floor the variance is the floor's, not the
-        // model's (a proportional error at a zero prediction): no weight is read from it.
-        if !(variance.is_finite() && variance > 1e-24 && positive_prediction) {
+        if matches!(residual, ResidualError::LogNormal { .. }) && prediction.prediction <= 0.0 {
             return Err(MantraError::Numerical(format!(
-                "LaplaceExpectedCurvatureContinuous: row {} of {} has prediction {} and residual \
-                 variance {variance}, which have no Fisher weight (issue #222)",
+                "LaplaceExpectedCurvatureContinuous: row {} of {} has prediction {}, which has no \
+                 log-normal Fisher weight (issue #222)",
                 prediction.source_row, subject.subject.0, prediction.prediction
             )));
         }
-        let weight = prediction.fisher_weight(residual);
+        // A record at zero residual variance has no weight: refused by name (issue #312).
+        let weight = prediction.fisher_weight(residual)?;
         for (row, left) in information.iter_mut().zip(&sensitivity.eta_derivatives) {
             for (cell, right) in row.iter_mut().zip(&sensitivity.eta_derivatives) {
                 *cell += weight * left * right;

@@ -81,11 +81,11 @@ fn variance_and_derivative(residual: &ResidualError, prediction: f64) -> Result<
     match residual {
         ResidualError::Additive { sigma_add } => Ok((sigma_add.powi(2), 0.0)),
         ResidualError::Proportional { sigma_prop } => Ok((
-            residual.variance(prediction, None).max(1e-24),
+            crate::zero_variance::positive_variance(residual.variance(prediction, None), "linearized_kappa")?,
             2.0 * sigma_prop.powi(2) * prediction,
         )),
         ResidualError::Combined { sigma_prop, .. } => Ok((
-            residual.variance(prediction, None).max(1e-24),
+            crate::zero_variance::positive_variance(residual.variance(prediction, None), "linearized_kappa")?,
             2.0 * sigma_prop.powi(2) * prediction,
         )),
         ResidualError::LogNormal { .. } => Err(MantraError::Unsupported(

@@ -187,7 +187,7 @@ fn group_linearization_at_conditional_mode(
                         included_predictions[row],
                         included_lags[row],
                         included_summaries[row].as_ref(),
-                    );
+                    )?;
             }
             covariance[row][col] = value;
         }
@@ -272,7 +272,7 @@ pub(crate) fn group_fixed_information_at_zero_decomposition(
             "fixed-effect Gauss-Newton block at latent = 0 (eta = kappa_g = 0); sampling time \
              retained, LLOQ ignored under uncensored continuous-outcome design approximation",
             records,
-        );
+        )?;
         add_matrix(&mut values, &subject_values);
         subject_contributions.push(crate::SubjectInformationContribution {
             subject: subject.subject.clone(),
@@ -448,7 +448,7 @@ instead"
                          eta_1..eta_m] conditional mode; sampling time retained, LLOQ ignored \
                          under uncensored continuous-outcome design approximation",
                         records,
-                    );
+                    )?;
                 member_results.push((subject.subject.clone(), subject_values, sub_records));
             }
             Ok(member_results)
@@ -671,7 +671,7 @@ fn group_expected_information_blocks_cached_in_region(
                     // group's shared kappa, mirroring the covariance diagonal's identical fix above.
                     let member_base = r + linearization.member_of_row[row] * model.eta_dimension();
                     let member_eta = &mode[member_base..member_base + model.eta_dimension()];
-                    Ok(fisher_weight(
+                    fisher_weight(
                         &plan.resolved_endpoint_residual(
                             linearization.included_endpoints[row],
                             member_eta,
@@ -680,7 +680,7 @@ fn group_expected_information_blocks_cached_in_region(
                         linearization.included_predictions[row],
                         linearization.included_lags[row],
                         linearization.included_summaries[row].as_ref(),
-                    ))
+                    )
                 },
             )?);
             let (group_values, damping) = variance_component_information_contribution(
@@ -1122,7 +1122,8 @@ mod tests {
                     linearization.included_predictions[row],
                     linearization.included_lags[row],
                     linearization.included_summaries[row].as_ref(),
-                );
+                )
+                .unwrap();
             // Isolate the residual contribution: re-derive the Omega/Sigma_group structural
             // sandwich directly from the same jacobian the linearization used.
             let mut structural_only = 0.0;

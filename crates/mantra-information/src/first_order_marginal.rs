@@ -1596,6 +1596,17 @@ pub fn expected_fim_eta_zero_time_derivatives(
                 v: record.value,
                 d: r.value,
             };
+            // A record at zero residual variance has no weight (issue #312).
+            if residual.scorable_variance(record.value, None).is_none() {
+                return Err(MantraError::Numerical(format!(
+                    "zero_residual_variance: {what}: row {} of {} has residual variance {} at \
+                     prediction {}, which has no Fisher weight (issue #312)",
+                    record.source_row,
+                    subject.subject.0,
+                    residual.variance(record.value, None),
+                    record.value
+                )));
+            }
             let w = fisher_weight_of(residual, f);
             let g: Vec<Tangent> = free
                 .iter()

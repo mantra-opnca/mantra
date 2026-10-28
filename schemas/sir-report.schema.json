@@ -2729,6 +2729,11 @@
             "ode_solver_failure"
           ],
           "type": "object"
+        },
+        {
+          "const": "zero_residual_variance",
+          "description": "A scored record's residual variance is zero where the subject was evaluated (issue #312),\nsuch as a proportional error at a zero prediction; the message names every such row.",
+          "type": "string"
         }
       ]
     },

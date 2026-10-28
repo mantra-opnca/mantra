@@ -190,16 +190,16 @@ fn reference_of(
 ) -> Result<Reference> {
     let predictions = prediction_map(plan, design, policy)?;
     let mut scale = Vec::with_capacity(predictions.len());
-    for (prediction, endpoint, _) in &predictions {
+    for (prediction, endpoint, row) in &predictions {
         let variance = plan
             .endpoint_residual(*endpoint)
             .variance(*prediction, None);
         if !variance.is_finite() || variance <= 0.0 {
-            return Err(MantraError::Numerical(
-                "the declared residual variance at a reference prediction is not positive; the \
-                 standardized discrepancy is undefined"
-                    .into(),
-            ));
+            return Err(MantraError::Numerical(format!(
+                "zero_residual_variance: the declared residual variance at the reference \
+                 prediction {prediction} of design record {row:?} is {variance}; the standardized \
+                 discrepancy is undefined there (issue #312)"
+            )));
         }
         scale.push(variance.sqrt());
     }

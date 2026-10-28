@@ -471,18 +471,37 @@ pub fn fixed_log_coordinates(model: &ExecutableModelPlan) -> Vec<f64> {
 
 /// A record's Fisher weight, reading the record's own data: its observed lag (issue #82, stage 6)
 /// and its declared summary statistics (issue #206), both of which a weight may be conditional on.
+///
+/// A record at zero residual variance has no Fisher weight and is refused by name (issue #312),
+/// never weighted against a floor.
 fn fisher_weight(
     error: &ResidualError,
     prediction: f64,
     lag: Option<ObservedLag>,
     summary: Option<&BTreeMap<SemanticId, f64>>,
-) -> f64 {
-    error.fisher_weight_for_record(
+) -> Result<f64> {
+    if matches!(
+        error,
+        ResidualError::Additive { .. }
+            | ResidualError::Proportional { .. }
+            | ResidualError::Combined { .. }
+            | ResidualError::Power { .. }
+            | ResidualError::CombinedSd { .. }
+    ) && error.scorable_variance(prediction, lag).is_none()
+    {
+        return Err(MantraError::Numerical(format!(
+            "{}: a record at prediction {prediction} has residual variance {}, which has no Fisher \
+weight (issue #312)",
+            mantra_engine::zero_variance::ZERO_RESIDUAL_VARIANCE,
+            error.variance(prediction, lag)
+        )));
+    }
+    Ok(error.fisher_weight_for_record(
         prediction,
         &LikelihoodRecord::new(None, CensoringLimits::NONE)
             .with_lag(lag)
             .with_summary(summary),
-    )
+    ))
 }
 
 /// The observation-model label of a plan: the single endpoint's error model name, or one
@@ -563,7 +582,7 @@ pub(crate) fn fixed_effect_subject_record_decomposition(
     predictions: &[(mantra_engine::Prediction, Vec<f64>)],
     treatment: &str,
     records: RecordMatrices,
-) -> (Vec<Vec<f64>>, Vec<RecordInformationContribution>) {
+) -> Result<(Vec<Vec<f64>>, Vec<RecordInformationContribution>)> {
     let report = records == RecordMatrices::Report;
     let mut subject_values = zero_matrix(p);
     let mut sub_records = Vec::with_capacity(if report { subject.events.len() } else { 0 });
@@ -586,7 +605,7 @@ pub(crate) fn fixed_effect_subject_record_decomposition(
                     prediction.prediction,
                     prediction.lag,
                     prediction.summary.as_ref(),
-                );
+                )?;
                 for a in 0..p {
                     for b in 0..p {
                         record_values[a][b] = weight * gradient[a] * gradient[b];
@@ -615,7 +634,7 @@ pub(crate) fn fixed_effect_subject_record_decomposition(
         });
     }
     mantra_engine::telemetry::record_report_entries(sub_records.len());
-    (subject_values, sub_records)
+    Ok((subject_values, sub_records))
 }
 
 /// Names every fixed-effect coordinate from the compiled plan's own semantic ids, rather than
@@ -809,7 +828,7 @@ where
                         base[row].prediction,
                         base[row].lag,
                         base[row].summary.as_ref(),
-                    );
+                    )?;
                     let derivatives = &sensitivities[row].fixed_log_derivatives;
                     for (values_row, &fi) in record_values.iter_mut().zip(&free_indices) {
                         for (cell, &fj) in values_row.iter_mut().zip(&free_indices) {
@@ -1496,7 +1515,7 @@ fn subject_linearization(
                 included_predictions[r],
                 included_lags[r],
                 included_summaries[r].as_ref(),
-            ),
+            )?,
         );
     }
     let covariance =
@@ -1921,7 +1940,7 @@ fn expected_information_residual_log_positive_decomposition_impl(
                 // (a no-op when no binding is declared), so a Subject-level binding's own
                 // `SIGMA_PROP * exp(eta)`-style scale is what gets perturbed, not the unbound
                 // base scale.
-                Ok(fisher_weight(
+                fisher_weight(
                     &plan.resolved_endpoint_residual(
                         linearization.included_endpoints[row],
                         &linearization.eta,
@@ -1930,7 +1949,7 @@ fn expected_information_residual_log_positive_decomposition_impl(
                     linearization.included_predictions[row],
                     linearization.included_lags[row],
                     linearization.included_summaries[row].as_ref(),
-                ))
+                )
             },
         )?;
         let (subject_values, damping) =
@@ -2864,9 +2883,9 @@ mod tests {
         let resolved = model
             .resolved_endpoint_residual(endpoint, &eta, &[])
             .unwrap();
-        let expected_r = 1.0 / fisher_weight(&resolved, prediction, lag, summary);
-        let naive_r =
-            1.0 / fisher_weight(model.endpoint_residual(endpoint), prediction, lag, summary);
+        let expected_r = 1.0 / fisher_weight(&resolved, prediction, lag, summary).unwrap();
+        let naive_r = 1.0
+            / fisher_weight(model.endpoint_residual(endpoint), prediction, lag, summary).unwrap();
         assert_ne!(
             expected_r, naive_r,
             "the binding must actually change the residual scale at eta=0.3, or this test cannot \
@@ -4788,14 +4807,16 @@ mod tests {
                                 prediction,
                                 lag,
                                 summary,
-                            );
+                            )
+                            .unwrap();
                         let r_minus = 1.0
                             / fisher_weight(
                                 model_minus.endpoint_residual(endpoint),
                                 prediction,
                                 lag,
                                 summary,
-                            );
+                            )
+                            .unwrap();
                         derivative[row][row] = (r_plus - r_minus) / (2.0 * step);
                     }
                     derivatives.push(derivative);

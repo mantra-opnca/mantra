@@ -3995,18 +3995,43 @@ impl ResidualError {
         }
     }
 
+    /// The residual variance of a record at `prediction` if it can score one (issue #312), or
+    /// `None` when the variance is zero or not finite, so the record has no density: a
+    /// proportional or power error at a zero prediction (a sample before the first dose or inside
+    /// an absorption lag), an additive scale of zero, or a family with no Fisher weight there.
+    /// Such a record is refused by name by every consumer, never scored against a floor. A tiny
+    /// positive variance is the model's own number and is scored as it is: its density exists. Only the
+    /// families with a per-record variance are tested; a log-normal record is tested on its
+    /// prediction's sign by its own callers. A latent chain has no per-record variance (`None`), and
+    /// its callers never ask. A prediction that is not finite is not this refusal's: it gives
+    /// `Some` of whatever variance it has, and the failed prediction is reported where it always
+    /// was.
+    pub fn scorable_variance(&self, prediction: f64, lag: Option<ObservedLag>) -> Option<f64> {
+        if let Self::LogNormal { sigma_log } = self {
+            let variance = sigma_log.powi(2);
+            return (variance > 0.0 && variance.is_finite()).then_some(variance);
+        }
+        let variance = self.variance(prediction, lag);
+        // A prediction that is not finite is a failed prediction, not a record without a
+        // density: its variance is returned as it is, for the checks that report a failed
+        // prediction to name it.
+        if !prediction.is_finite() {
+            return Some(variance);
+        }
+        (variance > 0.0 && variance.is_finite()).then_some(variance)
+    }
+
     pub fn variance(&self, prediction: f64, lag: Option<ObservedLag>) -> f64 {
         match self {
             Self::Additive { sigma_add } => sigma_add.powi(2),
-            Self::Proportional { sigma_prop } => (sigma_prop * prediction).powi(2).max(1e-24),
+            Self::Proportional { sigma_prop } => (sigma_prop * prediction).powi(2),
             Self::Combined {
                 sigma_add,
                 sigma_prop,
             } => sigma_add.powi(2) + (sigma_prop * prediction).powi(2),
-            Self::Power { sigma_prop, power } => (sigma_prop
-                * math::powf(prediction.abs(), *power))
-            .powi(2)
-            .max(1e-24),
+            Self::Power { sigma_prop, power } => {
+                (sigma_prop * math::powf(prediction.abs(), *power)).powi(2)
+            }
             Self::CombinedSd {
                 sigma_add,
                 sigma_prop,
@@ -4020,12 +4045,14 @@ impl ResidualError {
                 LikelihoodFamily::ExponentialTte => (1.0 / prediction.powi(2)).max(1e-12),
                 // A latent chain has no per-record variance; NaN, never the unit fallback below.
                 LikelihoodFamily::HiddenMarkovLikelihood => f64::NAN,
+                // Issue #312: a family with no Fisher weight at this prediction has no variance
+                // there either; NaN, which `scorable_variance` refuses, never a unit stand-in.
                 _ => {
                     let fw = self.fisher_weight(prediction, lag);
-                    if fw > 1e-24 {
+                    if fw > 0.0 && fw.is_finite() {
                         1.0 / fw
                     } else {
-                        1.0
+                        f64::NAN
                     }
                 }
             },
@@ -4157,17 +4184,17 @@ phase 1 compile-time validation should have already rejected as out of range or 
             Self::LogNormal { sigma_log } => 1.0 / (sigma_log * prediction.max(1e-12)).powi(2),
             Self::Additive { .. } => 1.0 / self.variance(prediction, lag),
             Self::Proportional { sigma_prop } => {
-                let variance = self.variance(prediction, lag).max(1e-24);
+                let variance = self.variance(prediction, lag);
                 let derivative = 2.0 * sigma_prop.powi(2) * prediction;
                 1.0 / variance + 0.5 * (derivative / variance).powi(2)
             }
             Self::Combined { sigma_prop, .. } => {
-                let variance = self.variance(prediction, lag).max(1e-24);
+                let variance = self.variance(prediction, lag);
                 let derivative = 2.0 * sigma_prop.powi(2) * prediction;
                 1.0 / variance + 0.5 * (derivative / variance).powi(2)
             }
             Self::Power { sigma_prop, power } => {
-                let variance = self.variance(prediction, lag).max(1e-24);
+                let variance = self.variance(prediction, lag);
                 let derivative = 2.0
                     * power
                     * sigma_prop.powi(2)
@@ -4179,7 +4206,7 @@ phase 1 compile-time validation should have already rejected as out of range or 
                 sigma_add,
                 sigma_prop,
             } => {
-                let variance = self.variance(prediction, lag).max(1e-24);
+                let variance = self.variance(prediction, lag);
                 let sigma = sigma_add + sigma_prop * prediction.abs();
                 let derivative = 2.0 * sigma * sigma_prop * prediction.signum();
                 1.0 / variance + 0.5 * (derivative / variance).powi(2)
@@ -20603,8 +20630,9 @@ fn tbs_error_shape_parameters(error: &TbsErrorModel) -> Vec<ShapeParameter<'_>> 
 /// formula exactly (`variance` method above), as an `Expression` tree so `transform_both_sides`
 /// gets its derivative contract from the same generic AD tape every other `Custom` likelihood
 /// uses, rather than a second, hand-derived native implementation. `Pow`'s base must be strictly
-/// positive, so `power_normal`'s `|u|^power` floors `|u|` the same way the native kind floors its
-/// own variance (`.max(1e-24)`-style) — a numerical edge at `u = 0`, not a crash.
+/// positive, so `power_normal`'s `|u|^power` floors `|u|` at `1e-12` — a numerical edge at `u = 0`,
+/// not a crash. (The native kind no longer floors its variance: issue #312 refuses a native record
+/// at zero variance by name.)
 fn tbs_error_variance_expr(error: &TbsErrorModel, u: Expression) -> Expression {
     fn fixed(id: &SemanticId) -> Expression {
         Expression::Fixed { id: id.clone() }

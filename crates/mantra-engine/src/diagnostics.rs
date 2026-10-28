@@ -584,6 +584,10 @@ impl UnavailableNotes {
     }
 }
 
+/// Why a record at zero residual variance has no weighted residual (issue #312).
+const ZERO_VARIANCE_NOTE: &str = "zero_residual_variance: the record's residual variance is zero \
+at this prediction, so it has no weighted residual (issue #312)";
+
 /// The variance of `Y | pred` for a record. Library, mixed, lag and user-defined likelihoods use the
 /// exact law's variance: the inverse Fisher weight is the variance only where the prediction binds a
 /// location parameter (a gamma bound by its rate is not one). The fallback is reported, not silent.
@@ -1284,18 +1288,24 @@ pub fn compute_population_diagnostics(
                         &mut notes,
                     )
                     .sqrt();
-                    let wres_val = if pred_sd > 0.0 {
-                        res_val / pred_sd
+                    // Issue #312: a record at zero residual variance has no weighted residual; it
+                    // is reported unavailable by name, never scored as zero.
+                    let wres_val = if pred_sd != 0.0 {
+                        Some(res_val / pred_sd)
                     } else {
-                        0.0
+                        notes.note(endpoint, "wres", ZERO_VARIANCE_NOTE.to_string());
+                        None
                     };
-                    let iwres_val = if ipred_sd > 0.0 {
-                        ires_val / ipred_sd
+                    let iwres_val = if ipred_sd != 0.0 {
+                        Some(ires_val / ipred_sd)
                     } else {
-                        0.0
+                        notes.note(endpoint, "iwres", ZERO_VARIANCE_NOTE.to_string());
+                        None
                     };
-                    all_iwres_observed.push(iwres_val);
-                    iwres_by_endpoint[ip_row.prediction.endpoint].push(iwres_val);
+                    if let Some(iwres_val) = iwres_val {
+                        all_iwres_observed.push(iwres_val);
+                        iwres_by_endpoint[ip_row.prediction.endpoint].push(iwres_val);
+                    }
 
                     let cwres_val = cwres_obs.get(obs_counter).copied();
                     if let Some(reason) = &cwres_unavailable {
@@ -1332,8 +1342,8 @@ pub fn compute_population_diagnostics(
                     (
                         Some(res_val),
                         Some(ires_val),
-                        Some(wres_val),
-                        Some(iwres_val),
+                        wres_val,
+                        iwres_val,
                         cwres_val,
                         pde_val,
                         npde_val,

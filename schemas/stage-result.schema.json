@@ -3600,6 +3600,83 @@
         "detail"
       ],
       "type": "object"
+    },
+    "ZeroVarianceExclusion": {
+      "additionalProperties": false,
+      "description": "What the declared exclusion did: the point it decided the set at and the records it excluded.",
+      "properties": {
+        "decided_at": {
+          "description": "Where the set was decided: the population parameters given (the analysis's starting\npoint) with every random effect at zero.",
+          "type": "string"
+        },
+        "excluded": {
+          "description": "The excluded records, in subject and source-row order. Each is now an `excluded` record\nwith the reason `zero_residual_variance`.",
+          "items": {
+            "$ref": "#/$defs/ZeroVarianceRecord"
+          },
+          "type": "array"
+        },
+        "record_states": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "The analysed population's records by state after the exclusion: `observed`, `censored`,\n`aggregate`, `missing` and `excluded` (which counts records excluded in the data as well\nas these), each kept distinct.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "decided_at",
+        "excluded",
+        "record_states"
+      ],
+      "type": "object"
+    },
+    "ZeroVarianceRecord": {
+      "additionalProperties": false,
+      "description": "One record whose residual variance is zero where it was evaluated.",
+      "properties": {
+        "endpoint": {
+          "description": "Index into the plan's endpoints; omitted for the first.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "prediction": {
+          "format": "double",
+          "type": "number"
+        },
+        "residual": {
+          "description": "The residual kind of the record's endpoint.",
+          "type": "string"
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "variance": {
+          "description": "The residual variance there (zero, below the floor, or not finite), as a string so a\nnon-finite value serializes.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "source_row",
+        "time",
+        "prediction",
+        "variance",
+        "residual"
+      ],
+      "type": "object"
     }
   },
   "$id": "mantra.stage-result/v1alpha1",
@@ -3615,6 +3692,17 @@
     },
     "schema_version": {
       "const": "mantra.stage-result/v1alpha1"
+    },
+    "zero_variance_exclusion": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ZeroVarianceExclusion"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The records a declared exclusion removed before this stage ran (issue #312,\n`--exclude-zero-variance-records`). Omitted when there was none, so such a result is\nunchanged."
     }
   },
   "required": [

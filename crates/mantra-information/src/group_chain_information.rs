@@ -198,7 +198,7 @@ fn group_chain_linearization_at_conditional_mode(
                         included_predictions[row],
                         included_lags[row],
                         included_summaries[row].as_ref(),
-                    );
+                    )?;
             }
             covariance[row][col] = value;
         }
@@ -279,7 +279,7 @@ pub(crate) fn group_chain_fixed_information_at_zero_decomposition(
              sampling time retained, LLOQ ignored under uncensored continuous-outcome design \
              approximation",
             records,
-        );
+        )?;
         add_matrix(&mut values, &subject_values);
         subject_contributions.push(crate::SubjectInformationContribution {
             subject: subject.subject.clone(),
@@ -448,7 +448,7 @@ fixed-effect metric instead"
                          eta_1..eta_m] conditional mode; sampling time retained, LLOQ ignored \
                          under uncensored continuous-outcome design approximation",
                         records,
-                    );
+                    )?;
                 member_results.push((subject.subject.clone(), subject_values, sub_records));
             }
             Ok(member_results)
@@ -680,7 +680,7 @@ fn group_chain_expected_information_blocks_cached_in_region(
                     // identical fix above.
                     let member = linearization.member_of_row[row];
                     let member_base = hub_dim + member * q;
-                    Ok(fisher_weight(
+                    fisher_weight(
                         &plan.resolved_endpoint_residual(
                             linearization.included_endpoints[row],
                             &mode[member_base..member_base + q],
@@ -689,7 +689,7 @@ fn group_chain_expected_information_blocks_cached_in_region(
                         linearization.included_predictions[row],
                         linearization.included_lags[row],
                         linearization.included_summaries[row].as_ref(),
-                    ))
+                    )
                 },
             )?);
             let (unit_values, damping) = variance_component_information_contribution(

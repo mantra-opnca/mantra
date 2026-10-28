@@ -50,15 +50,11 @@ fn censored_link_dual(z: HigherOrderDual) -> Result<HigherOrderDual> {
         .scale_owned(-1.0))
 }
 
-/// Matches `d.value` up to a floor, leaving every derivative tensor untouched — the dual-number
-/// mirror of `likelihood_derivatives`'s `v.max(1e-24)` pattern (derivatives come from the smooth
-/// formula; only the value used inside the NLL link is floored), so this module's order-0/1/2
-/// output matches production bit-for-bit at the floor boundary too.
-fn floor_value(mut d: HigherOrderDual, floor: f64) -> HigherOrderDual {
-    if d.value < floor {
-        d.value = floor;
-    }
-    d
+/// `d` if its value is a variance a record can be scored with, or the refusal (issue #312): the
+/// dual-number mirror of `likelihood_derivatives`'s check.
+fn positive_variance(d: HigherOrderDual, context: &str) -> Result<HigherOrderDual> {
+    crate::zero_variance::positive_variance(d.value, context)?;
+    Ok(d)
 }
 
 /// `v(pred, sigma)` for the additive-family kernels (`Additive`/`Proportional`/`Combined`),
@@ -139,7 +135,8 @@ pub(crate) fn observed_nll_dual(
             Ok(nll.add_owned(&HigherOrderDual::constant(math::ln(observation), n)))
         }
         _ => {
-            let variance = floor_value(variance_dual(residual, pred, sigma_duals)?, 1e-24);
+            let variance =
+                positive_variance(variance_dual(residual, pred, sigma_duals)?, "nll_dual")?;
             let r = HigherOrderDual::constant(observation, n).subtract_owned(pred);
             gaussian_dual(r, variance)
         }
@@ -168,7 +165,8 @@ pub(crate) fn censored_nll_dual(
             censored_link_dual(z)
         }
         _ => {
-            let variance = floor_value(variance_dual(residual, pred, sigma_duals)?, 1e-24);
+            let variance =
+                positive_variance(variance_dual(residual, pred, sigma_duals)?, "nll_dual")?;
             let w = HigherOrderDual::constant(lloq, n).subtract_owned(pred);
             let s = variance.sqrt_owned()?;
             let z = w.divide_owned(&s);

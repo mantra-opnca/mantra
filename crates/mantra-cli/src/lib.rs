@@ -110,6 +110,27 @@ pub struct Cli {
 }
 
 impl Command {
+    /// The declared zero-variance exclusion of a command that takes one (issue #312); none for
+    /// every other command, which does not accept the flag.
+    fn zero_variance(&self) -> ZeroVarianceArgs {
+        match self {
+            Command::EvaluatePopulation { zero_variance, .. }
+            | Command::Diagnostics { zero_variance, .. }
+            | Command::Information { zero_variance, .. }
+            | Command::Explore { zero_variance, .. }
+            | Command::ExploreSensitivity { zero_variance, .. }
+            | Command::LaplaceAdequacy { zero_variance, .. }
+            | Command::Identifiability { zero_variance, .. }
+            | Command::Fit { zero_variance, .. }
+            | Command::FitPipeline { zero_variance, .. }
+            | Command::FitOccasion { zero_variance, .. }
+            | Command::FitGroup { zero_variance, .. }
+            | Command::FitGroupOccasion { zero_variance, .. }
+            | Command::Geometry { zero_variance, .. } => *zero_variance,
+            _ => ZeroVarianceArgs::default(),
+        }
+    }
+
     /// The subcommand's name, and whether this invocation writes a structured payload (a JSON
     /// result or a bundle manifest) to stdout: every command that has an `--output` prints there
     /// without one, a bundle's manifest included. Status is never resolved to that stream
@@ -647,6 +668,22 @@ fn generic_ode_solver_policy_from_cli(cli: &Cli) -> Result<model::GenericOdeSolv
     })
 }
 
+/// `--exclude-zero-variance-records` (issue #312), on every command that scores the likelihood
+/// of a population at the package's starting point.
+#[derive(Debug, Clone, Copy, Default, clap::Args)]
+struct ZeroVarianceArgs {
+    /// Exclude, as a declared part of the analysis, every observed record whose residual variance
+    /// is zero at the analysis's starting point (issue #312): a proportional or power error at a
+    /// zero prediction, such as a sample before the first dose or inside an absorption lag. The
+    /// set is decided once, from the model package's population parameters with every random
+    /// effect at zero; each such record becomes `excluded` with the reason
+    /// `zero_residual_variance`, and the output and any bundle list them under
+    /// `zero_variance_exclusion`. A record that reaches zero variance later in the analysis is
+    /// still refused by name. Without this flag such records are refused by name.
+    #[arg(long)]
+    exclude_zero_variance_records: bool,
+}
+
 // `Fit` carries every optimizer, stopping and marginal-approximation flag inline (clap's derive
 // cannot box a flattened argument group), so it is the large variant by construction.
 #[allow(clippy::large_enum_variant)]
@@ -888,6 +925,8 @@ enum Command {
     /// needs `--fit-report`. With `--bundle` the request, report and NDJSON point table are
     /// written as a hash-verified run bundle.
     Explore {
+        #[command(flatten)]
+        zero_variance: ZeroVarianceArgs,
         model: PathBuf,
         events: PathBuf,
         request: PathBuf,
@@ -913,6 +952,8 @@ enum Command {
     /// definition (absolute/relative/scaled), the chart and the realisation; none is defaulted.
     /// A request with `anchor.kind = fit_report` needs `--fit-report`.
     ExploreSensitivity {
+        #[command(flatten)]
+        zero_variance: ZeroVarianceArgs,
         model: PathBuf,
         events: PathBuf,
         request: PathBuf,
@@ -924,6 +965,8 @@ enum Command {
         output: Option<PathBuf>,
     },
     EvaluatePopulation {
+        #[command(flatten)]
+        zero_variance: ZeroVarianceArgs,
         model: PathBuf,
         events: PathBuf,
         #[arg(long)]
@@ -952,6 +995,8 @@ enum Command {
         output: Option<PathBuf>,
     },
     Diagnostics {
+        #[command(flatten)]
+        zero_variance: ZeroVarianceArgs,
         model: PathBuf,
         events: PathBuf,
         #[arg(long, default_value_t = 0)]
@@ -992,6 +1037,8 @@ enum Command {
         capture_failures: bool,
     },
     Information {
+        #[command(flatten)]
+        zero_variance: ZeroVarianceArgs,
         model: PathBuf,
         events: PathBuf,
         #[arg(long, default_value = "individual_expected_fim_at_eta_zero")]
@@ -1035,6 +1082,8 @@ enum Command {
         overwrite: bool,
     },
     Geometry {
+        #[command(flatten)]
+        zero_variance: ZeroVarianceArgs,
         model: PathBuf,
         events: PathBuf,
         #[arg(long)]
@@ -1049,6 +1098,8 @@ enum Command {
     /// objective. `--agq-nodes N` adds the measured adaptive-grid gain beside the prediction. A
     /// diagnostic, not a bound and not a node-count selector.
     LaplaceAdequacy {
+        #[command(flatten)]
+        zero_variance: ZeroVarianceArgs,
         model: PathBuf,
         events: PathBuf,
         /// Also evaluate an `N`-node adaptive Gauss-Hermite grid and report the measured
@@ -1071,6 +1122,8 @@ enum Command {
     /// `mantra.identifiability-request/v1alpha1`, and never states an unqualified "identifiable".
     /// `mode = post_fit` anchors at the fitted point of `--fit-report`.
     Identifiability {
+        #[command(flatten)]
+        zero_variance: ZeroVarianceArgs,
         model: PathBuf,
         events: PathBuf,
         #[arg(long)]
@@ -1130,6 +1183,8 @@ enum Command {
         overwrite: bool,
     },
     Fit {
+        #[command(flatten)]
+        zero_variance: ZeroVarianceArgs,
         model: PathBuf,
         events: PathBuf,
         #[arg(long, default_value_t = 30)]
@@ -1266,6 +1321,8 @@ enum Command {
     /// the authoritative fit only where a final marginal-integral stage met its own convergence
     /// rule; the default uncertainty is computed for that stage alone. `docs/fit-pipeline.md`.
     FitPipeline {
+        #[command(flatten)]
+        zero_variance: ZeroVarianceArgs,
         model: PathBuf,
         events: PathBuf,
         /// The `mantra.fit-pipeline-request/v1alpha1` document.
@@ -1359,6 +1416,8 @@ enum Command {
     /// why), dense (cross-information included) among Omega, Pi, and residual. See
     /// `validation/iov_uncertainty/README.md`.
     FitOccasion {
+        #[command(flatten)]
+        zero_variance: ZeroVarianceArgs,
         model: PathBuf,
         events: PathBuf,
         #[arg(long, default_value_t = 30)]
@@ -1410,6 +1469,8 @@ enum Command {
     /// way the single-tier case's does (`validation/nested_random_effects/README.md`). A forest of
     /// unrelated root tiers is rejected by name — only a single tree is supported at any depth.
     FitGroup {
+        #[command(flatten)]
+        zero_variance: ZeroVarianceArgs,
         model: PathBuf,
         events: PathBuf,
         #[arg(long, default_value_t = 30)]
@@ -1448,6 +1509,8 @@ enum Command {
     /// C-x/C-xi) — an expected-information metric, dense (cross-information included) among
     /// Omega, Pi, Rho, Sigma_group, and residual.
     FitGroupOccasion {
+        #[command(flatten)]
+        zero_variance: ZeroVarianceArgs,
         model: PathBuf,
         events: PathBuf,
         #[arg(long, default_value_t = 30)]
@@ -3134,6 +3197,9 @@ struct Ctx<'a> {
     record_run: Option<(PathBuf, mantra_api::jobs::JobId)>,
     /// The subcommand being run, for the FREM support check (issue #212).
     command: &'static str,
+    /// `--exclude-zero-variance-records` (issue #312), and the exclusion it made once applied.
+    exclude_zero_variance: bool,
+    zero_variance: std::cell::RefCell<Option<engine::zero_variance::ZeroVarianceExclusion>>,
 }
 
 /// The commands taught a FREM plan's joint objective (issue #212, `docs/frem.md`): every other
@@ -3151,6 +3217,20 @@ const FREM_COMMANDS: [&str; 7] = [
 
 impl Ctx<'_> {
     fn write_json<T: Serialize>(&self, value: &T, output: Option<&Path>) -> Result<()> {
+        // Issue #312: a declared exclusion is part of every result it shaped. Without one the
+        // value is written as it is, byte for byte.
+        if let Some(exclusion) = self.zero_variance.borrow().as_ref() {
+            let mut document = serde_json::to_value(value)?;
+            if let Value::Object(map) = &mut document {
+                map.entry("zero_variance_exclusion")
+                    .or_insert(serde_json::to_value(exclusion)?);
+            }
+            return self.write_json_value(&document, output);
+        }
+        self.write_json_value(value, output)
+    }
+
+    fn write_json_value<T: Serialize>(&self, value: &T, output: Option<&Path>) -> Result<()> {
         match output {
             Some(path) => {
                 write_json_file(value, path)?;
@@ -3176,6 +3256,15 @@ impl Ctx<'_> {
         overwrite: bool,
     ) -> Result<bundle::RunBundleManifest> {
         let _phase = self.progress.phase("bundle");
+        let builder = match self.zero_variance.borrow().as_ref() {
+            Some(exclusion) => builder.with_artifact(
+                "zero_variance_exclusion",
+                "zero-variance-exclusion.json",
+                "analysis_request",
+                serde_json::to_vec_pretty(exclusion)?,
+            ),
+            None => builder,
+        };
         if let Some((project, attempt)) = &self.record_run {
             let store = mantra_api::project::Store::open(project).map_err(anyhow::Error::msg)?;
             let published = mantra_api::project::publish_run(
@@ -3216,6 +3305,58 @@ impl Ctx<'_> {
             data::compile_event_document(&events.document).map_err(anyhow::Error::msg)?;
         self.check_event_units(&package, &events.document)?;
         Ok((package, population))
+    }
+
+    /// `--exclude-zero-variance-records` (issue #312): turns every observed record whose residual
+    /// variance is zero at `plan`'s population parameters (every random effect at zero) into an
+    /// `excluded` record and records the set for the output. Without the flag, `population` is
+    /// returned as it is and such records are refused by name wherever they are scored.
+    fn declared_exclusion(
+        &self,
+        plan: &model::ExecutableModelPlan,
+        population: data::SegmentedPopulation,
+        solver: model::GenericOdeSolverPolicy,
+    ) -> Result<data::SegmentedPopulation> {
+        if !self.exclude_zero_variance {
+            return Ok(population);
+        }
+        let (population, exclusion) =
+            engine::zero_variance::exclude_zero_variance_records(plan, &population, solver)
+                .map_err(anyhow::Error::msg)?;
+        if !exclusion.excluded.is_empty() {
+            self.frontend.warning(&format!(
+                "mantra {}: excluded {} record(s) whose residual variance is zero at the starting \
+                 point (zero_residual_variance; listed under `zero_variance_exclusion`)",
+                self.command,
+                exclusion.excluded.len()
+            ));
+        }
+        *self.zero_variance.borrow_mut() = Some(exclusion);
+        Ok(population)
+    }
+
+    /// The exclusion a fit result recorded (issue #312), applied to `population` as recorded:
+    /// a reader of a fit evaluates the data the fit did, never a set decided anew.
+    fn recorded_exclusion(
+        &self,
+        package: &model::ModelPackage,
+        fit_result: &Path,
+        population: data::SegmentedPopulation,
+    ) -> Result<data::SegmentedPopulation> {
+        let value: Value = read_json(fit_result)?;
+        let Some(recorded) = value.get("zero_variance_exclusion") else {
+            return Ok(population);
+        };
+        let plan = &self.compile_checked(package, &population)?;
+        let exclusion: engine::zero_variance::ZeroVarianceExclusion =
+            serde_json::from_value(recorded.clone()).with_context(|| {
+                format!("parse zero_variance_exclusion in {}", fit_result.display())
+            })?;
+        let population =
+            engine::zero_variance::apply_recorded_exclusion(plan, &population, &exclusion)
+                .map_err(anyhow::Error::msg)?;
+        *self.zero_variance.borrow_mut() = Some(exclusion);
+        Ok(population)
     }
 
     /// Issue #212: a command not taught a FREM model's joint objective refuses one by name
@@ -3476,6 +3617,8 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
         progress: reporter,
         record_run,
         command: cli.command.invocation().0,
+        exclude_zero_variance: cli.command.zero_variance().exclude_zero_variance_records,
+        zero_variance: std::cell::RefCell::new(None),
     };
     match cli.command {
         Command::BindData {
@@ -4451,6 +4594,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             output,
             bundle,
             overwrite,
+            zero_variance: _,
         } => {
             let (mut package, population) = ctx.load(&source, &events)?;
             let request_bytes = fs::read(&request)?;
@@ -4477,6 +4621,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 (explore::AnchorSpec::Model, None) => {}
             }
             let plan = ctx.compile_checked(&package, &population)?;
+            let population = ctx.declared_exclusion(&plan, population, generic_ode_solver)?;
             let _phase = ctx.progress.phase("exploration");
             let policy = model::RuntimePolicy {
                 num_threads: threads,
@@ -4582,6 +4727,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             fit_report,
             threads,
             output,
+            zero_variance: _,
         } => {
             let (mut package, population) = ctx.load(&source, &events)?;
             let request_bytes = fs::read(&request)?;
@@ -4613,6 +4759,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 (explore::AnchorSpec::Model, None) => "model",
             };
             let plan = ctx.compile_checked(&package, &population)?;
+            let population = ctx.declared_exclusion(&plan, population, generic_ode_solver)?;
             let _phase = ctx.progress.phase("sensitivity");
             let policy = model::RuntimePolicy {
                 num_threads: threads,
@@ -4651,6 +4798,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             population_objective,
             first_order_information,
             output,
+            zero_variance: _,
         } => {
             let first_order_point = first_order_point_of(&population_objective);
             let first_order = first_order_point.is_some();
@@ -4663,6 +4811,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             }
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
+            let population = ctx.declared_exclusion(&plan, population, generic_ode_solver)?;
             let _phase = ctx.progress.phase("evaluation");
             let (plan, _held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
@@ -4783,9 +4932,11 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             bundle,
             overwrite,
             capture_failures,
+            zero_variance: _,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
+            let population = ctx.declared_exclusion(&plan, population, generic_ode_solver)?;
             let _phase = ctx.progress.phase("diagnostics");
             let (plan, _held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
@@ -5126,9 +5277,11 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             seed,
             matrix_free_check,
             output,
+            zero_variance: _,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
+            let population = ctx.declared_exclusion(&plan, population, generic_ode_solver)?;
             let kind = parse_information_kind(&kind)?;
             // Issue #212: of the declared operators, only the observed Hessian of the population
             // objective differentiates a FREM plan's joint objective; every expected-information
@@ -5270,8 +5423,15 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             events,
             request,
             output,
+            zero_variance: _,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
+            let population = if ctx.exclude_zero_variance {
+                let plan = ctx.compile_checked(&package, &population)?;
+                ctx.declared_exclusion(&plan, population, generic_ode_solver)?
+            } else {
+                population
+            };
             let _phase = ctx.progress.phase("geometry");
             let request = match request {
                 Some(path) => read_json(&path)?,
@@ -5299,9 +5459,11 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             threads,
             capture_failures,
             output,
+            zero_variance: _,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
+            let population = ctx.declared_exclusion(&plan, population, generic_ode_solver)?;
             let _phase = ctx.progress.phase("laplace_adequacy");
             let policy = model::RuntimePolicy {
                 num_threads: threads,
@@ -5337,6 +5499,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             fit_report,
             threads,
             output,
+            zero_variance: _,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
             let request_document: identifiability::IdentifiabilityRequest = read_json(&request)?;
@@ -5350,6 +5513,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             };
             let source_model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
             let start_plan = ctx.compile_checked(&package, &population)?;
+            let population = ctx.declared_exclusion(&start_plan, population, generic_ode_solver)?;
             let _phase = ctx.progress.phase("identifiability");
             let (plan, fitted_model_hash) = match (request_document.mode, &fit_report) {
                 (identifiability::AssessmentMode::PostFit, Some(path)) => {
@@ -5407,6 +5571,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             overwrite,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
+            let population = ctx.recorded_exclusion(&package, &fit_result, population)?;
             let _phase = ctx.progress.phase("uncertainty");
             let mut fitted: fit::FitResult = read_fit_result(&fit_result)?;
             let request_document = parameter_uncertainty_request(request.as_deref(), draws, d_ofv)?;
@@ -5487,6 +5652,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             overwrite,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
+            let population = ctx.recorded_exclusion(&package, &fit_result, population)?;
             let _phase = ctx.progress.phase("sir");
             let fitted: fit::FitResult = read_fit_result(&fit_result)?;
             let request_document: fit::SirRequest = request
@@ -5603,6 +5769,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             bundle,
             overwrite,
             latent_coordinates,
+            zero_variance: _,
         } => {
             let flag_config_is_default = max_iterations == fit::FitConfig::default().max_iterations
                 && optimizer == fit::OptimizerKind::default_kind().name()
@@ -5639,6 +5806,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 latent_seed.as_deref().map(read_json).transpose()?;
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
+            let population = ctx.declared_exclusion(&plan, population, generic_ode_solver)?;
             let (plan, held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
             // Read before the fit so a malformed request fails in seconds, not after it.
@@ -6080,6 +6248,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             output,
             bundle,
             overwrite,
+            zero_variance: _,
         } => {
             let request_bytes =
                 fs::read(&request).with_context(|| format!("read {}", request.display()))?;
@@ -6088,6 +6257,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             pipeline.validate().map_err(anyhow::Error::msg)?;
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
+            let population = ctx.declared_exclusion(&plan, population, generic_ode_solver)?;
             let (_, held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
             let policy = runtime.policy(
@@ -6534,9 +6704,11 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             output,
             bundle,
             overwrite,
+            zero_variance: _,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
+            let population = ctx.declared_exclusion(&plan, population, generic_ode_solver)?;
             let _phase = ctx.progress.phase("fit");
             anyhow::ensure!(
                 plan.occasion_block.is_some(),
@@ -6716,9 +6888,11 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             output,
             bundle,
             overwrite,
+            zero_variance: _,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
+            let population = ctx.declared_exclusion(&plan, population, generic_ode_solver)?;
             let _phase = ctx.progress.phase("fit");
             anyhow::ensure!(
                 !plan.group_chain.is_empty(),
@@ -7017,9 +7191,11 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             output,
             bundle,
             overwrite,
+            zero_variance: _,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
+            let population = ctx.declared_exclusion(&plan, population, generic_ode_solver)?;
             let _phase = ctx.progress.phase("fit");
             anyhow::ensure!(
                 plan.group_chain.len() == 1 && plan.group_chain[0].parent.is_none(),

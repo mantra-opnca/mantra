@@ -208,7 +208,7 @@ fn occasion_linearization_from_sensitivities(
                         included_predictions[row],
                         included_lags[row],
                         included_summaries[row].as_ref(),
-                    );
+                    )?;
             }
             covariance[row][col] = value;
         }
@@ -358,7 +358,7 @@ pub(crate) fn occasion_fixed_information_at_zero_decomposition(
             "fixed-effect Gauss-Newton block at latent = 0; sampling time retained, LLOQ ignored \
              under uncensored continuous-outcome design approximation",
             records,
-        );
+        )?;
         add_matrix(&mut values, &subject_values);
         subject_contributions.push(crate::SubjectInformationContribution {
             subject: subject.subject.clone(),
@@ -482,7 +482,7 @@ fixed-effect metric instead"
              sampling time retained, LLOQ ignored under uncensored continuous-outcome design \
              approximation",
             records,
-        );
+        )?;
         add_matrix(&mut values, &subject_values);
         subject_contributions.push(crate::SubjectInformationContribution {
             subject: subject.subject.clone(),
@@ -708,7 +708,7 @@ pub fn occasion_expected_information_blocks_cached(
             |plan, row| {
                 // Issue #81 axis 3 phase 8d: resolved at this record's own occasion/period group,
                 // mirroring the covariance diagonal's identical fix above.
-                Ok(fisher_weight(
+                fisher_weight(
                     &plan.resolved_endpoint_residual_occasion_aware(
                         linearization.included_endpoints[row],
                         &linearization.mode[..q],
@@ -721,7 +721,7 @@ pub fn occasion_expected_information_blocks_cached(
                     linearization.included_predictions[row],
                     linearization.included_lags[row],
                     linearization.included_summaries[row].as_ref(),
-                ))
+                )
             },
         )?);
         let (subject_values, damping) =
@@ -933,7 +933,8 @@ mod tests {
                     linearization.included_predictions[row],
                     linearization.included_lags[row],
                     linearization.included_summaries[row].as_ref(),
-                );
+                )
+                .unwrap();
             // Isolate the residual contribution by re-deriving the Omega/Pi structural sandwich
             // directly from the same jacobian/covariance matrices the linearization used, mirroring
             // `subject_linearization_resolves_a_subject_level_residual_effect_binding_at_its_own_eta`'s

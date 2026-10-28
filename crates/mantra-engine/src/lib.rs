@@ -82,6 +82,7 @@ mod transit_absorption;
 pub mod unit_boundary;
 pub mod variability;
 mod zero_order_elimination;
+pub mod zero_variance;
 
 pub use matrix_exponential::{
     matrix_exp, matrix_exp_sens, LinearCompartmentalSystem, TransferMatrix,
@@ -221,8 +222,12 @@ impl Prediction {
     /// This record's Fisher (expected) weight under `residual`. Goes through
     /// [`ResidualError::fisher_weight_for_record`] rather than the prediction-only
     /// `fisher_weight`, because an aggregate record's weight reads its own sample size.
-    pub fn fisher_weight(&self, residual: &ResidualError) -> f64 {
-        residual.fisher_weight_for_record(self.prediction, &self.likelihood_record())
+    ///
+    /// A record whose residual variance is zero has no Fisher weight, and is refused by name
+    /// (issue #312), never weighted against a floor.
+    pub fn fisher_weight(&self, residual: &ResidualError) -> Result<f64> {
+        zero_variance::require_positive_variance(self, residual)?;
+        Ok(residual.fisher_weight_for_record(self.prediction, &self.likelihood_record()))
     }
 }
 
@@ -257,7 +262,9 @@ pub(crate) fn require_scorable_record(
     let aggregate_record = prediction.record_state == PredictionRecordState::Aggregate;
     let aggregate_likelihood = residual.scores_aggregate_records();
     if aggregate_record == aggregate_likelihood {
-        return Ok(());
+        // Issue #312: a record at zero residual variance has no density to score; refused by name
+        // here, the gate every per-record scoring path passes, never read against a floor.
+        return zero_variance::require_positive_variance(prediction, residual);
     }
     if aggregate_record {
         return Err(MantraError::Unsupported(format!(
@@ -339,6 +346,9 @@ pub enum SubjectErrorKind {
     /// `kind` carries the specific diffsol-sourced (or MANTRA step-budget) failure family; see
     /// [`mantra_types::OdeSolverFailureKind`].
     OdeSolverFailure(mantra_types::OdeSolverFailureKind),
+    /// A scored record's residual variance is zero where the subject was evaluated (issue #312),
+    /// such as a proportional error at a zero prediction; the message names every such row.
+    ZeroResidualVariance,
     Unsupported,
     Other,
 }
@@ -4481,6 +4491,10 @@ pub fn observation_nll_for_plan(
     predictions: &[Prediction],
     model: &ExecutableModelPlan,
 ) -> Result<f64> {
+    // Issue #312: name every zero-variance record of the subject, not only the first.
+    zero_variance::require_positive_variances(predictions, |p| {
+        Ok(model.endpoint_residual(p.endpoint).clone())
+    })?;
     let mut nll = 0.0;
     for row in predictions {
         let residual = model.endpoint_residual(row.endpoint);
@@ -4505,6 +4519,10 @@ pub(crate) fn observation_nll_for_plan_with_eta(
     model: &ExecutableModelPlan,
     eta: &[f64],
 ) -> Result<f64> {
+    // Issue #312: name every zero-variance record of the subject, not only the first.
+    zero_variance::require_positive_variances(predictions, |p| {
+        model.resolved_endpoint_residual(p.endpoint, eta, &[])
+    })?;
     let mut nll = 0.0;
     for row in predictions {
         let residual = model.resolved_endpoint_residual(row.endpoint, eta, &[])?;
@@ -4528,6 +4546,10 @@ pub(crate) fn observation_nll_for_plan_with_eta_and_group(
     eta: &[f64],
     group: &[f64],
 ) -> Result<f64> {
+    // Issue #312: name every zero-variance record of the subject, not only the first.
+    zero_variance::require_positive_variances(predictions, |p| {
+        model.resolved_endpoint_residual(p.endpoint, eta, group)
+    })?;
     let mut nll = 0.0;
     for row in predictions {
         let residual = model.resolved_endpoint_residual(row.endpoint, eta, group)?;
@@ -4568,7 +4590,7 @@ pub fn observation_nll(predictions: &[Prediction], residual: &ResidualError) -> 
                         + math::ln(value);
                 }
                 _ => {
-                    let variance = residual.variance(row.prediction, row.lag).max(1e-24);
+                    let variance = residual.variance(row.prediction, row.lag);
                     nll += 0.5
                         * (math::ln(2.0 * PI * variance)
                             + (value - row.prediction).powi(2) / variance);
@@ -6968,7 +6990,7 @@ pub fn subject_data_fisher_information(
         }
         let residual = model.resolved_endpoint_residual(prediction.endpoint, eta, &[])?;
         require_scorable_record(prediction, &residual)?;
-        let weight = prediction.fisher_weight(&residual);
+        let weight = prediction.fisher_weight(&residual)?;
         for (row, left) in information.iter_mut().zip(&sensitivity.eta_derivatives) {
             for (cell, right) in row.iter_mut().zip(&sensitivity.eta_derivatives) {
                 *cell += weight * left * right;
@@ -6988,7 +7010,8 @@ pub fn subject_data_fisher_information(
                     prediction.prediction,
                     binding.scale_index,
                 );
-            let v = v.max(1e-24);
+            // The record's weight above already refused a zero variance (issue #312).
+            let v = zero_variance::positive_variance(v, "subject_data_fisher_information")?;
             let s = residual.scale_value(binding.scale_index);
             let dln_v_deffect = dv_deffect_scale * s / v;
             let dln_v_dpred = dv_dpred / v;
@@ -7828,7 +7851,9 @@ fn classify_subject_error(err: &MantraError) -> SubjectErrorKind {
     match err {
         MantraError::OdeSolverFailure { kind, .. } => SubjectErrorKind::OdeSolverFailure(*kind),
         MantraError::Numerical(msg) => {
-            if msg.contains("unidentifiable") {
+            if msg.starts_with(zero_variance::ZERO_RESIDUAL_VARIANCE) {
+                SubjectErrorKind::ZeroResidualVariance
+            } else if msg.contains("unidentifiable") {
                 SubjectErrorKind::UnidentifiableRandomEffect
             } else if msg.contains("positive definite") || msg.contains("Cholesky") {
                 SubjectErrorKind::NonPositiveDefiniteHessian
@@ -8281,7 +8306,8 @@ pub fn evaluate_subject_detailed_seeded(
     policy: &RuntimePolicy,
     seed: Option<&[f64]>,
 ) -> std::result::Result<SubjectEvaluation, SubjectFailure> {
-    let result = evaluate_subject_detailed_inner(model, subject, policy, seed);
+    let result = evaluate_subject_detailed_inner(model, subject, policy, seed)
+        .map_err(|failure| zero_variance::name_every_row(model, subject, policy, seed, failure));
     if telemetry::is_recording() {
         match &result {
             Ok(evaluation) => {

@@ -150,7 +150,7 @@ fn weight_jet(residual: &ResidualError, f: f64) -> Option<Small> {
     let sign = f.signum();
     let magnitude = |x: Small| x.scale(sign);
     let from_variance = |v: Small, slope: Small| {
-        if !(v.v.is_finite() && v.v > 1e-24) {
+        if !(v.v.is_finite() && v.v > 0.0) {
             return None;
         }
         let ratio = slope.mul(v.recip());

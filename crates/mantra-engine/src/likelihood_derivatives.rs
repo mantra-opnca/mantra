@@ -16,8 +16,8 @@ use std::f64::consts::PI;
 use mantra_model::ResidualError;
 use mantra_types::{MantraError, Result};
 
-/// `(V(pred), dV/dpred, d²V/dpred²)`, matching `ResidualError::variance` exactly (including its
-/// internal `Proportional` floor) so the value component always agrees with production.
+/// `(V(pred), dV/dpred, d²V/dpred²)`, matching `ResidualError::variance` exactly so the value
+/// component always agrees with production. A zero variance is refused by the callers (issue #312).
 fn variance_derivatives(residual: &ResidualError, prediction: f64) -> (f64, f64, f64) {
     match residual {
         ResidualError::Additive { .. } | ResidualError::LogNormal { .. } => {
@@ -197,7 +197,7 @@ pub(crate) fn observed_nll_derivatives(
         }
         _ => {
             let (v, v_prime, v_double_prime) = variance_derivatives(residual, prediction);
-            let variance = v.max(1e-24);
+            let variance = crate::zero_variance::positive_variance(v, "observed_nll_derivatives")?;
             let r = observation - prediction;
             Ok(GaussianPartials::along_prediction(
                 r,
@@ -235,6 +235,7 @@ pub(crate) fn censored_nll_derivatives(
         }
         _ => {
             let (v, v_prime, v_double_prime) = variance_derivatives(residual, prediction);
+            let v = crate::zero_variance::positive_variance(v, "censored_nll_derivatives")?;
             Ok(CensoredPartials::along_prediction(
                 lloq - prediction,
                 v,
@@ -471,7 +472,8 @@ pub(crate) fn observed_nll_joint_derivatives(
         }
         _ => {
             let (v, dv, d2v) = variance_joint_derivatives(residual, prediction);
-            let variance = v.max(1e-24);
+            let variance =
+                crate::zero_variance::positive_variance(v, "observed_nll_joint_derivatives")?;
             let r = observation - prediction;
             let n = dv.len();
             let mut dr = vec![0.0; n];
@@ -512,6 +514,7 @@ pub(crate) fn censored_nll_joint_derivatives(
         }
         _ => {
             let (v, dv, d2v) = variance_joint_derivatives(residual, prediction);
+            let v = crate::zero_variance::positive_variance(v, "censored_nll_joint_derivatives")?;
             let n = dv.len();
             let w = lloq - prediction;
             let mut dw = vec![0.0; n];
