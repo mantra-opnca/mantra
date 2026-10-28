@@ -5,8 +5,10 @@
 a cheap stage that can move fixed effects, residual parameters and Omega from a poor start into a
 region where a fresh `LaplaceContinuous` fit converges economically (`docs/fit-pipeline.md`). The
 objective is a named approximation: it is not `LaplaceContinuous`, not a lower-order Laplace term,
-not FOCE/FOCEI and not "the FIM", and MANTRA makes no compatibility claim for it. A first-order fit
-is an initializer's result, never a final estimate.
+not FOCE/FOCEI and not "the FIM", and MANTRA makes no compatibility claim for it. Issue #222 made a
+first-order fit a final estimate of its named law, with a covariance from the law's own Fisher
+information, and added the law linearized at the conditional mode (`docs/lower-laplace.md`); this
+page keeps the recovery stage's protocol and evidence.
 
 ## The objective
 
@@ -129,9 +131,10 @@ A budget-limited point with a complete finite evaluation is reported as `finite_
 It is a seed for a later stage only under an explicit continuation policy, and it is never
 convergence.
 
-The result (`FirstOrderFitResult`) has no conditional modes, no conditional-Hessian audit (the
-objective has no Laplace blocks; the declaration says so) and no uncertainty. `mantra fit` refuses
-uncertainty options on it. It still carries boundary diagnostics: Omega near singular, pivot-floor
+The result (`FirstOrderFitResult`) has no conditional modes and no conditional-Hessian audit (the
+objective has no Laplace blocks; the declaration says so). Since issue #222 it carries the
+estimate's uncertainty from the law's own Fisher information (`docs/lower-laplace.md`); `mantra fit`
+refuses a marginal fit's uncertainty options (request, draws, dOFV) on it. It still carries boundary diagnostics: Omega near singular, pivot-floor
 refusals, and a variance or residual scale whose coordinate the Fisher does not inform in chart
 units, which is collapsed.
 

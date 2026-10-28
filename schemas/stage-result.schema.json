@@ -345,6 +345,31 @@
       ],
       "type": "string"
     },
+    "FirstOrderConditionalMode": {
+      "additionalProperties": false,
+      "description": "One subject's conditional mode at a conditional law fit's last accepted point.",
+      "properties": {
+        "converged": {
+          "type": "boolean"
+        },
+        "eta": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "eta",
+        "converged"
+      ],
+      "type": "object"
+    },
     "FirstOrderEndpointScale": {
       "additionalProperties": false,
       "description": "One endpoint's observation scale.",
@@ -447,6 +472,24 @@
           },
           "type": "array"
         },
+        "conditional_hessian_audit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConditionalHessianAudit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The audit of those modes' conditional Hessians (issue #271), under the objective's own\nname; omitted where every block was audited and none flagged."
+        },
+        "conditional_modes": {
+          "description": "Each subject's conditional mode at the last accepted point, where the law is linearized\n(the conditional law only; issue #222).",
+          "items": {
+            "$ref": "#/$defs/FirstOrderConditionalMode"
+          },
+          "type": "array"
+        },
         "converged": {
           "type": "boolean"
         },
@@ -529,6 +572,17 @@
         },
         "stop": {
           "$ref": "#/$defs/FirstOrderStop"
+        },
+        "uncertainty": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FirstOrderUncertainty"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The covariance of the estimate from the law's own Fisher information at the last accepted\npoint (issue #222); absent where that point's evaluation was incomplete."
         }
       },
       "required": [
@@ -911,6 +965,60 @@
           "type": "string"
         }
       ]
+    },
+    "FirstOrderUncertainty": {
+      "additionalProperties": false,
+      "description": "The uncertainty a first-order law fit reports at its fitted point.",
+      "properties": {
+        "coordinate_matrix_summary": {
+          "$ref": "#/$defs/MatrixSummary"
+        },
+        "effective_relative_ridge": {
+          "description": "The relative chart-unit ridge the covariance was read through; zero where the information\nhad full numerical rank.",
+          "format": "double",
+          "type": "number"
+        },
+        "fitted_point": {
+          "$ref": "#/$defs/ParameterPoint"
+        },
+        "metric": {
+          "description": "What the covariance is the inverse of.",
+          "type": "string"
+        },
+        "metric_spectrum": {
+          "$ref": "#/$defs/MetricSpectrum",
+          "description": "The information before any ridge (issue #106)."
+        },
+        "natural_matrix_summary": {
+          "$ref": "#/$defs/MatrixSummary"
+        },
+        "objective_name": {
+          "description": "The objective whose information this is.",
+          "type": "string"
+        },
+        "parameter_summaries": {
+          "items": {
+            "$ref": "#/$defs/ParameterSummary"
+          },
+          "type": "array"
+        },
+        "qualified": {
+          "description": "The fit converged, every subject was evaluated and the information had full rank with no\nridge.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "objective_name",
+        "metric",
+        "metric_spectrum",
+        "effective_relative_ridge",
+        "qualified",
+        "fitted_point",
+        "parameter_summaries",
+        "coordinate_matrix_summary",
+        "natural_matrix_summary"
+      ],
+      "type": "object"
     },
     "FirstOrderUnsupportedRecordState": {
       "description": "A record state the first-order law has no term for.",
@@ -2026,6 +2134,54 @@
         }
       ]
     },
+    "MatrixSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "correlation": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "type": "array"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "covariance": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "method": {
+          "type": "string"
+        },
+        "parameters": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "parameters",
+        "method"
+      ],
+      "type": "object"
+    },
     "MetricAccuracy": {
       "additionalProperties": false,
       "description": "How an observed Hessian's reference was reached (issue #297).",
@@ -2444,6 +2600,115 @@
         }
       ]
     },
+    "NaturalParameterDescriptor": {
+      "additionalProperties": false,
+      "properties": {
+        "chart": {
+          "type": "string"
+        },
+        "coordinate_parameter": {
+          "type": "string"
+        },
+        "derivation": {
+          "$ref": "#/$defs/ParameterDerivation"
+        },
+        "endpoint": {
+          "description": "The endpoint that owns this residual coordinate (issue #46). Present only for the\nresidual parameters of a multi-endpoint plan, where the bare parameter id does not say\nwhich endpoint's error model it scales.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/NaturalParameterKind"
+        },
+        "lower_bound": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "percent_rse_meaningful": {
+          "type": "boolean"
+        },
+        "upper_bound": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "parameter",
+        "coordinate_parameter",
+        "kind",
+        "chart",
+        "percent_rse_meaningful",
+        "derivation"
+      ],
+      "type": "object"
+    },
+    "NaturalParameterKind": {
+      "oneOf": [
+        {
+          "enum": [
+            "fixed_real",
+            "fixed_positive",
+            "fixed_bounded",
+            "fixed_less_than",
+            "residual_scale",
+            "omega_variance",
+            "omega_covariance"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "fixed_greater_than",
+          "description": "A `greater_than` fixed effect on its shifted-log chart (issue #190).",
+          "type": "string"
+        },
+        {
+          "const": "fixed_nonnegative",
+          "description": "A `nonnegative` fixed effect on its square chart (issue #190).",
+          "type": "string"
+        },
+        {
+          "const": "frem_mean",
+          "description": "A FREM covariate coordinate's mean (issue #212), on the identity chart.",
+          "type": "string"
+        },
+        {
+          "const": "frem_level_shift",
+          "description": "A categorical FREM level's shift of a covariate coordinate's mean (issue #302), on the\nidentity chart.",
+          "type": "string"
+        },
+        {
+          "const": "frem_threshold",
+          "description": "An ordinal FREM covariate's threshold (issue #302): the first on the identity chart, each\nlater one through the log of its gap from the one before.",
+          "type": "string"
+        },
+        {
+          "const": "frem_variance",
+          "description": "A FREM covariate coordinate's variance, a cell of the joint block (issue #212).",
+          "type": "string"
+        },
+        {
+          "const": "frem_covariance",
+          "description": "A FREM covariate coordinate's covariance with a response effect or another covariate\ncoordinate, a cell of the joint block (issue #212).",
+          "type": "string"
+        },
+        {
+          "const": "mixture_weight",
+          "description": "A `population_mixture` class's mixing probability, under `MixtureWeights::Fit` (issue\n#175). On the additive-log-ratio simplex chart (`mantra_manifolds::ProbabilitySimplexPoint`).",
+          "type": "string"
+        }
+      ]
+    },
     "NotAuditedReason": {
       "oneOf": [
         {
@@ -2651,6 +2916,180 @@
         }
       ]
     },
+    "ParameterDerivation": {
+      "description": "Whether a natural parameter is independently estimated, or derived from another declared\nparameter via covariance replication (issues #98/#186's \"same\" convenience). Always\nserialized — never omitted, so a tied parameter's value/uncertainty is reported as an honest,\nexact copy of its source's rather than silently hidden or fabricated as independent.",
+      "oneOf": [
+        {
+          "description": "Independently estimated — every parameter before issues #98/#186, and every parameter of a\nmodel that declares no covariance replication.",
+          "properties": {
+            "kind": {
+              "const": "independent",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Not independently estimated: this natural-scale value and its reported uncertainty are an\nexact function of `source_parameter` via a declared `same` covariance replication.",
+          "properties": {
+            "kind": {
+              "const": "tied_to",
+              "type": "string"
+            },
+            "source_parameter": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "source_parameter"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A covariance entry a `same` declaration forces to exactly zero (a replica's cross term with\nits own source, a sibling replica, or an unrelated effect), or a cross-group entry of a\ndeclared block-diagonal structure (issue #34) — never independently estimated,\nand not \"tied\" to a single other parameter's value either, since it is a structural\nconstant rather than a copy.",
+          "properties": {
+            "kind": {
+              "const": "fixed_zero",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Held at `declared_value` by a `mantra_model::held::HeldParameterRequest` (issue #199) —\nan *analysis-time choice* not to estimate this parameter this run, distinct from\n`FixedZero`'s *model-declared* structural constant. Reports no standard deviation: a held\nparameter genuinely has unknown uncertainty (we simply didn't estimate it), and the delta\nmethod would otherwise compute an honest-looking but misleading exact `0.0` from its\nall-zero natural-Jacobian row (it depends on no free coordinate) — the issue's own explicit\nrequirement is to report `None`, never a fabricated data-derived zero SE.",
+          "properties": {
+            "declared_value": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "held_fixed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "declared_value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The held-out reference class of a `population_mixture` `MixtureWeights::Fit` simplex\n(issue #175) — `ProbabilitySimplexPoint`'s own additive-log-ratio chart convention holds\none class (the last) out of the `K - 1` free coordinates. Not `Independent` (it owns no\ncoordinate of its own — the chart's `K - 1` coordinates already fully parameterize all `K`\nprobabilities together), and not `TiedTo`/`FixedZero` either (its value is a genuine,\nnonlinear function of *every* other class's coordinate — `w_K = 1 - sum_k w_k`, not a copy\nor a structural constant). Its natural-Jacobian row is fully populated (depends on every\nsimplex coordinate, via `ProbabilitySimplexPoint::coordinate_jacobian`'s own reference-row\nentries), so — unlike `HeldFixed` — its natural-scale variance is reported, not suppressed.",
+          "properties": {
+            "kind": {
+              "const": "mixture_weight_reference",
+              "type": "string"
+            },
+            "mixture": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "mixture"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The variance of an ordinal FREM covariate's latent coordinate (issue #302): its joint\nfactor's diagonal is fixed at one, which identifies the thresholds' scale, so this cell is\none plus the squared length of the rest of its factor row. It owns no coordinate, and its\nnatural-Jacobian row is populated, so its variance is reported.",
+          "properties": {
+            "kind": {
+              "const": "latent_scale",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ParameterPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinates": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "log_abs_natural_jacobian_determinant": {
+          "format": "double",
+          "type": "number"
+        },
+        "natural_jacobian": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "natural_values": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "coordinates",
+        "natural_values",
+        "natural_jacobian",
+        "log_abs_natural_jacobian_determinant"
+      ],
+      "type": "object"
+    },
+    "ParameterSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScaleSummary"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`None` for a natural parameter that isn't independently estimated (a covariance-\nreplication `TiedTo`/`FixedZero` entry, issues #98/#186) — it has no coordinate of its\nown to summarize, and none is fabricated. Always `Some` otherwise."
+        },
+        "descriptor": {
+          "$ref": "#/$defs/NaturalParameterDescriptor"
+        },
+        "natural": {
+          "$ref": "#/$defs/ScaleSummary"
+        },
+        "relative_standard_error_percent": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "relative_standard_error_status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "descriptor",
+        "natural",
+        "relative_standard_error_status"
+      ],
+      "type": "object"
+    },
     "PopulationMove": {
       "additionalProperties": false,
       "description": "A mu-referenced population parameter's closed-form move.",
@@ -2746,6 +3185,24 @@
         }
       ]
     },
+    "QuantileValue": {
+      "additionalProperties": false,
+      "properties": {
+        "probability": {
+          "format": "double",
+          "type": "number"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "probability",
+        "value"
+      ],
+      "type": "object"
+    },
     "ReductionOrder": {
       "description": "The order in which per-task results are combined.",
       "oneOf": [
@@ -2760,6 +3217,61 @@
           "type": "string"
         }
       ]
+    },
+    "ScaleSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "estimate": {
+          "format": "double",
+          "type": "number"
+        },
+        "median": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "minimum_lower_boundary_distance": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "minimum_upper_boundary_distance": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "quantiles": {
+          "items": {
+            "$ref": "#/$defs/QuantileValue"
+          },
+          "type": "array"
+        },
+        "standard_deviation": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "variance": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "estimate",
+        "quantiles"
+      ],
+      "type": "object"
     },
     "SpectralDirection": {
       "additionalProperties": false,

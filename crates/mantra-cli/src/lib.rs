@@ -1744,8 +1744,8 @@ fn polish_failures(result: &fit::FitResult) -> usize {
 }
 
 /// A marginal fit result from `path`: a `fit_estimates` document, or a stage result whose payload
-/// is one. A first-order stage result is refused by name: it has no conditional modes, Laplace
-/// diagnostics or uncertainty for a reader of a marginal fit to read (issue #305).
+/// is one. A first-order law's result is refused by name: it estimates that law, not a marginal
+/// objective, so it has nothing a reader of a marginal fit reads (issues #305, #222).
 pub(crate) fn read_fit_result(path: &Path) -> Result<fit::FitResult> {
     let value: Value = read_json(path)?;
     if value.get("schema_version").and_then(Value::as_str) == Some(fit::stage::STAGE_RESULT_SCHEMA)
@@ -1755,11 +1755,13 @@ pub(crate) fn read_fit_result(path: &Path) -> Result<fit::FitResult> {
         let stage = stage.verified().map_err(anyhow::Error::msg)?;
         return match stage.payload {
             fit::stage::StagePayload::MarginalFit(fit) => Ok(*fit),
-            fit::stage::StagePayload::FirstOrderGaussian(_) => anyhow::bail!(
-                "{} is a FirstOrderGaussianContinuous stage result: a recovery stage's point, \
-                 with no conditional modes, Laplace diagnostics or uncertainty; fit a marginal \
-                 objective from it first (`mantra fit-pipeline`, issue #305)",
-                path.display()
+            fit::stage::StagePayload::FirstOrderGaussian(fit) => anyhow::bail!(
+                "{} is a {} stage result: an estimate of that first-order law, not of a marginal \
+                 objective, so a reader of a marginal fit has no marginal objective, Laplace \
+                 diagnostics or marginal uncertainty to read in it; fit a marginal objective from \
+                 it first (`mantra fit-pipeline`, issues #305, #222)",
+                path.display(),
+                fit.evaluation.declaration.objective_name
             ),
             fit::stage::StagePayload::IterativeTwoStage(_) => anyhow::bail!(
                 "{} is an IterativeTwoStageGaussian stage result: a recovery stage's point, \
@@ -5701,17 +5703,34 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             let policy = runtime.policy(generic_ode_solver, marginal.max_points())?;
             let threads = runtime.threads;
             if !config.population_objective.is_default() {
-                let (objective, issue) = if config.population_objective.is_iterative_two_stage() {
-                    ("an IterativeTwoStageGaussian", "#307")
+                let iterative = config.population_objective.is_iterative_two_stage();
+                let (objective, issue) = if iterative {
+                    ("an IterativeTwoStageGaussian".to_string(), "#307")
                 } else {
-                    ("a FirstOrderGaussianContinuous", "#305")
+                    (
+                        format!("a {}", config.population_objective.name(&config)),
+                        "#222",
+                    )
                 };
                 anyhow::ensure!(
                     uncertainty_request.is_none()
                         && uncertainty_draws.is_none()
                         && !uncertainty_d_ofv,
-                    "{objective} fit is a recovery stage and computes no parameter uncertainty; \
-                     its uncertainty options would have no effect (issue {issue})"
+                    "{}",
+                    if iterative {
+                        format!(
+                            "{objective} fit is a recovery stage and computes no parameter \
+                             uncertainty; its uncertainty options would have no effect (issue \
+                             {issue})"
+                        )
+                    } else {
+                        format!(
+                            "{objective} fit reports its covariance from the same law's Fisher \
+                             information in its result; the uncertainty options of a marginal \
+                             fit (request, draws, dOFV) are not built for it and would have no \
+                             effect (issue {issue})"
+                        )
+                    }
                 );
                 anyhow::ensure!(
                     trace_request.is_none(),

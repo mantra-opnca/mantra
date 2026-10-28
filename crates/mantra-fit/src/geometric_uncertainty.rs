@@ -253,6 +253,581 @@ pub struct PopulationMetricField<'a> {
     fixed_block: std::sync::OnceLock<FixedEffectMetric>,
 }
 
+/// [`PopulationMetricField::coordinates`] of a plan alone: the chart, not the metric (issue #222's
+/// first-order fits report their uncertainty on it too).
+pub(crate) fn coordinates_of(model: &ExecutableModelPlan) -> Result<Vec<f64>> {
+    let mut values = model.free_fixed_coordinates();
+    values.extend(model.free_residual_log_coordinates());
+    // Issues #98/#186/#199: the free (non-replica, non-held) sub-matrix only, matching
+    // `apply_coordinates`'s own reduced dimension below.
+    values.extend(model.free_omega_chart_point()?.coordinates()?);
+    // A FREM plan's covariate block (issue #212), after Omega as in the closures' theta.
+    values.extend(model.frem_coordinates());
+    if let Some(point) = crate::mixture_weight_chart_point(model)? {
+        values.extend(point.coordinates()?);
+    }
+    Ok(values)
+}
+
+/// [`PopulationMetricField::apply_coordinates`] of a plan alone: the chart, not the metric (issue #222's
+/// first-order fits report their uncertainty on it too).
+pub(crate) fn apply_coordinates_of(
+    model: &ExecutableModelPlan,
+    coordinates: &[f64],
+) -> Result<ExecutableModelPlan> {
+    // Issue #199: free (non-held) fixed/residual counts, matching `coordinates()` above.
+    let p = model.free_fixed_parameter_ids().len();
+    let r = model.free_residual_parameter_ids().len();
+    let omega_count = model.omega_coordinate_dimension();
+    // A FREM plan's covariate block (issue #212).
+    let o = omega_count + model.frem_coordinate_dimension();
+    // Issue #175: `w` is 0 for every non-mixture/`MixtureWeights::Fixed` plan, matching
+    // `coordinates()`'s own trailing block.
+    let w = crate::mixture_weight_chart_point(model)?
+        .map(|point| point.coordinate_dimension())
+        .unwrap_or(0);
+    if coordinates.len() != p + r + o + w {
+        return Err(MantraError::Validation(format!(
+            "population metric coordinate dimension mismatch: expected {}, got {}",
+            p + r + o + w,
+            coordinates.len()
+        )));
+    }
+    let with_fixed = model.with_free_fixed_coordinates(&coordinates[..p])?;
+    let with_residual = with_fixed.with_free_residual_log_coordinates(&coordinates[p..p + r])?;
+    let with_omega =
+        with_residual.with_free_omega_coordinates(&coordinates[p + r..p + r + omega_count])?;
+    let with_omega = if o == omega_count {
+        with_omega
+    } else {
+        with_omega.with_frem_coordinates(&coordinates[p + r + omega_count..p + r + o])?
+    };
+    if w == 0 {
+        Ok(with_omega)
+    } else {
+        let num_classes = w + 1;
+        let point = mantra_manifolds::ProbabilitySimplexPoint::from_coordinates(
+            num_classes,
+            &coordinates[p + r + o..],
+        )
+        .map_err(|error| {
+            MantraError::Numerical(format!(
+                "mixture weight simplex retraction failed at coordinates {:?}: {error}",
+                &coordinates[p + r + o..]
+            ))
+        })?;
+        with_omega.with_mixture_weights(point.probabilities)
+    }
+}
+
+/// [`PopulationMetricField::natural_parameter_descriptors`] of a plan alone: the chart, not the metric (issue #222's
+/// first-order fits report their uncertainty on it too).
+pub(crate) fn natural_parameter_descriptors_of(
+    model: &ExecutableModelPlan,
+) -> Result<Vec<NaturalParameterDescriptor>> {
+    let mut descriptors = Vec::new();
+    for id in &model.fixed_parameter_ids {
+        let parameter = model
+            .model
+            .parameters
+            .iter()
+            .find(|parameter| parameter.id == *id)
+            .expect("compiled fixed parameter");
+        let (kind, chart, lower_bound, upper_bound, percent_rse_meaningful) = match parameter.domain
+        {
+            ParameterDomain::Real => (
+                NaturalParameterKind::FixedReal,
+                "identity_euclidean".into(),
+                None,
+                None,
+                false,
+            ),
+            ParameterDomain::Positive => (
+                NaturalParameterKind::FixedPositive,
+                "log_positive".into(),
+                Some(0.0),
+                None,
+                true,
+            ),
+            ParameterDomain::Bounded { lower, upper } => (
+                NaturalParameterKind::FixedBounded,
+                "scaled_logit_bounded".into(),
+                Some(lower),
+                Some(upper),
+                false,
+            ),
+            // A shifted parameter is not on a ratio scale, so a percent RSE is not
+            // meaningful for it (same reasoning as `Real`).
+            ParameterDomain::GreaterThan { lower } => (
+                NaturalParameterKind::FixedGreaterThan,
+                "shifted_log_greater_than".into(),
+                Some(lower),
+                None,
+                false,
+            ),
+            // Mirror of `GreaterThan`: not a ratio scale, so a percent RSE is not meaningful.
+            ParameterDomain::LessThan { upper } => (
+                NaturalParameterKind::FixedLessThan,
+                "reflected_log_less_than".into(),
+                None,
+                Some(upper),
+                false,
+            ),
+            // `p = 0` is a legitimate value here, so a percent RSE is not meaningful.
+            ParameterDomain::Nonnegative => (
+                NaturalParameterKind::FixedNonnegative,
+                "square_nonnegative".into(),
+                Some(0.0),
+                None,
+                false,
+            ),
+        };
+        // Issue #199: a held structural parameter is neither independently estimated nor
+        // tied to another parameter's value — it is pinned at its own declared value by an
+        // analysis-time choice.
+        let derivation = if model.held_fixed_parameter_ids.contains(id) {
+            ParameterDerivation::HeldFixed {
+                declared_value: parameter.value,
+            }
+        } else {
+            ParameterDerivation::Independent
+        };
+        descriptors.push(NaturalParameterDescriptor {
+            parameter: id.0.clone(),
+            coordinate_parameter: format!("coordinate_{}", id.0),
+            kind,
+            chart,
+            lower_bound,
+            upper_bound,
+            percent_rse_meaningful,
+            derivation,
+            endpoint: None,
+        });
+    }
+    for (residual_index, id) in model.residual_parameter_ids().into_iter().enumerate() {
+        let parameter = model
+            .model
+            .parameters
+            .iter()
+            .find(|parameter| parameter.id == id)
+            .expect("compiled residual parameter");
+        let (chart, lower_bound, upper_bound) = match parameter.domain {
+            ParameterDomain::Positive | ParameterDomain::Nonnegative => {
+                ("log_positive".into(), Some(0.0), None)
+            }
+            ParameterDomain::Bounded { lower, upper } => {
+                ("scaled_logit_bounded".into(), Some(lower), Some(upper))
+            }
+            ParameterDomain::Real => ("identity_euclidean".into(), None, None),
+            // Residual charts follow the declared domain (`residual_chart_derivatives`).
+            ParameterDomain::GreaterThan { lower } => {
+                ("shifted_log_greater_than".into(), Some(lower), None)
+            }
+            ParameterDomain::LessThan { upper } => {
+                ("reflected_log_less_than".into(), None, Some(upper))
+            }
+        };
+        let derivation = if model.held_residual_parameter_ids.contains(&id) {
+            ParameterDerivation::HeldFixed {
+                declared_value: parameter.value,
+            }
+        } else {
+            ParameterDerivation::Independent
+        };
+        descriptors.push(NaturalParameterDescriptor {
+            parameter: id.0.clone(),
+            coordinate_parameter: format!("coordinate_{}", id.0),
+            kind: NaturalParameterKind::ResidualScale,
+            chart,
+            lower_bound,
+            upper_bound,
+            percent_rse_meaningful: matches!(
+                parameter.domain,
+                ParameterDomain::Positive | ParameterDomain::Nonnegative
+            ),
+            derivation,
+            endpoint: (model.endpoints.len() > 1).then(|| {
+                model
+                    .endpoints
+                    .iter()
+                    .find(|endpoint| endpoint.residual_range.contains(&residual_index))
+                    .expect("every residual coordinate belongs to one endpoint")
+                    .id
+                    .0
+                    .clone()
+            }),
+        });
+    }
+    // Issues #98/#186/#199: classifies each full (i, j) Omega cell against `omega_held` and
+    // `omega_replicas`. Held is checked first, mirroring `expand_omega_like`'s own precedence
+    // (mantra-model/src/lib.rs) — `with_held_parameters` guarantees held indices are disjoint
+    // from replicas, and held-group validation already requires every held effect's
+    // cross-covariance to anything outside its own group to be exactly zero, so the two rules
+    // never disagree. A cell touching a held index (its own variance, or its covariance with
+    // another effect in the *same* held group) is `HeldFixed`; otherwise, a cell inside the
+    // same replica sub-block mirrors its source's corresponding cell exactly (`TiedTo`); any
+    // other cell touching a replica index is forced to exactly zero (`FixedZero`); everything
+    // else (including a source cell itself) is `Independent`.
+    let held_omega_indices: std::collections::BTreeSet<usize> = {
+        let free: std::collections::BTreeSet<usize> =
+            model.omega_free_indices().into_iter().collect();
+        let replicated: std::collections::BTreeSet<usize> = model
+            .omega_replicas
+            .iter()
+            .flat_map(|replica| replica.replica_indices.iter().copied())
+            .collect();
+        (0..model.eta_dimension())
+            .filter(|index| !free.contains(index) && !replicated.contains(index))
+            .collect()
+    };
+    let replica_position = |index: usize| -> Option<(usize, usize)> {
+        model
+            .omega_replicas
+            .iter()
+            .enumerate()
+            .find_map(|(group, replica)| {
+                replica
+                    .replica_indices
+                    .iter()
+                    .position(|&r| r == index)
+                    .map(|offset| (group, offset))
+            })
+    };
+    let omega_natural_label = |a: usize, b: usize| -> String {
+        let (hi, lo) = if a >= b { (a, b) } else { (b, a) };
+        if hi == lo {
+            format!("omega_variance[{}]", model.eta_ids[hi].0)
+        } else {
+            format!(
+                "omega_covariance[{},{}]",
+                model.eta_ids[hi].0, model.eta_ids[lo].0
+            )
+        }
+    };
+    for i in 0..model.eta_dimension() {
+        for j in 0..=i {
+            let (parameter, kind, meaningful) = if i == j {
+                (
+                    format!("omega_variance[{}]", model.eta_ids[i].0),
+                    NaturalParameterKind::OmegaVariance,
+                    true,
+                )
+            } else {
+                (
+                    format!(
+                        "omega_covariance[{},{}]",
+                        model.eta_ids[i].0, model.eta_ids[j].0
+                    ),
+                    NaturalParameterKind::OmegaCovariance,
+                    false,
+                )
+            };
+            let structural_zero = model
+                .omega_structure
+                .as_ref()
+                .is_some_and(|group_of| group_of[i] != group_of[j]);
+            let derivation = if held_omega_indices.contains(&i) || held_omega_indices.contains(&j) {
+                ParameterDerivation::HeldFixed {
+                    declared_value: model.omega[i][j],
+                }
+            } else if structural_zero {
+                // Issue #34: a cross-group cell of a declared block-diagonal structure.
+                ParameterDerivation::FixedZero
+            } else {
+                match (replica_position(i), replica_position(j)) {
+                    (Some((gi, oi)), Some((gj, oj))) if gi == gj => {
+                        let replica = &model.omega_replicas[gi];
+                        ParameterDerivation::TiedTo {
+                            source_parameter: omega_natural_label(
+                                replica.source_indices[oi],
+                                replica.source_indices[oj],
+                            ),
+                        }
+                    }
+                    (None, None) => ParameterDerivation::Independent,
+                    _ => ParameterDerivation::FixedZero,
+                }
+            };
+            descriptors.push(NaturalParameterDescriptor {
+                parameter,
+                coordinate_parameter: format!("omega_log_cholesky_{i}_{j}"),
+                kind,
+                chart: "row_major_log_cholesky_to_omega_lower_triangle".into(),
+                derivation,
+                lower_bound: (i == j).then_some(0.0),
+                upper_bound: None,
+                percent_rse_meaningful: meaningful,
+                endpoint: None,
+            });
+        }
+    }
+    // A FREM plan's covariate block (issue #212): each covariate's mean, then the covariate
+    // rows of the joint block, row by row over its lower triangle.
+    if let Some(block) = model.frem() {
+        descriptors.extend(frem_natural_descriptors(model, block));
+    }
+    // Issue #175: `MixtureWeights::Fit`'s simplex block. `ProbabilitySimplexPoint`'s own chart
+    // convention holds the *last* class out as the reference (`K - 1` free coordinates) — the
+    // first `K - 1` classes each own their own `mixture_weight_phi_<a>` coordinate
+    // (`Independent`); the reference class does not (`MixtureWeightReference`), matching
+    // `coordinate_index_of`'s construction in `uncertainty.rs` (a "not independent" derivation
+    // owns no coordinate of its own, but a percent-RSE-meaningful, fully-populated natural-
+    // Jacobian row all the same — see that variant's own doc comment).
+    if let Some(mixture) = &model.population_mixture {
+        if matches!(mixture.weights, mantra_model::MixtureWeights::Fit { .. }) {
+            let k = mixture.classes.len();
+            for (index, class) in mixture.classes.iter().enumerate() {
+                let (derivation, coordinate_parameter) = if index + 1 == k {
+                    (
+                        ParameterDerivation::MixtureWeightReference {
+                            mixture: mixture.id.0.clone(),
+                        },
+                        // Not an actual coordinate (this class owns none of its own — see the
+                        // variant's own doc comment); a positional label only, matching how
+                        // the Omega loop above labels non-`Independent` entries by natural
+                        // position rather than a literal coordinate name.
+                        format!("mixture_weight_reference_{index}"),
+                    )
+                } else {
+                    (
+                        ParameterDerivation::Independent,
+                        format!("mixture_weight_phi_{index}"),
+                    )
+                };
+                // A FREM cell table's weights are its cells' probabilities (issue #302).
+                let parameter = match model.frem().and_then(|b| b.categories.as_ref()) {
+                    Some(cells) => {
+                        format!("frem_cell_probability[{}]", cells.cell_label(index))
+                    }
+                    None => format!("mixture_weight[{}]", class.id.0),
+                };
+                descriptors.push(NaturalParameterDescriptor {
+                    parameter,
+                    coordinate_parameter,
+                    kind: NaturalParameterKind::MixtureWeight,
+                    chart: "additive_log_ratio_probability_simplex".into(),
+                    derivation,
+                    lower_bound: Some(0.0),
+                    upper_bound: Some(1.0),
+                    percent_rse_meaningful: true,
+                    endpoint: None,
+                });
+            }
+        }
+    }
+    Ok(descriptors)
+}
+
+#[allow(clippy::needless_range_loop)] // symmetric lower-triangle reconstruction needs two indices
+/// [`PopulationMetricField::parameter_point_at`] of a plan alone: the chart, not the metric (issue #222's
+/// first-order fits report their uncertainty on it too).
+pub(crate) fn parameter_point_at_of(
+    model: &ExecutableModelPlan,
+    coordinates: &[f64],
+) -> Result<ParameterPoint> {
+    let candidate = apply_coordinates_of(model, coordinates)?;
+    // Issue #199: `natural_values`/`jacobian` still report *every* declared fixed/residual
+    // parameter (held or not, matching `natural_parameter_descriptors()`'s own full listing),
+    // so these full counts remain — but a held one has no coordinate column of its own
+    // (`fixed_coord_of`/`residual_coord_of` are `None` there), so its `jacobian` row stays
+    // all-zero (it depends on no free coordinate) rather than reading a `coordinates` index
+    // that may not even exist. `free_p`/`free_r` are the coordinate-space (not natural-space)
+    // offsets `square_jacobian`/`jacobian`'s columns use.
+    let p_full = candidate.fixed_parameter_ids.len();
+    let r_full = candidate.residual_parameter_ids().len();
+    let free_fixed_positions = candidate.free_fixed_indices();
+    let free_residual_positions = candidate.free_residual_indices();
+    let free_p = free_fixed_positions.len();
+    let free_r = free_residual_positions.len();
+    let mut fixed_coord_of = vec![None; p_full];
+    for (coord, &full_index) in free_fixed_positions.iter().enumerate() {
+        fixed_coord_of[full_index] = Some(coord);
+    }
+    let mut residual_coord_of = vec![None; r_full];
+    for (coord, &full_index) in free_residual_positions.iter().enumerate() {
+        residual_coord_of[full_index] = Some(coord);
+    }
+    // Issues #98/#186: with covariance replication, `natural_values`/`natural_jacobian` are
+    // rectangular (`natural_count` >= `coordinates.len()`: every full Omega entry is reported,
+    // but only the free ones have their own coordinate) — never omitted, matching
+    // `natural_parameter_descriptors()`'s own full listing. `square_jacobian` is the separate,
+    // always-square sub-block (fixed/residual diagonal plus the *reduced* free-Omega chart
+    // Jacobian) that is actually locally invertible, and is what the well-posedness check
+    // below applies to; "the" determinant of the full rectangular Jacobian is not a
+    // meaningful single number once a coordinate has more than one dependent natural entry.
+    let full_q = candidate.eta_dimension();
+    let free_dim = candidate.omega_free_dimension();
+    let omega_coordinate_dim = candidate.omega_coordinate_dimension();
+    let full_omega_natural_count = full_q * (full_q + 1) / 2;
+    // Issue #175: `population_mixture`'s `MixtureWeights::Fit` simplex block — `k` natural
+    // probabilities (every class, `Independent` or the reference), `k - 1` free coordinates,
+    // appended after Omega on both sides (matching `coordinates()`'s own trailing order).
+    let mixture_weight_count = candidate
+        .population_mixture
+        .as_ref()
+        .filter(|mixture| matches!(mixture.weights, mantra_model::MixtureWeights::Fit { .. }))
+        .map(|mixture| mixture.classes.len())
+        .unwrap_or(0);
+    // A FREM plan's covariate block (issue #212): its natural entries after Omega's, its
+    // coordinates after Omega's.
+    let frem_natural_count = candidate.frem().map_or(0, frem_natural_count);
+    let frem_coordinate_dim = candidate.frem_coordinate_dimension();
+    let natural_count =
+        p_full + r_full + full_omega_natural_count + frem_natural_count + mixture_weight_count;
+    let omega_coord_offset = free_p + free_r;
+    let omega_natural_offset = p_full + r_full;
+    let mut natural_values = Vec::with_capacity(natural_count);
+    let mut square_jacobian = vec![vec![0.0; coordinates.len()]; coordinates.len()];
+    let mut jacobian = vec![vec![0.0; coordinates.len()]; natural_count];
+
+    for (index, id) in candidate.fixed_parameter_ids.iter().enumerate() {
+        let parameter = candidate
+            .model
+            .parameters
+            .iter()
+            .find(|parameter| parameter.id == *id)
+            .expect("compiled fixed parameter");
+        natural_values.push(parameter.value);
+        if let Some(coord_index) = fixed_coord_of[index] {
+            let derivative = parameter.domain.coordinate_derivatives(parameter.value).0;
+            square_jacobian[coord_index][coord_index] = derivative;
+            jacobian[index][coord_index] = derivative;
+        }
+    }
+    for (offset, id) in candidate.residual_parameter_ids().iter().enumerate() {
+        let parameter = candidate
+            .model
+            .parameters
+            .iter()
+            .find(|parameter| parameter.id == *id)
+            .expect("compiled residual parameter");
+        let natural_index = p_full + offset;
+        natural_values.push(parameter.value);
+        if let Some(coord_offset) = residual_coord_of[offset] {
+            let coord_index = free_p + coord_offset;
+            let derivative = match parameter.domain {
+                ParameterDomain::Positive | ParameterDomain::Nonnegative => parameter.value,
+                _ => parameter.domain.coordinate_derivatives(parameter.value).0,
+            };
+            square_jacobian[coord_index][coord_index] = derivative;
+            jacobian[natural_index][coord_index] = derivative;
+        }
+    }
+
+    // Full natural values are read directly off the recompiled matrix (already tie-consistent
+    // by `resolve_covariance_replication`'s own invariant, rechecked on every recompile) —
+    // never independently recomputed for a replica cell.
+    for i in 0..full_q {
+        for j in 0..=i {
+            natural_values.push(candidate.omega[i][j]);
+        }
+    }
+    let free_omega = candidate.free_omega_chart_point()?;
+    let (_, free_natural_jacobian) = free_omega.natural_lower_triangle_and_coordinate_jacobian()?;
+    // The square block's rows are the natural entries that own a coordinate: every free
+    // lower entry, or under a declared block-diagonal structure the within-group ones only
+    // (issue #34), whose natural row has the coordinate's own row-major position.
+    for (k, (a, b)) in candidate
+        .omega_free_coordinate_entries()
+        .into_iter()
+        .enumerate()
+    {
+        for (j, value) in free_natural_jacobian[a * (a + 1) / 2 + b]
+            .iter()
+            .enumerate()
+        {
+            square_jacobian[omega_coord_offset + k][omega_coord_offset + j] = *value;
+        }
+    }
+    for c in 0..omega_coordinate_dim {
+        // Reshape free coordinate c's column into a free_dim x free_dim matrix, expand it to
+        // the full eta_dimension() shape (a replica's cell becomes an exact copy of its
+        // source's — the same linear, value-independent map `expand_omega_like` uses for
+        // natural values), then flatten the expansion's lower triangle into this column of the
+        // full rectangular Jacobian.
+        let mut column_matrix = vec![vec![0.0; free_dim]; free_dim];
+        let mut row = 0;
+        for i in 0..free_dim {
+            for j in 0..=i {
+                column_matrix[i][j] = free_natural_jacobian[row][c];
+                column_matrix[j][i] = free_natural_jacobian[row][c];
+                row += 1;
+            }
+        }
+        let expanded = candidate.expand_omega_derivative_like(&column_matrix);
+        let mut out_row = 0;
+        for i in 0..full_q {
+            for j in 0..=i {
+                jacobian[omega_natural_offset + out_row][omega_coord_offset + c] = expanded[i][j];
+                out_row += 1;
+            }
+        }
+    }
+
+    // Issue #175: `population_mixture`'s `MixtureWeights::Fit` simplex block. `natural_values`
+    // gets all `k` class probabilities (matching `natural_parameter_descriptors()`'s own full
+    // listing — `Independent` classes and the reference class alike). `jacobian` (rectangular,
+    // `k x (k - 1)`) is `ProbabilitySimplexPoint::coordinate_jacobian()`'s full output, reused
+    // exactly as `mixture_information.rs`'s own chain-rule chaining does — this row *includes*
+    // the reference class (its own row genuinely depends on every phi coordinate, unlike a
+    // held/tied entry's all-zero row). `square_jacobian`'s weight block only takes the first
+    // `k - 1` rows (the non-reference classes): the standard softmax/ALR sub-Jacobian restricted
+    // to non-reference coordinates, invertible whenever every probability is strictly positive
+    // (`ProbabilitySimplexPoint::new`'s own validation) — the same "local free-coordinate
+    // sub-block only" treatment the Omega block above gives its own free/full split.
+    if let Some(block) = candidate.frem() {
+        let frem = frem_natural_block(&candidate, block, omega_coord_offset, coordinates.len())?;
+        let frem_coord_offset = omega_coord_offset + omega_coordinate_dim;
+        let frem_natural_offset = omega_natural_offset + full_omega_natural_count;
+        natural_values.extend(frem.values);
+        for (row, values) in frem.jacobian.into_iter().enumerate() {
+            jacobian[frem_natural_offset + row] = values;
+        }
+        for (k, row) in frem.owning_rows.iter().enumerate() {
+            square_jacobian[frem_coord_offset + k].clone_from(&jacobian[frem_natural_offset + row]);
+        }
+    }
+    let weight_coord_offset = omega_coord_offset + omega_coordinate_dim + frem_coordinate_dim;
+    let weight_natural_offset =
+        omega_natural_offset + full_omega_natural_count + frem_natural_count;
+    if mixture_weight_count > 0 {
+        let mixture = candidate
+            .population_mixture
+            .as_ref()
+            .expect("mixture_weight_count > 0 implies a population_mixture block");
+        let weights = mixture.weights.values().to_vec();
+        let k = weights.len();
+        natural_values.extend(weights.iter().copied());
+        let simplex = mantra_manifolds::ProbabilitySimplexPoint::new(weights)?;
+        let weight_jacobian = simplex.coordinate_jacobian()?;
+        for row in 0..k {
+            for col in 0..(k - 1) {
+                jacobian[weight_natural_offset + row][weight_coord_offset + col] =
+                    weight_jacobian[row][col];
+            }
+        }
+        for row in 0..(k - 1) {
+            for col in 0..(k - 1) {
+                square_jacobian[weight_coord_offset + row][weight_coord_offset + col] =
+                    weight_jacobian[row][col];
+            }
+        }
+    }
+
+    let determinant = determinant(&square_jacobian);
+    if !determinant.is_finite() || determinant.abs() <= f64::MIN_POSITIVE {
+        return Err(MantraError::Numerical(
+            "coordinate-to-natural Jacobian is singular or non-finite".into(),
+        ));
+    }
+    Ok(ParameterPoint {
+        coordinates: coordinates.to_vec(),
+        natural_values,
+        natural_jacobian: jacobian,
+        log_abs_natural_jacobian_determinant: math::ln(determinant.abs()),
+    })
+}
+
 impl<'a> PopulationMetricField<'a> {
     pub fn new(
         model: &'a ExecutableModelPlan,
@@ -390,17 +965,7 @@ impl<'a> PopulationMetricField<'a> {
     /// information report. Issue #199: a held fixed/residual parameter has no coordinate here at
     /// all, mirroring how a held (or `same`-replicated) Omega entry already has none.
     pub fn coordinates(&self) -> Result<Vec<f64>> {
-        let mut values = self.model.free_fixed_coordinates();
-        values.extend(self.model.free_residual_log_coordinates());
-        // Issues #98/#186/#199: the free (non-replica, non-held) sub-matrix only, matching
-        // `apply_coordinates`'s own reduced dimension below.
-        values.extend(self.model.free_omega_chart_point()?.coordinates()?);
-        // A FREM plan's covariate block (issue #212), after Omega as in the closures' theta.
-        values.extend(self.model.frem_coordinates());
-        if let Some(point) = crate::mixture_weight_chart_point(self.model)? {
-            values.extend(point.coordinates()?);
-        }
-        Ok(values)
+        coordinates_of(self.model)
     }
 
     /// Coordinate labels in `coordinates()`'s own order — `[<fixed>; <residual>;
@@ -496,50 +1061,7 @@ impl<'a> PopulationMetricField<'a> {
     }
 
     pub fn apply_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
-        // Issue #199: free (non-held) fixed/residual counts, matching `coordinates()` above.
-        let p = self.model.free_fixed_parameter_ids().len();
-        let r = self.model.free_residual_parameter_ids().len();
-        let omega_count = self.model.omega_coordinate_dimension();
-        // A FREM plan's covariate block (issue #212).
-        let o = omega_count + self.model.frem_coordinate_dimension();
-        // Issue #175: `w` is 0 for every non-mixture/`MixtureWeights::Fixed` plan, matching
-        // `coordinates()`'s own trailing block.
-        let w = crate::mixture_weight_chart_point(self.model)?
-            .map(|point| point.coordinate_dimension())
-            .unwrap_or(0);
-        if coordinates.len() != p + r + o + w {
-            return Err(MantraError::Validation(format!(
-                "population metric coordinate dimension mismatch: expected {}, got {}",
-                p + r + o + w,
-                coordinates.len()
-            )));
-        }
-        let with_fixed = self.model.with_free_fixed_coordinates(&coordinates[..p])?;
-        let with_residual =
-            with_fixed.with_free_residual_log_coordinates(&coordinates[p..p + r])?;
-        let with_omega =
-            with_residual.with_free_omega_coordinates(&coordinates[p + r..p + r + omega_count])?;
-        let with_omega = if o == omega_count {
-            with_omega
-        } else {
-            with_omega.with_frem_coordinates(&coordinates[p + r + omega_count..p + r + o])?
-        };
-        if w == 0 {
-            Ok(with_omega)
-        } else {
-            let num_classes = w + 1;
-            let point = mantra_manifolds::ProbabilitySimplexPoint::from_coordinates(
-                num_classes,
-                &coordinates[p + r + o..],
-            )
-            .map_err(|error| {
-                MantraError::Numerical(format!(
-                    "mixture weight simplex retraction failed at coordinates {:?}: {error}",
-                    &coordinates[p + r + o..]
-                ))
-            })?;
-            with_omega.with_mixture_weights(point.probabilities)
-        }
+        apply_coordinates_of(self.model, coordinates)
     }
 
     pub fn metric_at(&self, coordinates: &[f64]) -> Result<MetricTensor> {
@@ -907,511 +1429,11 @@ impl<'a> PopulationMetricField<'a> {
     }
 
     pub fn natural_parameter_descriptors(&self) -> Result<Vec<NaturalParameterDescriptor>> {
-        let mut descriptors = Vec::new();
-        for id in &self.model.fixed_parameter_ids {
-            let parameter = self
-                .model
-                .model
-                .parameters
-                .iter()
-                .find(|parameter| parameter.id == *id)
-                .expect("compiled fixed parameter");
-            let (kind, chart, lower_bound, upper_bound, percent_rse_meaningful) =
-                match parameter.domain {
-                    ParameterDomain::Real => (
-                        NaturalParameterKind::FixedReal,
-                        "identity_euclidean".into(),
-                        None,
-                        None,
-                        false,
-                    ),
-                    ParameterDomain::Positive => (
-                        NaturalParameterKind::FixedPositive,
-                        "log_positive".into(),
-                        Some(0.0),
-                        None,
-                        true,
-                    ),
-                    ParameterDomain::Bounded { lower, upper } => (
-                        NaturalParameterKind::FixedBounded,
-                        "scaled_logit_bounded".into(),
-                        Some(lower),
-                        Some(upper),
-                        false,
-                    ),
-                    // A shifted parameter is not on a ratio scale, so a percent RSE is not
-                    // meaningful for it (same reasoning as `Real`).
-                    ParameterDomain::GreaterThan { lower } => (
-                        NaturalParameterKind::FixedGreaterThan,
-                        "shifted_log_greater_than".into(),
-                        Some(lower),
-                        None,
-                        false,
-                    ),
-                    // Mirror of `GreaterThan`: not a ratio scale, so a percent RSE is not meaningful.
-                    ParameterDomain::LessThan { upper } => (
-                        NaturalParameterKind::FixedLessThan,
-                        "reflected_log_less_than".into(),
-                        None,
-                        Some(upper),
-                        false,
-                    ),
-                    // `p = 0` is a legitimate value here, so a percent RSE is not meaningful.
-                    ParameterDomain::Nonnegative => (
-                        NaturalParameterKind::FixedNonnegative,
-                        "square_nonnegative".into(),
-                        Some(0.0),
-                        None,
-                        false,
-                    ),
-                };
-            // Issue #199: a held structural parameter is neither independently estimated nor
-            // tied to another parameter's value — it is pinned at its own declared value by an
-            // analysis-time choice.
-            let derivation = if self.model.held_fixed_parameter_ids.contains(id) {
-                ParameterDerivation::HeldFixed {
-                    declared_value: parameter.value,
-                }
-            } else {
-                ParameterDerivation::Independent
-            };
-            descriptors.push(NaturalParameterDescriptor {
-                parameter: id.0.clone(),
-                coordinate_parameter: format!("coordinate_{}", id.0),
-                kind,
-                chart,
-                lower_bound,
-                upper_bound,
-                percent_rse_meaningful,
-                derivation,
-                endpoint: None,
-            });
-        }
-        for (residual_index, id) in self.model.residual_parameter_ids().into_iter().enumerate() {
-            let parameter = self
-                .model
-                .model
-                .parameters
-                .iter()
-                .find(|parameter| parameter.id == id)
-                .expect("compiled residual parameter");
-            let (chart, lower_bound, upper_bound) = match parameter.domain {
-                ParameterDomain::Positive | ParameterDomain::Nonnegative => {
-                    ("log_positive".into(), Some(0.0), None)
-                }
-                ParameterDomain::Bounded { lower, upper } => {
-                    ("scaled_logit_bounded".into(), Some(lower), Some(upper))
-                }
-                ParameterDomain::Real => ("identity_euclidean".into(), None, None),
-                // Residual charts follow the declared domain (`residual_chart_derivatives`).
-                ParameterDomain::GreaterThan { lower } => {
-                    ("shifted_log_greater_than".into(), Some(lower), None)
-                }
-                ParameterDomain::LessThan { upper } => {
-                    ("reflected_log_less_than".into(), None, Some(upper))
-                }
-            };
-            let derivation = if self.model.held_residual_parameter_ids.contains(&id) {
-                ParameterDerivation::HeldFixed {
-                    declared_value: parameter.value,
-                }
-            } else {
-                ParameterDerivation::Independent
-            };
-            descriptors.push(NaturalParameterDescriptor {
-                parameter: id.0.clone(),
-                coordinate_parameter: format!("coordinate_{}", id.0),
-                kind: NaturalParameterKind::ResidualScale,
-                chart,
-                lower_bound,
-                upper_bound,
-                percent_rse_meaningful: matches!(
-                    parameter.domain,
-                    ParameterDomain::Positive | ParameterDomain::Nonnegative
-                ),
-                derivation,
-                endpoint: (self.model.endpoints.len() > 1).then(|| {
-                    self.model
-                        .endpoints
-                        .iter()
-                        .find(|endpoint| endpoint.residual_range.contains(&residual_index))
-                        .expect("every residual coordinate belongs to one endpoint")
-                        .id
-                        .0
-                        .clone()
-                }),
-            });
-        }
-        // Issues #98/#186/#199: classifies each full (i, j) Omega cell against `omega_held` and
-        // `omega_replicas`. Held is checked first, mirroring `expand_omega_like`'s own precedence
-        // (mantra-model/src/lib.rs) — `with_held_parameters` guarantees held indices are disjoint
-        // from replicas, and held-group validation already requires every held effect's
-        // cross-covariance to anything outside its own group to be exactly zero, so the two rules
-        // never disagree. A cell touching a held index (its own variance, or its covariance with
-        // another effect in the *same* held group) is `HeldFixed`; otherwise, a cell inside the
-        // same replica sub-block mirrors its source's corresponding cell exactly (`TiedTo`); any
-        // other cell touching a replica index is forced to exactly zero (`FixedZero`); everything
-        // else (including a source cell itself) is `Independent`.
-        let held_omega_indices: std::collections::BTreeSet<usize> = {
-            let free: std::collections::BTreeSet<usize> =
-                self.model.omega_free_indices().into_iter().collect();
-            let replicated: std::collections::BTreeSet<usize> = self
-                .model
-                .omega_replicas
-                .iter()
-                .flat_map(|replica| replica.replica_indices.iter().copied())
-                .collect();
-            (0..self.model.eta_dimension())
-                .filter(|index| !free.contains(index) && !replicated.contains(index))
-                .collect()
-        };
-        let replica_position = |index: usize| -> Option<(usize, usize)> {
-            self.model
-                .omega_replicas
-                .iter()
-                .enumerate()
-                .find_map(|(group, replica)| {
-                    replica
-                        .replica_indices
-                        .iter()
-                        .position(|&r| r == index)
-                        .map(|offset| (group, offset))
-                })
-        };
-        let omega_natural_label = |a: usize, b: usize| -> String {
-            let (hi, lo) = if a >= b { (a, b) } else { (b, a) };
-            if hi == lo {
-                format!("omega_variance[{}]", self.model.eta_ids[hi].0)
-            } else {
-                format!(
-                    "omega_covariance[{},{}]",
-                    self.model.eta_ids[hi].0, self.model.eta_ids[lo].0
-                )
-            }
-        };
-        for i in 0..self.model.eta_dimension() {
-            for j in 0..=i {
-                let (parameter, kind, meaningful) = if i == j {
-                    (
-                        format!("omega_variance[{}]", self.model.eta_ids[i].0),
-                        NaturalParameterKind::OmegaVariance,
-                        true,
-                    )
-                } else {
-                    (
-                        format!(
-                            "omega_covariance[{},{}]",
-                            self.model.eta_ids[i].0, self.model.eta_ids[j].0
-                        ),
-                        NaturalParameterKind::OmegaCovariance,
-                        false,
-                    )
-                };
-                let structural_zero = self
-                    .model
-                    .omega_structure
-                    .as_ref()
-                    .is_some_and(|group_of| group_of[i] != group_of[j]);
-                let derivation =
-                    if held_omega_indices.contains(&i) || held_omega_indices.contains(&j) {
-                        ParameterDerivation::HeldFixed {
-                            declared_value: self.model.omega[i][j],
-                        }
-                    } else if structural_zero {
-                        // Issue #34: a cross-group cell of a declared block-diagonal structure.
-                        ParameterDerivation::FixedZero
-                    } else {
-                        match (replica_position(i), replica_position(j)) {
-                            (Some((gi, oi)), Some((gj, oj))) if gi == gj => {
-                                let replica = &self.model.omega_replicas[gi];
-                                ParameterDerivation::TiedTo {
-                                    source_parameter: omega_natural_label(
-                                        replica.source_indices[oi],
-                                        replica.source_indices[oj],
-                                    ),
-                                }
-                            }
-                            (None, None) => ParameterDerivation::Independent,
-                            _ => ParameterDerivation::FixedZero,
-                        }
-                    };
-                descriptors.push(NaturalParameterDescriptor {
-                    parameter,
-                    coordinate_parameter: format!("omega_log_cholesky_{i}_{j}"),
-                    kind,
-                    chart: "row_major_log_cholesky_to_omega_lower_triangle".into(),
-                    derivation,
-                    lower_bound: (i == j).then_some(0.0),
-                    upper_bound: None,
-                    percent_rse_meaningful: meaningful,
-                    endpoint: None,
-                });
-            }
-        }
-        // A FREM plan's covariate block (issue #212): each covariate's mean, then the covariate
-        // rows of the joint block, row by row over its lower triangle.
-        if let Some(block) = self.model.frem() {
-            descriptors.extend(frem_natural_descriptors(self.model, block));
-        }
-        // Issue #175: `MixtureWeights::Fit`'s simplex block. `ProbabilitySimplexPoint`'s own chart
-        // convention holds the *last* class out as the reference (`K - 1` free coordinates) — the
-        // first `K - 1` classes each own their own `mixture_weight_phi_<a>` coordinate
-        // (`Independent`); the reference class does not (`MixtureWeightReference`), matching
-        // `coordinate_index_of`'s construction in `uncertainty.rs` (a "not independent" derivation
-        // owns no coordinate of its own, but a percent-RSE-meaningful, fully-populated natural-
-        // Jacobian row all the same — see that variant's own doc comment).
-        if let Some(mixture) = &self.model.population_mixture {
-            if matches!(mixture.weights, mantra_model::MixtureWeights::Fit { .. }) {
-                let k = mixture.classes.len();
-                for (index, class) in mixture.classes.iter().enumerate() {
-                    let (derivation, coordinate_parameter) = if index + 1 == k {
-                        (
-                            ParameterDerivation::MixtureWeightReference {
-                                mixture: mixture.id.0.clone(),
-                            },
-                            // Not an actual coordinate (this class owns none of its own — see the
-                            // variant's own doc comment); a positional label only, matching how
-                            // the Omega loop above labels non-`Independent` entries by natural
-                            // position rather than a literal coordinate name.
-                            format!("mixture_weight_reference_{index}"),
-                        )
-                    } else {
-                        (
-                            ParameterDerivation::Independent,
-                            format!("mixture_weight_phi_{index}"),
-                        )
-                    };
-                    // A FREM cell table's weights are its cells' probabilities (issue #302).
-                    let parameter = match self.model.frem().and_then(|b| b.categories.as_ref()) {
-                        Some(cells) => {
-                            format!("frem_cell_probability[{}]", cells.cell_label(index))
-                        }
-                        None => format!("mixture_weight[{}]", class.id.0),
-                    };
-                    descriptors.push(NaturalParameterDescriptor {
-                        parameter,
-                        coordinate_parameter,
-                        kind: NaturalParameterKind::MixtureWeight,
-                        chart: "additive_log_ratio_probability_simplex".into(),
-                        derivation,
-                        lower_bound: Some(0.0),
-                        upper_bound: Some(1.0),
-                        percent_rse_meaningful: true,
-                        endpoint: None,
-                    });
-                }
-            }
-        }
-        Ok(descriptors)
+        natural_parameter_descriptors_of(self.model)
     }
 
-    #[allow(clippy::needless_range_loop)] // symmetric lower-triangle reconstruction needs two indices
     pub fn parameter_point_at(&self, coordinates: &[f64]) -> Result<ParameterPoint> {
-        let candidate = self.apply_coordinates(coordinates)?;
-        // Issue #199: `natural_values`/`jacobian` still report *every* declared fixed/residual
-        // parameter (held or not, matching `natural_parameter_descriptors()`'s own full listing),
-        // so these full counts remain — but a held one has no coordinate column of its own
-        // (`fixed_coord_of`/`residual_coord_of` are `None` there), so its `jacobian` row stays
-        // all-zero (it depends on no free coordinate) rather than reading a `coordinates` index
-        // that may not even exist. `free_p`/`free_r` are the coordinate-space (not natural-space)
-        // offsets `square_jacobian`/`jacobian`'s columns use.
-        let p_full = candidate.fixed_parameter_ids.len();
-        let r_full = candidate.residual_parameter_ids().len();
-        let free_fixed_positions = candidate.free_fixed_indices();
-        let free_residual_positions = candidate.free_residual_indices();
-        let free_p = free_fixed_positions.len();
-        let free_r = free_residual_positions.len();
-        let mut fixed_coord_of = vec![None; p_full];
-        for (coord, &full_index) in free_fixed_positions.iter().enumerate() {
-            fixed_coord_of[full_index] = Some(coord);
-        }
-        let mut residual_coord_of = vec![None; r_full];
-        for (coord, &full_index) in free_residual_positions.iter().enumerate() {
-            residual_coord_of[full_index] = Some(coord);
-        }
-        // Issues #98/#186: with covariance replication, `natural_values`/`natural_jacobian` are
-        // rectangular (`natural_count` >= `coordinates.len()`: every full Omega entry is reported,
-        // but only the free ones have their own coordinate) — never omitted, matching
-        // `natural_parameter_descriptors()`'s own full listing. `square_jacobian` is the separate,
-        // always-square sub-block (fixed/residual diagonal plus the *reduced* free-Omega chart
-        // Jacobian) that is actually locally invertible, and is what the well-posedness check
-        // below applies to; "the" determinant of the full rectangular Jacobian is not a
-        // meaningful single number once a coordinate has more than one dependent natural entry.
-        let full_q = candidate.eta_dimension();
-        let free_dim = candidate.omega_free_dimension();
-        let omega_coordinate_dim = candidate.omega_coordinate_dimension();
-        let full_omega_natural_count = full_q * (full_q + 1) / 2;
-        // Issue #175: `population_mixture`'s `MixtureWeights::Fit` simplex block — `k` natural
-        // probabilities (every class, `Independent` or the reference), `k - 1` free coordinates,
-        // appended after Omega on both sides (matching `coordinates()`'s own trailing order).
-        let mixture_weight_count = candidate
-            .population_mixture
-            .as_ref()
-            .filter(|mixture| matches!(mixture.weights, mantra_model::MixtureWeights::Fit { .. }))
-            .map(|mixture| mixture.classes.len())
-            .unwrap_or(0);
-        // A FREM plan's covariate block (issue #212): its natural entries after Omega's, its
-        // coordinates after Omega's.
-        let frem_natural_count = candidate.frem().map_or(0, frem_natural_count);
-        let frem_coordinate_dim = candidate.frem_coordinate_dimension();
-        let natural_count =
-            p_full + r_full + full_omega_natural_count + frem_natural_count + mixture_weight_count;
-        let omega_coord_offset = free_p + free_r;
-        let omega_natural_offset = p_full + r_full;
-        let mut natural_values = Vec::with_capacity(natural_count);
-        let mut square_jacobian = vec![vec![0.0; coordinates.len()]; coordinates.len()];
-        let mut jacobian = vec![vec![0.0; coordinates.len()]; natural_count];
-
-        for (index, id) in candidate.fixed_parameter_ids.iter().enumerate() {
-            let parameter = candidate
-                .model
-                .parameters
-                .iter()
-                .find(|parameter| parameter.id == *id)
-                .expect("compiled fixed parameter");
-            natural_values.push(parameter.value);
-            if let Some(coord_index) = fixed_coord_of[index] {
-                let derivative = parameter.domain.coordinate_derivatives(parameter.value).0;
-                square_jacobian[coord_index][coord_index] = derivative;
-                jacobian[index][coord_index] = derivative;
-            }
-        }
-        for (offset, id) in candidate.residual_parameter_ids().iter().enumerate() {
-            let parameter = candidate
-                .model
-                .parameters
-                .iter()
-                .find(|parameter| parameter.id == *id)
-                .expect("compiled residual parameter");
-            let natural_index = p_full + offset;
-            natural_values.push(parameter.value);
-            if let Some(coord_offset) = residual_coord_of[offset] {
-                let coord_index = free_p + coord_offset;
-                let derivative = match parameter.domain {
-                    ParameterDomain::Positive | ParameterDomain::Nonnegative => parameter.value,
-                    _ => parameter.domain.coordinate_derivatives(parameter.value).0,
-                };
-                square_jacobian[coord_index][coord_index] = derivative;
-                jacobian[natural_index][coord_index] = derivative;
-            }
-        }
-
-        // Full natural values are read directly off the recompiled matrix (already tie-consistent
-        // by `resolve_covariance_replication`'s own invariant, rechecked on every recompile) —
-        // never independently recomputed for a replica cell.
-        for i in 0..full_q {
-            for j in 0..=i {
-                natural_values.push(candidate.omega[i][j]);
-            }
-        }
-        let free_omega = candidate.free_omega_chart_point()?;
-        let (_, free_natural_jacobian) =
-            free_omega.natural_lower_triangle_and_coordinate_jacobian()?;
-        // The square block's rows are the natural entries that own a coordinate: every free
-        // lower entry, or under a declared block-diagonal structure the within-group ones only
-        // (issue #34), whose natural row has the coordinate's own row-major position.
-        for (k, (a, b)) in candidate
-            .omega_free_coordinate_entries()
-            .into_iter()
-            .enumerate()
-        {
-            for (j, value) in free_natural_jacobian[a * (a + 1) / 2 + b]
-                .iter()
-                .enumerate()
-            {
-                square_jacobian[omega_coord_offset + k][omega_coord_offset + j] = *value;
-            }
-        }
-        for c in 0..omega_coordinate_dim {
-            // Reshape free coordinate c's column into a free_dim x free_dim matrix, expand it to
-            // the full eta_dimension() shape (a replica's cell becomes an exact copy of its
-            // source's — the same linear, value-independent map `expand_omega_like` uses for
-            // natural values), then flatten the expansion's lower triangle into this column of the
-            // full rectangular Jacobian.
-            let mut column_matrix = vec![vec![0.0; free_dim]; free_dim];
-            let mut row = 0;
-            for i in 0..free_dim {
-                for j in 0..=i {
-                    column_matrix[i][j] = free_natural_jacobian[row][c];
-                    column_matrix[j][i] = free_natural_jacobian[row][c];
-                    row += 1;
-                }
-            }
-            let expanded = candidate.expand_omega_derivative_like(&column_matrix);
-            let mut out_row = 0;
-            for i in 0..full_q {
-                for j in 0..=i {
-                    jacobian[omega_natural_offset + out_row][omega_coord_offset + c] =
-                        expanded[i][j];
-                    out_row += 1;
-                }
-            }
-        }
-
-        // Issue #175: `population_mixture`'s `MixtureWeights::Fit` simplex block. `natural_values`
-        // gets all `k` class probabilities (matching `natural_parameter_descriptors()`'s own full
-        // listing — `Independent` classes and the reference class alike). `jacobian` (rectangular,
-        // `k x (k - 1)`) is `ProbabilitySimplexPoint::coordinate_jacobian()`'s full output, reused
-        // exactly as `mixture_information.rs`'s own chain-rule chaining does — this row *includes*
-        // the reference class (its own row genuinely depends on every phi coordinate, unlike a
-        // held/tied entry's all-zero row). `square_jacobian`'s weight block only takes the first
-        // `k - 1` rows (the non-reference classes): the standard softmax/ALR sub-Jacobian restricted
-        // to non-reference coordinates, invertible whenever every probability is strictly positive
-        // (`ProbabilitySimplexPoint::new`'s own validation) — the same "local free-coordinate
-        // sub-block only" treatment the Omega block above gives its own free/full split.
-        if let Some(block) = candidate.frem() {
-            let frem =
-                frem_natural_block(&candidate, block, omega_coord_offset, coordinates.len())?;
-            let frem_coord_offset = omega_coord_offset + omega_coordinate_dim;
-            let frem_natural_offset = omega_natural_offset + full_omega_natural_count;
-            natural_values.extend(frem.values);
-            for (row, values) in frem.jacobian.into_iter().enumerate() {
-                jacobian[frem_natural_offset + row] = values;
-            }
-            for (k, row) in frem.owning_rows.iter().enumerate() {
-                square_jacobian[frem_coord_offset + k]
-                    .clone_from(&jacobian[frem_natural_offset + row]);
-            }
-        }
-        let weight_coord_offset = omega_coord_offset + omega_coordinate_dim + frem_coordinate_dim;
-        let weight_natural_offset =
-            omega_natural_offset + full_omega_natural_count + frem_natural_count;
-        if mixture_weight_count > 0 {
-            let mixture = candidate
-                .population_mixture
-                .as_ref()
-                .expect("mixture_weight_count > 0 implies a population_mixture block");
-            let weights = mixture.weights.values().to_vec();
-            let k = weights.len();
-            natural_values.extend(weights.iter().copied());
-            let simplex = mantra_manifolds::ProbabilitySimplexPoint::new(weights)?;
-            let weight_jacobian = simplex.coordinate_jacobian()?;
-            for row in 0..k {
-                for col in 0..(k - 1) {
-                    jacobian[weight_natural_offset + row][weight_coord_offset + col] =
-                        weight_jacobian[row][col];
-                }
-            }
-            for row in 0..(k - 1) {
-                for col in 0..(k - 1) {
-                    square_jacobian[weight_coord_offset + row][weight_coord_offset + col] =
-                        weight_jacobian[row][col];
-                }
-            }
-        }
-
-        let determinant = determinant(&square_jacobian);
-        if !determinant.is_finite() || determinant.abs() <= f64::MIN_POSITIVE {
-            return Err(MantraError::Numerical(
-                "coordinate-to-natural Jacobian is singular or non-finite".into(),
-            ));
-        }
-        Ok(ParameterPoint {
-            coordinates: coordinates.to_vec(),
-            natural_values,
-            natural_jacobian: jacobian,
-            log_abs_natural_jacobian_determinant: math::ln(determinant.abs()),
-        })
+        parameter_point_at_of(self.model, coordinates)
     }
 
     #[allow(clippy::needless_range_loop)] // symmetric lower-triangle reconstruction needs two indices

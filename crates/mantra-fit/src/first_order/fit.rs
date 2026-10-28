@@ -32,8 +32,8 @@ use super::objective::{
     validate_population_objective, FisherRaoStepControl, FisherRaoTrustRegionPolicy,
 };
 use super::result::{
-    FirstOrderBudget, FirstOrderFitResult, FirstOrderStop, FisherRaoIteration,
-    FisherRaoMetricRecord, FisherRaoRefusal,
+    FirstOrderBudget, FirstOrderConditionalMode, FirstOrderFitResult, FirstOrderStop,
+    FisherRaoIteration, FisherRaoMetricRecord, FisherRaoRefusal,
 };
 use crate::chart::{
     apply_coordinates, canonicalize_fixed_coordinates, covariance_pivot_refusal, read_coordinates,
@@ -728,13 +728,33 @@ fn finish(
     boundary_diagnostics: Vec<String>,
 ) -> FirstOrderFitResult {
     let rules = episode.rules.clone();
+    let mut boundary_diagnostics = boundary_diagnostics;
+    let uncertainty = match super::uncertainty::first_order_uncertainty(
+        &plan,
+        &evaluation,
+        &episode.layout,
+        &theta_units(&plan, &episode.layout),
+        converged,
+    ) {
+        Ok(uncertainty) => uncertainty,
+        Err(error) => {
+            boundary_diagnostics.push(format!(
+                "the first-order law's uncertainty could not be computed at the fitted point: \
+                 {error}"
+            ));
+            None
+        }
+    };
+    let (conditional_modes, conditional_hessian_audit) =
+        conditional_report(episode, &plan, &mut boundary_diagnostics);
     FirstOrderFitResult {
         optimizer: OptimizerKind::FullFisherRaoTrustRegion.name().into(),
         metric: format!(
-            "{} ({} variant) of the FirstOrderGaussianContinuous law, unmodified where it factors \
-             with full rank, else under the relative chart-unit ridge schedule; step control {}",
+            "{} ({} variant) of the {} law, unmodified where it factors with full rank, else \
+             under the relative chart-unit ridge schedule; step control {}",
             METRIC,
             episode.variant.name(),
+            mantra_information::first_order_objective_name(episode.point),
             rules.step_control.name()
         ),
         step_control: rules.step_control,
@@ -753,7 +773,76 @@ fn finish(
         evaluations: episode.evaluations,
         execution: (!episode.policy.execution.is_default())
             .then(|| episode.policy.execution.provenance()),
+        uncertainty,
+        conditional_modes,
+        conditional_hessian_audit,
     }
+}
+
+/// The conditional modes of a conditional law fit at its fitted point and their audit (issue
+/// #271), from one `LaplaceContinuous`-search evaluation there (the search the law linearizes at;
+/// its Laplace value is not read). Empty for the law at `eta = 0`, which has no modes.
+fn conditional_report(
+    episode: &Episode<'_>,
+    plan: &ExecutableModelPlan,
+    boundary_diagnostics: &mut Vec<String>,
+) -> (
+    Vec<FirstOrderConditionalMode>,
+    Option<crate::ConditionalHessianAudit>,
+) {
+    if episode.point != LinearizationPoint::ConditionalMode {
+        return (Vec::new(), None);
+    }
+    let policy = RuntimePolicy {
+        capture_subject_failures: true,
+        ..episode.policy.clone()
+    };
+    let evaluation = match mantra_engine::evaluate_population(plan, episode.population, &policy) {
+        Ok(evaluation) => evaluation,
+        Err(error) => {
+            boundary_diagnostics.push(format!(
+                "the conditional modes could not be evaluated at the fitted point: {error}"
+            ));
+            return (Vec::new(), None);
+        }
+    };
+    let modes = evaluation
+        .subjects
+        .iter()
+        .map(|subject| FirstOrderConditionalMode {
+            subject: subject.subject.clone(),
+            eta: subject.eta.clone(),
+            converged: subject.converged,
+        })
+        .collect();
+    let objective = mantra_information::first_order_objective_name(episode.point);
+    let threshold = match episode.config.conditional_hessian_flag_below() {
+        Ok(threshold) => threshold,
+        Err(error) => {
+            boundary_diagnostics.push(error.to_string());
+            return (modes, None);
+        }
+    };
+    let audit = crate::conditional_hessian_audit::attach(
+        crate::conditional_hessian_audit::audit_blocks(
+            &mantra_engine::prior_whitened_curvature::single_level_block_curvatures(
+                plan,
+                episode.population,
+                &policy,
+                &evaluation,
+            ),
+            &crate::conditional_hessian_audit::AuditContext::single_level(
+                plan,
+                &policy,
+                mantra_model::MarginalApproximation::LaplaceContinuous,
+                objective,
+                evaluation.failures.len(),
+            ),
+            threshold,
+        ),
+        boundary_diagnostics,
+    );
+    (modes, audit)
 }
 
 fn identity(n: usize) -> Vec<Vec<f64>> {

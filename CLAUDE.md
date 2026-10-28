@@ -23,8 +23,13 @@ and declared; `n = 1` resolves to `LaplaceContinuous`. `FirstOrderGaussianContin
 never a `MarginalApproximation`): the first-order Gaussian law at `eta = 0` with the observation
 variance `Var(y | mu)`, its exact score and full same-law Fisher from one assembly
 (`mantra-information`'s `first_order_gaussian.rs`), optimized only by `full-fisher-rao-trust-region`,
-whose result is a `mantra.stage-result` (`mantra-fit`'s `stage.rs`) with no modes, Laplace audit or
-uncertainty: a recovery stage, never a final estimate. `mantra fit-pipeline` (`mantra-fit`'s
+whose result is a `mantra.stage-result` (`mantra-fit`'s `stage.rs`). Issue #222 (`docs/lower-laplace.md`)
+added `FirstOrderConditionalGaussianContinuous`, the same law linearized at each subject's exact
+conditional mode and differentiated through it (residual variance at the population prediction),
+through the one linearized-law builder (`mantra-information`'s `linearization.rs`, the caller
+declaring point and residual term); a fit of either law is a final estimate of that named law, its
+covariance the inverse of the same law's Fisher information (`first_order/uncertainty.rs`), the
+conditional law's also with its modes and audit, and never an estimate of a marginal objective. `mantra fit-pipeline` (`mantra-fit`'s
 `pipeline.rs`, `docs/fit-pipeline.md`) runs ordered stages, each starting from exactly what the shared
 estimate transfer (`mantra_model::estimate_transfer`, also behind `project transfer`) writes into the
 package; a project runs each stage as an attempt linked by `initialized_from`. Only a final

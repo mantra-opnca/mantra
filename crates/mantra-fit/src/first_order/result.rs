@@ -1,5 +1,8 @@
-//! What a first-order recovery fit reports (issue #305). It has no conditional modes, no Laplace
-//! diagnostics and no uncertainty: it is an initializer's result, never a final estimate.
+//! What a first-order law fit reports (issues #305, #222): the estimate under its own objective's
+//! name, its trace and, at a complete fitted point, its uncertainty from the same law's Fisher
+//! information. A fit of the law linearized at the conditional mode also reports those modes and
+//! the audit of their conditional Hessians (issue #271); a fit at `eta = 0` has neither. It is a
+//! final estimate of its named objective, and a pipeline stage may start from it.
 
 use mantra_information::FirstOrderEvaluation;
 use mantra_model::ScientificModel;
@@ -162,4 +165,25 @@ pub struct FirstOrderFitResult {
     pub held: Option<mantra_model::held::HeldParameterRequest>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub execution: Option<mantra_types::ExecutionProvenance>,
+    /// The covariance of the estimate from the law's own Fisher information at the last accepted
+    /// point (issue #222); absent where that point's evaluation was incomplete.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncertainty: Option<super::uncertainty::FirstOrderUncertainty>,
+    /// Each subject's conditional mode at the last accepted point, where the law is linearized
+    /// (the conditional law only; issue #222).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub conditional_modes: Vec<FirstOrderConditionalMode>,
+    /// The audit of those modes' conditional Hessians (issue #271), under the objective's own
+    /// name; omitted where every block was audited and none flagged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conditional_hessian_audit: Option<crate::ConditionalHessianAudit>,
+}
+
+/// One subject's conditional mode at a conditional law fit's last accepted point.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FirstOrderConditionalMode {
+    pub subject: mantra_types::SubjectId,
+    pub eta: Vec<f64>,
+    pub converged: bool,
 }

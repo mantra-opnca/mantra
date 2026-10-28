@@ -146,15 +146,22 @@ fn fit_writes_a_first_order_stage_result_and_its_bundle() {
     assert_eq!(header["terminal_reason"], "geometric_gradient");
     assert!(header.get("latent_seed").is_none());
     assert_eq!(result["payload"]["kind"], "first_order_gaussian");
-    // No conditional modes, Laplace audit or uncertainty is invented.
+    // No conditional modes, Laplace audit or marginal evaluation is invented; the uncertainty
+    // is the law's own (issue #222).
     let text = serde_json::to_string(&result).unwrap();
     for absent in [
         "conditional_hessian_audit",
-        "uncertainty",
+        "conditional_modes",
         "population_evaluation",
     ] {
         assert!(!text.contains(absent), "{absent}");
     }
+    let uncertainty = &result["payload"]["result"]["uncertainty"];
+    assert_eq!(
+        uncertainty["objective_name"],
+        "FirstOrderGaussianContinuous"
+    );
+    assert_eq!(uncertainty["qualified"], true);
 
     let bundle = dir.join("bundle");
     let mut args = vec!["fit", LMM, LMM_EVENTS, "--bundle", bundle.to_str().unwrap()];
@@ -173,14 +180,14 @@ fn fit_writes_a_first_order_stage_result_and_its_bundle() {
 }
 
 #[test]
-fn a_first_order_fit_refuses_uncertainty_and_a_marginal_reader_refuses_it() {
+fn a_first_order_fit_refuses_marginal_uncertainty_options_and_a_marginal_reader_refuses_it() {
     let mut args = vec!["fit", LMM, LMM_EVENTS, "--uncertainty-draws", "10"];
     args.extend(FIRST_ORDER_FIT);
     let output = mantra(&args);
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("computes no parameter uncertainty"),
+        stderr.contains("reports its covariance from the same law's Fisher information"),
         "{stderr}"
     );
 
@@ -252,10 +259,12 @@ fn fit_pipeline_runs_first_order_then_laplace_and_names_the_authoritative_stage(
         stages[1]["outcome"]["result"]["header"]["objective_name"],
         "LaplaceContinuous"
     );
-    // The default uncertainty is the authoritative stage's alone.
-    assert!(stages[0]["outcome"]["result"]["payload"]["result"]
-        .get("uncertainty")
-        .is_none());
+    // The marginal uncertainty is the authoritative stage's alone; the first-order stage carries
+    // only its own law's (issue #222).
+    assert_eq!(
+        stages[0]["outcome"]["result"]["payload"]["result"]["uncertainty"]["objective_name"],
+        "FirstOrderGaussianContinuous"
+    );
     assert!(stages[1]["outcome"]["result"]["payload"]["result"]["uncertainty"].is_object());
     assert_eq!(stages[1]["transfer_in"]["source_stage"], "fo");
     let manifest: Value =

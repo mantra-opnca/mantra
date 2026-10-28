@@ -314,11 +314,24 @@ pub(crate) fn validate_population_objective(
     if !config.fixed_effect_metric.is_default() {
         ignored.push("fixed_effect_metric");
     }
-    if first_order
-        && (config.conditional_hessian_flag_below.is_some()
-            || config.stopping.conditional_hessian_stop_below.is_some())
-    {
-        ignored.push("conditional-Hessian audit (the objective has no Laplace blocks)");
+    match config.population_objective.first_order_law() {
+        Some((LinearizationPoint::Zero, _))
+            if config.conditional_hessian_flag_below.is_some()
+                || config.stopping.conditional_hessian_stop_below.is_some() =>
+        {
+            ignored.push("conditional-Hessian audit (the objective has no Laplace blocks)");
+        }
+        // The conditional law audits its modes at the point it reports, with no per-iteration
+        // stop (issue #222).
+        Some((LinearizationPoint::ConditionalMode, _))
+            if config.stopping.conditional_hessian_stop_below.is_some() =>
+        {
+            ignored.push(
+                "conditional_hessian_stop_below (the objective audits its conditional modes at \
+                 the point it reports, with no per-iteration stop)",
+            );
+        }
+        _ => {}
     }
     if iterative && config.stopping.conditional_hessian_stop_below.is_some() {
         ignored.push(
