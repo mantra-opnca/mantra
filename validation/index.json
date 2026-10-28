@@ -732,6 +732,12 @@
     "runs": "Tests every commit (`cargo test -p mantra-model --lib cholesky`, `damping`, `covariance_symmetry`; `cargo test -p mantra-fit --test unit_scaling`); `just positive-definiteness` (about 10 s, run by `just validation`)"
   },
   {
+    "dir": "prior_moment_gaussian",
+    "evidence": "Research pilot (issue #222): the PriorMomentGaussianContinuous law (the records' prior moments under a fixed Gauss-Hermite rule) in a preregistered comparison with the FO, conditional FO and Laplace objectives against a resolved adaptive Gauss-Hermite reference: marginal log-density error, recovery, held-out log score, calibration, failures and cost, the declared accuracy and cost gates, and the G3 trigger.",
+    "tier": "on demand",
+    "runs": "Tests every commit (`cargo test -p mantra-information --test prior_moment_gaussian`, `cargo test -p mantra-fit --test first_order_estimates`); `just prior-moment-pilot` (several minutes, on demand)"
+  },
+  {
     "dir": "profiling",
     "evidence": "pprof/flamegraph sampling plus exact packed higher-order storage/allocation scaling at $n=5,10,13,20,32,56$ and projected capacity through $n=1024$.",
     "tier": "every commit",

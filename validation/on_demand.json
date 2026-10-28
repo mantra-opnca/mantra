@@ -698,6 +698,9 @@
   "positive-definiteness": {
    "class": "core"
   },
+  "prior-moment-pilot": {
+   "class": "record"
+  },
   "profile-large-scale": {
    "class": "heavy"
   },

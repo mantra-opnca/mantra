@@ -1,0 +1,239 @@
+{
+ "study": "prior_moment_gaussian_pilot",
+ "issue": 222,
+ "registered": "2026-10-28",
+ "status": "preregistered: committed before any replicate was generated or fitted; nothing below is changed after a run, and a change is a new registration with its own date",
+ "objective_under_test": {
+  "name": "PriorMomentGaussianContinuous",
+  "rules": [
+   "3 points per dimension (the default, PM3)",
+   "5 points per dimension (PM5, the moment-convergence arm)"
+  ],
+  "maturity": "research pilot; not promoted by this study unless the declared gates pass"
+ },
+ "scenarios": [
+  {
+   "id": "iv_q1_nominal",
+   "model": "one-compartment IV bolus 100 mg; CL_i = CL exp(eta_CL), V fixed; additive residual",
+   "truth": {
+    "CL": 4.0,
+    "V": 20.0,
+    "SIGMA_ADD": 0.2
+   },
+   "omega": [
+    [
+     0.09
+    ]
+   ],
+   "times_h": [
+    0.5,
+    1,
+    2,
+    4,
+    8,
+    12
+   ],
+   "role": "low curvature"
+  },
+  {
+   "id": "iv_q1_high",
+   "model": "as iv_q1_nominal",
+   "truth": {
+    "CL": 4.0,
+    "V": 20.0,
+    "SIGMA_ADD": 0.2
+   },
+   "omega": [
+    [
+     0.49
+    ]
+   ],
+   "times_h": [
+    0.5,
+    1,
+    2,
+    4,
+    8,
+    12
+   ],
+   "role": "high prior variability: the FO mean is biased"
+  },
+  {
+   "id": "oral_q2_nominal",
+   "model": "one-compartment first-order oral 100 mg; CL_i = CL exp(eta_CL), V_i = V exp(eta_V), Ka fixed; additive residual",
+   "truth": {
+    "CL": 4.0,
+    "V": 20.0,
+    "Ka": 1.2,
+    "SIGMA_ADD": 0.15
+   },
+   "omega": [
+    [
+     0.09,
+     0.0
+    ],
+    [
+     0.0,
+     0.04
+    ]
+   ],
+   "times_h": [
+    0.5,
+    1,
+    2,
+    4,
+    8,
+    12,
+    24
+   ],
+   "role": "nominal"
+  },
+  {
+   "id": "oral_q2_high",
+   "model": "as oral_q2_nominal",
+   "truth": {
+    "CL": 4.0,
+    "V": 20.0,
+    "Ka": 1.2,
+    "SIGMA_ADD": 0.15
+   },
+   "omega": [
+    [
+     0.36,
+     0.0
+    ],
+    [
+     0.0,
+     0.25
+    ]
+   ],
+   "times_h": [
+    0.5,
+    1,
+    2,
+    4,
+    8,
+    12,
+    24
+   ],
+   "role": "high prior variability"
+  },
+  {
+   "id": "oral_q3",
+   "model": "as oral_q2 with Ka_i = Ka exp(eta_Ka) and a correlated CL-V block",
+   "truth": {
+    "CL": 4.0,
+    "V": 20.0,
+    "Ka": 1.2,
+    "SIGMA_ADD": 0.15
+   },
+   "omega": [
+    [
+     0.09,
+     0.03,
+     0.0
+    ],
+    [
+     0.03,
+     0.04,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.25
+    ]
+   ],
+   "times_h": [
+    0.5,
+    1,
+    2,
+    4,
+    8,
+    12,
+    24
+   ],
+   "role": "three effects, 27 / 125 nodes"
+  },
+  {
+   "id": "mm_iv_q2",
+   "model": "one-compartment IV bolus 100 mg with Michaelis-Menten elimination (generic_ode): dA/dt = -VMAX_i A / (KM_i + A), VMAX_i = VMAX exp(eta_VMAX), KM_i = KM exp(eta_KM), observed amount; additive residual",
+   "truth": {
+    "VMAX": 10.0,
+    "KM": 20.0,
+    "SIGMA_ADD": 1.0
+   },
+   "omega": [
+    [
+     0.09,
+     0.0
+    ],
+    [
+     0.0,
+     0.25
+    ]
+   ],
+   "times_h": [
+    0.5,
+    1,
+    2,
+    4,
+    6,
+    8,
+    12
+   ],
+   "role": "nonlinear ODE"
+  }
+ ],
+ "design": {
+  "subjects_per_replicate": 50,
+  "replicates_per_scenario": 30,
+  "held_out_subjects_per_replicate": 50,
+  "seeds": "numpy default_rng(20261028 + 1000 * scenario_index + replicate) for the fitted cohort, + 500 for its held-out cohort",
+  "generator": "validation/scripts/prior_moment_pilot.py: eta drawn from N(0, Omega), predictions by the scenario's closed form (scipy solve_ivp at rtol 1e-11 for mm_iv_q2), residuals N(0, sigma^2); written independently of the engine",
+  "start": "every fixed effect and residual scale x1.3, every Omega variance x1.5 (correlations kept), the same for every method",
+  "subject_designs": "each subject's dose is drawn from {50, 100, 200} mg and its sampling times are a random subset (at least four, in order) of the scenario's times_h, so that the curvature diagnostic varies between subjects; the model descriptions' 100 mg is the scenario's typical dose"
+ },
+ "comparators": {
+  "FO": "FirstOrderGaussianContinuous, full-fisher-rao-trust-region",
+  "CFO": "FirstOrderConditionalGaussianContinuous, full-fisher-rao-trust-region",
+  "PM3": "PriorMomentGaussianContinuous 3 points, full-fisher-rao-trust-region",
+  "PM5": "PriorMomentGaussianContinuous 5 points, full-fisher-rao-trust-region",
+  "LAP": "LaplaceContinuous, rtr",
+  "reference_marginal": "AdaptiveGaussHermiteContinuous at n_ref = 11 points per dimension (q = 1), 15 (q = 2) or 9 (q = 3), checked resolved: the largest per-subject difference from n_ref + 2 must be below 1e-3 nats, else that scenario's reference is reported unresolved and its log-density metrics (M1, M3, A2 and the curvature diagnostic) are not read; on the closed-form scenarios it is cross-checked against the generator's own adaptive Gauss-Hermite integral (scipy mode, finite-difference Hessian, 20 points per dimension)"
+ },
+ "budgets": {
+  "max_iterations": 300,
+  "threads": 1
+ },
+ "metrics": {
+  "M1_marginal_log_density_error": "per subject at the true parameters: |l_method - l_ref| in nats, each method's own subject term; median and 90th percentile per scenario",
+  "M2_recovery": "relative error est/true - 1 of every fixed effect, Omega variance and residual scale over converged fits; median and IQR per scenario; failed and unconverged fits counted, never dropped",
+  "M3_held_out_log_score": "the reference marginal NLL of the held-out cohort at each method's estimates, minus that at LAP's estimates, in nats per 100 subjects; mean and SE over replicates",
+  "M4_calibration": "coverage of nominal 90% Wald intervals (log scale for positive parameters) from each method's own reported covariance, over converged fits with a qualified covariance",
+  "M5_failures": "failed fits, unconverged fits and failed subjects per method, in denominators",
+  "M6_cost": "single-thread wall time per fit, and objective evaluations"
+ },
+ "gates": {
+  "accuracy": {
+   "A1_moment_improvement": "on iv_q1_high and oral_q2_high, PM3's median |relative error| over the fixed effects and Omega variances is at most 0.5x FO's",
+   "A2_held_out": "PM3's held-out log score is within 1 nat per 100 subjects of LAP's, or better, on every scenario with a resolved reference",
+   "A3_calibration": "PM3's 90% coverage is in [0.80, 0.97] for every parameter in at least 5 of the 6 scenarios",
+   "A4_failures": "PM3's failed-or-unconverged fit rate is at most FO's + 5 percentage points on every scenario"
+  },
+  "cost": {
+   "C1": "PM3's median single-thread fit time is at most LAP's on every scenario"
+  },
+  "decision": {
+   "promote": "every accuracy gate and the cost gate pass: proposal to the owner to promote beyond research (an owner decision, not made by this study)",
+   "research_only": "A1 passes but another gate fails",
+   "no_use": "A1 fails: no useful moment improvement over FO; the pilot is not pursued and no G3 issue is opened on this evidence"
+  }
+ },
+ "g3_trigger": {
+  "rule": "recommend opening the gen:G3 geometry-adapted-integral issue only if (i) A1 passes, (ii) A2 fails by more than 1 nat per 100 subjects on at least one scenario or C1 fails, and (iii) the curvature diagnostic predicts where PM3's error occurs",
+  "curvature_diagnostic": "kappa_i = sqrt((m5_i - f_i(0))^T V5_i^-1 (m5_i - f_i(0))) at the true parameters, the Mahalanobis distance between the zero-centred mean and the five-point prior mean in the five-point covariance, computed by the generator from its own closed form (second-order curvature of the mean in the prior's units); it predicts the error if Spearman rho(kappa_i, |l_PM3,i - l_ref,i|) >= 0.5 pooled over the scenarios with a resolved reference, with a positive rho in each",
+  "otherwise": "no G3 issue is opened on this evidence"
+ },
+ "instrument_note": "n_ref was set after a smoke run of the harness (2 replicates of iv_q1_high, oral_q3 and mm_iv_q2) that checked only the reference's resolution and the generator's cross-check; the gates, metrics, scenarios and decision rules above were written before it and were not changed. In that smoke run mm_iv_q2's reference was not resolved at 15 against 17 points (0.017 nats), so its log-density metrics are expected to be reported unresolved."
+}

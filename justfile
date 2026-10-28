@@ -995,6 +995,15 @@ lower-laplace:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_lower_laplace.py .
     python3 validation/scripts/render_lower_laplace.py .
 
+# Issue #222's research pilot: the preregistered comparison of PriorMomentGaussianContinuous with the FO,
+# conditional FO and Laplace objectives against a resolved adaptive Gauss-Hermite reference
+# (validation/prior_moment_gaussian/preregistration.json). Data are drawn by the script, independently of
+# the engine; raw replicates stay under target/prior_moment_pilot/. On demand (several minutes).
+prior-moment-pilot:
+    cargo build --release -p mantra-fit --example prior_moment_pilot
+    rm -rf target/prior_moment_pilot
+    python3 validation/scripts/prior_moment_pilot.py . --workers 8
+
 # Issue #307's evidence: the iterative two-stage stage against mantra-reference's linear-Gaussian EM
 # and ECM (iterate by iterate, and the exact marginal score at its fixed point), and its hand-over
 # into a Laplace stage on two nonlinear fixtures; regenerates validation/iterative_two_stage/ (README
