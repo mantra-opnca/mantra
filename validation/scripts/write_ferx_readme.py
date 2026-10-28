@@ -183,7 +183,9 @@ for (c, p, q), v in raw.items():
 jit_tbl = md(["case", "raw FeRx agq n=1 total", "jitter removed", "reduction"],
              [[f"`{c}`", f"{jw[c]['objective_total']:.1e}", f"{jw[c]['objective_total_jitter_removed']:.1e}",
                f"{jw[c]['objective_total'] / max(jw[c]['objective_total_jitter_removed'], 1e-16):.0f}x"] for c in sorted(jw)
-              if c != "tier0_random_slope" and c not in {t["case"] for f in known for t in f["targets"] if "objective_total" in t.get("quantities", f.get("quantities", []))}])
+              # A case where either total is unavailable for every point has no ratio to state.
+              if {"objective_total", "objective_total_jitter_removed"} <= set(jw[c])
+              and c != "tier0_random_slope" and c not in {t["case"] for f in known for t in f["targets"] if "objective_total" in t.get("quantities", f.get("quantities", []))}])
 oracle = json.loads((ferx / "reports/mm_ode_oracle.json").read_text())
 mm_tbl = md(["MANTRA stepper", "point", "max rel error of Q vs DOP853", "wall s (full eval)"],
             [[a["method"], a["point"], f"{a['max_relative_error_of_q']:.1e}", a["wall_seconds"]] for a in oracle["mantra_solver_arms"]])

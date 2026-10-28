@@ -481,54 +481,6 @@
    "value": -81.31190376774533
   },
   {
-   "case": "oral_with_lagtime",
-   "point": "init_eta0",
-   "objective_id": "focei_gauss_newton",
-   "value": 996.1260739971033
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_eta0",
-   "objective_id": "agq_exact_hessian_n3",
-   "value": 995.9880467221401
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_eta0",
-   "objective_id": "agq_exact_hessian_n5",
-   "value": 995.6669814466917
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_eta0",
-   "objective_id": "agq_exact_hessian_n9",
-   "value": 995.6109541204377
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_mode",
-   "objective_id": "focei_gauss_newton",
-   "value": 996.1260739971033
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_mode",
-   "objective_id": "agq_exact_hessian_n3",
-   "value": 995.9880467221401
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_mode",
-   "objective_id": "agq_exact_hessian_n5",
-   "value": 995.6669814466917
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_mode",
-   "objective_id": "agq_exact_hessian_n9",
-   "value": 995.6109541204377
-  },
-  {
    "case": "oral_with_lagtime_additive",
    "point": "init_eta0",
    "objective_id": "focei_gauss_newton",
@@ -623,6 +575,102 @@
    "point": "perturbed_mode",
    "objective_id": "agq_exact_hessian_n9",
    "value": 16.94954231423229
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_eta0",
+   "objective_id": "focei_gauss_newton",
+   "value": 74.83825128248736
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_eta0",
+   "objective_id": "agq_exact_hessian_n3",
+   "value": 73.25912405604205
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_eta0",
+   "objective_id": "agq_exact_hessian_n5",
+   "value": 72.77380192863473
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_eta0",
+   "objective_id": "agq_exact_hessian_n9",
+   "value": 72.76083828000475
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_mode",
+   "objective_id": "focei_gauss_newton",
+   "value": 74.83825128248736
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_mode",
+   "objective_id": "agq_exact_hessian_n3",
+   "value": 73.25912405604205
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_mode",
+   "objective_id": "agq_exact_hessian_n5",
+   "value": 72.77380192863473
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_mode",
+   "objective_id": "agq_exact_hessian_n9",
+   "value": 72.76083828000475
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_eta0",
+   "objective_id": "focei_gauss_newton",
+   "value": 45.41122891744631
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_eta0",
+   "objective_id": "agq_exact_hessian_n3",
+   "value": 44.77543875369896
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_eta0",
+   "objective_id": "agq_exact_hessian_n5",
+   "value": 44.300386988342225
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_eta0",
+   "objective_id": "agq_exact_hessian_n9",
+   "value": 44.01084576092679
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_mode",
+   "objective_id": "focei_gauss_newton",
+   "value": 45.41122891744631
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_mode",
+   "objective_id": "agq_exact_hessian_n3",
+   "value": 44.77543875369896
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_mode",
+   "objective_id": "agq_exact_hessian_n5",
+   "value": 44.300386988342225
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_mode",
+   "objective_id": "agq_exact_hessian_n9",
+   "value": 44.01084576092679
   },
   {
    "case": "pkpd_two_endpoint",
@@ -2502,57 +2550,29 @@
    "case": "oral_with_lagtime",
    "point": "init_eta0",
    "tool": "mantra",
-   "objective_id": "fo_gaussian",
-   "reason": "first-order Fisher-Rao information: row 1 of 1 has residual variance 0; first-order Fisher-Rao information: row 118 of 10 has residual variance 0; first-order Fisher-Rao information: row 14 of 2 has residual variance 0; first-order Fisher-Rao information: row 27 of 3 has residual variance 0; first-order Fisher-Rao information: row 40 of 4 has residual variance 0; first-order Fisher-Rao information"
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_eta0",
-   "tool": "mantra",
-   "objective_id": "foce_conditional_gaussian",
-   "reason": "first-order Fisher-Rao information: row 1 of 1 has residual variance 0; first-order Fisher-Rao information: row 118 of 10 has residual variance 0; first-order Fisher-Rao information: row 14 of 2 has residual variance 0; first-order Fisher-Rao information: row 27 of 3 has residual variance 0; first-order Fisher-Rao information: row 40 of 4 has residual variance 0; first-order Fisher-Rao information"
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_eta0",
-   "tool": "mantra",
-   "objective_id": "focei_expected_curvature",
-   "reason": "numerical failure: LaplaceExpectedCurvatureContinuous: row 1 of 1 has prediction 0 and residual variance 0.000000000000000000000001, which have no Fisher weight (issue #222); numerical failure: LaplaceExpectedCurvatureContinuous: row 118 of 10 has prediction 0 and residual variance 0.000000000000000000000001, which have no Fisher weight (issue #222); numerical failure: LaplaceExpectedCurvatureCont"
+   "objective_id": "laplace_exact_hessian_n1",
+   "reason": "evaluate population: Numerical(\"subject 1 failed during ConditionalModeSearch: numerical failure: zero_residual_variance: subject 1 has 2 record(s) whose residual variance is zero, so they have no likelihood to score: row 1 (time 0.25, prediction 0, proportional_normal variance 0); row 2 (time 0.5, prediction 0, proportional_normal variance 0). To analyse these data, use a combined (additive plus "
   },
   {
    "case": "oral_with_lagtime",
    "point": "init_mode",
    "tool": "mantra",
-   "objective_id": "fo_gaussian",
-   "reason": "first-order Fisher-Rao information: row 1 of 1 has residual variance 0; first-order Fisher-Rao information: row 118 of 10 has residual variance 0; first-order Fisher-Rao information: row 14 of 2 has residual variance 0; first-order Fisher-Rao information: row 27 of 3 has residual variance 0; first-order Fisher-Rao information: row 40 of 4 has residual variance 0; first-order Fisher-Rao information"
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_mode",
-   "tool": "mantra",
-   "objective_id": "foce_conditional_gaussian",
-   "reason": "first-order Fisher-Rao information: row 1 of 1 has residual variance 0; first-order Fisher-Rao information: row 118 of 10 has residual variance 0; first-order Fisher-Rao information: row 14 of 2 has residual variance 0; first-order Fisher-Rao information: row 27 of 3 has residual variance 0; first-order Fisher-Rao information: row 40 of 4 has residual variance 0; first-order Fisher-Rao information"
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_mode",
-   "tool": "mantra",
-   "objective_id": "focei_expected_curvature",
-   "reason": "numerical failure: LaplaceExpectedCurvatureContinuous: row 1 of 1 has prediction 0 and residual variance 0.000000000000000000000001, which have no Fisher weight (issue #222); numerical failure: LaplaceExpectedCurvatureContinuous: row 118 of 10 has prediction 0 and residual variance 0.000000000000000000000001, which have no Fisher weight (issue #222); numerical failure: LaplaceExpectedCurvatureCont"
+   "objective_id": "laplace_exact_hessian_n1",
+   "reason": "evaluate population: Numerical(\"subject 1 failed during ConditionalModeSearch: numerical failure: zero_residual_variance: subject 1 has 2 record(s) whose residual variance is zero, so they have no likelihood to score: row 1 (time 0.25, prediction 0, proportional_normal variance 0); row 2 (time 0.5, prediction 0, proportional_normal variance 0). To analyse these data, use a combined (additive plus "
   },
   {
    "case": "oral_with_lagtime",
    "point": "perturbed_eta0",
    "tool": "mantra",
    "objective_id": "laplace_exact_hessian_n1",
-   "reason": "evaluate population: Numerical(\"subject 10 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)\")"
+   "reason": "evaluate population: Numerical(\"subject 1 failed during ConditionalModeSearch: numerical failure: zero_residual_variance: subject 1 has 1 record(s) whose residual variance is zero, so they have no likelihood to score: row 1 (time 0.25, prediction 0, proportional_normal variance 0). To analyse these data, use a combined (additive plus proportional) error model, declare the records censored if they "
   },
   {
    "case": "oral_with_lagtime",
    "point": "perturbed_mode",
    "tool": "mantra",
    "objective_id": "laplace_exact_hessian_n1",
-   "reason": "evaluate population: Numerical(\"subject 10 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)\")"
+   "reason": "evaluate population: Numerical(\"subject 1 failed during ConditionalModeSearch: numerical failure: zero_residual_variance: subject 1 has 1 record(s) whose residual variance is zero, so they have no likelihood to score: row 1 (time 0.25, prediction 0, proportional_normal variance 0). To analyse these data, use a combined (additive plus proportional) error model, declare the records censored if they "
   },
   {
    "case": "ss_oral_q24_prehistory_upstream_init",
@@ -3144,8 +3164,8 @@
   }
  ],
  "schema": "mantra.ferx-fixed-point-report/v1",
- "n_rows": 70612,
- "n_cells": 1858,
+ "n_rows": 71544,
+ "n_cells": 1908,
  "n_failed": 0,
  "failures": [],
  "known_findings": [
@@ -3712,7 +3732,7 @@
   }
  ],
  "ungated_information_arms": [
-  "oral_with_lagtime",
+  "oral_with_lagtime_excluded",
   "warfarin_ode_laplace_as_shipped"
  ],
  "cells": [
@@ -10177,448 +10197,6 @@
    "known_finding": false
   },
   {
-   "case": "oral_with_lagtime",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "hessian",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 40,
-   "max_abs": 12095953315525.787,
-   "max_rel": 3970166534474.544,
-   "unmatched": 0,
-   "gated": false,
-   "pass": false,
-   "known_finding": false
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "laplace_subject",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 7.133552550000002e+23,
-   "max_rel": 1.0,
-   "unmatched": 0,
-   "gated": false,
-   "pass": false,
-   "known_finding": false
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "log_det_hessian",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 13.173695511976694,
-   "max_rel": 1.322582446707208,
-   "unmatched": 0,
-   "gated": false,
-   "pass": false,
-   "known_finding": false
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_converged",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0,
-   "max_rel": 0,
-   "unmatched": 0,
-   "gated": false,
-   "pass": true,
-   "known_finding": false
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_eta",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 20,
-   "max_abs": 1.9883487991411006,
-   "max_rel": 1.693979417658197,
-   "unmatched": 0,
-   "gated": false,
-   "pass": false,
-   "known_finding": false
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_gradient_norm",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 763724.16080968,
-   "max_rel": 0,
-   "unmatched": 0,
-   "gated": false,
-   "pass": false,
-   "known_finding": false
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_q",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 7.133552550000002e+23,
-   "max_rel": 1.0,
-   "unmatched": 0,
-   "gated": false,
-   "pass": false,
-   "known_finding": false
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "objective_total",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 1,
-   "max_abs": 1.9053984700000002e+24,
-   "max_rel": 1.0,
-   "unmatched": 0,
-   "gated": false,
-   "pass": false,
-   "known_finding": false
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "objective_total_jitter_removed",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 1,
-   "max_abs": 1.9053984700000002e+24,
-   "max_rel": 1.0,
-   "unmatched": 0,
-   "gated": false,
-   "pass": false,
-   "known_finding": false
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "observed_negative_hessian",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 16,
-   "max_abs": 25502068460.113514,
-   "max_rel": 1883089577.6902246,
-   "unmatched": 0,
-   "gated": false,
-   "pass": false,
-   "known_finding": false
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "population_gradient",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 8,
-   "max_abs": 230997690.87807843,
-   "max_rel": 845357.0387037172,
-   "unmatched": 0,
-   "gated": false,
-   "pass": false,
-   "known_finding": false
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "q_at_eta",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 1.1049999999988951e+18,
-   "max_rel": 0.999999999999,
-   "unmatched": 0,
-   "gated": false,
-   "pass": false,
-   "known_finding": false
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "score",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 20,
-   "max_abs": 1411163370.565938,
-   "max_rel": 165699907.47097006,
-   "unmatched": 0,
-   "gated": false,
-   "pass": false,
-   "known_finding": false
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "hessian",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 40,
-   "max_abs": 9762.724160552025,
-   "max_rel": 72.6481113751858,
-   "unmatched": 0,
-   "gated": false,
-   "pass": false,
-   "known_finding": false
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "laplace_subject",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 7.133552550000002e+23,
-   "max_rel": 1.0,
-   "unmatched": 0,
-   "gated": false,
-   "pass": false,
-   "known_finding": false
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "log_det_hessian",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 13.173695511976694,
-   "max_rel": 1.322582446707208,
-   "unmatched": 0,
-   "gated": false,
-   "pass": false,
-   "known_finding": false
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_converged",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0,
-   "max_rel": 0,
-   "unmatched": 0,
-   "gated": false,
-   "pass": true,
-   "known_finding": false
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_eta",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 20,
-   "max_abs": 1.9883487991411006,
-   "max_rel": 1.693979417658197,
-   "unmatched": 0,
-   "gated": false,
-   "pass": false,
-   "known_finding": false
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_gradient_norm",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 763724.16080968,
-   "max_rel": 0,
-   "unmatched": 0,
-   "gated": false,
-   "pass": false,
-   "known_finding": false
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_q",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 7.133552550000002e+23,
-   "max_rel": 1.0,
-   "unmatched": 0,
-   "gated": false,
-   "pass": false,
-   "known_finding": false
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "objective_total",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 1,
-   "max_abs": 1.9053984700000002e+24,
-   "max_rel": 1.0,
-   "unmatched": 0,
-   "gated": false,
-   "pass": false,
-   "known_finding": false
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "objective_total_jitter_removed",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 1,
-   "max_abs": 1.9053984700000002e+24,
-   "max_rel": 1.0,
-   "unmatched": 0,
-   "gated": false,
-   "pass": false,
-   "known_finding": false
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "observed_negative_hessian",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 16,
-   "max_abs": 25502068460.113514,
-   "max_rel": 1883089577.6902246,
-   "unmatched": 0,
-   "gated": false,
-   "pass": false,
-   "known_finding": false
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "population_gradient",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 8,
-   "max_abs": 230997690.87807843,
-   "max_rel": 845357.0387037172,
-   "unmatched": 0,
-   "gated": false,
-   "pass": false,
-   "known_finding": false
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "q_at_eta",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 7.133552549992868e+23,
-   "max_rel": 0.999999999999,
-   "unmatched": 0,
-   "gated": false,
-   "pass": false,
-   "known_finding": false
-  },
-  {
-   "case": "oral_with_lagtime",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "score",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 20,
-   "max_abs": 33.928114834590815,
-   "max_rel": 0.018922445678756703,
-   "unmatched": 0,
-   "gated": false,
-   "pass": false,
-   "known_finding": false
-  },
-  {
    "case": "oral_with_lagtime_additive",
    "point": "init_eta0",
    "objective_id": "fo_gaussian",
@@ -11908,6 +11486,1298 @@
    "unmatched": 0,
    "gated": true,
    "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_eta0",
+   "objective_id": "fo_gaussian",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 2.1316282072803006e-14,
+   "max_rel": 5.999331095834146e-16,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_eta0",
+   "objective_id": "fo_gaussian",
+   "quantity": "subject_nll",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 1.7763568394002505e-14,
+   "max_rel": 1.0658141036401503e-14,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_eta0",
+   "objective_id": "foce_conditional_gaussian",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 1.937564775289502e-09,
+   "max_rel": 5.012756735830305e-11,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_eta0",
+   "objective_id": "foce_conditional_gaussian",
+   "quantity": "subject_nll",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 1.560156448476846e-09,
+   "max_rel": 3.6912725665357517e-10,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_eta0",
+   "objective_id": "focei_expected_curvature",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 3.156074512844498e-09,
+   "max_rel": 4.217194924693416e-11,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_eta0",
+   "objective_id": "focei_expected_curvature",
+   "quantity": "subject_nll",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 2.106816054947558e-09,
+   "max_rel": 7.158708724930781e-10,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 40,
+   "max_abs": 2.2186195565154776e-06,
+   "max_rel": 2.1811175395982128e-07,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 7,
+   "max_abs": 3.454549979409194e-06,
+   "max_rel": 1.860581993894362e-07,
+   "unmatched": 3,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 7,
+   "max_abs": 6.909099923291251e-06,
+   "max_rel": 3.5546161079997487e-07,
+   "unmatched": 3,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_converged",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 20,
+   "max_abs": 2.030111106998689e-09,
+   "max_rel": 2.030111106998689e-09,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_gradient_norm",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 1.8487682717300233e-07,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 3.863576125695545e-14,
+   "max_rel": 3.863576125695545e-14,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 1.0015542372343589e-05,
+   "max_rel": 1.3676866609917232e-07,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total_jitter_removed",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 0,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 1,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "observed_negative_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 16,
+   "max_abs": 554603.5776220928,
+   "max_rel": 154233.4813071142,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "population_gradient",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 693.2544714601069,
+   "max_rel": 29.377906815558045,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 7.105427357601002e-14,
+   "max_rel": 1.4401174269041876e-15,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 20,
+   "max_abs": 4.6350123739102855e-10,
+   "max_rel": 9.361324848700244e-12,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_mode",
+   "objective_id": "fo_gaussian",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 2.1316282072803006e-14,
+   "max_rel": 5.999331095834146e-16,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_mode",
+   "objective_id": "fo_gaussian",
+   "quantity": "subject_nll",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 1.7763568394002505e-14,
+   "max_rel": 1.0658141036401503e-14,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_mode",
+   "objective_id": "foce_conditional_gaussian",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 1.937564775289502e-09,
+   "max_rel": 5.012756735830305e-11,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_mode",
+   "objective_id": "foce_conditional_gaussian",
+   "quantity": "subject_nll",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 1.560156448476846e-09,
+   "max_rel": 3.6912725665357517e-10,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_mode",
+   "objective_id": "focei_expected_curvature",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 3.156074512844498e-09,
+   "max_rel": 4.217194924693416e-11,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_mode",
+   "objective_id": "focei_expected_curvature",
+   "quantity": "subject_nll",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 2.106816054947558e-09,
+   "max_rel": 7.158708724930781e-10,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 40,
+   "max_abs": 484478772434.98804,
+   "max_rel": 1316.9653259785066,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 7,
+   "max_abs": 3.454549979409194e-06,
+   "max_rel": 1.860581993894362e-07,
+   "unmatched": 3,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 7,
+   "max_abs": 6.909099923291251e-06,
+   "max_rel": 3.5546161079997487e-07,
+   "unmatched": 3,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_converged",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 20,
+   "max_abs": 2.030111106998689e-09,
+   "max_rel": 2.030111106998689e-09,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_gradient_norm",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 1.8487682717300233e-07,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 3.863576125695545e-14,
+   "max_rel": 3.863576125695545e-14,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 1.0015542372343589e-05,
+   "max_rel": 1.3676866609917232e-07,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total_jitter_removed",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 0,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 1,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "observed_negative_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 16,
+   "max_abs": 554603.5776220928,
+   "max_rel": 154233.4813071142,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "population_gradient",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 693.2544714601069,
+   "max_rel": 29.377906815558045,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 2.842170943040401e-14,
+   "max_rel": 1.554312234475219e-14,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 20,
+   "max_abs": 170455888.4984177,
+   "max_rel": 170455888.4984177,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_eta0",
+   "objective_id": "fo_gaussian",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 8.526512829121202e-14,
+   "max_rel": 6.199380706002983e-16,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_eta0",
+   "objective_id": "fo_gaussian",
+   "quantity": "subject_nll",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 2.842170943040401e-14,
+   "max_rel": 7.105427357601002e-15,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_eta0",
+   "objective_id": "foce_conditional_gaussian",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 0.22362217029744613,
+   "max_rel": 0.006314000636136796,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_eta0",
+   "objective_id": "foce_conditional_gaussian",
+   "quantity": "subject_nll",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0.2236221956258344,
+   "max_rel": 0.2236221956258344,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_eta0",
+   "objective_id": "focei_expected_curvature",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 18.45855444265976,
+   "max_rel": 0.2890029738999525,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_eta0",
+   "objective_id": "focei_expected_curvature",
+   "quantity": "subject_nll",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 18.458554417626672,
+   "max_rel": 0.944959164952976,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 40,
+   "max_abs": 1.1241987181165314e-05,
+   "max_rel": 9.811121299052953e-07,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 7,
+   "max_abs": 4.303402375782639e-06,
+   "max_rel": 5.178024229750504e-07,
+   "unmatched": 3,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 7,
+   "max_abs": 8.606804680511004e-06,
+   "max_rel": 4.7665242554508855e-07,
+   "unmatched": 3,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_converged",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 20,
+   "max_abs": 0.13200875878609802,
+   "max_rel": 0.13200875878609802,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_gradient_norm",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 6.167614576355068e-06,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 24.17626711571161,
+   "max_rel": 1.6564523121130157,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 16.644328010604156,
+   "max_rel": 0.2708300821788816,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total_jitter_removed",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 0,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 1,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "observed_negative_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 16,
+   "max_abs": 210306.3498116664,
+   "max_rel": 32737.65362730829,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "population_gradient",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 2050.149739969104,
+   "max_rel": 31.6975422685572,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 1.1368683772161603e-13,
+   "max_rel": 4.338928065150155e-16,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 20,
+   "max_abs": 1.2099121704522986e-09,
+   "max_rel": 3.130970653158799e-10,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_mode",
+   "objective_id": "fo_gaussian",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 8.526512829121202e-14,
+   "max_rel": 6.199380706002983e-16,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_mode",
+   "objective_id": "fo_gaussian",
+   "quantity": "subject_nll",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 2.842170943040401e-14,
+   "max_rel": 7.105427357601002e-15,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_mode",
+   "objective_id": "foce_conditional_gaussian",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 0.22362217029744613,
+   "max_rel": 0.006314000636136796,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_mode",
+   "objective_id": "foce_conditional_gaussian",
+   "quantity": "subject_nll",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0.2236221956258344,
+   "max_rel": 0.2236221956258344,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_mode",
+   "objective_id": "focei_expected_curvature",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 18.45855444265976,
+   "max_rel": 0.2890029738999525,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_mode",
+   "objective_id": "focei_expected_curvature",
+   "quantity": "subject_nll",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 18.458554417626672,
+   "max_rel": 0.944959164952976,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 40,
+   "max_abs": 361199859613.55115,
+   "max_rel": 2522.6967188197273,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 7,
+   "max_abs": 4.303402375782639e-06,
+   "max_rel": 5.178024229750504e-07,
+   "unmatched": 3,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 7,
+   "max_abs": 8.606804680511004e-06,
+   "max_rel": 4.7665242554508855e-07,
+   "unmatched": 3,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_converged",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 20,
+   "max_abs": 0.13200875878609802,
+   "max_rel": 0.13200875878609802,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_gradient_norm",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 6.167614576355068e-06,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 24.17626711571161,
+   "max_rel": 1.6564523121130157,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 16.644328010604156,
+   "max_rel": 0.2708300821788816,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total_jitter_removed",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 0,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 1,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "observed_negative_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 16,
+   "max_abs": 210306.3498116664,
+   "max_rel": 32737.65362730829,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "population_gradient",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 2050.149739969104,
+   "max_rel": 31.6975422685572,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 9.547918011776346e-15,
+   "max_rel": 8.521981446379324e-15,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "oral_with_lagtime_excluded",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 20,
+   "max_abs": 147195464.50038698,
+   "max_rel": 147195464.50038698,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
    "known_finding": false
   },
   {

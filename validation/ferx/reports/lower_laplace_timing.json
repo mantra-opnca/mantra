@@ -10,11 +10,11 @@
    "method": "laplace",
    "tool": "mantra",
    "repeats": 3,
-   "median_wall_seconds": 0.050111709046177566,
+   "median_wall_seconds": 0.04568570794072002,
    "wall_seconds": [
-    0.053,
-    0.0487,
-    0.0501
+    0.0962,
+    0.0457,
+    0.045
    ],
    "failed": false,
    "converged": true,
@@ -27,11 +27,11 @@
    "method": "laplace",
    "tool": "ferx",
    "repeats": 3,
-   "median_wall_seconds": 0.06300179194658995,
+   "median_wall_seconds": 0.060356916044838727,
    "wall_seconds": [
-    0.0954,
-    0.063,
-    0.0628
+    0.0906,
+    0.0604,
+    0.0591
    ],
    "failed": false,
    "converged": true,
@@ -44,11 +44,11 @@
    "method": "focei",
    "tool": "mantra",
    "repeats": 3,
-   "median_wall_seconds": 0.0739486669190228,
+   "median_wall_seconds": 0.06730620807502419,
    "wall_seconds": [
-    0.0724,
-    0.0739,
-    0.0748
+    0.0673,
+    0.0676,
+    0.0657
    ],
    "failed": false,
    "converged": true,
@@ -61,11 +61,11 @@
    "method": "focei",
    "tool": "ferx",
    "repeats": 3,
-   "median_wall_seconds": 0.0185847079847008,
+   "median_wall_seconds": 0.01647862500976771,
    "wall_seconds": [
-    0.0186,
-    0.0179,
-    0.0187
+    0.0165,
+    0.0162,
+    0.0165
    ],
    "failed": false,
    "converged": true,
@@ -78,11 +78,11 @@
    "method": "foce",
    "tool": "mantra",
    "repeats": 3,
-   "median_wall_seconds": 0.02032449992839247,
+   "median_wall_seconds": 0.017705375095829368,
    "wall_seconds": [
-    0.0203,
-    0.0197,
-    0.0217
+    0.022,
+    0.0173,
+    0.0177
    ],
    "failed": false,
    "converged": true,
@@ -95,11 +95,11 @@
    "method": "foce",
    "tool": "ferx",
    "repeats": 3,
-   "median_wall_seconds": 0.01951020793057978,
+   "median_wall_seconds": 0.016612958046607673,
    "wall_seconds": [
-    0.0195,
-    0.0192,
-    0.0197
+    0.017,
+    0.0166,
+    0.0166
    ],
    "failed": false,
    "converged": true,
@@ -112,11 +112,11 @@
    "method": "fo",
    "tool": "mantra",
    "repeats": 3,
-   "median_wall_seconds": 0.014006874989718199,
+   "median_wall_seconds": 0.011981667019426823,
    "wall_seconds": [
-    0.014,
-    0.0141,
-    0.0139
+    0.0114,
+    0.0122,
+    0.012
    ],
    "failed": false,
    "converged": true,
@@ -129,11 +129,11 @@
    "method": "laplace",
    "tool": "mantra",
    "repeats": 3,
-   "median_wall_seconds": 0.19064220902509987,
+   "median_wall_seconds": 0.18209720798768103,
    "wall_seconds": [
-    0.1907,
-    0.19,
-    0.1906
+    0.1822,
+    0.1816,
+    0.1821
    ],
    "failed": false,
    "converged": true,
@@ -146,11 +146,11 @@
    "method": "laplace",
    "tool": "ferx",
    "repeats": 3,
-   "median_wall_seconds": 0.236635374953039,
+   "median_wall_seconds": 0.23034291702788323,
    "wall_seconds": [
-    0.2383,
-    0.2344,
-    0.2366
+    0.2305,
+    0.2303,
+    0.2275
    ],
    "failed": false,
    "converged": true,
@@ -163,11 +163,11 @@
    "method": "focei",
    "tool": "mantra",
    "repeats": 3,
-   "median_wall_seconds": 0.28613775002304465,
+   "median_wall_seconds": 0.2654537920607254,
    "wall_seconds": [
-    0.2902,
-    0.2845,
-    0.2861
+    0.2655,
+    0.2678,
+    0.2621
    ],
    "failed": false,
    "converged": true,
@@ -180,11 +180,11 @@
    "method": "focei",
    "tool": "ferx",
    "repeats": 3,
-   "median_wall_seconds": 0.06489912502001971,
+   "median_wall_seconds": 0.0616138749755919,
    "wall_seconds": [
-    0.065,
-    0.0649,
-    0.0638
+    0.0616,
+    0.063,
+    0.0612
    ],
    "failed": false,
    "converged": true,
@@ -197,11 +197,11 @@
    "method": "foce",
    "tool": "mantra",
    "repeats": 3,
-   "median_wall_seconds": 0.03423991601448506,
+   "median_wall_seconds": 0.031476708012633026,
    "wall_seconds": [
-    0.0341,
-    0.0344,
-    0.0342
+    0.0318,
+    0.0315,
+    0.0309
    ],
    "failed": false,
    "converged": true,
@@ -214,11 +214,11 @@
    "method": "foce",
    "tool": "ferx",
    "repeats": 3,
-   "median_wall_seconds": 0.063209333922714,
+   "median_wall_seconds": 0.06086479197256267,
    "wall_seconds": [
-    0.0632,
-    0.0629,
-    0.0652
+    0.0604,
+    0.0616,
+    0.0609
    ],
    "failed": false,
    "converged": true,
@@ -231,11 +231,11 @@
    "method": "fo",
    "tool": "mantra",
    "repeats": 3,
-   "median_wall_seconds": 0.0254209169652313,
+   "median_wall_seconds": 0.02248520904686302,
    "wall_seconds": [
-    0.0252,
-    0.0257,
-    0.0254
+    0.0224,
+    0.0227,
+    0.0225
    ],
    "failed": false,
    "converged": true,
@@ -248,11 +248,11 @@
    "method": "laplace",
    "tool": "mantra",
    "repeats": 3,
-   "median_wall_seconds": 0.18467474996577948,
+   "median_wall_seconds": 0.17720466700848192,
    "wall_seconds": [
-    0.1876,
-    0.1847,
-    0.1766
+    0.1765,
+    0.1785,
+    0.1772
    ],
    "failed": false,
    "converged": true,
@@ -265,11 +265,11 @@
    "method": "laplace",
    "tool": "ferx",
    "repeats": 3,
-   "median_wall_seconds": 0.2523140829289332,
+   "median_wall_seconds": 0.2500667499843985,
    "wall_seconds": [
-    0.2523,
-    0.252,
-    0.2556
+    0.2515,
+    0.2488,
+    0.2501
    ],
    "failed": false,
    "converged": true,
@@ -282,11 +282,11 @@
    "method": "focei",
    "tool": "mantra",
    "repeats": 3,
-   "median_wall_seconds": 0.2596140829846263,
+   "median_wall_seconds": 0.2369465420488268,
    "wall_seconds": [
-    0.2599,
-    0.2549,
-    0.2596
+    0.2329,
+    0.2369,
+    0.2372
    ],
    "failed": false,
    "converged": true,
@@ -299,11 +299,11 @@
    "method": "focei",
    "tool": "ferx",
    "repeats": 3,
-   "median_wall_seconds": 0.0531296250410378,
+   "median_wall_seconds": 0.05171712499577552,
    "wall_seconds": [
-    0.0531,
-    0.0525,
-    0.0539
+    0.0515,
+    0.0517,
+    0.0532
    ],
    "failed": false,
    "converged": true,
@@ -316,11 +316,11 @@
    "method": "foce",
    "tool": "mantra",
    "repeats": 3,
-   "median_wall_seconds": 0.03270800004247576,
+   "median_wall_seconds": 0.03215945803094655,
    "wall_seconds": [
-    0.0316,
-    0.0345,
-    0.0327
+    0.0322,
+    0.0321,
+    0.0329
    ],
    "failed": false,
    "converged": true,
@@ -333,11 +333,11 @@
    "method": "foce",
    "tool": "ferx",
    "repeats": 3,
-   "median_wall_seconds": 0.05810241692233831,
+   "median_wall_seconds": 0.057770792045630515,
    "wall_seconds": [
-    0.0581,
-    0.0602,
-    0.0573
+    0.0569,
+    0.0589,
+    0.0578
    ],
    "failed": false,
    "converged": true,
@@ -350,11 +350,11 @@
    "method": "fo",
    "tool": "mantra",
    "repeats": 3,
-   "median_wall_seconds": 0.02295733301434666,
+   "median_wall_seconds": 0.02265166596043855,
    "wall_seconds": [
-    0.023,
+    0.0228,
     0.0227,
-    0.0232
+    0.0222
    ],
    "failed": false,
    "converged": true,
@@ -367,11 +367,11 @@
    "method": "laplace",
    "tool": "mantra",
    "repeats": 3,
-   "median_wall_seconds": 1.0814229170791805,
+   "median_wall_seconds": 1.0867057499708608,
    "wall_seconds": [
-    1.0872,
-    1.0814,
-    1.0735
+    1.0867,
+    1.0908,
+    1.0846
    ],
    "failed": false,
    "converged": true,
@@ -384,11 +384,11 @@
    "method": "laplace",
    "tool": "ferx",
    "repeats": 3,
-   "median_wall_seconds": 0.26627483300399035,
+   "median_wall_seconds": 0.2647646249970421,
    "wall_seconds": [
-    0.2662,
-    0.2663,
-    0.2668
+    0.2648,
+    0.267,
+    0.2633
    ],
    "failed": false,
    "converged": true,
@@ -401,11 +401,11 @@
    "method": "focei",
    "tool": "mantra",
    "repeats": 3,
-   "median_wall_seconds": 0.9113190410425887,
+   "median_wall_seconds": 0.7634149580262601,
    "wall_seconds": [
-    0.918,
-    0.9042,
-    0.9113
+    0.7623,
+    0.7634,
+    0.7693
    ],
    "failed": false,
    "converged": true,
@@ -418,11 +418,11 @@
    "method": "focei",
    "tool": "ferx",
    "repeats": 3,
-   "median_wall_seconds": 0.07502404099795967,
+   "median_wall_seconds": 0.07523466704878956,
    "wall_seconds": [
+    0.0758,
     0.075,
-    0.0745,
-    0.0754
+    0.0752
    ],
    "failed": false,
    "converged": true,
@@ -435,11 +435,11 @@
    "method": "foce",
    "tool": "mantra",
    "repeats": 3,
-   "median_wall_seconds": 0.1286744159879163,
+   "median_wall_seconds": 0.1273475409252569,
    "wall_seconds": [
-    0.1311,
-    0.1281,
-    0.1287
+    0.1265,
+    0.1273,
+    0.1283
    ],
    "failed": false,
    "converged": true,
@@ -452,11 +452,11 @@
    "method": "foce",
    "tool": "ferx",
    "repeats": 3,
-   "median_wall_seconds": 0.09519933303818107,
+   "median_wall_seconds": 0.0948882499942556,
    "wall_seconds": [
-    0.096,
-    0.095,
-    0.0952
+    0.0948,
+    0.0949,
+    0.0955
    ],
    "failed": false,
    "converged": true,
@@ -469,11 +469,11 @@
    "method": "fo",
    "tool": "mantra",
    "repeats": 3,
-   "median_wall_seconds": 0.06423749995883554,
+   "median_wall_seconds": 0.06329845904838294,
    "wall_seconds": [
-    0.0662,
-    0.0637,
-    0.0642
+    0.0633,
+    0.0631,
+    0.0665
    ],
    "failed": false,
    "converged": true,
@@ -486,11 +486,11 @@
    "method": "laplace",
    "tool": "mantra",
    "repeats": 3,
-   "median_wall_seconds": 5.188523499993607,
+   "median_wall_seconds": 5.178714041016065,
    "wall_seconds": [
-    5.1885,
-    5.1735,
-    5.1926
+    5.1572,
+    5.2154,
+    5.1787
    ],
    "failed": false,
    "converged": true,
@@ -503,11 +503,11 @@
    "method": "laplace",
    "tool": "ferx",
    "repeats": 3,
-   "median_wall_seconds": 2.3339166659861803,
+   "median_wall_seconds": 2.331013042014092,
    "wall_seconds": [
-    2.3381,
-    2.3339,
-    2.3276
+    2.3363,
+    2.331,
+    2.3241
    ],
    "failed": false,
    "converged": true,
@@ -520,28 +520,28 @@
    "method": "focei",
    "tool": "mantra",
    "repeats": 3,
-   "median_wall_seconds": 4.742934999987483,
+   "median_wall_seconds": 3.38113550003618,
    "wall_seconds": [
-    4.7429,
-    4.6343,
-    4.8801
+    3.3935,
+    3.3755,
+    3.3811
    ],
    "failed": false,
    "converged": true,
    "iterations": 28,
-   "rescored_objective": -43.38993842911762,
-   "gap_to_best_nats": 1.5060876989991812e-09
+   "rescored_objective": -43.38993842160612,
+   "gap_to_best_nats": 9.01759023008708e-09
   },
   {
    "case": "warfarin_ode_laplace",
    "method": "focei",
    "tool": "ferx",
    "repeats": 3,
-   "median_wall_seconds": 1.2530880420235917,
+   "median_wall_seconds": 1.2405682500684634,
    "wall_seconds": [
-    1.293,
-    1.2519,
-    1.2531
+    1.2406,
+    1.242,
+    1.2396
    ],
    "failed": false,
    "converged": true,
@@ -554,11 +554,11 @@
    "method": "foce",
    "tool": "mantra",
    "repeats": 3,
-   "median_wall_seconds": 1.2890856659505516,
+   "median_wall_seconds": 1.2774223330197856,
    "wall_seconds": [
-    1.3012,
-    1.2891,
-    1.2766
+    1.2662,
+    1.2813,
+    1.2774
    ],
    "failed": false,
    "converged": true,
@@ -571,11 +571,11 @@
    "method": "foce",
    "tool": "ferx",
    "repeats": 3,
-   "median_wall_seconds": 1.4796122079715133,
+   "median_wall_seconds": 1.5064332500332966,
    "wall_seconds": [
-    1.482,
-    1.4796,
-    1.4774
+    1.497,
+    1.5239,
+    1.5064
    ],
    "failed": false,
    "converged": true,
@@ -588,11 +588,11 @@
    "method": "fo",
    "tool": "mantra",
    "repeats": 3,
-   "median_wall_seconds": 0.2737185839796439,
+   "median_wall_seconds": 0.27629220800008625,
    "wall_seconds": [
-    0.2716,
-    0.2838,
-    0.2737
+    0.2763,
+    0.2934,
+    0.2691
    ],
    "failed": false,
    "converged": true,
@@ -605,11 +605,11 @@
    "method": "laplace",
    "tool": "mantra",
    "repeats": 3,
-   "median_wall_seconds": 7.969348583021201,
+   "median_wall_seconds": 7.9932677920442075,
    "wall_seconds": [
-    8.0015,
-    7.9493,
-    7.9693
+    7.9507,
+    8.1962,
+    7.9933
    ],
    "failed": false,
    "converged": true,
@@ -622,11 +622,11 @@
    "method": "laplace",
    "tool": "ferx",
    "repeats": 3,
-   "median_wall_seconds": 3.51579895906616,
+   "median_wall_seconds": 3.572593000018969,
    "wall_seconds": [
-    3.5313,
-    3.5156,
-    3.5158
+    3.5726,
+    3.5712,
+    3.6261
    ],
    "failed": false,
    "converged": true,
@@ -639,28 +639,28 @@
    "method": "focei",
    "tool": "mantra",
    "repeats": 3,
-   "median_wall_seconds": 8.217881708056666,
+   "median_wall_seconds": 5.977375374990515,
    "wall_seconds": [
-    8.2334,
-    8.2179,
-    8.2016
+    6.004,
+    5.91,
+    5.9774
    ],
    "failed": false,
    "converged": true,
    "iterations": 21,
-   "rescored_objective": -59.49679775047217,
-   "gap_to_best_nats": 2.1465076827098528e-08
+   "rescored_objective": -59.49679775047209,
+   "gap_to_best_nats": 2.1465154986799462e-08
   },
   {
    "case": "mm_oral_ode",
    "method": "focei",
    "tool": "ferx",
    "repeats": 3,
-   "median_wall_seconds": 2.169399291044101,
+   "median_wall_seconds": 2.187767833005637,
    "wall_seconds": [
-    2.1742,
-    2.1688,
-    2.1694
+    2.1878,
+    2.183,
+    2.2093
    ],
    "failed": false,
    "converged": true,
@@ -673,11 +673,11 @@
    "method": "foce",
    "tool": "mantra",
    "repeats": 3,
-   "median_wall_seconds": 7.218076457967982,
+   "median_wall_seconds": 6.869817208033055,
    "wall_seconds": [
-    7.2181,
-    7.1432,
-    7.2462
+    6.8698,
+    6.7642,
+    6.8754
    ],
    "failed": false,
    "converged": true,
@@ -690,11 +690,11 @@
    "method": "foce",
    "tool": "ferx",
    "repeats": 3,
-   "median_wall_seconds": 2.9217662079026923,
+   "median_wall_seconds": 2.717296582995914,
    "wall_seconds": [
-    2.9744,
-    2.9218,
-    2.7849
+    2.7283,
+    2.6986,
+    2.7173
    ],
    "failed": false,
    "converged": true,
@@ -707,11 +707,11 @@
    "method": "fo",
    "tool": "mantra",
    "repeats": 3,
-   "median_wall_seconds": 1.101648334064521,
+   "median_wall_seconds": 1.0012214588932693,
    "wall_seconds": [
-    1.1036,
-    1.1016,
-    1.1016
+    1.0012,
+    0.9983,
+    1.0093
    ],
    "failed": false,
    "converged": true,

@@ -30,8 +30,9 @@ FeRx drops `(n_obs + q)/2 * log(2 pi)` per subject; the runner adds it back and 
 | `mm_oral_ode_default_solver` | 3 | gated | ode_nonlinear | 4 | 76 | 72 | 4 | ode_reltol=1e-11, ode_abstol=1e-13 appended to [fit_options]; verbatim file hash is under upstream.files |
 | `one_cpt_infusion` | 2 | gated | default | 4 | 76 | 76 | 0 | none (verbatim upstream file) |
 | `one_cpt_iv_bolus` | 2 | gated | default | 4 | 76 | 76 | 0 | none (verbatim upstream file) |
-| `oral_with_lagtime` | 3 | information arm | default | 2 | 26 | 2 | 24 | none (verbatim upstream file) |
+| `oral_with_lagtime` | 3 | information arm | default | 0 | 0 | 0 | 0 | none (verbatim upstream file) |
 | `oral_with_lagtime_additive` | 3 | gated | default | 4 | 76 | 76 | 0 | residual model changed from proportional(PROP_ERR) to additive(ADD_ERR) because pre-lag predictions are exactly 0 and a proportional sd is then 0 (MANTRA refuses, FeRx floors the variance at 1e-12: see oral_with_lagtime); the comparison point uses TVLAGTIME=0.55 because at the upstream 0.5 and eta=0 the individual lag equals the observation time 0.5, where the prediction (t-lag)+ has a kink and no second derivative; verbatim file hash is under upstream.files |
+| `oral_with_lagtime_excluded` | 3 | information arm | default | 4 | 76 | 38 | 38 | the same rows are MDV=1, which FeRx skips; model file verbatim |
 | `pkpd_two_endpoint` | 6 | gated | ode_nonlinear | 4 | 76 | 76 | 0 | ode_reltol=1e-11, ode_abstol=1e-13 appended to [fit_options]; verbatim file hash is under upstream.files |
 | `reset_iv_washout` | 4 | gated | default | 4 | 76 | 76 | 0 | none (verbatim upstream file) |
 | `ss_oral_q24_prehistory` | 4 | gated | default | 4 | 76 | 76 | 0 | none (verbatim upstream file) |
@@ -215,9 +216,9 @@ wrong way round.
 
 | MANTRA objective | FeRx method | cases | gated cells | passing | known finding | not comparable | worst relative difference (passing cells) |
 |---|---|---|---|---|---|---|---|
-| `FirstOrderGaussianContinuous` | FO emulation (FOCE formula at eta_hat = 0) | 19 | 144 | 144 | 0 | 0 | 3.0e-07 |
-| `FirstOrderConditionalGaussianContinuous` | FOCE (interaction off) | 19 | 144 | 140 | 4 | 0 | 1.9e-07 |
-| `LaplaceExpectedCurvatureContinuous` | FOCE-I (interaction on) | 19 | 144 | 140 | 4 | 0 | 4.9e-07 |
+| `FirstOrderGaussianContinuous` | FO emulation (FOCE formula at eta_hat = 0) | 20 | 144 | 144 | 0 | 0 | 3.0e-07 |
+| `FirstOrderConditionalGaussianContinuous` | FOCE (interaction off) | 20 | 144 | 140 | 4 | 0 | 1.9e-07 |
+| `LaplaceExpectedCurvatureContinuous` | FOCE-I (interaction on) | 20 | 144 | 140 | 4 | 0 | 4.9e-07 |
 
 Worst relative difference of the subject terms per case (gated cells):
 
@@ -247,7 +248,6 @@ scope; every such case is listed, never skipped):
 
 | case | refused objectives | reason |
 |---|---|---|
-| oral_with_lagtime | `FirstOrderConditionalGaussianContinuous`, `FirstOrderGaussianContinuous`, `LaplaceExpectedCurvatureContinuous` | zero residual variance (a proportional error at a zero prediction) |
 | warfarin_bloq | `FirstOrderConditionalGaussianContinuous`, `FirstOrderGaussianContinuous`, `LaplaceExpectedCurvatureContinuous` | censored records |
 | warfarin_bloq_f25 | `FirstOrderConditionalGaussianContinuous`, `FirstOrderGaussianContinuous`, `LaplaceExpectedCurvatureContinuous` | censored records |
 | warfarin_bloq_f40 | `FirstOrderConditionalGaussianContinuous`, `FirstOrderGaussianContinuous`, `LaplaceExpectedCurvatureContinuous` | censored records |
@@ -500,41 +500,41 @@ how far each tool's answer is from the better of the two on one scale.
 | one_cpt_iv_bolus | MANTRA conditional FO law (trust region) | 0.02 | 12 | converged | 1.4e-11 |
 | one_cpt_iv_bolus | FeRx FOCE | 0.02 | 37 | converged | 0 |
 | one_cpt_iv_bolus | MANTRA FO law (trust region) | 0.01 | 16 | converged | 0 |
-| warfarin_laplace | MANTRA LaplaceContinuous (rtr) | 0.19 | 28 | converged | 0 |
-| warfarin_laplace | FeRx laplace | 0.24 | 48 | converged | 1.9e-06 |
-| warfarin_laplace | MANTRA expected-curvature Laplace (rtr) | 0.29 | 28 | converged | 0 |
+| warfarin_laplace | MANTRA LaplaceContinuous (rtr) | 0.18 | 28 | converged | 0 |
+| warfarin_laplace | FeRx laplace | 0.23 | 48 | converged | 1.9e-06 |
+| warfarin_laplace | MANTRA expected-curvature Laplace (rtr) | 0.27 | 28 | converged | 0 |
 | warfarin_laplace | FeRx FOCE-I | 0.06 | 58 | converged | 6e-12 |
 | warfarin_laplace | MANTRA conditional FO law (trust region) | 0.03 | 13 | converged | 5.7e-11 |
 | warfarin_laplace | FeRx FOCE | 0.06 | 61 | converged | 0 |
-| warfarin_laplace | MANTRA FO law (trust region) | 0.03 | 22 | converged | 0 |
+| warfarin_laplace | MANTRA FO law (trust region) | 0.02 | 22 | converged | 0 |
 | warfarin_block_omega_laplace | MANTRA LaplaceContinuous (rtr) | 0.18 | 28 | converged | 0 |
 | warfarin_block_omega_laplace | FeRx laplace | 0.25 | 47 | converged | 7.4e-09 |
-| warfarin_block_omega_laplace | MANTRA expected-curvature Laplace (rtr) | 0.26 | 26 | converged | 4.8e-09 |
+| warfarin_block_omega_laplace | MANTRA expected-curvature Laplace (rtr) | 0.24 | 26 | converged | 4.8e-09 |
 | warfarin_block_omega_laplace | FeRx FOCE-I | 0.05 | 56 | converged | 0 |
 | warfarin_block_omega_laplace | MANTRA conditional FO law (trust region) | 0.03 | 13 | converged | 5e-11 |
 | warfarin_block_omega_laplace | FeRx FOCE | 0.06 | 59 | converged | 0 |
 | warfarin_block_omega_laplace | MANTRA FO law (trust region) | 0.02 | 22 | converged | 0 |
-| two_cpt_iv | MANTRA LaplaceContinuous (rtr) | 1.08 | 20 | converged | 0 |
-| two_cpt_iv | FeRx laplace | 0.27 | 27 | converged | 0.0019 |
-| two_cpt_iv | MANTRA expected-curvature Laplace (rtr) | 0.91 | 20 | converged | 4.4e-11 |
+| two_cpt_iv | MANTRA LaplaceContinuous (rtr) | 1.09 | 20 | converged | 0 |
+| two_cpt_iv | FeRx laplace | 0.26 | 27 | converged | 0.0019 |
+| two_cpt_iv | MANTRA expected-curvature Laplace (rtr) | 0.76 | 20 | converged | 4.4e-11 |
 | two_cpt_iv | FeRx FOCE-I | 0.08 | 46 | converged | 0 |
 | two_cpt_iv | MANTRA conditional FO law (trust region) | 0.13 | 19 | converged | 0 |
-| two_cpt_iv | FeRx FOCE | 0.10 | 48 | converged | 1.7e-09 |
+| two_cpt_iv | FeRx FOCE | 0.09 | 48 | converged | 1.7e-09 |
 | two_cpt_iv | MANTRA FO law (trust region) | 0.06 | 33 | converged | 0 |
-| warfarin_ode_laplace | MANTRA LaplaceContinuous (rtr) | 5.19 | 28 | converged | 0 |
+| warfarin_ode_laplace | MANTRA LaplaceContinuous (rtr) | 5.18 | 28 | converged | 0 |
 | warfarin_ode_laplace | FeRx laplace | 2.33 | 48 | converged | 1.9e-06 |
-| warfarin_ode_laplace | MANTRA expected-curvature Laplace (rtr) | 4.74 | 28 | converged | 1.5e-09 |
-| warfarin_ode_laplace | FeRx FOCE-I | 1.25 | 58 | converged | 0 |
-| warfarin_ode_laplace | MANTRA conditional FO law (trust region) | 1.29 | 13 | converged | 0 |
-| warfarin_ode_laplace | FeRx FOCE | 1.48 | 63 | converged | 1.9e-10 |
-| warfarin_ode_laplace | MANTRA FO law (trust region) | 0.27 | 22 | converged | 0 |
-| mm_oral_ode | MANTRA LaplaceContinuous (rtr) | 7.97 | 21 | converged | 0 |
-| mm_oral_ode | FeRx laplace | 3.52 | 34 | converged | 0.0002 |
-| mm_oral_ode | MANTRA expected-curvature Laplace (rtr) | 8.22 | 21 | converged | 2.1e-08 |
-| mm_oral_ode | FeRx FOCE-I | 2.17 | 47 | converged | 0 |
-| mm_oral_ode | MANTRA conditional FO law (trust region) | 7.22 | 28 | converged | 0 |
-| mm_oral_ode | FeRx FOCE | 2.92 | 53 | converged | 2.4e-09 |
-| mm_oral_ode | MANTRA FO law (trust region) | 1.10 | 40 | converged | 0 |
+| warfarin_ode_laplace | MANTRA expected-curvature Laplace (rtr) | 3.38 | 28 | converged | 9e-09 |
+| warfarin_ode_laplace | FeRx FOCE-I | 1.24 | 58 | converged | 0 |
+| warfarin_ode_laplace | MANTRA conditional FO law (trust region) | 1.28 | 13 | converged | 0 |
+| warfarin_ode_laplace | FeRx FOCE | 1.51 | 63 | converged | 1.9e-10 |
+| warfarin_ode_laplace | MANTRA FO law (trust region) | 0.28 | 22 | converged | 0 |
+| mm_oral_ode | MANTRA LaplaceContinuous (rtr) | 7.99 | 21 | converged | 0 |
+| mm_oral_ode | FeRx laplace | 3.57 | 34 | converged | 0.0002 |
+| mm_oral_ode | MANTRA expected-curvature Laplace (rtr) | 5.98 | 21 | converged | 2.1e-08 |
+| mm_oral_ode | FeRx FOCE-I | 2.19 | 47 | converged | 0 |
+| mm_oral_ode | MANTRA conditional FO law (trust region) | 6.87 | 28 | converged | 0 |
+| mm_oral_ode | FeRx FOCE | 2.72 | 53 | converged | 2.4e-09 |
+| mm_oral_ode | MANTRA FO law (trust region) | 1.00 | 40 | converged | 0 |
 
 ## AGQ node-ladder audit (q <= 3)
 
@@ -588,8 +588,11 @@ solver-tolerance floor (default `rtol`), which FeRx's different integrator does 
   (known finding `mantra-default-higher-order-bdf-population-gradient`; `--generic-ode-solver-higher-order auto` closes it at about 60% more fit time). See `validation/generic_ode_stepper_default/README.md`.
 - **Nonsmooth lag**: with an individual lag the prediction `(t - lag)+` has a kink at `lag = t_obs`; at the upstream init (lag 0.5, eta 0, obs at 0.5) the
   comparison point sits on it, so the gated lag case moves it to 0.55 and shrinks the chart-FD stencil to stay inside the 2.4% distance of the nearest mode to a kink.
-- **Proportional error with pre-lag predictions of exactly 0 is singular**: MANTRA refuses to evaluate (non-positive-definite log-det), FeRx floors the
-  variance at 1e-12. The shipped `oral_with_lagtime` is an information arm; the gated arm uses additive error.
+- **Proportional error with pre-lag predictions of exactly 0 has no density** (issue #312): MANTRA refuses each such record by name
+  (`zero_residual_variance`, every row listed; before #312 it scored them against a `1e-24` variance floor, a Laplace total of `1.9e24`),
+  FeRx floors the variance at 1e-12. The shipped `oral_with_lagtime` is an information arm and records MANTRA's refusal; the gated arm
+  uses additive error; `oral_with_lagtime_excluded` is the same case with those records excluded on both sides, the set
+  `--exclude-zero-variance-records` declares (MANTRA `excluded_observation`, FeRx `MDV=1`).
 - FeRx's shipped ODE tolerances put `Q_i` about 3e-2 from the exact twin (MANTRA about 4e-4).
 
 ### Censoring (Tier 6): MANTRA's tail-stable `ln Phi` and FeRx's erf-polynomial CDF
@@ -686,7 +689,6 @@ Cases whose total objective is a documented known finding (FeRx's wrong basin, F
 | `mm_oral_ode_default_solver` | 4.0e-07 | 1.9e-08 | 21x |
 | `one_cpt_infusion` | 3.0e-07 | 6.1e-11 | 4818x |
 | `one_cpt_iv_bolus` | 6.7e-06 | 2.2e-09 | 3105x |
-| `oral_with_lagtime` | 1.0e+00 | 1.0e+00 | 1x |
 | `oral_with_lagtime_additive` | 9.4e-07 | 4.5e-08 | 21x |
 | `pkpd_two_endpoint` | 7.3e-08 | 9.2e-10 | 79x |
 | `reset_iv_washout` | 2.2e-06 | 7.6e-10 | 2947x |
@@ -711,14 +713,14 @@ Cases whose total objective is a documented known finding (FeRx's wrong basin, F
 
 | MANTRA stepper | point | max rel error of Q vs DOP853 | wall s (full eval) |
 |---|---|---|---|
-| bdf | init_eta0 | 2.5e-05 | 0.23 |
-| bdf | perturbed_eta0 | 2.5e-05 | 0.23 |
-| tsit45 | init_eta0 | 7.3e-08 | 0.17 |
-| tsit45 | perturbed_eta0 | 2.7e-07 | 0.18 |
-| esdirk34 | init_eta0 | 3.5e-05 | 1.54 |
-| esdirk34 | perturbed_eta0 | 3.8e-05 | 1.54 |
-| rodas4 | init_eta0 | 2.9e-07 | 7.22 |
-| rodas4 | perturbed_eta0 | 2.5e-07 | 7.19 |
+| bdf | init_eta0 | 2.5e-05 | 0.24 |
+| bdf | perturbed_eta0 | 2.5e-05 | 0.25 |
+| tsit45 | init_eta0 | 7.3e-08 | 0.18 |
+| tsit45 | perturbed_eta0 | 2.7e-07 | 0.17 |
+| esdirk34 | init_eta0 | 3.5e-05 | 1.58 |
+| esdirk34 | perturbed_eta0 | 3.8e-05 | 1.53 |
+| rodas4 | init_eta0 | 2.9e-07 | 7.37 |
+| rodas4 | perturbed_eta0 | 2.5e-07 | 7.43 |
 
 | arm | point | MANTRA Q error | FeRx Q error |
 |---|---|---|---|
@@ -749,14 +751,10 @@ Cases whose total objective is a documented known finding (FeRx's wrong basin, F
 
 | case | point | tool | reason |
 |---|---|---|---|
-| `oral_with_lagtime` | init_eta0 | mantra | first-order Fisher-Rao information: row 1 of 1 has residual variance 0; first-order Fisher-Rao information: row 118 of 10 has residual variance 0; first-order F |
-| `oral_with_lagtime` | init_eta0 | mantra | first-order Fisher-Rao information: row 1 of 1 has residual variance 0; first-order Fisher-Rao information: row 118 of 10 has residual variance 0; first-order F |
-| `oral_with_lagtime` | init_eta0 | mantra | numerical failure: LaplaceExpectedCurvatureContinuous: row 1 of 1 has prediction 0 and residual variance 0.000000000000000000000001, which have no Fisher weight |
-| `oral_with_lagtime` | init_mode | mantra | first-order Fisher-Rao information: row 1 of 1 has residual variance 0; first-order Fisher-Rao information: row 118 of 10 has residual variance 0; first-order F |
-| `oral_with_lagtime` | init_mode | mantra | first-order Fisher-Rao information: row 1 of 1 has residual variance 0; first-order Fisher-Rao information: row 118 of 10 has residual variance 0; first-order F |
-| `oral_with_lagtime` | init_mode | mantra | numerical failure: LaplaceExpectedCurvatureContinuous: row 1 of 1 has prediction 0 and residual variance 0.000000000000000000000001, which have no Fisher weight |
-| `oral_with_lagtime` | perturbed_eta0 | mantra | evaluate population: Numerical("subject 10 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept  |
-| `oral_with_lagtime` | perturbed_mode | mantra | evaluate population: Numerical("subject 10 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept  |
+| `oral_with_lagtime` | init_eta0 | mantra | evaluate population: Numerical("subject 1 failed during ConditionalModeSearch: numerical failure: zero_residual_variance: subject 1 has 2 record(s) whose residu |
+| `oral_with_lagtime` | init_mode | mantra | evaluate population: Numerical("subject 1 failed during ConditionalModeSearch: numerical failure: zero_residual_variance: subject 1 has 2 record(s) whose residu |
+| `oral_with_lagtime` | perturbed_eta0 | mantra | evaluate population: Numerical("subject 1 failed during ConditionalModeSearch: numerical failure: zero_residual_variance: subject 1 has 1 record(s) whose residu |
+| `oral_with_lagtime` | perturbed_mode | mantra | evaluate population: Numerical("subject 1 failed during ConditionalModeSearch: numerical failure: zero_residual_variance: subject 1 has 1 record(s) whose residu |
 | `ss_oral_q24_prehistory_upstream_init` | init_eta0 | mantra | evaluate population: Numerical("subject 1 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept t |
 | `ss_oral_q24_prehistory_upstream_init` | init_mode | mantra | evaluate population: Numerical("subject 1 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept t |
 | `ss_oral_q24_prehistory_upstream_init` | perturbed_eta0 | mantra | evaluate population: Numerical("subject 1 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept t |
@@ -1372,7 +1370,7 @@ Not measured separately, with the reason: allocation counts and accepted/rejecte
 
 ## Conclusions
 
-**Agrees.** At fixed parameters, 1858 gated cells over 27 cases (closed form, the three FeRx exact-Laplace anchors, the linear PK ladder, nonlinear and lag models, event semantics, occasions including a correlated two-kappa block, censoring and a two-endpoint model) compare predictions, `Q_i`, conditional scores and Hessians, modes, subject Laplace terms and total objectives, and 0 fail outside the 3 declared findings (Findings section above); the population gradient and observed Hessian are compared for the non-occasion cases and, at `init_mode`, the occasion ones.
+**Agrees.** At fixed parameters, 1908 gated cells over 27 cases (closed form, the three FeRx exact-Laplace anchors, the linear PK ladder, nonlinear and lag models, event semantics, occasions including a correlated two-kappa block, censoring and a two-endpoint model) compare predictions, `Q_i`, conditional scores and Hessians, modes, subject Laplace terms and total objectives, and 0 fail outside the 3 declared findings (Findings section above); the population gradient and observed Hessian are compared for the non-occasion cases and, at `init_mode`, the occasion ones.
 
 **Agrees at the optimum.** On the same simulated dataset the two tools reach the same estimates and the same re-scored objective on the analytic scenarios: the largest per-parameter median |estimate difference| / truth over the analytic scenarios is 1.5e-03 (`warfarin_block_omega_laplace`, data from ferx), so the estimator bias seen in the calibration tables (about -10% on the Omega diagonal with 10 subjects, the small-sample downward bias of maximum-likelihood variance components) is shared by both tools and is not a tool difference.
 
