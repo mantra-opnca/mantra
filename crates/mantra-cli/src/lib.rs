@@ -1210,12 +1210,15 @@ enum Command {
         /// declares, and put in the searched chart coordinates before the fit.
         #[arg(long, requires = "search_request")]
         search_project: Option<PathBuf>,
-        /// The population objective (issue #305): `marginal-integral` (the default; the
-        /// `LaplaceContinuous` or adaptive Gauss-Hermite objective) or
-        /// `first-order-gaussian-continuous`, the first-order Gaussian marginal law, optimized
-        /// only by `--optimizer full-fisher-rao-trust-region`. A first-order fit is a recovery
-        /// stage, not a final estimate: it computes no uncertainty and writes a
-        /// `mantra.stage-result` (`docs/first-order-recovery.md`). `iterative-two-stage-gaussian`
+        /// The population objective (issues #305, #222): `marginal-integral` (the default; the
+        /// `LaplaceContinuous`, adaptive Gauss-Hermite or expected-curvature Laplace objective),
+        /// or a first-order Gaussian law, optimized only by `--optimizer
+        /// full-fisher-rao-trust-region`: `first-order-gaussian-continuous` (linearized at eta = 0)
+        /// or `first-order-conditional-gaussian-continuous` (linearized at each subject's
+        /// conditional mode). A first-order fit is a final estimate of its named law, with a
+        /// covariance from the law's own Fisher information, written as a `mantra.stage-result`
+        /// (`docs/lower-laplace.md`); it is never an estimate of a marginal objective.
+        /// `iterative-two-stage-gaussian`
         /// is the iterative two-stage recovery stage, run only by `--optimizer
         /// iterative-two-stage` (issue #307, `docs/iterative-two-stage.md`), whose iterates
         /// `LaplaceContinuous` evaluates; it too is a recovery stage with no uncertainty.

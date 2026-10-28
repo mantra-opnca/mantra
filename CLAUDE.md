@@ -18,7 +18,12 @@ languages. Do not describe MANTRA as NONMEM/FOCEI-compatible; the population
 objective is named `LaplaceContinuous` deliberately to avoid that claim. An opt-in
 `AdaptiveGaussHermiteContinuous { nodes_per_dimension }` objective (issue #252, `docs/agq.md`) is an
 analysis request on `FitConfig`, never part of the model package or runtime policy, and is always named
-and declared; `n = 1` resolves to `LaplaceContinuous`. `FirstOrderGaussianContinuous` (issue #305,
+and declared; `n = 1` resolves to `LaplaceContinuous`. `LaplaceExpectedCurvatureContinuous` (issue #222, `docs/lower-laplace.md`) is a third
+marginal approximation: the one-node term at the exact mode with the expected-information
+curvature, exact gradient and Hessian through `mantra-information`'s
+`expected_curvature_closure.rs`; every site that routes by the approximation matches on
+`MarginalApproximation::kind()` exhaustively and every non-Laplace closure is chosen in
+`mantra-fit`'s `adaptive_closure.rs` (`NonLaplace`). `FirstOrderGaussianContinuous` (issue #305,
 `docs/first-order-recovery.md`) is a separately declared objective (`FitConfig::population_objective`,
 never a `MarginalApproximation`): the first-order Gaussian law at `eta = 0` with the observation
 variance `Var(y | mu)`, its exact score and full same-law Fisher from one assembly
