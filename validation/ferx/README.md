@@ -949,13 +949,13 @@ Design: for each scenario, datasets are simulated by MANTRA (`mantra simulate --
 | `warfarin_laplace` | ferx | ferx | 250 | 250 | 0 | 0 | 0 | 0 | 1.00 | 1.00 | 0.84 | 35 |
 | `warfarin_laplace` | ferx | mantra | 250 | 250 | 0 | 0 | 0 | 0 | 1.00 | 0.56 | 0.38 | 19 |
 | `warfarin_laplace` | mantra | ferx | 250 | 250 | 0 | 0 | 0 | 0 | 1.00 | 1.00 | 0.83 | 35 |
-| `warfarin_laplace` | mantra | mantra | 250 | 249 | 0 | 0 | 0 | 1 | 1.00 | 0.49 | 0.37 | 18 |
+| `warfarin_laplace` | mantra | mantra | 250 | 250 | 0 | 0 | 0 | 0 | 1.00 | 0.50 | 0.37 | 18 |
 | `warfarin_block_omega_laplace` | ferx | ferx | 250 | 250 | 0 | 0 | 0 | 0 | 1.00 | 1.00 | 0.90 | 35 |
-| `warfarin_block_omega_laplace` | ferx | mantra | 250 | 246 | 0 | 0 | 0 | 4 | 0.98 | 0.57 | 0.46 | 20 |
+| `warfarin_block_omega_laplace` | ferx | mantra | 250 | 250 | 0 | 0 | 0 | 0 | 1.00 | 0.59 | 0.46 | 20 |
 | `warfarin_block_omega_laplace` | mantra | ferx | 250 | 250 | 0 | 0 | 0 | 0 | 1.00 | 1.00 | 0.86 | 34 |
 | `warfarin_block_omega_laplace` | mantra | mantra | 250 | 250 | 0 | 0 | 0 | 0 | 1.00 | 0.59 | 0.40 | 20 |
 | `warfarin_bloq_f25` | ferx | ferx | 250 | 250 | 0 | 0 | 0 | 0 | 1.00 | 1.00 | 1.02 | 35 |
-| `warfarin_bloq_f25` | ferx | mantra | 250 | 249 | 0 | 0 | 0 | 1 | 1.00 | 0.92 | 0.45 | 19 |
+| `warfarin_bloq_f25` | ferx | mantra | 250 | 250 | 0 | 0 | 0 | 0 | 1.00 | 0.92 | 0.45 | 19 |
 | `warfarin_bloq_f25` | mantra | ferx | 250 | 250 | 0 | 0 | 0 | 0 | 1.00 | 1.00 | 0.99 | 34 |
 | `warfarin_bloq_f25` | mantra | mantra | 250 | 250 | 0 | 0 | 0 | 0 | 1.00 | 0.92 | 0.45 | 19 |
 | `warfarin_iov` | ferx | ferx | 250 | 249 | 1 | 0 | 0 | 0 | 1.00 | 1.00 | 25.01 | 38 |
@@ -974,36 +974,36 @@ Design: for each scenario, datasets are simulated by MANTRA (`mantra simulate --
 | parameter | truth | fit MANTRA / data MANTRA | fit FeRx / data MANTRA | fit MANTRA / data FeRx | fit FeRx / data FeRx |
 |---|---|---|---|---|---|
 | `TVCL` | 0.2 | +1.1 ± 0.6 · cov 0.89 [0.85, 0.92] · SD/SE 1.07 | +1.1 ± 0.6 · cov 0.89 [0.85, 0.92] · SD/SE 1.07 | -0.5 ± 0.6 · cov 0.90 [0.86, 0.93] · SD/SE 1.02 | -0.5 ± 0.6 · cov 0.90 [0.86, 0.93] · SD/SE 1.02 |
-| `TVV` | 10 | -0.2 ± 0.4 · cov 0.87 [0.82, 0.91] · SD/SE 1.08 | -0.1 ± 0.4 · cov 0.87 [0.82, 0.91] · SD/SE 1.08 | -0.2 ± 0.4 · cov 0.91 [0.87, 0.94] · SD/SE 1.06 | -0.2 ± 0.4 · cov 0.91 [0.87, 0.94] · SD/SE 1.06 |
-| `TVKA` | 1.5 | -1.1 ± 1.2 · cov 0.87 [0.82, 0.90] · SD/SE 1.15 | -1.1 ± 1.2 · cov 0.87 [0.82, 0.90] · SD/SE 1.14 | +0.7 ± 1.2 · cov 0.86 [0.82, 0.90] · SD/SE 1.21 | +0.7 ± 1.2 · cov 0.86 [0.82, 0.90] · SD/SE 1.21 |
+| `TVV` | 10 | -0.1 ± 0.4 · cov 0.87 [0.82, 0.91] · SD/SE 1.08 | -0.1 ± 0.4 · cov 0.87 [0.82, 0.91] · SD/SE 1.08 | -0.2 ± 0.4 · cov 0.91 [0.87, 0.94] · SD/SE 1.06 | -0.2 ± 0.4 · cov 0.91 [0.87, 0.94] · SD/SE 1.06 |
+| `TVKA` | 1.5 | -1.1 ± 1.2 · cov 0.87 [0.82, 0.90] · SD/SE 1.14 | -1.1 ± 1.2 · cov 0.87 [0.82, 0.90] · SD/SE 1.14 | +0.7 ± 1.2 · cov 0.86 [0.82, 0.90] · SD/SE 1.21 | +0.7 ± 1.2 · cov 0.86 [0.82, 0.90] · SD/SE 1.21 |
 | `PROP_ERR` | 0.02 | -0.5 ± 0.5 · cov 0.94 [0.90, 0.96] · SD/SE 1.00 | -0.5 ± 0.5 · cov 0.94 [0.90, 0.96] · SD/SE 1.00 | +0.3 ± 0.5 · cov 0.98 [0.95, 0.99] · SD/SE 0.96 | +0.3 ± 0.5 · cov 0.98 [0.95, 0.99] · SD/SE 0.96 |
-| `omega[ETA_CL,ETA_CL]` | 0.09 | -9.9 ± 2.6 · cov 0.81 [0.76, 0.85] · SD/SE 1.02 | -9.6 ± 2.6 | -10.9 ± 2.8 · cov 0.78 [0.72, 0.82] · SD/SE 1.10 | -10.9 ± 2.8 |
-| `omega[ETA_V,ETA_V]` | 0.04 | -10.6 ± 2.6 · cov 0.81 [0.76, 0.85] · SD/SE 1.03 | -10.5 ± 2.6 | -10.8 ± 2.7 · cov 0.81 [0.75, 0.85] · SD/SE 1.07 | -10.8 ± 2.7 |
-| `omega[ETA_KA,ETA_KA]` | 0.3 | -7.4 ± 2.6 · cov 0.83 [0.78, 0.87] · SD/SE 0.98 | -7.5 ± 2.6 | -11.7 ± 2.5 · cov 0.77 [0.71, 0.82] · SD/SE 0.98 | -11.7 ± 2.5 |
+| `omega[ETA_CL,ETA_CL]` | 0.09 | -9.6 ± 2.6 · cov 0.81 [0.76, 0.86] · SD/SE 1.02 | -9.6 ± 2.6 | -10.9 ± 2.8 · cov 0.78 [0.72, 0.82] · SD/SE 1.10 | -10.9 ± 2.8 |
+| `omega[ETA_V,ETA_V]` | 0.04 | -10.5 ± 2.6 · cov 0.81 [0.76, 0.86] · SD/SE 1.02 | -10.5 ± 2.6 | -10.8 ± 2.7 · cov 0.81 [0.75, 0.85] · SD/SE 1.07 | -10.8 ± 2.7 |
+| `omega[ETA_KA,ETA_KA]` | 0.3 | -7.5 ± 2.6 · cov 0.83 [0.78, 0.87] · SD/SE 0.98 | -7.5 ± 2.6 | -11.7 ± 2.5 · cov 0.77 [0.71, 0.82] · SD/SE 0.98 | -11.7 ± 2.5 |
 
 **`warfarin_block_omega_laplace`** (case `warfarin_block_omega_laplace`, 250 replicates per cell, seed 20261004; MANTRA fitter: fit rtr )
 
 | parameter | truth | fit MANTRA / data MANTRA | fit FeRx / data MANTRA | fit MANTRA / data FeRx | fit FeRx / data FeRx |
 |---|---|---|---|---|---|
-| `TVCL` | 0.2 | +1.1 ± 0.6 · cov 0.89 [0.85, 0.92] · SD/SE 1.07 | +1.1 ± 0.6 · cov 0.89 [0.85, 0.92] · SD/SE 1.07 | -0.5 ± 0.6 · cov 0.90 [0.86, 0.93] · SD/SE 1.01 | -0.5 ± 0.6 · cov 0.90 [0.86, 0.93] · SD/SE 1.02 |
-| `TVV` | 10 | +0.0 ± 0.4 · cov 0.90 [0.85, 0.93] · SD/SE 1.09 | +0.0 ± 0.4 · cov 0.90 [0.85, 0.93] · SD/SE 1.09 | -0.4 ± 0.4 · cov 0.91 [0.87, 0.94] · SD/SE 1.06 | -0.4 ± 0.4 · cov 0.91 [0.87, 0.94] · SD/SE 1.07 |
-| `TVKA` | 1.5 | -1.1 ± 1.2 · cov 0.86 [0.81, 0.90] · SD/SE 1.16 | -1.1 ± 1.2 · cov 0.86 [0.81, 0.90] · SD/SE 1.16 | +0.6 ± 1.2 · cov 0.86 [0.81, 0.90] · SD/SE 1.20 | +0.5 ± 1.2 · cov 0.86 [0.82, 0.90] · SD/SE 1.20 |
-| `PROP_ERR` | 0.02 | -0.5 ± 0.5 · cov 0.93 [0.89, 0.96] · SD/SE 1.00 | -0.5 ± 0.5 · cov 0.93 [0.89, 0.96] · SD/SE 1.00 | +0.3 ± 0.5 · cov 0.98 [0.95, 0.99] · SD/SE 0.96 | +0.3 ± 0.5 · cov 0.98 [0.95, 0.99] · SD/SE 0.96 |
-| `omega[ETA_CL,ETA_CL]` | 0.09 | -9.6 ± 2.6 · cov 0.81 [0.76, 0.86] · SD/SE 1.02 | -9.6 ± 2.6 | -10.5 ± 2.8 · cov 0.78 [0.72, 0.82] · SD/SE 1.09 | -10.9 ± 2.8 |
-| `omega[ETA_V,ETA_V]` | 0.04 | -10.0 ± 2.6 · cov 0.80 [0.74, 0.84] · SD/SE 1.01 | -10.0 ± 2.6 | -9.5 ± 2.8 · cov 0.80 [0.74, 0.84] · SD/SE 1.10 | -9.8 ± 2.8 |
-| `omega[ETA_KA,ETA_KA]` | 0.3 | -7.6 ± 2.7 · cov 0.80 [0.75, 0.85] · SD/SE 1.00 | -7.6 ± 2.7 | -11.1 ± 2.5 · cov 0.79 [0.74, 0.84] · SD/SE 0.98 | -11.3 ± 2.5 |
+| `TVCL` | 0.2 | +1.1 ± 0.6 · cov 0.89 [0.85, 0.92] · SD/SE 1.07 | +1.1 ± 0.6 · cov 0.89 [0.85, 0.92] · SD/SE 1.07 | -0.5 ± 0.6 · cov 0.90 [0.86, 0.93] · SD/SE 1.02 | -0.5 ± 0.6 · cov 0.90 [0.86, 0.93] · SD/SE 1.02 |
+| `TVV` | 10 | +0.0 ± 0.4 · cov 0.90 [0.85, 0.93] · SD/SE 1.09 | +0.0 ± 0.4 · cov 0.90 [0.85, 0.93] · SD/SE 1.09 | -0.4 ± 0.4 · cov 0.91 [0.87, 0.94] · SD/SE 1.07 | -0.4 ± 0.4 · cov 0.91 [0.87, 0.94] · SD/SE 1.07 |
+| `TVKA` | 1.5 | -1.1 ± 1.2 · cov 0.86 [0.81, 0.90] · SD/SE 1.16 | -1.1 ± 1.2 · cov 0.86 [0.81, 0.90] · SD/SE 1.16 | +0.5 ± 1.2 · cov 0.86 [0.82, 0.90] · SD/SE 1.20 | +0.5 ± 1.2 · cov 0.86 [0.82, 0.90] · SD/SE 1.20 |
+| `PROP_ERR` | 0.02 | -0.5 ± 0.5 · cov 0.93 [0.89, 0.96] · SD/SE 1.00 | -0.5 ± 0.5 · cov 0.93 [0.89, 0.96] · SD/SE 1.00 | +0.3 ± 0.5 · cov 0.98 [0.95, 0.99] · SD/SE 0.95 | +0.3 ± 0.5 · cov 0.98 [0.95, 0.99] · SD/SE 0.96 |
+| `omega[ETA_CL,ETA_CL]` | 0.09 | -9.6 ± 2.6 · cov 0.81 [0.76, 0.86] · SD/SE 1.02 | -9.6 ± 2.6 | -10.9 ± 2.8 · cov 0.78 [0.72, 0.82] · SD/SE 1.10 | -10.9 ± 2.8 |
+| `omega[ETA_V,ETA_V]` | 0.04 | -10.0 ± 2.6 · cov 0.80 [0.74, 0.84] · SD/SE 1.01 | -10.0 ± 2.6 | -9.8 ± 2.8 · cov 0.79 [0.74, 0.84] · SD/SE 1.10 | -9.8 ± 2.8 |
+| `omega[ETA_KA,ETA_KA]` | 0.3 | -7.6 ± 2.7 · cov 0.80 [0.75, 0.85] · SD/SE 1.00 | -7.6 ± 2.7 | -11.3 ± 2.5 · cov 0.79 [0.73, 0.83] · SD/SE 0.99 | -11.3 ± 2.5 |
 
 **`warfarin_bloq_f25`** (case `warfarin_bloq_f25`, 250 replicates per cell, seed 20261004, LLOQ 3.7865; MANTRA fitter: fit rtr )
 
 | parameter | truth | fit MANTRA / data MANTRA | fit FeRx / data MANTRA | fit MANTRA / data FeRx | fit FeRx / data FeRx |
 |---|---|---|---|---|---|
 | `TVCL` | 0.2 | +1.2 ± 0.6 · cov 0.88 [0.83, 0.91] · SD/SE 1.07 | +1.2 ± 0.6 · cov 0.88 [0.83, 0.91] · SD/SE 1.07 | -0.5 ± 0.6 · cov 0.91 [0.87, 0.94] · SD/SE 1.01 | -0.5 ± 0.6 · cov 0.91 [0.87, 0.94] · SD/SE 1.01 |
-| `TVV` | 10 | -0.2 ± 0.4 · cov 0.88 [0.83, 0.91] · SD/SE 1.07 | -0.2 ± 0.4 · cov 0.88 [0.83, 0.91] · SD/SE 1.07 | -0.2 ± 0.4 · cov 0.92 [0.88, 0.95] · SD/SE 1.05 | -0.2 ± 0.4 · cov 0.92 [0.88, 0.94] · SD/SE 1.05 |
-| `TVKA` | 1.5 | -1.2 ± 1.2 · cov 0.87 [0.82, 0.90] · SD/SE 1.14 | -1.2 ± 1.2 · cov 0.87 [0.82, 0.90] · SD/SE 1.14 | +0.8 ± 1.2 · cov 0.86 [0.81, 0.90] · SD/SE 1.21 | +0.7 ± 1.2 · cov 0.86 [0.81, 0.90] · SD/SE 1.21 |
+| `TVV` | 10 | -0.2 ± 0.4 · cov 0.88 [0.83, 0.91] · SD/SE 1.07 | -0.2 ± 0.4 · cov 0.88 [0.83, 0.91] · SD/SE 1.07 | -0.2 ± 0.4 · cov 0.92 [0.88, 0.94] · SD/SE 1.05 | -0.2 ± 0.4 · cov 0.92 [0.88, 0.94] · SD/SE 1.05 |
+| `TVKA` | 1.5 | -1.2 ± 1.2 · cov 0.87 [0.82, 0.90] · SD/SE 1.14 | -1.2 ± 1.2 · cov 0.87 [0.82, 0.90] · SD/SE 1.14 | +0.7 ± 1.2 · cov 0.86 [0.81, 0.90] · SD/SE 1.21 | +0.7 ± 1.2 · cov 0.86 [0.81, 0.90] · SD/SE 1.21 |
 | `PROP_ERR` | 0.02 | -0.8 ± 0.7 · cov 0.91 [0.87, 0.94] · SD/SE 1.06 | -0.8 ± 0.7 · cov 0.91 [0.87, 0.94] · SD/SE 1.07 | -0.6 ± 0.7 · cov 0.93 [0.89, 0.96] · SD/SE 1.06 | -0.6 ± 0.7 · cov 0.93 [0.89, 0.96] · SD/SE 1.06 |
-| `omega[ETA_CL,ETA_CL]` | 0.09 | -9.5 ± 2.6 · cov 0.81 [0.76, 0.86] · SD/SE 1.01 | -9.5 ± 2.6 | -10.8 ± 2.8 · cov 0.80 [0.75, 0.84] · SD/SE 1.09 | -11.0 ± 2.8 |
-| `omega[ETA_V,ETA_V]` | 0.04 | -10.6 ± 2.6 · cov 0.82 [0.77, 0.86] · SD/SE 1.03 | -10.6 ± 2.6 | -10.6 ± 2.7 · cov 0.80 [0.75, 0.85] · SD/SE 1.06 | -10.7 ± 2.7 |
-| `omega[ETA_KA,ETA_KA]` | 0.3 | -7.3 ± 2.6 · cov 0.82 [0.77, 0.86] · SD/SE 0.99 | -7.3 ± 2.6 | -12.2 ± 2.5 · cov 0.78 [0.72, 0.82] · SD/SE 0.98 | -12.1 ± 2.5 |
+| `omega[ETA_CL,ETA_CL]` | 0.09 | -9.5 ± 2.6 · cov 0.81 [0.76, 0.86] · SD/SE 1.01 | -9.5 ± 2.6 | -11.0 ± 2.8 · cov 0.80 [0.74, 0.84] · SD/SE 1.09 | -11.0 ± 2.8 |
+| `omega[ETA_V,ETA_V]` | 0.04 | -10.6 ± 2.6 · cov 0.82 [0.77, 0.86] · SD/SE 1.03 | -10.6 ± 2.6 | -10.7 ± 2.7 · cov 0.80 [0.75, 0.85] · SD/SE 1.06 | -10.7 ± 2.7 |
+| `omega[ETA_KA,ETA_KA]` | 0.3 | -7.3 ± 2.6 · cov 0.82 [0.77, 0.86] · SD/SE 0.99 | -7.3 ± 2.6 | -12.1 ± 2.5 · cov 0.78 [0.72, 0.82] · SD/SE 0.97 | -12.1 ± 2.5 |
 
 **`warfarin_iov`** (case `warfarin_iov`, 250 replicates per cell, seed 20261004; MANTRA fitter: fit-occasion)
 
@@ -1035,10 +1035,10 @@ Design: for each scenario, datasets are simulated by MANTRA (`mantra simulate --
 | scenario | data from | datasets | both successful | largest median abs estimate difference / truth | median abs objective difference (nats) | max abs objective difference (nats) |
 |---|---|---|---|---|---|---|
 | `warfarin_laplace` | ferx | 250 | 250 | `omega[ETA_V,ETA_V]` 8.2e-05 | 7.7e-07 | 0.0031 |
-| `warfarin_laplace` | mantra | 250 | 249 | `omega[ETA_V,ETA_V]` 1.3e-04 | 1.1e-06 | 0.00573 |
-| `warfarin_block_omega_laplace` | ferx | 250 | 246 | `omega[ETA_KA,ETA_V]` 1.5e-03 | 1.1e-06 | 0.00596 |
+| `warfarin_laplace` | mantra | 250 | 250 | `omega[ETA_V,ETA_V]` 1.3e-04 | 1.0e-06 | 0.00573 |
+| `warfarin_block_omega_laplace` | ferx | 250 | 250 | `omega[ETA_KA,ETA_V]` 1.5e-03 | 1.1e-06 | 0.00596 |
 | `warfarin_block_omega_laplace` | mantra | 250 | 250 | `omega[ETA_KA,ETA_CL]` 1.3e-03 | 1.2e-06 | 0.0374 |
-| `warfarin_bloq_f25` | ferx | 250 | 249 | `omega[ETA_CL,ETA_CL]` 2.8e-05 | 5.0e-08 | 8.56e-05 |
+| `warfarin_bloq_f25` | ferx | 250 | 250 | `omega[ETA_CL,ETA_CL]` 2.8e-05 | 5.0e-08 | 8.56e-05 |
 | `warfarin_bloq_f25` | mantra | 250 | 250 | `omega[ETA_V,ETA_V]` 3.5e-05 | 9.4e-08 | 0.000652 |
 | `warfarin_iov` | ferx | 250 | 213 | `omega[ETA_V,ETA_V]` 1.9e-04 | 1.4e-06 | 0.0243 |
 | `warfarin_iov` | mantra | 250 | 223 | `omega[ETA_V,ETA_V]` 2.7e-04 | 3.5e-06 | 0.0772 |
@@ -1050,13 +1050,12 @@ Design: for each scenario, datasets are simulated by MANTRA (`mantra simulate --
 - `warfarin_laplace`, fit mantra / data ferx, `omega[ETA_CL,ETA_CL]`: SD/SE 1.10, coverage 0.78 [0.72, 0.82]
 - `warfarin_laplace`, fit mantra / data ferx, `omega[ETA_V,ETA_V]`: SD/SE 1.07, coverage 0.81 [0.75, 0.85]
 - `warfarin_laplace`, fit mantra / data ferx, `omega[ETA_KA,ETA_KA]`: SD/SE 0.98, coverage 0.77 [0.71, 0.82]
-- `warfarin_laplace`, fit mantra / data mantra, `omega[ETA_CL,ETA_CL]`: SD/SE 1.02, coverage 0.81 [0.76, 0.85]
-- `warfarin_laplace`, fit mantra / data mantra, `omega[ETA_V,ETA_V]`: SD/SE 1.03, coverage 0.81 [0.76, 0.85]
+- `warfarin_laplace`, fit mantra / data mantra, `omega[ETA_CL,ETA_CL]`: SD/SE 1.02, coverage 0.81 [0.76, 0.86]
+- `warfarin_laplace`, fit mantra / data mantra, `omega[ETA_V,ETA_V]`: SD/SE 1.02, coverage 0.81 [0.76, 0.86]
 - `warfarin_laplace`, fit mantra / data mantra, `omega[ETA_KA,ETA_KA]`: SD/SE 0.98, coverage 0.83 [0.78, 0.87]
-- `warfarin_block_omega_laplace`, fit mantra / data ferx, `TVKA`: SD/SE 1.20, coverage 0.86 [0.81, 0.90]
-- `warfarin_block_omega_laplace`, fit mantra / data ferx, `omega[ETA_CL,ETA_CL]`: SD/SE 1.09, coverage 0.78 [0.72, 0.82]
-- `warfarin_block_omega_laplace`, fit mantra / data ferx, `omega[ETA_V,ETA_V]`: SD/SE 1.10, coverage 0.80 [0.74, 0.84]
-- `warfarin_block_omega_laplace`, fit mantra / data ferx, `omega[ETA_KA,ETA_KA]`: SD/SE 0.98, coverage 0.79 [0.74, 0.84]
+- `warfarin_block_omega_laplace`, fit mantra / data ferx, `omega[ETA_CL,ETA_CL]`: SD/SE 1.10, coverage 0.78 [0.72, 0.82]
+- `warfarin_block_omega_laplace`, fit mantra / data ferx, `omega[ETA_V,ETA_V]`: SD/SE 1.10, coverage 0.79 [0.74, 0.84]
+- `warfarin_block_omega_laplace`, fit mantra / data ferx, `omega[ETA_KA,ETA_KA]`: SD/SE 0.99, coverage 0.79 [0.73, 0.83]
 - `warfarin_block_omega_laplace`, fit ferx / data mantra, `TVKA`: SD/SE 1.16, coverage 0.86 [0.81, 0.90]
 - `warfarin_block_omega_laplace`, fit mantra / data mantra, `TVKA`: SD/SE 1.16, coverage 0.86 [0.81, 0.90]
 - `warfarin_block_omega_laplace`, fit mantra / data mantra, `omega[ETA_CL,ETA_CL]`: SD/SE 1.02, coverage 0.81 [0.76, 0.86]
@@ -1064,9 +1063,9 @@ Design: for each scenario, datasets are simulated by MANTRA (`mantra simulate --
 - `warfarin_block_omega_laplace`, fit mantra / data mantra, `omega[ETA_KA,ETA_KA]`: SD/SE 1.00, coverage 0.80 [0.75, 0.85]
 - `warfarin_bloq_f25`, fit ferx / data ferx, `TVKA`: SD/SE 1.21, coverage 0.86 [0.81, 0.90]
 - `warfarin_bloq_f25`, fit mantra / data ferx, `TVKA`: SD/SE 1.21, coverage 0.86 [0.81, 0.90]
-- `warfarin_bloq_f25`, fit mantra / data ferx, `omega[ETA_CL,ETA_CL]`: SD/SE 1.09, coverage 0.80 [0.75, 0.84]
+- `warfarin_bloq_f25`, fit mantra / data ferx, `omega[ETA_CL,ETA_CL]`: SD/SE 1.09, coverage 0.80 [0.74, 0.84]
 - `warfarin_bloq_f25`, fit mantra / data ferx, `omega[ETA_V,ETA_V]`: SD/SE 1.06, coverage 0.80 [0.75, 0.85]
-- `warfarin_bloq_f25`, fit mantra / data ferx, `omega[ETA_KA,ETA_KA]`: SD/SE 0.98, coverage 0.78 [0.72, 0.82]
+- `warfarin_bloq_f25`, fit mantra / data ferx, `omega[ETA_KA,ETA_KA]`: SD/SE 0.97, coverage 0.78 [0.72, 0.82]
 - `warfarin_bloq_f25`, fit mantra / data mantra, `omega[ETA_CL,ETA_CL]`: SD/SE 1.01, coverage 0.81 [0.76, 0.86]
 - `warfarin_bloq_f25`, fit mantra / data mantra, `omega[ETA_V,ETA_V]`: SD/SE 1.03, coverage 0.82 [0.77, 0.86]
 - `warfarin_bloq_f25`, fit mantra / data mantra, `omega[ETA_KA,ETA_KA]`: SD/SE 0.99, coverage 0.82 [0.77, 0.86]
@@ -1099,7 +1098,7 @@ Design: for each scenario, datasets are simulated by MANTRA (`mantra simulate --
 | FeRx `simulate_with_seed` | 1e-13 / 1e-15 | 2.04e-02 | subject 1, t = 24.0 | 1.2e-06 |
 | MANTRA `simulate` (tsit45) | rtol 1e-8 | 4.19e-08 | subject 19, t = 24.0 | 5.4e-10 |
 
-Failure inventory entries (class and reason per replicate) are in the summary: `warfarin_laplace` 1, `warfarin_block_omega_laplace` 4, `warfarin_bloq_f25` 1, `warfarin_iov` 64, `mm_oral_ode` 487.
+Failure inventory entries (class and reason per replicate) are in the summary: `warfarin_laplace` 0, `warfarin_block_omega_laplace` 0, `warfarin_bloq_f25` 0, `warfarin_iov` 64, `mm_oral_ode` 487.
 
 ## Multi-start robustness (MANTRA vs FeRx)
 

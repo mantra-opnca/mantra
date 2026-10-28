@@ -1,6 +1,10 @@
 {
  "scenario": "warfarin_block_omega_laplace",
  "case": "warfarin_block_omega_laplace",
+ "method": "laplace",
+ "mantra_optimizer": "rtr",
+ "mantra_flags": [],
+ "ferx_method": "laplace",
  "replicates": 250,
  "seed": 20261004,
  "workers": 12,

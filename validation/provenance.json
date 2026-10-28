@@ -841,62 +841,62 @@
    "working_tree_dirty": false
   },
   "validation/ferx/reports/calibration/mm_oral_ode.meta.json": {
-   "finished": "2026-10-17T11:40:28Z",
-   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "finished": "2026-10-28T16:32:36Z",
+   "head": "f30f4274b43dd0ecc56b1c89d75995151ae5e49b",
    "recipe": "ferx-calibration",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/calibration/mm_oral_ode.rows.jsonl": {
-   "finished": "2026-10-17T11:40:28Z",
-   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "finished": "2026-10-28T16:32:36Z",
+   "head": "f30f4274b43dd0ecc56b1c89d75995151ae5e49b",
    "recipe": "ferx-calibration",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/calibration/warfarin_block_omega_laplace.meta.json": {
-   "finished": "2026-10-17T11:40:28Z",
-   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "finished": "2026-10-28T16:32:36Z",
+   "head": "f30f4274b43dd0ecc56b1c89d75995151ae5e49b",
    "recipe": "ferx-calibration",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/calibration/warfarin_block_omega_laplace.rows.jsonl": {
-   "finished": "2026-10-17T11:40:28Z",
-   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "finished": "2026-10-28T16:32:36Z",
+   "head": "f30f4274b43dd0ecc56b1c89d75995151ae5e49b",
    "recipe": "ferx-calibration",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/calibration/warfarin_bloq_f25.meta.json": {
-   "finished": "2026-10-17T11:40:28Z",
-   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "finished": "2026-10-28T16:32:36Z",
+   "head": "f30f4274b43dd0ecc56b1c89d75995151ae5e49b",
    "recipe": "ferx-calibration",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/calibration/warfarin_bloq_f25.rows.jsonl": {
-   "finished": "2026-10-17T11:40:28Z",
-   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "finished": "2026-10-28T16:32:36Z",
+   "head": "f30f4274b43dd0ecc56b1c89d75995151ae5e49b",
    "recipe": "ferx-calibration",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/calibration/warfarin_iov.meta.json": {
-   "finished": "2026-10-17T11:40:28Z",
-   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "finished": "2026-10-28T16:32:36Z",
+   "head": "f30f4274b43dd0ecc56b1c89d75995151ae5e49b",
    "recipe": "ferx-calibration",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/calibration/warfarin_iov.rows.jsonl": {
-   "finished": "2026-10-17T11:40:28Z",
-   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "finished": "2026-10-28T16:32:36Z",
+   "head": "f30f4274b43dd0ecc56b1c89d75995151ae5e49b",
    "recipe": "ferx-calibration",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/calibration/warfarin_laplace.meta.json": {
-   "finished": "2026-10-17T11:40:28Z",
-   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "finished": "2026-10-28T16:32:36Z",
+   "head": "f30f4274b43dd0ecc56b1c89d75995151ae5e49b",
    "recipe": "ferx-calibration",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/calibration/warfarin_laplace.rows.jsonl": {
-   "finished": "2026-10-17T11:40:28Z",
-   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "finished": "2026-10-28T16:32:36Z",
+   "head": "f30f4274b43dd0ecc56b1c89d75995151ae5e49b",
    "recipe": "ferx-calibration",
    "working_tree_dirty": false
   },
@@ -1015,8 +1015,8 @@
    "working_tree_dirty": false
   },
   "validation/ferx/reports/calibration_summary.json": {
-   "finished": "2026-10-17T11:40:28Z",
-   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "finished": "2026-10-28T16:32:36Z",
+   "head": "f30f4274b43dd0ecc56b1c89d75995151ae5e49b",
    "recipe": "ferx-calibration",
    "working_tree_dirty": false
   },
@@ -1045,8 +1045,8 @@
    "working_tree_dirty": false
   },
   "validation/ferx/reports/ferx_simulate_ode_check.json": {
-   "finished": "2026-10-17T11:40:28Z",
-   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "finished": "2026-10-28T16:32:36Z",
+   "head": "f30f4274b43dd0ecc56b1c89d75995151ae5e49b",
    "recipe": "ferx-calibration",
    "working_tree_dirty": false
   },

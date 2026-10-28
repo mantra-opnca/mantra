@@ -576,7 +576,7 @@
    "seconds": 124.4
   },
   "ferx-calibration": {
-   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "head": "f30f4274b43dd0ecc56b1c89d75995151ae5e49b",
    "reports": [
     "validation/ferx/reports/calibration/mm_oral_ode.meta.json",
     "validation/ferx/reports/calibration/mm_oral_ode.rows.jsonl",
@@ -591,7 +591,7 @@
     "validation/ferx/reports/calibration_summary.json",
     "validation/ferx/reports/ferx_simulate_ode_check.json"
    ],
-   "seconds": 114.6
+   "seconds": 8.9
   },
   "ferx-efficiency": {
    "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",

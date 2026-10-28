@@ -1,6 +1,15 @@
 {
  "scenario": "mm_oral_ode",
  "case": "mm_oral_ode",
+ "method": "laplace",
+ "mantra_optimizer": "rtr",
+ "mantra_flags": [
+  "--rtr-curvature",
+  "adaptive",
+  "--eta-predictor",
+  "accepted-step"
+ ],
+ "ferx_method": "laplace",
  "replicates": 250,
  "seed": 20261004,
  "workers": 12,
