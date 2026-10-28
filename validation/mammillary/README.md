@@ -515,6 +515,113 @@ Computed at `3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12` (working tree dirty: true
 
 ![Reference agreement by dimension and cost by dimension](assets/matrix-exponential-backend.png)
 
+## Complex administration (issue #171)
+
+A `complex` dosing mode (and the route-set `extravascular: {kind: "complex"}`) splits each
+instantaneous oral dose between depots and a closed-form absorption submodel; a depot may declare a
+`release` (its share enters at a constant rate over a duration after a lag); and the Savic transit
+submodel (a `Gamma(N, ktr)` input into central, `N` fitted) now executes in this kernel. The
+motivating case is `fixtures/mammillary_complex_transit_late_depot.model.json`: 70% of each dose is
+absorbed by the transit input, and 30% enters a late depot over 3 h, starting 4 h after the dose,
+then leaves first-order; a two-compartment disposition. The grammar, the share rules and the
+refusals are in `docs/model-ir.md`.
+
+**Against two independent oracles.** `crates/mantra-engine/examples/mammillary_complex_independent_oracle_validation.rs`
+puts a random effect on every individual parameter and runs three doses (0, 12, 24 h) with reads on
+a 0.25 h grid and just either side of every release-window edge. Oracle A superposes the transit
+share, by adaptive-Simpson quadrature of the Gamma input against the disposition modes
+(`mantra_reference::transit_absorption`), with the depot share, by the matrix exponential of the
+depot-and-disposition system with the release rate as an augmented input column, stepped edge to
+edge (`mantra_reference::ode::expm`). Oracle B integrates the whole forced system as one ODE by RK4
+(`mantra_reference::generic_ode_transit`). Neither shares an algorithm with the production kernel.
+
+<!-- complex-oracle:start -->
+| oracle | max relative error of the concentration |
+|---|---:|
+| A: transit quadrature + depot matrix exponential | 2.4e-12 |
+| B: one RK4 integration of the forced system | 2.4e-12 |
+| B against itself at twice the step | 7.0e-13 |
+| A against B | 2.9e-13 |
+<!-- complex-oracle:end -->
+
+The first-order eta derivatives reach every kinetic and timing quantity (the transit rate and shape,
+the late depot's rate, the split fraction, the release's duration and lag) and are held to
+Richardson-extrapolated central differences of oracle A; "relative" is the error over the largest
+derivative of that parameter.
+
+<!-- complex-sensitivities:start -->
+| parameter (eta of) | max abs error | largest derivative | relative |
+|---|---:|---:|---:|
+| CL | 1.6e-12 | 9.0e-01 | 1.8e-12 |
+| V | 2.5e-12 | 1.0e+00 | 2.4e-12 |
+| Q | 1.4e-12 | 3.5e-01 | 4.1e-12 |
+| VP | 1.0e-12 | 3.2e-01 | 3.3e-12 |
+| KTR | 3.6e-12 | 1.4e+00 | 2.5e-12 |
+| NTR | 7.5e-12 | 1.6e+00 | 4.7e-12 |
+| KA_LATE | 2.6e-12 | 1.9e-01 | 1.4e-11 |
+| F_LATE | 1.9e-12 | 6.1e-01 | 3.2e-12 |
+| D_LATE | 4.5e-12 | 3.8e-01 | 1.2e-11 |
+| LAG_LATE | 2.6e-11 | 6.0e-01 | 4.3e-11 |
+<!-- complex-sensitivities:end -->
+
+The engine's own tests (`crates/mantra-engine/tests/mammillary_complex.rs`) add: a transit submodel
+equals `transit_absorption_linear` at every order (fitted and fixed shape); a release equals a
+zero-order depot fed by the equivalent lagged finite-duration dose; a complex dose equals its shares
+run one mechanism at a time; second-order derivatives against central differences; the route form
+scopes its bioavailability to the oral route; non-transit complex dosing carries across occasion
+boundaries; and every refusal is named.
+
+**Parameter recovery.** `validation/scripts/generate_mammillary_complex_population.py` simulates 40
+subjects (three 100 mg doses, 25 samples each, log-normal IIV on CL, V and ktr, combined residual
+error) with SciPy alone (`solve_ivp` with the transit input from `scipy.stats.gamma`). `mantra fit`
+with the default `rtr` optimizer, from a start displaced on every parameter, recovers the truth; the
+standard errors are the fit's own qualified uncertainty report. Every estimate lies within three
+standard errors of the truth (asserted). The relative errors are reported, not bounded: the late
+depot's absorption rate is the least informed (its SE is about 20% of the estimate), and its error is
+within one SE.
+
+<!-- complex-recovery:start -->
+| parameter | truth | start | estimate | SE | error | error / SE |
+|---|---:|---:|---:|---:|---:|---:|
+| CL | 4 | 5 | 4.092 | 0.2 | +2.3% | +0.46 |
+| V | 30 | 24 | 30.15 | 1.6 | +0.5% | +0.09 |
+| Q | 6 | 4.5 | 6.698 | 0.5 | +11.6% | +1.39 |
+| VP | 50 | 65 | 47.76 | 2.3 | -4.5% | -0.96 |
+| KTR | 2.5 | 1.8 | 2.518 | 0.17 | +0.7% | +0.11 |
+| NTR | 3.5 | 2.4 | 3.392 | 0.08 | -3.1% | -1.35 |
+| KA_LATE | 0.6 | 0.9 | 0.7375 | 0.15 | +22.9% | +0.93 |
+| F_LATE | 0.3 | 0.45 | 0.2879 | 0.016 | -4.0% | -0.75 |
+| D_LATE | 3 | 2 | 3.156 | 0.32 | +5.2% | +0.49 |
+| LAG_LATE | 4 | 3 | 4.07 | 0.17 | +1.7% | +0.41 |
+<!-- complex-recovery:end -->
+
+Two misspecified declarations fitted to the same data are the controls: (a) the transit share
+replaced by first-order absorption, and (b) the late share entering its depot at once (no release).
+Each converges, and each is worse than the complex model by far more than any parameter count could
+account for (asserted at 20 objective units).
+
+<!-- complex-controls:start -->
+| model | objective | vs complex | iterations | converged |
+|---|---:|---:|---:|---|
+| complex (transit + released depot) | -559.75 | — | 44 | yes |
+| control (a): first-order in place of transit | -72.31 | +487.44 | 102 | yes |
+| control (b): late share enters its depot at once | -404.10 | +155.65 | 152 | yes |
+<!-- complex-controls:end -->
+
+![Complex administration: the two shares of one dose against both oracles, and the controls](assets/complex-administration.png)
+
+Regenerated by `just validation` (the example, the generator, the three fits and
+`validation/scripts/mammillary_complex_evidence.py`, which asserts every claim above and renders
+these tables and the figure).
+
+**Found along the way, and fixed.** A series-covariate breakpoint replaced the disposition without
+folding an absorption history into the state, so a dose given before the breakpoint was read back
+through the new disposition from its own dose time; it is now folded exactly as at an occasion
+boundary (`an_absorption_history_crosses_a_series_covariate_breakpoint_like_depot_state`, against a
+bolus depot at the same rate). And a zero-order depot infusion's static stop rebuilt the forcing
+left by another, still running infusion as a constant, dropping its derivative through the depot's
+fraction (`overlapping_zero_order_depot_infusions_keep_their_fraction_derivative`).
+
 ## Capability boundary (not validated here — explicit gaps)
 
 - **More than 3 peripheral compartments on the analytical kernel**: mathematically impossible for a
@@ -542,12 +649,11 @@ Computed at `3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12` (working tree dirty: true
   order by the jet reference (`backend_post_dose`, two depots splitting each dose by fitted
   fractions, the fraction a reference coordinate), on the matrix-exponential backend; on the
   analytical backend by the forced-backend agreement through the fourth order.
-- **Depot-to-depot chaining (transit absorption, Savic-style continuous-shape or fixed-N Erlang),
-  Michaelis-Menten/zero-order elimination as closed-form kernels**: deliberately out of scope —
-  transit absorption is not a compartment-graph extension at all (it needs the regularized
-  incomplete gamma function and its own multi-dose-history handling, a materially different closed
-  form; see `crates/mantra-engine/src/mammillary.rs`'s module doc comment) and MM elimination is
-  nonlinear (out of reach of this eigendecomposition-based kernel regardless — a separate
-  structural component, if promoted). Simultaneous central-direct and depot dosing (e.g. an IV
-  loading dose alongside an oral maintenance regimen) is also out of scope — `compile()` rejects
-  it.
+- **Depot-to-depot chaining, Michaelis-Menten/zero-order elimination as closed-form kernels**:
+  out of scope. Transit absorption is not depot chaining: it executes as a closed-form submodel
+  (issue #171, above), on the analytical backend only (refused on the matrix-exponential one), and
+  not under occasion- or period-level effects or across a series-covariate breakpoint, since a
+  Gamma-density input has no state to carry. MM elimination is nonlinear (out of reach of this
+  eigendecomposition-based kernel regardless — a separate structural component, if promoted).
+  Within one dose, central-direct and depot dosing together is out of scope; a route set
+  (`dosing: {mode: "routes"}`) gives an IV loading dose alongside an oral regimen per event.

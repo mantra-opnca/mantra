@@ -3,6 +3,18 @@
   "issue": 34,
   "rows": [
     {
+      "fixture": "fixtures/mammillary_complex_routes_iv.model.json",
+      "kind": "mammillary_linear",
+      "reason": "unsupported feature: a mammillary_linear component cannot be written as a generic_ode exactly: a complex administration (depots plus a closed-form absorption submodel sharing each dose) has no ODE form here (issue #34)",
+      "status": "refused"
+    },
+    {
+      "fixture": "fixtures/mammillary_complex_transit_late_depot.model.json",
+      "kind": "mammillary_linear",
+      "reason": "unsupported feature: a mammillary_linear component cannot be written as a generic_ode exactly: a complex administration (depots plus a closed-form absorption submodel sharing each dose) has no ODE form here (issue #34)",
+      "status": "refused"
+    },
+    {
       "accepted_shapes": [
         "extravascular finite-duration"
       ],
@@ -2520,6 +2532,24 @@
       "fixture": "validation/linear_algebra/fixtures/solve_initial.model.json",
       "kind": "one_compartment_linear",
       "reason": "validation error: the one_compartment_linear component written as a generic_ode: validation error: linear_algebra is not supported in generic_ode derivatives or in the individual parameters they reference",
+      "status": "refused"
+    },
+    {
+      "fixture": "validation/mammillary/fixtures/complex_control_no_release.model.json",
+      "kind": "mammillary_linear",
+      "reason": "unsupported feature: a mammillary_linear component cannot be written as a generic_ode exactly: a complex administration (depots plus a closed-form absorption submodel sharing each dose) has no ODE form here (issue #34)",
+      "status": "refused"
+    },
+    {
+      "fixture": "validation/mammillary/fixtures/complex_control_no_transit.model.json",
+      "kind": "mammillary_linear",
+      "reason": "unsupported feature: a mammillary_linear component cannot be written as a generic_ode exactly: a complex administration (depots plus a closed-form absorption submodel sharing each dose) has no ODE form here (issue #34)",
+      "status": "refused"
+    },
+    {
+      "fixture": "validation/mammillary/fixtures/complex_recovery_start.model.json",
+      "kind": "mammillary_linear",
+      "reason": "unsupported feature: a mammillary_linear component cannot be written as a generic_ode exactly: a complex administration (depots plus a closed-form absorption submodel sharing each dose) has no ODE form here (issue #34)",
       "status": "refused"
     },
     {

@@ -1979,6 +1979,49 @@
    "after": [],
    "command": "just iterative-two-stage",
    "seconds": 6.0
+  },
+  {
+   "command": "./target/release/examples/mammillary_complex_independent_oracle_validation",
+   "seconds": 10.0,
+   "after": [
+    23,
+    59
+   ]
+  },
+  {
+   "command": "python3 validation/scripts/generate_mammillary_complex_population.py .",
+   "seconds": 9.3,
+   "after": [
+    306
+   ]
+  },
+  {
+   "command": "./target/release/mantra fit validation/mammillary/fixtures/complex_recovery_start.model.json validation/mammillary/fixtures/complex_population.events.json --max-iterations 300 --output validation/mammillary/reports/complex_recovery_fit.json",
+   "seconds": 19.4,
+   "after": [
+    307
+   ]
+  },
+  {
+   "command": "./target/release/mantra fit validation/mammillary/fixtures/complex_control_no_transit.model.json validation/mammillary/fixtures/complex_population.events.json --max-iterations 300 --output validation/mammillary/reports/complex_control_no_transit_fit.json",
+   "seconds": 10.9,
+   "after": [
+    308
+   ]
+  },
+  {
+   "command": "./target/release/mantra fit validation/mammillary/fixtures/complex_control_no_release.model.json validation/mammillary/fixtures/complex_population.events.json --max-iterations 300 --output validation/mammillary/reports/complex_control_no_release_fit.json",
+   "seconds": 32.7,
+   "after": [
+    309
+   ]
+  },
+  {
+   "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/mammillary_complex_evidence.py .",
+   "seconds": 1.0,
+   "after": [
+    310
+   ]
   }
  ],
  "epilogue": [

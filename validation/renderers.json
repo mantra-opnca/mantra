@@ -245,6 +245,11 @@
   "write": true
  },
  {
+  "script": "mammillary_complex_evidence.py",
+  "args": [],
+  "write": false
+ },
+ {
   "script": "render_matrix_exponential.py",
   "args": [],
   "write": true

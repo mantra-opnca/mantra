@@ -43,6 +43,8 @@ Every declaration, run on a one-dose subject of each of the four shapes through
 | `mammillary_linear` | dosing: absorption (k0ka) | reject | reject | accept | accept |
 | `mammillary_linear` | dosing: routes {iv, depot} (route set) | accept | accept | accept | reject |
 | `mammillary_linear` | dosing: routes {iv, absorption} (route set) | accept | accept | accept | accept |
+| `mammillary_linear` | dosing: complex (transit + released depot) | reject | reject | accept | reject |
+| `mammillary_linear` | dosing: routes {iv, complex} (route set) | accept | accept | accept | reject |
 | `transit_absorption_linear` | legacy (no routes) | accept | reject | accept | reject |
 | `transit_absorption_linear` | routes: {iv} (route set) | accept | accept | accept | reject |
 | `transit_absorption_linear` | routes: {} (route set) | reject | reject | accept | reject |

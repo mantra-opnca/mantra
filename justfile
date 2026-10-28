@@ -1290,6 +1290,15 @@ validation-serial:
     ./target/release/mantra inspect-model fixtures/mammillary_five_compartment.model.json --output validation/mammillary/reports/five_compartment_inspect.json
     ./target/release/mantra fit fixtures/mammillary_five_compartment.model.json fixtures/mammillary_five_compartment.events.json --max-iterations 100 --output validation/mammillary/reports/five_compartment_fit.json
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/mammillary_matrix_exponential_evidence.py .
+    # Issue #171: complex administration (a transit share and a released-depot share of one dose)
+    # against two independent oracles, then recovered by `rtr` from a SciPy-simulated population
+    # beside two misspecified controls; the script asserts the README's claims and renders it.
+    ./target/release/examples/mammillary_complex_independent_oracle_validation
+    python3 validation/scripts/generate_mammillary_complex_population.py .
+    ./target/release/mantra fit validation/mammillary/fixtures/complex_recovery_start.model.json validation/mammillary/fixtures/complex_population.events.json --max-iterations 300 --output validation/mammillary/reports/complex_recovery_fit.json
+    ./target/release/mantra fit validation/mammillary/fixtures/complex_control_no_transit.model.json validation/mammillary/fixtures/complex_population.events.json --max-iterations 300 --output validation/mammillary/reports/complex_control_no_transit_fit.json
+    ./target/release/mantra fit validation/mammillary/fixtures/complex_control_no_release.model.json validation/mammillary/fixtures/complex_population.events.json --max-iterations 300 --output validation/mammillary/reports/complex_control_no_release_fit.json
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/mammillary_complex_evidence.py .
     # Issue #139: which checked-in generic_ode packages compilation proves affine in their state,
     # and why each of the rest is not; the README's survey tables and figure are rendered from it.
     MANTRA_GENERIC_ODE_AFFINE_TABLE_DIR=$PWD/validation/generic_ode_affine/reports/backend cargo test -q --release -p mantra-engine --test generic_ode_exponential_backend

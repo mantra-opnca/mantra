@@ -351,8 +351,12 @@ validation/likelihood_library/reports/evidence_smoke.json
 validation/linear_algebra/reports/evidence_smoke.json
 validation/linear_algebra/reports/five_by_five_fit_seed1.json
 validation/linear_algebra/reports/solve_fit_seed1.json
+validation/mammillary/reports/complex_control_no_release_fit.json
+validation/mammillary/reports/complex_control_no_transit_fit.json
+validation/mammillary/reports/complex_recovery_fit.json
 validation/mammillary/reports/five_compartment_fit.json
 validation/mammillary/reports/five_compartment_inspect.json
+validation/mammillary/reports/mammillary_complex_transit_late_depot.json
 validation/mammillary/reports/mammillary_dual_absorption.json
 validation/mammillary/reports/mammillary_four_compartment_extravascular.json
 validation/mammillary/reports/mammillary_four_compartment_extravascular_higher_order_smoke.json

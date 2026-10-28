@@ -148,6 +148,28 @@
       "accepts": {
         "extravascular_finite": false,
         "extravascular_instantaneous": true,
+        "iv_bolus": false,
+        "iv_finite": false
+      },
+      "declaration": "dosing: complex (transit + released depot)",
+      "kernel": "mammillary_linear",
+      "route_set": false
+    },
+    {
+      "accepts": {
+        "extravascular_finite": false,
+        "extravascular_instantaneous": true,
+        "iv_bolus": true,
+        "iv_finite": true
+      },
+      "declaration": "dosing: routes {iv, complex}",
+      "kernel": "mammillary_linear",
+      "route_set": true
+    },
+    {
+      "accepts": {
+        "extravascular_finite": false,
+        "extravascular_instantaneous": true,
         "iv_bolus": true,
         "iv_finite": false
       },
