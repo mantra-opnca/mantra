@@ -1,13 +1,17 @@
 {
  "issue": 231,
- "baseline": "0e28ac8a92d645151aa188d0d85ecb8108c3343e",
- "head": "0e28ac8a92d645151aa188d0d85ecb8108c3343e",
+ "baseline": "6df42ebe73572513d3335b0464b3525c907e5fce",
+ "head": "cb049d8fe6534c80909357bf50b24faa12426474",
  "working_tree_dirty": true,
  "filter": null,
  "cases": 255,
- "identical": 255,
- "expected_differences": [],
- "expected_patterns": [],
+ "identical": 254,
+ "expected_differences": [
+  "cli/help/fit"
+ ],
+ "expected_patterns": [
+  "cli/help/fit"
+ ],
  "unexpected_differences": [],
  "expected_patterns_without_a_difference": [],
  "passed": true,
@@ -257,8 +261,8 @@
    "new": "041bfd35886b2ddfe64e222a9daa8be74a4a0a4b5fbc4af7ea2eb1461108bf2c"
   },
   "cli/help/fit": {
-   "baseline": "83b7e473cf9f1737446a204715a1cf1d12ad3b05d3f5b628eb22aa623f595b77",
-   "new": "83b7e473cf9f1737446a204715a1cf1d12ad3b05d3f5b628eb22aa623f595b77"
+   "baseline": "ffe5f14fe40d3fb3754da4d79f22f709669f87735d93ddbdac119788e6cd867b",
+   "new": "816f6df61d6079419c7c088536313c5b0b9ca87b5074779f8535580dc1a114f7"
   },
   "cli/help/fit-group": {
    "baseline": "386bcff4384152cec85458498d14f8a0d11bd18bc501c24f954ee4c812a64521",
