@@ -282,8 +282,17 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
             StageHeader {
                 stage_id: stage_id.into(),
                 objective_name: fit.evaluation.declaration.objective_name.clone(),
-                population_objective: PopulationObjective::first_order_at(
-                    fit.evaluation.declaration.linearization,
+                // The law the evaluation declares, the prior-moment law by its rule (issue
+                // #222), never relabelled as the first-order law.
+                population_objective: PopulationObjective::of_law(
+                    match fit.evaluation.declaration.moment_rule {
+                        Some(rule) => {
+                            mantra_information::first_order_gaussian::GaussianLaw::PriorMoment(rule)
+                        }
+                        None => mantra_information::first_order_gaussian::GaussianLaw::Linearized(
+                            fit.evaluation.declaration.linearization,
+                        ),
+                    },
                     fit.evaluation.declaration.model_fisher_variant,
                 ),
                 optimizer: fit.optimizer.clone(),

@@ -20,10 +20,11 @@
 //! the one differentiated law, so an accepted trial's derivatives are the next iteration's.
 
 use mantra_data::SegmentedPopulation;
+use mantra_information::first_order_gaussian::GaussianLaw;
 use mantra_information::linearization::LinearizationPoint;
 use mantra_information::{
-    first_order_gaussian_evaluation, FirstOrderBlock, FirstOrderEvaluation,
-    FirstOrderInformationVariant, FirstOrderParameterLayout, FirstOrderWant,
+    FirstOrderBlock, FirstOrderEvaluation, FirstOrderInformationVariant, FirstOrderParameterLayout,
+    FirstOrderWant,
 };
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
@@ -193,7 +194,7 @@ struct Episode<'a> {
     policy: &'a RuntimePolicy,
     config: &'a FitConfig,
     rules: FisherRaoTrustRegionPolicy,
-    point: LinearizationPoint,
+    law: GaussianLaw,
     variant: FirstOrderInformationVariant,
     map: FirstOrderChartMap,
     layout: FirstOrderParameterLayout,
@@ -205,10 +206,10 @@ struct Episode<'a> {
 impl Episode<'_> {
     fn evaluate(&mut self, plan: &ExecutableModelPlan) -> Result<FirstOrderEvaluation> {
         self.evaluations += 1;
-        first_order_gaussian_evaluation(
+        mantra_information::first_order_gaussian::gaussian_law_evaluation(
             plan,
             self.population,
-            self.point,
+            self.law,
             self.variant,
             FirstOrderWant::ValueScoreFisher,
             self.policy,
@@ -367,7 +368,7 @@ pub fn fit_first_order_gaussian(
     let bound = crate::dispatch::bind_for_fit(initial, population)?;
     let initial = bound.as_ref();
     crate::catalog::validate_plan_structure(initial, ENTRY_POINT)?;
-    let (point, variant) = config
+    let (law, variant) = config
         .population_objective
         .first_order_law()
         .expect("checked by validate_population_objective");
@@ -381,7 +382,7 @@ pub fn fit_first_order_gaussian(
         policy,
         config,
         rules,
-        point,
+        law,
         variant,
         layout,
         map,
@@ -754,7 +755,7 @@ fn finish(
              under the relative chart-unit ridge schedule; step control {}",
             METRIC,
             episode.variant.name(),
-            mantra_information::first_order_objective_name(episode.point),
+            episode.law.objective_name(),
             rules.step_control.name()
         ),
         step_control: rules.step_control,
@@ -790,7 +791,7 @@ fn conditional_report(
     Vec<FirstOrderConditionalMode>,
     Option<crate::ConditionalHessianAudit>,
 ) {
-    if episode.point != LinearizationPoint::ConditionalMode {
+    if episode.law != GaussianLaw::Linearized(LinearizationPoint::ConditionalMode) {
         return (Vec::new(), None);
     }
     let policy = RuntimePolicy {
@@ -815,7 +816,7 @@ fn conditional_report(
             converged: subject.converged,
         })
         .collect();
-    let objective = mantra_information::first_order_objective_name(episode.point);
+    let objective = episode.law.objective_name();
     let threshold = match episode.config.conditional_hessian_flag_below() {
         Ok(threshold) => threshold,
         Err(error) => {

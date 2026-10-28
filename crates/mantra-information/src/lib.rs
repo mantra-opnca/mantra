@@ -160,6 +160,7 @@ mod frem_term;
 pub mod laplace_expected;
 pub mod linearization;
 pub mod monte_carlo;
+pub mod prior_moment_gaussian;
 pub use first_order_gaussian::{
     first_order_gaussian_declaration, first_order_gaussian_evaluation, first_order_gaussian_layout,
     first_order_objective_name, FirstOrderBlock, FirstOrderBlockSpan, FirstOrderEndpointScale,
@@ -331,6 +332,14 @@ pub enum InformationKind {
             skip_serializing_if = "linearization::LinearizationPoint::is_zero"
         )]
         linearization: linearization::LinearizationPoint,
+    },
+    /// The Fisher information of each subject's `PriorMomentGaussianContinuous` law (issue #222,
+    /// research pilot, `prior_moment_gaussian`): the Gaussian with the observed records' prior
+    /// moments under a fixed product Gauss-Hermite rule, over the same `[fixed; residual;
+    /// omega_log_cholesky]` layout, exact in theta for that finite rule.
+    PriorMomentGaussianFisherRao {
+        variant: first_order_marginal::FirstOrderInformationVariant,
+        points_per_dimension: u8,
     },
 }
 
@@ -2718,6 +2727,12 @@ fn information_decomposition_in_region(
             "the first-order Fisher-Rao information at the conditional mode is the metric of the \
              FirstOrderConditionalGaussianContinuous objective and is reported by its evaluation \
              (`first_order_gaussian_evaluation`), not by this dispatcher (issue #222)"
+                .into(),
+        )),
+        InformationKind::PriorMomentGaussianFisherRao { .. } => Err(MantraError::Unsupported(
+            "the PriorMomentGaussianContinuous information is the metric of that objective and is \
+             reported by its evaluation (`gaussian_law_evaluation`), not by this dispatcher \
+             (issue #222)"
                 .into(),
         )),
         InformationKind::FixedEffectConditionalGaussNewtonLatentModes => {

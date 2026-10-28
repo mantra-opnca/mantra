@@ -57,7 +57,14 @@ named (`fixed_point`, `laplace_resolved`, `laplace_increase`, `budget`, `failed_
 ...); a failed subject refuses the iteration by default, never leaves `N`. Its result carries a
 latent seed that a following stage uses by default (`StageRequest::latent_seed`,
 `FitConfig::latent_start`): it only starts the destination's searches. Linear-Gaussian EM/ECM and
-complete-data stationarity oracles are in `mantra-reference`'s `em.rs`.
+complete-data stationarity oracles are in `mantra-reference`'s `em.rs`. `PriorMomentGaussianContinuous` (issue #222, research pilot,
+`docs/lower-laplace.md`) is a third Gaussian law of the records beside the two first-order ones
+(`GaussianLaw::PriorMoment`, `FitConfig::population_objective`): the records' prior moments under a
+fixed closed-form product Gauss-Hermite rule (3 or 5 points per dimension) in the moving basis'
+whitened coordinates, its score and Fisher from the same law assembly
+(`mantra-information`'s `prior_moment_gaussian.rs`), refused by name outside single-level plans of at
+most three effects with an additive residual; it is not promoted, and its preregistered comparison is
+`validation/prior_moment_gaussian/`.
 
 ## Scientific constraints
 

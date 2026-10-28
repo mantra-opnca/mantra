@@ -329,7 +329,7 @@ fn an_ill_declared_request_is_refused_before_any_stage_runs() {
     );
     let mut wrong = laplace_stage("a", None);
     wrong.optimizer = OptimizerKind::FullFisherRaoTrustRegion;
-    refuse(vec![wrong], "declare it");
+    refuse(vec![wrong], "declare one");
     let mut back = laplace_stage("a", None);
     back.on_failure = StageFailurePolicy::Fallback { stage: "a".into() };
     refuse(vec![back], "not a later stage");

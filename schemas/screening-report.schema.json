@@ -7372,6 +7372,34 @@
             "first_order_fisher_rao"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The Fisher information of each subject's `PriorMomentGaussianContinuous` law (issue #222,\nresearch pilot, `prior_moment_gaussian`): the Gaussian with the observed records' prior\nmoments under a fixed product Gauss-Hermite rule, over the same `[fixed; residual;\nomega_log_cholesky]` layout, exact in theta for that finite rule.",
+          "properties": {
+            "prior_moment_gaussian_fisher_rao": {
+              "properties": {
+                "points_per_dimension": {
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "variant": {
+                  "$ref": "#/$defs/FirstOrderInformationVariant"
+                }
+              },
+              "required": [
+                "variant",
+                "points_per_dimension"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "prior_moment_gaussian_fisher_rao"
+          ],
+          "type": "object"
         }
       ]
     },

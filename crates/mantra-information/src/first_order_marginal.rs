@@ -756,7 +756,7 @@ pub(crate) fn record_terms_at<S: Real>(
 
 /// Lower Cholesky factor, `None` when the matrix is not positive definite.
 #[allow(clippy::needless_range_loop)]
-fn cholesky_of<S: Real>(m: &[Vec<S>]) -> Option<Vec<Vec<S>>> {
+pub(crate) fn cholesky_of<S: Real>(m: &[Vec<S>]) -> Option<Vec<Vec<S>>> {
     // The factorization's acceptance is the plain f64 one, so a value and its tangent agree on it.
     let values: Vec<Vec<f64>> = m
         .iter()

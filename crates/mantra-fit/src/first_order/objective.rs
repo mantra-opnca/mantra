@@ -1,7 +1,9 @@
 //! Which population objective a fit optimizes, and the declared rules of the first-order
 //! Fisher-Rao recovery step (issue #305).
 
+use mantra_information::first_order_gaussian::GaussianLaw;
 use mantra_information::linearization::LinearizationPoint;
+use mantra_information::prior_moment_gaussian::PriorMomentRule;
 use mantra_information::FirstOrderInformationVariant;
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
@@ -39,6 +41,18 @@ pub enum PopulationObjective {
         #[serde(default, skip_serializing_if = "is_full")]
         information: FirstOrderInformationVariant,
     },
+    /// The Gaussian projection of each subject's marginal observation law: the observed records'
+    /// prior moments under a fixed product Gauss-Hermite rule in the prior's whitened coordinates
+    /// (issue #222, research pilot, `mantra_information::prior_moment_gaussian`). A named law, not
+    /// an approximation of `LaplaceContinuous` or of the marginal likelihood; declared for
+    /// single-level plans of at most three random effects with an additive residual. Only
+    /// [`OptimizerKind::FullFisherRaoTrustRegion`] optimizes it.
+    PriorMomentGaussianContinuous {
+        #[serde(default)]
+        rule: PriorMomentRule,
+        #[serde(default, skip_serializing_if = "is_full")]
+        information: FirstOrderInformationVariant,
+    },
     /// The iterative two-stage recovery stage (issue #307, `docs/iterative-two-stage.md`): an EM
     /// iteration with a Gaussian E-step at each subject's conditional mode, a moment update of
     /// Omega and the declared `ConditionalGaussianMomentSurrogate` for the other parameters, whose
@@ -61,17 +75,32 @@ impl PopulationObjective {
         self.first_order_law().map(|(_, information)| information)
     }
 
-    /// A first-order law's linearization point and information variant (issue #222), `None` for
-    /// every other objective.
-    pub fn first_order_law(&self) -> Option<(LinearizationPoint, FirstOrderInformationVariant)> {
+    /// The Gaussian law of the records a first-order-type objective is (issues #305, #222) and its
+    /// information variant, `None` for every other objective.
+    pub fn first_order_law(&self) -> Option<(GaussianLaw, FirstOrderInformationVariant)> {
         match *self {
-            Self::FirstOrderGaussianContinuous { information } => {
-                Some((LinearizationPoint::Zero, information))
-            }
-            Self::FirstOrderConditionalGaussianContinuous { information } => {
-                Some((LinearizationPoint::ConditionalMode, information))
+            Self::FirstOrderGaussianContinuous { information } => Some((
+                GaussianLaw::Linearized(LinearizationPoint::Zero),
+                information,
+            )),
+            Self::FirstOrderConditionalGaussianContinuous { information } => Some((
+                GaussianLaw::Linearized(LinearizationPoint::ConditionalMode),
+                information,
+            )),
+            Self::PriorMomentGaussianContinuous { rule, information } => {
+                Some((GaussianLaw::PriorMoment(rule), information))
             }
             Self::MarginalIntegral | Self::IterativeTwoStageGaussian => None,
+        }
+    }
+
+    /// The objective whose law is `law` with `information`.
+    pub fn of_law(law: GaussianLaw, information: FirstOrderInformationVariant) -> Self {
+        match law {
+            GaussianLaw::Linearized(point) => Self::first_order_at(point, information),
+            GaussianLaw::PriorMoment(rule) => {
+                Self::PriorMomentGaussianContinuous { rule, information }
+            }
         }
     }
 
@@ -103,6 +132,9 @@ impl PopulationObjective {
             }
             Self::FirstOrderConditionalGaussianContinuous { .. } => {
                 mantra_information::FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE.into()
+            }
+            Self::PriorMomentGaussianContinuous { .. } => {
+                mantra_information::prior_moment_gaussian::PRIOR_MOMENT_GAUSSIAN_OBJECTIVE.into()
             }
             Self::IterativeTwoStageGaussian => {
                 crate::iterative_two_stage::ITERATIVE_TWO_STAGE_OBJECTIVE.into()
@@ -260,9 +292,10 @@ pub(crate) fn validate_population_objective(
     }
     if fits_first_order && !first_order {
         return Err(MantraError::Validation(format!(
-            "{} optimizes the FirstOrderGaussianContinuous objective; declare it \
-             (FitConfig::population_objective; `--population-objective \
-             first-order-gaussian-continuous`) (issue #305)",
+            "{} optimizes a Gaussian law of the records (FirstOrderGaussianContinuous, \
+             FirstOrderConditionalGaussianContinuous or PriorMomentGaussianContinuous); declare \
+             one (FitConfig::population_objective; `--population-objective \
+             first-order-gaussian-continuous`) (issues #305, #222)",
             optimizer.name()
         )));
     }
@@ -315,15 +348,17 @@ pub(crate) fn validate_population_objective(
         ignored.push("fixed_effect_metric");
     }
     match config.population_objective.first_order_law() {
-        Some((LinearizationPoint::Zero, _))
-            if config.conditional_hessian_flag_below.is_some()
-                || config.stopping.conditional_hessian_stop_below.is_some() =>
+        Some((
+            GaussianLaw::Linearized(LinearizationPoint::Zero) | GaussianLaw::PriorMoment(_),
+            _,
+        )) if config.conditional_hessian_flag_below.is_some()
+            || config.stopping.conditional_hessian_stop_below.is_some() =>
         {
             ignored.push("conditional-Hessian audit (the objective has no Laplace blocks)");
         }
         // The conditional law audits its modes at the point it reports, with no per-iteration
         // stop (issue #222).
-        Some((LinearizationPoint::ConditionalMode, _))
+        Some((GaussianLaw::Linearized(LinearizationPoint::ConditionalMode), _))
             if config.stopping.conditional_hessian_stop_below.is_some() =>
         {
             ignored.push(
@@ -342,10 +377,15 @@ pub(crate) fn validate_population_objective(
     if !ignored.is_empty() {
         return Err(MantraError::Validation(if first_order {
             match config.population_objective.first_order_law() {
-                Some((LinearizationPoint::ConditionalMode, _)) => format!(
+                Some((GaussianLaw::Linearized(LinearizationPoint::ConditionalMode), _)) => format!(
                     "the FirstOrderConditionalGaussianContinuous objective linearizes at the \
                      LaplaceContinuous conditional mode and has no marginal approximation, so {} \
                      would have no effect (issue #222)",
+                    ignored.join(", ")
+                ),
+                Some((GaussianLaw::PriorMoment(_), _)) => format!(
+                    "the PriorMomentGaussianContinuous objective has no conditional-mode search and \
+                     no marginal approximation, so {} would have no effect (issue #222)",
                     ignored.join(", ")
                 ),
                 _ => format!(

@@ -277,7 +277,7 @@ fn every_mismatched_request_is_refused_by_name() {
     let error = fit_first_order_gaussian(&start, &population, &policy, &FitConfig::default())
         .unwrap_err()
         .to_string();
-    assert!(error.contains("declare it"), "{error}");
+    assert!(error.contains("declare one"), "{error}");
     let error = fit_with_optimizer(
         OptimizerKind::Rtr,
         &start,

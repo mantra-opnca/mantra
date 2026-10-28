@@ -165,3 +165,56 @@ fn the_conditional_law_fit_reports_its_modes_and_on_a_linear_model_is_the_fo_fit
         "FirstOrderConditionalGaussianContinuous"
     );
 }
+
+/// Issue #222 (research pilot): the prior-moment law is fitted by the same trust-region fitter, as
+/// itself. On a linear Gaussian model its moments are exact, so it is the FO law and the two fits
+/// agree; its result, uncertainty and stage header name it, and its covariance is the inverse of
+/// its own Fisher information.
+#[test]
+fn the_prior_moment_law_fit_is_its_own_estimate_and_on_a_linear_model_is_the_fo_fit() {
+    use mantra_information::prior_moment_gaussian::PriorMomentRule;
+    let (start, population) = lmm();
+    let policy = RuntimePolicy::default();
+    let fo = fit_first_order_gaussian(&start, &population, &policy, &config(FO)).unwrap();
+    let objective = PopulationObjective::PriorMomentGaussianContinuous {
+        rule: PriorMomentRule::new(3).unwrap(),
+        information: FirstOrderInformationVariant::Full,
+    };
+    let prior = fit_first_order_gaussian(&start, &population, &policy, &config(objective)).unwrap();
+    assert!(prior.converged, "{:?}", prior.stop);
+    assert_eq!(
+        prior.evaluation.declaration.objective_name,
+        "PriorMomentGaussianContinuous"
+    );
+    assert!((prior.objective - fo.objective).abs() <= 1e-8 * fo.objective.abs());
+    for (a, b) in prior.model.parameters.iter().zip(&fo.model.parameters) {
+        assert!(
+            (a.value - b.value).abs() <= 1e-5 * b.value.abs().max(1.0),
+            "{}: {} vs {}",
+            a.id.0,
+            a.value,
+            b.value
+        );
+    }
+    let uncertainty = prior.uncertainty.as_ref().unwrap();
+    assert_eq!(uncertainty.objective_name, "PriorMomentGaussianContinuous");
+    let want = inverse(&prior.evaluation.fisher.as_ref().unwrap().values);
+    let got = uncertainty
+        .coordinate_matrix_summary
+        .covariance
+        .as_ref()
+        .unwrap();
+    for (i, row) in want.iter().enumerate() {
+        for (j, value) in row.iter().enumerate() {
+            let scale = (want[i][i] * want[j][j]).sqrt();
+            assert!((got[i][j] - value).abs() <= 1e-9 * scale, "[{i}][{j}]");
+        }
+    }
+    let stage = mantra_fit::stage::StageResult::new(
+        "prior",
+        mantra_fit::stage::StagePayload::FirstOrderGaussian(Box::new(prior)),
+        0.0,
+    );
+    assert_eq!(stage.header.population_objective, objective);
+    stage.verified().unwrap();
+}

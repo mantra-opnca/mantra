@@ -10,6 +10,7 @@ with another tool's FO, FOCE or FOCE-I.
 | `FirstOrderGaussianContinuous` (issue #305) | Gaussian law of the records linearized at `eta = 0` | none: no mode search | `full-fisher-rao-trust-region` |
 | `FirstOrderConditionalGaussianContinuous` | Gaussian law linearized at each subject's exact conditional mode | the `LaplaceContinuous` mode search, differentiated through | `full-fisher-rao-trust-region` |
 | `LaplaceExpectedCurvatureContinuous` | one-node Laplace term with the expected-information curvature | the `LaplaceContinuous` mode search; its exact Hessian defines the mode's sensitivity | every optimizer that takes a marginal approximation (`rtr` the default) |
+| `PriorMomentGaussianContinuous` (research pilot) | Gaussian with the records' prior moments under a fixed Gauss-Hermite rule | none: a fixed rule in the prior's whitened coordinates | `full-fisher-rao-trust-region` |
 
 ## The linearized laws
 
@@ -140,11 +141,75 @@ Censored and aggregate records fail their subject by name.
 On a linear model with an additive residual the expected curvature is the exact one, so the objective
 is `LaplaceContinuous`'s there.
 
+## The prior-moment Gaussian law (research pilot)
+
+`PriorMomentGaussianContinuous` is the pilot proposed on issue #222 (2026-10-28). It is a Gaussian
+projection of each subject's marginal observation law, and a separately named law: not an
+approximation of the Laplace term, nor of the marginal likelihood, and not a relabelled FO law.
+
+With `eta = B(c) w`, where `B B^T = Omega` is the basis that moves with Omega's chart, and
+`w ~ N(0, I)`:
+
+$$
+m_i = \sum_k \omega_k f_i(B w_k), \qquad
+V_i = \sum_k \omega_k (f_i(B w_k) - m_i)(f_i(B w_k) - m_i)^T + R, \qquad
+y_i \sim N(m_i, V_i).
+$$
+
+**The rule.** `(w_k, omega_k)` is a fixed product Gauss-Hermite rule in the prior's whitened
+coordinates, written in closed form with positive weights:
+
+- three points per dimension, `{-sqrt 3, 0, sqrt 3}` with `{1/6, 2/3, 1/6}` (the default);
+- or five (`--prior-moment-nodes 5`).
+
+The rule defines the objective and never changes as the parameters move. The declaration records
+the rule, the factor and its orientation, the eta order, the observation scale and the reduction
+order (node order, the strict reduction).
+
+**What exact moments buy.** With exact moments, `N(m, V)` is the Gaussian closest to the marginal
+law in `KL(p || q)`. Matching two moments says nothing about tails, censoring probabilities or
+held-out log score: that is what the pilot's comparison measures.
+
+**Derivatives.** They are exact for the finite rule (`mantra-information/src/prior_moment_gaussian.rs`).
+The nodes are fixed in `w`, so each coordinate moves the moments differently:
+
+- a fixed effect moves `f(B w_k)` through its own sensitivity;
+- an Omega chart coordinate moves it through `d eta_k / d c_a = (dB/dc_a) w_k`;
+- an additive scale moves only `R`.
+
+The score and the full expected Fisher information of `N(m, V)` come from the first-order laws' own
+assembly (`law_value_and_score`, `law_information`). A fit is a final estimate of this law, with
+the law's own Fisher information as its covariance, as for the first-order laws above.
+
+**Scope.** The plan must be single-level, with at most three random effects, no `same` replica and
+no held group, and an `additive_normal` residual on every endpoint. Anything else is refused by
+name. A mean-dependent residual would have to enter as `E_w[R(w)]`, never `R(0)` or a working
+variance, and is not built. Censored and aggregate records fail their subject. A node whose
+predictions fail fails its subject by name (`node_evaluation`). A failed subject stays in the
+denominator, and no partial objective is reported.
+
+**Gates.** They are in `crates/mantra-information/tests/prior_moment_gaussian.rs`:
+
+- On a linear model with an additive residual, the law is the FO law (value, score and Fisher, to
+  rounding).
+- The value matches the independent reference (`mantra-reference/src/prior_moment.rs`: its own
+  Newton-iterated rule, factor and solve). The plausible wrong law, the zero-centred mean, misses it
+  by more than 0.01 nats.
+- The score matches central differences on every block, Omega included, also at a nearly singular
+  Omega.
+- The Fisher matches the law's information assembled from the reference's moments by central
+  differences.
+- The three-point value is the closed form for an exponential effect, and five points are closer to
+  the exact moments.
+- The evaluation is bitwise thread-invariant, and the refusals hold.
+
+The preregistered comparison with the other objectives is `validation/prior_moment_gaussian/`.
+
 ## Which consumers accept each objective
 
-| consumer | `FirstOrderGaussianContinuous` / `FirstOrderConditionalGaussianContinuous` | `LaplaceExpectedCurvatureContinuous` |
+| consumer | `FirstOrderGaussianContinuous` / `FirstOrderConditionalGaussianContinuous` / `PriorMomentGaussianContinuous` | `LaplaceExpectedCurvatureContinuous` |
 |---|---|---|
-| `mantra evaluate-population` | `--population-objective` | no |
+| `mantra evaluate-population` | `--population-objective` (`--prior-moment-nodes` for the pilot) | no |
 | `mantra fit` | `full-fisher-rao-trust-region` | `rtr`, `bfgs`, `lbfgs`, `rbfgs`, `natural-gradient`, `fisher`, `euclidean` (`--expected-curvature`) |
 | uncertainty | the law's own Fisher information, in the result | the observed Hessian of the objective (`ObservedExpectedCurvatureHessian`); SIR through the same field |
 | conditional-Hessian audit | conditional law only | yes (the exact Hessian, which defines the mode) |

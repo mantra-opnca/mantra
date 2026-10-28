@@ -52,6 +52,11 @@ use crate::linearization::LinearizationPoint;
 use crate::population_conditional_nll_closure::{
     subject_mode_and_sensitivity_moving, OmegaPrecomputedDerivatives,
 };
+use crate::prior_moment_gaussian::{
+    prior_moment_law, require_prior_moment_scope, ObservedRecord, PriorMomentFailure,
+    PriorMomentRule, PRIOR_MOMENT_GAUSSIAN_OBJECTIVE,
+};
+use crate::MovingBasis;
 use crate::{factorization_status, observation_model_label, InformationKind, InformationMatrix};
 
 /// The name of the law linearized at `eta = 0`, everywhere it is reported.
@@ -103,7 +108,29 @@ pub struct FirstOrderObjectiveDeclaration {
     pub laplace_blocks: String,
     pub model_fisher_source: String,
     pub model_fisher_variant: FirstOrderInformationVariant,
+    /// The fixed Gauss-Hermite rule the moments are taken with, for `PriorMomentGaussianContinuous`
+    /// (issue #222); absent for the linearized laws.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moment_rule: Option<PriorMomentRule>,
     pub execution: ExecutionProvenance,
+}
+
+/// Which Gaussian law of a subject's observed records is evaluated: a linearized one (issues #305,
+/// #222) or the prior-moment projection (issue #222, research pilot).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GaussianLaw {
+    Linearized(LinearizationPoint),
+    PriorMoment(PriorMomentRule),
+}
+
+impl GaussianLaw {
+    /// The objective's name.
+    pub fn objective_name(self) -> &'static str {
+        match self {
+            Self::Linearized(point) => first_order_objective_name(point),
+            Self::PriorMoment(_) => PRIOR_MOMENT_GAUSSIAN_OBJECTIVE,
+        }
+    }
 }
 
 /// A coordinate block of the objective's layout.
@@ -184,6 +211,9 @@ pub enum FirstOrderSubjectFailureCode {
     /// The conditional Hessian had no factor at the mode (the conditional law only), so the
     /// mode's sensitivity `d eta_hat / d theta` was not the exact one.
     ConditionalHessianNotPositiveDefinite,
+    /// A node of the prior-moment rule could not be evaluated (`PriorMomentGaussianContinuous`,
+    /// issue #222): its ordinal and whitened coordinates are in the message.
+    NodeEvaluation,
 }
 
 /// A subject that failed, with the rows the failure is about.
@@ -292,6 +322,7 @@ pub fn first_order_gaussian_declaration(
                 exact in theta"
                 .into(),
             model_fisher_variant: variant,
+            moment_rule: None,
             execution: policy.execution.provenance(),
         },
         LinearizationPoint::ConditionalMode => FirstOrderObjectiveDeclaration {
@@ -318,8 +349,55 @@ pub fn first_order_gaussian_declaration(
                 its mean and covariance differentiated totally (through the mode), exact in theta"
                 .into(),
             model_fisher_variant: variant,
+            moment_rule: None,
             execution: policy.execution.provenance(),
         },
+    }
+}
+
+/// The declaration of `law` on `model` under `policy`.
+pub fn gaussian_law_declaration(
+    model: &ExecutableModelPlan,
+    law: GaussianLaw,
+    variant: FirstOrderInformationVariant,
+    policy: &RuntimePolicy,
+) -> FirstOrderObjectiveDeclaration {
+    match law {
+        GaussianLaw::Linearized(point) => {
+            first_order_gaussian_declaration(model, point, variant, policy)
+        }
+        GaussianLaw::PriorMoment(rule) => {
+            let base =
+                first_order_gaussian_declaration(model, LinearizationPoint::Zero, variant, policy);
+            FirstOrderObjectiveDeclaration {
+                objective_name: PRIOR_MOMENT_GAUSSIAN_OBJECTIVE.into(),
+                linearization_point: "none: the law is not linearized; its mean and covariance are \
+                    the observed records' prior moments"
+                    .into(),
+                random_effect_treatment: format!(
+                    "Gaussian projection of the marginal law: eta = B(c) w with B B^T = Omega the \
+                     lower Cholesky factor of the basis that moves with Omega's chart, w ~ N(0, I), \
+                     eta in the plan's declared order; m = sum_k omega_k f(B w_k), V = sum_k \
+                     omega_k (f_k - m)(f_k - m)^T + R over a fixed product Gauss-Hermite rule of {} \
+                     points per dimension (closed-form nodes, positive weights), reduced in node \
+                     order; not the Laplace marginal and not the marginal likelihood; research \
+                     pilot (issue #222)",
+                    rule.points_per_dimension
+                ),
+                supported_hierarchy: "single-level subject Gaussian random effects, at most 3, no \
+                    `same` replica or held group"
+                    .into(),
+                residual_variance: "R = diag(sigma_e^2), a constant additive residual (the pilot \
+                    refuses any other)"
+                    .into(),
+                laplace_blocks: "none (no conditional-mode search)".into(),
+                model_fisher_source: "expected Fisher information of this Gaussian law, exact in \
+                    theta for the finite rule"
+                    .into(),
+                moment_rule: Some(rule),
+                ..base
+            }
+        }
     }
 }
 
@@ -378,12 +456,42 @@ pub fn first_order_gaussian_evaluation(
     want: FirstOrderWant,
     policy: &RuntimePolicy,
 ) -> Result<FirstOrderEvaluation> {
-    require_first_order_information(model, first_order_objective_name(point))?;
+    gaussian_law_evaluation(
+        model,
+        population,
+        GaussianLaw::Linearized(point),
+        variant,
+        want,
+        policy,
+    )
+}
+
+/// One evaluation of `law` over `population`: the first-order laws' evaluation, and the
+/// prior-moment law's (issue #222), through the same value, score and Fisher assembly.
+pub fn gaussian_law_evaluation(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    law: GaussianLaw,
+    variant: FirstOrderInformationVariant,
+    want: FirstOrderWant,
+    policy: &RuntimePolicy,
+) -> Result<FirstOrderEvaluation> {
+    require_first_order_information(model, law.objective_name())?;
     let layout = first_order_gaussian_layout(model)?;
     let dimension = layout.parameters.len();
-    let precomputed = match point {
-        LinearizationPoint::Zero => None,
-        LinearizationPoint::ConditionalMode => Some(OmegaPrecomputedDerivatives::for_omega(model)?),
+    let (precomputed, basis) = match law {
+        GaussianLaw::Linearized(LinearizationPoint::Zero) => (None, None),
+        GaussianLaw::Linearized(LinearizationPoint::ConditionalMode) => {
+            (Some(OmegaPrecomputedDerivatives::for_omega(model)?), None)
+        }
+        GaussianLaw::PriorMoment(_) => {
+            require_prior_moment_scope(model)?;
+            (None, Some(MovingBasis::for_omega(model)?))
+        }
+    };
+    let prior = match (law, basis.as_ref()) {
+        (GaussianLaw::PriorMoment(rule), Some(basis)) => Some((rule, basis)),
+        _ => None,
     };
     let results =
         mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
@@ -391,7 +499,15 @@ pub fn first_order_gaussian_evaluation(
                 mantra_exec::Axis::Subject,
                 &population.subjects,
                 |subject| {
-                    subject_outcome(model, subject, precomputed.as_ref(), variant, want, policy)
+                    subject_outcome(
+                        model,
+                        subject,
+                        precomputed.as_ref(),
+                        prior,
+                        variant,
+                        want,
+                        policy,
+                    )
                 },
             )
         })?;
@@ -424,25 +540,38 @@ pub fn first_order_gaussian_evaluation(
             }
         }
     }
-    let declaration = first_order_gaussian_declaration(model, point, variant, policy);
+    let declaration = gaussian_law_declaration(model, law, variant, policy);
     let complete = failures.is_empty();
     let full = complete && want == FirstOrderWant::ValueScoreFisher;
     let fisher = full.then(|| {
         let values = fisher.finish();
         InformationMatrix {
-            kind: InformationKind::FirstOrderFisherRao {
-                variant,
-                linearization: point,
+            kind: match law {
+                GaussianLaw::Linearized(point) => InformationKind::FirstOrderFisherRao {
+                    variant,
+                    linearization: point,
+                },
+                GaussianLaw::PriorMoment(rule) => InformationKind::PriorMomentGaussianFisherRao {
+                    variant,
+                    points_per_dimension: rule.points_per_dimension,
+                },
             },
             parameters: layout.parameters.clone(),
             chart: layout.chart.clone(),
-            expectation: match point {
-                LinearizationPoint::Zero => format!(
+            expectation: match law {
+                GaussianLaw::PriorMoment(rule) => format!(
+                    "Fisher information of each subject's prior-moment Gaussian law of its \
+                     observed records ({} points per dimension, {} variant), exact in theta for \
+                     that finite rule",
+                    rule.points_per_dimension,
+                    variant.name()
+                ),
+                GaussianLaw::Linearized(LinearizationPoint::Zero) => format!(
                     "Fisher information of each subject's first-order Gaussian marginal law of \
                      its observed records ({} variant), exact in theta",
                     variant.name()
                 ),
-                LinearizationPoint::ConditionalMode => format!(
+                GaussianLaw::Linearized(LinearizationPoint::ConditionalMode) => format!(
                     "Fisher information of each subject's Gaussian law of its observed records \
                      linearized at its conditional mode ({} variant), mean and covariance \
                      differentiated through the mode, exact in theta",
@@ -482,6 +611,7 @@ fn subject_outcome(
     model: &ExecutableModelPlan,
     subject: &mantra_data::SubjectEvents,
     precomputed: Option<&OmegaPrecomputedDerivatives>,
+    prior: Option<(PriorMomentRule, &MovingBasis)>,
     variant: FirstOrderInformationVariant,
     want: FirstOrderWant,
     policy: &RuntimePolicy,
@@ -603,82 +733,146 @@ fn subject_outcome(
             Some((mode, at_mode.jets))
         }
     };
-    let mut terms: Vec<RecordTerms<f64>> = Vec::with_capacity(records.jets.len());
-    let mut residuals = Vec::with_capacity(records.jets.len());
-    let mut jacobian = 0.0;
-    for (index, jets) in records.jets.iter().enumerate() {
-        let linearized = match &conditional {
-            None => record_terms_at(plan, &layout, jets, None),
-            Some((mode, at_mode)) => record_terms_at(
-                plan,
-                &layout,
-                &at_mode[index],
-                Some(&ModeLinearization {
-                    eta_hat: &mode.eta_hat,
-                    sensitivity: &mode.eta_theta_sensitivity,
-                    population: jets,
-                }),
-            ),
-        };
-        let terms_of = match linearized {
-            Ok(terms) => terms,
-            Err(term_failure) => {
-                let code = match term_failure {
-                    RecordTermFailure::NonpositiveLogNormalPrediction { .. } => {
-                        Code::NonpositiveLogNormalPrediction
-                    }
-                    RecordTermFailure::ZeroOrNonfiniteVariance { .. } => {
-                        Code::ZeroOrNonfiniteVariance
-                    }
-                };
-                return fail(code, vec![term_failure.row()], term_failure.message(id));
-            }
-        };
-        let Some(observation) = jets.observation else {
-            return fail(
-                Code::MissingObservation,
-                vec![jets.source_row],
-                format!(
-                    "row {} of {} is observed but has no value",
-                    jets.source_row, id.0
-                ),
-            );
-        };
-        let scale = law_scale(plan.endpoint_residual(jets.endpoint))
-            .expect("checked by require_first_order_information");
-        let residual = match scale {
-            LawScale::Natural => observation - terms_of.mean,
-            LawScale::Log => {
-                if !(observation > 0.0 && observation.is_finite()) {
+    let derivatives = want == FirstOrderWant::ValueScoreFisher;
+    let (law, residuals, jacobian) = match prior {
+        Some((rule, basis)) => {
+            // The prior-moment law (issue #222, research pilot): its observed records are those
+            // at the prior mean, in order.
+            let mut observed = Vec::with_capacity(records.jets.len());
+            for jets in &records.jets {
+                let Some(observation) = jets.observation else {
                     return fail(
-                        Code::NonpositiveLogNormalObservation,
+                        Code::MissingObservation,
                         vec![jets.source_row],
                         format!(
-                            "row {} of {} observes {observation}, which a log-normal law cannot \
-                             take",
+                            "row {} of {} is observed but has no value",
                             jets.source_row, id.0
                         ),
                     );
-                }
-                let ln_y = math::ln(observation);
-                jacobian += ln_y;
-                ln_y - terms_of.mean
+                };
+                observed.push(ObservedRecord {
+                    source_row: jets.source_row,
+                    endpoint: jets.endpoint,
+                    observation,
+                });
             }
-        };
-        residuals.push(residual);
-        terms.push(terms_of);
-    }
-    let derivatives = want == FirstOrderWant::ValueScoreFisher;
-    let law = match subject_law(&layout, &terms, id, derivatives) {
-        Ok(law) => law,
-        Err(error) => {
-            let message = error.to_string();
-            let code = if message.contains(FIRST_ORDER_COVARIANCE_NOT_POSITIVE_DEFINITE) {
-                Code::MarginalCovarianceNotPositiveDefinite
-            } else {
-                Code::SubjectEvaluation
+            match prior_moment_law(
+                plan,
+                subject,
+                &layout,
+                basis,
+                rule,
+                &observed,
+                derivatives,
+                policy,
+            ) {
+                Ok((law, residuals)) => (law, residuals, 0.0),
+                Err(PriorMomentFailure::Node { ordinal, w, error }) => {
+                    return fail(
+                        Code::NodeEvaluation,
+                        Vec::new(),
+                        format!(
+                            "{PRIOR_MOMENT_GAUSSIAN_OBJECTIVE}: node {ordinal} (whitened \
+                             coordinates {w:?}) of {} could not be evaluated: {error}",
+                            id.0
+                        ),
+                    );
+                }
+                Err(PriorMomentFailure::Records(message)) => {
+                    return fail(Code::SubjectEvaluation, Vec::new(), message);
+                }
+                Err(PriorMomentFailure::Covariance) => {
+                    return fail(
+                        Code::MarginalCovarianceNotPositiveDefinite,
+                        Vec::new(),
+                        format!(
+                            "{PRIOR_MOMENT_GAUSSIAN_OBJECTIVE}: the moment covariance of {} is not \
+                             positive definite",
+                            id.0
+                        ),
+                    );
+                }
+            }
+        }
+        None => {
+            let mut terms: Vec<RecordTerms<f64>> = Vec::with_capacity(records.jets.len());
+            let mut residuals = Vec::with_capacity(records.jets.len());
+            let mut jacobian = 0.0;
+            for (index, jets) in records.jets.iter().enumerate() {
+                let linearized = match &conditional {
+                    None => record_terms_at(plan, &layout, jets, None),
+                    Some((mode, at_mode)) => record_terms_at(
+                        plan,
+                        &layout,
+                        &at_mode[index],
+                        Some(&ModeLinearization {
+                            eta_hat: &mode.eta_hat,
+                            sensitivity: &mode.eta_theta_sensitivity,
+                            population: jets,
+                        }),
+                    ),
+                };
+                let terms_of = match linearized {
+                    Ok(terms) => terms,
+                    Err(term_failure) => {
+                        let code = match term_failure {
+                            RecordTermFailure::NonpositiveLogNormalPrediction { .. } => {
+                                Code::NonpositiveLogNormalPrediction
+                            }
+                            RecordTermFailure::ZeroOrNonfiniteVariance { .. } => {
+                                Code::ZeroOrNonfiniteVariance
+                            }
+                        };
+                        return fail(code, vec![term_failure.row()], term_failure.message(id));
+                    }
+                };
+                let Some(observation) = jets.observation else {
+                    return fail(
+                        Code::MissingObservation,
+                        vec![jets.source_row],
+                        format!(
+                            "row {} of {} is observed but has no value",
+                            jets.source_row, id.0
+                        ),
+                    );
+                };
+                let scale = law_scale(plan.endpoint_residual(jets.endpoint))
+                    .expect("checked by require_first_order_information");
+                let residual = match scale {
+                    LawScale::Natural => observation - terms_of.mean,
+                    LawScale::Log => {
+                        if !(observation > 0.0 && observation.is_finite()) {
+                            return fail(
+                                Code::NonpositiveLogNormalObservation,
+                                vec![jets.source_row],
+                                format!(
+                                    "row {} of {} observes {observation}, which a log-normal law cannot \
+                                     take",
+                                    jets.source_row, id.0
+                                ),
+                            );
+                        }
+                        let ln_y = math::ln(observation);
+                        jacobian += ln_y;
+                        ln_y - terms_of.mean
+                    }
+                };
+                residuals.push(residual);
+                terms.push(terms_of);
+            }
+            let law = match subject_law(&layout, &terms, id, derivatives) {
+                Ok(law) => law,
+                Err(error) => {
+                    let message = error.to_string();
+                    let code = if message.contains(FIRST_ORDER_COVARIANCE_NOT_POSITIVE_DEFINITE) {
+                        Code::MarginalCovarianceNotPositiveDefinite
+                    } else {
+                        Code::SubjectEvaluation
+                    };
+                    return fail(code, Vec::new(), message);
+                }
             };
-            return fail(code, Vec::new(), message);
+            (law, residuals, jacobian)
         }
     };
     let (log_scale_value, score) =

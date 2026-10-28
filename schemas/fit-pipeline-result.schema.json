@@ -641,6 +641,17 @@
         "model_fisher_variant": {
           "$ref": "#/$defs/FirstOrderInformationVariant"
         },
+        "moment_rule": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PriorMomentRule"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The fixed Gauss-Hermite rule the moments are taken with, for `PriorMomentGaussianContinuous`\n(issue #222); absent for the linearized laws."
+        },
         "normalization": {
           "type": "string"
         },
@@ -962,6 +973,11 @@
         {
           "const": "conditional_hessian_not_positive_definite",
           "description": "The conditional Hessian had no factor at the mode (the conditional law only), so the\nmode's sensitivity `d eta_hat / d theta` was not the exact one.",
+          "type": "string"
+        },
+        {
+          "const": "node_evaluation",
+          "description": "A node of the prior-moment rule could not be evaluated (`PriorMomentGaussianContinuous`,\nissue #222): its ordinal and whitened coordinates are in the message.",
           "type": "string"
         }
       ]
@@ -1595,6 +1611,34 @@
           },
           "required": [
             "first_order_fisher_rao"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The Fisher information of each subject's `PriorMomentGaussianContinuous` law (issue #222,\nresearch pilot, `prior_moment_gaussian`): the Gaussian with the observed records' prior\nmoments under a fixed product Gauss-Hermite rule, over the same `[fixed; residual;\nomega_log_cholesky]` layout, exact in theta for that finite rule.",
+          "properties": {
+            "prior_moment_gaussian_fisher_rao": {
+              "properties": {
+                "points_per_dimension": {
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "variant": {
+                  "$ref": "#/$defs/FirstOrderInformationVariant"
+                }
+              },
+              "required": [
+                "variant",
+                "points_per_dimension"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "prior_moment_gaussian_fisher_rao"
           ],
           "type": "object"
         }
@@ -3267,6 +3311,29 @@
         },
         {
           "additionalProperties": false,
+          "description": "The Gaussian projection of each subject's marginal observation law: the observed records'\nprior moments under a fixed product Gauss-Hermite rule in the prior's whitened coordinates\n(issue #222, research pilot, `mantra_information::prior_moment_gaussian`). A named law, not\nan approximation of `LaplaceContinuous` or of the marginal likelihood; declared for\nsingle-level plans of at most three random effects with an additive residual. Only\n[`OptimizerKind::FullFisherRaoTrustRegion`] optimizes it.",
+          "properties": {
+            "information": {
+              "$ref": "#/$defs/FirstOrderInformationVariant"
+            },
+            "kind": {
+              "const": "prior_moment_gaussian_continuous",
+              "type": "string"
+            },
+            "rule": {
+              "$ref": "#/$defs/PriorMomentRule",
+              "default": {
+                "points_per_dimension": 3
+              }
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "The iterative two-stage recovery stage (issue #307, `docs/iterative-two-stage.md`): an EM\niteration with a Gaussian E-step at each subject's conditional mode, a moment update of\nOmega and the declared `ConditionalGaussianMomentSurrogate` for the other parameters, whose\nevery iterate is evaluated by `LaplaceContinuous`. Not `LaplaceContinuous`, not FOCE/FOCEI,\nnot NONMEM's ITS. Only [`OptimizerKind::IterativeTwoStage`] runs it.",
           "properties": {
             "kind": {
@@ -3280,6 +3347,22 @@
           "type": "object"
         }
       ]
+    },
+    "PriorMomentRule": {
+      "additionalProperties": false,
+      "description": "The fixed product Gauss-Hermite rule the moments are taken with: three or five points per\ndimension, in the prior's whitened coordinates, nodes and weights in closed form.",
+      "properties": {
+        "points_per_dimension": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "points_per_dimension"
+      ],
+      "type": "object"
     },
     "QuantileValue": {
       "additionalProperties": false,

@@ -473,6 +473,16 @@ fn information_kind_label(kind: InformationKind) -> String {
             }
         };
     }
+    if let InformationKind::PriorMomentGaussianFisherRao {
+        variant,
+        points_per_dimension,
+    } = kind
+    {
+        return format!(
+            "prior_moment_gaussian_fisher_rao_{}_{points_per_dimension}_points",
+            variant.name()
+        );
+    }
     let label: &'static str = match kind {
         InformationKind::IndividualExpectedFimAtEtaZero => "individual_expected_fim_at_eta_zero",
         InformationKind::ConditionalGaussNewton => "conditional_gauss_newton",
@@ -508,7 +518,8 @@ fn information_kind_label(kind: InformationKind) -> String {
         }
         InformationKind::PopulationAgqNllObservedHessian { .. }
         | InformationKind::PopulationMixtureAgqNllObservedHessian { .. }
-        | InformationKind::FirstOrderFisherRao { .. } => {
+        | InformationKind::FirstOrderFisherRao { .. }
+        | InformationKind::PriorMomentGaussianFisherRao { .. } => {
             unreachable!("handled above")
         }
     };
@@ -773,6 +784,12 @@ fn geometry_chart_for(kind: InformationKind) -> Result<GeometryChart> {
             "analyze_geometry does not consume PopulationExpectedCurvatureNllObservedHessian: its \
              probes, curvature and geodesics are validated for the Laplace and adaptive \
              Gauss-Hermite objectives only (issue #222)"
+                .into(),
+        )),
+        PriorMomentGaussianFisherRao { .. } => Err(MantraError::Unsupported(
+            "analyze_geometry does not consume PriorMomentGaussianFisherRao: its probes score the \
+             Laplace objective, which is not the prior-moment Gaussian law this information \
+             belongs to (issue #222)"
                 .into(),
         )),
         FirstOrderFisherRao { .. } => Err(MantraError::Unsupported(

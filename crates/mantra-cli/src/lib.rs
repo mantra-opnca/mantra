@@ -982,8 +982,9 @@ enum Command {
         /// conditional modes and `LaplaceContinuous` objective, the default),
         /// `first-order-gaussian-continuous` (the Gaussian law linearized at eta = 0) or
         /// `first-order-conditional-gaussian-continuous` (linearized at each subject's conditional
-        /// mode): the law's value, exact score and Fisher information, reported as
-        /// `mantra.first-order-evaluation`.
+        /// mode) or `prior-moment-gaussian-continuous` (the Gaussian with the records' prior
+        /// moments under a fixed Gauss-Hermite rule; research pilot, issue #222): the law's value,
+        /// exact score and Fisher information, reported as `mantra.first-order-evaluation`.
         #[arg(long, default_value = "marginal-integral", value_parser = POPULATION_OBJECTIVES)]
         population_objective: String,
         /// The first-order objective's Fisher information variant: `full` or the experimental
@@ -991,6 +992,10 @@ enum Command {
         /// first-order-gaussian-continuous`.
         #[arg(long, value_parser = ["full", "block-diagonal"])]
         first_order_information: Option<String>,
+        /// The points per dimension of `prior-moment-gaussian-continuous`'s fixed Gauss-Hermite
+        /// rule (issue #222, research pilot): 3 (the default) or 5.
+        #[arg(long, value_parser = ["3", "5"])]
+        prior_moment_nodes: Option<String>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -1270,7 +1275,9 @@ enum Command {
         /// or a first-order Gaussian law, optimized only by `--optimizer
         /// full-fisher-rao-trust-region`: `first-order-gaussian-continuous` (linearized at eta = 0)
         /// or `first-order-conditional-gaussian-continuous` (linearized at each subject's
-        /// conditional mode). A first-order fit is a final estimate of its named law, with a
+        /// conditional mode), or `prior-moment-gaussian-continuous` (the Gaussian with the
+        /// records' prior moments under a fixed Gauss-Hermite rule; a research pilot, issue #222,
+        /// `--prior-moment-nodes`). A first-order fit is a final estimate of its named law, with a
         /// covariance from the law's own Fisher information, written as a `mantra.stage-result`
         /// (`docs/lower-laplace.md`); it is never an estimate of a marginal objective.
         /// `iterative-two-stage-gaussian`
@@ -1283,6 +1290,10 @@ enum Command {
         /// experimental `block-diagonal` comparator.
         #[arg(long, value_parser = ["full", "block-diagonal"])]
         first_order_information: Option<String>,
+        /// The points per dimension of `prior-moment-gaussian-continuous`'s fixed Gauss-Hermite
+        /// rule (issue #222, research pilot): 3 (the default) or 5.
+        #[arg(long, value_parser = ["3", "5"])]
+        prior_moment_nodes: Option<String>,
         /// The first-order recovery step's declared rules, a JSON `FisherRaoTrustRegionPolicy`
         /// (step control, radius rules, ratio thresholds, evaluation budget); omitted, the
         /// uncalibrated `provisional_v0` preset.
@@ -1859,32 +1870,58 @@ fn load_events(path: &Path) -> Result<data::EventLoadResult> {
 }
 
 /// The `--population-objective` values (issue #305).
-const POPULATION_OBJECTIVES: [&str; 3] = [
+const POPULATION_OBJECTIVES: [&str; 4] = [
     "marginal-integral",
     FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG,
     FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE_FLAG,
+    PRIOR_MOMENT_GAUSSIAN_OBJECTIVE_FLAG,
 ];
+const PRIOR_MOMENT_GAUSSIAN_OBJECTIVE_FLAG: &str = "prior-moment-gaussian-continuous";
 const FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG: &str = "first-order-gaussian-continuous";
 const FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE_FLAG: &str =
     "first-order-conditional-gaussian-continuous";
-/// The first-order law a `--population-objective` value names (issue #222), `None` for any other.
-fn first_order_point_of(objective: &str) -> Option<information::linearization::LinearizationPoint> {
-    match objective {
-        FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG => {
-            Some(information::linearization::LinearizationPoint::Zero)
-        }
+/// The Gaussian law of the records a `--population-objective` value names (issue #222), `None`
+/// for any other; `nodes` is `--prior-moment-nodes`, which only the prior-moment law takes.
+fn gaussian_law_of(
+    objective: &str,
+    nodes: Option<u8>,
+) -> Result<Option<information::first_order_gaussian::GaussianLaw>> {
+    use information::first_order_gaussian::GaussianLaw;
+    use information::linearization::LinearizationPoint;
+    let law = match objective {
+        FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG => GaussianLaw::Linearized(LinearizationPoint::Zero),
         FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE_FLAG => {
-            Some(information::linearization::LinearizationPoint::ConditionalMode)
+            GaussianLaw::Linearized(LinearizationPoint::ConditionalMode)
         }
-        _ => None,
-    }
+        PRIOR_MOMENT_GAUSSIAN_OBJECTIVE_FLAG => {
+            return Ok(Some(GaussianLaw::PriorMoment(
+                information::prior_moment_gaussian::PriorMomentRule::new(nodes.unwrap_or(3))
+                    .map_err(anyhow::Error::msg)?,
+            )));
+        }
+        _ => {
+            anyhow::ensure!(
+                nodes.is_none(),
+                "--prior-moment-nodes applies only to --population-objective \
+                 {PRIOR_MOMENT_GAUSSIAN_OBJECTIVE_FLAG}"
+            );
+            return Ok(None);
+        }
+    };
+    anyhow::ensure!(
+        nodes.is_none(),
+        "--prior-moment-nodes applies only to --population-objective \
+         {PRIOR_MOMENT_GAUSSIAN_OBJECTIVE_FLAG}"
+    );
+    Ok(Some(law))
 }
 /// The `fit --population-objective` values: the evaluable objectives and the iterative two-stage
 /// stage (issue #307), which has no objective of its own to evaluate.
-const FIT_POPULATION_OBJECTIVES: [&str; 4] = [
+const FIT_POPULATION_OBJECTIVES: [&str; 5] = [
     "marginal-integral",
     FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG,
     FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE_FLAG,
+    PRIOR_MOMENT_GAUSSIAN_OBJECTIVE_FLAG,
     ITERATIVE_TWO_STAGE_OBJECTIVE_FLAG,
 ];
 const ITERATIVE_TWO_STAGE_OBJECTIVE_FLAG: &str = "iterative-two-stage-gaussian";
@@ -1893,10 +1930,11 @@ const ITERATIVE_TWO_STAGE_OBJECTIVE_FLAG: &str = "iterative-two-stage-gaussian";
 fn population_objective_of(
     objective: &str,
     information: Option<&str>,
+    nodes: Option<u8>,
 ) -> Result<fit::PopulationObjective> {
-    if let Some(point) = first_order_point_of(objective) {
-        return Ok(fit::PopulationObjective::first_order_at(
-            point,
+    if let Some(law) = gaussian_law_of(objective, nodes)? {
+        return Ok(fit::PopulationObjective::of_law(
+            law,
             first_order_information_variant(information),
         ));
     }
@@ -4797,10 +4835,16 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             held_request,
             population_objective,
             first_order_information,
+            prior_moment_nodes,
             output,
             zero_variance: _,
         } => {
-            let first_order_point = first_order_point_of(&population_objective);
+            let first_order_point = gaussian_law_of(
+                &population_objective,
+                prior_moment_nodes
+                    .as_deref()
+                    .map(|n| n.parse().expect("parsed by clap")),
+            )?;
             let first_order = first_order_point.is_some();
             if !first_order && first_order_information.is_some() {
                 anyhow::bail!(
@@ -4831,7 +4875,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             };
             if let Some(point) = first_order_point {
                 let variant = first_order_information_variant(first_order_information.as_deref());
-                let evaluation = information::first_order_gaussian_evaluation(
+                let evaluation = information::first_order_gaussian::gaussian_law_evaluation(
                     &plan,
                     &population,
                     point,
@@ -5761,6 +5805,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             search_project,
             population_objective,
             first_order_information,
+            prior_moment_nodes,
             fisher_rao_request,
             its_request,
             latent_seed,
@@ -5796,8 +5841,13 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 );
                 stage.validate().map_err(anyhow::Error::msg)?;
             }
-            let population_objective =
-                population_objective_of(&population_objective, first_order_information.as_deref())?;
+            let population_objective = population_objective_of(
+                &population_objective,
+                first_order_information.as_deref(),
+                prior_moment_nodes
+                    .as_deref()
+                    .map(|n| n.parse().expect("parsed by clap")),
+            )?;
             let fisher_rao: Option<fit::FisherRaoTrustRegionPolicy> =
                 fisher_rao_request.as_deref().map(read_json).transpose()?;
             let iterative_two_stage: Option<fit::IterativeTwoStagePolicy> =
