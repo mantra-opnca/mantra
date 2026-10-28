@@ -491,7 +491,50 @@ time is the median of three repeats. Iterations are each tool's own unit, not co
 tools. Each final point is re-scored under the method's MANTRA objective, so the last column says
 how far each tool's answer is from the better of the two on one scale.
 
-Not run yet (`just ferx-lower-laplace-timing`).
+| case | arm | median wall (s, 1 thread) | iterations (own unit) | outcome | gap to the better tool, same objective (nats) |
+|---|---|---|---|---|---|
+| one_cpt_iv_bolus | MANTRA LaplaceContinuous (rtr) | 0.05 | 20 | converged | 0 |
+| one_cpt_iv_bolus | FeRx laplace | 0.06 | 33 | converged | 4.9e-08 |
+| one_cpt_iv_bolus | MANTRA expected-curvature Laplace (rtr) | 0.07 | 21 | converged | 0 |
+| one_cpt_iv_bolus | FeRx FOCE-I | 0.02 | 41 | converged | 2.8e-14 |
+| one_cpt_iv_bolus | MANTRA conditional FO law (trust region) | 0.02 | 12 | converged | 1.4e-11 |
+| one_cpt_iv_bolus | FeRx FOCE | 0.02 | 37 | converged | 0 |
+| one_cpt_iv_bolus | MANTRA FO law (trust region) | 0.01 | 16 | converged | 0 |
+| warfarin_laplace | MANTRA LaplaceContinuous (rtr) | 0.19 | 28 | converged | 0 |
+| warfarin_laplace | FeRx laplace | 0.24 | 48 | converged | 1.9e-06 |
+| warfarin_laplace | MANTRA expected-curvature Laplace (rtr) | 0.29 | 28 | converged | 0 |
+| warfarin_laplace | FeRx FOCE-I | 0.06 | 58 | converged | 6e-12 |
+| warfarin_laplace | MANTRA conditional FO law (trust region) | 0.03 | 13 | converged | 5.7e-11 |
+| warfarin_laplace | FeRx FOCE | 0.06 | 61 | converged | 0 |
+| warfarin_laplace | MANTRA FO law (trust region) | 0.03 | 22 | converged | 0 |
+| warfarin_block_omega_laplace | MANTRA LaplaceContinuous (rtr) | 0.18 | 28 | converged | 0 |
+| warfarin_block_omega_laplace | FeRx laplace | 0.25 | 47 | converged | 7.4e-09 |
+| warfarin_block_omega_laplace | MANTRA expected-curvature Laplace (rtr) | 0.26 | 26 | converged | 4.8e-09 |
+| warfarin_block_omega_laplace | FeRx FOCE-I | 0.05 | 56 | converged | 0 |
+| warfarin_block_omega_laplace | MANTRA conditional FO law (trust region) | 0.03 | 13 | converged | 5e-11 |
+| warfarin_block_omega_laplace | FeRx FOCE | 0.06 | 59 | converged | 0 |
+| warfarin_block_omega_laplace | MANTRA FO law (trust region) | 0.02 | 22 | converged | 0 |
+| two_cpt_iv | MANTRA LaplaceContinuous (rtr) | 1.08 | 20 | converged | 0 |
+| two_cpt_iv | FeRx laplace | 0.27 | 27 | converged | 0.0019 |
+| two_cpt_iv | MANTRA expected-curvature Laplace (rtr) | 0.91 | 20 | converged | 4.4e-11 |
+| two_cpt_iv | FeRx FOCE-I | 0.08 | 46 | converged | 0 |
+| two_cpt_iv | MANTRA conditional FO law (trust region) | 0.13 | 19 | converged | 0 |
+| two_cpt_iv | FeRx FOCE | 0.10 | 48 | converged | 1.7e-09 |
+| two_cpt_iv | MANTRA FO law (trust region) | 0.06 | 33 | converged | 0 |
+| warfarin_ode_laplace | MANTRA LaplaceContinuous (rtr) | 5.19 | 28 | converged | 0 |
+| warfarin_ode_laplace | FeRx laplace | 2.33 | 48 | converged | 1.9e-06 |
+| warfarin_ode_laplace | MANTRA expected-curvature Laplace (rtr) | 4.74 | 28 | converged | 1.5e-09 |
+| warfarin_ode_laplace | FeRx FOCE-I | 1.25 | 58 | converged | 0 |
+| warfarin_ode_laplace | MANTRA conditional FO law (trust region) | 1.29 | 13 | converged | 0 |
+| warfarin_ode_laplace | FeRx FOCE | 1.48 | 63 | converged | 1.9e-10 |
+| warfarin_ode_laplace | MANTRA FO law (trust region) | 0.27 | 22 | converged | 0 |
+| mm_oral_ode | MANTRA LaplaceContinuous (rtr) | 7.97 | 21 | converged | 0 |
+| mm_oral_ode | FeRx laplace | 3.52 | 34 | converged | 0.0002 |
+| mm_oral_ode | MANTRA expected-curvature Laplace (rtr) | 8.22 | 21 | converged | 2.1e-08 |
+| mm_oral_ode | FeRx FOCE-I | 2.17 | 47 | converged | 0 |
+| mm_oral_ode | MANTRA conditional FO law (trust region) | 7.22 | 28 | converged | 0 |
+| mm_oral_ode | FeRx FOCE | 2.92 | 53 | converged | 2.4e-09 |
+| mm_oral_ode | MANTRA FO law (trust region) | 1.10 | 40 | converged | 0 |
 
 ## AGQ node-ladder audit (q <= 3)
 

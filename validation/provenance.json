@@ -1056,6 +1056,12 @@
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
+  "validation/ferx/reports/lower_laplace_timing.json": {
+   "finished": "2026-10-28T16:37:14Z",
+   "head": "1f987aaf1254fba12bf949009acf0b751265be68",
+   "recipe": "ferx-lower-laplace-timing",
+   "working_tree_dirty": false
+  },
   "validation/ferx/reports/mm_ode_oracle.json": {
    "finished": "2026-10-28T15:26:33Z",
    "head": "416eed7cce1ecc8e094d8bd9dd7530163caf10ae",

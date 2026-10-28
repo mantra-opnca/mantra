@@ -666,6 +666,13 @@
    ],
    "seconds": 18.3
   },
+  "ferx-lower-laplace-timing": {
+   "head": "1f987aaf1254fba12bf949009acf0b751265be68",
+   "reports": [
+    "validation/ferx/reports/lower_laplace_timing.json"
+   ],
+   "seconds": 177.9
+  },
   "ferx-optimizer-benchmark": {
    "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
    "reports": [
