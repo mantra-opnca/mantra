@@ -641,6 +641,31 @@
    ],
    "seconds": 1705.9
   },
+  "ferx-lower-laplace-calibration": {
+   "head": "59ba9e6d75f8316ea1ad3f40855017f5eef6a5e1",
+   "reports": [
+    "validation/ferx/reports/calibration_lower_laplace/mm_oral_ode@fo.meta.json",
+    "validation/ferx/reports/calibration_lower_laplace/mm_oral_ode@fo.rows.jsonl",
+    "validation/ferx/reports/calibration_lower_laplace/mm_oral_ode@foce.meta.json",
+    "validation/ferx/reports/calibration_lower_laplace/mm_oral_ode@foce.rows.jsonl",
+    "validation/ferx/reports/calibration_lower_laplace/mm_oral_ode@focei.meta.json",
+    "validation/ferx/reports/calibration_lower_laplace/mm_oral_ode@focei.rows.jsonl",
+    "validation/ferx/reports/calibration_lower_laplace/warfarin_block_omega_laplace@fo.meta.json",
+    "validation/ferx/reports/calibration_lower_laplace/warfarin_block_omega_laplace@fo.rows.jsonl",
+    "validation/ferx/reports/calibration_lower_laplace/warfarin_block_omega_laplace@foce.meta.json",
+    "validation/ferx/reports/calibration_lower_laplace/warfarin_block_omega_laplace@foce.rows.jsonl",
+    "validation/ferx/reports/calibration_lower_laplace/warfarin_block_omega_laplace@focei.meta.json",
+    "validation/ferx/reports/calibration_lower_laplace/warfarin_block_omega_laplace@focei.rows.jsonl",
+    "validation/ferx/reports/calibration_lower_laplace/warfarin_laplace@fo.meta.json",
+    "validation/ferx/reports/calibration_lower_laplace/warfarin_laplace@fo.rows.jsonl",
+    "validation/ferx/reports/calibration_lower_laplace/warfarin_laplace@foce.meta.json",
+    "validation/ferx/reports/calibration_lower_laplace/warfarin_laplace@foce.rows.jsonl",
+    "validation/ferx/reports/calibration_lower_laplace/warfarin_laplace@focei.meta.json",
+    "validation/ferx/reports/calibration_lower_laplace/warfarin_laplace@focei.rows.jsonl",
+    "validation/ferx/reports/calibration_lower_laplace_summary.json"
+   ],
+   "seconds": 18.3
+  },
   "ferx-optimizer-benchmark": {
    "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
    "reports": [

@@ -900,6 +900,120 @@
    "recipe": "ferx-calibration",
    "working_tree_dirty": false
   },
+  "validation/ferx/reports/calibration_lower_laplace/mm_oral_ode@fo.meta.json": {
+   "finished": "2026-10-28T16:32:14Z",
+   "head": "59ba9e6d75f8316ea1ad3f40855017f5eef6a5e1",
+   "recipe": "ferx-lower-laplace-calibration",
+   "working_tree_dirty": false
+  },
+  "validation/ferx/reports/calibration_lower_laplace/mm_oral_ode@fo.rows.jsonl": {
+   "finished": "2026-10-28T16:32:14Z",
+   "head": "59ba9e6d75f8316ea1ad3f40855017f5eef6a5e1",
+   "recipe": "ferx-lower-laplace-calibration",
+   "working_tree_dirty": false
+  },
+  "validation/ferx/reports/calibration_lower_laplace/mm_oral_ode@foce.meta.json": {
+   "finished": "2026-10-28T16:32:14Z",
+   "head": "59ba9e6d75f8316ea1ad3f40855017f5eef6a5e1",
+   "recipe": "ferx-lower-laplace-calibration",
+   "working_tree_dirty": false
+  },
+  "validation/ferx/reports/calibration_lower_laplace/mm_oral_ode@foce.rows.jsonl": {
+   "finished": "2026-10-28T16:32:14Z",
+   "head": "59ba9e6d75f8316ea1ad3f40855017f5eef6a5e1",
+   "recipe": "ferx-lower-laplace-calibration",
+   "working_tree_dirty": false
+  },
+  "validation/ferx/reports/calibration_lower_laplace/mm_oral_ode@focei.meta.json": {
+   "finished": "2026-10-28T16:32:14Z",
+   "head": "59ba9e6d75f8316ea1ad3f40855017f5eef6a5e1",
+   "recipe": "ferx-lower-laplace-calibration",
+   "working_tree_dirty": false
+  },
+  "validation/ferx/reports/calibration_lower_laplace/mm_oral_ode@focei.rows.jsonl": {
+   "finished": "2026-10-28T16:32:14Z",
+   "head": "59ba9e6d75f8316ea1ad3f40855017f5eef6a5e1",
+   "recipe": "ferx-lower-laplace-calibration",
+   "working_tree_dirty": false
+  },
+  "validation/ferx/reports/calibration_lower_laplace/warfarin_block_omega_laplace@fo.meta.json": {
+   "finished": "2026-10-28T16:32:14Z",
+   "head": "59ba9e6d75f8316ea1ad3f40855017f5eef6a5e1",
+   "recipe": "ferx-lower-laplace-calibration",
+   "working_tree_dirty": false
+  },
+  "validation/ferx/reports/calibration_lower_laplace/warfarin_block_omega_laplace@fo.rows.jsonl": {
+   "finished": "2026-10-28T16:32:14Z",
+   "head": "59ba9e6d75f8316ea1ad3f40855017f5eef6a5e1",
+   "recipe": "ferx-lower-laplace-calibration",
+   "working_tree_dirty": false
+  },
+  "validation/ferx/reports/calibration_lower_laplace/warfarin_block_omega_laplace@foce.meta.json": {
+   "finished": "2026-10-28T16:32:14Z",
+   "head": "59ba9e6d75f8316ea1ad3f40855017f5eef6a5e1",
+   "recipe": "ferx-lower-laplace-calibration",
+   "working_tree_dirty": false
+  },
+  "validation/ferx/reports/calibration_lower_laplace/warfarin_block_omega_laplace@foce.rows.jsonl": {
+   "finished": "2026-10-28T16:32:14Z",
+   "head": "59ba9e6d75f8316ea1ad3f40855017f5eef6a5e1",
+   "recipe": "ferx-lower-laplace-calibration",
+   "working_tree_dirty": false
+  },
+  "validation/ferx/reports/calibration_lower_laplace/warfarin_block_omega_laplace@focei.meta.json": {
+   "finished": "2026-10-28T16:32:14Z",
+   "head": "59ba9e6d75f8316ea1ad3f40855017f5eef6a5e1",
+   "recipe": "ferx-lower-laplace-calibration",
+   "working_tree_dirty": false
+  },
+  "validation/ferx/reports/calibration_lower_laplace/warfarin_block_omega_laplace@focei.rows.jsonl": {
+   "finished": "2026-10-28T16:32:14Z",
+   "head": "59ba9e6d75f8316ea1ad3f40855017f5eef6a5e1",
+   "recipe": "ferx-lower-laplace-calibration",
+   "working_tree_dirty": false
+  },
+  "validation/ferx/reports/calibration_lower_laplace/warfarin_laplace@fo.meta.json": {
+   "finished": "2026-10-28T16:32:14Z",
+   "head": "59ba9e6d75f8316ea1ad3f40855017f5eef6a5e1",
+   "recipe": "ferx-lower-laplace-calibration",
+   "working_tree_dirty": false
+  },
+  "validation/ferx/reports/calibration_lower_laplace/warfarin_laplace@fo.rows.jsonl": {
+   "finished": "2026-10-28T16:32:14Z",
+   "head": "59ba9e6d75f8316ea1ad3f40855017f5eef6a5e1",
+   "recipe": "ferx-lower-laplace-calibration",
+   "working_tree_dirty": false
+  },
+  "validation/ferx/reports/calibration_lower_laplace/warfarin_laplace@foce.meta.json": {
+   "finished": "2026-10-28T16:32:14Z",
+   "head": "59ba9e6d75f8316ea1ad3f40855017f5eef6a5e1",
+   "recipe": "ferx-lower-laplace-calibration",
+   "working_tree_dirty": false
+  },
+  "validation/ferx/reports/calibration_lower_laplace/warfarin_laplace@foce.rows.jsonl": {
+   "finished": "2026-10-28T16:32:14Z",
+   "head": "59ba9e6d75f8316ea1ad3f40855017f5eef6a5e1",
+   "recipe": "ferx-lower-laplace-calibration",
+   "working_tree_dirty": false
+  },
+  "validation/ferx/reports/calibration_lower_laplace/warfarin_laplace@focei.meta.json": {
+   "finished": "2026-10-28T16:32:14Z",
+   "head": "59ba9e6d75f8316ea1ad3f40855017f5eef6a5e1",
+   "recipe": "ferx-lower-laplace-calibration",
+   "working_tree_dirty": false
+  },
+  "validation/ferx/reports/calibration_lower_laplace/warfarin_laplace@focei.rows.jsonl": {
+   "finished": "2026-10-28T16:32:14Z",
+   "head": "59ba9e6d75f8316ea1ad3f40855017f5eef6a5e1",
+   "recipe": "ferx-lower-laplace-calibration",
+   "working_tree_dirty": false
+  },
+  "validation/ferx/reports/calibration_lower_laplace_summary.json": {
+   "finished": "2026-10-28T16:32:14Z",
+   "head": "59ba9e6d75f8316ea1ad3f40855017f5eef6a5e1",
+   "recipe": "ferx-lower-laplace-calibration",
+   "working_tree_dirty": false
+  },
   "validation/ferx/reports/calibration_summary.json": {
    "finished": "2026-10-17T11:40:28Z",
    "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
