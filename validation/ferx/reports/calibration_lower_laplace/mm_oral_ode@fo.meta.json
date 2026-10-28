@@ -1,0 +1,24 @@
+{
+ "scenario": "mm_oral_ode@fo",
+ "case": "mm_oral_ode",
+ "method": "fo",
+ "mantra_optimizer": "full-fisher-rao-trust-region",
+ "mantra_flags": [
+  "--population-objective",
+  "first-order-gaussian-continuous"
+ ],
+ "ferx_method": null,
+ "replicates": 250,
+ "seed": 20261004,
+ "workers": 12,
+ "fitters": {
+  "mantra": "fit rtr --population-objective first-order-gaussian-continuous",
+  "ferx": "nlopt_lbfgs"
+ },
+ "truth_point": "init_eta0",
+ "start_point": "perturbed_eta0",
+ "lloq": null,
+ "standard_errors": false,
+ "wrong_mode_threshold_nats": 0.1,
+ "host": "arm64 Darwin"
+}

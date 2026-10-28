@@ -1,0 +1,23 @@
+{
+ "scenario": "warfarin_block_omega_laplace@focei",
+ "case": "warfarin_block_omega_laplace",
+ "method": "focei",
+ "mantra_optimizer": "rtr",
+ "mantra_flags": [
+  "--expected-curvature"
+ ],
+ "ferx_method": "focei",
+ "replicates": 250,
+ "seed": 20261004,
+ "workers": 12,
+ "fitters": {
+  "mantra": "fit rtr --expected-curvature",
+  "ferx": "nlopt_lbfgs"
+ },
+ "truth_point": "init_eta0",
+ "start_point": "perturbed_eta0",
+ "lloq": null,
+ "standard_errors": true,
+ "wrong_mode_threshold_nats": 0.1,
+ "host": "arm64 Darwin"
+}

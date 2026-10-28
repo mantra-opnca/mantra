@@ -1,0 +1,24 @@
+{
+ "scenario": "warfarin_laplace@foce",
+ "case": "warfarin_laplace",
+ "method": "foce",
+ "mantra_optimizer": "full-fisher-rao-trust-region",
+ "mantra_flags": [
+  "--population-objective",
+  "first-order-conditional-gaussian-continuous"
+ ],
+ "ferx_method": "foce",
+ "replicates": 250,
+ "seed": 20261004,
+ "workers": 12,
+ "fitters": {
+  "mantra": "fit rtr --population-objective first-order-conditional-gaussian-continuous",
+  "ferx": "nlopt_lbfgs"
+ },
+ "truth_point": "init_eta0",
+ "start_point": "perturbed_eta0",
+ "lloq": null,
+ "standard_errors": true,
+ "wrong_mode_threshold_nats": 0.1,
+ "host": "arm64 Darwin"
+}
