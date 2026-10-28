@@ -329,6 +329,10 @@ fn attribute_endpoints(
                     format!("AdaptiveGaussHermiteContinuous ({})", nodes.label())
                 }
                 ApproximationKind::Laplace => "Laplace".to_string(),
+                // Refused by the request's validation (issue #222).
+                ApproximationKind::ExpectedCurvature => {
+                    mantra_model::LAPLACE_EXPECTED_CURVATURE_NAME.to_string()
+                }
             }
         ),
     )

@@ -35,6 +35,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 pub const LAPLACE_CONTINUOUS_NAME: &str = "LaplaceContinuous";
 /// Objective name of the adaptive Gauss-Hermite approximation. It is never reported as "Laplace".
 pub const ADAPTIVE_GAUSS_HERMITE_NAME: &str = "AdaptiveGaussHermiteContinuous";
+/// Objective name of the one-node Laplace term whose curvature is the expected information
+/// (issue #222). It is never reported as `LaplaceContinuous`, nor as any other tool's FOCE-I.
+pub const LAPLACE_EXPECTED_CURVATURE_NAME: &str = "LaplaceExpectedCurvatureContinuous";
 
 /// Documented default for [`MarginalApproximation`]'s resource guard: the largest tensor grid a
 /// single subject may request before the analysis is refused.
@@ -199,6 +202,11 @@ pub enum MarginalApproximation {
         #[serde(default, skip_serializing_if = "GridFactor::is_default")]
         grid_factor: GridFactor,
     },
+    /// The one-node Laplace term at the exact conditional mode with the conditional Hessian
+    /// replaced by the expected information of the observations there plus the prior's,
+    /// `Q(eta_hat) + 1/2 ln|Omega^-1 + sum_j w_j g_j g_j^T| - q/2 ln 2 pi`, `g_j` the record's
+    /// prediction gradient in eta and `w_j` its Fisher weight (issue #222, `docs/lower-laplace.md`).
+    LaplaceExpectedCurvatureContinuous,
 }
 
 impl MarginalApproximation {
@@ -246,7 +254,7 @@ impl MarginalApproximation {
 
     pub fn nodes_per_dimension(&self) -> usize {
         match self {
-            Self::LaplaceContinuous => 1,
+            Self::LaplaceContinuous | Self::LaplaceExpectedCurvatureContinuous => 1,
             Self::AdaptiveGaussHermiteContinuous {
                 nodes_per_dimension,
                 ..
@@ -257,7 +265,9 @@ impl MarginalApproximation {
     /// The grid factor (the default for `LaplaceContinuous`, where it has no effect).
     pub fn grid_factor(&self) -> GridFactor {
         match self {
-            Self::LaplaceContinuous => GridFactor::default(),
+            Self::LaplaceContinuous | Self::LaplaceExpectedCurvatureContinuous => {
+                GridFactor::default()
+            }
             Self::AdaptiveGaussHermiteContinuous { grid_factor, .. } => *grid_factor,
         }
     }
@@ -267,6 +277,7 @@ impl MarginalApproximation {
         match self {
             Self::LaplaceContinuous => LAPLACE_CONTINUOUS_NAME,
             Self::AdaptiveGaussHermiteContinuous { .. } => ADAPTIVE_GAUSS_HERMITE_NAME,
+            Self::LaplaceExpectedCurvatureContinuous => LAPLACE_EXPECTED_CURVATURE_NAME,
         }
     }
 
@@ -278,6 +289,7 @@ impl MarginalApproximation {
     pub fn kind(&self) -> ApproximationKind {
         match self.resolve() {
             Self::LaplaceContinuous => ApproximationKind::Laplace,
+            Self::LaplaceExpectedCurvatureContinuous => ApproximationKind::ExpectedCurvature,
             Self::AdaptiveGaussHermiteContinuous {
                 nodes_per_dimension,
                 grid_factor,
@@ -296,6 +308,8 @@ pub enum ApproximationKind {
     Laplace,
     /// A genuine multi-node adaptive Gauss-Hermite grid.
     AdaptiveGaussHermite(AgqSpec),
+    /// The one-node Laplace term with the expected-information curvature (issue #222).
+    ExpectedCurvature,
 }
 
 impl ApproximationKind {
@@ -305,7 +319,7 @@ impl ApproximationKind {
     pub fn adaptive_grid(self) -> Option<AgqSpec> {
         match self {
             Self::AdaptiveGaussHermite(spec) => Some(spec),
-            Self::Laplace => None,
+            Self::Laplace | Self::ExpectedCurvature => None,
         }
     }
 }
@@ -335,6 +349,48 @@ pub struct MarginalApproximationDeclaration {
 }
 
 impl MarginalApproximationDeclaration {
+    /// The declaration of `LaplaceExpectedCurvatureContinuous` (issue #222) for `q` random effects.
+    pub fn for_expected_curvature(random_effect_dimension: usize) -> Self {
+        Self {
+            objective_name: LAPLACE_EXPECTED_CURVATURE_NAME.to_string(),
+            nodes_per_dimension: 1,
+            random_effect_dimension,
+            nodes_per_subject: 1,
+            max_quadrature_points_per_subject: 1,
+            centering_rule: "conditional mode eta_hat (the LaplaceContinuous search; its exact \
+                             conditional Hessian must factor, it defines d eta_hat / d theta)"
+                .to_string(),
+            scale: "expected information H_E = Omega^-1 + sum_j w_j g_j g_j^T at eta_hat, g_j the \
+                    record's prediction gradient in eta and w_j its Fisher weight (the residual \
+                    variance's own information included); not the observed conditional Hessian"
+                .to_string(),
+            grid_factor: GridFactor::default(),
+            chart: "eta (untransformed Gaussian random effects), one node at the mode".to_string(),
+            likelihood_normalization: "Q is the fully normalized conditional negative log density \
+                                       including the Gaussian random-effect prior; NLL = \
+                                       Q(eta_hat) + 1/2 ln|H_E| - q/2 ln(2 pi)"
+                .to_string(),
+            failed_subjects: Vec::new(),
+        }
+    }
+
+    /// The approximation this declaration states, read back from its objective name and grid.
+    pub fn approximation(&self) -> Result<MarginalApproximation> {
+        match self.objective_name.as_str() {
+            LAPLACE_EXPECTED_CURVATURE_NAME => {
+                Ok(MarginalApproximation::LaplaceExpectedCurvatureContinuous)
+            }
+            LAPLACE_CONTINUOUS_NAME => Ok(MarginalApproximation::LaplaceContinuous),
+            ADAPTIVE_GAUSS_HERMITE_NAME => MarginalApproximation::from_spec(AgqSpec::new(
+                self.nodes_per_dimension,
+                self.grid_factor,
+            )),
+            other => Err(MantraError::Validation(format!(
+                "a marginal-approximation declaration names an unknown objective {other:?}"
+            ))),
+        }
+    }
+
     pub fn for_grid(grid: &QuadratureGrid, grid_factor: GridFactor, max_points: usize) -> Self {
         Self {
             objective_name: ADAPTIVE_GAUSS_HERMITE_NAME.to_string(),

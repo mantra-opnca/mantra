@@ -716,6 +716,11 @@
           "type": "object"
         },
         {
+          "const": "population_expected_curvature_nll_observed_hessian",
+          "description": "The exact observed negative Hessian of the `LaplaceExpectedCurvatureContinuous`\npopulation objective (issue #222): the one-node Laplace term with the expected-information\ncurvature, differentiated through the conditional mode. Never reported as Laplace.",
+          "type": "string"
+        },
+        {
           "const": "fixed_effect_expected_fim_at_latent_zero",
           "description": "Occasion/group generalization of [`InformationKind::IndividualExpectedFimAtEtaZero`]\n(issue #81 axis 1 item C, phase C-xiv): the fixed-effect-only Gauss-Newton block at\n`latent = 0` (every eta/kappa_occasion/kappa_period/kappa_group at `0`), self-dispatching\non the compiled plan's own occasion/group shape — occasion/period-only, a single\nunparented group tier, a connected `group_chain` of any depth, or the group+occasion\ncombination. Rejected for a plan with neither an occasion nor a group block; use\n`IndividualExpectedFimAtEtaZero` there instead. `accumulate_fixed_information`'s own\nper-record Gauss-Newton sum stays additive even when its evaluation point came from a\ncross-subject joint mode search, so subject/record attribution is populated for every\nfamily (unlike the variance-component sandwich, see\n`VarianceComponentExpectedInformationLogCholesky`'s own doc).",
           "type": "string"

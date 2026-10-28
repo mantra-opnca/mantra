@@ -152,17 +152,12 @@ pub fn fit_with_optimizer(
                     .into(),
             ));
         }
-        if match config.marginal_approximation.kind() {
-            mantra_model::ApproximationKind::Laplace => None,
-            mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
-        }
-        .is_some()
-        {
-            return Err(mantra_types::MantraError::Unsupported(
-                "AdaptiveGaussHermiteContinuous does not support FREM covariates (issue #212); \
-                 a FREM fit uses LaplaceContinuous"
-                    .into(),
-            ));
+        if crate::adaptive_closure::NonLaplace::of(config.marginal_approximation).is_some() {
+            return Err(mantra_types::MantraError::Unsupported(format!(
+                "{} does not support FREM covariates (issue #212); a FREM fit uses \
+                 LaplaceContinuous",
+                config.marginal_approximation.objective_name()
+            )));
         }
     }
     // Issue #175: every `OptimizerKind` is now wired for `population_mixture` fitting, under
@@ -180,14 +175,12 @@ pub fn fit_with_optimizer(
     // matrix-free Hessian backend, and a plan whose likelihood needs the Monte Carlo information
     // metric), each reject explicitly at their own entry point instead of a single blanket check
     // here.
-    let resolved_backend = if match config.marginal_approximation.kind() {
-        mantra_model::ApproximationKind::Laplace => None,
-        mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
-    }
-    .is_some()
+    let resolved_backend = if crate::adaptive_closure::NonLaplace::of(config.marginal_approximation)
+        .is_some()
         && policy.laplace_gradient_backend == LaplaceGradientBackend::Auto
     {
-        // The adaptive Gauss-Hermite gradient is the full implicit closure through the node map.
+        // A non-Laplace approximation's gradient is its own full closure (the adaptive node map,
+        // issue #252; the expected-curvature term, issue #222).
         LaplaceGradientBackend::FullImplicitClosure
     } else {
         resolve_gradient_backend(initial, optimizer, policy)

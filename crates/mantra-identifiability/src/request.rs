@@ -334,6 +334,14 @@ impl IdentifiabilityRequest {
                 format!("AdaptiveGaussHermiteContinuous ({})", n.label())
             }
             ApproximationKind::Laplace => "LaplaceContinuous".to_string(),
+            ApproximationKind::ExpectedCurvature => {
+                return Err(MantraError::Validation(
+                    "identifiability does not read LaplaceExpectedCurvatureContinuous: its \
+                     operators are validated for the Laplace and adaptive Gauss-Hermite \
+                     objectives only (issue #222)"
+                        .into(),
+                ));
+            }
         };
         let nodes = kind.adaptive_grid();
         match (&self.operator, nodes) {

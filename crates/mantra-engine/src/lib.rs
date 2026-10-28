@@ -1,5 +1,6 @@
 use mantra_types::math;
 pub mod agq;
+pub mod expected_curvature;
 pub use agq::{
     evaluate_population_with_approximation,
     evaluate_population_with_approximation_and_mixture_cache, reject_adaptive_quadrature_scope,
@@ -401,6 +402,11 @@ pub struct SubjectEvaluation {
     /// behind `laplace_nll`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quadrature: Option<agq::SubjectQuadrature>,
+    /// Present only for a `LaplaceExpectedCurvatureContinuous` evaluation (issue #222): `ln|H_E|`,
+    /// the expected-information curvature behind `laplace_nll`. `hessian_log_determinant` stays
+    /// the exact conditional Hessian's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected_curvature_log_determinant: Option<f64>,
     /// `eta` in the basis where Omega is the identity, `z` with `eta = L z`, as the search left
     /// it (issue #278). Not part of the report: it is for the consumers that differentiate at the
     /// mode, which work in that basis. They used to recover it as `L^-1 eta`, and a latent vector
@@ -8730,6 +8736,7 @@ fn evaluate_subject_detailed_inner(
 
     Ok(SubjectEvaluation {
         quadrature: None,
+        expected_curvature_log_determinant: None,
         eta_whitened,
         conditional_covariance_whitened,
         subject: subject.subject.clone(),

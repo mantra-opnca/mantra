@@ -470,7 +470,17 @@ pub fn evaluate_population_with_approximation_and_mixture_cache(
     target_theta: Option<&[f64]>,
     mixture_cache: Option<&crate::MixtureModeCache>,
 ) -> Result<PopulationEvaluation> {
-    let spec = match approximation.kind() {
+    /// How each subject's term is taken beside the Laplace search.
+    enum SubjectRule {
+        Grid {
+            grid: QuadratureGrid,
+            rule: std::sync::Arc<AgqRule>,
+            factor: GridFactor,
+        },
+        ExpectedCurvature,
+    }
+    const ENTRY: &str = "evaluate_population_with_approximation";
+    let (subject_rule, mut declaration) = match approximation.kind() {
         ApproximationKind::Laplace => {
             policy.generic_ode_solver.tolerances.validate()?;
             return crate::evaluate_population_with_predicted_seed(
@@ -482,22 +492,40 @@ pub fn evaluate_population_with_approximation_and_mixture_cache(
                 mixture_cache,
             );
         }
-        ApproximationKind::AdaptiveGaussHermite(spec) => spec,
+        ApproximationKind::AdaptiveGaussHermite(spec) => {
+            policy.generic_ode_solver.tolerances.validate()?;
+            eval_counts::bump_objective();
+            reject_adaptive_quadrature_scope(model, policy, ENTRY)?;
+            let grid = QuadratureGrid::plan(
+                spec.nodes_per_dimension,
+                model.eta_dimension(),
+                policy.max_quadrature_points_per_subject,
+            )?;
+            let rule = AgqRule::cached(spec.nodes_per_dimension)?;
+            let declaration = MarginalApproximationDeclaration::for_grid(
+                &grid,
+                spec.grid_factor,
+                policy.max_quadrature_points_per_subject,
+            );
+            (
+                SubjectRule::Grid {
+                    grid,
+                    rule,
+                    factor: spec.grid_factor,
+                },
+                declaration,
+            )
+        }
+        ApproximationKind::ExpectedCurvature => {
+            policy.generic_ode_solver.tolerances.validate()?;
+            eval_counts::bump_objective();
+            crate::expected_curvature::reject_expected_curvature_scope(model, policy, ENTRY)?;
+            (
+                SubjectRule::ExpectedCurvature,
+                MarginalApproximationDeclaration::for_expected_curvature(model.eta_dimension()),
+            )
+        }
     };
-    policy.generic_ode_solver.tolerances.validate()?;
-    eval_counts::bump_objective();
-    reject_adaptive_quadrature_scope(model, policy, "evaluate_population_with_approximation")?;
-    let grid = QuadratureGrid::plan(
-        spec.nodes_per_dimension,
-        model.eta_dimension(),
-        policy.max_quadrature_points_per_subject,
-    )?;
-    let rule = AgqRule::cached(spec.nodes_per_dimension)?;
-    let mut declaration = MarginalApproximationDeclaration::for_grid(
-        &grid,
-        spec.grid_factor,
-        policy.max_quadrature_points_per_subject,
-    );
     let objective_name = declaration.objective_name.clone();
 
     let resolve_seed = |subject_id: &SubjectId| -> Option<Vec<f64>> {
@@ -540,6 +568,17 @@ pub fn evaluate_population_with_approximation_and_mixture_cache(
     let evaluate_all = || -> Vec<std::result::Result<SubjectEvaluation, SubjectFailure>> {
         mantra_exec::map(mantra_exec::Axis::Subject, &ordered_subjects, |subject| {
             let seed = resolve_seed(&subject.subject);
+            let (grid, rule, factor) = match &subject_rule {
+                SubjectRule::ExpectedCurvature => {
+                    return crate::expected_curvature::evaluate_subject_expected_curvature(
+                        model,
+                        subject,
+                        policy,
+                        seed.as_deref(),
+                    );
+                }
+                SubjectRule::Grid { grid, rule, factor } => (grid, rule, *factor),
+            };
             if let Some(mixture) = &model.population_mixture {
                 if model.binding.resolved_mixture_class.is_empty() {
                     return evaluate_subject_mixture_agq(
@@ -550,21 +589,13 @@ pub fn evaluate_population_with_approximation_and_mixture_cache(
                         seed.as_deref(),
                         mixture_cache,
                         target_theta,
-                        &grid,
-                        &rule,
-                        spec.grid_factor,
+                        grid,
+                        rule,
+                        factor,
                     );
                 }
             }
-            evaluate_subject_agq(
-                model,
-                subject,
-                policy,
-                seed.as_deref(),
-                &grid,
-                &rule,
-                spec.grid_factor,
-            )
+            evaluate_subject_agq(model, subject, policy, seed.as_deref(), grid, rule, factor)
         })
     };
     let results = crate::prepared::region(&population.subjects, policy.num_threads, evaluate_all)?;

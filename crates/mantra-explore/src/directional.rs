@@ -246,6 +246,9 @@ pub fn directional_profile_on(
     let adaptive = match approximation.kind() {
         ApproximationKind::Laplace => false,
         ApproximationKind::AdaptiveGaussHermite(_) => true,
+        ApproximationKind::ExpectedCurvature => {
+            return Err(crate::request::EXPECTED_CURVATURE_REFUSAL.into());
+        }
     };
     let evaluand = if adaptive {
         EvaluandSpec {
@@ -361,6 +364,9 @@ pub fn run_directional_profile(
     let adaptive = match approximation.kind() {
         ApproximationKind::Laplace => false,
         ApproximationKind::AdaptiveGaussHermite(_) => true,
+        ApproximationKind::ExpectedCurvature => {
+            return Err(crate::request::EXPECTED_CURVATURE_REFUSAL.into());
+        }
     };
     let context_request = ExplorationRequest {
         schema_version: SURFACE_EXPLORATION_REQUEST_SCHEMA.into(),

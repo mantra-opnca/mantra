@@ -390,6 +390,11 @@ impl SummarySpec {
     }
 }
 
+/// Surface exploration scores the Laplace and adaptive Gauss-Hermite objectives only.
+pub(crate) const EXPECTED_CURVATURE_REFUSAL: &str =
+    "surface exploration does not score LaplaceExpectedCurvatureContinuous: its evaluands and \
+     metrics are validated for the Laplace and adaptive Gauss-Hermite objectives only (issue #222)";
+
 impl ExplorationRequest {
     /// The Laplace-named and adaptive-named evaluands and metrics each belong to exactly one
     /// declared objective; a mismatch is an error naming both, never a relabelled surface (issue
@@ -400,6 +405,9 @@ impl ExplorationRequest {
         let nodes = match approximation.kind() {
             ApproximationKind::Laplace => None,
             ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
+            ApproximationKind::ExpectedCurvature => {
+                return Err(EXPECTED_CURVATURE_REFUSAL.into());
+            }
         };
         let declared = match nodes {
             Some(n) => format!("AdaptiveGaussHermiteContinuous ({})", n.label()),

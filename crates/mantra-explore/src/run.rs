@@ -198,6 +198,9 @@ pub(crate) fn with_surface_context<R>(
     let agq_nodes = match approximation.kind() {
         ApproximationKind::Laplace => None,
         ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
+        ApproximationKind::ExpectedCurvature => {
+            return Err(crate::request::EXPECTED_CURVATURE_REFUSAL.into());
+        }
     };
     let objective_name = match agq_nodes {
         Some(n) => format!("AdaptiveGaussHermiteContinuous ({})", n.label()),

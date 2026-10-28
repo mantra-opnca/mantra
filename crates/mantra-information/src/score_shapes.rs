@@ -175,6 +175,13 @@ pub fn score_inputs(
             nodes_per_dimension,
             grid_factor,
         } => Some(AgqSpec::new(nodes_per_dimension.get(), grid_factor)),
+        MarginalApproximation::LaplaceExpectedCurvatureContinuous => {
+            return Err(MantraError::Unsupported(format!(
+                "{ENTRY}: a score test at a LaplaceExpectedCurvatureContinuous null is not built: \
+                 its score and information operators are the Laplace and adaptive \
+                 Gauss-Hermite ones (issue #222)"
+            )));
+        }
     };
     let objective = match &spec {
         None => approximation.objective_name().to_string(),

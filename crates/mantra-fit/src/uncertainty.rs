@@ -585,10 +585,9 @@ fn metric_kind(operator: MetricOperator) -> ExperimentalMetricKind {
 pub(crate) fn fit_marginal_approximation(fit: &FitResult) -> Result<MarginalApproximation> {
     match &fit.marginal_approximation {
         None => Ok(MarginalApproximation::LaplaceContinuous),
-        Some(declaration) => MarginalApproximation::from_spec(mantra_model::AgqSpec::new(
-            declaration.nodes_per_dimension,
-            declaration.grid_factor,
-        )),
+        // Read back by the declared objective's name, so an expected-curvature fit (one node,
+        // issue #222) is never re-read as Laplace.
+        Some(declaration) => declaration.approximation(),
     }
 }
 

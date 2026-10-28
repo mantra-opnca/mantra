@@ -153,6 +153,7 @@ pub use laplace_hessian_vector::{
     SubjectLaplaceHessianVectorOperator, SubjectLaplaceHessianVectorProductWithLogdetTrace,
 };
 
+pub mod expected_curvature_closure;
 pub mod first_order_gaussian;
 pub mod first_order_marginal;
 mod frem_term;
@@ -280,6 +281,10 @@ pub enum InformationKind {
         #[serde(default, skip_serializing_if = "mantra_model::GridFactor::is_default")]
         grid_factor: mantra_model::GridFactor,
     },
+    /// The exact observed negative Hessian of the `LaplaceExpectedCurvatureContinuous`
+    /// population objective (issue #222): the one-node Laplace term with the expected-information
+    /// curvature, differentiated through the conditional mode. Never reported as Laplace.
+    PopulationExpectedCurvatureNllObservedHessian,
     /// Occasion/group generalization of [`InformationKind::IndividualExpectedFimAtEtaZero`]
     /// (issue #81 axis 1 item C, phase C-xiv): the fixed-effect-only Gauss-Newton block at
     /// `latent = 0` (every eta/kappa_occasion/kappa_period/kappa_group at `0`), self-dispatching
@@ -2616,6 +2621,19 @@ fn information_decomposition_in_region(
             .ok_or_else(|| {
                 mantra_types::MantraError::Numerical(
                     "the adaptive Gauss-Hermite closure returned no Hessian".into(),
+                )
+            })
+        }
+        InformationKind::PopulationExpectedCurvatureNllObservedHessian => {
+            // Exact; `step` only keeps the dispatcher's uniform signature (issue #222).
+            expected_curvature_closure::population_expected_curvature_nll_closure_cached(
+                model, population, policy, None, true,
+            )?
+            .hessian
+            .map(|hessian| hessian.with_record_entries(population, agq_closure::RECORD_TREATMENT))
+            .ok_or_else(|| {
+                mantra_types::MantraError::Numerical(
+                    "the expected-curvature Laplace closure returned no Hessian".into(),
                 )
             })
         }

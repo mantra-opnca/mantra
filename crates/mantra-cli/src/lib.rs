@@ -227,34 +227,26 @@ fn require_matching_fit_objective(
         return Ok(());
     };
     let requested = requested.resolve();
-    let fitted_spec = model::AgqSpec::new(declaration.nodes_per_dimension, declaration.grid_factor);
-    if match requested.kind() {
-        model::ApproximationKind::Laplace => None,
-        model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
-    } == Some(fitted_spec)
-    {
+    let fitted_approximation = declaration.approximation().map_err(anyhow::Error::msg)?;
+    if requested == fitted_approximation {
         return Ok(());
     }
-    let factor = if fitted_spec.grid_factor.is_default() {
-        String::new()
-    } else {
-        format!(", grid_factor: {}", fitted_spec.grid_factor.name())
+    let describe = |approximation: model::MarginalApproximation| match approximation.kind() {
+        model::ApproximationKind::Laplace => "LaplaceContinuous (not declared)".to_string(),
+        model::ApproximationKind::AdaptiveGaussHermite(spec) => {
+            format!("AdaptiveGaussHermiteContinuous ({})", spec.label())
+        }
+        model::ApproximationKind::ExpectedCurvature => {
+            model::LAPLACE_EXPECTED_CURVATURE_NAME.to_string()
+        }
     };
+    let declare = serde_json::to_string(&fitted_approximation)?;
     anyhow::bail!(
-        "{command}: this fit result optimized {} ({}), but the request's \
-         marginal_approximation is {}; declare `marginal_approximation = \
-         {{kind: adaptive_gauss_hermite_continuous, nodes_per_dimension: {}{factor}}}` so the \
-         surface explored is the objective that was fitted (issue #252)",
-        declaration.objective_name,
-        fitted_spec.label(),
-        match match requested.kind() {
-            model::ApproximationKind::Laplace => None,
-            model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
-        } {
-            Some(spec) => format!("AdaptiveGaussHermiteContinuous ({})", spec.label()),
-            None => "LaplaceContinuous (not declared)".to_string(),
-        },
-        declaration.nodes_per_dimension
+        "{command}: this fit result optimized {}, but the request's marginal_approximation is \
+         {}; declare `marginal_approximation = {declare}` so the surface explored is the \
+         objective that was fitted (issues #252, #222)",
+        describe(fitted_approximation),
+        describe(requested),
     );
 }
 
@@ -290,13 +282,7 @@ fn agq_request(
         ))
         .map_err(anyhow::Error::msg)?,
     };
-    if factor.is_some()
-        && match approximation.kind() {
-            model::ApproximationKind::Laplace => None,
-            model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
-        }
-        .is_none()
-    {
+    if factor.is_some() && approximation.kind().adaptive_grid().is_none() {
         anyhow::bail!(
             "--agq-grid-factor needs --agq-nodes of at least 2: the one-node grid is the Laplace \
              objective, whose only node is the mode, so there is no grid to orient"
@@ -439,10 +425,21 @@ struct MarginalApproximationArgs {
     /// guard only: it never reduces the requested node count.
     #[arg(long, value_name = "N")]
     max_quadrature_points: Option<usize>,
+    /// Fit `LaplaceExpectedCurvatureContinuous` (issue #222, `docs/lower-laplace.md`): the
+    /// one-node Laplace term at each subject's exact conditional mode with the conditional
+    /// Hessian replaced by the expected information `Omega^-1 + sum_j w_j g_j g_j^T`. A separately
+    /// named objective, not `LaplaceContinuous` and no claim of compatibility with any other
+    /// tool's FOCE-I. Plain single-level subject random effects, the built-in normal family and
+    /// the log-normal residual, observed records only.
+    #[arg(long, conflicts_with_all = ["agq_nodes", "agq_grid_factor"])]
+    expected_curvature: bool,
 }
 
 impl MarginalApproximationArgs {
     fn approximation(&self) -> Result<model::MarginalApproximation> {
+        if self.expected_curvature {
+            return Ok(model::MarginalApproximation::LaplaceExpectedCurvatureContinuous);
+        }
         agq_request(self.agq_nodes, self.agq_grid_factor)
     }
 

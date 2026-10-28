@@ -9,6 +9,7 @@ with another tool's FO, FOCE or FOCE-I.
 |---|---|---|---|
 | `FirstOrderGaussianContinuous` (issue #305) | Gaussian law of the records linearized at `eta = 0` | none: no mode search | `full-fisher-rao-trust-region` |
 | `FirstOrderConditionalGaussianContinuous` | Gaussian law linearized at each subject's exact conditional mode | the `LaplaceContinuous` mode search, differentiated through | `full-fisher-rao-trust-region` |
+| `LaplaceExpectedCurvatureContinuous` | one-node Laplace term with the expected-information curvature | the `LaplaceContinuous` mode search; its exact Hessian defines the mode's sensitivity | every optimizer that takes a marginal approximation (`rtr` the default) |
 
 ## The linearized laws
 
@@ -43,6 +44,15 @@ Fisher information of the same law come from one differentiated-law assembly. Ho
 fixed in the score is the plausible wrong form; the finite-difference test of the score fails on
 it (`crates/mantra-information/tests/first_order_conditional_gaussian.rs`).
 
+**What the conditional law is.** Its expansion point `eta_hat` depends on the subject's own data,
+so the Gaussian expression evaluated at it is not a density normalized as a function of `y`: it is a
+local working criterion, like every conditional-mode linearization (Wolfinger and Lin 1997). Its
+Fisher information is the information of the Gaussian law *with the expansion point held where the
+data put it*, differentiated through that point's dependence on the parameters. It is not the
+information of a normalized model of `y`. Read its covariance as the curvature of that criterion
+under that law's own expectation. The law at `eta = 0` has a fixed expansion point and is a
+normalized density of `y`.
+
 A subject fails by name and stays in the denominator when its mode search did not converge, or when
 its conditional Hessian had no factor at the mode (no exact `S`). Censored and aggregate records fail
 their subject as under FO, and the plan-level refusals are FO's.
@@ -74,3 +84,81 @@ pipeline stage may start from it.
 - **Refusals.** A reader of a marginal fit refuses either result by name: it is not an estimate of
   a marginal objective. `mantra fit` refuses a marginal fit's uncertainty options (request, draws,
   dOFV) for these objectives.
+
+## The expected-curvature Laplace term
+
+`LaplaceExpectedCurvatureContinuous` is a `MarginalApproximation`, an analysis request beside
+`AdaptiveGaussHermiteContinuous` (`--expected-curvature` on `mantra fit`). Per subject:
+
+$$
+\ell_i = Q_i(\hat\eta_i) + \tfrac12 \ln\left|\Omega^{-1} + \sum_j w_j g_j g_j^T\right| - \tfrac{q}{2}\ln 2\pi ,
+$$
+
+- `eta_hat` is the exact conditional mode, from the `LaplaceContinuous` search unchanged.
+- `g_j = d f_j / d eta` is the record's prediction gradient.
+- `w_j` is its Fisher weight (`ResidualError::fisher_weight_for_record`). For the built-in normal
+  family that is `1/V + 1/2 (V'/V)^2`, so the residual variance's own dependence on the prediction
+  is included. For a log-normal record it is `1/(sigma f)^2`.
+
+The engine reads `ln|H_E|` in the prior's whitened basis, as it reads the Laplace term's
+(`mantra-engine/src/expected_curvature.rs`). The exact conditional Hessian still defines the mode's
+sensitivity, so a subject whose exact Hessian has no factor at the mode fails as under
+`LaplaceContinuous` (issue #276). The result keeps that Hessian's log-determinant in
+`hessian_log_determinant` and records `ln|H_E|` beside it.
+
+**Derivatives.** The gradient and the observed Hessian are exact
+(`mantra-information/src/expected_curvature_closure.rs`). In the basis that moves with Omega's chart
+the term is the profiled conditional objective plus `psi = 1/2 ln|I + sum_j w_j G_j G_j^T|`, with
+`G_j = d p_j / d w`.
+
+- The profiled part is the shared Laplace closure's.
+- `psi` is differentiated through the mode with its first sensitivity and its second derivative
+  (`mode_second_derivative`, shared with the Laplace closure).
+- `M`'s partials come from each record's prediction jet, composed through the same
+  `MovingBasis::compose`, and from a closed-form weight in the prediction and the residual scales.
+- The gradient reads second-order prediction jets and the Hessian third-order ones: one order below
+  the exact Laplace closure.
+
+**Scope.** Every scope other than single-level subject random effects, the built-in normal family
+and log-normal residuals, and observed records is refused by name:
+
+- occasion and group hierarchy, `iov_lumped`, population mixtures and residual-effect bindings;
+- FREM covariates, held-zero variances and `shrink_to_prior_mean`;
+- observed lags and custom likelihoods;
+- free omega-cell reads;
+- the implicit-adjoint gradient backend and `rtr_curvature: adaptive`.
+
+Censored and aggregate records fail their subject by name.
+
+On a linear model with an additive residual the expected curvature is the exact one, so the objective
+is `LaplaceContinuous`'s there.
+
+## Which consumers accept each objective
+
+| consumer | `FirstOrderGaussianContinuous` / `FirstOrderConditionalGaussianContinuous` | `LaplaceExpectedCurvatureContinuous` |
+|---|---|---|
+| `mantra evaluate-population` | `--population-objective` | no |
+| `mantra fit` | `full-fisher-rao-trust-region` | `rtr`, `bfgs`, `lbfgs`, `rbfgs`, `natural-gradient`, `fisher`, `euclidean` (`--expected-curvature`) |
+| uncertainty | the law's own Fisher information, in the result | the observed Hessian of the objective (`ObservedExpectedCurvatureHessian`); SIR through the same field |
+| conditional-Hessian audit | conditional law only | yes (the exact Hessian, which defines the mode) |
+| `fit-pipeline` stage | yes | yes |
+| geometry, identifiability, surface exploration, covariate score screening, saddle audit | refused by name | refused by name |
+
+## Evidence
+
+- `crates/mantra-information/tests/first_order_conditional_gaussian.rs`: the conditional law's
+  value against a dense density built from plain predictions; the score against central differences
+  that re-solve every mode (a score holding the mode fixed fails); the linear model; mode failures;
+  thread invariance.
+- `crates/mantra-information/tests/expected_curvature_closure.rs`: value, gradient and Hessian
+  against central differences of the engine's value; the linear model; a mean-dependent variance;
+  refusals; thread invariance.
+- `crates/mantra-information/tests/lower_laplace_reference.rs`: both terms against the independent
+  reference (`mantra-reference/src/lower_laplace.rs`), with each plausible wrong variant (no
+  variance information in the weight, the residual variance at the mode, an unshifted mean) far
+  from production.
+- `crates/mantra-fit/tests/expected_curvature_fit.rs`: every routed optimizer stationarizes the
+  expected-curvature gradient while the Laplace gradient there stays visibly nonzero.
+- `crates/mantra-fit/tests/first_order_estimates.rs`: a first-order fit's covariance is the inverse
+  of the law's own Fisher information.
+- `validation/ferx/`: the fixed-point, fit and recovery comparison with FeRx's FO-type methods.

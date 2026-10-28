@@ -119,6 +119,9 @@ pub enum PopulationGradientKind {
     /// conditional mode, the Hessian scale and every node's own derivatives
     /// (`crate::agq_closure`). Never reported as a Laplace gradient.
     PopulationAgqNllGradient,
+    /// Exact gradient of the `LaplaceExpectedCurvatureContinuous` population objective (issue
+    /// #222, `crate::expected_curvature_closure`). Never reported as a Laplace gradient.
+    PopulationExpectedCurvatureNllGradient,
     /// The exact gradient of the class-marginalized adaptive Gauss-Hermite objective of a
     /// `population_mixture` plan: `-logsumexp_k(ln w_k - AGQ_ik)` differentiated through each
     /// class's own node map (issue #252). Never the Laplace mixture gradient.
@@ -2487,6 +2490,18 @@ pub(crate) struct LaplaceAtMode<'a> {
     h_inverse: Vec<Vec<f64>>,
 }
 
+impl LaplaceAtMode<'_> {
+    /// The conditional closure at the mode, in the basis that moves with Omega's chart.
+    pub(crate) fn base(&self) -> &SubjectImplicitFunctionTheoremClosure {
+        &self.base
+    }
+
+    /// Whether the plan reads a free Omega cell (issue #97), which the closure folds.
+    pub(crate) fn reads_omega_cells(&self) -> bool {
+        self.fold.is_some()
+    }
+}
+
 impl AtJointPass for LaplaceAtMode<'_> {
     fn plan(&self) -> &ExecutableModelPlan {
         self.bound
@@ -2775,8 +2790,6 @@ pub(crate) fn mode_second_order(
     let theta_dim = free_len + omega.map_or(0, |omega| omega.m);
     let eta_pos = |k: usize| layout.latent_offset + k;
     let is_omega = |c: usize| c >= free_len;
-    let d1_omega_inv =
-        |co: usize, k: usize, l: usize| omega.map_or(0.0, |omega| omega.d1_omega_inv[co][k][l]);
     let d2_omega_inv = |co_a: usize, co_b: usize, k: usize, l: usize| {
         omega.map_or(0.0, |omega| omega.d2_omega_inv[co_a][co_b][k][l])
     };
@@ -2787,16 +2800,6 @@ pub(crate) fn mode_second_order(
         .map(|at| higher.d3[[eta_pos(at / (q * q)), eta_pos(at / q % q), eta_pos(at % q)]])
         .collect();
     let latent3 = |k: usize, m: usize, n: usize| latent3[(k * q + m) * q + n];
-    let own3: Vec<f64> = (0..free_len * q * q)
-        .map(|at| {
-            higher.d3[[
-                eta_pos(at / q % q),
-                eta_pos(at % q),
-                free_positions[at / (q * q)],
-            ]]
-        })
-        .collect();
-    let own3 = |c: usize, k: usize, n: usize| own3[(c * q + k) * q + n];
     let fourth = higher.max_order >= 4;
     let latent4: Vec<f64> = if fourth {
         (0..q * q * q * q)
@@ -2829,6 +2832,97 @@ pub(crate) fn mode_second_order(
     };
     let own4 = |c: usize, k: usize, l: usize, n: usize| own4[((c * q + k) * q + l) * q + n];
 
+    let d2_eta_hat = mode_second_derivative(layout, omega, higher, eta_hat, sensitivity, h_lower)?;
+
+    // `d²(H_i)/d(theta_a)/d(theta_b)` (total, through the implicit `eta_hat(theta)` path).
+    let mut d2_h = vec![vec![vec![vec![0.0; q]; q]; theta_dim]; theta_dim];
+    for a in 0..theta_dim {
+        for b in 0..=a {
+            let mut d2_g = vec![vec![0.0; q]; q];
+            for k in 0..q {
+                for l in 0..q {
+                    let direct2 = if !is_omega(a) && !is_omega(b) {
+                        higher.d4[[eta_pos(k), eta_pos(l), free_positions[a], free_positions[b]]]
+                    } else if is_omega(a) && is_omega(b) {
+                        let co_a = a - free_len;
+                        let co_b = b - free_len;
+                        d2_omega_inv(co_a, co_b, k, l)
+                    } else {
+                        0.0
+                    };
+                    let term2: f64 = if !is_omega(a) {
+                        (0..q)
+                            .map(|nn| own4(a, k, l, nn) * sensitivity[nn][b])
+                            .sum()
+                    } else {
+                        0.0
+                    };
+                    let term3: f64 = if !is_omega(b) {
+                        (0..q)
+                            .map(|mm| own4(b, k, l, mm) * sensitivity[mm][a])
+                            .sum()
+                    } else {
+                        0.0
+                    };
+                    let term4: f64 = (0..q)
+                        .flat_map(|mm| (0..q).map(move |nn| (mm, nn)))
+                        .map(|(mm, nn)| {
+                            latent4(k, l, mm, nn) * sensitivity[mm][a] * sensitivity[nn][b]
+                        })
+                        .sum();
+                    let term5: f64 = (0..q)
+                        .map(|mm| latent3(k, l, mm) * d2_eta_hat[a][b][mm])
+                        .sum();
+                    d2_g[k][l] = direct2 + term2 + term3 + term4 + term5;
+                }
+            }
+            if a != b {
+                d2_h[b][a] = d2_g.clone();
+            }
+            d2_h[a][b] = d2_g;
+        }
+    }
+    Ok(ModeSecondOrder { d2_eta_hat, d2_h })
+}
+
+/// The mode's second derivative `d2_eta_hat[a][b]` (a `q`-vector per pair, symmetric in `(a, b)`):
+/// the implicit-function-theorem identity differentiated once more. It reads only the third-order
+/// slots of `higher`, so a closure whose curvature term needs no fourth-order jet (the
+/// expected-curvature Laplace closure, issue #222) shares it with [`mode_second_order`].
+#[allow(clippy::needless_range_loop)]
+pub(crate) fn mode_second_derivative(
+    layout: &JetLayout,
+    omega: Option<&OmegaPrecomputedDerivatives>,
+    higher: &HigherOrderDual,
+    eta_hat: &[f64],
+    sensitivity: &[Vec<f64>],
+    h_lower: &[Vec<f64>],
+) -> Result<Vec<Vec<Vec<f64>>>> {
+    let free_positions = &layout.positions;
+    let free_len = free_positions.len();
+    let q = eta_hat.len();
+    let theta_dim = free_len + omega.map_or(0, |omega| omega.m);
+    let eta_pos = |k: usize| layout.latent_offset + k;
+    let is_omega = |c: usize| c >= free_len;
+    let d1_omega_inv =
+        |co: usize, k: usize, l: usize| omega.map_or(0.0, |omega| omega.d1_omega_inv[co][k][l]);
+    let d2_omega_inv = |co_a: usize, co_b: usize, k: usize, l: usize| {
+        omega.map_or(0.0, |omega| omega.d2_omega_inv[co_a][co_b][k][l])
+    };
+    let latent3: Vec<f64> = (0..q * q * q)
+        .map(|at| higher.d3[[eta_pos(at / (q * q)), eta_pos(at / q % q), eta_pos(at % q)]])
+        .collect();
+    let latent3 = |k: usize, m: usize, n: usize| latent3[(k * q + m) * q + n];
+    let own3: Vec<f64> = (0..free_len * q * q)
+        .map(|at| {
+            higher.d3[[
+                eta_pos(at / q % q),
+                eta_pos(at % q),
+                free_positions[at / (q * q)],
+            ]]
+        })
+        .collect();
+    let own3 = |c: usize, k: usize, n: usize| own3[(c * q + k) * q + n];
     // `d²(eta_hat)/d(theta_a)/d(theta_b)`, solved by differentiating the implicit-function-theorem
     // identity once more (see `subject_laplace_implicit_function_theorem_closure_with_precomputed_cached`'s
     // own doc comment for the term-by-term derivation).
@@ -2892,55 +2986,7 @@ pub(crate) fn mode_second_order(
         }
     }
 
-    // `d²(H_i)/d(theta_a)/d(theta_b)` (total, through the implicit `eta_hat(theta)` path).
-    let mut d2_h = vec![vec![vec![vec![0.0; q]; q]; theta_dim]; theta_dim];
-    for a in 0..theta_dim {
-        for b in 0..=a {
-            let mut d2_g = vec![vec![0.0; q]; q];
-            for k in 0..q {
-                for l in 0..q {
-                    let direct2 = if !is_omega(a) && !is_omega(b) {
-                        higher.d4[[eta_pos(k), eta_pos(l), free_positions[a], free_positions[b]]]
-                    } else if is_omega(a) && is_omega(b) {
-                        let co_a = a - free_len;
-                        let co_b = b - free_len;
-                        d2_omega_inv(co_a, co_b, k, l)
-                    } else {
-                        0.0
-                    };
-                    let term2: f64 = if !is_omega(a) {
-                        (0..q)
-                            .map(|nn| own4(a, k, l, nn) * sensitivity[nn][b])
-                            .sum()
-                    } else {
-                        0.0
-                    };
-                    let term3: f64 = if !is_omega(b) {
-                        (0..q)
-                            .map(|mm| own4(b, k, l, mm) * sensitivity[mm][a])
-                            .sum()
-                    } else {
-                        0.0
-                    };
-                    let term4: f64 = (0..q)
-                        .flat_map(|mm| (0..q).map(move |nn| (mm, nn)))
-                        .map(|(mm, nn)| {
-                            latent4(k, l, mm, nn) * sensitivity[mm][a] * sensitivity[nn][b]
-                        })
-                        .sum();
-                    let term5: f64 = (0..q)
-                        .map(|mm| latent3(k, l, mm) * d2_eta_hat[a][b][mm])
-                        .sum();
-                    d2_g[k][l] = direct2 + term2 + term3 + term4 + term5;
-                }
-            }
-            if a != b {
-                d2_h[b][a] = d2_g.clone();
-            }
-            d2_h[a][b] = d2_g;
-        }
-    }
-    Ok(ModeSecondOrder { d2_eta_hat, d2_h })
+    Ok(d2_eta_hat)
 }
 
 pub fn subject_laplace_implicit_function_theorem_closure(

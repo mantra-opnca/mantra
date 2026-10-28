@@ -476,6 +476,9 @@ fn information_kind_label(kind: InformationKind) -> String {
     let label: &'static str = match kind {
         InformationKind::IndividualExpectedFimAtEtaZero => "individual_expected_fim_at_eta_zero",
         InformationKind::ConditionalGaussNewton => "conditional_gauss_newton",
+        InformationKind::PopulationExpectedCurvatureNllObservedHessian => {
+            "population_expected_curvature_nll_observed_hessian"
+        }
         InformationKind::PopulationObservedHessian => "population_observed_hessian",
         InformationKind::SubjectScoreOuterProduct => "subject_score_outer_product",
         InformationKind::OmegaExpectedInformationLogCholesky => {
@@ -735,6 +738,9 @@ pub fn objective_approximation(kind: InformationKind) -> MarginalApproximation {
             grid_factor,
         ))
         .unwrap_or(MarginalApproximation::LaplaceContinuous),
+        InformationKind::PopulationExpectedCurvatureNllObservedHessian => {
+            MarginalApproximation::LaplaceExpectedCurvatureContinuous
+        }
         _ => MarginalApproximation::LaplaceContinuous,
     }
 }
@@ -761,6 +767,12 @@ fn geometry_chart_for(kind: InformationKind) -> Result<GeometryChart> {
             "analyze_geometry does not consume PopulationMixtureAgqNllObservedHessian: the \
              per-class attribution and class-weight probes it would need are only validated \
              for the Laplace mixture (issue #252)"
+                .into(),
+        )),
+        PopulationExpectedCurvatureNllObservedHessian => Err(MantraError::Unsupported(
+            "analyze_geometry does not consume PopulationExpectedCurvatureNllObservedHessian: its \
+             probes, curvature and geodesics are validated for the Laplace and adaptive \
+             Gauss-Hermite objectives only (issue #222)"
                 .into(),
         )),
         FirstOrderFisherRao { .. } => Err(MantraError::Unsupported(
@@ -2022,6 +2034,9 @@ pub fn analyze_geometry(
             objective: Some(match approximation.kind() {
                 ApproximationKind::AdaptiveGaussHermite(spec) => {
                     format!("AdaptiveGaussHermiteContinuous ({})", spec.label())
+                }
+                ApproximationKind::ExpectedCurvature => {
+                    mantra_model::LAPLACE_EXPECTED_CURVATURE_NAME.to_string()
                 }
                 ApproximationKind::Laplace => "LaplaceContinuous".to_string(),
             }),

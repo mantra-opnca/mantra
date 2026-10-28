@@ -390,6 +390,11 @@
           "const": "observed_agq_hessian",
           "description": "The realized-data observed Hessian of the adaptive Gauss-Hermite population objective\n(issue #252). Never the Laplace curvature: a field built for an AGQ fit reports this kind,\nand its provenance names the node count.",
           "type": "string"
+        },
+        {
+          "const": "observed_expected_curvature_hessian",
+          "description": "The realized-data observed Hessian of the `LaplaceExpectedCurvatureContinuous` population\nobjective (issue #222). Never the Laplace curvature: a field built for such a fit reports\nthis kind.",
+          "type": "string"
         }
       ]
     },

@@ -180,8 +180,11 @@ impl AuditContext {
         objective: &str,
         blocks_without_evaluation: usize,
     ) -> Self {
+        // The expected-curvature term's mode and sensitivity are the exact conditional Hessian's
+        // (issue #222), so its blocks are audited, and remedied, as the Laplace term's are.
         let nodes_per_dimension = match approximation.kind() {
-            mantra_model::ApproximationKind::Laplace => None,
+            mantra_model::ApproximationKind::Laplace
+            | mantra_model::ApproximationKind::ExpectedCurvature => None,
             mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
         }
         .map(|spec| spec.nodes_per_dimension);

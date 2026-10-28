@@ -80,6 +80,11 @@ impl<'a> SurfaceField<'a> {
                         .into(),
                 ));
             }
+            ApproximationKind::ExpectedCurvature => {
+                return Err(mantra_types::MantraError::Unsupported(
+                    crate::request::EXPECTED_CURVATURE_REFUSAL.into(),
+                ));
+            }
         }
         if matches!(
             metric_kind,

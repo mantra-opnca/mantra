@@ -32,16 +32,21 @@ pub(crate) fn require_supported(
     if model.frem().is_some() {
         return refuse("a FREM plan");
     }
-    if match config.marginal_approximation.kind() {
-        mantra_model::ApproximationKind::Laplace => None,
-        mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
-    }
-    .is_some()
-    {
-        return refuse(
-            "an AdaptiveGaussHermiteContinuous objective, which has not been validated end to end \
-             with its node grid; it is never audited with Laplace derivatives",
-        );
+    match config.marginal_approximation.kind() {
+        mantra_model::ApproximationKind::Laplace => {}
+        mantra_model::ApproximationKind::AdaptiveGaussHermite(_) => {
+            return refuse(
+                "an AdaptiveGaussHermiteContinuous objective, which has not been validated end to \
+                 end with its node grid; it is never audited with Laplace derivatives",
+            );
+        }
+        mantra_model::ApproximationKind::ExpectedCurvature => {
+            return refuse(
+                "a LaplaceExpectedCurvatureContinuous objective (issue #222), which has not been \
+                 validated end to end with the audit; it is never audited with Laplace \
+                 derivatives",
+            );
+        }
     }
     if model.occasion_block.is_some() || !model.group_chain.is_empty() {
         return refuse("an occasion or group plan");

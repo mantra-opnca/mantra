@@ -34,6 +34,10 @@ pub enum ExperimentalMetricKind {
     /// (issue #252). Never the Laplace curvature: a field built for an AGQ fit reports this kind,
     /// and its provenance names the node count.
     ObservedAgqHessian,
+    /// The realized-data observed Hessian of the `LaplaceExpectedCurvatureContinuous` population
+    /// objective (issue #222). Never the Laplace curvature: a field built for such a fit reports
+    /// this kind.
+    ObservedExpectedCurvatureHessian,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -873,25 +877,35 @@ impl<'a> PopulationMetricField<'a> {
                     .into(),
             ));
         }
-        let kind = if match approximation.kind() {
-            mantra_model::ApproximationKind::Laplace => None,
-            mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
-        }
-        .is_some()
-        {
-            mantra_engine::reject_adaptive_quadrature_scope(
-                model,
-                policy,
-                "PopulationMetricField",
-            )?;
-            match kind {
-                ExperimentalMetricKind::ObservedLaplaceHessian => {
-                    ExperimentalMetricKind::ObservedAgqHessian
+        // The observed Hessian a field reads is its declared objective's.
+        let kind = match approximation.kind() {
+            mantra_model::ApproximationKind::Laplace => kind,
+            mantra_model::ApproximationKind::AdaptiveGaussHermite(_) => {
+                mantra_engine::reject_adaptive_quadrature_scope(
+                    model,
+                    policy,
+                    "PopulationMetricField",
+                )?;
+                match kind {
+                    ExperimentalMetricKind::ObservedLaplaceHessian => {
+                        ExperimentalMetricKind::ObservedAgqHessian
+                    }
+                    other => other,
                 }
-                other => other,
             }
-        } else {
-            kind
+            mantra_model::ApproximationKind::ExpectedCurvature => {
+                mantra_engine::expected_curvature::reject_expected_curvature_scope(
+                    model,
+                    policy,
+                    "PopulationMetricField",
+                )?;
+                match kind {
+                    ExperimentalMetricKind::ObservedLaplaceHessian => {
+                        ExperimentalMetricKind::ObservedExpectedCurvatureHessian
+                    }
+                    other => other,
+                }
+            }
         };
         if !finite_difference_step.is_finite() || finite_difference_step <= 0.0 {
             return Err(MantraError::Validation(
@@ -922,7 +936,10 @@ impl<'a> PopulationMetricField<'a> {
         }
         let resolved = match self.kind {
             ExperimentalMetricKind::ObservedLaplaceHessian
-            | ExperimentalMetricKind::ObservedAgqHessian => FixedEffectMetric::EtaZeroExpected,
+            | ExperimentalMetricKind::ObservedAgqHessian
+            | ExperimentalMetricKind::ObservedExpectedCurvatureHessian => {
+                FixedEffectMetric::EtaZeroExpected
+            }
             // Issue #175: a `population_mixture` plan's fixed block routes through the Monte
             // Carlo score metric instead (`metric_at`'s own mixture branch below) — the eta=0
             // expected-FIM/degeneracy decision this resolves doesn't apply, and evaluating
@@ -1000,6 +1017,9 @@ impl<'a> PopulationMetricField<'a> {
             ExperimentalMetricKind::ObservedAgqHessian => {
                 "full observed adaptive Gauss-Hermite Hessian"
             }
+            ExperimentalMetricKind::ObservedExpectedCurvatureHessian => {
+                "full observed LaplaceExpectedCurvatureContinuous Hessian"
+            }
             ExperimentalMetricKind::ExpectedBlockProduct => "expected block-product information",
         }
         .into()
@@ -1045,6 +1065,15 @@ impl<'a> PopulationMetricField<'a> {
                     "{}; conditional eta modes profiled per subject, every node differentiated through the conditional mode and the Hessian's Cholesky scale (issue #252)",
                     self.approximation_label()
                 ),
+                block_treatment: "full dense cross-block curvature".into(),
+                ridge: self.ridge,
+            },
+            ExperimentalMetricKind::ObservedExpectedCurvatureHessian => ExperimentalMetricProvenance {
+                kind: self.kind,
+                objective: self.approximation_label(),
+                expectation: "none: realized-data observed Hessian of the expected-curvature Laplace objective".into(),
+                chart: "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky".into(),
+                random_effect_treatment: "conditional eta modes profiled per subject; the expected-information log-determinant differentiated through the conditional mode exactly (issue #222)".into(),
                 block_treatment: "full dense cross-block curvature".into(),
                 ridge: self.ridge,
             },
@@ -1097,7 +1126,7 @@ impl<'a> PopulationMetricField<'a> {
             {
                 // The class-marginalized observed Hessian of the objective this field declares:
                 // the Laplace mixture's, or (issue #252) the class-marginalized adaptive one.
-                let closure = match match self.approximation.kind() { mantra_model::ApproximationKind::Laplace => None, mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec) } {
+                let closure = match crate::adaptive_closure::mixture_grid(self.approximation)? {
                     Some(nodes) => mantra_information::population_mixture_agq_nll_closure_cached(
                         candidate,
                         self.population,
@@ -1141,11 +1170,7 @@ impl<'a> PopulationMetricField<'a> {
                 (gradient, dense)
             }
             ExperimentalMetricKind::ObservedAgqHessian => {
-                let nodes = match self.approximation.kind() {
-                    mantra_model::ApproximationKind::Laplace => None,
-                    mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
-                }
-                .ok_or_else(|| {
+                let nodes = self.approximation.kind().adaptive_grid().ok_or_else(|| {
                     MantraError::Validation(
                         "ObservedAgqHessian needs a multi-node approximation".into(),
                     )
@@ -1162,6 +1187,25 @@ impl<'a> PopulationMetricField<'a> {
                     .ok_or_else(|| {
                         MantraError::Numerical(
                             "the adaptive Gauss-Hermite closure returned no Hessian".into(),
+                        )
+                    })?
+                    .information
+                    .values;
+                (closure.gradient.gradient.values, hessian)
+            }
+            ExperimentalMetricKind::ObservedExpectedCurvatureHessian => {
+                let closure = mantra_information::expected_curvature_closure::population_expected_curvature_nll_closure_cached(
+                    candidate,
+                    self.population,
+                    policy,
+                    None,
+                    true,
+                )?;
+                let hessian = closure
+                    .hessian
+                    .ok_or_else(|| {
+                        MantraError::Numerical(
+                            "the expected-curvature Laplace closure returned no Hessian".into(),
                         )
                     })?
                     .information
@@ -1253,7 +1297,8 @@ impl<'a> PopulationMetricField<'a> {
             // `assemble_metric`, which only has a block-diagonal weight metric (`mixture_weight_bhhh_metric`,
             // no cross terms) available to it.
             ExperimentalMetricKind::ObservedLaplaceHessian
-            | ExperimentalMetricKind::ObservedAgqHessian => {
+            | ExperimentalMetricKind::ObservedAgqHessian
+            | ExperimentalMetricKind::ObservedExpectedCurvatureHessian => {
                 self.observed_gradient_and_hessian(&candidate, self.policy)?
                     .1
             }
@@ -1400,31 +1445,25 @@ impl<'a> PopulationMetricField<'a> {
     }
 
     fn approximation_label(&self) -> String {
-        match match self.approximation.kind() {
-            mantra_model::ApproximationKind::Laplace => None,
-            mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
-        } {
-            Some(nodes) => format!(
+        match self.approximation.kind() {
+            mantra_model::ApproximationKind::AdaptiveGaussHermite(nodes) => format!(
                 "AdaptiveGaussHermiteContinuous ({}, {} nodes per subject)",
                 nodes.label(),
                 nodes
                     .nodes_per_dimension
                     .pow(self.model.eta_dimension() as u32)
             ),
-            None => "LaplaceContinuous".to_string(),
+            mantra_model::ApproximationKind::ExpectedCurvature => {
+                mantra_model::LAPLACE_EXPECTED_CURVATURE_NAME.to_string()
+            }
+            mantra_model::ApproximationKind::Laplace => "LaplaceContinuous".to_string(),
         }
     }
 
     fn expected_metric_objective_label(&self) -> String {
         format!(
             "none: optimization-style metric evaluated around a {} fit",
-            match match self.approximation.kind() {
-                mantra_model::ApproximationKind::Laplace => None,
-                mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
-            } {
-                Some(_) => self.approximation_label(),
-                None => "LaplaceContinuous".to_string(),
-            }
+            self.approximation_label()
         )
     }
 

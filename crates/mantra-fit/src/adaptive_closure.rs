@@ -1,4 +1,5 @@
-//! The adaptive Gauss-Hermite objective's closure, chosen once (issue #252).
+//! The closure of every marginal approximation other than `LaplaceContinuous`, chosen once:
+//! adaptive Gauss-Hermite (issue #252) and the expected-curvature Laplace term (issue #222).
 //!
 //! A fit under `AdaptiveGaussHermiteContinuous { n }` needs the exact gradient (and, for the
 //! trust-region optimizers, observed Hessian and mode sensitivities) of the *same* finite-`n`
@@ -20,6 +21,41 @@ use mantra_types::{MantraError, Result};
 
 use crate::SensitivityRecord;
 use crate::{record_failed_closure_subjects, record_unconverged_closure_subjects};
+
+/// A marginal approximation whose closure is not the Laplace one. [`NonLaplace::of`] is the one
+/// exhaustive match from a request, so a new approximation routes here or nowhere.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NonLaplace {
+    Grid(AgqSpec),
+    ExpectedCurvature,
+}
+
+impl NonLaplace {
+    pub(crate) fn of(approximation: mantra_model::MarginalApproximation) -> Option<Self> {
+        match approximation.kind() {
+            mantra_model::ApproximationKind::Laplace => None,
+            mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(Self::Grid(spec)),
+            mantra_model::ApproximationKind::ExpectedCurvature => Some(Self::ExpectedCurvature),
+        }
+    }
+}
+
+/// The grid of a `population_mixture` closure: `None` for Laplace, the nodes for adaptive
+/// Gauss-Hermite. The expected-curvature Laplace term is declared for single-class plans only
+/// (issue #222), so it is refused by name here.
+pub(crate) fn mixture_grid(
+    approximation: mantra_model::MarginalApproximation,
+) -> Result<Option<AgqSpec>> {
+    match approximation.kind() {
+        mantra_model::ApproximationKind::Laplace => Ok(None),
+        mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Ok(Some(spec)),
+        mantra_model::ApproximationKind::ExpectedCurvature => Err(MantraError::Unsupported(
+            "LaplaceExpectedCurvatureContinuous is declared for single-class plans; a \
+             population_mixture plan has no expected-curvature closure (issue #222)"
+                .into(),
+        )),
+    }
+}
 
 /// What the caller needs beyond the theta gradient.
 #[derive(Clone, Copy, Default)]
@@ -68,11 +104,35 @@ pub(crate) fn adaptive_closure(
     candidate: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
-    nodes: AgqSpec,
+    approximation: NonLaplace,
     cache: Option<&SubjectModeCache>,
     mixture_cache: Option<&MixtureModeCache>,
     needs: ClosureNeeds,
 ) -> Result<AdaptiveClosure> {
+    let nodes = match approximation {
+        NonLaplace::Grid(nodes) => nodes,
+        NonLaplace::ExpectedCurvature => {
+            // A mixture plan is refused by the objective's own scope.
+            let closure = mantra_information::expected_curvature_closure::population_expected_curvature_nll_closure_cached(
+                candidate,
+                population,
+                policy,
+                cache,
+                needs.hessian,
+            )?;
+            record_unconverged_closure_subjects(&closure.unconverged_subjects);
+            record_failed_closure_subjects(&closure.failed_subjects);
+            return Ok(AdaptiveClosure {
+                theta_gradient: closure.gradient.gradient.values,
+                theta_hessian: closure.hessian.map(|h| h.information.values),
+                weight_gradient: None,
+                weight: None,
+                sensitivities: needs
+                    .sensitivities
+                    .then_some(SensitivityRecord::Single(closure.sensitivities)),
+            });
+        }
+    };
     let closure = if candidate.population_mixture.is_some() && !needs.hessian {
         // Gradient only: the finite-mixture score identity over each class's adaptive gradient,
         // with first-order node blocks and no Louis term.

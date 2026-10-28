@@ -566,12 +566,7 @@ fn evaluate_closing_population(
     cache: Option<&SubjectModeCache>,
     mixture_cache: Option<&MixtureModeCache>,
 ) -> Result<mantra_engine::PopulationEvaluation> {
-    if match config.marginal_approximation.kind() {
-        mantra_model::ApproximationKind::Laplace => None,
-        mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
-    }
-    .is_some()
-    {
+    if crate::adaptive_closure::NonLaplace::of(config.marginal_approximation).is_some() {
         mantra_engine::evaluate_population_with_approximation_and_mixture_cache(
             model,
             population,

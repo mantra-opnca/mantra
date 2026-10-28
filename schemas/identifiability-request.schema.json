@@ -276,6 +276,19 @@
             "nodes_per_dimension"
           ],
           "type": "object"
+        },
+        {
+          "description": "The one-node Laplace term at the exact conditional mode with the conditional Hessian\nreplaced by the expected information of the observations there plus the prior's,\n`Q(eta_hat) + 1/2 ln|Omega^-1 + sum_j w_j g_j g_j^T| - q/2 ln 2 pi`, `g_j` the record's\nprediction gradient in eta and `w_j` its Fisher weight (issue #222, `docs/lower-laplace.md`).",
+          "properties": {
+            "kind": {
+              "const": "laplace_expected_curvature_continuous",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
         }
       ]
     },

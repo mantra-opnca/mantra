@@ -43,19 +43,31 @@ pub(crate) fn evaluate_cached_closure(
     if let Some((grad, hess)) = cached {
         return Ok((grad, hess));
     }
-    let (gradient, hessian) = if let Some(nodes) = match approximation.kind() {
-        mantra_model::ApproximationKind::Laplace => None,
-        mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
-    } {
-        // The adaptive Gauss-Hermite gradient and observed Hessian of the same finite-`n` objective
-        // (issue #252); named as such in their own `kind`, never as the Laplace operators.
-        let agq = population_agq_nll_observed_hessian_cached(
-            candidate, population, policy, nodes, cache,
-        )?;
+    let (gradient, hessian) = if let Some(rule) =
+        crate::adaptive_closure::NonLaplace::of(approximation)
+    {
+        // The gradient and observed Hessian of the declared objective itself (adaptive
+        // Gauss-Hermite, issue #252; expected-curvature Laplace, issue #222), named as such in
+        // their own `kind`, never as the Laplace operators.
+        let agq = match rule {
+            crate::adaptive_closure::NonLaplace::Grid(nodes) => {
+                population_agq_nll_observed_hessian_cached(
+                    candidate, population, policy, nodes, cache,
+                )?
+            }
+            crate::adaptive_closure::NonLaplace::ExpectedCurvature => {
+                mantra_information::expected_curvature_closure::population_expected_curvature_nll_closure_cached(
+                    candidate, population, policy, cache, true,
+                )?
+            }
+        };
         record_unconverged_closure_subjects(&agq.unconverged_subjects);
         record_failed_closure_subjects(&agq.failed_subjects);
         let hessian = agq.hessian.ok_or_else(|| {
-            MantraError::Numerical("the adaptive Gauss-Hermite closure returned no Hessian".into())
+            MantraError::Numerical(format!(
+                "the {} closure returned no Hessian",
+                approximation.objective_name()
+            ))
         })?;
         (agq.gradient, hessian)
     } else {
@@ -123,10 +135,7 @@ pub(crate) fn full_gradient_sharing_jets(
 ) -> Result<JointCoordinates> {
     mantra_engine::eval_counts::bump_gradient();
     let candidate = apply_coordinates(model, base)?;
-    if let Some(nodes) = match approximation.kind() {
-        mantra_model::ApproximationKind::Laplace => None,
-        mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
-    } {
+    if let Some(nodes) = crate::adaptive_closure::NonLaplace::of(approximation) {
         // Issue #252: the gradient of the adaptive Gauss-Hermite objective itself (class-marginalized
         // for a mixture), so the line search compares AGQ values against an AGQ gradient. Never a
         // Laplace gradient.
@@ -253,10 +262,7 @@ pub(crate) fn full_gradient_with_sensitivities(
 ) -> Result<(JointCoordinates, SensitivityRecord)> {
     let candidate = apply_coordinates(model, base)?;
 
-    if let Some(nodes) = match approximation.kind() {
-        mantra_model::ApproximationKind::Laplace => None,
-        mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
-    } {
+    if let Some(nodes) = crate::adaptive_closure::NonLaplace::of(approximation) {
         // Issue #252: the same exact mode sensitivity `d eta_hat / d theta` (the adaptive grid is
         // centred at the Laplace mode), from the adaptive closure's own evaluation.
         let closure = adaptive_closure(

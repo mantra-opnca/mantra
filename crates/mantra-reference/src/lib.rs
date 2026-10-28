@@ -10,6 +10,7 @@ pub mod frem_trajectory;
 pub mod generic_ode_transit;
 pub mod jet;
 pub mod likelihood;
+pub mod lower_laplace;
 pub mod manifolds;
 pub mod marginal_likelihood;
 pub mod nonlinear_ode;

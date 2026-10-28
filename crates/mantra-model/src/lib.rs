@@ -52,7 +52,8 @@ pub use quadrature::{
     inverse_transpose_of_lower, upper_triangular_factor, AgqRule, AgqSpec, ApproximationKind,
     GridFactor, GridPoint, GridPoints, MarginalApproximation, MarginalApproximationDeclaration,
     OnlineLogSumExp, QuadratureGrid, ADAPTIVE_GAUSS_HERMITE_NAME,
-    DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT, LAPLACE_CONTINUOUS_NAME, MAX_NODES_PER_DIMENSION,
+    DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT, LAPLACE_CONTINUOUS_NAME,
+    LAPLACE_EXPECTED_CURVATURE_NAME, MAX_NODES_PER_DIMENSION,
 };
 
 pub use distributions::hidden_markov::{
