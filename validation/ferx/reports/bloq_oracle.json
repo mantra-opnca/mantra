@@ -4,15 +4,15 @@
    "case": "warfarin_bloq",
    "point": "init_eta0",
    "censored_fraction": 0.09090909090909091,
-   "mantra": 2.298484020907088e-16,
+   "mantra": 8.22890331756627e-16,
    "ferx": 7.144953657752283e-16
   },
   {
    "case": "warfarin_bloq",
    "point": "init_mode",
    "censored_fraction": 0.09090909090909091,
-   "mantra": 2.2559809608174783e-15,
-   "ferx": 1.3073141499232076e-08
+   "mantra": 2.3112352241647096e-15,
+   "ferx": 1.3073144569321797e-08
   },
   {
    "case": "warfarin_bloq",
@@ -25,64 +25,64 @@
    "case": "warfarin_bloq",
    "point": "perturbed_mode",
    "censored_fraction": 0.09090909090909091,
-   "mantra": 2.4094491925167723e-15,
-   "ferx": 7.191465634104333e-08
+   "mantra": 1.3877787807814457e-15,
+   "ferx": 7.191465811740017e-08
   },
   {
    "case": "warfarin_bloq_f25",
    "point": "init_eta0",
    "censored_fraction": 0.24545454545454545,
-   "mantra": 5.490435573413115e-16,
+   "mantra": 7.459027010840389e-16,
    "ferx": 1.0675230179488754e-10
   },
   {
    "case": "warfarin_bloq_f25",
    "point": "init_mode",
    "censored_fraction": 0.24545454545454545,
-   "mantra": 3.855506983496513e-15,
-   "ferx": 1.3104087737709676e-08
+   "mantra": 4.3374453564335776e-15,
+   "ferx": 1.3104088701586423e-08
   },
   {
    "case": "warfarin_bloq_f25",
    "point": "perturbed_eta0",
    "censored_fraction": 0.24545454545454545,
-   "mantra": 4.423508963714408e-16,
+   "mantra": 6.635263445571612e-16,
    "ferx": 4.2517930503538736e-07
   },
   {
    "case": "warfarin_bloq_f25",
    "point": "perturbed_mode",
    "censored_fraction": 0.24545454545454545,
-   "mantra": 8.807275193759185e-16,
-   "ferx": 3.3689333352542764e-08
+   "mantra": 2.6645352591003757e-15,
+   "ferx": 3.3689332902248925e-08
   },
   {
    "case": "warfarin_bloq_f40",
    "point": "init_eta0",
    "censored_fraction": 0.4,
-   "mantra": 5.629979413120054e-16,
+   "mantra": 9.134199715185038e-16,
    "ferx": 3.789044807660876e-10
   },
   {
    "case": "warfarin_bloq_f40",
    "point": "init_mode",
    "censored_fraction": 0.4,
-   "mantra": 9.520162436160717e-15,
-   "ferx": 1.2921074540872546e-07
+   "mantra": 1.3072876114961218e-14,
+   "ferx": 1.2921075251415282e-07
   },
   {
    "case": "warfarin_bloq_f40",
    "point": "perturbed_eta0",
    "censored_fraction": 0.4,
-   "mantra": 4.610527685682833e-16,
+   "mantra": 1.3514866515512634e-15,
    "ferx": 6.408527274688185e-07
   },
   {
    "case": "warfarin_bloq_f40",
    "point": "perturbed_mode",
    "censored_fraction": 0.4,
-   "mantra": 1.429775007392289e-15,
-   "ferx": 1.9700852525051942e-08
+   "mantra": 5.520728706478263e-16,
+   "ferx": 1.9700853254447253e-08
   }
  ],
  "normal_cdf_replica": [

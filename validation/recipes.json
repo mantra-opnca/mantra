@@ -601,7 +601,7 @@
    "seconds": 33.2
   },
   "ferx-fixed-point": {
-   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "head": "416eed7cce1ecc8e094d8bd9dd7530163caf10ae",
    "reports": [
     "validation/agq/reports/factor_convention.json",
     "validation/ferx/reports/agq_audit.json",
@@ -639,7 +639,7 @@
     "validation/ferx/reports/warfarin_ode_laplace_as_shipped.rows.jsonl",
     "validation/ferx/reports/warfarin_ss_prehistory.rows.jsonl"
    ],
-   "seconds": 1388.6
+   "seconds": 1705.9
   },
   "ferx-optimizer-benchmark": {
    "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
