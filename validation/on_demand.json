@@ -261,6 +261,10 @@
   "explore-coverage": {
    "class": "core"
   },
+  "ferx-lower-laplace-timing": {
+   "class": "heavy",
+   "external": "the FeRx harness (nightly Rust, native nlopt)"
+  },
   "ferx-lower-laplace-calibration": {
    "class": "heavy",
    "external": "the FeRx harness (nightly Rust, native nlopt)"

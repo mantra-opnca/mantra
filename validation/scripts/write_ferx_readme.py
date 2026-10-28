@@ -148,6 +148,24 @@ if lower_cal_path.exists():
 else:
     lower_cal_tbl = "Not run yet (`just ferx-lower-laplace-calibration`)."
     lower_cal_findings = ""
+# Issue #222: single-core timing (`just ferx-lower-laplace-timing`), when it has run.
+timing_path = ferx / "reports/lower_laplace_timing.json"
+if timing_path.exists():
+    timing = json.loads(timing_path.read_text())
+    TIMING_LABEL = {("laplace", "mantra"): "MANTRA LaplaceContinuous (rtr)", ("laplace", "ferx"): "FeRx laplace",
+                    ("focei", "mantra"): "MANTRA expected-curvature Laplace (rtr)", ("focei", "ferx"): "FeRx FOCE-I",
+                    ("foce", "mantra"): "MANTRA conditional FO law (trust region)", ("foce", "ferx"): "FeRx FOCE",
+                    ("fo", "mantra"): "MANTRA FO law (trust region)"}
+    timing_rows = []
+    for r in timing["rows"]:
+        status = (f"failed: {r.get('reason', '')[:60]}" if r["failed"] else ("converged" if r["converged"] else "not converged"))
+        timing_rows.append([r["case"], TIMING_LABEL[(r["method"], r["tool"])], f"{r['median_wall_seconds']:.2f}",
+                            "" if r["failed"] else r["iterations"], status,
+                            "" if r.get("gap_to_best_nats") is None else f"{r['gap_to_best_nats']:.2g}"])
+    timing_tbl = md(["case", "arm", "median wall (s, 1 thread)", "iterations (own unit)", "outcome",
+                     "gap to the better tool, same objective (nats)"], timing_rows)
+else:
+    timing_tbl = "Not run yet (`just ferx-lower-laplace-timing`)."
 lower_err_tbl = md(["case", "refused objectives", "reason"],
                    [[case, ", ".join(f"`{o}`" for o in sorted(objs)), kind] for (case, kind), objs in sorted(lower_errors.items())]) if lower_errors else "none"
 import glob
@@ -422,6 +440,17 @@ objectives' declared scope.
 {lower_cal_findings}
 
 {lower_cal_tbl}
+
+### Single-core timing by method (issue #222)
+
+`just ferx-lower-laplace-timing` fits the optimizer benchmark's six cases once per method and tool,
+on one thread, from the file's initial point. MANTRA runs `rtr` for the two Laplace terms and the
+trust-region fitter for the two first-order laws; FeRx runs `nlopt_lbfgs` with its own method. Wall
+time is the median of three repeats. Iterations are each tool's own unit, not comparable across
+tools. Each final point is re-scored under the method's MANTRA objective, so the last column says
+how far each tool's answer is from the better of the two on one scale.
+
+{timing_tbl}
 
 ## AGQ node-ladder audit (q <= 3)
 

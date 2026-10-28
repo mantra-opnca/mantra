@@ -482,6 +482,17 @@ On warfarin the expected-curvature term and FeRx's FOCE-I recover the proportion
 | warfarin_laplace | mantra | MANTRA FO law (naive control) | omega[ETA_V,ETA_V] | 1.00 | 250 | -13.0 | 43.8 | 0.77 |
 | warfarin_laplace | mantra | MANTRA FO law (naive control) | omega[ETA_KA,ETA_KA] | 1.00 | 250 | -7.2 | 42.6 | 0.84 |
 
+### Single-core timing by method (issue #222)
+
+`just ferx-lower-laplace-timing` fits the optimizer benchmark's six cases once per method and tool,
+on one thread, from the file's initial point. MANTRA runs `rtr` for the two Laplace terms and the
+trust-region fitter for the two first-order laws; FeRx runs `nlopt_lbfgs` with its own method. Wall
+time is the median of three repeats. Iterations are each tool's own unit, not comparable across
+tools. Each final point is re-scored under the method's MANTRA objective, so the last column says
+how far each tool's answer is from the better of the two on one scale.
+
+Not run yet (`just ferx-lower-laplace-timing`).
+
 ## AGQ node-ladder audit (q <= 3)
 
 ![AGQ audit](assets/agq_audit.png)

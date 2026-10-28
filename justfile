@@ -1772,6 +1772,15 @@ ferx-fixed-point:
 # (expected-curvature Laplace, the conditional first-order law, the first-order law as the naive
 # control) and by FeRx's own FOCE-I and FOCE, each fit re-scored under its own MANTRA objective.
 # 250 replicates x 2 generators; about 1-1.5 h on 12 workers. On demand (the FeRx harness).
+# Issue #222: single-core timing of the lower-Laplace methods, MANTRA vs FeRx, on the optimizer
+# benchmark's six cases (three analytic, three ODE), median of three repeats, each arm re-scored
+# under its own MANTRA objective. Run alone: it times. About 30-45 min. On demand (the FeRx harness).
+ferx-lower-laplace-timing:
+    cargo build --release -p mantra-cli -p mantra-api --example ferx_fixed_point
+    cd validation/ferx/harness && cargo build --release
+    python3 validation/scripts/bench_lower_laplace.py . --repeats 3
+    python3 validation/scripts/write_ferx_readme.py .
+
 ferx-lower-laplace-calibration:
     cargo build --release -p mantra-cli -p mantra-api --example ferx_fixed_point
     cd validation/ferx/harness && cargo build --release
