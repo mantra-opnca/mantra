@@ -6465,6 +6465,42 @@ fn conditional_nll_joint_derivatives_through_order(
     joint.compose(eta, max_order, &sensitivities)
 }
 
+/// The third-order joint conditional derivative of one subject, as
+/// [`conditional_nll_joint_third_order_derivatives`] gives it, together with the per-record
+/// prediction jets it is composed from, from one kernel pass (issue #222): a caller that reads both
+/// (the expected-curvature closure) simulates the subject once rather than twice. The pass is
+/// graded `Hessian`: it drops only the slots with three fixed-effect indices, which neither the
+/// conditional derivative's Hessian nor a reader of a record's latent derivatives uses. `None` for a plan whose pass runs on a
+/// structural shadow (a free omega-cell or structural sigma read), whose records are not the
+/// model's own; such a caller takes the two passes.
+#[allow(clippy::type_complexity)]
+pub fn conditional_nll_joint_third_order_with_records(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<Option<(HigherOrderDual, Vec<PredictionJointHigherOrderSensitivity>)>> {
+    if !ConditionalJoint::runs_on_the_model(model) {
+        return Ok(None);
+    }
+    reject_occasion_level_random_effects(model, "conditional_nll_joint_third_order_derivatives")?;
+    reject_group_level_random_effects(model, "conditional_nll_joint_third_order_derivatives")?;
+    reject_non_subject_residual_effect_bindings(
+        model,
+        "conditional_nll_joint_third_order_derivatives",
+    )?;
+    let joint = ConditionalJoint::new(model)?;
+    let records = simulate_subject_with_joint_third_order_sensitivities(
+        model,
+        subject,
+        eta,
+        GradingPolicy::Hessian,
+        generic_ode_solver,
+    )?;
+    let value = joint.compose(eta, 3, &records)?;
+    Ok(Some((value, records)))
+}
+
 /// The joint conditional derivative of one subject (the public functions above, by `max_order`)
 /// for a caller that holds the order as a number. The guards and their messages are those of the
 /// function it names.

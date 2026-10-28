@@ -118,6 +118,13 @@ the term is the profiled conditional objective plus `psi = 1/2 ln|I + sum_j w_j 
   `MovingBasis::compose`, and from a closed-form weight in the prediction and the residual scales.
 - The gradient reads second-order prediction jets and the Hessian third-order ones: one order below
   the exact Laplace closure.
+- **One kernel pass per order.** The gradient takes the observation value from the shared closure
+  and runs no third-order pass. The Hessian runs one third-order pass (graded `Hessian`), whose
+  records give both the curvature term's partials and the conditional objective's jet. Before, it
+  simulated each subject at third order twice. On the FeRx timing cases a single-core `rtr` fit is
+  now 15–27% faster on `two_cpt_iv` and `warfarin_ode_laplace`, and faster than `LaplaceContinuous`
+  there. The small analytical cases still take about 1.4× Laplace's time
+  (`validation/ferx/README.md`, timing section).
 
 **Scope.** Every scope other than single-level subject random effects, the built-in normal family
 and log-normal residuals, and observed records is refused by name:

@@ -29,6 +29,12 @@
 //! Each prediction jet goes through the same `MovingBasis::compose` the conditional objective's
 //! does; the Fisher weight is a closed-form function of the prediction and the residual scales,
 //! differentiated here to second order in both.
+//!
+//! Cost: the gradient takes the observation term's value from the shared closure and one
+//! second-order pass for the records, never a third-order one. The Hessian takes one third-order
+//! kernel pass, graded `Hessian`, whose records give both `M`'s partials and the conditional
+//! objective's jet for `d2w` (`mantra_engine::conditional_nll_joint_third_order_with_records`);
+//! before, it simulated the subject at third order twice.
 
 // Dense index algebra over the small local coordinate set and the random-effect index.
 #![allow(clippy::needless_range_loop)]
@@ -336,48 +342,59 @@ fn subject_closure(
         GradingPolicy::Dense
     };
 
-    // The observation term at the mode, and with the Hessian its third-order jet for `d2w`.
-    let raw = mantra_engine::conditional_nll_joint_derivatives(
-        plan,
-        subject,
-        &base.eta_hat,
-        3,
-        if with_hessian {
-            GradingPolicy::Hessian
-        } else {
-            GradingPolicy::Gradient
-        },
-        solver,
-    )?;
-    let observation_value = raw.value;
-    let d2w = if with_hessian {
+    // The observation term at the mode: its value is the shared closure's (the conditional
+    // objective less the prior), so the gradient takes no third-order pass. With the Hessian, its
+    // third-order jet for `d2w` is composed from the same records' jets the curvature reads, from
+    // one kernel pass where the plan's pass is the model's own.
+    let observation_value =
+        base.whitened.blocks.conditional_nll - 0.5 * w_hat.iter().map(|v| v * v).sum::<f64>();
+    let (d2w, third_order) = if with_hessian {
+        let (raw, records) = match mantra_engine::conditional_nll_joint_third_order_with_records(
+            plan,
+            subject,
+            &base.eta_hat,
+            solver,
+        )? {
+            Some(pair) => pair,
+            None => (
+                mantra_engine::conditional_nll_joint_derivatives(
+                    plan,
+                    subject,
+                    &base.eta_hat,
+                    3,
+                    GradingPolicy::Hessian,
+                    solver,
+                )?,
+                mantra_engine::simulate_subject_with_joint_third_order_sensitivities(
+                    plan,
+                    subject,
+                    &base.eta_hat,
+                    GradingPolicy::Hessian,
+                    solver,
+                )?,
+            ),
+        };
         let composed = basis.compose(&raw, theta_count, w_hat, GradingPolicy::Hessian, None)?;
-        Some(mode_second_derivative(
+        let d2w = mode_second_derivative(
             &jet_layout,
             None,
             &composed,
             w_hat,
             sensitivity,
             &base.whitened.h_lower,
-        )?)
+        )?;
+        (Some(d2w), Some(records))
     } else {
-        None
+        (None, None)
     };
 
     // Each observed record's prediction jet in the moving basis.
-    let records: Vec<(mantra_engine::Prediction, HigherOrderDual)> = if with_hessian {
-        mantra_engine::simulate_subject_with_joint_third_order_sensitivities(
-            plan,
-            subject,
-            &base.eta_hat,
-            GradingPolicy::Dense,
-            solver,
-        )?
-        .into_iter()
-        .map(|r| (r.prediction, r.dual))
-        .collect()
-    } else {
-        mantra_engine::simulate_subject_with_joint_second_order_sensitivities(
+    let records: Vec<(mantra_engine::Prediction, HigherOrderDual)> = match third_order {
+        Some(records) => records
+            .into_iter()
+            .map(|r| (r.prediction, r.dual))
+            .collect(),
+        None => mantra_engine::simulate_subject_with_joint_second_order_sensitivities(
             plan,
             subject,
             &base.eta_hat,
@@ -399,7 +416,7 @@ fn subject_closure(
             }
             (r.prediction, jet)
         })
-        .collect()
+        .collect(),
     };
     debug_assert!(records.iter().all(|(_, jet)| jet.max_order >= order));
 
