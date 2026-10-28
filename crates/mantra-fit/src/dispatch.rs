@@ -152,7 +152,12 @@ pub fn fit_with_optimizer(
                     .into(),
             ));
         }
-        if config.marginal_approximation.agq_spec().is_some() {
+        if match config.marginal_approximation.kind() {
+            mantra_model::ApproximationKind::Laplace => None,
+            mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
+        }
+        .is_some()
+        {
             return Err(mantra_types::MantraError::Unsupported(
                 "AdaptiveGaussHermiteContinuous does not support FREM covariates (issue #212); \
                  a FREM fit uses LaplaceContinuous"
@@ -175,7 +180,11 @@ pub fn fit_with_optimizer(
     // matrix-free Hessian backend, and a plan whose likelihood needs the Monte Carlo information
     // metric), each reject explicitly at their own entry point instead of a single blanket check
     // here.
-    let resolved_backend = if config.marginal_approximation.agq_spec().is_some()
+    let resolved_backend = if match config.marginal_approximation.kind() {
+        mantra_model::ApproximationKind::Laplace => None,
+        mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
+    }
+    .is_some()
         && policy.laplace_gradient_backend == LaplaceGradientBackend::Auto
     {
         // The adaptive Gauss-Hermite gradient is the full implicit closure through the node map.

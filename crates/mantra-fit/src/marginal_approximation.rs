@@ -27,8 +27,9 @@ pub(crate) fn validate_marginal_approximation(
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<()> {
-    let Some(nodes) = config.marginal_approximation.agq_spec() else {
-        return Ok(());
+    let nodes = match config.marginal_approximation.kind() {
+        mantra_model::ApproximationKind::Laplace => return Ok(()),
+        mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => spec,
     };
     let spec = optimizer.spec();
     if !spec.marginal_approximation {
@@ -70,7 +71,10 @@ pub(crate) fn reject_for_entry_point(
     approximation: MarginalApproximation,
     entry_point: &str,
 ) -> Result<()> {
-    match approximation.agq_spec() {
+    match match approximation.kind() {
+        mantra_model::ApproximationKind::Laplace => None,
+        mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
+    } {
         None => Ok(()),
         Some(nodes) => Err(MantraError::Unsupported(format!(
             "{entry_point} does not support AdaptiveGaussHermiteContinuous ({nodes} nodes per \

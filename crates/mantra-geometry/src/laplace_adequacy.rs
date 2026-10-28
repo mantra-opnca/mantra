@@ -31,7 +31,9 @@ use mantra_engine::{
     conditional_nll_joint_higher_order_derivatives, eta_posterior_covariance,
     evaluate_population_with_approximation, evaluate_subject_detailed, SubjectFailure,
 };
-use mantra_model::{ExecutableModelPlan, GradingPolicy, MarginalApproximation, RuntimePolicy};
+use mantra_model::{
+    ApproximationKind, ExecutableModelPlan, GradingPolicy, MarginalApproximation, RuntimePolicy,
+};
 use mantra_types::{MantraError, Result, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -359,7 +361,7 @@ pub fn analyze_laplace_adequacy(
         None => None,
         Some(spec) => {
             let approximation = MarginalApproximation::from_spec(spec.into())?;
-            if approximation.agq_spec().is_none() {
+            if let ApproximationKind::Laplace = approximation.kind() {
                 return Err(MantraError::Validation(
                     "agq_nodes must be at least 2 to measure a gain over the one-node Laplace term"
                         .into(),

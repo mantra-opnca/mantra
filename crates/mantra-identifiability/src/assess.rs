@@ -604,8 +604,8 @@ fn evaluate_operator(
         ),
         OperatorSpec::AdaptiveGaussHermiteObservedHessian { block } => {
             let spec = approximation
-                .resolve()
-                .agq_spec()
+                .kind()
+                .adaptive_grid()
                 .and_then(|spec| {
                     std::num::NonZeroUsize::new(spec.nodes_per_dimension)
                         .map(|nodes| (nodes, spec.grid_factor))
@@ -993,8 +993,8 @@ fn placeholder_declaration(
         }
         OperatorSpec::AdaptiveGaussHermiteObservedHessian { .. } => request
             .marginal_approximation
-            .resolve()
-            .agq_spec()
+            .kind()
+            .adaptive_grid()
             .and_then(|spec| {
                 std::num::NonZeroUsize::new(spec.nodes_per_dimension).map(|nodes_per_dimension| {
                     InformationKind::PopulationAgqNllObservedHessian {

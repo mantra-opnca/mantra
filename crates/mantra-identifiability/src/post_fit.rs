@@ -9,7 +9,7 @@ use mantra_data::SegmentedPopulation;
 use mantra_engine::evaluate_population_with_approximation;
 use mantra_geometry::symmetric_eigen;
 use mantra_information::{information_decomposition, InformationKind};
-use mantra_model::{ExecutableModelPlan, ParameterDomain, RuntimePolicy};
+use mantra_model::{ApproximationKind, ExecutableModelPlan, ParameterDomain, RuntimePolicy};
 use mantra_types::{Result, Status};
 
 use crate::assess::{assess, assess_expected_design, rollup};
@@ -324,9 +324,11 @@ fn attribute_endpoints(
              Gauss-Newton sum over records), projected onto the fixed-effect shadow of the fitted-point \
              operator's null and weak subspaces. It says which endpoints carry information on those \
              directions at the expected-design level, not what the observed Hessian itself attributes.",
-            match request.marginal_approximation.resolve().agq_spec() {
-                Some(nodes) => format!("AdaptiveGaussHermiteContinuous ({})", nodes.label()),
-                None => "Laplace".to_string(),
+            match request.marginal_approximation.kind() {
+                ApproximationKind::AdaptiveGaussHermite(nodes) => {
+                    format!("AdaptiveGaussHermiteContinuous ({})", nodes.label())
+                }
+                ApproximationKind::Laplace => "Laplace".to_string(),
             }
         ),
     )

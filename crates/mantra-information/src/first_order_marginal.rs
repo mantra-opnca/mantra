@@ -133,35 +133,6 @@ pub(crate) fn law_scale(residual: &ResidualError) -> Option<LawScale> {
     }
 }
 
-/// `J P J^T + diag(variance)`, symmetric by construction.
-#[allow(clippy::needless_range_loop)]
-fn marginal_covariance(
-    jacobian: &[Vec<f64>],
-    prior: &[Vec<f64>],
-    variance: &[f64],
-) -> Vec<Vec<f64>> {
-    let n = variance.len();
-    let q = prior.len();
-    let mut covariance = vec![vec![0.0; n]; n];
-    for i in 0..n {
-        for j in 0..=i {
-            let mut value = 0.0;
-            for a in 0..q {
-                if jacobian[i][a] == 0.0 {
-                    continue;
-                }
-                for b in 0..q {
-                    value += jacobian[i][a] * prior[a][b] * jacobian[j][b];
-                }
-            }
-            covariance[i][j] = value;
-            covariance[j][i] = value;
-        }
-        covariance[i][i] += variance[i];
-    }
-    covariance
-}
-
 /// The FO marginal law of `subject`'s observed records under `plan`: the mean at the zero latent
 /// vector, and `J P J^T + diag(Var(y | mu))` with `J` the latent Jacobian at zero and `P` its prior
 /// covariance (`Omega`, and on an occasion-level plan `Omega` and `Pi` once per occasion group of
@@ -294,7 +265,7 @@ pub fn first_order_marginal_law(
         jacobian.push(row);
         variance.push(v);
     }
-    let covariance = marginal_covariance(&jacobian, &prior, &variance);
+    let covariance = crate::linearization::linearized_covariance(&jacobian, &prior, &variance);
     Ok(FirstOrderMarginalLaw {
         keys,
         mean,
@@ -333,6 +304,8 @@ pub(crate) trait Real:
     fn signum(self) -> f64 {
         self.value().signum()
     }
+    /// Zero with every derivative it carries: a term multiplied by it is zero in every slot.
+    fn is_exact_zero(self) -> bool;
 }
 
 impl Real for f64 {
@@ -350,6 +323,9 @@ impl Real for f64 {
     }
     fn exp(self) -> Self {
         math::exp(self)
+    }
+    fn is_exact_zero(self) -> bool {
+        self == 0.0
     }
 }
 
@@ -431,6 +407,9 @@ impl Real for Tangent {
             v: e,
             d: self.d * e,
         }
+    }
+    fn is_exact_zero(self) -> bool {
+        self.v == 0.0 && self.d == 0.0
     }
 }
 
@@ -797,21 +776,11 @@ pub(crate) fn subject_law<S: Real>(
         });
     }
     let omega = |a: usize, b: usize| S::constant(layout.omega[a][b]);
-    // V = J Omega J^T + diag(Var), and J Omega.
-    let j_omega: Vec<Vec<S>> = (0..n)
-        .map(|i| {
-            (0..q)
-                .map(|b| (0..q).fold(zero, |acc, a| acc + terms[i].j[a] * omega(a, b)))
-                .collect()
-        })
-        .collect();
-    let mut covariance = vec![vec![zero; n]; n];
-    for i in 0..n {
-        for k in 0..n {
-            covariance[i][k] = (0..q).fold(zero, |acc, b| acc + j_omega[i][b] * terms[k].j[b]);
-        }
-        covariance[i][i] = covariance[i][i] + terms[i].var;
-    }
+    // V = J Omega J^T + diag(Var), from the one linearized-law builder.
+    let jacobian: Vec<Vec<S>> = terms.iter().map(|t| t.j.clone()).collect();
+    let variances: Vec<S> = terms.iter().map(|t| t.var).collect();
+    let covariance =
+        crate::linearization::linearized_covariance(&jacobian, &layout.omega, &variances);
     let lower = cholesky_of(&covariance).ok_or_else(|| {
         MantraError::Numerical(format!(
             "{FIRST_ORDER_COVARIANCE_NOT_POSITIVE_DEFINITE}: {}",
@@ -828,6 +797,14 @@ pub(crate) fn subject_law<S: Real>(
             solved_dmu: Vec::new(),
         });
     }
+    // J Omega, which every d V / d theta_a of a fixed coordinate reads.
+    let j_omega: Vec<Vec<S>> = (0..n)
+        .map(|i| {
+            (0..q)
+                .map(|b| (0..q).fold(zero, |acc, a| acc + terms[i].j[a] * omega(a, b)))
+                .collect()
+        })
+        .collect();
     // d V / d theta_a.
     let mut derivatives = Vec::with_capacity(d);
     for a in 0..d {

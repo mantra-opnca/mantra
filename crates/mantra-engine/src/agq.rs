@@ -25,7 +25,7 @@ use crate::{
 };
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_model::{
-    cholesky, AgqRule, ExecutableModelPlan, GridFactor, MarginalApproximation,
+    cholesky, AgqRule, ApproximationKind, ExecutableModelPlan, GridFactor, MarginalApproximation,
     MarginalApproximationDeclaration, OnlineLogSumExp, QuadratureGrid, RuntimePolicy,
 };
 use mantra_types::math;
@@ -470,16 +470,19 @@ pub fn evaluate_population_with_approximation_and_mixture_cache(
     target_theta: Option<&[f64]>,
     mixture_cache: Option<&crate::MixtureModeCache>,
 ) -> Result<PopulationEvaluation> {
-    let Some(spec) = approximation.agq_spec() else {
-        policy.generic_ode_solver.tolerances.validate()?;
-        return crate::evaluate_population_with_predicted_seed(
-            model,
-            population,
-            policy,
-            cache,
-            target_theta,
-            mixture_cache,
-        );
+    let spec = match approximation.kind() {
+        ApproximationKind::Laplace => {
+            policy.generic_ode_solver.tolerances.validate()?;
+            return crate::evaluate_population_with_predicted_seed(
+                model,
+                population,
+                policy,
+                cache,
+                target_theta,
+                mixture_cache,
+            );
+        }
+        ApproximationKind::AdaptiveGaussHermite(spec) => spec,
     };
     policy.generic_ode_solver.tolerances.validate()?;
     eval_counts::bump_objective();

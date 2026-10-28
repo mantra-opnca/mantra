@@ -993,7 +993,10 @@ pub(crate) fn mixture_weight_bhhh_metric_for(
             "mixture_weight_bhhh_metric needs a population_mixture-bearing plan".into(),
         ));
     }
-    let closure = match approximation.agq_spec() {
+    let closure = match match approximation.kind() {
+        mantra_model::ApproximationKind::Laplace => None,
+        mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
+    } {
         Some(nodes) => {
             population_mixture_agq_nll_closure_cached(model, population, policy, nodes, None)?
         }

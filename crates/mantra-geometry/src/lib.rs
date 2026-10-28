@@ -22,7 +22,8 @@ use mantra_information::{
 use mantra_manifolds::CovarianceChart;
 use mantra_manifolds::ProbabilitySimplexPoint;
 use mantra_model::{
-    ExecutableModelPlan, GenericOdeSolverPolicy, MarginalApproximation, ModelPackage, RuntimePolicy,
+    ApproximationKind, ExecutableModelPlan, GenericOdeSolverPolicy, MarginalApproximation,
+    ModelPackage, RuntimePolicy,
 };
 use mantra_types::{Diagnostic, MantraError, Provenance, Result, Status, SubjectId};
 use schemars::JsonSchema;
@@ -1817,7 +1818,7 @@ pub fn analyze_geometry(
         }
     };
     let ebe_sensitivity = if request.ebe_sensitivity_diagnostic {
-        if let Some(nodes) = approximation.agq_spec() {
+        if let ApproximationKind::AdaptiveGaussHermite(nodes) = approximation.kind() {
             // The STOP-gradient closure differentiates the Laplace objective with the empirical
             // Bayes estimates held fixed; it has no adaptive Gauss-Hermite counterpart, and a
             // Laplace STOP-gradient beside an adaptive information operator would mix objectives.
@@ -2007,9 +2008,11 @@ pub fn analyze_geometry(
             engine: "mantra".into(),
             engine_version: env!("CARGO_PKG_VERSION").into(),
             model_hash: package.semantic_hash()?,
-            objective: Some(match approximation.agq_spec() {
-                Some(spec) => format!("AdaptiveGaussHermiteContinuous ({})", spec.label()),
-                None => "LaplaceContinuous".to_string(),
+            objective: Some(match approximation.kind() {
+                ApproximationKind::AdaptiveGaussHermite(spec) => {
+                    format!("AdaptiveGaussHermiteContinuous ({})", spec.label())
+                }
+                ApproximationKind::Laplace => "LaplaceContinuous".to_string(),
             }),
             information_kind: Some(information_kind_label(information.kind)),
             coordinate_chart: information.chart.clone(),

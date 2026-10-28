@@ -141,7 +141,7 @@ impl AgqSpec {
 
 /// A bare node count is the default factor. Entry points take `impl Into<AgqSpec>` so callers that
 /// hold only a node count (tests, examples) stay terse; a caller that holds a
-/// [`MarginalApproximation`] must pass [`MarginalApproximation::agq_spec`], and there is no
+/// [`MarginalApproximation`] must pass [`MarginalApproximation::kind`], and there is no
 /// accessor that returns the node count alone for that purpose.
 impl From<usize> for AgqSpec {
     fn from(nodes_per_dimension: usize) -> Self {
@@ -270,16 +270,42 @@ impl MarginalApproximation {
         }
     }
 
-    /// `Some(spec)` only when the resolved approximation is a genuine multi-node grid. This is the
-    /// only way a caller holding a request obtains the node count for a closure, so the factor
-    /// cannot be dropped on the way.
-    pub fn agq_spec(&self) -> Option<AgqSpec> {
+    /// The resolved approximation as one exhaustive kind (issue #222). Every caller that routes a
+    /// value, gradient, curvature or report by the approximation matches on this, so a new
+    /// approximation is a compile error at each such site and never silently takes the Laplace
+    /// branch. It is the only way a caller holding a request obtains the node count for a
+    /// closure, so the factor cannot be dropped on the way.
+    pub fn kind(&self) -> ApproximationKind {
         match self.resolve() {
-            Self::LaplaceContinuous => None,
+            Self::LaplaceContinuous => ApproximationKind::Laplace,
             Self::AdaptiveGaussHermiteContinuous {
                 nodes_per_dimension,
                 grid_factor,
-            } => Some(AgqSpec::new(nodes_per_dimension.get(), grid_factor)),
+            } => ApproximationKind::AdaptiveGaussHermite(AgqSpec::new(
+                nodes_per_dimension.get(),
+                grid_factor,
+            )),
+        }
+    }
+}
+
+/// The resolved marginal approximation, for routing (see [`MarginalApproximation::kind`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ApproximationKind {
+    /// The one-node Laplace term with the exact conditional Hessian.
+    Laplace,
+    /// A genuine multi-node adaptive Gauss-Hermite grid.
+    AdaptiveGaussHermite(AgqSpec),
+}
+
+impl ApproximationKind {
+    /// The grid of an adaptive Gauss-Hermite request, for a caller that *requires* one and refuses
+    /// everything else. `None` means "not an adaptive grid", never "Laplace": a caller that routes
+    /// by the approximation matches on the kind instead.
+    pub fn adaptive_grid(self) -> Option<AgqSpec> {
+        match self {
+            Self::AdaptiveGaussHermite(spec) => Some(spec),
+            Self::Laplace => None,
         }
     }
 }
@@ -588,7 +614,10 @@ mod tests {
         );
         assert!(MarginalApproximation::from_nodes(0).is_err());
         let agq = MarginalApproximation::from_nodes(5).unwrap();
-        assert_eq!(agq.agq_spec(), Some(AgqSpec::from(5)));
+        assert_eq!(
+            agq.kind(),
+            ApproximationKind::AdaptiveGaussHermite(AgqSpec::from(5))
+        );
         assert_eq!(agq.objective_name(), ADAPTIVE_GAUSS_HERMITE_NAME);
         assert_ne!(agq.objective_name(), LAPLACE_CONTINUOUS_NAME);
         assert!(MarginalApproximation::from_nodes(MAX_NODES_PER_DIMENSION + 1).is_err());
@@ -600,7 +629,10 @@ mod tests {
         let json = serde_json::to_string(&MarginalApproximation::from_nodes(3).unwrap()).unwrap();
         assert!(json.contains("adaptive_gauss_hermite_continuous"), "{json}");
         let back: MarginalApproximation = serde_json::from_str(&json).unwrap();
-        assert_eq!(back.agq_spec(), Some(AgqSpec::from(3)));
+        assert_eq!(
+            back.kind(),
+            ApproximationKind::AdaptiveGaussHermite(AgqSpec::from(3))
+        );
     }
 
     /// The factor travels with the node count everywhere a request is read: it is on the wire
@@ -620,8 +652,11 @@ mod tests {
         assert_eq!(back.grid_factor(), GridFactor::InverseTransposeCholesky);
         assert_ne!(ferx, MarginalApproximation::from_nodes(5).unwrap());
         assert_eq!(
-            ferx.agq_spec(),
-            Some(AgqSpec::new(5, GridFactor::InverseTransposeCholesky))
+            ferx.kind(),
+            ApproximationKind::AdaptiveGaussHermite(AgqSpec::new(
+                5,
+                GridFactor::InverseTransposeCholesky
+            ))
         );
         assert_eq!(
             MarginalApproximation::from_spec(AgqSpec::new(1, GridFactor::InverseTransposeCholesky))

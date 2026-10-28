@@ -8,7 +8,7 @@ use mantra_engine::sobol::ScrambledSobol;
 use mantra_information::{
     population_agq_nll_gradient_cached, population_laplace_nll_implicit_adjoint_gradient_cached,
 };
-use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_model::{ApproximationKind, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::math;
 use sha2::{Digest, Sha256};
 
@@ -195,7 +195,10 @@ pub(crate) fn with_surface_context<R>(
         _ => RadialMetric::ExpectedBlockProduct,
     };
     let approximation = request.marginal_approximation.resolve();
-    let agq_nodes = approximation.agq_spec();
+    let agq_nodes = match approximation.kind() {
+        ApproximationKind::Laplace => None,
+        ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
+    };
     let objective_name = match agq_nodes {
         Some(n) => format!("AdaptiveGaussHermiteContinuous ({})", n.label()),
         None => "LaplaceContinuous".to_string(),

@@ -15,7 +15,7 @@
 //! declared metric would profile a different (oblique) slice, and none is substituted.
 
 use mantra_data::SegmentedPopulation;
-use mantra_model::{ExecutableModelPlan, MarginalApproximation, RuntimePolicy};
+use mantra_model::{ApproximationKind, ExecutableModelPlan, MarginalApproximation, RuntimePolicy};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -243,7 +243,11 @@ pub fn directional_profile_on(
     };
 
     let approximation = request.marginal_approximation.resolve();
-    let evaluand = if approximation.agq_spec().is_some() {
+    let adaptive = match approximation.kind() {
+        ApproximationKind::Laplace => false,
+        ApproximationKind::AdaptiveGaussHermite(_) => true,
+    };
+    let evaluand = if adaptive {
         EvaluandSpec {
             id: "nll".into(),
             kind: EvaluandKind::AdaptiveGaussHermiteObservedNll,
@@ -354,6 +358,10 @@ pub fn run_directional_profile(
 ) -> Result<DirectionalProfile, String> {
     request.validate()?;
     let approximation = request.marginal_approximation.resolve();
+    let adaptive = match approximation.kind() {
+        ApproximationKind::Laplace => false,
+        ApproximationKind::AdaptiveGaussHermite(_) => true,
+    };
     let context_request = ExplorationRequest {
         schema_version: SURFACE_EXPLORATION_REQUEST_SCHEMA.into(),
         anchor: AnchorSpec::Model,
@@ -365,7 +373,7 @@ pub fn run_directional_profile(
             }),
         }],
         nuisance_treatment: NuisanceTreatment::HeldAtAnchor,
-        evaluands: vec![if approximation.agq_spec().is_some() {
+        evaluands: vec![if adaptive {
             EvaluandSpec {
                 id: "nll".into(),
                 kind: EvaluandKind::AdaptiveGaussHermiteObservedNll,

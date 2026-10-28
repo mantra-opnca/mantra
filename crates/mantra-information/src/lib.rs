@@ -157,6 +157,7 @@ pub mod first_order_gaussian;
 pub mod first_order_marginal;
 mod frem_term;
 pub mod laplace_expected;
+pub mod linearization;
 pub mod monte_carlo;
 pub use first_order_gaussian::{
     first_order_gaussian_declaration, first_order_gaussian_evaluation, first_order_gaussian_layout,
@@ -1436,7 +1437,6 @@ fn subject_linearization(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<SubjectLinearization> {
     model.require_expected_information("the conditional-mode linearization")?;
-    let q = model.eta_dimension();
     let sensitivities = subject_sensitivities(model, subject, eta, generic_ode_solver)?;
     let base: Vec<_> = sensitivities
         .iter()
@@ -1467,33 +1467,27 @@ fn subject_linearization(
         .iter()
         .map(|&row| sensitivities[row].eta_derivatives.clone())
         .collect();
-    let m = included.len();
-    let mut covariance = vec![vec![0.0; m]; m];
-    for r in 0..m {
-        for c in 0..m {
-            let mut value = 0.0;
-            for k in 0..q {
-                for l in 0..q {
-                    value += jacobian[r][k] * model.omega[k][l] * jacobian[c][l];
-                }
-            }
-            if r == c {
-                // Issue #81 axis 3 phase 6: resolves a Subject-level residual-effect binding at
-                // this linearization's own `eta` (a no-op factor of `exp(0) = 1` when no binding
-                // is declared or `eta` is zero). `group` is always empty: this function's callers
-                // are eta-only (occasion/group plans have their own linearization), so a
-                // `Group`-level binding can never actually be declared on a plan reaching here.
-                value += 1.0
-                    / fisher_weight(
-                        &model.resolved_endpoint_residual(included_endpoints[r], eta, &[])?,
-                        included_predictions[r],
-                        included_lags[r],
-                        included_summaries[r].as_ref(),
-                    );
-            }
-            covariance[r][c] = value;
-        }
+    // The residual term is the working variance `1 / fisher_weight` (`ResidualTerm::WorkingVariance`,
+    // see `linearization`): this linearization feeds information blocks, not a density.
+    //
+    // Issue #81 axis 3 phase 6: each record's residual is resolved with a Subject-level
+    // residual-effect binding at this linearization's own `eta` (a no-op factor of `exp(0) = 1`
+    // when no binding is declared or `eta` is zero). `group` is always empty: this function's
+    // callers are eta-only (occasion/group plans have their own linearization), so a `Group`-level
+    // binding can never actually be declared on a plan reaching here.
+    let mut working_variance = Vec::with_capacity(included.len());
+    for r in 0..included.len() {
+        working_variance.push(
+            1.0 / fisher_weight(
+                &model.resolved_endpoint_residual(included_endpoints[r], eta, &[])?,
+                included_predictions[r],
+                included_lags[r],
+                included_summaries[r].as_ref(),
+            ),
+        );
     }
+    let covariance =
+        crate::linearization::linearized_covariance(&jacobian, &model.omega, &working_variance);
     Ok(SubjectLinearization {
         eta: eta.to_vec(),
         included_predictions,

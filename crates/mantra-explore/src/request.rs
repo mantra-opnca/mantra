@@ -2,7 +2,7 @@
 //! artifact naming *which surface* is scanned, over *which coordinates*, with *which treatment of
 //! every other coordinate*. It changes neither the model hash nor the fitted-data objective.
 
-use mantra_model::MarginalApproximation;
+use mantra_model::{ApproximationKind, MarginalApproximation};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -397,7 +397,10 @@ impl ExplorationRequest {
     /// objective and pair with either.
     fn validate_objective_pairing(&self, evaluand: &EvaluandSpec) -> Result<(), String> {
         let approximation = self.marginal_approximation.resolve();
-        let nodes = approximation.agq_spec();
+        let nodes = match approximation.kind() {
+            ApproximationKind::Laplace => None,
+            ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
+        };
         let declared = match nodes {
             Some(n) => format!("AdaptiveGaussHermiteContinuous ({})", n.label()),
             None => "LaplaceContinuous".to_string(),

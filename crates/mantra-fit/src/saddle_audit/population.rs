@@ -32,7 +32,12 @@ pub(crate) fn require_supported(
     if model.frem().is_some() {
         return refuse("a FREM plan");
     }
-    if config.marginal_approximation.agq_spec().is_some() {
+    if match config.marginal_approximation.kind() {
+        mantra_model::ApproximationKind::Laplace => None,
+        mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
+    }
+    .is_some()
+    {
         return refuse(
             "an AdaptiveGaussHermiteContinuous objective, which has not been validated end to end \
              with its node grid; it is never audited with Laplace derivatives",

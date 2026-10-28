@@ -103,7 +103,10 @@ pub(crate) fn full_gradient_and_hessian(
 ) -> Result<(Vec<f64>, Vec<Vec<f64>>)> {
     mantra_engine::eval_counts::bump_gradient();
     let candidate = apply_coordinates(model, base)?;
-    if let Some(nodes) = approximation.agq_spec() {
+    if let Some(nodes) = match approximation.kind() {
+        mantra_model::ApproximationKind::Laplace => None,
+        mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
+    } {
         // Issue #252: the exact gradient and observed Hessian of the adaptive Gauss-Hermite
         // objective itself (class-marginalized for a mixture, fitted weights included); the
         // trust-region model is built from the same finite-`n` function it is accepted against.
@@ -242,7 +245,10 @@ pub(crate) fn full_gradient_and_hessian_with_sensitivities(
     mixture_cache: Option<&MixtureModeCache>,
 ) -> Result<(Vec<f64>, Vec<Vec<f64>>, SensitivityRecord)> {
     let candidate = apply_coordinates(model, base)?;
-    if let Some(nodes) = approximation.agq_spec() {
+    if let Some(nodes) = match approximation.kind() {
+        mantra_model::ApproximationKind::Laplace => None,
+        mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
+    } {
         let closure = adaptive_closure(
             &candidate,
             population,
@@ -454,7 +460,11 @@ pub(crate) fn full_gradient_and_hessian_action(
     cache: Option<&SubjectModeCache>,
     mixture_cache: Option<&MixtureModeCache>,
 ) -> Result<(Vec<f64>, RtrHessianAction)> {
-    if approximation.agq_spec().is_some()
+    if match approximation.kind() {
+        mantra_model::ApproximationKind::Laplace => None,
+        mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
+    }
+    .is_some()
         && policy.laplace_gradient_backend == mantra_model::LaplaceGradientBackend::ImplicitAdjoint
     {
         return Err(MantraError::Unsupported(

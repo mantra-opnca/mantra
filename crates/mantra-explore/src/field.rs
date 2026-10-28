@@ -22,7 +22,7 @@ use mantra_fit::geometric_uncertainty_group_occasion::{
 use mantra_fit::geometric_uncertainty_occasion::{
     OccasionExperimentalMetricKind, OccasionMetricField,
 };
-use mantra_model::{ExecutableModelPlan, MarginalApproximation, RuntimePolicy};
+use mantra_model::{ApproximationKind, ExecutableModelPlan, MarginalApproximation, RuntimePolicy};
 use mantra_types::Result;
 
 use crate::request::RadialMetric;
@@ -70,13 +70,16 @@ impl<'a> SurfaceField<'a> {
             )
             .map(Self::Plain);
         }
-        if approximation.resolve().agq_spec().is_some() {
-            return Err(mantra_types::MantraError::Unsupported(
-                "AdaptiveGaussHermiteContinuous integrates the plain single-level subject \
-                 random-effect path only; this plan has occasion/period or group random-effect \
-                 levels, which are scored by their own joint Laplace objective (issue #252)"
-                    .into(),
-            ));
+        match approximation.kind() {
+            ApproximationKind::Laplace => {}
+            ApproximationKind::AdaptiveGaussHermite(_) => {
+                return Err(mantra_types::MantraError::Unsupported(
+                    "AdaptiveGaussHermiteContinuous integrates the plain single-level subject \
+                     random-effect path only; this plan has occasion/period or group random-effect \
+                     levels, which are scored by their own joint Laplace objective (issue #252)"
+                        .into(),
+                ));
+            }
         }
         if matches!(
             metric_kind,

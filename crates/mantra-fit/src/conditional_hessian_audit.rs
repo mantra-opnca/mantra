@@ -180,9 +180,11 @@ impl AuditContext {
         objective: &str,
         blocks_without_evaluation: usize,
     ) -> Self {
-        let nodes_per_dimension = approximation
-            .agq_spec()
-            .map(|spec| spec.nodes_per_dimension);
+        let nodes_per_dimension = match approximation.kind() {
+            mantra_model::ApproximationKind::Laplace => None,
+            mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
+        }
+        .map(|spec| spec.nodes_per_dimension);
         let remedy = match nodes_per_dimension {
             Some(nodes_per_dimension) => Remedy::MoreNodes {
                 nodes_per_dimension,

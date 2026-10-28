@@ -4,7 +4,7 @@
 //! no scientific choice here is read from a runtime policy, and nothing is defaulted silently
 //! except the documented threshold terms.
 
-use mantra_model::MarginalApproximation;
+use mantra_model::{ApproximationKind, MarginalApproximation};
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -328,11 +328,14 @@ impl IdentifiabilityRequest {
     /// The operator and the declared objective must name the same surface (issue #252): an error
     /// naming both, never a relabelled operator.
     fn validate_objective_pairing(&self) -> Result<()> {
-        let nodes = self.marginal_approximation.resolve().agq_spec();
-        let declared = match nodes {
-            Some(n) => format!("AdaptiveGaussHermiteContinuous ({})", n.label()),
-            None => "LaplaceContinuous".to_string(),
+        let kind = self.marginal_approximation.kind();
+        let declared = match kind {
+            ApproximationKind::AdaptiveGaussHermite(n) => {
+                format!("AdaptiveGaussHermiteContinuous ({})", n.label())
+            }
+            ApproximationKind::Laplace => "LaplaceContinuous".to_string(),
         };
+        let nodes = kind.adaptive_grid();
         match (&self.operator, nodes) {
             (OperatorSpec::AdaptiveGaussHermiteObservedHessian { .. }, None) => {
                 return Err(MantraError::Validation(format!(

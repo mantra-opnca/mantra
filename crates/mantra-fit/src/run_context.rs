@@ -224,7 +224,12 @@ impl<'a> FitRunContext<'a> {
         // Issue #252: a multi-node approximation evaluates the adaptive grid (a mixture class by
         // class, from its own warm start); the default is the historical path, mixture cache
         // included.
-        let evaluation = if self.config.marginal_approximation.agq_spec().is_some() {
+        let evaluation = if match self.config.marginal_approximation.kind() {
+            mantra_model::ApproximationKind::Laplace => None,
+            mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
+        }
+        .is_some()
+        {
             mantra_engine::evaluate_population_with_approximation_and_mixture_cache(
                 &model,
                 &self.active_population,
@@ -258,7 +263,12 @@ impl<'a> FitRunContext<'a> {
     /// trust region's stop at the objective's resolution measures with it.
     pub(crate) fn cold_trial(&self) -> Result<Trial> {
         mantra_engine::eval_counts::bump_trial();
-        let evaluation = if self.config.marginal_approximation.agq_spec().is_some() {
+        let evaluation = if match self.config.marginal_approximation.kind() {
+            mantra_model::ApproximationKind::Laplace => None,
+            mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
+        }
+        .is_some()
+        {
             mantra_engine::evaluate_population_with_approximation_and_mixture_cache(
                 &self.model,
                 &self.active_population,

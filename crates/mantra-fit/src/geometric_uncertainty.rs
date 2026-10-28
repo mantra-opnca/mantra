@@ -298,7 +298,12 @@ impl<'a> PopulationMetricField<'a> {
                     .into(),
             ));
         }
-        let kind = if approximation.agq_spec().is_some() {
+        let kind = if match approximation.kind() {
+            mantra_model::ApproximationKind::Laplace => None,
+            mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
+        }
+        .is_some()
+        {
             mantra_engine::reject_adaptive_quadrature_scope(
                 model,
                 policy,
@@ -570,7 +575,7 @@ impl<'a> PopulationMetricField<'a> {
             {
                 // The class-marginalized observed Hessian of the objective this field declares:
                 // the Laplace mixture's, or (issue #252) the class-marginalized adaptive one.
-                let closure = match self.approximation.agq_spec() {
+                let closure = match match self.approximation.kind() { mantra_model::ApproximationKind::Laplace => None, mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec) } {
                     Some(nodes) => mantra_information::population_mixture_agq_nll_closure_cached(
                         candidate,
                         self.population,
@@ -614,7 +619,11 @@ impl<'a> PopulationMetricField<'a> {
                 (gradient, dense)
             }
             ExperimentalMetricKind::ObservedAgqHessian => {
-                let nodes = self.approximation.agq_spec().ok_or_else(|| {
+                let nodes = match self.approximation.kind() {
+                    mantra_model::ApproximationKind::Laplace => None,
+                    mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
+                }
+                .ok_or_else(|| {
                     MantraError::Validation(
                         "ObservedAgqHessian needs a multi-node approximation".into(),
                     )
@@ -869,7 +878,10 @@ impl<'a> PopulationMetricField<'a> {
     }
 
     fn approximation_label(&self) -> String {
-        match self.approximation.agq_spec() {
+        match match self.approximation.kind() {
+            mantra_model::ApproximationKind::Laplace => None,
+            mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
+        } {
             Some(nodes) => format!(
                 "AdaptiveGaussHermiteContinuous ({}, {} nodes per subject)",
                 nodes.label(),
@@ -884,7 +896,10 @@ impl<'a> PopulationMetricField<'a> {
     fn expected_metric_objective_label(&self) -> String {
         format!(
             "none: optimization-style metric evaluated around a {} fit",
-            match self.approximation.agq_spec() {
+            match match self.approximation.kind() {
+                mantra_model::ApproximationKind::Laplace => None,
+                mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
+            } {
                 Some(_) => self.approximation_label(),
                 None => "LaplaceContinuous".to_string(),
             }

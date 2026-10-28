@@ -228,7 +228,11 @@ fn require_matching_fit_objective(
     };
     let requested = requested.resolve();
     let fitted_spec = model::AgqSpec::new(declaration.nodes_per_dimension, declaration.grid_factor);
-    if requested.agq_spec() == Some(fitted_spec) {
+    if match requested.kind() {
+        model::ApproximationKind::Laplace => None,
+        model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
+    } == Some(fitted_spec)
+    {
         return Ok(());
     }
     let factor = if fitted_spec.grid_factor.is_default() {
@@ -243,7 +247,10 @@ fn require_matching_fit_objective(
          surface explored is the objective that was fitted (issue #252)",
         declaration.objective_name,
         fitted_spec.label(),
-        match requested.agq_spec() {
+        match match requested.kind() {
+            model::ApproximationKind::Laplace => None,
+            model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
+        } {
             Some(spec) => format!("AdaptiveGaussHermiteContinuous ({})", spec.label()),
             None => "LaplaceContinuous (not declared)".to_string(),
         },
@@ -283,7 +290,13 @@ fn agq_request(
         ))
         .map_err(anyhow::Error::msg)?,
     };
-    if factor.is_some() && approximation.agq_spec().is_none() {
+    if factor.is_some()
+        && match approximation.kind() {
+            model::ApproximationKind::Laplace => None,
+            model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
+        }
+        .is_none()
+    {
         anyhow::bail!(
             "--agq-grid-factor needs --agq-nodes of at least 2: the one-node grid is the Laplace \
              objective, whose only node is the mode, so there is no grid to orient"
