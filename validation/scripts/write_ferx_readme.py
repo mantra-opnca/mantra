@@ -3,6 +3,7 @@
 Every table is computed here, never hand-edited. Usage: write_ferx_readme.py REPO_ROOT"""
 import collections
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -103,6 +104,36 @@ for e in report["evaluation_errors"]:
                 "zero residual variance (a proportional error at a zero prediction)" if "variance" in reason and ("0" in reason or "Fisher weight" in reason) else
                 "occasion-level random effects" if "occasion" in reason or "kappa" in reason or "not evaluated" in reason else reason[:100])
         lower_errors[(e["case"], kind)].add(LOWER_LABEL[e["objective_id"]][0])
+# Issue #222: the method-axis calibration (`just ferx-lower-laplace-calibration`), when it has run.
+lower_cal_path = ferx / "reports/calibration_lower_laplace_summary.json"
+METHOD_LABEL = {"focei": ("expected-curvature Laplace", "FOCE-I"), "foce": ("conditional FO law", "FOCE"),
+                "fo": ("FO law (naive control)", "none")}
+if lower_cal_path.exists():
+    lower_cal = json.loads(lower_cal_path.read_text())
+    cal_rows = []
+    for name, sc in sorted(lower_cal["scenarios"].items()):
+        base, method = name.split("@")
+        for fitter in ("mantra", "ferx"):
+            cells = [c for c in sc["cells"] if c["fitter"] == fitter]
+            if not cells:
+                continue
+            n = sum(c["n_total"] for c in cells)
+            success = sum(c["success_probability"] * c["n_total"] for c in cells) / n
+            params = cells[0]["parameters"]
+            for p in params:
+                pooled = [c["parameters"][p]["all_estimates"] for c in cells]
+                k = sum(m["n"] for m in pooled)
+                if not k:
+                    continue
+                bias = sum((m.get("relative_bias_percent") or 0.0) * m["n"] for m in pooled) / k
+                rmse = math.sqrt(sum(m["rmse"] ** 2 * m["n"] for m in pooled) / k) / abs(cells[0]["parameters"][p]["truth"]) * 100
+                cov = [m.get("coverage_95_unconditional") for m in pooled]
+                cov_txt = (f"{sum(c['hits'] for c in cov) / sum(c['n'] for c in cov):.3f}" if all(cov) else "n/a")
+                tool = (f"MANTRA {METHOD_LABEL[method][0]}" if fitter == "mantra" else f"FeRx {METHOD_LABEL[method][1]}")
+                cal_rows.append([base, tool, p, n, f"{success:.3f}", f"{bias:+.1f}", f"{rmse:.1f}", cov_txt])
+    lower_cal_tbl = md(["scenario", "fitter", "parameter", "fits", "success", "bias %", "RMSE %", "95% coverage (unconditional)"], cal_rows)
+else:
+    lower_cal_tbl = "Not run yet (`just ferx-lower-laplace-calibration`)."
 lower_err_tbl = md(["case", "refused objectives", "reason"],
                    [[case, ", ".join(f"`{o}`" for o in sorted(objs)), kind] for (case, kind), objs in sorted(lower_errors.items())]) if lower_errors else "none"
 import glob
@@ -362,6 +393,19 @@ MANTRA refusals (censored records and occasion-level plans are outside these obj
 scope; every such case is listed, never skipped):
 
 {lower_err_tbl}
+
+### Recovery by method (calibration, issue #222)
+
+`just ferx-lower-laplace-calibration` reuses the cross-generator calibration on three scenarios:
+warfarin, its block-Omega twin, and the Michaelis-Menten ODE. It runs 250 replicates per generator
+(MANTRA's and FeRx's simulators), each fitted from the perturbed start by MANTRA's named objective
+and by FeRx's own method of that kind. FeRx has no FO method, so the FO arm is MANTRA's alone: the
+naive first-order control the other methods are judged against. Each fit is re-scored under MANTRA's
+named objective at its final parameters, and every replicate stays in the denominators.
+The censored and occasion scenarios are not on this axis, because they are outside these
+objectives' declared scope.
+
+{lower_cal_tbl}
 
 ## AGQ node-ladder audit (q <= 3)
 
