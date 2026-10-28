@@ -57,7 +57,7 @@ The project should explicitly exclude the following from its primary roadmap:
 - broad endpoint, solver, and estimator parity with NONMEM, Monolix, Pumas, nlmixr2, or FeRx;
 - routine-modeling workflow parity as a prerequisite for a useful geometric release;
 - graphical model-building, reporting, or regulatory-workflow claims before the geometric methods are calibrated;
-- neural, variational, or high-dimensional extensions that do not test a specific information-geometric hypothesis;
+- uncalibrated neural, variational, or high-dimensional extensions that do not test a specific information-geometric hypothesis;
 - performance claims based only on language choice, iteration count, or a single favorable model.
 
 These boundaries do not prohibit a general-purpose solver. They reserve implementation effort for the portable semantic model, information operators, manifold algorithms, diagnostics, design methods, and calibration evidence that define the product.
@@ -770,7 +770,7 @@ The subject evaluator is a pure, cache-aware scientific kernel. Estimators orche
 | `*-cli` | Batch execution and run-bundle creation |
 | `*-r` | R bindings and ergonomic objects |
 | `*-interop` | Bidirectional converters, capability negotiation, source maps, translation certificates |
-| `*-research` | VEM, neural components, alternative geometries, and other uncalibrated methods |
+| `*-research` | VEM, alternative geometries, and other uncalibrated methods |
 
 The prefix should be chosen after the repository name is settled. Research features should not become dependencies of the core estimation path.
 
@@ -809,8 +809,8 @@ Bitwise identity across hardware is not always practical. The claim should inste
 - **G0 — Portable geometric numerical kernel:** canonical model package, data bindings, model/event simulation, sensitivities, likelihood, information operators, manifold primitives, and analytical fixtures.
 - **G1 — Population geometry and commutability release:** continuous-data Laplace/FOCE-style objective; multiple continuous endpoints/analytes (#46; reclassified from G3 — the matrix row below is required at G1); first bidirectional adapter; expected/observed metrics; natural-gradient and Riemannian optimization; eigenspectrum, curvature, and initialization analyses; CLI/R and calibration bundle.
 - **G2 — Design and screening release:** ordered-time/group design, robust/Bayesian criteria, compositional model-space evidence, population-aware IIV proposals, simulation verification, and established-tool comparisons.
-- **G3 — Broader hierarchical geometry:** BLQ/IOV information, importance-based metric audits, stochastic/Louis information, and higher-dimensional or approximate metrics.
-- **X — Exploratory research:** variational geometry, neural components, discrete/TTE geometry, nonparametric manifolds, and accelerator backends.
+- **G3 — Broader hierarchical geometry:** BLQ/IOV information, importance-based metric audits, stochastic/Louis information, higher-dimensional or approximate metrics, and release-gated neural covariate/structural models (#56).
+- **X — Exploratory research:** variational geometry, discrete/TTE geometry, nonparametric manifolds, and accelerator backends.
 
 These are research-capability tiers, not claims of parity with general-purpose NLME packages.
 
@@ -859,7 +859,7 @@ These are research-capability tiers, not claims of parity with general-purpose N
 | Binary/ordinal/count/TTE geometry | registry design |  |  | X |
 | DAE/DDE/SDE models | adapter design |  |  | X |
 | VEM/full-Bayes variational geometry |  |  |  | X |
-| Neural ODE/covariate geometry |  |  |  | X |
+| Neural covariate/structural models, including ODE terms (#56) |  |  |  | G3 |
 
 “Targeted” means the architecture and fixtures exist, but release support depends on calibration gates.
 
@@ -1406,10 +1406,11 @@ Known-model and deliberately ambiguous simulations quantify exact recovery, over
 - Importance sampling/quadrature audits of Laplace-pullback metrics.
 - Optional SAEM/Louis information reference implementation.
 - Missingness/dropout sensitivity scenarios where scientifically defined.
+- Neural covariate and structural model authoring, simulation, and population fitting, including neural terms inside `generic_ode` right-hand sides (#56).
 
 **Gate**
 
-Metric approximations and information loss under censoring, sparsity, IOV, and multiple endpoints are calibrated against simulation or higher-fidelity references. Approximation error is surfaced in the geometric report.
+Metric approximations and information loss under censoring, sparsity, IOV, and multiple endpoints are calibrated against simulation or higher-fidelity references. Approximation error is surfaced in the geometric report. The neural model capability has its own value, derivative, fitting, reproducibility, and calibration gate in #56; an easy authoring API alone does not pass it.
 
 ### Phase 9 — Exploratory geometric extensions
 
@@ -1417,7 +1418,6 @@ Metric approximations and information loss under censoring, sparsity, IOV, and m
 
 - Mean-field and structured-covariance VEM.
 - Variational natural gradients and posterior-manifold diagnostics.
-- Optional neural covariate or structural components.
 - Discrete/count/TTE information geometry.
 - Large-model matrix-free, low-rank, and accelerator metrics.
 - Accuracy-runtime frontier against importance, stochastic, or Bayesian references.
