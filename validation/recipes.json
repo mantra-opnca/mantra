@@ -1052,6 +1052,13 @@
    ],
    "seconds": 15.6
   },
+  "lower-laplace": {
+   "head": "98644ec5d295892be317194e41573d49240b05d3",
+   "reports": [
+    "validation/lower_laplace/reports/lower_laplace_evidence.json"
+   ],
+   "seconds": 107.3
+  },
   "mammillary-higher-order-full": {
    "head": "481abee47e03ce715093116454c278642b030291",
    "reports": [

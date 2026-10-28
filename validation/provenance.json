@@ -1326,6 +1326,12 @@
    "recipe": "linear-algebra-full",
    "working_tree_dirty": false
   },
+  "validation/lower_laplace/reports/lower_laplace_evidence.json": {
+   "finished": "2026-10-28T14:12:44Z",
+   "head": "98644ec5d295892be317194e41573d49240b05d3",
+   "recipe": "lower-laplace",
+   "working_tree_dirty": false
+  },
   "validation/mammillary/reports/mammillary_four_compartment_extravascular_higher_order.json": {
    "finished": "2026-10-17T19:25:35Z",
    "head": "481abee47e03ce715093116454c278642b030291",

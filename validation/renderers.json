@@ -240,6 +240,11 @@
   "write": true
  },
  {
+  "script": "render_lower_laplace.py",
+  "args": [],
+  "write": true
+ },
+ {
   "script": "render_mammillary.py",
   "args": [],
   "write": true

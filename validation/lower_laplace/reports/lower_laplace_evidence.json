@@ -1,0 +1,624 @@
+{
+  "derivatives": [
+    {
+      "case": "combined",
+      "coordinates": 11,
+      "max_relative_error": 3.9289945178261753e-10,
+      "objective": "LaplaceExpectedCurvatureContinuous",
+      "quantity": "gradient"
+    },
+    {
+      "case": "combined",
+      "coordinates": 11,
+      "max_relative_error": 4.505440132085425e-9,
+      "objective": "LaplaceExpectedCurvatureContinuous",
+      "quantity": "observed Hessian"
+    },
+    {
+      "case": "combined",
+      "coordinates": 11,
+      "max_relative_error": 3.428256796302887e-10,
+      "objective": "FirstOrderConditionalGaussianContinuous",
+      "quantity": "score"
+    },
+    {
+      "case": "proportional",
+      "coordinates": 10,
+      "max_relative_error": 3.0126927661259534e-10,
+      "objective": "LaplaceExpectedCurvatureContinuous",
+      "quantity": "gradient"
+    },
+    {
+      "case": "proportional",
+      "coordinates": 10,
+      "max_relative_error": 1.359037882231462e-8,
+      "objective": "LaplaceExpectedCurvatureContinuous",
+      "quantity": "observed Hessian"
+    },
+    {
+      "case": "proportional",
+      "coordinates": 10,
+      "max_relative_error": 2.5542798267037137e-10,
+      "objective": "FirstOrderConditionalGaussianContinuous",
+      "quantity": "score"
+    },
+    {
+      "case": "lognormal",
+      "coordinates": 10,
+      "max_relative_error": 2.8200941581957295e-10,
+      "objective": "LaplaceExpectedCurvatureContinuous",
+      "quantity": "gradient"
+    },
+    {
+      "case": "lognormal",
+      "coordinates": 10,
+      "max_relative_error": 1.0688634199951252e-8,
+      "objective": "LaplaceExpectedCurvatureContinuous",
+      "quantity": "observed Hessian"
+    },
+    {
+      "case": "lognormal",
+      "coordinates": 10,
+      "max_relative_error": 3.04214098356681e-10,
+      "objective": "FirstOrderConditionalGaussianContinuous",
+      "quantity": "score"
+    }
+  ],
+  "estimates": [
+    {
+      "converged": true,
+      "covariance": "LaplaceContinuous",
+      "objective": "LaplaceContinuous",
+      "objective_value": 125.42550256081222,
+      "optimizer": "rtr",
+      "parameters": [
+        {
+          "estimate": 0.3168890334893331,
+          "parameter": "KE",
+          "standard_error": 0.08393358056477576
+        },
+        {
+          "estimate": 14.829637169112495,
+          "parameter": "SIGMA",
+          "standard_error": 2.616887376442162
+        },
+        {
+          "estimate": 0.5953705490700073,
+          "parameter": "omega_variance[ETA_KE]",
+          "standard_error": 0.3251949404360887
+        }
+      ]
+    },
+    {
+      "converged": true,
+      "covariance": "LaplaceExpectedCurvatureContinuous",
+      "objective": "LaplaceExpectedCurvatureContinuous",
+      "objective_value": 124.91274240021728,
+      "optimizer": "rtr",
+      "parameters": [
+        {
+          "estimate": 0.3040068361758257,
+          "parameter": "KE",
+          "standard_error": 0.07639411795680895
+        },
+        {
+          "estimate": 14.724530205410906,
+          "parameter": "SIGMA",
+          "standard_error": 2.5423600252626097
+        },
+        {
+          "estimate": 0.6024009122583267,
+          "parameter": "omega_variance[ETA_KE]",
+          "standard_error": 0.31888190755523727
+        }
+      ]
+    },
+    {
+      "converged": true,
+      "covariance": "expected (Fisher) information of the FirstOrderGaussianContinuous law (full variant)",
+      "objective": "FirstOrderGaussianContinuous",
+      "objective_value": 125.96670349172871,
+      "optimizer": "full-fisher-rao-trust-region",
+      "parameters": [
+        {
+          "estimate": 0.26462575068555116,
+          "parameter": "KE",
+          "standard_error": 0.04302276844802783
+        },
+        {
+          "estimate": 14.90711772875559,
+          "parameter": "SIGMA",
+          "standard_error": 2.8138270468522184
+        },
+        {
+          "estimate": 0.5157451116178078,
+          "parameter": "omega_variance[ETA_KE]",
+          "standard_error": 0.26559056680361476
+        }
+      ],
+      "qualified": true
+    },
+    {
+      "converged": true,
+      "covariance": "expected (Fisher) information of the FirstOrderConditionalGaussianContinuous law (full variant)",
+      "objective": "FirstOrderConditionalGaussianContinuous",
+      "objective_value": 124.91274240041469,
+      "optimizer": "full-fisher-rao-trust-region",
+      "parameters": [
+        {
+          "estimate": 0.30400637060607977,
+          "parameter": "KE",
+          "standard_error": 0.06691653286157782
+        },
+        {
+          "estimate": 14.724533315050348,
+          "parameter": "SIGMA",
+          "standard_error": 2.612707124020254
+        },
+        {
+          "estimate": 0.6024001454738835,
+          "parameter": "omega_variance[ETA_KE]",
+          "standard_error": 0.32945393293361713
+        }
+      ],
+      "qualified": true
+    }
+  ],
+  "objectives_at_point": [
+    {
+      "case": "lmm",
+      "values": {
+        "FirstOrderConditionalGaussianContinuous": 4.61560631942136,
+        "FirstOrderGaussianContinuous": 4.61560631942136,
+        "LaplaceContinuous": 4.61560631942136,
+        "LaplaceExpectedCurvatureContinuous": 4.61560631942136
+      }
+    },
+    {
+      "case": "combined",
+      "values": {
+        "FirstOrderConditionalGaussianContinuous": 2.7437500306727793,
+        "FirstOrderGaussianContinuous": 2.839296041906979,
+        "LaplaceContinuous": 2.876799063992554,
+        "LaplaceExpectedCurvatureContinuous": 2.8488975876803457
+      }
+    },
+    {
+      "case": "proportional",
+      "values": {
+        "FirstOrderConditionalGaussianContinuous": 2.9387006738220047,
+        "FirstOrderGaussianContinuous": 3.1033428048758425,
+        "LaplaceContinuous": 3.2251864113353768,
+        "LaplaceExpectedCurvatureContinuous": 3.178377533910074
+      }
+    },
+    {
+      "case": "lognormal",
+      "values": {
+        "FirstOrderConditionalGaussianContinuous": 3.1033347263316333,
+        "FirstOrderGaussianContinuous": 3.103332369240782,
+        "LaplaceContinuous": 3.1033347705731598,
+        "LaplaceExpectedCurvatureContinuous": 3.1033347263316347
+      }
+    }
+  ],
+  "optimizers": [
+    {
+      "converged": true,
+      "expected_curvature_gradient_norm": 1.1637561557209039e-6,
+      "iterations": 6,
+      "laplace_gradient_norm": 0.7039049515478527,
+      "objective": 124.91274240021728,
+      "optimizer": "rtr"
+    },
+    {
+      "converged": true,
+      "expected_curvature_gradient_norm": 6.4922364800015e-7,
+      "iterations": 9,
+      "laplace_gradient_norm": 0.7039048720559894,
+      "objective": 124.91274240014303,
+      "optimizer": "bfgs"
+    },
+    {
+      "converged": true,
+      "expected_curvature_gradient_norm": 0.00003284064430715495,
+      "iterations": 9,
+      "laplace_gradient_norm": 0.703899137847637,
+      "objective": 124.91274240017798,
+      "optimizer": "lbfgs"
+    },
+    {
+      "converged": true,
+      "expected_curvature_gradient_norm": 3.1353796744735226e-6,
+      "iterations": 11,
+      "laplace_gradient_norm": 0.7039050207601818,
+      "objective": 124.91274240025304,
+      "optimizer": "rbfgs"
+    },
+    {
+      "converged": true,
+      "expected_curvature_gradient_norm": 0.00007541245323144303,
+      "iterations": 62,
+      "laplace_gradient_norm": 0.7039681570069571,
+      "objective": 124.91274240032803,
+      "optimizer": "natural-gradient"
+    },
+    {
+      "converged": true,
+      "expected_curvature_gradient_norm": 0.00007150650015016155,
+      "iterations": 62,
+      "laplace_gradient_norm": 0.7039648595036876,
+      "objective": 124.91274240030938,
+      "optimizer": "fisher"
+    },
+    {
+      "converged": true,
+      "expected_curvature_gradient_norm": 0.00007891368032919854,
+      "iterations": 14,
+      "laplace_gradient_norm": 0.703920994087088,
+      "objective": 124.9127424002403,
+      "optimizer": "euclidean"
+    }
+  ],
+  "profile": {
+    "case": "proportional",
+    "coordinate": "omega_log_cholesky_0_0",
+    "points": [
+      {
+        "shift": -1.2,
+        "values": {
+          "FirstOrderConditionalGaussianContinuous": 0.7544984986041507,
+          "FirstOrderGaussianContinuous": 0.8553731939524958,
+          "LaplaceContinuous": 0.8911114887572729,
+          "LaplaceExpectedCurvatureContinuous": 0.932237389798392
+        }
+      },
+      {
+        "shift": -1.0999999999999999,
+        "values": {
+          "FirstOrderConditionalGaussianContinuous": 0.8528466395434982,
+          "FirstOrderGaussianContinuous": 0.9606886608681531,
+          "LaplaceContinuous": 1.0009114407339275,
+          "LaplaceExpectedCurvatureContinuous": 1.034367943558999
+        }
+      },
+      {
+        "shift": -1.0,
+        "values": {
+          "FirstOrderConditionalGaussianContinuous": 0.9667652935897704,
+          "FirstOrderGaussianContinuous": 1.0818435157892616,
+          "LaplaceContinuous": 1.1274859224885465,
+          "LaplaceExpectedCurvatureContinuous": 1.152739031345543
+        }
+      },
+      {
+        "shift": -0.8999999999999999,
+        "values": {
+          "FirstOrderConditionalGaussianContinuous": 1.0969029056446247,
+          "FirstOrderGaussianContinuous": 1.2192857261931915,
+          "LaplaceContinuous": 1.2711889636656566,
+          "LaplaceExpectedCurvatureContinuous": 1.2879035694972445
+        }
+      },
+      {
+        "shift": -0.7999999999999999,
+        "values": {
+          "FirstOrderConditionalGaussianContinuous": 1.243544085586354,
+          "FirstOrderGaussianContinuous": 1.3730836217903777,
+          "LaplaceContinuous": 1.4319454721056286,
+          "LaplaceExpectedCurvatureContinuous": 1.440011066330419
+        }
+      },
+      {
+        "shift": -0.7,
+        "values": {
+          "FirstOrderConditionalGaussianContinuous": 1.4065902805185622,
+          "FirstOrderGaussianContinuous": 1.542929573440346,
+          "LaplaceContinuous": 1.6092796680925763,
+          "LaplaceExpectedCurvatureContinuous": 1.6088067533407133
+        }
+      },
+      {
+        "shift": -0.5999999999999999,
+        "values": {
+          "FirstOrderConditionalGaussianContinuous": 1.5855787965969397,
+          "FirstOrderGaussianContinuous": 1.7281805650398931,
+          "LaplaceContinuous": 1.8023806649263103,
+          "LaplaceExpectedCurvatureContinuous": 1.7936705540463564
+        }
+      },
+      {
+        "shift": -0.4999999999999999,
+        "values": {
+          "FirstOrderConditionalGaussianContinuous": 1.7797355142314046,
+          "FirstOrderGaussianContinuous": 1.9279263128090034,
+          "LaplaceContinuous": 2.0101878745372566,
+          "LaplaceExpectedCurvatureContinuous": 1.993685800154322
+        }
+      },
+      {
+        "shift": -0.3999999999999999,
+        "values": {
+          "FirstOrderConditionalGaussianContinuous": 1.9880493421244532,
+          "FirstOrderGaussianContinuous": 2.1410706098705585,
+          "LaplaceContinuous": 2.231478264403806,
+          "LaplaceExpectedCurvatureContinuous": 2.2077226344836602
+        }
+      },
+      {
+        "shift": -0.29999999999999993,
+        "values": {
+          "FirstOrderConditionalGaussianContinuous": 2.209353618344836,
+          "FirstOrderGaussianContinuous": 2.3664115756899733,
+          "LaplaceContinuous": 2.4649429728962624,
+          "LaplaceExpectedCurvatureContinuous": 2.434521428314746
+        }
+      },
+      {
+        "shift": -0.19999999999999996,
+        "values": {
+          "FirstOrderConditionalGaussianContinuous": 2.4424017383749455,
+          "FirstOrderGaussianContinuous": 2.6027104983833844,
+          "LaplaceContinuous": 2.709248304088575,
+          "LaplaceExpectedCurvatureContinuous": 2.672765924417337
+        }
+      },
+      {
+        "shift": -0.09999999999999987,
+        "values": {
+          "FirstOrderConditionalGaussianContinuous": 2.6859293388958183,
+          "FirstOrderGaussianContinuous": 2.848744480612993,
+          "LaplaceContinuous": 2.9630817982774658,
+          "LaplaceExpectedCurvatureContinuous": 2.9211413965779482
+        }
+      },
+      {
+        "shift": 2.220446049250313e-16,
+        "values": {
+          "FirstOrderConditionalGaussianContinuous": 2.938700673822007,
+          "FirstOrderGaussianContinuous": 3.1033428048758425,
+          "LaplaceContinuous": 3.225186411335374,
+          "LaplaceExpectedCurvatureContinuous": 3.178377533910075
+        }
+      },
+      {
+        "shift": 0.10000000000000009,
+        "values": {
+          "FirstOrderConditionalGaussianContinuous": 3.1995405090439446,
+          "FirstOrderGaussianContinuous": 3.3654096828873747,
+          "LaplaceContinuous": 3.4943855991838997,
+          "LaplaceExpectedCurvatureContinuous": 3.4432780983260582
+        }
+      },
+      {
+        "shift": 0.20000000000000018,
+        "values": {
+          "FirstOrderConditionalGaussianContinuous": 3.4673544735305697,
+          "FirstOrderGaussianContinuous": 3.633936907354627,
+          "LaplaceContinuous": 3.769600920064668,
+          "LaplaceExpectedCurvatureContinuous": 3.7147400052615898
+        }
+      },
+      {
+        "shift": 0.30000000000000004,
+        "values": {
+          "FirstOrderConditionalGaussianContinuous": 3.741140879237303,
+          "FirstOrderGaussianContinuous": 3.908009570071686,
+          "LaplaceContinuous": 4.049862867091235,
+          "LaplaceExpectedCurvatureContinuous": 3.991764173963546
+        }
+      },
+      {
+        "shift": 0.40000000000000013,
+        "values": {
+          "FirstOrderConditionalGaussianContinuous": 4.019996388451287,
+          "FirstOrderGaussianContinuous": 4.186807186896776,
+          "LaplaceContinuous": 4.334315423869885,
+          "LaplaceExpectedCurvatureContinuous": 4.273459980134826
+        }
+      },
+      {
+        "shift": 0.5000000000000002,
+        "values": {
+          "FirstOrderConditionalGaussianContinuous": 4.3031171886290505,
+          "FirstOrderGaussianContinuous": 4.469601769390238,
+          "LaplaceContinuous": 4.622215093844153,
+          "LaplaceExpectedCurvatureContinuous": 4.559044753053232
+        }
+      },
+      {
+        "shift": 0.6000000000000001,
+        "values": {
+          "FirstOrderConditionalGaussianContinuous": 4.589796815527615,
+          "FirstOrderGaussianContinuous": 4.755753810441569,
+          "LaplaceContinuous": 4.912925515795708,
+          "LaplaceExpectedCurvatureContinuous": 4.847839536646379
+        }
+      },
+      {
+        "shift": 0.7000000000000002,
+        "values": {
+          "FirstOrderConditionalGaussianContinuous": 4.879421476483256,
+          "FirstOrderGaussianContinuous": 5.044706818686203,
+          "LaplaceContinuous": 5.205908985398521,
+          "LaplaceExpectedCurvatureContinuous": 5.13926220279188
+        }
+      },
+      {
+        "shift": 0.8,
+        "values": {
+          "FirstOrderConditionalGaussianContinuous": 5.1714635866454275,
+          "FirstOrderGaussianContinuous": 5.3359808713654635,
+          "LaplaceContinuous": 5.5007161826125675,
+          "LaplaceExpectedCurvatureContinuous": 5.432818886421268
+        }
+      },
+      {
+        "shift": 0.9000000000000001,
+        "values": {
+          "FirstOrderConditionalGaussianContinuous": 5.465474152003853,
+          "FirstOrderGaussianContinuous": 5.629165576020363,
+          "LaplaceContinuous": 5.796975209023698,
+          "LaplaceExpectedCurvatureContinuous": 5.7280945687681335
+        }
+      },
+      {
+        "shift": 1.0000000000000002,
+        "values": {
+          "FirstOrderConditionalGaussianContinuous": 5.761074557940904,
+          "FirstOrderGaussianContinuous": 5.9239127807901495,
+          "LaplaceContinuous": 6.094380761013454,
+          "LaplaceExpectedCurvatureContinuous": 6.024743467613755
+        }
+      },
+      {
+        "shift": 1.1000000000000003,
+        "values": {
+          "FirstOrderConditionalGaussianContinuous": 6.057948230900981,
+          "FirstOrderGaussianContinuous": 6.219929322766463,
+          "LaplaceContinuous": 6.392683983098553,
+          "LaplaceExpectedCurvatureContinuous": 6.322479719541479
+        }
+      },
+      {
+        "shift": 1.2000000000000004,
+        "values": {
+          "FirstOrderConditionalGaussianContinuous": 6.355832536512269,
+          "FirstOrderGaussianContinuous": 6.51697004629422,
+          "LaplaceContinuous": 6.691683307409615,
+          "LaplaceExpectedCurvatureContinuous": 6.621068678253956
+        }
+      }
+    ],
+    "start": -1.2039728043259361
+  },
+  "reference": [
+    {
+      "case": "combined",
+      "objective": "LaplaceExpectedCurvatureContinuous",
+      "production": 1.4710549553850947,
+      "reference": 1.471054954982773,
+      "subject": "subject-1",
+      "variants": {
+        "weight without the variance's information": 1.4309576212842496
+      }
+    },
+    {
+      "case": "combined",
+      "objective": "FirstOrderConditionalGaussianContinuous",
+      "production": 1.4435209978593293,
+      "reference": 1.4435210065620085,
+      "subject": "subject-1",
+      "variants": {
+        "mean without - J eta_hat": 1.4467084329191005,
+        "residual variance at the mode": 1.3820373820705698
+      }
+    },
+    {
+      "case": "combined",
+      "objective": "LaplaceExpectedCurvatureContinuous",
+      "production": 1.4911199507816773,
+      "reference": 1.4911199468630039,
+      "subject": "subject-2",
+      "variants": {
+        "weight without the variance's information": 1.4586433141796236
+      }
+    },
+    {
+      "case": "combined",
+      "objective": "FirstOrderConditionalGaussianContinuous",
+      "production": 1.4488302523891365,
+      "reference": 1.4488302562119262,
+      "subject": "subject-2",
+      "variants": {
+        "mean without - J eta_hat": 1.4512207455344357,
+        "residual variance at the mode": 1.442152852585845
+      }
+    },
+    {
+      "case": "combined",
+      "objective": "LaplaceExpectedCurvatureContinuous",
+      "production": -0.11327731848642619,
+      "reference": -0.11327731926990214,
+      "subject": "subject-3",
+      "variants": {
+        "weight without the variance's information": -0.1412562894610394
+      }
+    },
+    {
+      "case": "combined",
+      "objective": "FirstOrderConditionalGaussianContinuous",
+      "production": -0.14860121957568675,
+      "reference": -0.14860121812038665,
+      "subject": "subject-3",
+      "variants": {
+        "mean without - J eta_hat": -0.1465686974594664,
+        "residual variance at the mode": -0.15638729092839437
+      }
+    },
+    {
+      "case": "proportional",
+      "objective": "LaplaceExpectedCurvatureContinuous",
+      "production": 2.20746181824911,
+      "reference": 2.207461806682979,
+      "subject": "subject-1",
+      "variants": {
+        "weight without the variance's information": 2.1222451556529447
+      }
+    },
+    {
+      "case": "proportional",
+      "objective": "FirstOrderConditionalGaussianContinuous",
+      "production": 2.1473277599812985,
+      "reference": 2.147327784477526,
+      "subject": "subject-1",
+      "variants": {
+        "mean without - J eta_hat": 2.1554295338942895,
+        "residual variance at the mode": 2.022376733971662
+      }
+    },
+    {
+      "case": "proportional",
+      "objective": "LaplaceExpectedCurvatureContinuous",
+      "production": 1.626755335474361,
+      "reference": 1.626755331582221,
+      "subject": "subject-2",
+      "variants": {
+        "weight without the variance's information": 1.571153498924668
+      }
+    },
+    {
+      "case": "proportional",
+      "objective": "FirstOrderConditionalGaussianContinuous",
+      "production": 1.5594549603598515,
+      "reference": 1.5594549644702889,
+      "subject": "subject-2",
+      "variants": {
+        "mean without - J eta_hat": 1.5648535016315388,
+        "residual variance at the mode": 1.5427376034401972
+      }
+    },
+    {
+      "case": "proportional",
+      "objective": "LaplaceExpectedCurvatureContinuous",
+      "production": -0.6558396198133969,
+      "reference": -0.6558396324206561,
+      "subject": "subject-3",
+      "variants": {
+        "weight without the variance's information": -0.7415069260958966
+      }
+    },
+    {
+      "case": "proportional",
+      "objective": "FirstOrderConditionalGaussianContinuous",
+      "production": -0.7680820465191452,
+      "reference": -0.7680818862579502,
+      "subject": "subject-3",
+      "variants": {
+        "mean without - J eta_hat": -0.7638627494280527,
+        "residual variance at the mode": -0.7879808293429461
+      }
+    }
+  ],
+  "schema": "mantra.lower-laplace-evidence/v1"
+}
