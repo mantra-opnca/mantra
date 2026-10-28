@@ -492,8 +492,11 @@ solver-tolerance floor (default `rtol`), which FeRx's different integrator does 
   (known finding `mantra-default-higher-order-bdf-population-gradient`; `--generic-ode-solver-higher-order auto` closes it at about 60% more fit time). See `validation/generic_ode_stepper_default/README.md`.
 - **Nonsmooth lag**: with an individual lag the prediction `(t - lag)+` has a kink at `lag = t_obs`; at the upstream init (lag 0.5, eta 0, obs at 0.5) the
   comparison point sits on it, so the gated lag case moves it to 0.55 and shrinks the chart-FD stencil to stay inside the 2.4% distance of the nearest mode to a kink.
-- **Proportional error with pre-lag predictions of exactly 0 is singular**: MANTRA refuses to evaluate (non-positive-definite log-det), FeRx floors the
-  variance at 1e-12. The shipped `oral_with_lagtime` is an information arm; the gated arm uses additive error.
+- **Proportional error with pre-lag predictions of exactly 0 has no density** (issue #312): MANTRA refuses each such record by name
+  (`zero_residual_variance`, every row listed; before #312 it scored them against a `1e-24` variance floor, a Laplace total of `1.9e24`),
+  FeRx floors the variance at 1e-12. The shipped `oral_with_lagtime` is an information arm and records MANTRA's refusal; the gated arm
+  uses additive error; `oral_with_lagtime_excluded` is the same case with those records excluded on both sides, the set
+  `--exclude-zero-variance-records` declares (MANTRA `excluded_observation`, FeRx `MDV=1`).
 - FeRx's shipped ODE tolerances put `Q_i` about 3e-2 from the exact twin (MANTRA about 4e-4).
 
 ### Censoring (Tier 6): MANTRA's tail-stable `ln Phi` and FeRx's erf-polynomial CDF
