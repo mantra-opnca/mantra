@@ -25,7 +25,7 @@ use mantra_data::SubjectEvents;
 use mantra_model::lanes::{LaneShape, Laned};
 use mantra_model::{
     CompiledComponent, CompiledMammillaryBackend, DualNumber, ExecutableModelPlan, GradingPolicy,
-    HigherOrderDual, MammillaryDosing,
+    HigherOrderDual,
 };
 use mantra_types::Result;
 
@@ -43,7 +43,7 @@ pub(crate) fn mammillary_lane_eligible(
     let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
         return false;
     };
-    if matches!(kernel.dosing, MammillaryDosing::Absorption { .. })
+    if !crate::mammillary::lane_steppable(kernel)
         || kernel.backend != CompiledMammillaryBackend::AnalyticalSpectral
         || !model.series_backed_covariates.is_empty()
         || !model.series_backed_categorical_covariates.is_empty()

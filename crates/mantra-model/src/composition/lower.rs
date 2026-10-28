@@ -126,6 +126,11 @@ fn depot_shapes(depot: &DepotCompartment) -> Option<RouteShapes> {
     }
 }
 
+/// Why a complex administration (issue #171) does not lower: it splits a dose, part of it into a
+/// closed-form absorption submodel.
+const COMPLEX_REFUSAL: &str = "a complex administration (depots plus a closed-form absorption \
+submodel sharing each dose) has no ODE form here";
+
 fn refuse(kind: &str, why: &str) -> MantraError {
     MantraError::Unsupported(format!(
         "a {kind} component cannot be written as a generic_ode exactly: {why} (issue #34)"
@@ -136,6 +141,10 @@ fn refuse(kind: &str, why: &str) -> MantraError {
 /// `generic_ode` route form.
 fn single_depot<'a>(kind: &str, depots: &'a [DepotCompartment]) -> Result<&'a DepotCompartment> {
     match depots {
+        [depot] if depot.release.is_some() => Err(refuse(
+            kind,
+            "a depot release (a zero-order entry after a lag) has no route form",
+        )),
         [depot] if depot.dose_fraction.is_none() => Ok(depot),
         [_] => Err(refuse(
             kind,
@@ -293,6 +302,7 @@ fn lower_component(
                         "a closed-form absorption submodel has no ODE form here",
                     ))
                 }
+                MammillaryDosing::Complex { .. } => return Err(refuse(kind, COMPLEX_REFUSAL)),
                 MammillaryDosing::Routes { iv, extravascular } => (
                     iv.as_ref()
                         .map(|iv| central_route(iv.dose_values.clone(), None)),
@@ -307,6 +317,9 @@ fn lower_component(
                                 kind,
                                 "a closed-form absorption submodel has no ODE form here",
                             ))
+                        }
+                        Some(MammillaryExtravascularRoute::Complex { .. }) => {
+                            return Err(refuse(kind, COMPLEX_REFUSAL))
                         }
                     },
                 ),

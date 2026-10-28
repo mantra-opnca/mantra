@@ -417,6 +417,44 @@ def to_pharmpy(
             )
             raise ValueError("unsupported mammillary_linear dosing mode: absorption")
 
+        if mode == "complex":
+            # Issue #171: one dose split between depots and a closed-form absorption submodel.
+            certificate_entries.append(
+                {
+                    "construct": "dosing.complex",
+                    "class": "unsupported",
+                    "explanation": "a mammillary_linear complex administration (depots and an "
+                    "absorption submodel sharing each dose) has no PharmPy translation",
+                }
+            )
+            raise ValueError("unsupported mammillary_linear dosing mode: complex")
+
+        if mode not in ("direct", "depot"):
+            # A mode this adapter does not know is refused, never read as an undosed central.
+            certificate_entries.append(
+                {
+                    "construct": f"dosing.{mode}",
+                    "class": "unsupported",
+                    "explanation": f"mammillary_linear dosing mode {mode!r} is not translated",
+                }
+            )
+            raise ValueError(f"unsupported mammillary_linear dosing mode: {mode}")
+
+        for idx, d in enumerate(depots, start=1):
+            unknown = sorted(set(d) - {"rate_constant", "dosing", "dose_fraction"})
+            if unknown:
+                # Issue #171: a depot `release` (a zero-order entry after a lag) has no PharmPy
+                # depot form; any other key this adapter does not read is refused too.
+                certificate_entries.append(
+                    {
+                        "construct": f"depot.{unknown[0]}",
+                        "class": "unsupported",
+                        "explanation": f"depot {idx} declares {', '.join(unknown)}, which has no "
+                        "PharmPy translation",
+                    }
+                )
+                raise ValueError(f"unsupported mammillary_linear depot field: {unknown[0]}")
+
         cb = CompartmentalSystemBuilder()
 
         # Handle depots

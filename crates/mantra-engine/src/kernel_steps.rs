@@ -162,6 +162,19 @@ fn stop_rate<T: JetAlgebra>(stopping: MaskOf<T>, running: &mut T, rate: T::Scala
     exceeds
 }
 
+/// [`stop_rate`] for a stop whose rate carries a derivative (a depot's share of a constant-rate
+/// dose, through its fitted fraction): the running rate loses exactly what the start added, its
+/// derivative included, so another input still running keeps its own (found under issue #171).
+fn stop_dual_rate<T: JetAlgebra>(stopping: MaskOf<T>, running: &mut T, rate: &T) -> MaskOf<T> {
+    let (held, stopped) = (running.value(), rate.value());
+    let exceeds = stopping.and(MaskOf::<T>::from_lanes(|lane| {
+        held.lane(lane) + 1e-12 < stopped.lane(lane)
+    }));
+    let remaining = running.subtract(rate);
+    assign_where(stopping, running, remaining);
+    exceeds
+}
+
 /// Whether a record of this kind reads the kernel out: an observation in any record state.
 pub(crate) fn is_observation_class(kind: RecordKind) -> bool {
     matches!(

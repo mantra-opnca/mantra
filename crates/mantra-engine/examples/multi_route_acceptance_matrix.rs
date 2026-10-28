@@ -132,6 +132,16 @@ fn main() {
             fixture("mammillary_multi_route_absorption"),
         ),
         (
+            "mammillary_linear",
+            "dosing: complex (transit + released depot)",
+            fixture("mammillary_complex_transit_late_depot"),
+        ),
+        (
+            "mammillary_linear",
+            "dosing: routes {iv, complex}",
+            fixture("mammillary_complex_routes_iv"),
+        ),
+        (
             "transit_absorption_linear",
             "legacy (no routes)",
             fixture("one_compartment_transit_fixed_n"),

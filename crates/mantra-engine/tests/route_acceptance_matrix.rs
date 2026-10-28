@@ -79,6 +79,10 @@ fn models() -> Vec<(&'static str, Value)> {
             fixture("mammillary_k0ka.model.json"),
         ),
         (
+            "mammillary/complex_transit_and_released_depot",
+            fixture("mammillary_complex_transit_late_depot.model.json"),
+        ),
+        (
             "transit/fixed_n",
             fixture("one_compartment_transit_fixed_n.model.json"),
         ),

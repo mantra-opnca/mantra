@@ -1,0 +1,69 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "mammillary-complex-transit-late-depot",
+    "parameters": [
+      {"id": "CL", "value": 4.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+      {"id": "V", "value": 30.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+      {"id": "Q", "value": 6.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+      {"id": "VP", "value": 50.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+      {"id": "KTR", "value": 2.5, "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"},
+      {"id": "NTR", "value": 3.5, "unit": {"symbol": "1"}, "domain": "positive", "role": "structural"},
+      {"id": "KA_LATE", "value": 0.6, "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"},
+      {"id": "F_LATE", "value": 0.3, "unit": {"symbol": "1"}, "domain": {"bounded": {"lower": 0.0, "upper": 1.0}}, "role": "structural"},
+      {"id": "D_LATE", "value": 3.0, "unit": {"symbol": "h"}, "domain": "positive", "role": "structural"},
+      {"id": "LAG_LATE", "value": 4.0, "unit": {"symbol": "h"}, "domain": "positive", "role": "structural"},
+      {"id": "SIGMA_ADD", "value": 0.02, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"},
+      {"id": "SIGMA_PROP", "value": 0.1, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}
+    ],
+    "random_effects": [
+      {"id": "IIV", "effects": ["ETA_CL", "ETA_V", "ETA_KTR"], "covariance": [[0.09, 0.0, 0.0], [0.0, 0.04, 0.0], [0.0, 0.0, 0.09]]}
+    ],
+    "individual_parameters": [
+      {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "CL"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_CL"}}]}},
+      {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "V"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_V"}}]}},
+      {"id": "Q_i", "unit": {"symbol": "L/h"}, "expression": {"op": "fixed", "id": "Q"}},
+      {"id": "VP_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "VP"}},
+      {"id": "KTR_i", "unit": {"symbol": "1/h"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "KTR"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_KTR"}}]}},
+      {"id": "NTR_i", "unit": {"symbol": "1"}, "expression": {"op": "fixed", "id": "NTR"}},
+      {"id": "KA_LATE_i", "unit": {"symbol": "1/h"}, "expression": {"op": "fixed", "id": "KA_LATE"}},
+      {"id": "F_LATE_i", "unit": {"symbol": "1"}, "expression": {"op": "fixed", "id": "F_LATE"}},
+      {"id": "F_TRANSIT_i", "unit": {"symbol": "1"}, "expression": {"op": "subtract", "left": {"op": "constant", "value": 1.0}, "right": {"op": "fixed", "id": "F_LATE"}}},
+      {"id": "D_LATE_i", "unit": {"symbol": "h"}, "expression": {"op": "fixed", "id": "D_LATE"}},
+      {"id": "LAG_LATE_i", "unit": {"symbol": "h"}, "expression": {"op": "fixed", "id": "LAG_LATE"}}
+    ],
+    "components": [
+      {
+        "kind": "mammillary_linear",
+        "id": "PK",
+        "dosing": {
+          "mode": "complex",
+          "absorption": {
+            "dose_fraction": "F_TRANSIT_i",
+            "model": {"model": "transit", "rate": "KTR_i", "n": "NTR_i"}
+          },
+          "depots": [
+            {
+              "rate_constant": "KA_LATE_i",
+              "dosing": "bolus",
+              "dose_fraction": "F_LATE_i",
+              "release": {
+                "duration": {"source": "individual", "id": "D_LATE_i"},
+                "lag": {"source": "individual", "id": "LAG_LATE_i"}
+              }
+            }
+          ]
+        },
+        "central_clearance": "CL_i",
+        "central_volume": "V_i",
+        "peripherals": [{"clearance": "Q_i", "volume": "VP_i"}]
+      }
+    ],
+    "endpoints": [
+      {"id": "DV", "component": "PK", "prediction": "central_concentration", "likelihood": {"kind": "combined_normal", "sigma_add": "SIGMA_ADD", "sigma_prop": "SIGMA_PROP"}}
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": ["pk.depot_absorption", "pk.transit_absorption", "iiv.lognormal"],
+  "extensions": {}
+}

@@ -3,8 +3,8 @@
 use mantra_model::lanes::{branch, branch_on, JetAlgebra, LaneMask, LaneScalar, MaskOf};
 
 use super::{
-    assign_where, is_observation_class, keep_where, one_minus_exp_neg_over, stop_rate, Elapsed,
-    LaneKernel, PHI_SERIES_BAND,
+    assign_where, is_observation_class, keep_where, one_minus_exp_neg_over, stop_dual_rate,
+    stop_rate, Elapsed, LaneKernel, PHI_SERIES_BAND,
 };
 use crate::prepared::RecordKind;
 
@@ -359,10 +359,11 @@ impl<T: JetAlgebra> LaneKernel<T> for MammillaryLanes<T> {
             RecordKind::ExtravascularInfusionStop => {
                 let mut exceeds = none;
                 for (depot, fraction) in &self.zero_order_targets {
-                    exceeds = exceeds.or(stop_rate(
+                    let stopped = T::from_value(number, dimension).multiply(fraction);
+                    exceeds = exceeds.or(stop_dual_rate(
                         lanes,
                         &mut self.depot_forcing_rate[*depot],
-                        number * fraction.value(),
+                        &stopped,
                     ));
                 }
                 exceeds

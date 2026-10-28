@@ -108,7 +108,7 @@ const EVERY_DOSE: &[&str] = &[
 /// The capability table: every kernel a plan can compile to. A plan's row is
 /// [`lane_capability`]'s, and whether its kernel has a lane form is read from the row, so the
 /// table and the dispatch cannot disagree.
-pub const LANE_CAPABILITIES: [LaneCapability; 10] = [
+pub static LANE_CAPABILITIES: [LaneCapability; 10] = [
     LaneCapability {
         kernel: "one_compartment_linear",
         plans: "all",
@@ -199,10 +199,7 @@ pub fn lane_capability(model: &ExecutableModelPlan) -> &'static LaneCapability {
         CompiledComponent::MammillaryLinear(kernel) => {
             if kernel.backend != mantra_model::CompiledMammillaryBackend::AnalyticalSpectral {
                 3
-            } else if matches!(
-                kernel.dosing,
-                mantra_model::MammillaryDosing::Absorption { .. }
-            ) {
+            } else if !crate::mammillary::lane_steppable(kernel) {
                 2
             } else {
                 1

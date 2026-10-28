@@ -19,8 +19,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AbsorptionModel, AdministrationRoute, CompiledComponent, DepotCompartment, DepotDosing,
-    DoseValueSources, MammillaryDosing, SemanticId, TransitShape,
+    AbsorptionModel, AdministrationRoute, CompiledComponent, ComplexAbsorptionShare,
+    DepotCompartment, DepotDosing, DoseValueSources, MammillaryDosing, SemanticId, TransitShape,
 };
 
 /// The dose routes a `one_compartment_linear` component declares (issue #259): the alternative to
@@ -78,6 +78,15 @@ pub enum MammillaryExtravascularRoute {
     /// A closed-form absorption submodel; it owns amount, rate, duration, lag and
     /// bioavailability sources itself, so the route carries no `dose_values`.
     Absorption { model: AbsorptionModel },
+    /// Depots and an absorption submodel sharing each dose (issue #171), exactly as the
+    /// `complex` dosing mode. The dose's own amount, bioavailability and lag may be sourced by
+    /// the route-scoped `dose_values`; every share receives its fraction of `amount * F`.
+    Complex {
+        depots: Vec<DepotCompartment>,
+        absorption: ComplexAbsorptionShare,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        dose_values: Option<DoseValueSources>,
+    },
 }
 
 /// A route that names the compartment its doses land in (issue #259): the declared form of the
@@ -608,6 +617,7 @@ impl RouteTable {
                     finite: true,
                 }),
             ),
+            MammillaryDosing::Complex { .. } => (None, Some(COMPLEX_ROUTE)),
             // A declared route set builds its table through `mammillary_declared`.
             MammillaryDosing::Routes { .. } => (None, None),
         };
@@ -616,7 +626,7 @@ impl RouteTable {
             iv,
             extravascular,
             origin: RouteOrigin::LegacySingleRoute,
-            hint: None,
+            hint: matches!(dosing, MammillaryDosing::Complex { .. }).then_some(COMPLEX_HINT),
         }
     }
 
@@ -637,12 +647,26 @@ impl RouteTable {
                     instantaneous: true,
                     finite: true,
                 },
+                MammillaryExtravascularRoute::Complex { .. } => COMPLEX_ROUTE,
             }),
             origin: RouteOrigin::Declared,
-            hint: None,
+            hint: matches!(
+                extravascular,
+                Some(MammillaryExtravascularRoute::Complex { .. })
+            )
+            .then_some(COMPLEX_HINT),
         }
     }
 }
+
+/// A complex administration (issue #171) splits an instantaneous dose between its depots and
+/// its absorption submodel; a finite-duration dose has no share rule and stays an error.
+const COMPLEX_ROUTE: ExtravascularRoute = ExtravascularRoute {
+    instantaneous: true,
+    finite: false,
+};
+
+const COMPLEX_HINT: &str = "a complex administration splits an instantaneous dose; give a depot a `release` or use a zero-order absorption submodel for a finite input";
 
 fn depot_route(depots: &[DepotCompartment]) -> ExtravascularRoute {
     ExtravascularRoute {

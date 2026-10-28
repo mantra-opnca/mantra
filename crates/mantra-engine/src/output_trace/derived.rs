@@ -92,7 +92,9 @@ pub(super) fn declared_flows(kernel: &CompiledComponent) -> Result<Option<Vec<Fl
                         });
                     }
                 }
-                MammillaryDosing::Absorption { .. } => return Err(dose_history_reason()),
+                MammillaryDosing::Absorption { .. } | MammillaryDosing::Complex { .. } => {
+                    return Err(dose_history_reason())
+                }
             }
             Ok(Some(flows))
         }

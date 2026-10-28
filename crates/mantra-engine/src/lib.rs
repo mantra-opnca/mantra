@@ -4132,6 +4132,24 @@ pub(crate) fn absorption_phase_times(
     let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
         return Ok(Vec::new());
     };
+    // A complex administration's split and a depot release open windows at parameter-dependent
+    // times (issue #171), which no quadrature cut list here knows: refused by name.
+    if matches!(
+        kernel.dosing,
+        mantra_model::MammillaryDosing::Complex { .. }
+    ) || kernel
+        .dosing
+        .depots()
+        .iter()
+        .any(|depot| depot.release.is_some())
+    {
+        return Err(MantraError::Unsupported(
+            "decision sensitivities do not support a complex administration or a depot release \
+(issue #171): their absorption phases change at parameter-dependent times this quadrature does \
+not cut at"
+                .into(),
+        ));
+    }
     if !matches!(
         kernel.dosing,
         mantra_model::MammillaryDosing::Absorption { .. }

@@ -1779,6 +1779,23 @@
         }
       ]
     },
+    "ComplexAbsorptionShare": {
+      "additionalProperties": false,
+      "description": "The absorption submodel's share of a complex administration's dose (issue #171): the\nsubmodel receives `dose_fraction` of each dose and absorbs it into `Central` by its own\nclosed form, superposed on what the depots put there. The dose's amount and bioavailability\nare the dose's own (the record or `dose_values`), so the submodel's `amount` and\n`bioavailability` slots must be `event` (they receive the share), and a transit submodel\ndeclares no bioavailability of its own.",
+      "properties": {
+        "dose_fraction": {
+          "type": "string"
+        },
+        "model": {
+          "$ref": "#/$defs/AbsorptionModel"
+        }
+      },
+      "required": [
+        "dose_fraction",
+        "model"
+      ],
+      "type": "object"
+    },
     "CompositionRecord": {
       "additionalProperties": false,
       "description": "What flattening a composition did, beside the flattened package: enough to map every id back\nto the child it came from and to see each decision the flattening made.",
@@ -2855,6 +2872,17 @@
         },
         "rate_constant": {
           "type": "string"
+        },
+        "release": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DepotRelease"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the depot's share of an instantaneous dose enters it (issue #171): at a constant\nrate over a declared duration after a declared lag, instead of all at once. Only a\n`dosing: bolus` depot may declare one. See `DepotRelease`."
         }
       },
       "required": [
@@ -2871,6 +2899,29 @@
         "both"
       ],
       "type": "string"
+    },
+    "DepotRelease": {
+      "additionalProperties": false,
+      "description": "A depot's zero-order entry (issue #171): the depot's share `s` of an instantaneous\nextravascular dose enters it at the constant rate `s / duration` over\n`[arrival + lag, arrival + lag + duration]`, where `arrival` is the dose's own time after\nits dose-level lag, and leaves first-order at the depot's `rate_constant` as any depot\ndoes. This is how one oral dose feeds a late zero-order depot (a delayed-release share)\nalongside the rest of its absorption. `duration` and `lag` are literal or individual\nsources: a dose record carries no per-depot duration, so an `event` source is refused, and\nan event-scoped individual source is refused too (a release is shaped by the depot, not\nread from the state at the dose). An omitted `lag` is zero.",
+      "properties": {
+        "duration": {
+          "$ref": "#/$defs/DoseValueSource"
+        },
+        "lag": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "duration"
+      ],
+      "type": "object"
     },
     "Derivation": {
       "additionalProperties": false,
@@ -8027,6 +8078,31 @@
             "mode"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Depot compartments *and* an absorption submodel on the same dose (issue #171, \"complex\"\nadministration): each instantaneous extravascular dose is split between the submodel\n(`absorption.dose_fraction`) and every depot (its `dose_fraction`), and the fractions must\nsum to one at each dose. The submodel's share is absorbed by its closed form; each depot's\nshare enters the depot (at once, or over its `release`) and leaves first-order into\n`Central`; both superpose on the disposition. Every depot is `dosing: bolus` and declares a\n`dose_fraction`.",
+          "properties": {
+            "absorption": {
+              "$ref": "#/$defs/ComplexAbsorptionShare"
+            },
+            "depots": {
+              "items": {
+                "$ref": "#/$defs/DepotCompartment"
+              },
+              "type": "array"
+            },
+            "mode": {
+              "const": "complex",
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode",
+            "depots",
+            "absorption"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -8080,6 +8156,41 @@
           "required": [
             "kind",
             "model"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Depots and an absorption submodel sharing each dose (issue #171), exactly as the\n`complex` dosing mode. The dose's own amount, bioavailability and lag may be sourced by\nthe route-scoped `dose_values`; every share receives its fraction of `amount * F`.",
+          "properties": {
+            "absorption": {
+              "$ref": "#/$defs/ComplexAbsorptionShare"
+            },
+            "depots": {
+              "items": {
+                "$ref": "#/$defs/DepotCompartment"
+              },
+              "type": "array"
+            },
+            "dose_values": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DoseValueSources"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "complex",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "depots",
+            "absorption"
           ],
           "type": "object"
         }
@@ -14069,7 +14180,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "A central compartment plus `peripherals.len()` distributional peripheral compartments\n(connected only to central — no peripheral-peripheral coupling, reversible exchange) and\n`depots.len()` absorption compartments (each connected only to central by a\n*one-directional* edge — depots never target each other; there is no transit-chain support\nhere, see below). The central+peripheral rate matrix's characteristic polynomial has\ndegree `1 + peripherals.len()`, and by the Abel-Ruffini theorem only degree <= 4 admits a\ngeneral closed-form (radical) root solution, so the analytical spectral kernel executes up\nto 3 peripherals. With 4 or more, compilation resolves the same component to a\nmatrix-exponential backend (the Padé exponential of the same rate matrix, with the same\ndosing, compartment names and `central / V` read-out) and the compiled plan reports that\nchoice as a notice; the model itself is unchanged. `depots.len()`\nis **not** bounded by that theorem: because depot edges are one-directional, the augmented\ncentral+peripheral+depot rate matrix is block-triangular in that ordering, so its spectrum\nis exactly the central+peripheral block's (root-solved as above) union each depot's own\nrate constant (trivially an eigenvalue already, no root-finding needed) — solved via\nvariation-of-parameters against the central+peripheral eigendecomposition without folding\ndepots into it. See `docs/model-ir.md`.\n\n`dosing` selects exactly one of three mutually exclusive dose-routing modes — see\n`MammillaryDosing`: `Direct` (central's own `IvBolus`/`Infusion` dosing, no depot or\nabsorption submodel involved), `Depot` (one or more `DepotCompartment`s fully own routing;\n`ExtravascularDose`/`InfusionStart`/`InfusionStop` events route to whichever depot(s)\ndeclare a matching `dosing` mode, split by `dose_fraction` when more than one is eligible),\nor `Absorption` (a closed-form `AbsorptionModel` fully owns routing). Combining\ncentral-direct and depot dosing, or depots and an absorption submodel, is an explicit,\ndocumented capability boundary — the tagged union makes both combinations inexpressible\nrather than a runtime-rejected placeholder value (issue #101). Combining a depot *and* an\nabsorption submodel on the same dose (\"complex\" administration) is tracked as a future,\nadditive extension, not yet representable.\n\nMulti-compartment transit absorption (Savic-style continuous-shape or fixed-N Erlang) is\n**not** representable here even by chaining depots — it isn't a compartment-graph\nextension at all, it's a different closed form (the regularized incomplete gamma function\nwith a continuous shape parameter) with its own multi-dose-history handling; see issue #32\nfollow-ups.",
+          "description": "A central compartment plus `peripherals.len()` distributional peripheral compartments\n(connected only to central — no peripheral-peripheral coupling, reversible exchange) and\n`depots.len()` absorption compartments (each connected only to central by a\n*one-directional* edge — depots never target each other; there is no transit-chain support\nhere, see below). The central+peripheral rate matrix's characteristic polynomial has\ndegree `1 + peripherals.len()`, and by the Abel-Ruffini theorem only degree <= 4 admits a\ngeneral closed-form (radical) root solution, so the analytical spectral kernel executes up\nto 3 peripherals. With 4 or more, compilation resolves the same component to a\nmatrix-exponential backend (the Padé exponential of the same rate matrix, with the same\ndosing, compartment names and `central / V` read-out) and the compiled plan reports that\nchoice as a notice; the model itself is unchanged. `depots.len()`\nis **not** bounded by that theorem: because depot edges are one-directional, the augmented\ncentral+peripheral+depot rate matrix is block-triangular in that ordering, so its spectrum\nis exactly the central+peripheral block's (root-solved as above) union each depot's own\nrate constant (trivially an eigenvalue already, no root-finding needed) — solved via\nvariation-of-parameters against the central+peripheral eigendecomposition without folding\ndepots into it. See `docs/model-ir.md`.\n\n`dosing` selects how doses are routed — see `MammillaryDosing`: `Direct` (central's own\n`IvBolus`/`Infusion` dosing, no depot or absorption submodel involved), `Depot` (one or\nmore `DepotCompartment`s fully own routing; `ExtravascularDose`/`InfusionStart`/\n`InfusionStop` events route to whichever depot(s) declare a matching `dosing` mode, split\nby `dose_fraction` when more than one is eligible), `Absorption` (a closed-form\n`AbsorptionModel` fully owns routing), `Complex` (depots and a submodel sharing each dose,\nissue #171), or `Routes` (a route set chosen per dose event, issue #259). Combining\ncentral-direct and depot dosing within one dose is an explicit capability boundary that\nthe tagged union makes inexpressible (issue #101).\n\nTransit absorption (Savic-style continuous-shape or fixed-N Erlang) is not depot chaining:\nit is the closed-form `AbsorptionModel::Transit` submodel (issue #171), a Gamma input\ndensity convolved with the disposition modes, on the analytical backend only.",
           "properties": {
             "central_clearance": {
               "type": "string"

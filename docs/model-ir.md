@@ -726,14 +726,61 @@ one of three mutually exclusive ways a dose is routed and kinetically processed
   the single-route form it names plus the central intravenous input, so an intravenous-only
   design equals central-direct dosing and an extravascular-only design equals the legacy
   mode exactly; the route set is rejected by v1alpha3/v1alpha4 packages.
+- `{"mode": "complex", "depots": [...], "absorption": {"dose_fraction": ..., "model": ...}}` —
+  depots *and* an absorption submodel sharing each dose (issue #171, "complex" administration).
+  Each instantaneous extravascular dose `A·F` (its amount and bioavailability, from the record or
+  `dose_values`) arrives after its dose-level lag and is split: `absorption.dose_fraction` of it
+  goes to the submodel, which absorbs it by its own closed form, and each depot's `dose_fraction`
+  to that depot, which receives it at once or over its `release` and empties first-order into
+  `Central`. The shares superpose on the disposition. The route-set form is
+  `{"kind": "complex", "depots": [...], "absorption": {...}, "dose_values": {...}}` under
+  `extravascular`, beside an optional `iv` route; its `dose_values` are route-scoped.
 
-Within one dose, central-direct dosing together with a depot, or a depot with an absorption
-submodel, remains an explicit capability boundary that the tagged union makes
-inexpressible rather than a runtime-rejected field value; what a route set adds is
-*per-event* selection among an intravenous route and one extravascular handler. Combining a depot
-*and* an absorption submodel on the same dose ("complex" administration, e.g. one
-depot with Savic transit absorption plus a separate zero-order depot from the same
-dose) is tracked as a future, additive extension — not yet representable.
+  | Share | Receives | Starts |
+  |---|---|---|
+  | submodel | `f_abs · A · F` (its event `amount` and `bioavailability` slots receive the share; an event `lag` adds nothing) | at arrival, plus the submodel's own lags |
+  | depot without `release` | `f_j · A · F`, at once | at arrival |
+  | depot with `release` | the constant rate `f_j · A · F / duration` | over `[arrival + lag, arrival + lag + duration]` |
+
+  The fractions are checked at every dose: each must lie in `(0, 1)` and they must sum to one
+  within `1e-9`, refused by name otherwise. The check is of values, so two fractions declared
+  independently pass at a point where they happen to sum to one and fail at the first trial that
+  moves them; declare one as the complement of the others (`F_TRANSIT = 1 - F_LATE`). This is
+  stricter than `depot` mode, whose fractions are not checked to sum to one. A complex
+  administration needs at least one depot, every depot is `dosing: bolus` with a `dose_fraction`,
+  the submodel's `amount` and `bioavailability` are `event`, none of its other slots is
+  event-supplied or event-scoped, a transit submodel declares no `bioavailability`, and `dose_values`
+  may source `amount`, `bioavailability` and `lag` but not `rate` or `duration`: a complex dose is
+  instantaneous, and a finite-duration extravascular dose is an explicit error. Compartments are
+  `central`, `peripheral_1..P` and `depot_1..M`; an event-scoped parameter may also read the
+  submodel's stages and `unabsorbed` (the submodel's share only).
+
+A depot of the `depot` or `complex` mode, or of a depot route, may declare a **`release`** (issue
+#171): `{"duration": SOURCE, "lag": SOURCE}`, literal or individual sources (`lag` omitted is zero).
+The depot's share of an instantaneous dose then enters it at a constant rate over `duration`,
+starting `lag` after the dose arrives, instead of all at once; a delayed-release share. Only a
+`dosing: bolus` depot may declare one; an `event` or event-scoped source is refused (a dose record
+carries no per-depot duration). A release window's edges carry the derivatives of their lag and
+duration, so both are fitted like any other quantity. A reset during a release window is refused
+(it has no declared meaning); under occasion- or period-level effects a release's sources must be
+literals.
+
+Within one dose, central-direct dosing together with a depot remains an explicit capability boundary
+that the tagged union makes inexpressible; what a route set adds is *per-event* selection among an
+intravenous route and one extravascular handler, and what `complex` adds is a *per-dose* split
+between depots and a submodel.
+
+**Transit absorption in `mammillary_linear` (issue #171).** The `absorption` and `complex` modes
+accept the `transit` submodel (`{"model": "transit", "rate": ..., "n": ..., "bioavailability":
+...}`): the input density `Gamma(n, rate)` into `Central`, `transit_absorption_linear`'s own, with
+`n` fixed or a fitted (continuous, Savic) shape, convolved with each disposition mode. In
+`absorption` mode a dose's amount and lag come from its record (the submodel declares neither), a
+finite-duration dose is refused, and `bioavailability`, when declared, is the submodel's own (a
+record that also carries one is refused). It executes on the analytical spectral backend only: a
+component with four or more peripherals, whose backend is the matrix exponential, is refused by name,
+as is forcing that backend. A Gamma-density input has no state to carry across a change of
+disposition, so a transit submodel under occasion- or period-level effects is refused at compile
+time, and one in flight at a series-covariate breakpoint at run time.
 
 Production execution (`mantra_engine::mammillary`, `validation/mammillary/README.md`)
 is a closed-form evaluation generic over the same `DualNumber` contract as the
@@ -749,7 +796,7 @@ The absorption contract uses the same fit-capable vocabulary as dose data:
 source: `{ "source": "event" }`, `{ "source": "individual", "id": ... }`, or
 `{ "source": "literal", "value": ... }`. There is no override precedence and no
 model parameter named `infusion_*` or `bolus_*`. Supported forms are first-order,
-zero-order, parallel pathways, `k0ka`, and `k0ka_star`. K0KA applies zero-order absorption to fraction
+zero-order, parallel pathways, `k0ka`, `k0ka_star`, and `transit` (above). K0KA applies zero-order absorption to fraction
 `f0` for `duration`, then starts first-order absorption of `1-f0`; K0KA* derives
 `rate = f0 / ((1-f0) duration)`. Fractions and bioavailability are applied once,
 and every dose creates its own lagged history, so repeated and overlapping doses
@@ -774,7 +821,7 @@ hash; v1alpha1-v1alpha4 documents cannot declare it.
 Compartment names are fixed per kernel and resolved by `CompiledComponent::compartment_names`:
 `generic_ode` and `matrix_exponential` use their declared `compartments`; the analytical kernels use
 `central`, `peripheral_1..P` (declared order), and `depot` (`one_compartment_linear`, extravascular)
-or `depot_1..M` (`mammillary_linear` with `depot` dosing). Absorption-model stages
+or `depot_1..M` (`mammillary_linear` with `depot` or `complex` dosing). Absorption-model stages
 (`mammillary_linear` `absorption` dosing, `transit_absorption_linear`) are dose *history*, not
 compartments, and are not addressable here; naming one, an unknown name, a negative or non-finite literal,
 or an unresolved individual parameter is an explicit compile error, never a silent zero start. (They are

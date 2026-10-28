@@ -1021,6 +1021,36 @@ def test_dose_route_sets_of_every_kernel_stop_export():
             raise AssertionError(f"{fixture}: a dose-route set was silently exported")
 
 
+def test_complex_administration_and_depot_release_stop_export():
+    """Issue #171: a complex administration and a depot release have no PharmPy translation; an
+    unknown dosing mode or depot field is refused, never exported as an undosed central."""
+    root = Path(__file__).parents[3]
+    complex_package = json.loads(
+        (root / "fixtures" / "mammillary_complex_transit_late_depot.model.json").read_text()
+    )
+    released = json.loads(
+        (root / "fixtures" / "mammillary_multi_depot_absorption.model.json").read_text()
+    )
+    released["scientific_model"]["components"][0]["dosing"]["depots"][0]["release"] = {
+        "duration": {"source": "literal", "value": 2.0}
+    }
+    unknown = json.loads(
+        (root / "fixtures" / "mammillary_multi_depot_absorption.model.json").read_text()
+    )
+    unknown["scientific_model"]["components"][0]["dosing"] = {"mode": "someday"}
+    for package, needle in [
+        (complex_package, "unsupported mammillary_linear dosing mode: complex"),
+        (released, "unsupported mammillary_linear depot field: release"),
+        (unknown, "unsupported mammillary_linear dosing mode: someday"),
+    ]:
+        try:
+            to_pharmpy(package)
+        except ValueError as error:
+            assert needle in str(error), str(error)
+        else:
+            raise AssertionError(f"{needle}: silently exported")
+
+
 def _factor_declared(package, lower, keep_matrix=False):
     """`package` with its first random-effect block declared by the Cholesky factor `lower`."""
     package = json.loads(json.dumps(package))

@@ -89,14 +89,22 @@
 //! `k`-th derivative would lose `eps / x^k` of its digits, so every order stays exact to rounding
 //! (issue #285; `validation/mammillary/README.md`, `backend_near_resonance`). A `rate` equal to
 //! another depot's is harmless — depots don't interact with each other at all, each is an
-//! independent 1-D system. Simultaneous central-direct and depot dosing (e.g. an IV loading
-//! dose alongside an oral maintenance regimen) is out of scope — `compile()` rejects it; see
-//! `StructuralComponent::MammillaryLinear`'s doc comment. Transit absorption (Savic-style
-//! continuous-shape or fixed-N Erlang) is out of scope entirely and deliberately unreachable from
-//! this module: it is not a compartment-graph extension (a depot decaying into another depot would
-//! only reproduce the fixed-integer-N case, and even that isn't exposed here — see issue #32
-//! follow-ups) — it needs the regularized incomplete gamma function and its own multi-dose-history
-//! handling, a materially different closed form.
+//! independent 1-D system. Central-direct and depot dosing within one dose is out of scope
+//! (`compile()` rejects it); a route set chooses between them per dose event (issue #259).
+//! Transit absorption (Savic-style continuous-shape or fixed-N Erlang) is not a compartment-graph
+//! extension: it is the closed-form transit submodel (issue #171), a Gamma(`n`, `ktr`) input
+//! density convolved with each disposition mode ([`Propagator::transit`], the convolution
+//! `transit_absorption_linear` uses), so it runs on the spectral backend only and has no carried
+//! form across a change of disposition.
+//!
+//! # Complex administration and depot release (issue #171)
+//!
+//! A complex administration splits each instantaneous extravascular dose when it arrives (after
+//! its dose-level lag): the submodel's share joins the absorption history, and each depot's share
+//! enters its depot ([`deliver_extravascular`]). A depot `release` turns its share into a constant
+//! forcing on the depot over a window whose edges are event times carrying the derivatives of the
+//! release's lag and duration; the loop drains those edges between scheduled records, and each
+//! stop removes exactly the rate its start added.
 //!
 //! # Backends
 //!
@@ -115,8 +123,8 @@ use crate::Prediction;
 use mantra_data::{DoseAdministration, EventKind, SubjectEvents};
 use mantra_model::{
     AbsorptionModel, CompiledComponent, CompiledMammillaryBackend, CompiledMammillaryLinear,
-    DepotCompartment, DepotDosing, DoseShape, DoseValueSource, DualNumber, ExecutableModelPlan,
-    MammillaryDosing, ParallelAbsorptionPathway,
+    DepotDosing, DoseShape, DoseValueSource, DualNumber, ExecutableModelPlan, MammillaryDosing,
+    ParallelAbsorptionPathway,
 };
 use mantra_types::{MantraError, Result};
 use std::f64::consts::{FRAC_PI_2, PI};
@@ -201,6 +209,15 @@ enum ResolvedModel<T: DualNumber> {
         lag: T,
         bio: T,
     },
+    /// A Gamma(`n`, `ktr`) input density into `Central` (issue #171): the transit submodel of
+    /// `transit_absorption_linear`, convolved with the mammillary disposition mode by mode.
+    Transit {
+        amount: T,
+        ktr: T,
+        n: T,
+        lag: T,
+        bio: T,
+    },
 }
 
 impl<T: DualNumber> ResolvedModel<T> {
@@ -211,7 +228,8 @@ impl<T: DualNumber> ResolvedModel<T> {
         match self {
             Self::FirstOrder { lag, .. }
             | Self::ZeroOrder { lag, .. }
-            | Self::Sequential { lag, .. } => *lag = lag.add(shift),
+            | Self::Sequential { lag, .. }
+            | Self::Transit { lag, .. } => *lag = lag.add(shift),
             Self::Parallel { pathways, .. } => {
                 for pathway in pathways {
                     match pathway {
@@ -239,7 +257,7 @@ impl<T: DualNumber> ResolvedModel<T> {
     /// pathway's lag and, where a zero-order phase runs, the end of that phase.
     fn phase_offsets(&self) -> Vec<f64> {
         match self {
-            Self::FirstOrder { lag, .. } => vec![lag.value()],
+            Self::FirstOrder { lag, .. } | Self::Transit { lag, .. } => vec![lag.value()],
             Self::ZeroOrder { duration, lag, .. } | Self::Sequential { duration, lag, .. } => {
                 vec![lag.value(), lag.value() + duration.value()]
             }
@@ -400,10 +418,66 @@ fn resolve_dose<T: DualNumber>(
 ) -> Result<ResolvedDose<T>> {
     let dimension = cursor.dimension;
     let model = match absorption {
-        AbsorptionModel::Transit { .. } => {
-            return Err(MantraError::Validation(
-                "transit absorption cannot execute through mammillary_linear".into(),
-            ))
+        AbsorptionModel::Transit {
+            rate,
+            n,
+            bioavailability,
+        } => {
+            // The transit submodel declares no amount or lag (issue #171): a dose's own record
+            // supplies them, as for `transit_absorption_linear`'s static path, and a transit
+            // input has no rate or duration of a dose.
+            if event.rate.is_some() || event.duration.is_some() {
+                return Err(MantraError::Validation(
+                    "a transit absorption input has no finite-duration form: the dose records a \
+rate or duration"
+                        .into(),
+                ));
+            }
+            let amount =
+                cursor.resolve(&DoseValueSource::Event, event.amount.as_ref(), "amount")?;
+            let lag = match &event.lag {
+                Some(lag) => cursor.resolve(&DoseValueSource::Event, Some(lag), "lag")?,
+                None => T::constant(0.0, dimension),
+            };
+            let individual =
+                |id: &mantra_model::SemanticId| DoseValueSource::Individual { id: id.clone() };
+            let ktr = cursor.resolve(&individual(rate), None, "rate")?;
+            let n = match n {
+                mantra_model::TransitShape::Fixed(value) => T::constant(*value, dimension),
+                mantra_model::TransitShape::Parameter(id) => {
+                    cursor.resolve(&individual(id), None, "n")?
+                }
+            };
+            if n.value() <= 0.0 {
+                return Err(MantraError::Validation(
+                    "resolved transit shape n is outside its admissible domain".into(),
+                ));
+            }
+            let bio = match bioavailability {
+                Some(id) => {
+                    if event.bioavailability.is_some() {
+                        return Err(MantraError::Validation(
+                            "the dose records a bioavailability while the transit submodel \
+declares its own"
+                                .into(),
+                        ));
+                    }
+                    cursor.resolve(&individual(id), None, "bioavailability")?
+                }
+                None => match &event.bioavailability {
+                    Some(bio) => {
+                        cursor.resolve(&DoseValueSource::Event, Some(bio), "bioavailability")?
+                    }
+                    None => T::constant(1.0, dimension),
+                },
+            };
+            ResolvedModel::Transit {
+                amount,
+                ktr,
+                n,
+                lag,
+                bio,
+            }
         }
         AbsorptionModel::FirstOrder {
             amount,
@@ -689,10 +763,19 @@ fn carry_zero<T: DualNumber>(
 /// reservoir a shorter one at the same rate, and a sequential dose its two phases, so the carried
 /// dose reproduces the original's input after the boundary exactly, and its amounts carry the
 /// original's derivatives through the elapsed time.
-fn carry_dose<T: DualNumber>(dose: &ResolvedDose<T>, boundary: f64) -> ResolvedDose<T> {
+fn carry_dose<T: DualNumber>(dose: &ResolvedDose<T>, boundary: f64) -> Result<ResolvedDose<T>> {
     let (time, one) = (dose.time, |t: &T| T::constant(1.0, t.dimension()));
     let mut parts = Vec::new();
     match &dose.model {
+        // Compilation refuses a transit submodel under occasions (issue #171): a Gamma-density
+        // input has no state to carry.
+        ResolvedModel::Transit { .. } => {
+            return Err(MantraError::Unsupported(
+                "a transit absorption dose has no carried form across a change of disposition (an \
+occasion boundary or a series-covariate breakpoint; issue #171)"
+                    .into(),
+            ))
+        }
         ResolvedModel::FirstOrder {
             amount,
             rate,
@@ -817,10 +900,10 @@ fn carry_dose<T: DualNumber>(dose: &ResolvedDose<T>, boundary: f64) -> ResolvedD
             }
         }
     }
-    ResolvedDose {
+    Ok(ResolvedDose {
         time: boundary,
         model: ResolvedModel::Carried { parts },
-    }
+    })
 }
 
 fn positive_elapsed<T: DualNumber>(time: f64, dose_time: f64, lag: &T) -> Option<T> {
@@ -914,6 +997,19 @@ fn absorption_response<T: DualNumber>(
             };
             let delivered = amount.multiply(bio);
             propagator.zero_order(rows, &elapsed, &delivered, duration)
+        }
+        ResolvedModel::Transit {
+            amount,
+            ktr,
+            n,
+            lag,
+            bio,
+        } => {
+            let Some(elapsed) = positive_elapsed(observation_time, dose.time, lag) else {
+                return Ok(zeros());
+            };
+            let delivered = amount.multiply(bio);
+            propagator.transit(rows, &elapsed, &delivered, ktr, n)
         }
         ResolvedModel::Carried { parts } => {
             let mut total = zeros();
@@ -1046,19 +1142,45 @@ fn zero_order_remaining<T: DualNumber>(amount: &T, elapsed: &T, duration: &T, ze
 
 /// The absorption-stage amounts still unabsorbed at `time`, one per name of
 /// `AbsorptionModel::stage_names` (without the trailing `unabsorbed` aggregate), summed over every
-/// dose that has started absorbing (issue #99 Part B).
+/// dose that has started absorbing (issue #99 Part B), and what is unabsorbed outside any named
+/// stage: a continuous-shape transit input has no stages, only the aggregate (issue #171).
 fn absorption_stage_amounts<T: DualNumber>(
     absorption: &AbsorptionModel,
     doses: &[ResolvedDose<T>],
     time: f64,
     dimension: usize,
-) -> Vec<T> {
+) -> Result<(Vec<T>, T)> {
     let zero = T::constant(0.0, dimension);
     let one = T::constant(1.0, dimension);
     let width = absorption.stage_names().len() - 1;
     let mut stages = vec![zero.clone(); width];
+    let mut unstaged = zero.clone();
     for dose in doses {
         match &dose.model {
+            ResolvedModel::Transit {
+                amount,
+                ktr,
+                n,
+                lag,
+                bio,
+            } => {
+                if let Some(elapsed) = started_elapsed(time, dose.time, lag) {
+                    let delivered = amount.multiply(bio);
+                    let x = ktr.multiply(&elapsed);
+                    if width > 0 {
+                        // An integer chain: stage_j = Δ e^{-x} x^{j−1}/(j−1)!.
+                        let mut stage = delivered.multiply(&x.scale(-1.0).exp());
+                        for (j, sum) in stages.iter_mut().enumerate() {
+                            *sum = sum.add(&stage);
+                            stage = stage.multiply(&x).scale(1.0 / (j as f64 + 1.0));
+                        }
+                    } else {
+                        let survival =
+                            crate::transit_absorption::upper_incomplete_gamma_regularized(n, &x)?;
+                        unstaged = unstaged.add(&delivered.multiply(&survival));
+                    }
+                }
+            }
             ResolvedModel::FirstOrder {
                 amount,
                 rate,
@@ -1178,7 +1300,7 @@ fn absorption_stage_amounts<T: DualNumber>(
             }
         }
     }
-    stages
+    Ok((stages, unstaged))
 }
 
 /// Every amount an event-scoped parameter may read at `time`, before the dose being resolved:
@@ -1205,12 +1327,16 @@ fn pre_dose_amounts<T: DualNumber>(
             absorption_response(dose, time, &propagator, rows.clone(), dimension)?,
         );
     }
+    let size = disposed.len();
     for (name, amount) in compartment_names.iter().zip(disposed) {
         amounts.insert(mantra_model::SemanticId(name.clone()), amount);
     }
+    // A complex administration's depots (issue #171) are state beside the history.
+    for (name, amount) in compartment_names[size..].iter().zip(&state.depot_amounts) {
+        amounts.insert(mantra_model::SemanticId(name.clone()), amount.clone());
+    }
     let names = absorption.stage_names();
-    let stages = absorption_stage_amounts(absorption, doses, time, dimension);
-    let mut unabsorbed = T::constant(0.0, dimension);
+    let (stages, mut unabsorbed) = absorption_stage_amounts(absorption, doses, time, dimension)?;
     for (name, stage) in names.iter().zip(&stages) {
         unabsorbed = unabsorbed.add(stage);
         amounts.insert(mantra_model::SemanticId(name.clone()), stage.clone());
@@ -1570,7 +1696,189 @@ pub(crate) struct DepotSpec<T: DualNumber> {
     /// The event-scoped individual parameter that supplies this depot's dose fraction at each
     /// dose's nominal time (issue #99); `dose_fraction` is `None` then.
     event_scoped_fraction: Option<mantra_model::SemanticId>,
+    /// The depot's release (issue #171): its share of an instantaneous dose enters over a window.
+    release: Option<ReleaseSpec<T>>,
 }
+
+/// A depot release's resolved duration and lag (issue #171). `fixed` when both are literals, so a
+/// window opened at a data time stays at data times.
+#[derive(Clone)]
+pub(crate) struct ReleaseSpec<T: DualNumber> {
+    duration: T,
+    lag: T,
+    fixed: bool,
+}
+
+/// One edge of a depot release window (issue #171): at `time`, the depot's forcing rate gains
+/// (`start`) or loses `rate`. The stop carries the rate its start added, so a window closes exactly
+/// what it opened whatever the parameters in force by then.
+struct ReleaseEdge<T: DualNumber> {
+    time: crate::dose_events::EventTime<T>,
+    depot: usize,
+    rate: T,
+    start: bool,
+}
+
+/// `time + by`, at a data time when both are data.
+fn event_time_after<T: DualNumber>(
+    time: &crate::dose_events::EventTime<T>,
+    by: &T,
+    fixed: bool,
+) -> crate::dose_events::EventTime<T> {
+    if fixed && time.dual.is_none() {
+        return crate::dose_events::EventTime::fixed(time.value + by.value());
+    }
+    let dual = time
+        .dual
+        .clone()
+        .unwrap_or_else(|| T::constant(time.value, by.dimension()))
+        .add(by);
+    crate::dose_events::EventTime {
+        value: dual.value(),
+        dual: Some(dual),
+    }
+}
+
+/// The fraction of a dose a depot receives: the event-scoped value fixed at the dose's nominal
+/// time when the depot declares one, the seeded individual value otherwise (issue #99).
+fn resolved_depot_fraction<T: DualNumber>(
+    depot: &DepotSpec<T>,
+    seeded: &T,
+    extras: &std::collections::BTreeMap<mantra_model::SemanticId, T>,
+) -> Result<T> {
+    match &depot.event_scoped_fraction {
+        Some(id) => extras.get(id).cloned().ok_or_else(|| {
+            MantraError::Validation(format!("unresolved event-scoped dose fraction {}", id.0))
+        }),
+        None => Ok(seeded.clone()),
+    }
+}
+
+/// Where one instantaneous extravascular dose goes once it arrives (after its dose-level lag):
+/// each bolus depot's share into the depot at once or through its release window, and, for a
+/// complex administration (issue #171), the submodel's share into the absorption history. A
+/// complex dose's fractions must sum to one.
+#[allow(clippy::too_many_arguments)]
+fn deliver_extravascular<T: DualNumber>(
+    kernel: &CompiledMammillaryLinear,
+    amount: &T,
+    arrival: &crate::dose_events::EventTime<T>,
+    source_row: usize,
+    extras: &std::collections::BTreeMap<mantra_model::SemanticId, T>,
+    depots: &[DepotSpec<T>],
+    bolus_targets: &[(usize, T)],
+    absorption_values: &[T],
+    state: &mut MammillaryState<T>,
+    releases: &mut Vec<ReleaseEdge<T>>,
+    histories: &mut Vec<ResolvedDose<T>>,
+) -> Result<()> {
+    debug_assert!(!bolus_targets.is_empty());
+    let dimension = amount.dimension();
+    let mut shares = Vec::with_capacity(bolus_targets.len());
+    for (index, seeded) in bolus_targets {
+        shares.push((
+            *index,
+            resolved_depot_fraction(&depots[*index], seeded, extras)?,
+        ));
+    }
+    if let (Some(share), Some(submodel)) = (
+        kernel.dosing.complex_share(),
+        kernel.dosing.absorption_model(),
+    ) {
+        let event_scoped = kernel.event_scoped_fractions.contains(&share.dose_fraction);
+        let (fraction, submodel_values) = if event_scoped {
+            let fraction = extras.get(&share.dose_fraction).cloned().ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "unresolved event-scoped dose fraction {}",
+                    share.dose_fraction.0
+                ))
+            })?;
+            (fraction, absorption_values)
+        } else {
+            let (fraction, rest) = absorption_values.split_first().ok_or_else(|| {
+                MantraError::Validation(
+                    "complex administration individual-value layout does not match compiled \
+sources"
+                        .into(),
+                )
+            })?;
+            (fraction.clone(), rest)
+        };
+        let mut sum = fraction.value();
+        let mut listed = vec![format!("absorption {}", fraction.value())];
+        let in_domain = |value: f64| value > 0.0 && value < 1.0;
+        let mut admissible = in_domain(fraction.value());
+        for (index, depot_fraction) in &shares {
+            sum += depot_fraction.value();
+            admissible &= in_domain(depot_fraction.value());
+            listed.push(format!("depot_{} {}", index + 1, depot_fraction.value()));
+        }
+        if !admissible || (sum - 1.0).abs() > COMPLEX_FRACTION_TOLERANCE {
+            return Err(MantraError::Validation(format!(
+                "complex administration fractions sum to {sum} at the dose of source row \
+{source_row} ({}), not 1 with each in (0, 1) (issue #171)",
+                listed.join(", ")
+            )));
+        }
+        // The submodel's share arrives with the dose: its event slots receive the share (amount,
+        // a bioavailability of one, no further lag); its own sources come from the layout.
+        let event = EventValues {
+            amount: Some(amount.multiply(&fraction)),
+            rate: None,
+            duration: None,
+            lag: Some(T::constant(0.0, dimension)),
+            bioavailability: Some(T::constant(1.0, dimension)),
+        };
+        let mut evaluate = |id: &mantra_model::SemanticId| -> Result<T> {
+            Err(MantraError::Unsupported(format!(
+                "the complex submodel's event-scoped source {} was not refused at compile time",
+                id.0
+            )))
+        };
+        let no_event_scoped = std::collections::BTreeSet::new();
+        let mut cursor = SourceCursor {
+            individual: submodel_values,
+            index: 0,
+            dimension,
+            event_scoped: &no_event_scoped,
+            evaluate: &mut evaluate,
+        };
+        let mut dose = resolve_dose(submodel, &mut cursor, &event, arrival.value)?;
+        if let Some(moved) = &arrival.dual {
+            dose.model
+                .shift_lags(&moved.subtract(&T::constant(moved.value(), dimension)));
+        }
+        histories.push(dose);
+    }
+    for (index, fraction) in shares {
+        let share = amount.multiply(&fraction);
+        match &depots[index].release {
+            None => state.depot_amounts[index] = state.depot_amounts[index].add(&share),
+            Some(release) => {
+                let opens = event_time_after(arrival, &release.lag, release.fixed);
+                let closes = event_time_after(&opens, &release.duration, release.fixed);
+                let rate = share.divide(&release.duration);
+                releases.push(ReleaseEdge {
+                    time: opens,
+                    depot: index,
+                    rate: rate.clone(),
+                    start: true,
+                });
+                releases.push(ReleaseEdge {
+                    time: closes,
+                    depot: index,
+                    rate,
+                    start: false,
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
+/// How far a complex administration's fractions may sum from one (issue #171), as the parallel
+/// absorption pathways' own.
+const COMPLEX_FRACTION_TOLERANCE: f64 = 1e-9;
 
 struct MammillaryState<T: DualNumber> {
     /// `[central, peripheral_1..n]` only — depots are tracked separately below; see the module
@@ -1920,6 +2228,45 @@ impl<T: DualNumber> Propagator<'_, T> {
     }
 }
 
+impl<T: DualNumber> Propagator<'_, T> {
+    /// What a transit input of `amount` (a Gamma(`n`, `ktr`) density), started `elapsed` ago,
+    /// has put into each disposition compartment of `rows` (issue #171): the convolution with
+    /// each mode, `transit_absorption_linear`'s own, on the spectral backend. Compilation refuses
+    /// a transit submodel on the matrix-exponential backend, which has no such form.
+    fn transit(
+        &self,
+        rows: std::ops::Range<usize>,
+        elapsed: &T,
+        amount: &T,
+        ktr: &T,
+        n: &T,
+    ) -> Result<Vec<T>> {
+        match self {
+            Self::Spectral {
+                eigenvalues,
+                projectors,
+            } => {
+                let modal = eigenvalues
+                    .iter()
+                    .map(|lambda| {
+                        crate::transit_absorption::transit_mode_convolution_with_time(
+                            ktr,
+                            n,
+                            &lambda.scale(-1.0),
+                            elapsed,
+                        )
+                        .map(|mode| mode.multiply(amount))
+                    })
+                    .collect::<Result<Vec<T>>>()?;
+                Ok(modal_rows(rows, &modal, projectors))
+            }
+            Self::Exponential { .. } => Err(MantraError::Unsupported(
+                "transit absorption has no matrix-exponential form (issue #171)".into(),
+            )),
+        }
+    }
+}
+
 /// `Σ_j P_j[row][0]·modal_j` for each row of `rows`, summed in mode order.
 fn modal_rows<T: DualNumber>(
     rows: std::ops::Range<usize>,
@@ -2161,6 +2508,36 @@ mod reference_step {
     }
 }
 
+/// Ends an absorption history's reading under `disposition` at `boundary`, where the disposition
+/// is about to change (an occasion boundary, issue #100, or a series-covariate breakpoint): what
+/// every dose has put into the disposition so far is folded into the state vector, and each live
+/// dose is re-expressed as the inputs that remain under its frozen kinetics ([`carry_dose`]), so
+/// the incoming disposition continues from exactly here. A no-op without a history.
+fn fold_histories<T: DualNumber>(
+    state: &mut MammillaryState<T>,
+    histories: &mut Vec<ResolvedDose<T>>,
+    boundary: f64,
+    disposition: &Disposition<T>,
+) -> Result<()> {
+    if histories.is_empty() {
+        return Ok(());
+    }
+    let dimension = disposition.central_clearance.dimension();
+    let propagator = disposition.propagator()?;
+    let rows = 0..state.compartments.len();
+    for dose in histories.iter() {
+        add_rows(
+            &mut state.compartments,
+            absorption_response(dose, boundary, &propagator, rows.clone(), dimension)?,
+        );
+    }
+    *histories = histories
+        .iter()
+        .map(|dose| carry_dose(dose, boundary))
+        .collect::<Result<_>>()?;
+    Ok(())
+}
+
 /// Resolves one `Dose` record of an `absorption` model into its history entry, at the dose's
 /// nominal time (issue #99 Part B). Event-scoped sources read the pre-dose amounts, computed once
 /// and only if a source needs them.
@@ -2352,9 +2729,7 @@ pub(crate) fn lane_seed<T: DualNumber>(
     kernel: &CompiledMammillaryLinear,
     initial: &[Option<T>],
 ) -> Option<crate::kernel_steps::mammillary::MammillaryLanes<T>> {
-    if matches!(kernel.dosing, MammillaryDosing::Absorption { .. })
-        || kernel.backend != CompiledMammillaryBackend::AnalyticalSpectral
-    {
+    if !lane_steppable(kernel) || kernel.backend != CompiledMammillaryBackend::AnalyticalSpectral {
         return None;
     }
     let (central_clearance, central_volume, peripherals, depots, _) = unpack(values, kernel);
@@ -2392,6 +2767,20 @@ pub(crate) fn lane_seed<T: DualNumber>(
     })
 }
 
+/// Whether every dose of this kernel is stepped through its state as the lane step does it:
+/// direct or depot dosing with no depot release. An absorption history, a complex
+/// administration's split and a release window (issue #171) are the scalar loop's.
+pub(crate) fn lane_steppable(kernel: &CompiledMammillaryLinear) -> bool {
+    matches!(
+        kernel.dosing,
+        MammillaryDosing::Direct { .. } | MammillaryDosing::Depot { .. }
+    ) && kernel
+        .dosing
+        .depots()
+        .iter()
+        .all(|depot| depot.release.is_none())
+}
+
 /// Everything a `mammillary_linear` seeding yields, in `mammillary::unpack`'s order.
 pub(crate) type MammillaryParams<T> = (T, T, Vec<(T, T)>, Vec<DepotSpec<T>>, Vec<T>);
 
@@ -2399,7 +2788,9 @@ pub(crate) type MammillaryParams<T> = (T, T, Vec<(T, T)>, Vec<DepotSpec<T>>, Vec
 /// with `occasion` set, the structural values and baseline are the drive's own for the (occasion
 /// group, period group) in force, reseeded at every boundary after the outgoing interval has been
 /// integrated under the outgoing parameters. Absorption-model dosing keeps a dose history as its
-/// state, which has no carry-over across a parameter switch, and is rejected under a drive.
+/// state: at a boundary every dose's contribution so far is folded into the state and each live
+/// dose is carried as the inputs that remain under its frozen kinetics ([`carry_dose`]); a transit
+/// submodel has no carried form and compilation refuses it under a drive (issue #171).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
     model: &ExecutableModelPlan,
@@ -2429,27 +2820,13 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
     let mut depots = depots;
     let mut absorption_values = absorption_values;
     let compartment_names = model.kernel.compartment_names();
-    let absorption = match &model.kernel {
-        CompiledComponent::MammillaryLinear(kernel) => match &kernel.dosing {
-            MammillaryDosing::Direct { .. }
-            | MammillaryDosing::Depot { .. }
-            | MammillaryDosing::Routes { .. } => None,
-            MammillaryDosing::Absorption { model } => Some(model),
-        },
-        CompiledComponent::OneCompartmentLinear(_)
-        | CompiledComponent::GenericOde(_)
-        | CompiledComponent::OneCompartmentMichaelisMenten(_)
-        | CompiledComponent::OneCompartmentZeroOrderElimination(_)
-        | CompiledComponent::TransitAbsorptionLinear(_)
-        | CompiledComponent::MatrixExponential(_) => {
-            return Err(MantraError::Unsupported(
-                "mammillary::simulate_subject_forward requires a mammillary_linear component"
-                    .into(),
-            ))
-        }
-    };
+    // The closed-form submodel whose doses this loop keeps as a history: alone (`absorption`), or
+    // the submodel share of a complex administration (issue #171), whose doses the scheduler
+    // resolves like any depot dose and whose arrival splits each one.
+    let absorption = kernel.dosing.absorption_model();
+    let history_stream = matches!(kernel.dosing, MammillaryDosing::Absorption { .. });
     let table = model.kernel.route_table();
-    let lowered = if absorption.is_some() {
+    let lowered = if history_stream {
         // Absorption histories consume the unified dose record directly; a route set's
         // intravenous doses go to the central compartment as state actions (issue #259).
         crate::dose_events::absorption_history_events(model, subject, table.iv.is_some())?
@@ -2501,10 +2878,36 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
     let (mut bolus_depot_targets, mut zero_order_depot_targets) = depot_targets(&depots, dimension);
     let mut predictions = Vec::new();
     let mut dose_histories: Vec<ResolvedDose<T>> = Vec::new();
-    if let CompiledComponent::MammillaryLinear(kernel) = &model.kernel {
-        source.request_extras(kernel.event_scoped_fractions.iter().cloned());
-    }
+    // The edges of every depot release window opened so far and not yet passed (issue #171).
+    let mut releases: Vec<ReleaseEdge<T>> = Vec::new();
+    source.request_extras(kernel.event_scoped_fractions.iter().cloned());
     loop {
+        // A release window edge before the next scheduled record (and before any series-covariate
+        // breakpoint) changes a depot's forcing rate there. A rate change moves no amount at its
+        // instant, so its order against a record at the same time is immaterial.
+        if let Some(position) = releases
+            .iter()
+            .enumerate()
+            .min_by(|(_, a), (_, b)| a.time.value.total_cmp(&b.time.value))
+            .map(|(position, _)| position)
+        {
+            let at = releases[position].time.value;
+            let before_record = source.peek_time().is_some_and(|next| at <= next);
+            let before_breakpoint =
+                crate::next_breakpoint_time(&breakpoints, &categorical_breakpoints)
+                    .is_none_or(|bp_time| at < bp_time);
+            if before_record && before_breakpoint {
+                let edge = releases.swap_remove(position);
+                propagate_to(&mut state, &edge.time, &disposition, &depots)?;
+                let forcing = &mut state.depot_forcing_rate[edge.depot];
+                *forcing = if edge.start {
+                    forcing.add(&edge.rate)
+                } else {
+                    forcing.subtract(&edge.rate)
+                };
+                continue;
+            }
+        }
         // A pending series-covariate breakpoint at or before the next scheduled record's time ends
         // the current segment early (issue #60, Stage 2), mirroring `crate::simulate_subject_forward`
         // exactly: propagate up to the breakpoint on the still-active coefficients, recompute every
@@ -2518,6 +2921,10 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                     &disposition,
                     &depots,
                 )?;
+                // The disposition changes here: what the histories have delivered so far joins the
+                // state, as at an occasion boundary (found under issue #171: the history was
+                // otherwise read back through the new disposition from each dose's own time).
+                fold_histories(&mut state, &mut dose_histories, bp_time, &disposition)?;
                 crate::apply_due_series_breakpoints_map(
                     &mut breakpoints,
                     &mut categorical_breakpoints,
@@ -2546,24 +2953,13 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
             // The interval ending at the boundary was integrated under the outgoing pair; reseed
             // the structural values and baseline for the incoming one.
             active = (group, period);
-            if occasion.is_some() && absorption.is_some() {
-                // An absorption model's state is its dose history under one disposition. Fold what
-                // every dose has put into the disposition so far into the state vector, and
-                // re-express each live dose as the inputs that remain (frozen kinetics, issue
-                // #100), so the incoming occasion's disposition continues from exactly here.
-                let boundary = step.time.value;
-                let propagator = disposition.propagator()?;
-                let rows = 0..state.compartments.len();
-                for dose in &dose_histories {
-                    add_rows(
-                        &mut state.compartments,
-                        absorption_response(dose, boundary, &propagator, rows.clone(), dimension)?,
-                    );
-                }
-                dose_histories = dose_histories
-                    .iter()
-                    .map(|dose| carry_dose(dose, boundary))
-                    .collect();
+            if occasion.is_some() {
+                fold_histories(
+                    &mut state,
+                    &mut dose_histories,
+                    step.time.value,
+                    &disposition,
+                )?;
             }
             if let Some(drive) = occasion.as_mut() {
                 let (new_cl, new_v, new_peripherals, new_depots, new_absorption) =
@@ -2576,28 +2972,17 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                 (bolus_depot_targets, zero_order_depot_targets) = depot_targets(&depots, dimension);
             }
         }
-        // The fraction of a dose a depot receives: the event-scoped value fixed at the dose's
-        // nominal time when the depot declares one, the seeded individual value otherwise (issue
-        // #99). Redefined each iteration so a series-covariate breakpoint's freshly recomputed
-        // `depots` (issue #60, Stage 2) is always what this closure reads, never a stale capture.
-        let depot_fraction = |depot: usize,
-                              seeded: &T,
-                              extras: &std::collections::BTreeMap<mantra_model::SemanticId, T>|
-         -> Result<T> {
-            match &depots[depot].event_scoped_fraction {
-                Some(id) => extras.get(id).cloned().ok_or_else(|| {
-                    MantraError::Validation(format!(
-                        "unresolved event-scoped dose fraction {}",
-                        id.0
-                    ))
-                }),
-                None => Ok(seeded.clone()),
-            }
-        };
+        // The fraction of a dose a depot receives (issue #99), read from the current `depots`, so
+        // a series-covariate breakpoint's freshly recomputed values (issue #60) are what it sees.
+        let depot_fraction =
+            |depot: usize,
+             seeded: &T,
+             extras: &std::collections::BTreeMap<mantra_model::SemanticId, T>|
+             -> Result<T> { resolved_depot_fraction(&depots[depot], seeded, extras) };
         // An absorption model keeps the dose in its history with the lag as part of the response,
         // so a dose it must resolve at execution time is never lag-shifted or queued by the
         // scheduler: its quantities are resolved here, against the pre-dose amounts (issue #99).
-        let step_slot = match (absorption, step.slot) {
+        let step_slot = match (absorption.filter(|_| history_stream), step.slot) {
             (Some(absorption), crate::dose_events::Slot::Deferred(record))
                 if matches!(
                     record.event,
@@ -2663,12 +3048,19 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                         state.compartments[0] = state.compartments[0].add(&amount);
                     }
                     crate::dose_events::Action::Extravascular { amount, extras } => {
-                        debug_assert!(!bolus_depot_targets.is_empty());
-                        for (index, fraction) in &bolus_depot_targets {
-                            let fraction = depot_fraction(*index, fraction, &extras)?;
-                            state.depot_amounts[*index] =
-                                state.depot_amounts[*index].add(&amount.multiply(&fraction));
-                        }
+                        deliver_extravascular(
+                            kernel,
+                            &amount,
+                            &step.time,
+                            step.source_row,
+                            &extras,
+                            &depots,
+                            &bolus_depot_targets,
+                            &absorption_values,
+                            &mut state,
+                            &mut releases,
+                            &mut dose_histories,
+                        )?;
                     }
                     crate::dose_events::Action::InfusionStart {
                         rate,
@@ -2728,7 +3120,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
             EventKind::Dose {
                 administration: DoseAdministration::Extravascular,
                 ..
-            } if absorption.is_some() => {
+            } if history_stream => {
                 let entry = resolve_history_entry(
                     model,
                     absorption.expect("guarded above"),
@@ -2813,6 +3205,16 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                 return Err(crate::dose_route::rejection(&table, shape));
             }
             EventKind::Reset { ref compartments } => {
+                // A release window is an input in flight (issue #171): a reset during it has no
+                // declared meaning (does it stop the window, or empty the depot it feeds?).
+                if let Some(edge) = releases.first() {
+                    return Err(MantraError::Validation(format!(
+                        "reset at source row {} falls during depot_{}'s release window, which has \
+no declared reset semantics (issue #171)",
+                        record.source_row,
+                        edge.depot + 1
+                    )));
+                }
                 for index in crate::initial_state::reset_indices(model, compartments)? {
                     let amount = crate::initial_state::amount_or_zero(initial, index, dimension);
                     if index < size {
@@ -2834,11 +3236,19 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
             }
             EventKind::ExtravascularDose { amount } => {
                 table.admit(DoseShape::ExtravascularInstantaneous)?;
-                debug_assert!(!bolus_depot_targets.is_empty());
-                for (index, fraction) in &bolus_depot_targets {
-                    state.depot_amounts[*index] = state.depot_amounts[*index]
-                        .add(&T::constant(amount, dimension).multiply(fraction));
-                }
+                deliver_extravascular(
+                    kernel,
+                    &T::constant(amount, dimension),
+                    &crate::dose_events::EventTime::fixed(record.time),
+                    record.source_row,
+                    &std::collections::BTreeMap::new(),
+                    &depots,
+                    &bolus_depot_targets,
+                    &absorption_values,
+                    &mut state,
+                    &mut releases,
+                    &mut dose_histories,
+                )?;
             }
             EventKind::InfusionStart {
                 rate,
@@ -2872,16 +3282,16 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                 }
                 DoseAdministration::Extravascular => {
                     for (index, fraction) in &zero_order_depot_targets {
-                        let stop_rate = rate * fraction.value();
-                        if state.depot_forcing_rate[*index].value() + 1e-12 < stop_rate {
+                        // The stop removes what its start added, derivative included: another
+                        // infusion still running keeps its own (found under issue #171).
+                        let stop_rate = T::constant(rate, dimension).multiply(fraction);
+                        if state.depot_forcing_rate[*index].value() + 1e-12 < stop_rate.value() {
                             return Err(MantraError::Validation(
                                 "infusion stop exceeds active rate".into(),
                             ));
                         }
-                        state.depot_forcing_rate[*index] = T::constant(
-                            (state.depot_forcing_rate[*index].value() - stop_rate).max(0.0),
-                            dimension,
-                        );
+                        state.depot_forcing_rate[*index] =
+                            state.depot_forcing_rate[*index].subtract(&stop_rate);
                     }
                 }
             },
@@ -2915,63 +3325,65 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
 
 /// Splits a `*_mammillary_values`-family result (see `ExecutableModelPlan::mammillary_values`'s
 /// doc comment for the fixed field order) into `(central_clearance, central_volume, peripherals,
-/// depots)`. Depot values are last in that flat order (each depot contributing its rate constant
-/// then, only if declared, its dose fraction), so they're popped off the back in reverse
-/// declaration order and the resulting list reversed back into place.
+/// depots, absorption_values)`: central clearance and volume, each peripheral's clearance and
+/// volume, then each depot's rate constant, its dose fraction (if declared and not event-scoped)
+/// and its release's individual duration and lag (issue #171), and last the absorption values
+/// (a complex administration's submodel fraction first, then the submodel's own sources).
 #[allow(clippy::type_complexity)]
 pub(crate) fn unpack<T: DualNumber>(
-    mut values: Vec<T>,
+    values: Vec<T>,
     kernel: &CompiledMammillaryLinear,
 ) -> (T, T, Vec<(T, T)>, Vec<DepotSpec<T>>, Vec<T>) {
-    let kernel_depots: &[DepotCompartment] = match &kernel.dosing {
-        MammillaryDosing::Depot { depots } => depots.as_slice(),
-        MammillaryDosing::Direct { .. }
-        | MammillaryDosing::Absorption { .. }
-        | MammillaryDosing::Routes { .. } => &[],
+    let mut values = values.into_iter();
+    let mut next = || {
+        values
+            .next()
+            .expect("mammillary_component_ids/unpack order mismatch")
     };
-    let base_count = 2 + 2 * kernel.peripherals.len();
-    let is_event_scoped = |depot: &DepotCompartment| {
-        depot
-            .dose_fraction
-            .as_ref()
-            .is_some_and(|id| kernel.event_scoped_fractions.contains(id))
-    };
-    let depot_count: usize = kernel_depots
+    let central_clearance = next();
+    let central_volume = next();
+    let dimension = central_clearance.dimension();
+    let peripherals: Vec<(T, T)> = kernel
+        .peripherals
         .iter()
-        .map(|depot| 1 + usize::from(depot.dose_fraction.is_some() && !is_event_scoped(depot)))
-        .sum();
-    let absorption_values = values.split_off(base_count + depot_count);
-    let mut depots = Vec::with_capacity(kernel_depots.len());
-    for depot_kernel in kernel_depots.iter().rev() {
-        let event_scoped_fraction = if is_event_scoped(depot_kernel) {
-            depot_kernel.dose_fraction.clone()
+        .map(|_| (next(), next()))
+        .collect();
+    let mut depots = Vec::with_capacity(kernel.dosing.depots().len());
+    for depot in kernel.dosing.depots() {
+        let rate_constant = next();
+        let event_scoped_fraction = depot
+            .dose_fraction
+            .clone()
+            .filter(|id| kernel.event_scoped_fractions.contains(id));
+        let dose_fraction = if depot.dose_fraction.is_some() && event_scoped_fraction.is_none() {
+            Some(next())
         } else {
             None
         };
-        let dose_fraction =
-            if depot_kernel.dose_fraction.is_some() && event_scoped_fraction.is_none() {
-                values.pop()
-            } else {
-                None
+        let release = depot.release.as_ref().map(|release| {
+            let mut source = |source: Option<&DoseValueSource>| match source {
+                Some(DoseValueSource::Individual { .. }) => next(),
+                Some(DoseValueSource::Literal { value }) => T::constant(*value, dimension),
+                // Compilation refuses an event-supplied release slot; an omitted lag is zero.
+                Some(DoseValueSource::Event) | None => T::constant(0.0, dimension),
             };
-        let rate_constant = values
-            .pop()
-            .expect("mammillary_component_ids/unpack order mismatch");
+            let duration = source(Some(&release.duration));
+            let lag = source(release.lag.as_ref());
+            ReleaseSpec {
+                duration,
+                lag,
+                fixed: depot.release_ids().is_empty(),
+            }
+        });
         depots.push(DepotSpec {
             rate_constant,
-            dosing: depot_kernel.dosing,
+            dosing: depot.dosing,
             dose_fraction,
             event_scoped_fraction,
+            release,
         });
     }
-    depots.reverse();
-    let central_volume = values.remove(1);
-    let central_clearance = values.remove(0);
-    let mut peripherals = Vec::with_capacity(kernel.peripherals.len());
-    let mut rest = values.into_iter();
-    while let (Some(clearance), Some(volume)) = (rest.next(), rest.next()) {
-        peripherals.push((clearance, volume));
-    }
+    let absorption_values = values.collect();
     (
         central_clearance,
         central_volume,
@@ -3666,6 +4078,7 @@ mod tests {
         let peripherals = vec![(value(2.0), value(5.0))];
         let depots = vec![DepotSpec {
             event_scoped_fraction: None,
+            release: None,
             rate_constant: value(0.8),
             dosing: DepotDosing::Bolus,
             dose_fraction: None,
@@ -3708,6 +4121,7 @@ mod tests {
         let central_volume = value(1.0);
         let depots = vec![DepotSpec {
             event_scoped_fraction: None,
+            release: None,
             rate_constant: value(0.8),
             dosing: DepotDosing::ZeroOrder,
             dose_fraction: None,
@@ -4222,6 +4636,7 @@ v={central_volume_scale} peripherals={peripherals:?} dt={dt}",
                             dosing: DepotDosing::Both,
                             dose_fraction: None,
                             event_scoped_fraction: None,
+                            release: None,
                         })
                         .into_iter()
                         .collect();

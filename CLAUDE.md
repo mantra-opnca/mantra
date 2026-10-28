@@ -309,6 +309,13 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   and the checkpointed adjoint. The legacy transit declarations absorb an intravenous bolus through the
   transit history (a documented conflation, kept); a transit route set routes IV straight into central
   with a closed-form bolus/infusion response. `validation/multi_route/README.md` is the evidence.
+  A `mammillary_linear` dose may also be split (#171): `dosing: {mode: "complex"}` (or a route set's
+  `extravascular: {kind: "complex"}`) shares each instantaneous dose between depots and a closed-form
+  submodel, the fractions summing to one at every dose (refused by name otherwise); a depot may declare a
+  `release` (its share enters over a duration after a lag, the window edges carrying their derivatives);
+  and the Savic transit submodel runs in this kernel on the analytical backend only (refused on the
+  matrix exponential, under occasions, and across a series-covariate breakpoint).
+  `validation/mammillary/README.md` ("Complex administration") is the evidence.
 - Continuous built-in likelihoods, censored contributions, convenience
   discrete/TTE likelihoods, the `distribution` library (31 Stan-named and survival families,
   `docs/likelihood-library.md`, issue #82), and typed custom likelihood
