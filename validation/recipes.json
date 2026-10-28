@@ -601,7 +601,7 @@
    "seconds": 33.2
   },
   "ferx-fixed-point": {
-   "head": "416eed7cce1ecc8e094d8bd9dd7530163caf10ae",
+   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
    "reports": [
     "validation/agq/reports/factor_convention.json",
     "validation/ferx/reports/agq_audit.json",
@@ -617,6 +617,7 @@
     "validation/ferx/reports/one_cpt_iv_bolus.rows.jsonl",
     "validation/ferx/reports/oral_with_lagtime.rows.jsonl",
     "validation/ferx/reports/oral_with_lagtime_additive.rows.jsonl",
+    "validation/ferx/reports/oral_with_lagtime_excluded.rows.jsonl",
     "validation/ferx/reports/pkpd_two_endpoint.rows.jsonl",
     "validation/ferx/reports/reset_iv_washout.rows.jsonl",
     "validation/ferx/reports/ss_oral_q24_prehistory.rows.jsonl",
@@ -639,7 +640,7 @@
     "validation/ferx/reports/warfarin_ode_laplace_as_shipped.rows.jsonl",
     "validation/ferx/reports/warfarin_ss_prehistory.rows.jsonl"
    ],
-   "seconds": 1705.9
+   "seconds": 1637.2
   },
   "ferx-lower-laplace-calibration": {
    "head": "59ba9e6d75f8316ea1ad3f40855017f5eef6a5e1",
@@ -667,11 +668,11 @@
    "seconds": 18.3
   },
   "ferx-lower-laplace-timing": {
-   "head": "1f987aaf1254fba12bf949009acf0b751265be68",
+   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
    "reports": [
     "validation/ferx/reports/lower_laplace_timing.json"
    ],
-   "seconds": 177.9
+   "seconds": 269.5
   },
   "ferx-optimizer-benchmark": {
    "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
@@ -1085,11 +1086,11 @@
    "seconds": 15.6
   },
   "lower-laplace": {
-   "head": "98644ec5d295892be317194e41573d49240b05d3",
+   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
    "reports": [
     "validation/lower_laplace/reports/lower_laplace_evidence.json"
    ],
-   "seconds": 107.3
+   "seconds": 110.6
   },
   "mammillary-higher-order-full": {
    "head": "481abee47e03ce715093116454c278642b030291",
@@ -1247,6 +1248,13 @@
     "validation/population_screening/reports/screen_prediction.json"
    ],
    "seconds": 4233.7
+  },
+  "prior-moment-pilot": {
+   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "reports": [
+    "validation/prior_moment_gaussian/reports/prior_moment_pilot.json"
+   ],
+   "seconds": 251.8
   },
   "project-storage-benchmark": {
    "head": "d56ae6d2024065f70b8fcdaad230fb757d190123",
