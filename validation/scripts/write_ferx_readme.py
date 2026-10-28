@@ -125,8 +125,11 @@ if lower_cal_path.exists():
                 k = sum(m["n"] for m in pooled)
                 if not k:
                     continue
+                truth = cells[0]["parameters"][p]["truth"]
+                if not truth:
+                    continue  # a covariance whose truth is zero has no relative error; its absolute errors are in the summary
                 bias = sum((m.get("relative_bias_percent") or 0.0) * m["n"] for m in pooled) / k
-                rmse = math.sqrt(sum(m["rmse"] ** 2 * m["n"] for m in pooled) / k) / abs(cells[0]["parameters"][p]["truth"]) * 100
+                rmse = math.sqrt(sum(m["rmse"] ** 2 * m["n"] for m in pooled) / k) / abs(truth) * 100
                 cov = [m.get("coverage_95_unconditional") for m in pooled]
                 cov_txt = (f"{sum(c['hits'] for c in cov) / sum(c['n'] for c in cov):.3f}" if all(cov) else "n/a")
                 tool = (f"MANTRA {METHOD_LABEL[method][0]}" if fitter == "mantra" else f"FeRx {METHOD_LABEL[method][1]}")

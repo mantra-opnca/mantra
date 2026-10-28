@@ -390,7 +390,10 @@ def boundary_reasons(sc, est):
 
 def one_task(sc, generator, rep, fitter, values, tmp):
     tag = f"{sc.name}.{generator}.{rep}.{fitter}"
-    events, data, n_cens = write_dataset(sc, values, tmp, f"{sc.name}.{generator}.{rep}")
+    # Each task writes its own copy of the replicate's dataset: the two fitters of one replicate run
+    # concurrently, and a shared file let one read the other's half-written copy (a MANTRA fit then
+    # failed with "EOF while parsing", counted as a fit error).
+    events, data, n_cens = write_dataset(sc, values, tmp, f"{sc.name}.{generator}.{rep}.{fitter}")
     fragment = fit_mantra(sc, events, tmp, tag) if fitter == "mantra" else fit_ferx(sc, data, tmp, tag)
     row = {"scenario": sc.name, "generator": generator, "replicate": rep, "fitter": fitter, "n_censored": n_cens,
            "truth": sc.truth_values(), "start": "perturbed_eta0"}
