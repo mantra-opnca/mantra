@@ -111,32 +111,43 @@ METHOD_LABEL = {"focei": ("expected-curvature Laplace", "FOCE-I"), "foce": ("con
 if lower_cal_path.exists():
     lower_cal = json.loads(lower_cal_path.read_text())
     cal_rows = []
-    for name, sc in sorted(lower_cal["scenarios"].items()):
+    order = {"focei": 0, "foce": 1, "fo": 2}
+    for name, sc in sorted(lower_cal["scenarios"].items(), key=lambda kv: (kv[0].split("@")[0], order[kv[0].split("@")[1]])):
         base, method = name.split("@")
-        for fitter in ("mantra", "ferx"):
-            cells = [c for c in sc["cells"] if c["fitter"] == fitter]
-            if not cells:
-                continue
-            n = sum(c["n_total"] for c in cells)
-            success = sum(c["success_probability"] * c["n_total"] for c in cells) / n
-            params = cells[0]["parameters"]
-            for p in params:
-                pooled = [c["parameters"][p]["all_estimates"] for c in cells]
-                k = sum(m["n"] for m in pooled)
-                if not k:
+        for cell in sorted(sc["cells"], key=lambda c: (c["fitter"] != "mantra", c["generator"])):
+            tool = (f"MANTRA {METHOD_LABEL[method][0]}" if cell["fitter"] == "mantra" else f"FeRx {METHOD_LABEL[method][1]}")
+            for p, stats in cell["parameters"].items():
+                if p.startswith("omega[") and p.split("[")[1].split(",")[0] != p.split(",")[1].rstrip("]"):
+                    continue  # off-diagonal covariances: their relative errors are noise around small truths
+                so, al = stats["successful_only"], stats["all_estimates"]
+                if not so["n"] or not stats["truth"]:
                     continue
-                truth = cells[0]["parameters"][p]["truth"]
-                if not truth:
-                    continue  # a covariance whose truth is zero has no relative error; its absolute errors are in the summary
-                bias = sum((m.get("relative_bias_percent") or 0.0) * m["n"] for m in pooled) / k
-                rmse = math.sqrt(sum(m["rmse"] ** 2 * m["n"] for m in pooled) / k) / abs(truth) * 100
-                cov = [m.get("coverage_95_unconditional") for m in pooled]
-                cov_txt = (f"{sum(c['hits'] for c in cov) / sum(c['n'] for c in cov):.3f}" if all(cov) else "n/a")
-                tool = (f"MANTRA {METHOD_LABEL[method][0]}" if fitter == "mantra" else f"FeRx {METHOD_LABEL[method][1]}")
-                cal_rows.append([base, tool, p, n, f"{success:.3f}", f"{bias:+.1f}", f"{rmse:.1f}", cov_txt])
-    lower_cal_tbl = md(["scenario", "fitter", "parameter", "fits", "success", "bias %", "RMSE %", "95% coverage (unconditional)"], cal_rows)
+                rmse = so["rmse"] / abs(stats["truth"]) * 100
+                cov = al.get("coverage_95_unconditional")
+                cal_rows.append([base, cell["generator"], tool, p, f"{cell['success_probability']:.2f}", so["n"],
+                                 f"{so['relative_bias_percent']:+.1f}", f"{rmse:.1f}",
+                                 f"{cov['rate']:.2f}" if cov else "n/a"])
+    lower_cal_tbl = md(["scenario", "generator", "fitter", "parameter", "success", "successful fits",
+                        "bias % (successful)", "RMSE % (successful)", "95% coverage (unconditional)"], cal_rows)
+    def _bias(name, fitter, generator, parameter):
+        cell = next(c for c in lower_cal["scenarios"][name]["cells"] if c["fitter"] == fitter and c["generator"] == generator)
+        return cell["parameters"][parameter]["successful_only"]["relative_bias_percent"]
+    def _success(name, fitter, generator):
+        return next(c for c in lower_cal["scenarios"][name]["cells"] if c["fitter"] == fitter and c["generator"] == generator)["success_probability"]
+    lower_cal_findings = (
+        f"On warfarin the expected-curvature term and FeRx's FOCE-I recover the proportional error within "
+        f"{max(abs(_bias('warfarin_laplace@focei', f, g, 'PROP_ERR')) for f in ('mantra', 'ferx') for g in ('mantra', 'ferx')):.1f}% "
+        f"and the conditional law and FeRx's FOCE within {max(abs(_bias('warfarin_laplace@foce', f, g, 'PROP_ERR')) for f in ('mantra', 'ferx') for g in ('mantra', 'ferx')):.1f}%, "
+        f"while the FO law, the naive control, overstates it by {_bias('warfarin_laplace@fo', 'mantra', 'mantra', 'PROP_ERR'):+.0f}% "
+        f"(its residual variance is read at the population prediction, so between-subject spread is absorbed as residual error). "
+        f"On the Michaelis-Menten ODE both tools converge less often (MANTRA's expected-curvature fits {_success('mm_oral_ode@focei', 'mantra', 'mantra'):.2f} "
+        f"on MANTRA's simulator, as its LaplaceContinuous fits did in the Laplace calibration), and every fitter that evaluates the model "
+        f"exactly overstates the proportional error on FeRx's simulator "
+        f"({_bias('mm_oral_ode@focei', 'mantra', 'ferx', 'PROP_ERR'):+.0f}% here, as for Laplace): the documented departure of that simulator "
+        f"from FeRx's own model, not a property of the objective.")
 else:
     lower_cal_tbl = "Not run yet (`just ferx-lower-laplace-calibration`)."
+    lower_cal_findings = ""
 lower_err_tbl = md(["case", "refused objectives", "reason"],
                    [[case, ", ".join(f"`{o}`" for o in sorted(objs)), kind] for (case, kind), objs in sorted(lower_errors.items())]) if lower_errors else "none"
 import glob
@@ -407,6 +418,8 @@ naive first-order control the other methods are judged against. Each fit is re-s
 named objective at its final parameters, and every replicate stays in the denominators.
 The censored and occasion scenarios are not on this axis, because they are outside these
 objectives' declared scope.
+
+{lower_cal_findings}
 
 {lower_cal_tbl}
 

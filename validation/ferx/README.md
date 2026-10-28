@@ -267,128 +267,220 @@ named objective at its final parameters, and every replicate stays in the denomi
 The censored and occasion scenarios are not on this axis, because they are outside these
 objectives' declared scope.
 
-| scenario | fitter | parameter | fits | success | bias % | RMSE % | 95% coverage (unconditional) |
-|---|---|---|---|---|---|---|---|
-| mm_oral_ode | MANTRA FO law (naive control) | TVVMAX | 500 | 0.676 | +163560967524268587085888612645387480795816726193198915170621720977173342286553985577136511432759825864440612879427501613995522342420551551909562069024768.0 | 3657334418499000131937274658065506000358637154231110646473733712105015608234369458055883064344974076875584286058382082047806182387401126594674845605167104.0 | n/a |
-| mm_oral_ode | MANTRA FO law (naive control) | TVKM | 500 | 0.676 | +910668945458511584668189496926102180876823849729275602136043017791954723771538135277381950515261730476442496043516428173752530892405102760199791707160576.0 | inf | n/a |
-| mm_oral_ode | MANTRA FO law (naive control) | TVV | 500 | 0.676 | -18.3 | 26.8 | n/a |
-| mm_oral_ode | MANTRA FO law (naive control) | TVKA | 500 | 0.676 | +11.8 | 15.7 | n/a |
-| mm_oral_ode | MANTRA FO law (naive control) | PROP_ERR | 500 | 0.676 | +173.8 | 196.0 | n/a |
-| mm_oral_ode | MANTRA FO law (naive control) | omega[ETA_VMAX,ETA_VMAX] | 500 | 0.676 | -26.7 | 83.2 | n/a |
-| mm_oral_ode | MANTRA FO law (naive control) | omega[ETA_V,ETA_V] | 500 | 0.676 | +15.2 | 53.4 | n/a |
-| mm_oral_ode | MANTRA conditional FO law | TVVMAX | 500 | 0.634 | +4.0 | 18.4 | n/a |
-| mm_oral_ode | MANTRA conditional FO law | TVKM | 500 | 0.634 | +3.3 | 12.0 | n/a |
-| mm_oral_ode | MANTRA conditional FO law | TVV | 500 | 0.634 | -11.9 | 18.4 | n/a |
-| mm_oral_ode | MANTRA conditional FO law | TVKA | 500 | 0.634 | -1.3 | 4.8 | n/a |
-| mm_oral_ode | MANTRA conditional FO law | PROP_ERR | 500 | 0.634 | +34.6 | 48.8 | n/a |
-| mm_oral_ode | MANTRA conditional FO law | omega[ETA_VMAX,ETA_VMAX] | 500 | 0.634 | -1.3 | 34.5 | n/a |
-| mm_oral_ode | MANTRA conditional FO law | omega[ETA_V,ETA_V] | 500 | 0.634 | +14.7 | 70.6 | n/a |
-| mm_oral_ode | FeRx FOCE | TVVMAX | 500 | 0.650 | +4.5 | 20.7 | n/a |
-| mm_oral_ode | FeRx FOCE | TVKM | 500 | 0.650 | -0.6 | 8.6 | n/a |
-| mm_oral_ode | FeRx FOCE | TVV | 500 | 0.650 | -14.7 | 19.9 | n/a |
-| mm_oral_ode | FeRx FOCE | TVKA | 500 | 0.650 | -0.1 | 2.7 | n/a |
-| mm_oral_ode | FeRx FOCE | PROP_ERR | 500 | 0.650 | +25.1 | 35.5 | n/a |
-| mm_oral_ode | FeRx FOCE | omega[ETA_VMAX,ETA_VMAX] | 500 | 0.650 | +1.4 | 39.0 | n/a |
-| mm_oral_ode | FeRx FOCE | omega[ETA_V,ETA_V] | 500 | 0.650 | +22.0 | 95.0 | n/a |
-| mm_oral_ode | MANTRA expected-curvature Laplace | TVVMAX | 500 | 0.520 | +2.9 | 11.2 | n/a |
-| mm_oral_ode | MANTRA expected-curvature Laplace | TVKM | 500 | 0.520 | +5.8 | 10.1 | n/a |
-| mm_oral_ode | MANTRA expected-curvature Laplace | TVV | 500 | 0.520 | +0.1 | 10.7 | n/a |
-| mm_oral_ode | MANTRA expected-curvature Laplace | TVKA | 500 | 0.520 | -0.9 | 4.4 | n/a |
-| mm_oral_ode | MANTRA expected-curvature Laplace | PROP_ERR | 500 | 0.520 | +158.7 | 236.8 | n/a |
-| mm_oral_ode | MANTRA expected-curvature Laplace | omega[ETA_VMAX,ETA_VMAX] | 500 | 0.520 | -9.1 | 42.9 | n/a |
-| mm_oral_ode | MANTRA expected-curvature Laplace | omega[ETA_V,ETA_V] | 500 | 0.520 | -5.4 | 30.3 | n/a |
-| mm_oral_ode | FeRx FOCE-I | TVVMAX | 500 | 0.530 | +1.1 | 11.4 | n/a |
-| mm_oral_ode | FeRx FOCE-I | TVKM | 500 | 0.530 | +0.2 | 2.0 | n/a |
-| mm_oral_ode | FeRx FOCE-I | TVV | 500 | 0.530 | +1.0 | 10.1 | n/a |
-| mm_oral_ode | FeRx FOCE-I | TVKA | 500 | 0.530 | -0.1 | 1.1 | n/a |
-| mm_oral_ode | FeRx FOCE-I | PROP_ERR | 500 | 0.530 | -0.4 | 11.4 | n/a |
-| mm_oral_ode | FeRx FOCE-I | omega[ETA_VMAX,ETA_VMAX] | 500 | 0.530 | -6.7 | 30.9 | n/a |
-| mm_oral_ode | FeRx FOCE-I | omega[ETA_V,ETA_V] | 500 | 0.530 | -5.2 | 32.3 | n/a |
-| warfarin_block_omega_laplace | MANTRA FO law (naive control) | TVCL | 500 | 1.000 | -1.4 | 9.8 | 0.684 |
-| warfarin_block_omega_laplace | MANTRA FO law (naive control) | TVV | 500 | 1.000 | +0.9 | 6.7 | 0.848 |
-| warfarin_block_omega_laplace | MANTRA FO law (naive control) | TVKA | 500 | 1.000 | -0.7 | 19.0 | 0.460 |
-| warfarin_block_omega_laplace | MANTRA FO law (naive control) | PROP_ERR | 500 | 1.000 | +103.0 | 113.4 | 0.012 |
-| warfarin_block_omega_laplace | MANTRA FO law (naive control) | omega[ETA_CL,ETA_CL] | 500 | 1.000 | -10.3 | 44.2 | 0.798 |
-| warfarin_block_omega_laplace | MANTRA FO law (naive control) | omega[ETA_V,ETA_CL] | 500 | 1.000 | -0.1 | 95.8 | 0.914 |
-| warfarin_block_omega_laplace | MANTRA FO law (naive control) | omega[ETA_V,ETA_V] | 500 | 1.000 | -9.9 | 45.1 | 0.786 |
-| warfarin_block_omega_laplace | MANTRA FO law (naive control) | omega[ETA_KA,ETA_CL] | 500 | 1.000 | -0.3 | 473.1 | 0.980 |
-| warfarin_block_omega_laplace | MANTRA FO law (naive control) | omega[ETA_KA,ETA_V] | 500 | 1.000 | -66.6 | 350.2 | 0.968 |
-| warfarin_block_omega_laplace | MANTRA FO law (naive control) | omega[ETA_KA,ETA_KA] | 500 | 1.000 | -16.9 | 38.3 | 0.790 |
-| warfarin_block_omega_laplace | MANTRA conditional FO law | TVCL | 500 | 0.998 | -1.7 | 10.4 | 0.828 |
-| warfarin_block_omega_laplace | MANTRA conditional FO law | TVV | 500 | 0.998 | +0.1 | 6.8 | 0.878 |
-| warfarin_block_omega_laplace | MANTRA conditional FO law | TVKA | 500 | 0.998 | -2.0 | 20.3 | 0.802 |
-| warfarin_block_omega_laplace | MANTRA conditional FO law | PROP_ERR | 500 | 0.998 | +2.5 | 9.5 | 0.980 |
-| warfarin_block_omega_laplace | MANTRA conditional FO law | omega[ETA_CL,ETA_CL] | 500 | 0.998 | -6.3 | 47.6 | 0.810 |
-| warfarin_block_omega_laplace | MANTRA conditional FO law | omega[ETA_V,ETA_CL] | 500 | 0.998 | -8.8 | 96.7 | 0.902 |
-| warfarin_block_omega_laplace | MANTRA conditional FO law | omega[ETA_V,ETA_V] | 500 | 0.998 | -9.0 | 44.2 | 0.796 |
-| warfarin_block_omega_laplace | MANTRA conditional FO law | omega[ETA_KA,ETA_CL] | 500 | 0.998 | +25.9 | 517.9 | 0.980 |
-| warfarin_block_omega_laplace | MANTRA conditional FO law | omega[ETA_KA,ETA_V] | 500 | 0.998 | -13.5 | 340.0 | 0.970 |
-| warfarin_block_omega_laplace | MANTRA conditional FO law | omega[ETA_KA,ETA_KA] | 500 | 0.998 | -7.6 | 43.3 | 0.808 |
-| warfarin_block_omega_laplace | FeRx FOCE | TVCL | 500 | 1.000 | -1.7 | 10.4 | 0.832 |
-| warfarin_block_omega_laplace | FeRx FOCE | TVV | 500 | 1.000 | +0.1 | 6.8 | 0.888 |
-| warfarin_block_omega_laplace | FeRx FOCE | TVKA | 500 | 1.000 | -2.0 | 20.3 | 0.818 |
-| warfarin_block_omega_laplace | FeRx FOCE | PROP_ERR | 500 | 1.000 | +2.5 | 9.5 | 0.986 |
-| warfarin_block_omega_laplace | FeRx FOCE | omega[ETA_CL,ETA_CL] | 500 | 1.000 | -6.3 | 47.6 | n/a |
-| warfarin_block_omega_laplace | FeRx FOCE | omega[ETA_V,ETA_CL] | 500 | 1.000 | -8.8 | 96.7 | n/a |
-| warfarin_block_omega_laplace | FeRx FOCE | omega[ETA_V,ETA_V] | 500 | 1.000 | -9.0 | 44.2 | n/a |
-| warfarin_block_omega_laplace | FeRx FOCE | omega[ETA_KA,ETA_CL] | 500 | 1.000 | +25.9 | 517.9 | n/a |
-| warfarin_block_omega_laplace | FeRx FOCE | omega[ETA_KA,ETA_V] | 500 | 1.000 | -13.5 | 340.0 | n/a |
-| warfarin_block_omega_laplace | FeRx FOCE | omega[ETA_KA,ETA_KA] | 500 | 1.000 | -7.6 | 43.3 | n/a |
-| warfarin_block_omega_laplace | MANTRA expected-curvature Laplace | TVCL | 500 | 1.000 | +0.3 | 9.2 | 0.898 |
-| warfarin_block_omega_laplace | MANTRA expected-curvature Laplace | TVV | 500 | 1.000 | -0.2 | 6.3 | 0.904 |
-| warfarin_block_omega_laplace | MANTRA expected-curvature Laplace | TVKA | 500 | 1.000 | -0.4 | 18.8 | 0.860 |
-| warfarin_block_omega_laplace | MANTRA expected-curvature Laplace | PROP_ERR | 500 | 1.000 | -0.1 | 7.7 | 0.956 |
-| warfarin_block_omega_laplace | MANTRA expected-curvature Laplace | omega[ETA_CL,ETA_CL] | 500 | 1.000 | -10.3 | 43.7 | 0.794 |
-| warfarin_block_omega_laplace | MANTRA expected-curvature Laplace | omega[ETA_V,ETA_CL] | 500 | 1.000 | -6.9 | 93.8 | 0.902 |
-| warfarin_block_omega_laplace | MANTRA expected-curvature Laplace | omega[ETA_V,ETA_V] | 500 | 1.000 | -9.9 | 43.7 | 0.794 |
-| warfarin_block_omega_laplace | MANTRA expected-curvature Laplace | omega[ETA_KA,ETA_CL] | 500 | 1.000 | +11.5 | 488.1 | 0.982 |
-| warfarin_block_omega_laplace | MANTRA expected-curvature Laplace | omega[ETA_KA,ETA_V] | 500 | 1.000 | -11.9 | 330.9 | 0.972 |
-| warfarin_block_omega_laplace | MANTRA expected-curvature Laplace | omega[ETA_KA,ETA_KA] | 500 | 1.000 | -9.8 | 41.7 | 0.794 |
-| warfarin_block_omega_laplace | FeRx FOCE-I | TVCL | 500 | 1.000 | +0.3 | 9.2 | 0.898 |
-| warfarin_block_omega_laplace | FeRx FOCE-I | TVV | 500 | 1.000 | -0.2 | 6.3 | 0.904 |
-| warfarin_block_omega_laplace | FeRx FOCE-I | TVKA | 500 | 1.000 | -0.4 | 18.8 | 0.860 |
-| warfarin_block_omega_laplace | FeRx FOCE-I | PROP_ERR | 500 | 1.000 | -0.1 | 7.7 | 0.956 |
-| warfarin_block_omega_laplace | FeRx FOCE-I | omega[ETA_CL,ETA_CL] | 500 | 1.000 | -10.3 | 43.7 | n/a |
-| warfarin_block_omega_laplace | FeRx FOCE-I | omega[ETA_V,ETA_CL] | 500 | 1.000 | -6.9 | 93.8 | n/a |
-| warfarin_block_omega_laplace | FeRx FOCE-I | omega[ETA_V,ETA_V] | 500 | 1.000 | -9.9 | 43.7 | n/a |
-| warfarin_block_omega_laplace | FeRx FOCE-I | omega[ETA_KA,ETA_CL] | 500 | 1.000 | +11.5 | 488.1 | n/a |
-| warfarin_block_omega_laplace | FeRx FOCE-I | omega[ETA_KA,ETA_V] | 500 | 1.000 | -11.9 | 330.9 | n/a |
-| warfarin_block_omega_laplace | FeRx FOCE-I | omega[ETA_KA,ETA_KA] | 500 | 1.000 | -9.8 | 41.7 | n/a |
-| warfarin_laplace | MANTRA FO law (naive control) | TVCL | 500 | 1.000 | -1.3 | 9.3 | 0.656 |
-| warfarin_laplace | MANTRA FO law (naive control) | TVV | 500 | 1.000 | +2.0 | 6.9 | 0.798 |
-| warfarin_laplace | MANTRA FO law (naive control) | TVKA | 500 | 1.000 | -0.5 | 19.3 | 0.502 |
-| warfarin_laplace | MANTRA FO law (naive control) | PROP_ERR | 500 | 1.000 | +138.2 | 151.6 | 0.000 |
-| warfarin_laplace | MANTRA FO law (naive control) | omega[ETA_CL,ETA_CL] | 500 | 1.000 | -15.2 | 41.9 | 0.774 |
-| warfarin_laplace | MANTRA FO law (naive control) | omega[ETA_V,ETA_V] | 500 | 1.000 | -12.7 | 44.6 | 0.788 |
-| warfarin_laplace | MANTRA FO law (naive control) | omega[ETA_KA,ETA_KA] | 500 | 1.000 | -11.4 | 41.7 | 0.816 |
-| warfarin_laplace | MANTRA conditional FO law | TVCL | 500 | 0.998 | -1.8 | 10.3 | 0.814 |
-| warfarin_laplace | MANTRA conditional FO law | TVV | 500 | 0.998 | +0.5 | 6.9 | 0.860 |
-| warfarin_laplace | MANTRA conditional FO law | TVKA | 500 | 0.998 | -1.5 | 20.3 | 0.814 |
-| warfarin_laplace | MANTRA conditional FO law | PROP_ERR | 500 | 0.998 | +2.1 | 9.3 | 0.976 |
-| warfarin_laplace | MANTRA conditional FO law | omega[ETA_CL,ETA_CL] | 500 | 0.998 | -6.0 | 47.2 | 0.816 |
-| warfarin_laplace | MANTRA conditional FO law | omega[ETA_V,ETA_V] | 500 | 0.998 | -9.0 | 44.0 | 0.816 |
-| warfarin_laplace | MANTRA conditional FO law | omega[ETA_KA,ETA_KA] | 500 | 0.998 | -7.8 | 42.5 | 0.816 |
-| warfarin_laplace | FeRx FOCE | TVCL | 500 | 1.000 | -1.8 | 10.3 | 0.822 |
-| warfarin_laplace | FeRx FOCE | TVV | 500 | 1.000 | +0.5 | 6.9 | 0.862 |
-| warfarin_laplace | FeRx FOCE | TVKA | 500 | 1.000 | -1.5 | 20.3 | 0.820 |
-| warfarin_laplace | FeRx FOCE | PROP_ERR | 500 | 1.000 | +2.1 | 9.3 | 0.978 |
-| warfarin_laplace | FeRx FOCE | omega[ETA_CL,ETA_CL] | 500 | 1.000 | -6.0 | 47.2 | n/a |
-| warfarin_laplace | FeRx FOCE | omega[ETA_V,ETA_V] | 500 | 1.000 | -9.0 | 44.0 | n/a |
-| warfarin_laplace | FeRx FOCE | omega[ETA_KA,ETA_KA] | 500 | 1.000 | -7.8 | 42.5 | n/a |
-| warfarin_laplace | MANTRA expected-curvature Laplace | TVCL | 500 | 1.000 | +0.3 | 9.2 | 0.898 |
-| warfarin_laplace | MANTRA expected-curvature Laplace | TVV | 500 | 1.000 | -0.2 | 6.2 | 0.892 |
-| warfarin_laplace | MANTRA expected-curvature Laplace | TVKA | 500 | 1.000 | -0.3 | 18.8 | 0.866 |
-| warfarin_laplace | MANTRA expected-curvature Laplace | PROP_ERR | 500 | 1.000 | -0.1 | 7.7 | 0.958 |
-| warfarin_laplace | MANTRA expected-curvature Laplace | omega[ETA_CL,ETA_CL] | 500 | 1.000 | -10.3 | 43.7 | 0.794 |
-| warfarin_laplace | MANTRA expected-curvature Laplace | omega[ETA_V,ETA_V] | 500 | 1.000 | -10.7 | 43.1 | 0.810 |
-| warfarin_laplace | MANTRA expected-curvature Laplace | omega[ETA_KA,ETA_KA] | 500 | 1.000 | -10.0 | 41.0 | 0.794 |
-| warfarin_laplace | FeRx FOCE-I | TVCL | 500 | 1.000 | +0.3 | 9.2 | 0.898 |
-| warfarin_laplace | FeRx FOCE-I | TVV | 500 | 1.000 | -0.2 | 6.2 | 0.892 |
-| warfarin_laplace | FeRx FOCE-I | TVKA | 500 | 1.000 | -0.3 | 18.8 | 0.866 |
-| warfarin_laplace | FeRx FOCE-I | PROP_ERR | 500 | 1.000 | -0.1 | 7.7 | 0.958 |
-| warfarin_laplace | FeRx FOCE-I | omega[ETA_CL,ETA_CL] | 500 | 1.000 | -10.3 | 43.7 | n/a |
-| warfarin_laplace | FeRx FOCE-I | omega[ETA_V,ETA_V] | 500 | 1.000 | -10.7 | 43.1 | n/a |
-| warfarin_laplace | FeRx FOCE-I | omega[ETA_KA,ETA_KA] | 500 | 1.000 | -10.0 | 41.0 | n/a |
+On warfarin the expected-curvature term and FeRx's FOCE-I recover the proportional error within 0.5% and the conditional law and FeRx's FOCE within 2.1%, while the FO law, the naive control, overstates it by +143% (its residual variance is read at the population prediction, so between-subject spread is absorbed as residual error). On the Michaelis-Menten ODE both tools converge less often (MANTRA's expected-curvature fits 0.22 on MANTRA's simulator, as its LaplaceContinuous fits did in the Laplace calibration), and every fitter that evaluates the model exactly overstates the proportional error on FeRx's simulator (+283% here, as for Laplace): the documented departure of that simulator from FeRx's own model, not a property of the objective.
+
+| scenario | generator | fitter | parameter | success | successful fits | bias % (successful) | RMSE % (successful) | 95% coverage (unconditional) |
+|---|---|---|---|---|---|---|---|---|
+| mm_oral_ode | ferx | MANTRA expected-curvature Laplace | TVVMAX | 0.82 | 204 | +2.4 | 12.8 | n/a |
+| mm_oral_ode | ferx | MANTRA expected-curvature Laplace | TVKM | 0.82 | 204 | +8.3 | 13.4 | n/a |
+| mm_oral_ode | ferx | MANTRA expected-curvature Laplace | TVV | 0.82 | 204 | +5.6 | 12.7 | n/a |
+| mm_oral_ode | ferx | MANTRA expected-curvature Laplace | TVKA | 0.82 | 204 | +1.3 | 3.5 | n/a |
+| mm_oral_ode | ferx | MANTRA expected-curvature Laplace | PROP_ERR | 0.82 | 204 | +283.2 | 333.0 | n/a |
+| mm_oral_ode | ferx | MANTRA expected-curvature Laplace | omega[ETA_VMAX,ETA_VMAX] | 0.82 | 204 | -14.0 | 31.7 | n/a |
+| mm_oral_ode | ferx | MANTRA expected-curvature Laplace | omega[ETA_V,ETA_V] | 0.82 | 204 | -3.9 | 34.1 | n/a |
+| mm_oral_ode | mantra | MANTRA expected-curvature Laplace | TVVMAX | 0.22 | 56 | -2.8 | 11.8 | n/a |
+| mm_oral_ode | mantra | MANTRA expected-curvature Laplace | TVKM | 0.22 | 56 | +0.1 | 1.7 | n/a |
+| mm_oral_ode | mantra | MANTRA expected-curvature Laplace | TVV | 0.22 | 56 | +0.7 | 9.2 | n/a |
+| mm_oral_ode | mantra | MANTRA expected-curvature Laplace | TVKA | 0.22 | 56 | -0.0 | 1.1 | n/a |
+| mm_oral_ode | mantra | MANTRA expected-curvature Laplace | PROP_ERR | 0.22 | 56 | -1.0 | 5.3 | n/a |
+| mm_oral_ode | mantra | MANTRA expected-curvature Laplace | omega[ETA_VMAX,ETA_VMAX] | 0.22 | 56 | -18.1 | 33.6 | n/a |
+| mm_oral_ode | mantra | MANTRA expected-curvature Laplace | omega[ETA_V,ETA_V] | 0.22 | 56 | -5.7 | 28.5 | n/a |
+| mm_oral_ode | ferx | FeRx FOCE-I | TVVMAX | 0.21 | 53 | +0.5 | 13.0 | n/a |
+| mm_oral_ode | ferx | FeRx FOCE-I | TVKM | 0.21 | 53 | +0.2 | 1.7 | n/a |
+| mm_oral_ode | ferx | FeRx FOCE-I | TVV | 0.21 | 53 | -1.6 | 9.4 | n/a |
+| mm_oral_ode | ferx | FeRx FOCE-I | TVKA | 0.21 | 53 | +0.1 | 1.3 | n/a |
+| mm_oral_ode | ferx | FeRx FOCE-I | PROP_ERR | 0.21 | 53 | +4.0 | 30.6 | n/a |
+| mm_oral_ode | ferx | FeRx FOCE-I | omega[ETA_VMAX,ETA_VMAX] | 0.21 | 53 | -3.6 | 29.9 | n/a |
+| mm_oral_ode | ferx | FeRx FOCE-I | omega[ETA_V,ETA_V] | 0.21 | 53 | +0.5 | 34.9 | n/a |
+| mm_oral_ode | mantra | FeRx FOCE-I | TVVMAX | 0.85 | 212 | +1.6 | 11.9 | n/a |
+| mm_oral_ode | mantra | FeRx FOCE-I | TVKM | 0.85 | 212 | +0.1 | 1.7 | n/a |
+| mm_oral_ode | mantra | FeRx FOCE-I | TVV | 0.85 | 212 | +1.1 | 10.1 | n/a |
+| mm_oral_ode | mantra | FeRx FOCE-I | TVKA | 0.85 | 212 | -0.1 | 1.1 | n/a |
+| mm_oral_ode | mantra | FeRx FOCE-I | PROP_ERR | 0.85 | 212 | -0.7 | 5.9 | n/a |
+| mm_oral_ode | mantra | FeRx FOCE-I | omega[ETA_VMAX,ETA_VMAX] | 0.85 | 212 | -6.3 | 30.6 | n/a |
+| mm_oral_ode | mantra | FeRx FOCE-I | omega[ETA_V,ETA_V] | 0.85 | 212 | -3.6 | 32.2 | n/a |
+| mm_oral_ode | ferx | MANTRA conditional FO law | TVVMAX | 0.82 | 206 | -1.6 | 13.7 | n/a |
+| mm_oral_ode | ferx | MANTRA conditional FO law | TVKM | 0.82 | 206 | +3.5 | 14.1 | n/a |
+| mm_oral_ode | ferx | MANTRA conditional FO law | TVV | 0.82 | 206 | -7.4 | 15.9 | n/a |
+| mm_oral_ode | ferx | MANTRA conditional FO law | TVKA | 0.82 | 206 | -0.1 | 2.6 | n/a |
+| mm_oral_ode | ferx | MANTRA conditional FO law | PROP_ERR | 0.82 | 206 | +40.3 | 57.1 | n/a |
+| mm_oral_ode | ferx | MANTRA conditional FO law | omega[ETA_VMAX,ETA_VMAX] | 0.82 | 206 | -6.7 | 32.8 | n/a |
+| mm_oral_ode | ferx | MANTRA conditional FO law | omega[ETA_V,ETA_V] | 0.82 | 206 | +8.1 | 51.1 | n/a |
+| mm_oral_ode | mantra | MANTRA conditional FO law | TVVMAX | 0.44 | 111 | -2.0 | 16.0 | n/a |
+| mm_oral_ode | mantra | MANTRA conditional FO law | TVKM | 0.44 | 111 | -0.8 | 7.5 | n/a |
+| mm_oral_ode | mantra | MANTRA conditional FO law | TVV | 0.44 | 111 | -11.7 | 15.6 | n/a |
+| mm_oral_ode | mantra | MANTRA conditional FO law | TVKA | 0.44 | 111 | +0.2 | 2.6 | n/a |
+| mm_oral_ode | mantra | MANTRA conditional FO law | PROP_ERR | 0.44 | 111 | +25.5 | 32.8 | n/a |
+| mm_oral_ode | mantra | MANTRA conditional FO law | omega[ETA_VMAX,ETA_VMAX] | 0.44 | 111 | -11.9 | 37.6 | n/a |
+| mm_oral_ode | mantra | MANTRA conditional FO law | omega[ETA_V,ETA_V] | 0.44 | 111 | +6.7 | 45.5 | n/a |
+| mm_oral_ode | ferx | FeRx FOCE | TVVMAX | 0.43 | 107 | -2.3 | 17.9 | n/a |
+| mm_oral_ode | ferx | FeRx FOCE | TVKM | 0.43 | 107 | +0.5 | 9.4 | n/a |
+| mm_oral_ode | ferx | FeRx FOCE | TVV | 0.43 | 107 | -14.3 | 19.5 | n/a |
+| mm_oral_ode | ferx | FeRx FOCE | TVKA | 0.43 | 107 | +0.1 | 2.7 | n/a |
+| mm_oral_ode | ferx | FeRx FOCE | PROP_ERR | 0.43 | 107 | +25.8 | 38.2 | n/a |
+| mm_oral_ode | ferx | FeRx FOCE | omega[ETA_VMAX,ETA_VMAX] | 0.43 | 107 | -1.1 | 40.4 | n/a |
+| mm_oral_ode | ferx | FeRx FOCE | omega[ETA_V,ETA_V] | 0.43 | 107 | +17.4 | 61.2 | n/a |
+| mm_oral_ode | mantra | FeRx FOCE | TVVMAX | 0.87 | 218 | +2.5 | 23.7 | n/a |
+| mm_oral_ode | mantra | FeRx FOCE | TVKM | 0.87 | 218 | -0.9 | 9.1 | n/a |
+| mm_oral_ode | mantra | FeRx FOCE | TVV | 0.87 | 218 | -15.4 | 20.2 | n/a |
+| mm_oral_ode | mantra | FeRx FOCE | TVKA | 0.87 | 218 | -0.1 | 2.7 | n/a |
+| mm_oral_ode | mantra | FeRx FOCE | PROP_ERR | 0.87 | 218 | +22.8 | 32.7 | n/a |
+| mm_oral_ode | mantra | FeRx FOCE | omega[ETA_VMAX,ETA_VMAX] | 0.87 | 218 | +2.5 | 42.2 | n/a |
+| mm_oral_ode | mantra | FeRx FOCE | omega[ETA_V,ETA_V] | 0.87 | 218 | +24.8 | 119.7 | n/a |
+| mm_oral_ode | ferx | MANTRA FO law (naive control) | TVVMAX | 0.66 | 166 | +10647788197014257664.0 | 137186943983170584576.0 | n/a |
+| mm_oral_ode | ferx | MANTRA FO law (naive control) | TVKM | 0.66 | 166 | +57881290727328137216.0 | 745746902260903051264.0 | n/a |
+| mm_oral_ode | ferx | MANTRA FO law (naive control) | TVV | 0.66 | 166 | -18.7 | 25.6 | n/a |
+| mm_oral_ode | ferx | MANTRA FO law (naive control) | TVKA | 0.66 | 166 | +9.9 | 13.1 | n/a |
+| mm_oral_ode | ferx | MANTRA FO law (naive control) | PROP_ERR | 0.66 | 166 | +170.6 | 191.1 | n/a |
+| mm_oral_ode | ferx | MANTRA FO law (naive control) | omega[ETA_VMAX,ETA_VMAX] | 0.66 | 166 | -31.9 | 63.2 | n/a |
+| mm_oral_ode | ferx | MANTRA FO law (naive control) | omega[ETA_V,ETA_V] | 0.66 | 166 | +10.4 | 38.3 | n/a |
+| mm_oral_ode | mantra | MANTRA FO law (naive control) | TVVMAX | 0.69 | 172 | +475467928849617940819823833756779855824954814502553980303633979921625573911192538915444527904885904155619672422614129589864718757200008198157984489013248.0 | 6235703427417136903565013876695383845440023790170491145689295478638728308795771343143046341624705428874763280176687616493490326248943408256579191284170752.0 | n/a |
+| mm_oral_ode | mantra | MANTRA FO law (naive control) | TVKM | 0.69 | 172 | +2647293446100324482216081921108066793611054690683452793728141526112323866813477713157306691631498269701814804035497049083702433526841316735963357826252800.0 | inf | n/a |
+| mm_oral_ode | mantra | MANTRA FO law (naive control) | TVV | 0.69 | 172 | -20.3 | 27.3 | n/a |
+| mm_oral_ode | mantra | MANTRA FO law (naive control) | TVKA | 0.69 | 172 | +10.3 | 13.4 | n/a |
+| mm_oral_ode | mantra | MANTRA FO law (naive control) | PROP_ERR | 0.69 | 172 | +161.9 | 180.8 | n/a |
+| mm_oral_ode | mantra | MANTRA FO law (naive control) | omega[ETA_VMAX,ETA_VMAX] | 0.69 | 172 | -23.4 | 105.1 | n/a |
+| mm_oral_ode | mantra | MANTRA FO law (naive control) | omega[ETA_V,ETA_V] | 0.69 | 172 | +14.7 | 53.9 | n/a |
+| warfarin_block_omega_laplace | ferx | MANTRA expected-curvature Laplace | TVCL | 1.00 | 250 | -0.5 | 8.8 | 0.90 |
+| warfarin_block_omega_laplace | ferx | MANTRA expected-curvature Laplace | TVV | 1.00 | 250 | -0.4 | 6.2 | 0.91 |
+| warfarin_block_omega_laplace | ferx | MANTRA expected-curvature Laplace | TVKA | 1.00 | 250 | +0.4 | 19.1 | 0.86 |
+| warfarin_block_omega_laplace | ferx | MANTRA expected-curvature Laplace | PROP_ERR | 1.00 | 250 | +0.3 | 7.6 | 0.98 |
+| warfarin_block_omega_laplace | ferx | MANTRA expected-curvature Laplace | omega[ETA_CL,ETA_CL] | 1.00 | 250 | -10.9 | 45.0 | 0.78 |
+| warfarin_block_omega_laplace | ferx | MANTRA expected-curvature Laplace | omega[ETA_V,ETA_V] | 1.00 | 250 | -9.8 | 45.4 | 0.79 |
+| warfarin_block_omega_laplace | ferx | MANTRA expected-curvature Laplace | omega[ETA_KA,ETA_KA] | 1.00 | 250 | -11.6 | 41.1 | 0.78 |
+| warfarin_block_omega_laplace | mantra | MANTRA expected-curvature Laplace | TVCL | 1.00 | 250 | +1.1 | 9.5 | 0.89 |
+| warfarin_block_omega_laplace | mantra | MANTRA expected-curvature Laplace | TVV | 1.00 | 250 | +0.0 | 6.4 | 0.90 |
+| warfarin_block_omega_laplace | mantra | MANTRA expected-curvature Laplace | TVKA | 1.00 | 250 | -1.2 | 18.5 | 0.86 |
+| warfarin_block_omega_laplace | mantra | MANTRA expected-curvature Laplace | PROP_ERR | 1.00 | 250 | -0.5 | 7.8 | 0.93 |
+| warfarin_block_omega_laplace | mantra | MANTRA expected-curvature Laplace | omega[ETA_CL,ETA_CL] | 1.00 | 250 | -9.6 | 42.2 | 0.81 |
+| warfarin_block_omega_laplace | mantra | MANTRA expected-curvature Laplace | omega[ETA_V,ETA_V] | 1.00 | 250 | -10.0 | 41.9 | 0.80 |
+| warfarin_block_omega_laplace | mantra | MANTRA expected-curvature Laplace | omega[ETA_KA,ETA_KA] | 1.00 | 250 | -8.0 | 42.2 | 0.80 |
+| warfarin_block_omega_laplace | ferx | FeRx FOCE-I | TVCL | 1.00 | 250 | -0.5 | 8.8 | 0.90 |
+| warfarin_block_omega_laplace | ferx | FeRx FOCE-I | TVV | 1.00 | 250 | -0.4 | 6.2 | 0.91 |
+| warfarin_block_omega_laplace | ferx | FeRx FOCE-I | TVKA | 1.00 | 250 | +0.4 | 19.1 | 0.86 |
+| warfarin_block_omega_laplace | ferx | FeRx FOCE-I | PROP_ERR | 1.00 | 250 | +0.3 | 7.6 | 0.98 |
+| warfarin_block_omega_laplace | ferx | FeRx FOCE-I | omega[ETA_CL,ETA_CL] | 1.00 | 250 | -10.9 | 45.0 | n/a |
+| warfarin_block_omega_laplace | ferx | FeRx FOCE-I | omega[ETA_V,ETA_V] | 1.00 | 250 | -9.8 | 45.4 | n/a |
+| warfarin_block_omega_laplace | ferx | FeRx FOCE-I | omega[ETA_KA,ETA_KA] | 1.00 | 250 | -11.6 | 41.1 | n/a |
+| warfarin_block_omega_laplace | mantra | FeRx FOCE-I | TVCL | 1.00 | 250 | +1.1 | 9.5 | 0.89 |
+| warfarin_block_omega_laplace | mantra | FeRx FOCE-I | TVV | 1.00 | 250 | +0.0 | 6.4 | 0.90 |
+| warfarin_block_omega_laplace | mantra | FeRx FOCE-I | TVKA | 1.00 | 250 | -1.2 | 18.5 | 0.86 |
+| warfarin_block_omega_laplace | mantra | FeRx FOCE-I | PROP_ERR | 1.00 | 250 | -0.5 | 7.8 | 0.93 |
+| warfarin_block_omega_laplace | mantra | FeRx FOCE-I | omega[ETA_CL,ETA_CL] | 1.00 | 250 | -9.6 | 42.2 | n/a |
+| warfarin_block_omega_laplace | mantra | FeRx FOCE-I | omega[ETA_V,ETA_V] | 1.00 | 250 | -10.0 | 41.9 | n/a |
+| warfarin_block_omega_laplace | mantra | FeRx FOCE-I | omega[ETA_KA,ETA_KA] | 1.00 | 250 | -8.0 | 42.2 | n/a |
+| warfarin_block_omega_laplace | ferx | MANTRA conditional FO law | TVCL | 1.00 | 249 | -2.6 | 10.5 | 0.82 |
+| warfarin_block_omega_laplace | ferx | MANTRA conditional FO law | TVV | 1.00 | 249 | -0.0 | 6.6 | 0.89 |
+| warfarin_block_omega_laplace | ferx | MANTRA conditional FO law | TVKA | 1.00 | 249 | -0.8 | 20.5 | 0.82 |
+| warfarin_block_omega_laplace | ferx | MANTRA conditional FO law | PROP_ERR | 1.00 | 249 | +2.6 | 9.2 | 0.98 |
+| warfarin_block_omega_laplace | ferx | MANTRA conditional FO law | omega[ETA_CL,ETA_CL] | 1.00 | 249 | -7.0 | 48.3 | 0.79 |
+| warfarin_block_omega_laplace | ferx | MANTRA conditional FO law | omega[ETA_V,ETA_V] | 1.00 | 249 | -8.8 | 45.9 | 0.79 |
+| warfarin_block_omega_laplace | ferx | MANTRA conditional FO law | omega[ETA_KA,ETA_KA] | 1.00 | 249 | -9.7 | 42.5 | 0.79 |
+| warfarin_block_omega_laplace | mantra | MANTRA conditional FO law | TVCL | 1.00 | 250 | -0.7 | 10.2 | 0.84 |
+| warfarin_block_omega_laplace | mantra | MANTRA conditional FO law | TVV | 1.00 | 250 | +0.2 | 6.9 | 0.86 |
+| warfarin_block_omega_laplace | mantra | MANTRA conditional FO law | TVKA | 1.00 | 250 | -3.2 | 20.1 | 0.79 |
+| warfarin_block_omega_laplace | mantra | MANTRA conditional FO law | PROP_ERR | 1.00 | 250 | +2.4 | 9.7 | 0.98 |
+| warfarin_block_omega_laplace | mantra | MANTRA conditional FO law | omega[ETA_CL,ETA_CL] | 1.00 | 250 | -5.9 | 46.8 | 0.83 |
+| warfarin_block_omega_laplace | mantra | MANTRA conditional FO law | omega[ETA_V,ETA_V] | 1.00 | 250 | -9.1 | 42.3 | 0.80 |
+| warfarin_block_omega_laplace | mantra | MANTRA conditional FO law | omega[ETA_KA,ETA_KA] | 1.00 | 250 | -5.5 | 44.2 | 0.82 |
+| warfarin_block_omega_laplace | ferx | FeRx FOCE | TVCL | 1.00 | 250 | -2.7 | 10.6 | 0.82 |
+| warfarin_block_omega_laplace | ferx | FeRx FOCE | TVV | 1.00 | 250 | -0.0 | 6.6 | 0.90 |
+| warfarin_block_omega_laplace | ferx | FeRx FOCE | TVKA | 1.00 | 250 | -0.8 | 20.5 | 0.83 |
+| warfarin_block_omega_laplace | ferx | FeRx FOCE | PROP_ERR | 1.00 | 250 | +2.6 | 9.2 | 0.99 |
+| warfarin_block_omega_laplace | ferx | FeRx FOCE | omega[ETA_CL,ETA_CL] | 1.00 | 250 | -6.7 | 48.3 | n/a |
+| warfarin_block_omega_laplace | ferx | FeRx FOCE | omega[ETA_V,ETA_V] | 1.00 | 250 | -9.0 | 45.9 | n/a |
+| warfarin_block_omega_laplace | ferx | FeRx FOCE | omega[ETA_KA,ETA_KA] | 1.00 | 250 | -9.7 | 42.4 | n/a |
+| warfarin_block_omega_laplace | mantra | FeRx FOCE | TVCL | 1.00 | 250 | -0.7 | 10.2 | 0.84 |
+| warfarin_block_omega_laplace | mantra | FeRx FOCE | TVV | 1.00 | 250 | +0.2 | 6.9 | 0.88 |
+| warfarin_block_omega_laplace | mantra | FeRx FOCE | TVKA | 1.00 | 250 | -3.2 | 20.1 | 0.80 |
+| warfarin_block_omega_laplace | mantra | FeRx FOCE | PROP_ERR | 1.00 | 250 | +2.4 | 9.7 | 0.98 |
+| warfarin_block_omega_laplace | mantra | FeRx FOCE | omega[ETA_CL,ETA_CL] | 1.00 | 250 | -5.9 | 46.8 | n/a |
+| warfarin_block_omega_laplace | mantra | FeRx FOCE | omega[ETA_V,ETA_V] | 1.00 | 250 | -9.1 | 42.3 | n/a |
+| warfarin_block_omega_laplace | mantra | FeRx FOCE | omega[ETA_KA,ETA_KA] | 1.00 | 250 | -5.5 | 44.2 | n/a |
+| warfarin_block_omega_laplace | ferx | MANTRA FO law (naive control) | TVCL | 1.00 | 250 | -2.1 | 9.9 | 0.70 |
+| warfarin_block_omega_laplace | ferx | MANTRA FO law (naive control) | TVV | 1.00 | 250 | +0.6 | 6.7 | 0.84 |
+| warfarin_block_omega_laplace | ferx | MANTRA FO law (naive control) | TVKA | 1.00 | 250 | -0.3 | 18.8 | 0.50 |
+| warfarin_block_omega_laplace | ferx | MANTRA FO law (naive control) | PROP_ERR | 1.00 | 250 | +99.6 | 109.7 | 0.01 |
+| warfarin_block_omega_laplace | ferx | MANTRA FO law (naive control) | omega[ETA_CL,ETA_CL] | 1.00 | 250 | -10.8 | 45.9 | 0.79 |
+| warfarin_block_omega_laplace | ferx | MANTRA FO law (naive control) | omega[ETA_V,ETA_V] | 1.00 | 250 | -9.9 | 46.8 | 0.78 |
+| warfarin_block_omega_laplace | ferx | MANTRA FO law (naive control) | omega[ETA_KA,ETA_KA] | 1.00 | 250 | -20.1 | 38.3 | 0.78 |
+| warfarin_block_omega_laplace | mantra | MANTRA FO law (naive control) | TVCL | 1.00 | 250 | -0.7 | 9.7 | 0.67 |
+| warfarin_block_omega_laplace | mantra | MANTRA FO law (naive control) | TVV | 1.00 | 250 | +1.3 | 6.7 | 0.86 |
+| warfarin_block_omega_laplace | mantra | MANTRA FO law (naive control) | TVKA | 1.00 | 250 | -1.2 | 19.2 | 0.42 |
+| warfarin_block_omega_laplace | mantra | MANTRA FO law (naive control) | PROP_ERR | 1.00 | 250 | +106.3 | 116.9 | 0.01 |
+| warfarin_block_omega_laplace | mantra | MANTRA FO law (naive control) | omega[ETA_CL,ETA_CL] | 1.00 | 250 | -9.8 | 42.4 | 0.81 |
+| warfarin_block_omega_laplace | mantra | MANTRA FO law (naive control) | omega[ETA_V,ETA_V] | 1.00 | 250 | -9.9 | 43.4 | 0.80 |
+| warfarin_block_omega_laplace | mantra | MANTRA FO law (naive control) | omega[ETA_KA,ETA_KA] | 1.00 | 250 | -13.8 | 38.3 | 0.80 |
+| warfarin_laplace | ferx | MANTRA expected-curvature Laplace | TVCL | 1.00 | 250 | -0.5 | 8.8 | 0.90 |
+| warfarin_laplace | ferx | MANTRA expected-curvature Laplace | TVV | 1.00 | 250 | -0.2 | 6.1 | 0.91 |
+| warfarin_laplace | ferx | MANTRA expected-curvature Laplace | TVKA | 1.00 | 250 | +0.6 | 19.3 | 0.86 |
+| warfarin_laplace | ferx | MANTRA expected-curvature Laplace | PROP_ERR | 1.00 | 250 | +0.3 | 7.6 | 0.98 |
+| warfarin_laplace | ferx | MANTRA expected-curvature Laplace | omega[ETA_CL,ETA_CL] | 1.00 | 250 | -10.9 | 45.0 | 0.78 |
+| warfarin_laplace | ferx | MANTRA expected-curvature Laplace | omega[ETA_V,ETA_V] | 1.00 | 250 | -10.8 | 43.9 | 0.81 |
+| warfarin_laplace | ferx | MANTRA expected-curvature Laplace | omega[ETA_KA,ETA_KA] | 1.00 | 250 | -12.0 | 40.7 | 0.77 |
+| warfarin_laplace | mantra | MANTRA expected-curvature Laplace | TVCL | 1.00 | 250 | +1.1 | 9.5 | 0.89 |
+| warfarin_laplace | mantra | MANTRA expected-curvature Laplace | TVV | 1.00 | 250 | -0.1 | 6.3 | 0.87 |
+| warfarin_laplace | mantra | MANTRA expected-curvature Laplace | TVKA | 1.00 | 250 | -1.2 | 18.3 | 0.87 |
+| warfarin_laplace | mantra | MANTRA expected-curvature Laplace | PROP_ERR | 1.00 | 250 | -0.5 | 7.8 | 0.94 |
+| warfarin_laplace | mantra | MANTRA expected-curvature Laplace | omega[ETA_CL,ETA_CL] | 1.00 | 250 | -9.6 | 42.3 | 0.81 |
+| warfarin_laplace | mantra | MANTRA expected-curvature Laplace | omega[ETA_V,ETA_V] | 1.00 | 250 | -10.5 | 42.3 | 0.81 |
+| warfarin_laplace | mantra | MANTRA expected-curvature Laplace | omega[ETA_KA,ETA_KA] | 1.00 | 250 | -7.9 | 41.3 | 0.82 |
+| warfarin_laplace | ferx | FeRx FOCE-I | TVCL | 1.00 | 250 | -0.5 | 8.8 | 0.90 |
+| warfarin_laplace | ferx | FeRx FOCE-I | TVV | 1.00 | 250 | -0.2 | 6.1 | 0.91 |
+| warfarin_laplace | ferx | FeRx FOCE-I | TVKA | 1.00 | 250 | +0.6 | 19.3 | 0.86 |
+| warfarin_laplace | ferx | FeRx FOCE-I | PROP_ERR | 1.00 | 250 | +0.3 | 7.6 | 0.98 |
+| warfarin_laplace | ferx | FeRx FOCE-I | omega[ETA_CL,ETA_CL] | 1.00 | 250 | -10.9 | 45.0 | n/a |
+| warfarin_laplace | ferx | FeRx FOCE-I | omega[ETA_V,ETA_V] | 1.00 | 250 | -10.8 | 43.9 | n/a |
+| warfarin_laplace | ferx | FeRx FOCE-I | omega[ETA_KA,ETA_KA] | 1.00 | 250 | -12.0 | 40.7 | n/a |
+| warfarin_laplace | mantra | FeRx FOCE-I | TVCL | 1.00 | 250 | +1.1 | 9.5 | 0.89 |
+| warfarin_laplace | mantra | FeRx FOCE-I | TVV | 1.00 | 250 | -0.1 | 6.3 | 0.87 |
+| warfarin_laplace | mantra | FeRx FOCE-I | TVKA | 1.00 | 250 | -1.2 | 18.3 | 0.87 |
+| warfarin_laplace | mantra | FeRx FOCE-I | PROP_ERR | 1.00 | 250 | -0.5 | 7.8 | 0.94 |
+| warfarin_laplace | mantra | FeRx FOCE-I | omega[ETA_CL,ETA_CL] | 1.00 | 250 | -9.6 | 42.3 | n/a |
+| warfarin_laplace | mantra | FeRx FOCE-I | omega[ETA_V,ETA_V] | 1.00 | 250 | -10.5 | 42.3 | n/a |
+| warfarin_laplace | mantra | FeRx FOCE-I | omega[ETA_KA,ETA_KA] | 1.00 | 250 | -7.9 | 41.3 | n/a |
+| warfarin_laplace | ferx | MANTRA conditional FO law | TVCL | 1.00 | 250 | -2.8 | 10.5 | 0.80 |
+| warfarin_laplace | ferx | MANTRA conditional FO law | TVV | 1.00 | 250 | +0.6 | 6.9 | 0.87 |
+| warfarin_laplace | ferx | MANTRA conditional FO law | TVKA | 1.00 | 250 | -0.2 | 20.7 | 0.82 |
+| warfarin_laplace | ferx | MANTRA conditional FO law | PROP_ERR | 1.00 | 250 | +2.1 | 9.0 | 0.98 |
+| warfarin_laplace | ferx | MANTRA conditional FO law | omega[ETA_CL,ETA_CL] | 1.00 | 250 | -6.4 | 48.1 | 0.80 |
+| warfarin_laplace | ferx | MANTRA conditional FO law | omega[ETA_V,ETA_V] | 1.00 | 250 | -9.1 | 44.9 | 0.82 |
+| warfarin_laplace | ferx | MANTRA conditional FO law | omega[ETA_KA,ETA_KA] | 1.00 | 250 | -10.1 | 41.9 | 0.79 |
+| warfarin_laplace | mantra | MANTRA conditional FO law | TVCL | 1.00 | 249 | -0.8 | 10.1 | 0.82 |
+| warfarin_laplace | mantra | MANTRA conditional FO law | TVV | 1.00 | 249 | +0.5 | 6.9 | 0.85 |
+| warfarin_laplace | mantra | MANTRA conditional FO law | TVKA | 1.00 | 249 | -2.9 | 19.8 | 0.81 |
+| warfarin_laplace | mantra | MANTRA conditional FO law | PROP_ERR | 1.00 | 249 | +2.0 | 9.5 | 0.97 |
+| warfarin_laplace | mantra | MANTRA conditional FO law | omega[ETA_CL,ETA_CL] | 1.00 | 249 | -5.5 | 46.3 | 0.84 |
+| warfarin_laplace | mantra | MANTRA conditional FO law | omega[ETA_V,ETA_V] | 1.00 | 249 | -9.0 | 43.2 | 0.81 |
+| warfarin_laplace | mantra | MANTRA conditional FO law | omega[ETA_KA,ETA_KA] | 1.00 | 249 | -5.3 | 43.2 | 0.84 |
+| warfarin_laplace | ferx | FeRx FOCE | TVCL | 1.00 | 250 | -2.8 | 10.5 | 0.81 |
+| warfarin_laplace | ferx | FeRx FOCE | TVV | 1.00 | 250 | +0.6 | 6.9 | 0.88 |
+| warfarin_laplace | ferx | FeRx FOCE | TVKA | 1.00 | 250 | -0.2 | 20.7 | 0.82 |
+| warfarin_laplace | ferx | FeRx FOCE | PROP_ERR | 1.00 | 250 | +2.1 | 9.0 | 0.98 |
+| warfarin_laplace | ferx | FeRx FOCE | omega[ETA_CL,ETA_CL] | 1.00 | 250 | -6.4 | 48.1 | n/a |
+| warfarin_laplace | ferx | FeRx FOCE | omega[ETA_V,ETA_V] | 1.00 | 250 | -9.1 | 44.9 | n/a |
+| warfarin_laplace | ferx | FeRx FOCE | omega[ETA_KA,ETA_KA] | 1.00 | 250 | -10.1 | 41.9 | n/a |
+| warfarin_laplace | mantra | FeRx FOCE | TVCL | 1.00 | 250 | -0.7 | 10.1 | 0.84 |
+| warfarin_laplace | mantra | FeRx FOCE | TVV | 1.00 | 250 | +0.5 | 6.9 | 0.85 |
+| warfarin_laplace | mantra | FeRx FOCE | TVKA | 1.00 | 250 | -2.8 | 19.8 | 0.82 |
+| warfarin_laplace | mantra | FeRx FOCE | PROP_ERR | 1.00 | 250 | +2.0 | 9.5 | 0.97 |
+| warfarin_laplace | mantra | FeRx FOCE | omega[ETA_CL,ETA_CL] | 1.00 | 250 | -5.7 | 46.2 | n/a |
+| warfarin_laplace | mantra | FeRx FOCE | omega[ETA_V,ETA_V] | 1.00 | 250 | -8.8 | 43.1 | n/a |
+| warfarin_laplace | mantra | FeRx FOCE | omega[ETA_KA,ETA_KA] | 1.00 | 250 | -5.4 | 43.2 | n/a |
+| warfarin_laplace | ferx | MANTRA FO law (naive control) | TVCL | 1.00 | 250 | -2.0 | 9.4 | 0.66 |
+| warfarin_laplace | ferx | MANTRA FO law (naive control) | TVV | 1.00 | 250 | +1.7 | 6.9 | 0.80 |
+| warfarin_laplace | ferx | MANTRA FO law (naive control) | TVKA | 1.00 | 250 | +0.1 | 19.2 | 0.52 |
+| warfarin_laplace | ferx | MANTRA FO law (naive control) | PROP_ERR | 1.00 | 250 | +133.8 | 147.4 | 0.00 |
+| warfarin_laplace | ferx | MANTRA FO law (naive control) | omega[ETA_CL,ETA_CL] | 1.00 | 250 | -15.7 | 43.6 | 0.76 |
+| warfarin_laplace | ferx | MANTRA FO law (naive control) | omega[ETA_V,ETA_V] | 1.00 | 250 | -12.3 | 45.3 | 0.81 |
+| warfarin_laplace | ferx | MANTRA FO law (naive control) | omega[ETA_KA,ETA_KA] | 1.00 | 250 | -15.6 | 40.8 | 0.79 |
+| warfarin_laplace | mantra | MANTRA FO law (naive control) | TVCL | 1.00 | 250 | -0.5 | 9.2 | 0.66 |
+| warfarin_laplace | mantra | MANTRA FO law (naive control) | TVV | 1.00 | 250 | +2.3 | 6.9 | 0.80 |
+| warfarin_laplace | mantra | MANTRA FO law (naive control) | TVKA | 1.00 | 250 | -1.1 | 19.5 | 0.49 |
+| warfarin_laplace | mantra | MANTRA FO law (naive control) | PROP_ERR | 1.00 | 250 | +142.6 | 155.8 | 0.00 |
+| warfarin_laplace | mantra | MANTRA FO law (naive control) | omega[ETA_CL,ETA_CL] | 1.00 | 250 | -14.6 | 40.2 | 0.79 |
+| warfarin_laplace | mantra | MANTRA FO law (naive control) | omega[ETA_V,ETA_V] | 1.00 | 250 | -13.0 | 43.8 | 0.77 |
+| warfarin_laplace | mantra | MANTRA FO law (naive control) | omega[ETA_KA,ETA_KA] | 1.00 | 250 | -7.2 | 42.6 | 0.84 |
 
 ## AGQ node-ladder audit (q <= 3)
 
