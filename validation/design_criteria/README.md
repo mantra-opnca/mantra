@@ -33,19 +33,19 @@ times (ten starts).
 <!-- criteria:start -->
 | criterion | baseline value: abs. difference | baseline time gradient: max rel. difference | selected times (h) | times: max abs. difference to the oracle | value: mantra - oracle | starts agreeing |
 |---|---:|---:|---|---:|---:|---:|
-| D, full | 7.1e-15 | 3.6e-15 | 0.2240, 2.7563, 7.3907, 17.0936 | 1.6e-8 | 7.1e-15 | 5 of 8 |
-| Ds (Schur over the variances) | 0 | 9.6e-15 | 0.1812, 1.6999, 5.1760, 14.2686 | 1.7e-8 | 0 | 7 of 8 |
-| D, principal fixed-effect block | 0 | 7.6e-15 | (evaluated only) | - | - | - |
-| A, identity weight (Schur) | 3.5e-18 | 1.6e-14 | 0.1761, 1.6259, 5.3904, 15.1289 | 1.1e-7 | -1.7e-18 | 5 of 8 |
-| c, log CL (Schur) | 0 | 2.5e-14 | 1.3050, 4.7207, 9.5367, 20.0560 | 1.2e-7 | -1.7e-18 | 2 of 8 |
-| D, natural chart | 7.1e-15 | 4.5e-15 | 0.2240, 2.7563, 7.3907, 17.0936 | 1.9e-8 | 1.4e-14 | 5 of 8 |
-| A, natural chart, identity weight | 8.9e-16 | 4.2e-15 | 1.9645, 3.8182, 3.8182, 14.2604 | 4.4e-4 | 7.2e-9 | 2 of 8 |
-| A, natural chart, transformed weight | 3.5e-18 | 8.8e-15 | 0.1761, 1.6259, 5.3904, 15.1289 | 9.8e-8 | 1.7e-18 | 5 of 8 |
-| c, log CL + log Ka (Schur) | 3.5e-18 | 7.5e-15 | 0.1510, 1.5470, 5.4373, 14.8683 | 7.6e-8 | -3.5e-18 | 2 of 8 |
-| c, natural chart, the same contrast untransformed (CL + Ka) | 1.4e-17 | 5.1e-14 | 0.1635, 1.5784, 5.3728, 10.0213 | 1.8e-10 | 0 | 4 of 8 |
-| c, natural chart, the contrast transformed (J^-T c) | 0 | 6.3e-15 | 0.1510, 1.5470, 5.4373, 14.8683 | 1.5e-7 | 1.7e-18 | 2 of 8 |
-| c, typical AUC over [0, 24] (estimand) | 6.2e-9 | 2.2e-7 | 1.3839, 4.4846, 9.3846, 20.0689 | 6.6e-8 | 4.4e-9 | 3 of 8 |
-| c, typical AUC, natural chart (estimand) | 6.2e-9 | 2.2e-7 | 1.3839, 4.4846, 9.3846, 20.0689 | 1.2e-7 | 4.4e-9 | 5 of 8 |
+| D, full | 7.1e-15 | 7.6e-15 | 0.2240, 2.7563, 7.3907, 17.0936 | 1.9e-8 | 0 | 5 of 8 |
+| Ds (Schur over the variances) | 0 | 7.4e-15 | 0.1812, 1.6999, 5.1760, 14.2686 | 1.7e-8 | 0 | 8 of 8 |
+| D, principal fixed-effect block | 0 | 6.5e-15 | (evaluated only) | - | - | - |
+| A, identity weight (Schur) | 0 | 7.2e-15 | 0.1761, 1.6259, 5.3904, 15.1289 | 8.1e-10 | 0 | 6 of 8 |
+| c, log CL (Schur) | 8.7e-19 | 1.4e-14 | 1.3050, 4.7207, 9.5367, 20.0560 | 1.2e-7 | -1.7e-18 | 3 of 8 |
+| D, natural chart | 7.1e-15 | 4.7e-15 | 0.2240, 2.7563, 7.3907, 17.0936 | 1.9e-8 | 7.1e-15 | 5 of 8 |
+| A, natural chart, identity weight | 8.9e-16 | 4.1e-15 | 1.9645, 3.8182, 3.8182, 14.2604 | 4.4e-4 | 7.2e-9 | 2 of 8 |
+| A, natural chart, transformed weight | 6.9e-18 | 5.8e-15 | 0.1761, 1.6259, 5.3904, 15.1289 | 9.8e-8 | 6.9e-18 | 6 of 8 |
+| c, log CL + log Ka (Schur) | 0 | 9.6e-15 | 0.1510, 1.5470, 5.4373, 14.8683 | 2.5e-9 | 0 | 3 of 8 |
+| c, natural chart, the same contrast untransformed (CL + Ka) | 1.4e-17 | 6.8e-14 | 0.1635, 1.5784, 5.3728, 10.0213 | 5.6e-8 | 2.8e-17 | 5 of 8 |
+| c, natural chart, the contrast transformed (J^-T c) | 1.7e-18 | 8.4e-15 | 0.1510, 1.5470, 5.4373, 14.8683 | 7.4e-8 | 1.7e-18 | 3 of 8 |
+| c, typical AUC over [0, 24] (estimand) | 6.2e-9 | 2.2e-7 | 1.3839, 4.4846, 9.3846, 20.0689 | 2.8e-7 | 4.4e-9 | 4 of 8 |
+| c, typical AUC, natural chart (estimand) | 6.2e-9 | 2.2e-7 | 1.3839, 4.4846, 9.3846, 20.0689 | 6.2e-8 | 4.4e-9 | 4 of 8 |
 <!-- criteria:end -->
 
 ![optima](assets/optima.png)
@@ -80,15 +80,15 @@ chart's.
 <!-- charts:start -->
 | comparison | value |
 |---|---:|
-| D-optimal times, operator vs natural chart: max abs. difference (h) | 3.4e-9 |
+| D-optimal times, operator vs natural chart: max abs. difference (h) | 4.9e-15 |
 | D value, natural minus operator chart, at the optimum | 18.035875538272 |
 | the same at the baseline | 18.035875538272 |
 | `2 ln abs(det J)` (oracle) | 18.035875538272 |
-| A-optimal times, operator chart vs natural chart with the transformed weight (h) | 5.4e-8 |
+| A-optimal times, operator chart vs natural chart with the transformed weight (h) | 6.0e-8 |
 | A-optimal times, operator chart vs natural chart with the identity weight (h) | 2.192 |
-| c-optimal times (log CL + log Ka), operator chart vs natural chart with the contrast transformed (h) | 7.5e-14 |
+| c-optimal times (log CL + log Ka), operator chart vs natural chart with the contrast transformed (h) | 1.5e-9 |
 | c-optimal times (log CL + log Ka), operator chart vs natural chart with the contrast untransformed (h) | 4.847 |
-| c-optimal times for the AUC estimand, operator vs natural chart (h) | 5.7e-8 |
+| c-optimal times for the AUC estimand, operator vs natural chart (h) | 3.0e-7 |
 <!-- charts:end -->
 
 ## Singularity
@@ -100,7 +100,7 @@ same); the ridge reports its size.
 <!-- singularity:start -->
 | policy | status | rank | value | what it says |
 |---|---|---:|---:|---|
-| `non_evaluable` | not_evaluable | - | - | world local: criterion: the reduced information is numerically rank deficient: lambda_min/lambda_max = -3.201098950740755e-17 < floor 1e-12 |
+| `non_evaluable` | not_evaluable | - | - | world local: criterion: the reduced information is numerically rank deficient: lambda_min/lambda_max = -9.615288417449692e-17 < floor 1e-12 |
 | `pseudo_inverse` | evaluable | 5 | 24.062774 | Moore-Penrose pseudo-inverse and pseudo-determinant over the 5 of 11 eigenvalues above 1e-10 times the largest |
 | `ridge` | evaluable | 11 | -58.830289 | ridge 1e-6 added to every diagonal entry |
 | oracle numerical rank (eigenvalues above 1e-10 of the largest) |  | 5 |  |  |

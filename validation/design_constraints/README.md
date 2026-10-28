@@ -31,9 +31,9 @@ one) in `(0, 24)` h; its unconstrained optimum is `(0.224, 2.756, 7.391, 17.094)
 |---|---|---|---|---|---:|---:|---:|---|
 | `windows` | one window per sample, three of them pressed | `all` | `all` | s1 0.4000, s2 2.8371, s3 7.0000, s4 14.0000 | 44.136920 | 2.4e-9 | 1.2e-7 | `window_start:s1`, `window_end:s3`, `window_end:s4` |
 | `spacing` | minimum spacing 4 h | `all` | `all` | s1 0.2037, s2 4.2037, s3 8.6529, s4 17.0371 | 44.245007 | 4.2e-9 | 1.6e-7 | `spacing:s1..s2` |
-| `fixed` | s2 fixed at 2 h | `all` | `all` | s1 0.2143, s2 2.0000, s3 6.7619, s4 17.1011 | 44.489116 | -1.4e-14 | 2.7e-8 | none |
+| `fixed` | s2 fixed at 2 h | `all` | `all` | s1 0.2143, s2 2.0000, s3 6.7619, s4 17.1011 | 44.489116 | -1.4e-14 | 1.6e-8 | none |
 | `optional_over_budget` | optional s5, budget 100 (24 x 4 samples = 96 fits; 5 = 120 does not) | `all` (infeasible), `-s5` | `-s5` | s1 0.2240, s2 2.7563, s3 7.3907, s4 17.0936 | 44.745942 | -7.1e-15 | 1.1e-7 | none |
-| `optional_within_budget` | optional s5, budget 130 (all five fit) | `all`, `-s5` | `all` | s1 0.2221, s2 2.3744, s3 4.2632, s4 14.3834, s5 17.5730 | 47.992411 | 0 | 1.5e-7 | none |
+| `optional_within_budget` | optional s5, budget 130 (all five fit) | `all`, `-s5` | `all` | s1 0.2221, s2 2.3744, s3 4.2632, s4 14.3834, s5 17.5730 | 47.992411 | 0 | 1.1e-7 | none |
 | `disjoint_windows` | s4 in (10, 13) or (20, 23) | `s4@w1`, `s4@w2` | `s4@w2` | s1 0.2222, s2 2.8183, s3 7.8117, s4 20.0000 | 44.403501 | 3.8e-9 | 1.1e-7 | `window_start:s4` |
 | `grid` | clinical grid of 14 times | `all` | `all` | s1 0.2500, s2 3.0000, s3 8.0000, s4 16.0000 | 44.648666 | 7.1e-15 | 0 | none |
 <!-- scenarios:end -->

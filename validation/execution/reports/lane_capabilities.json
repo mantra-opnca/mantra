@@ -85,7 +85,7 @@
       "second_order_in_lanes": true
     },
     {
-      "checked_in_models": 4,
+      "checked_in_models": 9,
       "doses_in_lanes": [],
       "kernel": "mammillary_linear",
       "plans": "an absorption model",
@@ -160,7 +160,7 @@
       "second_order_in_lanes": false
     }
   ],
-  "models_found": 348,
+  "models_found": 353,
   "models_not_compiled": 15,
   "passes": [
     {

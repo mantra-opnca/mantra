@@ -5,10 +5,10 @@
    "oracle_baseline_value": 42.640484285696196,
    "baseline_value_difference": 7.105427357601002e-15,
    "baseline_gradient": [
-    -2.2656726316228695,
-    1.0826466398112395,
-    0.13228264134743964,
-    0.5621834483625736
+    -2.265672631622868,
+    1.0826466398112387,
+    0.1322826413474411,
+    0.5621834483625743
    ],
    "oracle_baseline_gradient": [
     -2.2656726316228664,
@@ -16,12 +16,12 @@
     0.1322826413474401,
     0.5621834483625716
    ],
-   "baseline_gradient_max_relative_difference": 3.566944087746117e-15,
+   "baseline_gradient_max_relative_difference": 7.553528656403541e-15,
    "selected_times": [
-    0.22404578445969098,
-    2.7562563579918953,
-    7.390734594619309,
-    17.09364158256996
+    0.22404578436969375,
+    2.7562563573781502,
+    7.390734592728336,
+    17.093641579210384
    ],
    "oracle_times": [
     0.22404578347720105,
@@ -29,23 +29,23 @@
     7.3907345847759505,
     17.09364159870391
    ],
-   "max_abs_time_difference": 1.613395284039143e-08,
-   "selected_value": 44.745941606849016,
+   "max_abs_time_difference": 1.949352679275762e-08,
+   "selected_value": 44.74594160684901,
    "oracle_value": 44.74594160684901,
-   "selected_minus_oracle": 7.105427357601002e-15,
+   "selected_minus_oracle": 0.0,
    "agreeing_starts": 5,
    "starts": 8,
-   "converged": true
+   "converged": false
   },
   "ds_fixed": {
    "baseline_value": 16.09502164584459,
    "oracle_baseline_value": 16.09502164584459,
    "baseline_value_difference": 0.0,
    "baseline_gradient": [
-    -0.6672053709909663,
-    0.042790058126291115,
-    -0.10980518779801882,
-    0.07525635334952549
+    -0.6672053709909671,
+    0.04279005812629097,
+    -0.10980518779801868,
+    0.07525635334952555
    ],
    "oracle_baseline_gradient": [
     -0.6672053709909661,
@@ -53,12 +53,12 @@
     -0.10980518779801832,
     0.07525635334952499
    ],
-   "baseline_gradient_max_relative_difference": 9.567520079599744e-15,
+   "baseline_gradient_max_relative_difference": 7.376274395523605e-15,
    "selected_times": [
-    0.18120970939323663,
-    1.6999377649886793,
-    5.176029210613378,
-    14.268600154229997
+    0.18120970939323672,
+    1.69993776498868,
+    5.176029210613379,
+    14.268600154229995
    ],
    "oracle_times": [
     0.18120971514457215,
@@ -66,11 +66,11 @@
     5.1760292273360635,
     14.268600157744842
    ],
-   "max_abs_time_difference": 1.6722685458603337e-08,
+   "max_abs_time_difference": 1.6722684570424917e-08,
    "selected_value": 16.407487374955615,
    "oracle_value": 16.407487374955615,
    "selected_minus_oracle": 0.0,
-   "agreeing_starts": 7,
+   "agreeing_starts": 8,
    "starts": 8,
    "converged": false
   },
@@ -80,9 +80,9 @@
    "baseline_value_difference": 0.0,
    "baseline_gradient": [
     -0.9711530752347808,
-    0.07349418738847731,
-    -0.06383097375057882,
-    0.08582014926211941
+    0.07349418738847716,
+    -0.06383097375057875,
+    0.08582014926211953
    ],
    "oracle_baseline_gradient": [
     -0.97115307523478,
@@ -90,17 +90,17 @@
     -0.06383097375057833,
     0.085820149262119
    ],
-   "baseline_gradient_max_relative_difference": 7.609512196562803e-15
+   "baseline_gradient_max_relative_difference": 6.52243902562526e-15
   },
   "a_fixed": {
-   "baseline_value": -0.017550372105205242,
+   "baseline_value": -0.01755037210520524,
    "oracle_baseline_value": -0.01755037210520524,
-   "baseline_value_difference": 3.469446951953614e-18,
+   "baseline_value_difference": 0.0,
    "baseline_gradient": [
-    -0.007200948560807079,
-    -0.0002637993835127655,
-    -0.0008665911677842867,
-    0.0005256639029947658
+    -0.007200948560807084,
+    -0.0002637993835127679,
+    -0.0008665911677842855,
+    0.0005256639029947663
    ],
    "oracle_baseline_gradient": [
     -0.007200948560807076,
@@ -108,12 +108,12 @@
     -0.0008665911677842818,
     0.0005256639029947625
    ],
-   "baseline_gradient_max_relative_difference": 1.5617808505020573e-14,
+   "baseline_gradient_max_relative_difference": 7.218885645524483e-15,
    "selected_times": [
-    0.1760648105958857,
-    1.625865064875298,
-    5.390372936364601,
-    15.12885126533661
+    0.17606481313710515,
+    1.6258650721163204,
+    5.390372951923557,
+    15.128851379674593
    ],
    "oracle_times": [
     0.17606481314508754,
@@ -121,23 +121,23 @@
     5.3903729527331805,
     15.128851379415025
    ],
-   "max_abs_time_difference": 1.1407841427057974e-07,
-   "selected_value": -0.014821516676782448,
+   "max_abs_time_difference": 8.096234793697477e-10,
+   "selected_value": -0.014821516676782446,
    "oracle_value": -0.014821516676782446,
-   "selected_minus_oracle": -1.734723475976807e-18,
-   "agreeing_starts": 5,
+   "selected_minus_oracle": 0.0,
+   "agreeing_starts": 6,
    "starts": 8,
    "converged": true
   },
   "c_log_cl": {
-   "baseline_value": -0.0041188920269753055,
+   "baseline_value": -0.004118892026975306,
    "oracle_baseline_value": -0.0041188920269753055,
-   "baseline_value_difference": 0.0,
+   "baseline_value_difference": 8.673617379884035e-19,
    "baseline_gradient": [
-    1.9889248791765156e-05,
-    4.202558582178311e-05,
-    2.004611044167631e-05,
-    -1.834058599720721e-05
+    1.9889248791765275e-05,
+    4.2025585821783124e-05,
+    2.0046110441676808e-05,
+    -1.834058599720715e-05
    ],
    "oracle_baseline_gradient": [
     1.9889248791765556e-05,
@@ -145,7 +145,7 @@
     2.0046110441676808e-05,
     -1.834058599720735e-05
    ],
-   "baseline_gradient_max_relative_difference": 2.4845486830704474e-14,
+   "baseline_gradient_max_relative_difference": 1.413904272768989e-14,
    "contrast": [
     1.0,
     0.0,
@@ -153,10 +153,10 @@
    ],
    "contrast_provenance": "explicit contrast",
    "selected_times": [
-    1.304985470586658,
-    4.720683484445866,
-    9.536661840167799,
-    20.055956443517353
+    1.3049854703843522,
+    4.720683485502239,
+    9.536661840228367,
+    20.05595644390575
    ],
    "oracle_times": [
     1.304985484330861,
@@ -164,11 +164,11 @@
     9.536661818677484,
     20.055956331642122
    ],
-   "max_abs_time_difference": 1.1798266807971913e-07,
+   "max_abs_time_difference": 1.1903904084675787e-07,
    "selected_value": -0.004014401611217179,
    "oracle_value": -0.0040144016112171775,
    "selected_minus_oracle": -1.734723475976807e-18,
-   "agreeing_starts": 2,
+   "agreeing_starts": 3,
    "starts": 8,
    "converged": true
   },
@@ -177,10 +177,10 @@
    "oracle_baseline_value": 60.67635982396792,
    "baseline_value_difference": 7.105427357601002e-15,
    "baseline_gradient": [
-    -2.2656726316228664,
-    1.082646639811238,
-    0.13228264134744033,
-    0.5621834483625738
+    -2.2656726316228677,
+    1.0826466398112382,
+    0.1322826413474414,
+    0.562183448362574
    ],
    "oracle_baseline_gradient": [
     -2.265672631622867,
@@ -188,11 +188,11 @@
     0.13228264134744078,
     0.5621834483625713
    ],
-   "baseline_gradient_max_relative_difference": 4.542134714345081e-15,
+   "baseline_gradient_max_relative_difference": 4.739618832360084e-15,
    "selected_times": [
-    0.22404578436969405,
-    2.7562563573781467,
-    7.390734592728334,
+    0.2240457843696934,
+    2.7562563573781453,
+    7.390734592728336,
     17.093641579210384
    ],
    "oracle_times": [
@@ -202,9 +202,9 @@
     17.093641598703897
    ],
    "max_abs_time_difference": 1.9493512581902905e-08,
-   "selected_value": 62.78181714512073,
+   "selected_value": 62.781817145120726,
    "oracle_value": 62.78181714512072,
-   "selected_minus_oracle": 1.4210854715202004e-14,
+   "selected_minus_oracle": 7.105427357601002e-15,
    "agreeing_starts": 5,
    "starts": 8,
    "converged": true
@@ -214,10 +214,10 @@
    "oracle_baseline_value": -1.3631391540122069,
    "baseline_value_difference": 8.881784197001252e-16,
    "baseline_gradient": [
-    -0.10511536128423726,
-    0.20656711773899594,
+    -0.10511536128423712,
+    0.20656711773899608,
     -0.1121980681746306,
-    0.050638247711633305
+    0.05063824771163342
    ],
    "oracle_baseline_gradient": [
     -0.10511536128423682,
@@ -225,12 +225,12 @@
     -0.1121980681746304,
     0.050638247711633215
    ],
-   "baseline_gradient_max_relative_difference": 4.224779370250412e-15,
+   "baseline_gradient_max_relative_difference": 4.110861384909145e-15,
    "selected_times": [
-    1.964496723928857,
-    3.818190729167495,
-    3.8182399923892416,
-    14.260441764405295
+    1.9644967239392073,
+    3.8181895375427786,
+    3.818241184046776,
+    14.260441764460742
    ],
    "oracle_times": [
     1.9644878436868374,
@@ -238,23 +238,23 @@
     3.8186752030746165,
     14.260357973333342
    ],
-   "max_abs_time_difference": 0.0004416310904478138,
-   "selected_value": -1.1057383503664158,
+   "max_abs_time_difference": 0.0004404394657315791,
+   "selected_value": -1.105738350368467,
    "oracle_value": -1.105738357529967,
-   "selected_minus_oracle": 7.1635513076984125e-09,
+   "selected_minus_oracle": 7.161500059638115e-09,
    "agreeing_starts": 2,
    "starts": 8,
    "converged": true
   },
   "a_fixed_natural_transformed": {
-   "baseline_value": -0.01755037210520524,
+   "baseline_value": -0.017550372105205235,
    "oracle_baseline_value": -0.017550372105205242,
-   "baseline_value_difference": 3.469446951953614e-18,
+   "baseline_value_difference": 6.938893903907228e-18,
    "baseline_gradient": [
-    -0.0072009485608070765,
-    -0.00026379938351276663,
-    -0.0008665911677842866,
-    0.000525663902994765
+    -0.007200948560807084,
+    -0.0002637993835127681,
+    -0.0008665911677842844,
+    0.0005256639029947655
    ],
    "oracle_baseline_gradient": [
     -0.007200948560807074,
@@ -262,12 +262,12 @@
     -0.0008665911677842828,
     0.0005256639029947625
    ],
-   "baseline_gradient_max_relative_difference": 8.836391654156397e-15,
+   "baseline_gradient_max_relative_difference": 5.775108516419586e-15,
    "selected_times": [
-    0.17606481269338514,
-    1.6258650726275046,
-    5.3903729505309865,
-    15.128851319242928
+    0.17606481269338448,
+    1.625865072627505,
+    5.390372950530992,
+    15.128851319242917
    ],
    "oracle_times": [
     0.17606481377014516,
@@ -275,23 +275,23 @@
     5.3903729809529715,
     15.128851417576001
    ],
-   "max_abs_time_difference": 9.833307323958707e-08,
-   "selected_value": -0.014821516676782448,
+   "max_abs_time_difference": 9.83330838977281e-08,
+   "selected_value": -0.014821516676782442,
    "oracle_value": -0.01482151667678245,
-   "selected_minus_oracle": 1.734723475976807e-18,
-   "agreeing_starts": 5,
+   "selected_minus_oracle": 6.938893903907228e-18,
+   "agreeing_starts": 6,
    "starts": 8,
    "converged": true
   },
   "c_sum_operator": {
-   "baseline_value": -0.014768315051379667,
+   "baseline_value": -0.014768315051379663,
    "oracle_baseline_value": -0.014768315051379663,
-   "baseline_value_difference": 3.469446951953614e-18,
+   "baseline_value_difference": 0.0,
    "baseline_gradient": [
-    -0.0071964636278621,
-    -0.0004780714675799835,
-    -0.000872114261202301,
-    0.00031027845905651447
+    -0.007196463627862099,
+    -0.00047807146757998574,
+    -0.0008721142612022987,
+    0.00031027845905651517
    ],
    "oracle_baseline_gradient": [
     -0.007196463627862092,
@@ -299,7 +299,7 @@
     -0.0008721142612022956,
     0.0003102784590565122
    ],
-   "baseline_gradient_max_relative_difference": 7.483958804974163e-15,
+   "baseline_gradient_max_relative_difference": 9.609290904052398e-15,
    "contrast": [
     1.0,
     0.0,
@@ -307,10 +307,10 @@
    ],
    "contrast_provenance": "explicit contrast",
    "selected_times": [
-    0.15096177240061176,
-    1.5469970185416433,
-    5.437294102995444,
-    14.868269218365661
+    0.1509617756471341,
+    1.5469970335237493,
+    5.4372941187937025,
+    14.868269291433432
    ],
    "oracle_times": [
     0.15096177564528546,
@@ -318,11 +318,11 @@
     5.437294118874615,
     14.86826929398108
    ],
-   "max_abs_time_difference": 7.561541792711068e-08,
-   "selected_value": -0.011746753243749061,
+   "max_abs_time_difference": 2.5476474263541604e-09,
+   "selected_value": -0.011746753243749058,
    "oracle_value": -0.011746753243749058,
-   "selected_minus_oracle": -3.469446951953614e-18,
-   "agreeing_starts": 2,
+   "selected_minus_oracle": 0.0,
+   "agreeing_starts": 3,
    "starts": 8,
    "converged": true
   },
@@ -331,10 +331,10 @@
    "oracle_baseline_value": -0.08266283568903533,
    "baseline_value_difference": 1.3877787807814457e-17,
    "baseline_gradient": [
-    -0.010859433942056594,
-    0.0009429923398200546,
-    -0.0019203400809260566,
-    -0.00012116510088300178
+    -0.010859433942056592,
+    0.0009429923398200527,
+    -0.0019203400809260397,
+    -0.00012116510088299972
    ],
    "oracle_baseline_gradient": [
     -0.010859433942056589,
@@ -342,7 +342,7 @@
     -0.0019203400809260464,
     -0.00012116510088300793
    ],
-   "baseline_gradient_max_relative_difference": 5.078068919198256e-14,
+   "baseline_gradient_max_relative_difference": 6.778215341484897e-14,
    "contrast": [
     1.0,
     0.0,
@@ -350,10 +350,10 @@
    ],
    "contrast_provenance": "explicit contrast",
    "selected_times": [
-    0.16353800869416052,
-    1.5784172617972205,
-    5.372814182453701,
-    10.021297579084212
+    0.16353800954983594,
+    1.5784172574296702,
+    5.372814176076519,
+    10.021297523519923
    ],
    "oracle_times": [
     0.16353800867968957,
@@ -361,23 +361,23 @@
     5.372814182271658,
     10.021297579043221
    ],
-   "max_abs_time_difference": 1.8204282525857707e-10,
-   "selected_value": -0.07592418447894317,
+   "max_abs_time_difference": 5.5523297959325646e-08,
+   "selected_value": -0.07592418447894314,
    "oracle_value": -0.07592418447894317,
-   "selected_minus_oracle": 0.0,
-   "agreeing_starts": 4,
+   "selected_minus_oracle": 2.7755575615628914e-17,
+   "agreeing_starts": 5,
    "starts": 8,
    "converged": true
   },
   "c_sum_natural_transformed": {
-   "baseline_value": -0.014768315051379663,
+   "baseline_value": -0.014768315051379662,
    "oracle_baseline_value": -0.014768315051379663,
-   "baseline_value_difference": 0.0,
+   "baseline_value_difference": 1.734723475976807e-18,
    "baseline_gradient": [
-    -0.0071964636278621,
-    -0.000478071467579984,
-    -0.0008721142612023004,
-    0.00031027845905651436
+    -0.007196463627862095,
+    -0.00047807146757998563,
+    -0.0008721142612022971,
+    0.000310278459056515
    ],
    "oracle_baseline_gradient": [
     -0.00719646362786209,
@@ -385,7 +385,7 @@
     -0.000872114261202297,
     0.0003102784590565124
    ],
-   "baseline_gradient_max_relative_difference": 6.289717682652475e-15,
+   "baseline_gradient_max_relative_difference": 8.386290243536632e-15,
    "contrast": [
     0.25,
     0.0,
@@ -393,10 +393,10 @@
    ],
    "contrast_provenance": "explicit contrast",
    "selected_times": [
-    0.15096177240061232,
-    1.5469970185416395,
-    5.437294102995442,
-    14.868269218365736
+    0.15096177567136032,
+    1.5469970335564616,
+    5.437294118760769,
+    14.868269289941004
    ],
    "oracle_times": [
     0.1509617725656215,
@@ -404,23 +404,23 @@
     5.437294149110532,
     14.868269364421119
    ],
-   "max_abs_time_difference": 1.460553828991351e-07,
+   "max_abs_time_difference": 7.448011452027004e-08,
    "selected_value": -0.011746753243749054,
    "oracle_value": -0.011746753243749056,
    "selected_minus_oracle": 1.734723475976807e-18,
-   "agreeing_starts": 2,
+   "agreeing_starts": 3,
    "starts": 8,
    "converged": true
   },
   "c_auc": {
-   "baseline_value": -2.382347304982842,
+   "baseline_value": -2.3823473049828423,
    "oracle_baseline_value": -2.3823473111853763,
-   "baseline_value_difference": 6.202534486021705e-09,
+   "baseline_value_difference": 6.202534041932495e-09,
    "baseline_gradient": [
-    0.014829978967859994,
-    0.03102370252400243,
-    0.005928684964881589,
-    -0.011318221850616757
+    0.01482997896786002,
+    0.031023702524002383,
+    0.005928684964881853,
+    -0.011318221850616718
    ],
    "oracle_baseline_gradient": [
     0.014829977979868068,
@@ -428,7 +428,7 @@
     0.005928683652660114,
     -0.011318222139971247
    ],
-   "baseline_gradient_max_relative_difference": 2.2133437228028952e-07,
+   "baseline_gradient_max_relative_difference": 2.2133441690154874e-07,
    "contrast": [
     -23.61740249646971,
     -1.1357050338567376,
@@ -436,10 +436,10 @@
    ],
    "contrast_provenance": "gradient of auc (mg.h/L) of subject subject-1's typical trajectory, value 24.753107515252015 at the local point: central difference in each fixed-effect chart coordinate at step 0.0001",
    "selected_times": [
-    1.3839114897168732,
-    4.48462787836391,
-    9.384559690806553,
-    20.068863027175375
+    1.3839115183033621,
+    4.4846281726925,
+    9.384559765601399,
+    20.0688632130652
    ],
    "oracle_times": [
     1.3839115500893002,
@@ -447,11 +447,11 @@
     9.38455968913577,
     20.068863093524804
    ],
-   "max_abs_time_difference": 6.634942906202923e-08,
-   "selected_value": -2.324173967790161,
+   "max_abs_time_difference": 2.7751778208795486e-07,
+   "selected_value": -2.3241739677901596,
    "oracle_value": -2.324173972182961,
-   "selected_minus_oracle": 4.3927999016091235e-09,
-   "agreeing_starts": 3,
+   "selected_minus_oracle": 4.392801233876753e-09,
+   "agreeing_starts": 4,
    "starts": 8,
    "converged": true,
    "oracle_contrast": [
@@ -462,14 +462,14 @@
    "contrast_max_relative_difference": 2.7419167425239974e-06
   },
   "c_auc_natural": {
-   "baseline_value": -2.382347304982841,
+   "baseline_value": -2.382347304982842,
    "oracle_baseline_value": -2.382347311185377,
-   "baseline_value_difference": 6.202535818289334e-09,
+   "baseline_value_difference": 6.2025349301109145e-09,
    "baseline_gradient": [
-    0.01482997896785998,
-    0.0310237025240023,
-    0.005928684964881614,
-    -0.01131822185061674
+    0.014829978967860043,
+    0.03102370252400237,
+    0.005928684964881874,
+    -0.01131822185061671
    ],
    "oracle_baseline_gradient": [
     0.014829977979868,
@@ -477,7 +477,7 @@
     0.005928683652660051,
     -0.01131822213997133
    ],
-   "baseline_gradient_max_relative_difference": 2.2133438720281136e-07,
+   "baseline_gradient_max_relative_difference": 2.2133443109257452e-07,
    "contrast": [
     -5.904350624117427,
     -0.05678525169283688,
@@ -485,10 +485,10 @@
    ],
    "contrast_provenance": "gradient of auc (mg.h/L) of subject subject-1's typical trajectory, value 24.753107515252015 at the local point: central difference in each fixed-effect chart coordinate at step 0.0001",
    "selected_times": [
-    1.3839114956829826,
-    4.484627821671378,
-    9.384559690243314,
-    20.068862972599586
+    1.3839114902237668,
+    4.484627877344003,
+    9.384559690470548,
+    20.068863028243232
    ],
    "oracle_times": [
     1.3839115494775203,
@@ -496,11 +496,11 @@
     9.384559687478973,
     20.068863090725245
    ],
-   "max_abs_time_difference": 1.1812565858804192e-07,
+   "max_abs_time_difference": 6.24820124528469e-08,
    "selected_value": -2.3241739677901596,
    "oracle_value": -2.32417397218296,
    "selected_minus_oracle": 4.392800345698333e-09,
-   "agreeing_starts": 5,
+   "agreeing_starts": 4,
    "starts": 8,
    "converged": true,
    "oracle_contrast": [
@@ -512,20 +512,20 @@
   }
  },
  "chart_invariance": {
-  "d_times_operator_vs_natural": 3.3595739523661905e-09,
+  "d_times_operator_vs_natural": 4.884981308350689e-15,
   "d_value_offset": 18.035875538271718,
   "d_baseline_value_offset": 18.03587553827171,
   "two_log_abs_det_jacobian": 18.035875538271725,
-  "a_times_operator_vs_natural_transformed": 5.3906317631913225e-08,
-  "a_times_operator_vs_natural_identity": 2.1923256642921967,
-  "c_times_operator_vs_natural_transformed": 7.460698725481052e-14,
-  "c_times_operator_vs_natural_identity": 4.846971639281449,
-  "c_auc_times_operator_vs_natural": 5.66925324463341e-08
+  "a_times_operator_vs_natural_transformed": 6.043167566360808e-08,
+  "a_times_operator_vs_natural_identity": 2.1923244654264584,
+  "c_times_operator_vs_natural_transformed": 1.4924275149041932e-09,
+  "c_times_operator_vs_natural_identity": 4.846971767913509,
+  "c_auc_times_operator_vs_natural": 2.953484967704867e-07
  },
  "singularity": {
   "non_evaluable": {
    "status": "not_evaluable",
-   "message": "world local: criterion: the reduced information is numerically rank deficient: lambda_min/lambda_max = -3.201098950740755e-17 < floor 1e-12",
+   "message": "world local: criterion: the reduced information is numerically rank deficient: lambda_min/lambda_max = -9.615288417449692e-17 < floor 1e-12",
    "value": null,
    "rank": null,
    "regularization": null
@@ -533,14 +533,14 @@
   "pseudo_inverse": {
    "status": "evaluable",
    "message": null,
-   "value": 24.062773779582784,
+   "value": 24.06277377958278,
    "rank": 5,
    "regularization": "Moore-Penrose pseudo-inverse and pseudo-determinant over the 5 of 11 eigenvalues above 1e-10 times the largest"
   },
   "ridge": {
    "status": "evaluable",
    "message": null,
-   "value": -58.8302894994923,
+   "value": -58.830289496015396,
    "rank": 11,
    "regularization": "ridge 1e-6 added to every diagonal entry"
   },

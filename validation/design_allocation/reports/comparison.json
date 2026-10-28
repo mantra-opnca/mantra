@@ -1,30 +1,30 @@
 {
  "relaxed": {
   "relaxed_weights": {
-   "early": 0.30397408497901424,
-   "middle": 0.48898473403636267,
-   "late": 0.20704118098462315
+   "early": 0.3039740833773933,
+   "middle": 0.4889847354107113,
+   "late": 0.20704118121189544
   },
   "oracle_weights": {
    "early": 0.3039740849507882,
    "middle": 0.4889847350489492,
    "late": 0.20704118000026267
   },
-  "max_abs_weight_difference": 1.0125865146370927e-09,
+  "max_abs_weight_difference": 1.57339491435593e-09,
   "relaxed_value": 39.08806022257046,
   "oracle_relaxed_value": 39.08806022257045,
   "relaxed_value_difference": 1.4210854715202004e-14,
   "weight_gradient": {
-   "early": 11.000000003466338,
-   "middle": 11.000000008016139,
-   "late": 10.999999975978469
+   "early": 11.000000034397113,
+   "middle": 10.999999994882604,
+   "late": 10.999999961584946
   },
   "oracle_directional": {
    "early": 10.999999999999252,
    "middle": 11.000000000001034,
    "late": 10.999999999998646
   },
-  "kkt_spread": 3.2037670294471354e-08,
+  "kkt_spread": 7.281216696242154e-08,
   "p": 11,
   "floors": {},
   "rounded": {
@@ -64,30 +64,30 @@
  },
  "floored": {
   "relaxed_weights": {
-   "early": 0.29504872487050926,
-   "middle": 0.4382846084356508,
-   "late": 0.26666666669384004
+   "early": 0.29504872487031325,
+   "middle": 0.43828460843536743,
+   "late": 0.26666666669431943
   },
   "oracle_weights": {
    "early": 0.29504872488372297,
    "middle": 0.43828460844917716,
    "late": 0.26666666666709987
   },
-  "max_abs_weight_difference": 2.6740165637306745e-11,
-  "relaxed_value": 39.036969903786954,
+  "max_abs_weight_difference": 2.7219559939339888e-11,
+  "relaxed_value": 39.036969903786165,
   "oracle_relaxed_value": 39.036969903830744,
-  "relaxed_value_difference": 4.3790748804894974e-11,
+  "relaxed_value_difference": 4.4579451241588686e-11,
   "weight_gradient": {
-   "early": 11.436841805775053,
-   "middle": 11.43684180551194,
-   "late": 9.798685034717971
+   "early": 11.436841805781258,
+   "middle": 11.436841805514621,
+   "late": 9.798685034709647
   },
   "oracle_directional": {
    "early": 11.436841805383752,
    "middle": 11.436841805385145,
    "late": 9.798685035195062
   },
-  "kkt_spread": 2.631139750519651e-10,
+  "kkt_spread": 2.666364906644958e-10,
   "p": 11,
   "floors": {
    "early": 0,
@@ -105,7 +105,7 @@
    "middle": 13,
    "late": 8
   },
-  "selected_value": 39.036604137187275,
+  "selected_value": 39.03660413718728,
   "oracle_exact": {
    "early": 9,
    "middle": 13,
@@ -126,24 +126,24 @@
   },
   "exhaustive_count": 276,
   "exchange_reached_best": true,
-  "relaxation_gap": 0.0003657665996783521,
+  "relaxation_gap": 0.00036576659888254426,
   "selected_document_subjects": 30
  },
  "joint": {
   "relaxed_times": {
    "a": [
-    4.035384258548785,
-    4.035384260410273,
-    23.99999999950989
+    4.035384257934337,
+    4.035384260788818,
+    23.99999999951479
    ],
    "b": [
-    0.22406879253062084,
-    3.254555991821322,
-    13.416780545653149
+    0.22406879252883682,
+    3.2545559917328473,
+    13.41678054575891
    ]
   },
-  "relaxed_weight_a": 0.25506666451063725,
-  "relaxed_value": 43.76869166581196,
+  "relaxed_weight_a": 0.25506666450743215,
+  "relaxed_value": 43.768691665812426,
   "oracle_times": {
    "a": [
     4.03538353399857,
@@ -158,7 +158,7 @@
   },
   "oracle_weight_a": 0.2550666607110851,
   "oracle_value": 43.76869166585757,
-  "value_gap": 4.560973820844083e-11,
+  "value_gap": 4.5140780002839165e-11,
   "pressing": [
    "horizon_end:a3"
   ],
@@ -166,6 +166,6 @@
    8,
    22
   ],
-  "exact_value": 43.76602665722151
+  "exact_value": 43.766026657221964
  }
 }
