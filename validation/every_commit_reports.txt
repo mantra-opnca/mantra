@@ -344,6 +344,7 @@ validation/iov/reports/occasion_oracle_comparison.json
 validation/iov/reports/shrinkage_smoke.json
 validation/iov/reports/structural_marginalization_evidence.json
 validation/iov/reports/variance_components_smoke.json
+validation/iterative_two_stage/reports/evidence.json
 validation/large_scale/reports/large_scale_verification_summary.json
 validation/likelihood/reports/evidence.json
 validation/likelihood_library/reports/evidence_smoke.json

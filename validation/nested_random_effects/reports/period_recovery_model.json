@@ -11,6 +11,22 @@
     "notices": []
   },
   "migration": null,
+  "mu_reference": {
+    "not_referenced": [
+      {
+        "parameter": "CL_i",
+        "reason": {
+          "effects": [
+            "ETA_CL",
+            "KAPPA_CL",
+            "KAPPA_PERIOD"
+          ],
+          "kind": "several_random_effects"
+        }
+      }
+    ],
+    "referenced": []
+  },
   "random_effect_transforms": [],
   "schema_version": "mantra.model-package/v1alpha5",
   "scientific_model": "nested-period-recovery-truth",
