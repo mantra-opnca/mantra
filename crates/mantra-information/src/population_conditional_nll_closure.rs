@@ -1869,6 +1869,18 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
     conditional_closure_in(model, subject, policy, precomputed, cache, false)
 }
 
+/// The subject's conditional mode and its sensitivity `d eta_hat / d theta`, eliminated in the
+/// basis that moves with Omega's chart (issue #278), for a reader that needs the mode and how it
+/// moves and nothing of the Laplace term (the first-order conditional law, issue #222).
+pub(crate) fn subject_mode_and_sensitivity_moving(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    precomputed: &OmegaPrecomputedDerivatives,
+) -> Result<SubjectImplicitFunctionTheoremClosure> {
+    conditional_closure_in(model, subject, policy, precomputed, None, true)
+}
+
 /// [`subject_implicit_function_theorem_closure_with_precomputed_cached`], with the random effects
 /// eliminated in the plan's factor (`eta = L z`, issue #280: what that function returns, and what
 /// the adaptive Gauss-Hermite closure builds its grid on) or, with `moving`, in the basis that

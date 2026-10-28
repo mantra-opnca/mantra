@@ -459,8 +459,19 @@ fn information_kind_label(kind: InformationKind) -> String {
             factor_suffix(grid_factor)
         );
     }
-    if let InformationKind::FirstOrderFisherRao { variant } = kind {
-        return format!("first_order_fisher_rao_{}", variant.name());
+    if let InformationKind::FirstOrderFisherRao {
+        variant,
+        linearization,
+    } = kind
+    {
+        return match linearization {
+            mantra_information::linearization::LinearizationPoint::Zero => {
+                format!("first_order_fisher_rao_{}", variant.name())
+            }
+            mantra_information::linearization::LinearizationPoint::ConditionalMode => {
+                format!("first_order_conditional_fisher_rao_{}", variant.name())
+            }
+        };
     }
     let label: &'static str = match kind {
         InformationKind::IndividualExpectedFimAtEtaZero => "individual_expected_fim_at_eta_zero",

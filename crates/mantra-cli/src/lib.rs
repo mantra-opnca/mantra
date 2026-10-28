@@ -938,10 +938,12 @@ enum Command {
         /// Issue #199: see `Command::Simulate`'s own doc comment.
         #[arg(long)]
         held_request: Option<PathBuf>,
-        /// The population objective to evaluate (issue #305): `marginal-integral` (the
-        /// conditional modes and `LaplaceContinuous` objective, the default) or
-        /// `first-order-gaussian-continuous` (the first-order Gaussian marginal law's value,
-        /// exact score and Fisher information, reported as `mantra.first-order-evaluation`).
+        /// The population objective to evaluate (issues #305, #222): `marginal-integral` (the
+        /// conditional modes and `LaplaceContinuous` objective, the default),
+        /// `first-order-gaussian-continuous` (the Gaussian law linearized at eta = 0) or
+        /// `first-order-conditional-gaussian-continuous` (linearized at each subject's conditional
+        /// mode): the law's value, exact score and Fisher information, reported as
+        /// `mantra.first-order-evaluation`.
         #[arg(long, default_value = "marginal-integral", value_parser = POPULATION_OBJECTIVES)]
         population_objective: String,
         /// The first-order objective's Fisher information variant: `full` or the experimental
@@ -1792,13 +1794,32 @@ fn load_events(path: &Path) -> Result<data::EventLoadResult> {
 }
 
 /// The `--population-objective` values (issue #305).
-const POPULATION_OBJECTIVES: [&str; 2] = ["marginal-integral", FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG];
-const FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG: &str = "first-order-gaussian-continuous";
-/// The `fit --population-objective` values: the evaluable objectives and the iterative two-stage
-/// stage (issue #307), which has no objective of its own to evaluate.
-const FIT_POPULATION_OBJECTIVES: [&str; 3] = [
+const POPULATION_OBJECTIVES: [&str; 3] = [
     "marginal-integral",
     FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG,
+    FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE_FLAG,
+];
+const FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG: &str = "first-order-gaussian-continuous";
+const FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE_FLAG: &str =
+    "first-order-conditional-gaussian-continuous";
+/// The first-order law a `--population-objective` value names (issue #222), `None` for any other.
+fn first_order_point_of(objective: &str) -> Option<information::linearization::LinearizationPoint> {
+    match objective {
+        FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG => {
+            Some(information::linearization::LinearizationPoint::Zero)
+        }
+        FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE_FLAG => {
+            Some(information::linearization::LinearizationPoint::ConditionalMode)
+        }
+        _ => None,
+    }
+}
+/// The `fit --population-objective` values: the evaluable objectives and the iterative two-stage
+/// stage (issue #307), which has no objective of its own to evaluate.
+const FIT_POPULATION_OBJECTIVES: [&str; 4] = [
+    "marginal-integral",
+    FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG,
+    FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE_FLAG,
     ITERATIVE_TWO_STAGE_OBJECTIVE_FLAG,
 ];
 const ITERATIVE_TWO_STAGE_OBJECTIVE_FLAG: &str = "iterative-two-stage-gaussian";
@@ -1808,23 +1829,26 @@ fn population_objective_of(
     objective: &str,
     information: Option<&str>,
 ) -> Result<fit::PopulationObjective> {
-    if objective == FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG {
-        return Ok(fit::PopulationObjective::FirstOrderGaussianContinuous {
-            information: first_order_information_variant(information),
-        });
+    if let Some(point) = first_order_point_of(objective) {
+        return Ok(fit::PopulationObjective::first_order_at(
+            point,
+            first_order_information_variant(information),
+        ));
     }
     if objective == ITERATIVE_TWO_STAGE_OBJECTIVE_FLAG {
         anyhow::ensure!(
             information.is_none(),
             "--first-order-information applies only to --population-objective \
-             {FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG}"
+             {FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG} or \
+             {FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE_FLAG}"
         );
         return Ok(fit::PopulationObjective::IterativeTwoStageGaussian);
     }
     anyhow::ensure!(
         information.is_none(),
         "--first-order-information applies only to --population-objective \
-         {FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG}"
+         {FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG} or \
+             {FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE_FLAG}"
     );
     Ok(fit::PopulationObjective::MarginalIntegral)
 }
@@ -4626,11 +4650,13 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             first_order_information,
             output,
         } => {
-            let first_order = population_objective == FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG;
+            let first_order_point = first_order_point_of(&population_objective);
+            let first_order = first_order_point.is_some();
             if !first_order && first_order_information.is_some() {
                 anyhow::bail!(
                     "--first-order-information applies only to --population-objective \
-                     {FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG}"
+                     {FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG} or \
+                     {FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE_FLAG}"
                 );
             }
             let (package, population) = ctx.load(&source, &events)?;
@@ -4652,11 +4678,12 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 event_fingerprint: data::semantic_fingerprint(&load_events(&events)?.document)
                     .map_err(anyhow::Error::msg)?,
             };
-            if first_order {
+            if let Some(point) = first_order_point {
                 let variant = first_order_information_variant(first_order_information.as_deref());
                 let evaluation = information::first_order_gaussian_evaluation(
                     &plan,
                     &population,
+                    point,
                     variant,
                     information::FirstOrderWant::ValueScoreFisher,
                     &policy,

@@ -574,6 +574,10 @@
         "laplace_blocks": {
           "type": "string"
         },
+        "linearization": {
+          "$ref": "#/$defs/LinearizationPoint",
+          "description": "Where the law is linearized (issue #222); absent is `eta = 0`."
+        },
         "linearization_point": {
           "type": "string"
         },
@@ -894,6 +898,16 @@
         {
           "const": "subject_evaluation",
           "description": "The subject could not be simulated or its covariates bound.",
+          "type": "string"
+        },
+        {
+          "const": "conditional_mode_not_converged",
+          "description": "The conditional mode search did not converge (the conditional law only): the law would be\nlinearized somewhere that is not the mode and differentiated as if it were.",
+          "type": "string"
+        },
+        {
+          "const": "conditional_hessian_not_positive_definite",
+          "description": "The conditional Hessian had no factor at the mode (the conditional law only), so the\nmode's sensitivity `d eta_hat / d theta` was not the exact one.",
           "type": "string"
         }
       ]
@@ -1452,6 +1466,10 @@
           "properties": {
             "first_order_fisher_rao": {
               "properties": {
+                "linearization": {
+                  "$ref": "#/$defs/LinearizationPoint",
+                  "description": "Where the law is linearized (issue #222): absent is `eta = 0`, so every document\nwritten before the conditional law existed reads unchanged."
+                },
                 "variant": {
                   "$ref": "#/$defs/FirstOrderInformationVariant"
                 }
@@ -1992,6 +2010,21 @@
         "subjects"
       ],
       "type": "object"
+    },
+    "LinearizationPoint": {
+      "description": "Where a linearized law is taken in the random effects.",
+      "oneOf": [
+        {
+          "const": "zero",
+          "description": "`eta_0 = 0`: the first-order (FO) law.",
+          "type": "string"
+        },
+        {
+          "const": "conditional_mode",
+          "description": "`eta_0 = eta_hat`, the subject's exact conditional mode: the first-order conditional law.",
+          "type": "string"
+        }
+      ]
     },
     "MetricAccuracy": {
       "additionalProperties": false,
@@ -2672,6 +2705,23 @@
             },
             "kind": {
               "const": "first_order_gaussian_continuous",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The Gaussian law of each subject's observations linearized in the random effects at its\nexact conditional mode, mean and covariance differentiated through the mode, with the\nresidual variance at the population prediction (issue #222,\n`mantra_information::first_order_gaussian`). A named approximation: not\n`LaplaceContinuous`, and no claim of compatibility with any other tool's FOCE. Only\n[`OptimizerKind::FullFisherRaoTrustRegion`] optimizes it.",
+          "properties": {
+            "information": {
+              "$ref": "#/$defs/FirstOrderInformationVariant"
+            },
+            "kind": {
+              "const": "first_order_conditional_gaussian_continuous",
               "type": "string"
             }
           },

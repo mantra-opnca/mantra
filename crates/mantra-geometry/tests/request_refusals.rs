@@ -52,6 +52,7 @@ fn analyze_geometry_names_each_information_kind_it_does_not_consume() {
         (
             InformationKind::FirstOrderFisherRao {
                 variant: FirstOrderInformationVariant::Full,
+                linearization: Default::default(),
             },
             "does not consume FirstOrderFisherRao",
         ),

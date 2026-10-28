@@ -276,9 +276,10 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
             StageHeader {
                 stage_id: stage_id.into(),
                 objective_name: fit.evaluation.declaration.objective_name.clone(),
-                population_objective: PopulationObjective::FirstOrderGaussianContinuous {
-                    information: fit.evaluation.declaration.model_fisher_variant,
-                },
+                population_objective: PopulationObjective::first_order_at(
+                    fit.evaluation.declaration.linearization,
+                    fit.evaluation.declaration.model_fisher_variant,
+                ),
                 optimizer: fit.optimizer.clone(),
                 metric: fit.metric.clone(),
                 model: fit.model.clone(),

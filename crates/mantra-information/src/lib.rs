@@ -161,10 +161,11 @@ pub mod linearization;
 pub mod monte_carlo;
 pub use first_order_gaussian::{
     first_order_gaussian_declaration, first_order_gaussian_evaluation, first_order_gaussian_layout,
-    FirstOrderBlock, FirstOrderBlockSpan, FirstOrderEndpointScale, FirstOrderEvaluation,
-    FirstOrderEvaluationReport, FirstOrderObjectiveDeclaration, FirstOrderParameterLayout,
-    FirstOrderSubjectContribution, FirstOrderSubjectFailure, FirstOrderSubjectFailureCode,
-    FirstOrderWant, FIRST_ORDER_EVALUATION_SCHEMA, FIRST_ORDER_GAUSSIAN_OBJECTIVE,
+    first_order_objective_name, FirstOrderBlock, FirstOrderBlockSpan, FirstOrderEndpointScale,
+    FirstOrderEvaluation, FirstOrderEvaluationReport, FirstOrderObjectiveDeclaration,
+    FirstOrderParameterLayout, FirstOrderSubjectContribution, FirstOrderSubjectFailure,
+    FirstOrderSubjectFailureCode, FirstOrderWant, FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE,
+    FIRST_ORDER_EVALUATION_SCHEMA, FIRST_ORDER_GAUSSIAN_OBJECTIVE,
 };
 pub use first_order_marginal::{
     expected_fim_eta_zero_time_derivatives, first_order_fisher_rao_information,
@@ -318,6 +319,13 @@ pub enum InformationKind {
     /// variant names which terms are kept; the two are distinct quantities.
     FirstOrderFisherRao {
         variant: first_order_marginal::FirstOrderInformationVariant,
+        /// Where the law is linearized (issue #222): absent is `eta = 0`, so every document
+        /// written before the conditional law existed reads unchanged.
+        #[serde(
+            default,
+            skip_serializing_if = "linearization::LinearizationPoint::is_zero"
+        )]
+        linearization: linearization::LinearizationPoint,
     },
 }
 
@@ -2657,12 +2665,24 @@ fn information_decomposition_in_region(
             // dispatcher's uniform signature for `mantra-geometry`/`mantra-cli` callers.
             fixed_effect_expected_fim_decomposition(model, population, policy, false)
         }
-        InformationKind::FirstOrderFisherRao { variant } => {
+        InformationKind::FirstOrderFisherRao {
+            variant,
+            linearization: linearization::LinearizationPoint::Zero,
+        } => {
             // Exact; `step` only keeps the dispatcher's uniform signature.
             first_order_marginal::first_order_fisher_rao_decomposition(
                 model, population, variant, policy,
             )
         }
+        InformationKind::FirstOrderFisherRao {
+            linearization: linearization::LinearizationPoint::ConditionalMode,
+            ..
+        } => Err(MantraError::Unsupported(
+            "the first-order Fisher-Rao information at the conditional mode is the metric of the \
+             FirstOrderConditionalGaussianContinuous objective and is reported by its evaluation \
+             (`first_order_gaussian_evaluation`), not by this dispatcher (issue #222)"
+                .into(),
+        )),
         InformationKind::FixedEffectConditionalGaussNewtonLatentModes => {
             fixed_effect_expected_fim_decomposition(model, population, policy, true)
         }

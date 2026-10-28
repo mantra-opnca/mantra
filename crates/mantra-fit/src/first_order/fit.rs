@@ -20,6 +20,7 @@
 //! the one differentiated law, so an accepted trial's derivatives are the next iteration's.
 
 use mantra_data::SegmentedPopulation;
+use mantra_information::linearization::LinearizationPoint;
 use mantra_information::{
     first_order_gaussian_evaluation, FirstOrderBlock, FirstOrderEvaluation,
     FirstOrderInformationVariant, FirstOrderParameterLayout, FirstOrderWant,
@@ -192,6 +193,7 @@ struct Episode<'a> {
     policy: &'a RuntimePolicy,
     config: &'a FitConfig,
     rules: FisherRaoTrustRegionPolicy,
+    point: LinearizationPoint,
     variant: FirstOrderInformationVariant,
     map: FirstOrderChartMap,
     layout: FirstOrderParameterLayout,
@@ -206,6 +208,7 @@ impl Episode<'_> {
         first_order_gaussian_evaluation(
             plan,
             self.population,
+            self.point,
             self.variant,
             FirstOrderWant::ValueScoreFisher,
             self.policy,
@@ -364,9 +367,9 @@ pub fn fit_first_order_gaussian(
     let bound = crate::dispatch::bind_for_fit(initial, population)?;
     let initial = bound.as_ref();
     crate::catalog::validate_plan_structure(initial, ENTRY_POINT)?;
-    let variant = config
+    let (point, variant) = config
         .population_objective
-        .first_order()
+        .first_order_law()
         .expect("checked by validate_population_objective");
     let rules = config.fisher_rao.clone().unwrap_or_default();
     let floor = config.covariance_pivot_floor()?;
@@ -378,6 +381,7 @@ pub fn fit_first_order_gaussian(
         policy,
         config,
         rules,
+        point,
         variant,
         layout,
         map,

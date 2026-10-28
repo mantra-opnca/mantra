@@ -1,24 +1,36 @@
-//! The `FirstOrderGaussianContinuous` population objective (issue #305): the realized-data
-//! negative log likelihood of each subject's first-order Gaussian marginal law, its exact score
-//! and the full Fisher information of the same law, from one differentiated-law assembly.
+//! The first-order Gaussian population objectives: `FirstOrderGaussianContinuous` (issue #305)
+//! and `FirstOrderConditionalGaussianContinuous` (issue #222). Each is the realized-data negative
+//! log likelihood of each subject's linearized Gaussian law of its records, with its exact score
+//! and the full Fisher information of the same law, from one differentiated-law assembly; the two
+//! differ only in where the law is linearized (`linearization::LinearizationPoint`).
 //!
-//! For subject `i`, linearized in the random effects at `eta = 0`,
+//! For subject `i`, linearized in the random effects at `eta_0`,
 //!
 //! ```text
-//! y_i ~ N(mu_i, V_i),  mu_i = f_i(theta, 0),  V_i = J_i Omega J_i^T + R_i
+//! y_i ~ N(mu_i, V_i),  mu_i = f_i(theta, eta_0) - J_i eta_0,  V_i = J_i Omega J_i^T + R_i
 //! l_i = 1/2 [n_i ln(2 pi) + ln det V_i + r_i^T V_i^-1 r_i],  r_i = y_i - mu_i
 //! d_a l_i = -d_a mu_i^T V_i^-1 r_i + 1/2 tr(V_i^-1 d_a V_i) - 1/2 r_i^T V_i^-1 d_a V_i V_i^-1 r_i
 //! ```
 //!
-//! `R_i` is the records' observation variance `Var(y | mu)` at `eta = 0`, never the
-//! `1 / fisher_weight` working variance of a Laplace search metric. A log-normal record is stated
+//! `FirstOrderGaussianContinuous` takes `eta_0 = 0`. `FirstOrderConditionalGaussianContinuous`
+//! takes `eta_0 = eta_hat(theta)`, the subject's exact conditional mode (the `LaplaceContinuous`
+//! search), and differentiates through it: `d_a mu` and `d_a J` carry `S = d eta_hat / d theta`
+//! from the implicit function theorem, over every coordinate (the mode moves with the residual
+//! and Omega coordinates too). A subject whose mode search did not converge, or whose conditional
+//! Hessian had no factor where it ended (no exact `S`), is a named failure.
+//!
+//! `R_i` is the records' observation variance `Var(y | mu)` at the population prediction
+//! `f_i(theta, 0)` under both, never the `1 / fisher_weight` working variance of a Laplace search
+//! metric; under the conditional law that is the no-interaction convention (the residual
+//! variance does not move with the random effects). A log-normal record is stated
 //! on `ln y`; the reported `value` is the density of the original data, which adds `ln y` per
 //! log-normal record (as `LaplaceContinuous` does), and `log_scale_value` is the law's own.
 //!
 //! The Fisher information is [`crate::first_order_fisher_rao_information`]'s, computed from the
 //! very law the value and score are read from (`first_order_marginal::subject_law`); nothing here
-//! linearizes the model a second time. The objective is a named approximation: not
-//! `LaplaceContinuous`, not a lower-order Laplace term, and it has no Laplace blocks.
+//! linearizes the model a second time. Each objective is a named approximation: not
+//! `LaplaceContinuous` and not a claim of compatibility with any other tool's FO or FOCE; neither
+//! has a Laplace term.
 //!
 //! Every subject is evaluated. A subject that cannot be (an unsupported record, a variance that is
 //! not positive, a covariance that does not factor) is a named failure with its source rows, the
@@ -31,15 +43,30 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::first_order_marginal::{
-    law_information, law_scale, record_terms_checked, require_first_order_information, solve,
-    subject_law, subject_records, FirstOrderInformationVariant, FirstOrderRecordCounts,
-    FirstOrderUnsupportedRecordState, LawScale, Layout, RecordTermFailure, RecordTerms, SubjectLaw,
-    FIRST_ORDER_COVARIANCE_NOT_POSITIVE_DEFINITE,
+    law_information, law_scale, record_terms_at, require_first_order_information, solve,
+    subject_law, subject_records, subject_records_at, FirstOrderInformationVariant,
+    FirstOrderRecordCounts, FirstOrderUnsupportedRecordState, LawScale, Layout, ModeLinearization,
+    RecordTermFailure, RecordTerms, SubjectLaw, FIRST_ORDER_COVARIANCE_NOT_POSITIVE_DEFINITE,
+};
+use crate::linearization::LinearizationPoint;
+use crate::population_conditional_nll_closure::{
+    subject_mode_and_sensitivity_moving, OmegaPrecomputedDerivatives,
 };
 use crate::{factorization_status, observation_model_label, InformationKind, InformationMatrix};
 
-/// The objective's name, everywhere it is reported.
+/// The name of the law linearized at `eta = 0`, everywhere it is reported.
 pub const FIRST_ORDER_GAUSSIAN_OBJECTIVE: &str = "FirstOrderGaussianContinuous";
+/// The name of the law linearized at the conditional mode (issue #222), everywhere it is reported.
+pub const FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE: &str =
+    "FirstOrderConditionalGaussianContinuous";
+
+/// The objective's name for a linearization point.
+pub fn first_order_objective_name(point: LinearizationPoint) -> &'static str {
+    match point {
+        LinearizationPoint::Zero => FIRST_ORDER_GAUSSIAN_OBJECTIVE,
+        LinearizationPoint::ConditionalMode => FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE,
+    }
+}
 
 /// What an evaluation computes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,6 +91,9 @@ pub struct FirstOrderEndpointScale {
 #[serde(deny_unknown_fields)]
 pub struct FirstOrderObjectiveDeclaration {
     pub objective_name: String,
+    /// Where the law is linearized (issue #222); absent is `eta = 0`.
+    #[serde(default, skip_serializing_if = "LinearizationPoint::is_zero")]
+    pub linearization: LinearizationPoint,
     pub observation_scales: Vec<FirstOrderEndpointScale>,
     pub normalization: String,
     pub linearization_point: String,
@@ -148,6 +178,12 @@ pub enum FirstOrderSubjectFailureCode {
     NonfiniteContribution,
     /// The subject could not be simulated or its covariates bound.
     SubjectEvaluation,
+    /// The conditional mode search did not converge (the conditional law only): the law would be
+    /// linearized somewhere that is not the mode and differentiated as if it were.
+    ConditionalModeNotConverged,
+    /// The conditional Hessian had no factor at the mode (the conditional law only), so the
+    /// mode's sensitivity `d eta_hat / d theta` was not the exact one.
+    ConditionalHessianNotPositiveDefinite,
 }
 
 /// A subject that failed, with the rows the failure is about.
@@ -216,6 +252,7 @@ fn failure(
 /// The declaration of the objective on `model` under `policy`.
 pub fn first_order_gaussian_declaration(
     model: &ExecutableModelPlan,
+    point: LinearizationPoint,
     variant: FirstOrderInformationVariant,
     policy: &RuntimePolicy,
 ) -> FirstOrderObjectiveDeclaration {
@@ -230,27 +267,59 @@ pub fn first_order_gaussian_declaration(
             .into(),
         })
         .collect();
-    FirstOrderObjectiveDeclaration {
-        objective_name: FIRST_ORDER_GAUSSIAN_OBJECTIVE.into(),
-        observation_scales,
-        normalization: "negative log density with n_i ln(2 pi) included; a log-normal record is \
-            stated on ln y and the value adds ln y per such record (the density of the original \
-            data); log_scale_value omits it"
-            .into(),
-        linearization_point: "eta = 0".into(),
-        random_effect_treatment: "marginalized to first order: linearized in eta at eta = 0, \
-            V = J Omega J^T + R; not the Laplace marginal"
-            .into(),
-        supported_hierarchy: "single-level subject Gaussian random effects".into(),
-        residual_variance: "R = diag(Var(y | mu)) at eta = 0, the observation variance; not the \
-            1 / fisher_weight working variance"
-            .into(),
-        laplace_blocks: "none (FirstOrderGaussianContinuous has no conditional-mode search)".into(),
-        model_fisher_source: "expected Fisher information of this first-order Gaussian law, \
-            exact in theta"
-            .into(),
-        model_fisher_variant: variant,
-        execution: policy.execution.provenance(),
+    let normalization = "negative log density with n_i ln(2 pi) included; a log-normal record is \
+        stated on ln y and the value adds ln y per such record (the density of the original \
+        data); log_scale_value omits it"
+        .into();
+    let supported_hierarchy = "single-level subject Gaussian random effects".into();
+    match point {
+        LinearizationPoint::Zero => FirstOrderObjectiveDeclaration {
+            objective_name: FIRST_ORDER_GAUSSIAN_OBJECTIVE.into(),
+            linearization: point,
+            observation_scales,
+            normalization,
+            linearization_point: point.description().into(),
+            random_effect_treatment: "marginalized to first order: linearized in eta at eta = 0, \
+                V = J Omega J^T + R; not the Laplace marginal"
+                .into(),
+            supported_hierarchy,
+            residual_variance: "R = diag(Var(y | mu)) at eta = 0, the observation variance; not \
+                the 1 / fisher_weight working variance"
+                .into(),
+            laplace_blocks: "none (FirstOrderGaussianContinuous has no conditional-mode search)"
+                .into(),
+            model_fisher_source: "expected Fisher information of this first-order Gaussian law, \
+                exact in theta"
+                .into(),
+            model_fisher_variant: variant,
+            execution: policy.execution.provenance(),
+        },
+        LinearizationPoint::ConditionalMode => FirstOrderObjectiveDeclaration {
+            objective_name: FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE.into(),
+            linearization: point,
+            observation_scales,
+            normalization,
+            linearization_point: point.description().into(),
+            random_effect_treatment: "marginalized to first order about the conditional mode: \
+                linearized in eta at eta_hat, mean f(eta_hat) - J eta_hat, V = J Omega J^T + R, \
+                with eta_hat's dependence on every coordinate carried exactly (implicit function \
+                theorem); not the Laplace marginal"
+                .into(),
+            supported_hierarchy,
+            residual_variance: "R = diag(Var(y | mu)) at the population prediction f(theta, 0), \
+                the observation variance (it does not move with the random effects); not the \
+                1 / fisher_weight working variance"
+                .into(),
+            laplace_blocks: "none: the conditional mode search is the LaplaceContinuous one, and \
+                a subject whose search did not converge or whose conditional Hessian had no \
+                factor at the mode fails by name; no Laplace term is read"
+                .into(),
+            model_fisher_source: "expected Fisher information of this linearized Gaussian law, \
+                its mean and covariance differentiated totally (through the mode), exact in theta"
+                .into(),
+            model_fisher_variant: variant,
+            execution: policy.execution.provenance(),
+        },
     }
 }
 
@@ -296,25 +365,34 @@ pub fn first_order_gaussian_layout(
     })
 }
 
-/// The `FirstOrderGaussianContinuous` objective over `population` (see the module doc). An `Err`
-/// is a plan the law is not defined on, refused by name before any subject is evaluated; a subject
-/// that cannot be evaluated is a failure inside the returned evaluation.
+/// The first-order objective linearized at `point` over `population` (see the module doc):
+/// `FirstOrderGaussianContinuous` at `eta = 0`, `FirstOrderConditionalGaussianContinuous` at the
+/// conditional mode. An `Err` is a plan the law is not defined on, refused by name before any
+/// subject is evaluated; a subject that cannot be evaluated is a failure inside the returned
+/// evaluation.
 pub fn first_order_gaussian_evaluation(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
+    point: LinearizationPoint,
     variant: FirstOrderInformationVariant,
     want: FirstOrderWant,
     policy: &RuntimePolicy,
 ) -> Result<FirstOrderEvaluation> {
-    require_first_order_information(model, FIRST_ORDER_GAUSSIAN_OBJECTIVE)?;
+    require_first_order_information(model, first_order_objective_name(point))?;
     let layout = first_order_gaussian_layout(model)?;
     let dimension = layout.parameters.len();
+    let precomputed = match point {
+        LinearizationPoint::Zero => None,
+        LinearizationPoint::ConditionalMode => Some(OmegaPrecomputedDerivatives::for_omega(model)?),
+    };
     let results =
         mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
             mantra_exec::map(
                 mantra_exec::Axis::Subject,
                 &population.subjects,
-                |subject| subject_outcome(model, subject, variant, want, policy),
+                |subject| {
+                    subject_outcome(model, subject, precomputed.as_ref(), variant, want, policy)
+                },
             )
         })?;
     let order = policy.execution.reduction();
@@ -346,20 +424,31 @@ pub fn first_order_gaussian_evaluation(
             }
         }
     }
-    let declaration = first_order_gaussian_declaration(model, variant, policy);
+    let declaration = first_order_gaussian_declaration(model, point, variant, policy);
     let complete = failures.is_empty();
     let full = complete && want == FirstOrderWant::ValueScoreFisher;
     let fisher = full.then(|| {
         let values = fisher.finish();
         InformationMatrix {
-            kind: InformationKind::FirstOrderFisherRao { variant },
+            kind: InformationKind::FirstOrderFisherRao {
+                variant,
+                linearization: point,
+            },
             parameters: layout.parameters.clone(),
             chart: layout.chart.clone(),
-            expectation: format!(
-                "Fisher information of each subject's first-order Gaussian marginal law of its \
-                 observed records ({} variant), exact in theta",
-                variant.name()
-            ),
+            expectation: match point {
+                LinearizationPoint::Zero => format!(
+                    "Fisher information of each subject's first-order Gaussian marginal law of \
+                     its observed records ({} variant), exact in theta",
+                    variant.name()
+                ),
+                LinearizationPoint::ConditionalMode => format!(
+                    "Fisher information of each subject's Gaussian law of its observed records \
+                     linearized at its conditional mode ({} variant), mean and covariance \
+                     differentiated through the mode, exact in theta",
+                    variant.name()
+                ),
+            },
             random_effect_treatment: declaration.random_effect_treatment.clone(),
             observation_model: observation_model_label(model),
             censoring_treatment: "censored records fail their subject (no Gaussian-law treatment)"
@@ -388,9 +477,11 @@ pub fn first_order_gaussian_evaluation(
 type SubjectFailed = Box<(FirstOrderRecordCounts, FirstOrderSubjectFailure)>;
 
 /// One subject's contribution, or its failure (with the records counted either way).
+/// `precomputed` is present exactly for the law linearized at the conditional mode.
 fn subject_outcome(
     model: &ExecutableModelPlan,
     subject: &mantra_data::SubjectEvents,
+    precomputed: Option<&OmegaPrecomputedDerivatives>,
     variant: FirstOrderInformationVariant,
     want: FirstOrderWant,
     policy: &RuntimePolicy,
@@ -435,11 +526,101 @@ fn subject_outcome(
         failed.record_state = Some(state);
         return Err(Box::new((counts, failed)));
     }
+    // The conditional mode, its exact sensitivity and the jets there (the conditional law only).
+    let conditional = match precomputed {
+        None => None,
+        Some(precomputed) => {
+            let mode = subject_mode_and_sensitivity_moving(model, subject, policy, precomputed)
+                .map_err(|error| {
+                    Box::new((
+                        counts,
+                        failure(id, Code::SubjectEvaluation, Vec::new(), error.to_string()),
+                    ))
+                })?;
+            if !mode.converged {
+                return fail(
+                    Code::ConditionalModeNotConverged,
+                    Vec::new(),
+                    format!(
+                        "{FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE}: the conditional mode search \
+                         of {} did not converge, so the law would be linearized away from the mode",
+                        id.0
+                    ),
+                );
+            }
+            if mode.eta_hessian_damping > 0.0 {
+                return fail(
+                    Code::ConditionalHessianNotPositiveDefinite,
+                    Vec::new(),
+                    format!(
+                        "{FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE}: the conditional Hessian of \
+                         {} has no factor at the mode (damping {:e}), so the mode's sensitivity \
+                         is not the exact one",
+                        id.0, mode.eta_hessian_damping
+                    ),
+                );
+            }
+            if mode
+                .eta_theta_sensitivity
+                .iter()
+                .any(|row| row.len() != layout.dimension)
+            {
+                return fail(
+                    Code::SubjectEvaluation,
+                    Vec::new(),
+                    format!(
+                        "{FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE}: the mode sensitivity of {} \
+                         is not over the law's {} coordinates",
+                        id.0, layout.dimension
+                    ),
+                );
+            }
+            let at_mode =
+                subject_records_at(plan, subject, &mode.eta_hat, policy.generic_ode_solver)
+                    .map_err(|error| {
+                        Box::new((
+                            counts,
+                            failure(id, Code::SubjectEvaluation, Vec::new(), error.to_string()),
+                        ))
+                    })?;
+            if at_mode.jets.len() != records.jets.len()
+                || at_mode
+                    .jets
+                    .iter()
+                    .zip(&records.jets)
+                    .any(|(a, b)| a.source_row != b.source_row || a.endpoint != b.endpoint)
+            {
+                return fail(
+                    Code::SubjectEvaluation,
+                    Vec::new(),
+                    format!(
+                        "{FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE}: the observed records of {} \
+                         at the mode are not those at eta = 0",
+                        id.0
+                    ),
+                );
+            }
+            Some((mode, at_mode.jets))
+        }
+    };
     let mut terms: Vec<RecordTerms<f64>> = Vec::with_capacity(records.jets.len());
     let mut residuals = Vec::with_capacity(records.jets.len());
     let mut jacobian = 0.0;
-    for jets in &records.jets {
-        let terms_of = match record_terms_checked(plan, &layout, jets) {
+    for (index, jets) in records.jets.iter().enumerate() {
+        let linearized = match &conditional {
+            None => record_terms_at(plan, &layout, jets, None),
+            Some((mode, at_mode)) => record_terms_at(
+                plan,
+                &layout,
+                &at_mode[index],
+                Some(&ModeLinearization {
+                    eta_hat: &mode.eta_hat,
+                    sensitivity: &mode.eta_theta_sensitivity,
+                    population: jets,
+                }),
+            ),
+        };
+        let terms_of = match linearized {
             Ok(terms) => terms,
             Err(term_failure) => {
                 let code = match term_failure {
@@ -466,7 +647,7 @@ fn subject_outcome(
         let scale = law_scale(plan.endpoint_residual(jets.endpoint))
             .expect("checked by require_first_order_information");
         let residual = match scale {
-            LawScale::Natural => observation - jets.value,
+            LawScale::Natural => observation - terms_of.mean,
             LawScale::Log => {
                 if !(observation > 0.0 && observation.is_finite()) {
                     return fail(
@@ -481,7 +662,7 @@ fn subject_outcome(
                 }
                 let ln_y = math::ln(observation);
                 jacobian += ln_y;
-                ln_y - math::ln(jets.value)
+                ln_y - terms_of.mean
             }
         };
         residuals.push(residual);

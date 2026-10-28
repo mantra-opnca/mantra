@@ -90,6 +90,7 @@ fn value(plan: &ExecutableModelPlan, population: &SegmentedPopulation) -> f64 {
     first_order_gaussian_evaluation(
         plan,
         population,
+        mantra_information::linearization::LinearizationPoint::Zero,
         FirstOrderInformationVariant::Full,
         FirstOrderWant::Value,
         &RuntimePolicy::default(),
@@ -162,6 +163,7 @@ fn the_value_is_the_gaussian_density_of_the_data_under_the_first_order_law() {
         let evaluation = first_order_gaussian_evaluation(
             &plan,
             &population,
+            mantra_information::linearization::LinearizationPoint::Zero,
             FirstOrderInformationVariant::Full,
             FirstOrderWant::ValueScoreFisher,
             &RuntimePolicy::default(),
@@ -196,6 +198,7 @@ fn the_score_is_the_gradient_of_the_value_on_every_block() {
         let evaluation = first_order_gaussian_evaluation(
             &plan,
             &population,
+            mantra_information::linearization::LinearizationPoint::Zero,
             FirstOrderInformationVariant::Full,
             FirstOrderWant::ValueScoreFisher,
             &RuntimePolicy::default(),
@@ -242,6 +245,7 @@ fn the_fisher_is_the_first_order_operator_itself() {
         let evaluation = first_order_gaussian_evaluation(
             &plan,
             &population,
+            mantra_information::linearization::LinearizationPoint::Zero,
             variant,
             FirstOrderWant::ValueScoreFisher,
             &RuntimePolicy::default(),
@@ -286,6 +290,7 @@ fn a_censored_record_fails_its_subject_with_its_rows_and_keeps_the_denominator()
     let evaluation = first_order_gaussian_evaluation(
         &plan,
         &population,
+        mantra_information::linearization::LinearizationPoint::Zero,
         FirstOrderInformationVariant::Full,
         FirstOrderWant::ValueScoreFisher,
         &RuntimePolicy::default(),
@@ -327,6 +332,7 @@ fn every_record_state_is_counted() {
     let evaluation = first_order_gaussian_evaluation(
         &plan,
         &population,
+        mantra_information::linearization::LinearizationPoint::Zero,
         FirstOrderInformationVariant::Full,
         FirstOrderWant::Value,
         &RuntimePolicy::default(),
@@ -357,6 +363,7 @@ fn the_evaluation_is_bitwise_invariant_in_threads() {
         first_order_gaussian_evaluation(
             &plan,
             &population,
+            mantra_information::linearization::LinearizationPoint::Zero,
             FirstOrderInformationVariant::Full,
             FirstOrderWant::ValueScoreFisher,
             &RuntimePolicy {

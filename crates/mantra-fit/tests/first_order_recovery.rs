@@ -103,6 +103,7 @@ fn the_linear_mixed_model_fit_reaches_the_oracle_optimum() {
     let want = mantra_information::first_order_gaussian_evaluation(
         &optimum,
         &population,
+        mantra_information::linearization::LinearizationPoint::Zero,
         FirstOrderInformationVariant::Full,
         mantra_information::FirstOrderWant::Value,
         &RuntimePolicy::default(),

@@ -30,18 +30,27 @@
 //! The occasion-level analogue for the kappa effects alone is `mantra_engine::linearized_kappa`,
 //! which linearizes inside the engine's own search and keeps its own point enum.
 
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
 use crate::first_order_marginal::Real;
 
 /// Where a linearized law is taken in the random effects.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum LinearizationPoint {
     /// `eta_0 = 0`: the first-order (FO) law.
+    #[default]
     Zero,
     /// `eta_0 = eta_hat`, the subject's exact conditional mode: the first-order conditional law.
     ConditionalMode,
 }
 
 impl LinearizationPoint {
+    pub fn is_zero(&self) -> bool {
+        *self == Self::Zero
+    }
+
     /// How a declaration states the point.
     pub fn description(self) -> &'static str {
         match self {

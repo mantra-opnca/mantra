@@ -44,6 +44,7 @@ fn refusal(plan: &ExecutableModelPlan, population: &SegmentedPopulation) -> Stri
     first_order_gaussian_evaluation(
         plan,
         population,
+        mantra_information::linearization::LinearizationPoint::Zero,
         FirstOrderInformationVariant::Full,
         FirstOrderWant::ValueScoreFisher,
         &RuntimePolicy::default(),
@@ -191,6 +192,7 @@ fn a_censored_record_in_every_direction_fails_its_subject() {
         let evaluation = first_order_gaussian_evaluation(
             &plan,
             &population,
+            mantra_information::linearization::LinearizationPoint::Zero,
             FirstOrderInformationVariant::Full,
             FirstOrderWant::ValueScoreFisher,
             &RuntimePolicy::default(),

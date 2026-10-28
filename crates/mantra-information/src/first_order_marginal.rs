@@ -508,16 +508,31 @@ pub(crate) struct RecordJets<S> {
     hessian: Vec<Vec<S>>,
 }
 
-/// One record's contribution to the FO law and its derivatives over `[fixed; residual; omega]`.
+/// One record's contribution to a linearized law and its derivatives over
+/// `[fixed; residual; omega]`.
 pub(crate) struct RecordTerms<S> {
-    /// `d mu / d theta_a` (nonzero on the fixed effects only).
+    /// The law's mean on its own scale: `f` (or `ln f`) at `eta = 0`, and `g(eta_hat) - J eta_hat`
+    /// for a law linearized at the conditional mode.
+    pub(crate) mean: S,
+    /// `d mean / d theta_a` over every coordinate (only the fixed effects at `eta = 0`).
     dmu: Vec<S>,
     j: Vec<S>,
-    /// `d J / d theta_a` over the free fixed effects (`p x q`).
-    dj: Vec<Vec<S>>,
+    /// `d J / d theta_a` per coordinate, `None` where it is identically zero (every coordinate but
+    /// the fixed effects at `eta = 0`).
+    dj: Vec<Option<Vec<S>>>,
     var: S,
     /// `d Var / d theta_a` over every coordinate.
     dvar: Vec<S>,
+}
+
+/// Where a record's law is linearized when that is the subject's conditional mode (issue #222):
+/// the mode, its total derivative `S = d eta_hat / d theta` over the law's coordinates (`q x d`),
+/// and the record's jets at `eta = 0`, where the residual variance is read (the population
+/// prediction, the no-interaction convention).
+pub(crate) struct ModeLinearization<'a, S> {
+    pub(crate) eta_hat: &'a [f64],
+    pub(crate) sensitivity: &'a [Vec<f64>],
+    pub(crate) population: &'a RecordJets<S>,
 }
 
 /// The coordinate layout of the FO information on one plan.
@@ -598,12 +613,25 @@ pub(crate) fn record_terms<S: Real>(
         .map_err(|failure| MantraError::Numerical(failure.message(subject)))
 }
 
-/// One record's terms, or the typed reason it has none.
-#[allow(clippy::needless_range_loop)]
+/// One record's terms at `eta = 0`, or the typed reason it has none.
 pub(crate) fn record_terms_checked<S: Real>(
     plan: &ExecutableModelPlan,
     layout: &Layout,
     jets: &RecordJets<S>,
+) -> std::result::Result<RecordTerms<S>, RecordTermFailure> {
+    record_terms_at(plan, layout, jets, None)
+}
+
+/// One record's terms of the law linearized at `jets`' point: `eta = 0` (`mode` absent), or the
+/// subject's conditional mode, whose movement with every coordinate enters `J` and the mean by
+/// the chain rule (`dJ_a = J_theta_a + J_eta S_a`, `d mean_a = g_theta_a - dJ_a eta_hat`; the
+/// `J S_a` of `g`'s own total derivative cancels the one of `J eta_hat`).
+#[allow(clippy::needless_range_loop)]
+pub(crate) fn record_terms_at<S: Real>(
+    plan: &ExecutableModelPlan,
+    layout: &Layout,
+    jets: &RecordJets<S>,
+    mode: Option<&ModeLinearization<'_, S>>,
 ) -> std::result::Result<RecordTerms<S>, RecordTermFailure> {
     let (p, q, p_full) = (layout.p(), layout.q, layout.p_full);
     let endpoint = &plan.endpoints[jets.endpoint];
@@ -621,8 +649,8 @@ pub(crate) fn record_terms_checked<S: Real>(
         .iter()
         .map(|&i| (0..q).map(|k| jets.hessian[i][p_full + k]).collect())
         .collect();
-    let (dmu, j, dj) = match scale {
-        LawScale::Natural => (fixed_gradient.clone(), eta_gradient.clone(), cross),
+    let (mean, dmu, j, dj) = match scale {
+        LawScale::Natural => (f, fixed_gradient.clone(), eta_gradient.clone(), cross),
         LawScale::Log => {
             if !(f.value() > 0.0 && f.value().is_finite()) {
                 return Err(RecordTermFailure::NonpositiveLogNormalPrediction {
@@ -639,21 +667,75 @@ pub(crate) fn record_terms_checked<S: Real>(
                         .collect()
                 })
                 .collect();
-            (dmu, j, dj)
+            (f.ln(), dmu, j, dj)
         }
     };
-    let (var, dvar_df, dvar_dscale) = natural_variance(residual, f);
+    let zero = S::constant(0.0);
+    let d = layout.dimension;
+    let (mean, dmu, dj, variance_jets) = match mode {
+        None => {
+            let mut dmu_row = vec![zero; d];
+            dmu_row[..p].copy_from_slice(&dmu);
+            let dj = (0..d)
+                .map(|a| (a < p).then(|| dj[a].clone()))
+                .collect::<Vec<_>>();
+            (mean, dmu_row, dj, jets)
+        }
+        Some(mode) => {
+            let eta_hessian = |k: usize, m: usize| -> S {
+                let h = jets.hessian[p_full + k][p_full + m];
+                match scale {
+                    LawScale::Natural => h,
+                    LawScale::Log => h / f - eta_gradient[k] * eta_gradient[m] / (f * f),
+                }
+            };
+            let total_dj: Vec<Vec<S>> = (0..d)
+                .map(|a| {
+                    (0..q)
+                        .map(|k| {
+                            let own = if a < p { dj[a][k] } else { zero };
+                            (0..q).fold(own, |acc, m| {
+                                acc + eta_hessian(k, m) * S::constant(mode.sensitivity[m][a])
+                            })
+                        })
+                        .collect()
+                })
+                .collect();
+            let shift =
+                |row: &[S]| (0..q).fold(zero, |acc, k| acc + row[k] * S::constant(mode.eta_hat[k]));
+            let dmu_row: Vec<S> = (0..d)
+                .map(|a| {
+                    let own = if a < p { dmu[a] } else { zero };
+                    own - shift(&total_dj[a])
+                })
+                .collect();
+            (
+                mean - shift(&j),
+                dmu_row,
+                total_dj.into_iter().map(Some).collect(),
+                mode.population,
+            )
+        }
+    };
+    // The residual variance at the population prediction `f(theta, 0)` (the record's own jets
+    // at `eta = 0`, or the population jets of a conditional linearization).
+    let f0 = variance_jets.value;
+    let f0_gradient: Vec<S> = layout
+        .free_fixed
+        .iter()
+        .map(|&i| variance_jets.gradient[i])
+        .collect();
+    let (var, dvar_df, dvar_dscale) = natural_variance(residual, f0);
     if !(var.value() > 0.0 && var.value().is_finite()) {
         return Err(RecordTermFailure::ZeroOrNonfiniteVariance {
             row: jets.source_row,
             value: var.value(),
         });
     }
-    let zero = S::constant(0.0);
-    let mut dvar = vec![zero; layout.dimension];
+    let mut dvar = vec![zero; d];
     if scale == LawScale::Natural {
         for a in 0..p {
-            dvar[a] = dvar_df * fixed_gradient[a];
+            dvar[a] = dvar_df * f0_gradient[a];
         }
     }
     for (c, &ri) in layout.free_residual.iter().enumerate() {
@@ -662,10 +744,9 @@ pub(crate) fn record_terms_checked<S: Real>(
             dvar[p + c] = dvar_dscale[s] * S::constant(layout.chart[ri].0);
         }
     }
-    let mut mean_row = vec![zero; layout.dimension];
-    mean_row[..p].copy_from_slice(&dmu);
     Ok(RecordTerms {
-        dmu: mean_row,
+        mean,
+        dmu,
         j,
         dj,
         var,
@@ -809,15 +890,19 @@ pub(crate) fn subject_law<S: Real>(
     let mut derivatives = Vec::with_capacity(d);
     for a in 0..d {
         let mut dv = vec![vec![zero; n]; n];
-        if a < p {
+        // `dJ_a Omega J^T + J Omega dJ_a^T`, where `J` moves with the coordinate.
+        if terms.iter().all(|t| t.dj[a].is_some()) {
+            let dj = |i: usize, b: usize| terms[i].dj[a].as_ref().expect("checked")[b];
             for i in 0..n {
                 for k in 0..n {
                     dv[i][k] = (0..q).fold(zero, |acc, b| {
-                        acc + terms[i].dj[a][b] * j_omega[k][b] + j_omega[i][b] * terms[k].dj[a][b]
+                        acc + dj(i, b) * j_omega[k][b] + j_omega[i][b] * dj(k, b)
                     });
                 }
             }
-        } else if a >= p + r {
+        }
+        // `J dOmega_a J^T`.
+        if a >= p + r {
             let domega = &layout.omega_derivatives[a - p - r];
             for i in 0..n {
                 for k in 0..n {
@@ -830,7 +915,7 @@ pub(crate) fn subject_law<S: Real>(
                             }
                         }
                     }
-                    dv[i][k] = value;
+                    dv[i][k] = dv[i][k] + value;
                 }
             }
         }
@@ -959,13 +1044,21 @@ pub(crate) fn subject_records(
     subject: &SubjectEvents,
     solver: GenericOdeSolverPolicy,
 ) -> Result<SubjectRecords> {
+    let eta = vec![0.0; plan.eta_dimension()];
+    subject_records_at(plan, subject, &eta, solver)
+}
+
+/// [`subject_records`] with the jets taken at `eta`.
+pub(crate) fn subject_records_at(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    solver: GenericOdeSolverPolicy,
+) -> Result<SubjectRecords> {
     let bound = mantra_engine::covariates::bind_subject_covariates(plan, subject)?;
     let plan = bound.as_ref().unwrap_or(plan);
     let passes = mantra_engine::simulate_subject_with_joint_second_order_sensitivities(
-        plan,
-        subject,
-        &vec![0.0; plan.eta_dimension()],
-        solver,
+        plan, subject, eta, solver,
     )?;
     let mut counts = FirstOrderRecordCounts {
         dose: subject
@@ -1152,7 +1245,10 @@ pub fn first_order_fisher_rao_information(
     );
     Ok(SubjectLevelInformation {
         information: InformationMatrix {
-            kind: InformationKind::FirstOrderFisherRao { variant },
+            kind: InformationKind::FirstOrderFisherRao {
+                variant,
+                linearization: crate::linearization::LinearizationPoint::Zero,
+            },
             parameters,
             chart,
             expectation: format!(

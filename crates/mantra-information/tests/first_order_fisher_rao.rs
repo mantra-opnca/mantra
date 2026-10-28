@@ -416,7 +416,10 @@ fn the_dispatcher_returns_the_first_order_operator_with_its_records() {
         let direct =
             first_order_fisher_rao_information(&plan, &population, variant, &policy).unwrap();
         let dispatched = mantra_information::information_decomposition(
-            mantra_information::InformationKind::FirstOrderFisherRao { variant },
+            mantra_information::InformationKind::FirstOrderFisherRao {
+                variant,
+                linearization: Default::default(),
+            },
             &plan,
             &population,
             &policy,

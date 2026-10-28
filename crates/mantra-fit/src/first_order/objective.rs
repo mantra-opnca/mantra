@@ -1,6 +1,7 @@
 //! Which population objective a fit optimizes, and the declared rules of the first-order
 //! Fisher-Rao recovery step (issue #305).
 
+use mantra_information::linearization::LinearizationPoint;
 use mantra_information::FirstOrderInformationVariant;
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
@@ -28,6 +29,16 @@ pub enum PopulationObjective {
         #[serde(default, skip_serializing_if = "is_full")]
         information: FirstOrderInformationVariant,
     },
+    /// The Gaussian law of each subject's observations linearized in the random effects at its
+    /// exact conditional mode, mean and covariance differentiated through the mode, with the
+    /// residual variance at the population prediction (issue #222,
+    /// `mantra_information::first_order_gaussian`). A named approximation: not
+    /// `LaplaceContinuous`, and no claim of compatibility with any other tool's FOCE. Only
+    /// [`OptimizerKind::FullFisherRaoTrustRegion`] optimizes it.
+    FirstOrderConditionalGaussianContinuous {
+        #[serde(default, skip_serializing_if = "is_full")]
+        information: FirstOrderInformationVariant,
+    },
     /// The iterative two-stage recovery stage (issue #307, `docs/iterative-two-stage.md`): an EM
     /// iteration with a Gaussian E-step at each subject's conditional mode, a moment update of
     /// Omega and the declared `ConditionalGaussianMomentSurrogate` for the other parameters, whose
@@ -45,11 +56,35 @@ impl PopulationObjective {
         *self == Self::MarginalIntegral
     }
 
-    /// The first-order objective's information variant, `None` for the marginal integral.
+    /// A first-order law's information variant, `None` for every other objective.
     pub fn first_order(&self) -> Option<FirstOrderInformationVariant> {
+        self.first_order_law().map(|(_, information)| information)
+    }
+
+    /// A first-order law's linearization point and information variant (issue #222), `None` for
+    /// every other objective.
+    pub fn first_order_law(&self) -> Option<(LinearizationPoint, FirstOrderInformationVariant)> {
         match *self {
-            Self::FirstOrderGaussianContinuous { information } => Some(information),
+            Self::FirstOrderGaussianContinuous { information } => {
+                Some((LinearizationPoint::Zero, information))
+            }
+            Self::FirstOrderConditionalGaussianContinuous { information } => {
+                Some((LinearizationPoint::ConditionalMode, information))
+            }
             Self::MarginalIntegral | Self::IterativeTwoStageGaussian => None,
+        }
+    }
+
+    /// The first-order law at `point` with `information`.
+    pub fn first_order_at(
+        point: LinearizationPoint,
+        information: FirstOrderInformationVariant,
+    ) -> Self {
+        match point {
+            LinearizationPoint::Zero => Self::FirstOrderGaussianContinuous { information },
+            LinearizationPoint::ConditionalMode => {
+                Self::FirstOrderConditionalGaussianContinuous { information }
+            }
         }
     }
 
@@ -65,6 +100,9 @@ impl PopulationObjective {
             Self::MarginalIntegral => config.marginal_approximation.objective_name().to_string(),
             Self::FirstOrderGaussianContinuous { .. } => {
                 mantra_information::FIRST_ORDER_GAUSSIAN_OBJECTIVE.into()
+            }
+            Self::FirstOrderConditionalGaussianContinuous { .. } => {
+                mantra_information::FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE.into()
             }
             Self::IterativeTwoStageGaussian => {
                 crate::iterative_two_stage::ITERATIVE_TWO_STAGE_OBJECTIVE.into()
@@ -209,14 +247,15 @@ pub(crate) fn validate_population_objective(
     let fits_iterative = support == crate::ObjectiveSupport::IterativeTwoStageGaussian;
     if first_order && !fits_first_order {
         return Err(MantraError::Validation(format!(
-            "{} optimizes {}; the FirstOrderGaussianContinuous objective is optimized only by \
+            "{} optimizes {}; the {} objective is optimized only by \
              full-fisher-rao-trust-region (issue #305)",
             optimizer.name(),
             if fits_iterative {
                 "the IterativeTwoStageGaussian stage"
             } else {
                 "the subject-marginal integral"
-            }
+            },
+            config.population_objective.name(config)
         )));
     }
     if fits_first_order && !first_order {
@@ -289,11 +328,19 @@ pub(crate) fn validate_population_objective(
     }
     if !ignored.is_empty() {
         return Err(MantraError::Validation(if first_order {
-            format!(
-                "the FirstOrderGaussianContinuous objective has no conditional-mode search and no \
-                 marginal approximation, so {} would have no effect (issue #305)",
-                ignored.join(", ")
-            )
+            match config.population_objective.first_order_law() {
+                Some((LinearizationPoint::ConditionalMode, _)) => format!(
+                    "the FirstOrderConditionalGaussianContinuous objective linearizes at the \
+                     LaplaceContinuous conditional mode and has no marginal approximation, so {} \
+                     would have no effect (issue #222)",
+                    ignored.join(", ")
+                ),
+                _ => format!(
+                    "the FirstOrderGaussianContinuous objective has no conditional-mode search and \
+                     no marginal approximation, so {} would have no effect (issue #305)",
+                    ignored.join(", ")
+                ),
+            }
         } else {
             format!(
                 "the IterativeTwoStageGaussian stage's E-step is the LaplaceContinuous evaluation \
