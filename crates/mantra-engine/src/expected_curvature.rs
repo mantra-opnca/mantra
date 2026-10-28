@@ -135,7 +135,9 @@ pub fn expected_curvature_information(
         let variance = residual.variance(prediction.prediction, None);
         let positive_prediction =
             !matches!(residual, ResidualError::LogNormal { .. }) || prediction.prediction > 0.0;
-        if !(variance.is_finite() && variance > 0.0 && positive_prediction) {
+        // At or below the residual's own `1e-24` floor the variance is the floor's, not the
+        // model's (a proportional error at a zero prediction): no weight is read from it.
+        if !(variance.is_finite() && variance > 1e-24 && positive_prediction) {
             return Err(MantraError::Numerical(format!(
                 "LaplaceExpectedCurvatureContinuous: row {} of {} has prediction {} and residual \
                  variance {variance}, which have no Fisher weight (issue #222)",

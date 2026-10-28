@@ -433,6 +433,55 @@ fn main() {
             })
             .collect::<Vec<_>>()
     });
+    // Issue #222: the three named lower-Laplace objectives at the same point, each subject's term
+    // and the total, or the refusal by name (censored records, occasion-level plans).
+    let lower_laplace = {
+        use mantra_information::linearization::LinearizationPoint;
+        let law = |point: LinearizationPoint| {
+            match mantra_information::first_order_gaussian_evaluation(
+                &plan,
+                &population,
+                point,
+                mantra_information::FirstOrderInformationVariant::Full,
+                mantra_information::FirstOrderWant::Value,
+                &policy,
+            ) {
+                Ok(evaluation) if evaluation.is_complete() => json!({
+                    "objective": evaluation.value,
+                    "subjects": evaluation.subjects.iter().map(|s| json!({"subject": s.subject, "value": s.value})).collect::<Vec<_>>(),
+                }),
+                Ok(evaluation) => {
+                    json!({"error": evaluation.failures.iter().map(|f| f.message.clone()).collect::<Vec<_>>().join("; ")})
+                }
+                Err(error) => json!({"error": error.to_string()}),
+            }
+        };
+        let expected = match evaluate_population_with_approximation(
+            &plan,
+            &population,
+            &mantra_model::RuntimePolicy {
+                capture_subject_failures: true,
+                ..policy.clone()
+            },
+            MarginalApproximation::LaplaceExpectedCurvatureContinuous,
+            None,
+            None,
+        ) {
+            Ok(evaluation) if evaluation.failures.is_empty() => json!({
+                "objective": evaluation.objective,
+                "subjects": evaluation.subjects.iter().map(|s| json!({"subject": s.subject, "value": s.laplace_nll})).collect::<Vec<_>>(),
+            }),
+            Ok(evaluation) => {
+                json!({"error": evaluation.failures.iter().map(|f| f.message.clone()).collect::<Vec<_>>().join("; ")})
+            }
+            Err(error) => json!({"error": error.to_string()}),
+        };
+        json!({
+            "first_order_gaussian": law(LinearizationPoint::Zero),
+            "first_order_conditional_gaussian": law(LinearizationPoint::ConditionalMode),
+            "expected_curvature": expected,
+        })
+    };
     let gradient = population_laplace_nll_implicit_adjoint_gradient(&plan, &population, &policy)
         .map(|g| serde_json::to_value(g).unwrap())
         .map_err(|e| e.to_string());
@@ -454,6 +503,7 @@ fn main() {
             "population_gradient": unavailable(gradient),
             "observed_negative_hessian": unavailable(observed),
             "agq": agq,
+            "lower_laplace": lower_laplace,
             "timing": timing,
         }))
         .unwrap()

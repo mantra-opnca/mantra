@@ -27,15 +27,30 @@ CLASS = {json.loads(m.read_text())["case"]: json.loads(m.read_text()).get("toler
          for m in (ferx / "cases").glob("*/mapping.json")}
 
 
+LOWER = {k: v for k, v in tol.get("lower_laplace_objectives", {}).items()
+         if not k.startswith("_") and k != "class_overrides"}
+
+
+def lower_spec(case, oid, q):
+    over = tol["lower_laplace_objectives"].get("class_overrides", {}).get(CLASS[case], {}).get(oid, {}).get(q, {})
+    return {"pairs": LOWER[oid]["pairs"], **LOWER[oid]["quantities"][q], **over}
+
+
 def gate_failures(rows):
     """Number of gated (row-pair) violations, computed per row rather than per cell."""
     by = {}
+    unavailable = set()
     for r in rows:
+        lower = r["objective_id"] in LOWER and r["quantity"] in LOWER[r["objective_id"]]["quantities"]
+        key = (r["case"], r["point"], r["objective_id"], r["quantity"], r["subject"], json.dumps(r["index"]))
         if r["value"] is None:
+            if lower and r.get("unavailable_reason") and LOWER[r["objective_id"]].get("unavailable_allowed"):
+                unavailable.add(key)
             continue
-        if r["case"] in UNGATED or r["objective_id"] != tol["gated_objective_id"] or r["quantity"] not in tol["tolerances"]:
+        exact = r["objective_id"] == tol["gated_objective_id"] and r["quantity"] in tol["tolerances"]
+        if r["case"] in UNGATED or not (exact or lower):
             continue
-        by.setdefault((r["case"], r["point"], r["quantity"], r["subject"], json.dumps(r["index"])), {})[r["tool"]] = r["value"]
+        by.setdefault(key, {})[r["tool"]] = r["value"]
     bad = 0
     case_tools = {}
     for r in rows:
@@ -43,8 +58,14 @@ def gate_failures(rows):
     for case, tools in case_tools.items():
         if case not in UNGATED and not {"mantra", "ferx"} <= tools:
             bad += 1
-    for (case, point, q, sub, idx), vals in by.items():
-        spec = {**tol["tolerances"][q], **tol.get("class_overrides", {}).get(CLASS[case], {}).get(q, {})}
+    for key, vals in by.items():
+        case, point, oid, q, sub, idx = key
+        if key in unavailable:
+            continue
+        if oid in LOWER:
+            spec = lower_spec(case, oid, q)
+        else:
+            spec = {**tol["tolerances"][q], **tol.get("class_overrides", {}).get(CLASS[case], {}).get(q, {})}
         for a, b in spec.get("pairs", tol["pairs"]):
             if a not in case_tools[case] or b not in case_tools[case]:
                 continue
@@ -80,7 +101,8 @@ check(only_known > 0 or not KNOWN, "a declared known finding no longer fails; re
 check(report["n_failed"] == 0, "checked-in report disagrees: it records failures")
 check(report["n_rows"] == len(rows), "report row count differs from rows on disk")
 check(all(c["pass"] or c["known_finding"] for c in report["cells"] if c["gated"]), "a gated report cell fails and is not a known finding")
-check(len(report["known_findings"]) == len(KNOWN), "report known findings differ from known_findings.json")
+check(len({(c["case"], c["point"], c["quantity"], tuple(c["pair"])) for c in report["known_findings"]}) == len(KNOWN),
+      "report known findings differ from known_findings.json")
 # MANTRA's censored contribution is tail-stable (issue #249): its Q error against the 60-digit oracle must stay at rounding level.
 # The pre-fix A&S 7.1.26 polynomial was off by 1e-4 relative at the same points.
 oracle = json.loads((ferx / "reports/bloq_oracle.json").read_text())["q_error_vs_oracle"]
@@ -110,7 +132,29 @@ controls = {
     if r["tool"] == "mantra" and r["quantity"] == "mode_converged" else None,
     "missing_ferx_rows": lambda r: r.update(tool="dropped")
     if r["tool"] == "ferx" and r["quantity"] == "score" else None,
+    # Issue #222: the lower-Laplace arms trip on the plausible wrong comparisons too.
+    "lower_laplace_missing_2pi_constant": lambda r: r.update(value=r["value"] - r.get("normalization_offset", 0.0))
+    if r["tool"] == "ferx" and r["objective_id"] in LOWER and r["quantity"] == "subject_nll" else None,
+    "lower_laplace_subject_off_by_1e-4_relative": lambda r: r.update(value=r["value"] * (1 + 1e-4))
+    if r["tool"] == "mantra" and r["objective_id"] in LOWER and r["quantity"] == "subject_nll" else None,
 }
+
+
+def swapped_interaction(rows):
+    """FeRx's FOCE and FOCE-I values exchanged: an interaction flag read the wrong way round."""
+    out = copy.deepcopy(rows)
+    swap = {"foce_conditional_gaussian": "focei_expected_curvature",
+            "focei_expected_curvature": "foce_conditional_gaussian"}
+    for r in out:
+        if r["tool"] == "ferx" and r["objective_id"] in swap:
+            r["objective_id"] = swap[r["objective_id"]]
+    return gate_failures(out)
+
+
+if LOWER and any(r["objective_id"] in LOWER for r in rows):
+    n = swapped_interaction(rows)
+    check(n > 0, "negative control 'foce_focei_swapped' did not fail the gate")
+    print(f"negative control foce_focei_swapped: {n} violations (expected > 0)")
 for name, fn in controls.items():
     n = mutate(fn)
     check(n > 0, f"negative control '{name}' did not fail the gate")

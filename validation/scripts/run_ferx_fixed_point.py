@@ -88,6 +88,53 @@ def logdet_from_matrix(h):
     return ld
 
 
+# Issue #222: MANTRA's named lower-Laplace objectives against FeRx's own methods at the same
+# parameter point, each tool at its own conditional mode. `fo_emulation` is FeRx's FOCE formula at
+# eta_hat = 0 (FeRx has no FO method), so its rows say so.
+LOWER_LAPLACE = [
+    # (objective_id, MANTRA key, FeRx key, FeRx label)
+    ("fo_gaussian", "first_order_gaussian", "fo_emulation",
+     "emulation: FeRx foce_subject_nll at eta_hat = 0 with the eta Jacobian at zero (FeRx has no FO method)"),
+    ("foce_conditional_gaussian", "first_order_conditional_gaussian", "foce",
+     "FeRx foce_subject_nll, interaction off (residual variance at f(eta = 0))"),
+    ("focei_expected_curvature", "expected_curvature", "focei",
+     "FeRx foce_subject_nll, interaction on (Almquist expected-curvature Laplace)"),
+]
+
+
+def lower_laplace_rows(add, mt, fx):
+    ferx_by_id = {str(fs["subject"]): fs for fs in fx["subjects"]}
+    for oid, mkey, fkey, label in LOWER_LAPLACE:
+        block = (mt.get("lower_laplace") or {}).get(mkey)
+        if block is None or "error" in block:
+            # An explicit MANTRA refusal (censored records, an occasion-level plan) is recorded.
+            add("mantra", oid, "evaluation_error", None,
+                reason=(block or {}).get("error", "not evaluated")[:400])
+            continue
+        total_m, total_f, complete = 0.0, 0.0, True
+        for ms in block["subjects"]:
+            sid = ms["subject"]
+            fs = ferx_by_id[str(sid)]
+            ll = fs.get("lower_laplace") or {}
+            value = ll.get(fkey)
+            norm = 0.5 * fs["n_obs"] * LOG2PI
+            add("mantra", oid, "subject_nll", ms["value"], sid)
+            if value is None:
+                complete = False
+                add("ferx", oid, "subject_nll", None, sid, label=label,
+                    unavailable_reason=ll.get(f"{fkey}_unavailable_reason") or ll.get("unavailable_reason"))
+            else:
+                add("ferx", oid, "subject_nll", value + norm, sid, normalization_offset=norm, label=label)
+                total_f += value + norm
+            total_m += ms["value"]
+        add("mantra", oid, "objective_total", block["objective"])
+        if complete:
+            add("ferx", oid, "objective_total", total_f, label=label)
+        else:
+            add("ferx", oid, "objective_total", None, label=label,
+                unavailable_reason="a subject's FeRx term is unavailable (see its subject_nll row)")
+
+
 def rows_for_point(case, template, mapping, point, tmp):
     rows = []
     base = {"case": mapping["case"], "point": point["id"], "eta_at": point["eta"]}
@@ -154,6 +201,7 @@ def rows_for_point(case, template, mapping, point, tmp):
     add("ferx", oid, "objective_total_jitter_removed", None if fjr is None else fjr + 0.5 * n_obs_total * LOG2PI, jitter_correction=jc,
         **({"unavailable_reason": "FD Hessian at FeRx's mode is not positive definite for some subject"} if fjr is None else {}),
         note="agq_population_nll n=1 minus the sum over subjects of 0.5*(log|H+L| - log|H|), L = diag(max(1e-6|H_ii|, 1e-10)): the relative jitter FeRx's build_proposal factors")
+    lower_laplace_rows(add, mt, fx)
     gn = next(o["value"] for o in fx["objectives"] if o["objective_id"] == "focei_gauss_newton")
     add("ferx", "focei_gauss_newton", "objective_total", gn + 0.5 * n_obs_total * LOG2PI,
         note="named approximation-difference arm, never pooled with the exact-Hessian objective")

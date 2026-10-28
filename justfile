@@ -1767,6 +1767,18 @@ ferx-fixed-point:
 # Simulation-estimation calibration, MANTRA vs FeRx (issue #23): 5 scenarios x 250 replicates x 2 data generators x 2 fitters
 # (5000 fits; ~1 h with 12 single-thread workers). Rows are immutable and resumable; the summary is recomputed from them and verified
 # independently. On-demand, like ferx-fixed-point. Needs the FeRx harness build (nightly, native nlopt).
+# Issue #222: the method axis of the FeRx calibration. Each replicate of three scenarios (warfarin, its
+# block-Omega twin, the Michaelis-Menten ODE) is fitted by MANTRA's named lower-Laplace objectives
+# (expected-curvature Laplace, the conditional first-order law, the first-order law as the naive
+# control) and by FeRx's own FOCE-I and FOCE, each fit re-scored under its own MANTRA objective.
+# 250 replicates x 2 generators; about 1-1.5 h on 12 workers. On demand (the FeRx harness).
+ferx-lower-laplace-calibration:
+    cargo build --release -p mantra-cli -p mantra-api --example ferx_fixed_point
+    cd validation/ferx/harness && cargo build --release
+    python3 validation/scripts/run_ferx_calibration.py . --replicates 250 --workers 12 --out-dir validation/ferx/reports/calibration_lower_laplace --scenarios warfarin_laplace@focei,warfarin_laplace@foce,warfarin_laplace@fo,warfarin_block_omega_laplace@focei,warfarin_block_omega_laplace@foce,warfarin_block_omega_laplace@fo,mm_oral_ode@focei,mm_oral_ode@foce,mm_oral_ode@fo
+    python3 validation/scripts/summarize_ferx_calibration.py . validation/ferx/reports/calibration_lower_laplace validation/ferx/reports/calibration_lower_laplace_summary.json
+    python3 validation/scripts/write_ferx_readme.py .
+
 ferx-calibration:
     cargo build --release -p mantra-cli -p mantra-api --example ferx_fixed_point
     cd validation/ferx/harness && cargo build --release

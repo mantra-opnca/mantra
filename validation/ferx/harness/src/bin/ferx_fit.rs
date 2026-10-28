@@ -116,8 +116,17 @@ fn main() {
         (Some(k), None) => format!("  n_starts = {k}\n"),
         _ => String::new(),
     };
+    // Issue #222: `FERX_METHOD` selects FeRx's estimation method: `laplace` (the default, as every
+    // earlier study ran), `foce` (interaction off) or `focei` (interaction on). `n_agq = 1` keeps
+    // FOCE-I on its own `foce_subject_nll` path rather than a one-node quadrature.
+    let method = match std::env::var("FERX_METHOD").ok().as_deref() {
+        None | Some("") | Some("laplace") => "laplace",
+        Some("foce") => "foce",
+        Some("focei") => "focei",
+        Some(other) => panic!("FERX_METHOD must be laplace, foce or focei, not {other}"),
+    };
     let rewritten = format!(
-        "{head}\n[fit_options]\n  method = laplace\n  n_agq = 1\n  optimizer = {}\n  maxiter = {maxiter}\n  covariance = {covariance}\n  threads = {threads}\n{ode_opts}{multi}{kept}",
+        "{head}\n[fit_options]\n  method = {method}\n  n_agq = 1\n  optimizer = {}\n  maxiter = {maxiter}\n  covariance = {covariance}\n  threads = {threads}\n{ode_opts}{multi}{kept}",
         args[3]
     );
     let path =

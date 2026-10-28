@@ -62,6 +62,49 @@ for (case, point), v in sorted(arms.items()):
     if case in gated_cases and point == "perturbed_mode":
         rows.append([case, point, *[f"{v.get(k, float('nan')):.6f}" for k in ("focei_gauss_newton", "agq_exact_hessian_n3", "agq_exact_hessian_n5", "agq_exact_hessian_n9")]])
 arm_tbl = md(["case", "point", "FOCEI Gauss-Newton", "AGQ n=3", "AGQ n=5", "AGQ n=9"], rows)
+# Issue #222: the lower-Laplace objectives against FeRx's own methods.
+LOWER_LABEL = {
+    "fo_gaussian": ("FirstOrderGaussianContinuous", "FO emulation (FOCE formula at eta_hat = 0)"),
+    "foce_conditional_gaussian": ("FirstOrderConditionalGaussianContinuous", "FOCE (interaction off)"),
+    "focei_expected_curvature": ("LaplaceExpectedCurvatureContinuous", "FOCE-I (interaction on)"),
+}
+lower_cells = [c for c in report["cells"] if c["objective_id"] in LOWER_LABEL]
+lower_summary = []
+for oid, (mname, fname) in LOWER_LABEL.items():
+    cs = [c for c in lower_cells if c["objective_id"] == oid]
+    gated_cs = [c for c in cs if c["gated"]]
+    known_cs = [c for c in gated_cs if not c["pass"] and c["known_finding"]]
+    lower_summary.append([
+        f"`{mname}`", fname, len({c["case"] for c in cs}), len(gated_cs),
+        sum(c["pass"] for c in gated_cs), len(known_cs), sum(c.get("not_comparable", 0) > 0 for c in cs),
+        f"{max((c['max_rel'] for c in gated_cs if c['pass']), default=float('nan')):.1e}",
+    ])
+lower_tbl = md(["MANTRA objective", "FeRx method", "cases", "gated cells", "passing", "known finding",
+                "not comparable", "worst relative difference (passing cells)"], lower_summary)
+lower_case_rows = []
+by_case = collections.defaultdict(dict)
+known_case = collections.defaultdict(set)
+for c in lower_cells:
+    if c["quantity"] == "subject_nll" and c["gated"]:
+        prior = by_case[c["case"]].get(c["objective_id"], 0.0)
+        by_case[c["case"]][c["objective_id"]] = max(prior, c["max_rel"])
+        if not c["pass"] and c["known_finding"]:
+            known_case[c["case"]].add(c["objective_id"])
+for case, v in sorted(by_case.items()):
+    lower_case_rows.append([case, *[(f"{v[k]:.1e}" + (" (known finding)" if k in known_case[case] else "")) if k in v else "n/a"
+                                    for k in LOWER_LABEL]])
+lower_case_tbl = md(["case", "FO (vs emulation)", "conditional FO (vs FOCE)", "expected curvature (vs FOCE-I)"],
+                    lower_case_rows)
+lower_errors = collections.defaultdict(set)
+for e in report["evaluation_errors"]:
+    if e.get("objective_id") in LOWER_LABEL:
+        reason = e["reason"]
+        kind = ("censored records" if "censored" in reason else
+                "zero residual variance (a proportional error at a zero prediction)" if "variance" in reason and ("0" in reason or "Fisher weight" in reason) else
+                "occasion-level random effects" if "occasion" in reason or "kappa" in reason or "not evaluated" in reason else reason[:100])
+        lower_errors[(e["case"], kind)].add(LOWER_LABEL[e["objective_id"]][0])
+lower_err_tbl = md(["case", "refused objectives", "reason"],
+                   [[case, ", ".join(f"`{o}`" for o in sorted(objs)), kind] for (case, kind), objs in sorted(lower_errors.items())]) if lower_errors else "none"
 import glob
 raw = collections.defaultdict(dict)
 for f in sorted(glob.glob(str(ferx / "reports/*.rows.jsonl"))):
@@ -290,6 +333,35 @@ Objective values on the same convention at `perturbed_mode`. The linear Tier 0 c
 the warfarin cases show how far Gauss-Newton FOCEI and higher-node AGQ sit from one-node Laplace.
 
 {arm_tbl}
+
+## Lower-Laplace objectives against FeRx's own methods (issue #222, gated)
+
+MANTRA's three named lower-Laplace objectives (`docs/lower-laplace.md`) are scored at every point and
+held to FeRx's own subject terms (`ferx_core::stats::likelihood::foce_subject_nll`). Each tool uses its
+own conditional mode and FeRx its own Jacobian there; FeRx's values get `n_obs/2 ln 2 pi` added back.
+FeRx has no FO method, so MANTRA's FO law is compared with an *emulation*: FeRx's FOCE formula at
+`eta_hat = 0` with the eta Jacobian at zero. FeRx's analytic Jacobian
+(`ferx_core::sens::provider::subject_eta_jacobian`) existed for every case. Had it been missing,
+the cell would be reported as not comparable and not gated.
+The tolerances are set at five times the worst measured difference or more: the conditional-mode
+tolerance for FOCE and FOCE-I, rounding for FO, solver error on the ODE classes. The one case beyond
+them is the documented FeRx cold-start wrong-basin finding, whose FOCE and FOCE-I terms read FeRx's
+wrong mode.
+The verifier's negative controls include FOCE and FOCE-I swapped, an interaction flag read the
+wrong way round.
+
+![Lower-Laplace agreement](assets/ferx_lower_laplace.png)
+
+{lower_tbl}
+
+Worst relative difference of the subject terms per case (gated cells):
+
+{lower_case_tbl}
+
+MANTRA refusals (censored records and occasion-level plans are outside these objectives' declared
+scope; every such case is listed, never skipped):
+
+{lower_err_tbl}
 
 ## AGQ node-ladder audit (q <= 3)
 

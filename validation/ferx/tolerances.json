@@ -213,5 +213,129 @@
     "atol": 0.00015
    }
   }
+ },
+ "lower_laplace_objectives": {
+  "_doc": "Issue #222: MANTRA's named lower-Laplace objectives against FeRx's own methods at the same parameter point, each tool at its own conditional mode (FeRx's find_ebe, MANTRA's search) and FeRx's own Jacobian there. Set from the first measured run (2026-10-28) at >= 5x the worst ferx-mantra difference per class, never loosened to pass: default class FO 3.8e-12, FOCE/FOCE-I 1.9e-7 (the conditional mode tolerance); ode 5.4e-9 / 9.7e-8; ode_nonlinear 3.0e-7 / 4.9e-7. FeRx's analytic eta Jacobian existed for every case, so no FO emulation was unavailable.",
+  "fo_gaussian": {
+   "pairs": [
+    [
+     "ferx",
+     "mantra"
+    ]
+   ],
+   "unavailable_allowed": true,
+   "quantities": {
+    "subject_nll": {
+     "rtol": 1e-10,
+     "atol": 1e-10
+    },
+    "objective_total": {
+     "rtol": 1e-10,
+     "atol": 1e-10
+    }
+   }
+  },
+  "foce_conditional_gaussian": {
+   "pairs": [
+    [
+     "ferx",
+     "mantra"
+    ]
+   ],
+   "quantities": {
+    "subject_nll": {
+     "rtol": 1e-06,
+     "atol": 1e-06
+    },
+    "objective_total": {
+     "rtol": 1e-06,
+     "atol": 1e-06
+    }
+   }
+  },
+  "focei_expected_curvature": {
+   "pairs": [
+    [
+     "ferx",
+     "mantra"
+    ]
+   ],
+   "quantities": {
+    "subject_nll": {
+     "rtol": 1e-06,
+     "atol": 1e-06
+    },
+    "objective_total": {
+     "rtol": 1e-06,
+     "atol": 1e-06
+    }
+   }
+  },
+  "class_overrides": {
+   "ode": {
+    "fo_gaussian": {
+     "subject_nll": {
+      "rtol": 5e-07,
+      "atol": 5e-07
+     },
+     "objective_total": {
+      "rtol": 5e-07,
+      "atol": 5e-07
+     }
+    },
+    "foce_conditional_gaussian": {
+     "subject_nll": {
+      "rtol": 5e-07,
+      "atol": 5e-07
+     },
+     "objective_total": {
+      "rtol": 5e-07,
+      "atol": 5e-07
+     }
+    },
+    "focei_expected_curvature": {
+     "subject_nll": {
+      "rtol": 5e-07,
+      "atol": 5e-07
+     },
+     "objective_total": {
+      "rtol": 5e-07,
+      "atol": 5e-07
+     }
+    }
+   },
+   "ode_nonlinear": {
+    "fo_gaussian": {
+     "subject_nll": {
+      "rtol": 2.5e-06,
+      "atol": 2.5e-06
+     },
+     "objective_total": {
+      "rtol": 2.5e-06,
+      "atol": 2.5e-06
+     }
+    },
+    "foce_conditional_gaussian": {
+     "subject_nll": {
+      "rtol": 2.5e-06,
+      "atol": 2.5e-06
+     },
+     "objective_total": {
+      "rtol": 2.5e-06,
+      "atol": 2.5e-06
+     }
+    },
+    "focei_expected_curvature": {
+     "subject_nll": {
+      "rtol": 2.5e-06,
+      "atol": 2.5e-06
+     },
+     "objective_total": {
+      "rtol": 2.5e-06,
+      "atol": 2.5e-06
+     }
+    }
+   }
+  }
  }
 }

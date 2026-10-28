@@ -63,6 +63,28 @@ SCENARIOS = {
                     "mantra_flags": ["--rtr-curvature", "adaptive", "--eta-predictor", "accepted-step"]},
     "warfarin_iov": {"case": "warfarin_iov", "se": True, "mantra_command": "fit-occasion", "ferx_keep_options": True},
 }
+BASE_SCENARIOS = list(SCENARIOS)
+
+# Issue #222: the method axis. `<case>@<method>` fits each replicate with MANTRA's named lower-Laplace
+# objective and FeRx's own method of that kind (no FeRx arm for FO: FeRx has none, so the FO arm is
+# MANTRA's naive first-order control). Every fit is re-scored under its own objective at its final
+# parameters (`rescore`, a key of the `ferx_fixed_point` example's `lower_laplace` block). The censored
+# scenario is not on this axis: censored records are outside these objectives' declared scope, and every
+# replicate would be a refusal by name; the occasion scenario neither (single-level objectives).
+METHODS = {
+    "focei": {"mantra_flags": ["--expected-curvature"], "ferx_env": {"FERX_METHOD": "focei"},
+              "rescore": "expected_curvature"},
+    "foce": {"mantra_optimizer": "full-fisher-rao-trust-region",
+             "mantra_flags": ["--population-objective", "first-order-conditional-gaussian-continuous"],
+             "ferx_env": {"FERX_METHOD": "foce"}, "rescore": "first_order_conditional_gaussian"},
+    "fo": {"mantra_optimizer": "full-fisher-rao-trust-region",
+           "mantra_flags": ["--population-objective", "first-order-gaussian-continuous"],
+           "ferx": False, "rescore": "first_order_gaussian"},
+}
+for _base in ("warfarin_laplace", "warfarin_block_omega_laplace", "mm_oral_ode"):
+    for _method, _extra in METHODS.items():
+        _cfg = {k: v for k, v in SCENARIOS[_base].items() if k != "mantra_flags"}
+        SCENARIOS[f"{_base}@{_method}"] = {**_cfg, **_extra, "method": _method}
 
 
 def dense_omega(text):
@@ -278,6 +300,11 @@ def fit_mantra(sc, events, tmp, tag):
         reason = why or (res.stderr.strip().splitlines() or ["no output"])[-1][:300]
         return {"status": "fit_error", "failure_reason": reason, "wall_seconds": wall}
     fit = json.loads(out.read_text())
+    if fit.get("schema_version", "").startswith("mantra.stage-result"):
+        # A first-order law's fit (issue #222): its estimate and the law's own uncertainty.
+        fit = fit["payload"]["result"]
+        if isinstance(fit.get("uncertainty"), dict):
+            fit["uncertainty"]["status"] = "ok" if fit["uncertainty"].get("qualified") else "warning"
     est, cov, cov_iov = unify_mantra(sc, fit)
     se, se_status = mantra_se(sc, fit) if sc.cfg["se"] else (None, None)
     return {"status": "ok", "converged": bool(fit["converged"]), "iterations": len(fit["iterations"]), "wall_seconds": wall,
@@ -340,7 +367,11 @@ def rescore(sc, fragment, events, tmp, tag):
     res, _, why = run([str(POINT_BIN), str(path), str(events), "zero"], env, timeout=300)
     if why or res.returncode != 0:
         return None
-    return json.loads(res.stdout[res.stdout.find("{"):])["objective"]
+    doc = json.loads(res.stdout[res.stdout.find("{"):])
+    if sc.cfg.get("rescore"):
+        # The method axis (issue #222): the fit's own objective, never Laplace.
+        return (doc.get("lower_laplace") or {}).get(sc.cfg["rescore"], {}).get("objective")
+    return doc["objective"]
 
 
 def boundary_reasons(sc, est):
@@ -373,7 +404,7 @@ def one_task(sc, generator, rep, fitter, values, tmp):
 
 
 def main():
-    names = opt("--scenarios", ",".join(SCENARIOS)).split(",")
+    names = opt("--scenarios", ",".join(BASE_SCENARIOS)).split(",")
     OUT.mkdir(parents=True, exist_ok=True)
     for name in names:
         sc = Scenario(name, SCENARIOS[name])
@@ -386,7 +417,8 @@ def main():
             t0 = time.time()
             values = {"mantra": generate_mantra(sc, tmp), "ferx": generate_ferx(sc, tmp)}
             print(f"[{name}] simulated {N} replicates per generator in {time.time() - t0:.1f}s", flush=True)
-            tasks = [(g, k, f) for g in values for k in range(N) for f in ("mantra", "ferx") if (g, k, f) not in done]
+            fitters = ("mantra", "ferx") if sc.cfg.get("ferx", True) else ("mantra",)
+            tasks = [(g, k, f) for g in values for k in range(N) for f in fitters if (g, k, f) not in done]
             with open(rows_path, "a", newline="\n") as sink, cf.ThreadPoolExecutor(WORKERS) as pool:
                 futures = {pool.submit(one_task, sc, g, k, f, values[g][k], tmp): (g, k, f) for g, k, f in tasks}
                 for n, fut in enumerate(cf.as_completed(futures), 1):
@@ -407,7 +439,10 @@ def main():
                 r["worse_mode"] = r["gap_to_best_nats"] > WRONG_MODE_NATS
         rows.sort(key=lambda r: (r["generator"], r["replicate"], r["fitter"]))
         rows_path.write_bytes("".join(json.dumps(r) + "\n" for r in rows).encode())
-        meta = {"scenario": name, "case": sc.cfg["case"], "replicates": N, "seed": SEED, "workers": WORKERS, "fitters": {"mantra": sc.cfg.get("mantra_command", "fit") + (" rtr " + " ".join(sc.cfg.get("mantra_flags", [])) if sc.cfg.get("mantra_command", "fit") == "fit" else ""),
+        meta = {"scenario": name, "case": sc.cfg["case"], "method": sc.cfg.get("method", "laplace"),
+                "mantra_optimizer": sc.cfg.get("mantra_optimizer", "rtr"), "mantra_flags": sc.cfg.get("mantra_flags", []),
+                "ferx_method": sc.cfg.get("ferx_env", {}).get("FERX_METHOD", "laplace") if sc.cfg.get("ferx", True) else None,
+                "replicates": N, "seed": SEED, "workers": WORKERS, "fitters": {"mantra": sc.cfg.get("mantra_command", "fit") + (" rtr " + " ".join(sc.cfg.get("mantra_flags", [])) if sc.cfg.get("mantra_command", "fit") == "fit" else ""),
                 "ferx": FERX_OPTIMIZER}, "truth_point": "init_eta0", "start_point": "perturbed_eta0", "lloq": sc.cfg.get("lloq"),
                 "standard_errors": sc.cfg["se"], "wrong_mode_threshold_nats": WRONG_MODE_NATS, "host": os.uname().machine + " " + os.uname().sysname}
         (OUT / f"{name}.meta.json").write_bytes((json.dumps(meta, indent=1) + "\n").encode())

@@ -120,3 +120,34 @@ fig.tight_layout()
 for ext in ("svg", "png"):
     fig.savefig(ferx / f"assets/ferx_fixed_point_agreement.{ext}", dpi=140)
 print("wrote assets/ferx_fixed_point_agreement.{svg,png}")
+
+# ---- Figure 2: issue #222 lower-Laplace objectives against FeRx's own methods ------------------------
+LOWER = [
+    ("fo_gaussian", "FO law vs FeRx FO emulation"),
+    ("foce_conditional_gaussian", "conditional FO law vs FeRx FOCE"),
+    ("focei_expected_curvature", "expected-curvature Laplace vs FeRx FOCE-I"),
+]
+lower_cells = [c for c in report["cells"] if c["objective_id"] in dict(LOWER) and c["quantity"] == "subject_nll"]
+if lower_cells:
+    lcases = sorted({c["case"] for c in lower_cells})
+    fig, ax = plt.subplots(figsize=(14, 5.5))
+    width = 0.27
+    for k, (oid, label) in enumerate(LOWER):
+        values = []
+        for case in lcases:
+            cs = [c for c in lower_cells if c["case"] == case and c["objective_id"] == oid and c["gated"]]
+            values.append(max((max(c["max_rel"], 1e-17) for c in cs), default=np.nan))
+        ax.bar(np.arange(len(lcases)) + (k - 1) * width, values, width, color=ds.SERIES[k], label=label)
+        spec = tol["lower_laplace_objectives"][oid]["quantities"]["subject_nll"]
+        ax.axhline(max(spec["rtol"], spec["atol"]), color=ds.SERIES[k], ls=":", lw=1)
+    ax.set_yscale("log")
+    ax.set_xticks(range(len(lcases)))
+    ax.set_xticklabels(lcases, rotation=60, ha="right", fontsize=7)
+    ax.set_ylabel("worst relative difference of a subject term")
+    ax.set_title("Issue #222: MANTRA lower-Laplace objectives vs FeRx (dotted: tolerance; missing bar: not comparable or refused)")
+    ax.legend(fontsize=8)
+    ax.grid(axis="y")
+    fig.tight_layout()
+    for ext in ("svg", "png"):
+        fig.savefig(ferx / f"assets/ferx_lower_laplace.{ext}", dpi=140)
+    print("wrote assets/ferx_lower_laplace.{svg,png}")

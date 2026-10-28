@@ -21,10 +21,35 @@ def load_rows():
     return rows
 
 
+LOWER = {k: v for k, v in tol.get("lower_laplace_objectives", {}).items() if not k.startswith("_") and k != "class_overrides"}
+
+
+def spec_for(tol, case_class, oid, q):
+    """The tolerance a gated cell is held to, or None for an ungated one: the exact-Laplace objective
+    under `tolerances`, and each issue #222 lower-Laplace objective under its own block."""
+    if oid == tol["gated_objective_id"]:
+        return {**(tol["tolerances"].get(q) or {}), **tol.get("class_overrides", {}).get(case_class, {}).get(q, {})} or None
+    if oid in LOWER and q in LOWER[oid]["quantities"]:
+        over = tol["lower_laplace_objectives"].get("class_overrides", {}).get(case_class, {}).get(oid, {}).get(q, {})
+        return {"pairs": LOWER[oid]["pairs"], **LOWER[oid]["quantities"][q], **over}
+    return None
+
+
+def unavailable_allowed(oid):
+    return LOWER.get(oid, {}).get("unavailable_allowed", False)
+
+
 def summarize(rows, tol):
     cells = collections.defaultdict(lambda: collections.defaultdict(dict))
+    unavailable = collections.Counter()
     for r in rows:
         if r["value"] is None:
+            if r.get("unavailable_reason") and unavailable_allowed(r["objective_id"]):
+                # A declared, named unavailability (FeRx has no Jacobian for its FO emulation):
+                # the cell is reported as not comparable, never gated as a pass.
+                unavailable[(r["case"], r["point"], r["objective_id"], r["quantity"])] += 1
+                key = (r["case"], r["point"], r["objective_id"], r["quantity"])
+                cells[key][(r["subject"], json.dumps(r["index"]))]["_unavailable"] = True
             continue  # unavailable value: the declared pair then has an unmatched side -> failure
         key = (r["case"], r["point"], r["objective_id"], r["quantity"])
         cells[key][(r["subject"], json.dumps(r["index"]))][r["tool"]] = r["value"]
@@ -46,16 +71,20 @@ def summarize(rows, tol):
         classes[mj["case"]] = mj.get("tolerance_class", "default")
     out = []
     for (case, point, oid, q), items in sorted(cells.items()):
-        spec = {**(tol["tolerances"].get(q) or {}), **tol.get("class_overrides", {}).get(classes[case], {}).get(q, {})} or None
-        if spec is None or oid != tol["gated_objective_id"]:
+        spec = spec_for(tol, classes[case], oid, q)
+        if spec is None:
             continue
         for a, b in spec.get("pairs", tol["pairs"]):
             if a not in tools_in_case[case] or b not in tools_in_case[case]:
                 continue  # comparator not part of this case (e.g. no closed form beyond Tier 0)
             n = worst_abs = worst_rel = 0
             missing = 0
+            not_comparable = 0
             ok = True
             for vals in items.values():
+                if vals.get("_unavailable"):
+                    not_comparable += 1
+                    continue
                 if a not in vals or b not in vals:
                     if a in vals or b in vals:
                         missing += 1
@@ -73,12 +102,16 @@ def summarize(rows, tol):
                     worst_abs = max(worst_abs, d)
                     worst_rel = max(worst_rel, d / max(1.0, abs(vb)))
                     ok &= d <= spec["atol"] + spec["rtol"] * abs(vb)
-            if n == 0 and missing == 0:
+            if n == 0 and missing == 0 and not_comparable == 0:
                 continue
-            out.append({"case": case, "point": point, "objective_id": oid, "quantity": q,
-                        "pair": [a, b], "n": n, "max_abs": worst_abs, "max_rel": worst_rel,
-                        "unmatched": missing, "gated": gated[case], "pass": bool(ok and missing == 0),
-                        "known_finding": (case, point, q, (a, b)) in known})
+            cell = {"case": case, "point": point, "objective_id": oid, "quantity": q,
+                    "pair": [a, b], "n": n, "max_abs": worst_abs, "max_rel": worst_rel,
+                    "unmatched": missing, "gated": gated[case] and not_comparable == 0,
+                    "pass": bool(ok and missing == 0 and not_comparable == 0),
+                    "known_finding": (case, point, q, (a, b)) in known}
+            if not_comparable:
+                cell["not_comparable"] = not_comparable
+            out.append(cell)
     return out
 
 
@@ -89,10 +122,11 @@ if __name__ == "__main__":
         {k: r[k] for k in ("case", "point", "objective_id", "value")}
         for r in rows
         if r["quantity"] == "objective_total" and r["objective_id"] != tol["gated_objective_id"]
+        and r["objective_id"] not in LOWER
     ]
     report = {
         "approximation_arms": arms,
-        "evaluation_errors": [{k: r[k] for k in ("case", "point", "tool", "reason")} for r in rows if r["quantity"] == "evaluation_error"],
+        "evaluation_errors": [{k: r[k] for k in ("case", "point", "tool", "objective_id", "reason")} for r in rows if r["quantity"] == "evaluation_error"],
         "schema": "mantra.ferx-fixed-point-report/v1",
         "n_rows": len(rows), "n_cells": len(cells),
         "n_failed": sum(not c["pass"] and c["gated"] and not c["known_finding"] for c in cells),

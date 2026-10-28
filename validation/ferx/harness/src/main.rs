@@ -11,7 +11,10 @@
 use ferx_core::api::prepare_run;
 use ferx_core::estimation::agq::agq_population_nll;
 use ferx_core::estimation::inner_optimizer::find_ebe;
-use ferx_core::stats::likelihood::{individual_nll, individual_nll_iov, iov_occasion_groups};
+use ferx_core::sens::provider::subject_eta_jacobian;
+use ferx_core::stats::likelihood::{
+    foce_subject_nll, individual_nll, individual_nll_iov, iov_occasion_groups,
+};
 use ferx_core::types::{HessianAnchor, OmegaMatrix};
 use nalgebra::{DMatrix, DVector};
 use serde::Deserialize;
@@ -215,12 +218,49 @@ fn main() {
                 )
             }
         };
+        // Issue #222: FeRx's own FOCE (interaction off) and FOCE-I (interaction on) subject terms
+        // at its own conditional mode and Jacobian there (`foce_subject_nll`, exact as FeRx
+        // computes them), and FO as an *emulation*: FeRx has no FO method, so its FOCE formula
+        // is evaluated at eta_hat = 0 with the Jacobian at zero. Each is 1/2 (-2LL) without the
+        // n_obs/2 ln 2 pi constant (the runner adds it). Single-level subjects only.
+        let lower_laplace = if n_kappa == 0 {
+            let foce = |eta_hat: &DVector<f64>, h: &DMatrix<f64>, interaction: bool| {
+                foce_subject_nll(
+                    model,
+                    s,
+                    &params.theta,
+                    eta_hat,
+                    h,
+                    &params.omega,
+                    &params.sigma.values,
+                    &params.residual_correlations,
+                    interaction,
+                )
+            };
+            let zeros = DVector::zeros(q_eta_dim);
+            let fo = subject_eta_jacobian(model, s, &params.theta, zeros.as_slice())
+                .map(|jac| {
+                    let rows = jac.len() / q_eta_dim.max(1);
+                    let h0 = DMatrix::from_row_slice(rows, q_eta_dim, &jac);
+                    foce(&zeros, &h0, false)
+                });
+            json!({
+                "foce": foce(&ebe.eta, &ebe.h_matrix, false),
+                "focei": foce(&ebe.eta, &ebe.h_matrix, true),
+                "fo_emulation": fo,
+                "fo_emulation_unavailable_reason": fo.is_none().then_some(
+                    "ferx_core::sens::provider::subject_eta_jacobian has no analytic Jacobian for this model; its finite-difference fallback is private"),
+            })
+        } else {
+            json!({"unavailable_reason": "occasion-level (kappa) subjects: the lower-Laplace arms compare single-level subjects only"})
+        };
         let (q_eta, g, h, steps) = fd_gradient_hessian(&f, &eta);
         // Same quantities at the conditional mode: the exact Laplace term needs H there.
         let mode: Vec<f64> = ebe_stacked.clone();
         let (q_mode, g_mode, h_mode, _) = fd_gradient_hessian(&f, &mode);
         let h_mode_m = DMatrix::from_fn(q, q, |i, j| h_mode[i][j]);
         subjects.push(json!({
+            "lower_laplace": lower_laplace,
             "subject": s.id, "n_obs": s.obs_times.len(), "n_quantified": s.cens.iter().filter(|c| **c == 0).count(),
             "eta": eta, "q": q_eta, "score": g, "hessian": h, "fd_steps": steps,
             "mode": {"eta": mode, "q": q_mode, "score_fd": g_mode, "hessian": h_mode,

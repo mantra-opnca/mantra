@@ -18,13 +18,14 @@
         "laplace_subject",
         "log_det_hessian",
         "objective_total",
-        "objective_total_jitter_removed"
+        "objective_total_jitter_removed",
+        "subject_nll"
       ],
       "pair": [
         "ferx",
         "mantra"
       ],
-      "summary": "On the SS warfarin case at the upstream initial parameters, FeRx's cold-start conditional-mode search (with its documented default inner_restarts = 1) reports converged for subject 2 at Q = 564.49 while MANTRA's mode has Q = 489.04 (a lower, therefore better, stationary point; the objective surface itself agrees at that eta to 1e-12). The FeRx mode, its Laplace term, the total objective and the log-determinant at that mode therefore differ by up to 75 nats. FeRx at the other 9 subjects and at the perturbed point matches. FD stencils are warm-started at MANTRA's mode, so the population gradient is not affected. An earlier two_cpt_iv instance (subject 15, eta_Q = -2.6, Q = +929) was a perturbed-parameter variant of the same defect."
+      "summary": "On the SS warfarin case at the upstream initial parameters, FeRx's cold-start conditional-mode search (with its documented default inner_restarts = 1) reports converged for subject 2 at Q = 564.49 while MANTRA's mode has Q = 489.04 (a lower, therefore better, stationary point; the objective surface itself agrees at that eta to 1e-12). The FeRx mode, its Laplace term, the total objective and the log-determinant at that mode therefore differ by up to 75 nats. FeRx at the other 9 subjects and at the perturbed point matches. FD stencils are warm-started at MANTRA's mode, so the population gradient is not affected. An earlier two_cpt_iv instance (subject 15, eta_Q = -2.6, Q = +929) was a perturbed-parameter variant of the same defect. FeRx's FOCE and FOCE-I (issue #222) read the same cold-start mode, so subject 2's FOCE and FOCE-I terms and their totals at those points differ from MANTRA's conditional-law and expected-curvature terms by 2.3 and 73 nats."
     },
     {
       "id": "mantra-default-higher-order-bdf-population-gradient",
