@@ -564,6 +564,9 @@ fn main() {
         "optimizers": optimizers(&population),
         "estimates": estimates(&population),
     });
+    if let Some(parent) = std::path::Path::new(&out).parent() {
+        std::fs::create_dir_all(parent).unwrap();
+    }
     std::fs::write(&out, serde_json::to_string_pretty(&report).unwrap() + "\n").unwrap();
     eprintln!("wrote {out}");
 }
