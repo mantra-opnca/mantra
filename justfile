@@ -985,6 +985,16 @@ design-information:
 first-order-gaussian:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/first_order_gaussian_evidence.py .
 
+# Issue #222's evidence for the lower-Laplace objectives (validation/lower_laplace/): exact derivatives
+# against differences, the independent mantra-reference terms and their wrong variants, the four
+# objectives side by side, every routed optimizer on the expected-curvature objective, and estimates
+# with standard errors under each objective. About 15 s after the release build; README via
+# render_lower_laplace.py.
+lower-laplace:
+    cargo run -q --release -p mantra-fit --example lower_laplace_evidence -- validation/lower_laplace/reports/lower_laplace_evidence.json
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_lower_laplace.py .
+    python3 validation/scripts/render_lower_laplace.py .
+
 # Issue #307's evidence: the iterative two-stage stage against mantra-reference's linear-Gaussian EM
 # and ECM (iterate by iterate, and the exact marginal score at its fixed point), and its hand-over
 # into a Laplace stage on two nonlinear fixtures; regenerates validation/iterative_two_stage/ (README

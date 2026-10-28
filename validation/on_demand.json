@@ -563,6 +563,9 @@
   "logdet-chart-seeded-solve-benchmark": {
    "class": "record"
   },
+  "lower-laplace": {
+   "class": "core"
+  },
   "mammillary-higher-order-full": {
    "class": "core"
   },
