@@ -4,10 +4,10 @@
   },
   "candidates": [
     {
-      "analysis_id": "an:c77b5558f4bd5345b9e7f8167260e8eee46d4a12e061a55e2006e3796aac40eb",
+      "analysis_id": "an:c32ffa6e1d8465e072bd6f5fd4bc19f9f3b69a4641aed865e22fdbf525546be7",
       "attempt_id": "import-20261017-120000-0001",
       "execution_state": "completed",
-      "revision_id": "rev:26a817333bd7bf39fe14665bc120394d4b144c15d70d90844c5aa8972ff051e6",
+      "revision_id": "rev:ef6b89e1b1b4c4e8eced1a4e2bccde3814ecc8d3259d000c625930706d61814a",
       "run_id": "run-run-20261016045547",
       "scientific_status": "success",
       "standing": {
@@ -16,10 +16,10 @@
       "view_id": "view:e87deaefd125dfde533774c0fc3fd518f0fd2318bcfaf7c7fc283212166d5389"
     },
     {
-      "analysis_id": "an:a1ff6f3101e79496de473aec276a21915c29823b4feca7ac3368d7754bb89767",
+      "analysis_id": "an:5a11c889de4b232437cc6e8852a02229aaa2d3c238f7d1caab21dcc7277a84cd",
       "attempt_id": "import-20261017-120000-0002",
       "execution_state": "partial",
-      "revision_id": "rev:19161b43099793d6c0640daf0219e695e7f9d9f49e6d92c541abf52f700adcf8",
+      "revision_id": "rev:e113d29f64afbf642138922a3fc5a3dd2357cca2f47dd81acab6842c9fb5e8a1",
       "run_id": "run-run-20261018190212",
       "scientific_status": "partial",
       "standing": {
@@ -41,10 +41,10 @@
       "view_id": "view:e87deaefd125dfde533774c0fc3fd518f0fd2318bcfaf7c7fc283212166d5389"
     },
     {
-      "analysis_id": "an:78ef29aa09e36bb11a737e27a115dc08c67bdd9cacb64100230bec17f285defe",
+      "analysis_id": "an:bd9f1d2e903c0713fe45440af0b8a97a2e3c8a7c2e396ecfb1e80ebf22e3f75a",
       "attempt_id": "import-20261017-120000-0004",
       "execution_state": "completed",
-      "revision_id": "rev:282275a8b8188ca7e98e9ead93f14cf9e3315c15ad5c75488c9a35e54a1b231f",
+      "revision_id": "rev:86b2d4ca1824d806625c8d8af17a71da00eac7a3343152be8bcab3f10556bf0c",
       "run_id": "run-run-20261018231957",
       "scientific_status": "success",
       "standing": {
@@ -157,7 +157,7 @@
       "rule": "population_prior"
     }
   ],
-  "comparison_id": "cmp:5a28052aa790f99df9167994be695d334bbb92045f6030dec9d39e01d100412f",
+  "comparison_id": "cmp:6901534b99e703b20679e4ee43d7911db061b1b5f8384eccbbc882e81d5c7c5e",
   "counts": {
     "candidates": 4,
     "compared": 3,

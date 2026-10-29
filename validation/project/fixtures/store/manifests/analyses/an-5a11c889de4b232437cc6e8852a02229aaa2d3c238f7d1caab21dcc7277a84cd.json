@@ -1,15 +1,15 @@
 {
   "schema_version": "mantra.analysis/v1alpha1",
-  "analysis_id": "an:78ef29aa09e36bb11a737e27a115dc08c67bdd9cacb64100230bec17f285defe",
+  "analysis_id": "an:5a11c889de4b232437cc6e8852a02229aaa2d3c238f7d1caab21dcc7277a84cd",
   "command": "fit",
-  "model": "rev:282275a8b8188ca7e98e9ead93f14cf9e3315c15ad5c75488c9a35e54a1b231f",
+  "model": "rev:e113d29f64afbf642138922a3fc5a3dd2357cca2f47dd81acab6842c9fb5e8a1",
   "data": "view:e87deaefd125dfde533774c0fc3fd518f0fd2318bcfaf7c7fc283212166d5389",
   "requests": {
     "configuration": {
       "digest": {
         "algorithm": "sha256",
-        "hex": "f5eff1f0d56802b66a02071bc7a76c4c0bab8a0f53cd0010876902b14fc479d9",
-        "size_bytes": 215
+        "hex": "c9ebdd4c7aecdc69376f1b2ed75e8c66ef9caf547466776dbb02d3390c3cfc44",
+        "size_bytes": 214
       },
       "schema_version": "unversioned"
     },
@@ -28,10 +28,10 @@
     "size_bytes": 591
   },
   "arguments": {
-    "bundle": "validation/run-bundle/golden_bundle_c",
-    "max_iterations": 30,
+    "bundle": "validation/run-bundle/golden_bundle_b",
+    "max_iterations": 5,
     "overwrite": true
   },
-  "fingerprint": "afp1:ee4ae65a5dab41586b59f009077544cb3ceb544be2299b6fa2d786260529e617",
+  "fingerprint": "afp1:ed7f33413345e912870add03f6978831b5c52b6ce267a727832638cebd75ca2f",
   "engine_version": "0.1.0"
 }

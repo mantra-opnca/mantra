@@ -314,7 +314,7 @@ pub fn screen_covariates(
     fitted_package.scientific_model = fit.model.clone();
     let fitted_model_hash = fitted_package.semantic_hash()?;
     let null_plan = compile_with_held(&fitted_package, fit.held.as_ref(), population)?;
-    let shape = NullShape::of(&null_plan);
+    let shape = NullShape::of(&null_plan)?;
     // The null is qualified by its observed Hessian where its shape has one, by the request's
     // information otherwise.
     let (null_form, operator) = if shape.has_observed_hessian() {

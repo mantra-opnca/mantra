@@ -154,7 +154,13 @@ pub struct OptimizerSpec {
     pub marginal_approximation: bool,
     /// The population objective it optimizes (issue #305).
     pub objective: ObjectiveSupport,
+    /// The latent structures it fits (issue #185): `rtr` names each structure's trust-region
+    /// fitter; every other optimizer fits single-level plans only.
+    pub latent_structures: &'static [mantra_engine::LatentStructure],
 }
+
+const SINGLE_LEVEL: &[mantra_engine::LatentStructure] =
+    &[mantra_engine::LatentStructure::SingleLevel];
 
 /// One entry per [`OptimizerKind`], in declaration order.
 static CATALOG: [OptimizerSpec; 13] = [
@@ -172,6 +178,7 @@ static CATALOG: [OptimizerSpec; 13] = [
         adaptive_curvature: false,
         marginal_approximation: true,
         objective: ObjectiveSupport::MarginalIntegral,
+        latent_structures: SINGLE_LEVEL,
     },
     OptimizerSpec {
         kind: OptimizerKind::Fisher,
@@ -187,6 +194,7 @@ static CATALOG: [OptimizerSpec; 13] = [
         adaptive_curvature: false,
         marginal_approximation: true,
         objective: ObjectiveSupport::MarginalIntegral,
+        latent_structures: SINGLE_LEVEL,
     },
     OptimizerSpec {
         kind: OptimizerKind::Euclidean,
@@ -202,6 +210,7 @@ static CATALOG: [OptimizerSpec; 13] = [
         adaptive_curvature: false,
         marginal_approximation: true,
         objective: ObjectiveSupport::MarginalIntegral,
+        latent_structures: SINGLE_LEVEL,
     },
     OptimizerSpec {
         kind: OptimizerKind::Bfgs,
@@ -217,6 +226,7 @@ static CATALOG: [OptimizerSpec; 13] = [
         adaptive_curvature: false,
         marginal_approximation: true,
         objective: ObjectiveSupport::MarginalIntegral,
+        latent_structures: SINGLE_LEVEL,
     },
     OptimizerSpec {
         kind: OptimizerKind::Lbfgs,
@@ -232,6 +242,7 @@ static CATALOG: [OptimizerSpec; 13] = [
         adaptive_curvature: false,
         marginal_approximation: true,
         objective: ObjectiveSupport::MarginalIntegral,
+        latent_structures: SINGLE_LEVEL,
     },
     OptimizerSpec {
         kind: OptimizerKind::Rbfgs,
@@ -247,6 +258,7 @@ static CATALOG: [OptimizerSpec; 13] = [
         adaptive_curvature: false,
         marginal_approximation: true,
         objective: ObjectiveSupport::MarginalIntegral,
+        latent_structures: SINGLE_LEVEL,
     },
     OptimizerSpec {
         kind: OptimizerKind::Rtr,
@@ -268,6 +280,7 @@ static CATALOG: [OptimizerSpec; 13] = [
         adaptive_curvature: true,
         marginal_approximation: true,
         objective: ObjectiveSupport::MarginalIntegral,
+        latent_structures: &mantra_engine::LatentStructure::ALL,
     },
     OptimizerSpec {
         kind: OptimizerKind::JointSimultaneous,
@@ -283,6 +296,7 @@ static CATALOG: [OptimizerSpec; 13] = [
         adaptive_curvature: false,
         marginal_approximation: false,
         objective: ObjectiveSupport::MarginalIntegral,
+        latent_structures: SINGLE_LEVEL,
     },
     OptimizerSpec {
         kind: OptimizerKind::Gage,
@@ -298,6 +312,7 @@ static CATALOG: [OptimizerSpec; 13] = [
         adaptive_curvature: false,
         marginal_approximation: true,
         objective: ObjectiveSupport::MarginalIntegral,
+        latent_structures: SINGLE_LEVEL,
     },
     OptimizerSpec {
         kind: OptimizerKind::CmaEs,
@@ -313,6 +328,7 @@ static CATALOG: [OptimizerSpec; 13] = [
         adaptive_curvature: false,
         marginal_approximation: true,
         objective: ObjectiveSupport::MarginalIntegral,
+        latent_structures: SINGLE_LEVEL,
     },
     OptimizerSpec {
         kind: OptimizerKind::Multistart,
@@ -328,6 +344,7 @@ static CATALOG: [OptimizerSpec; 13] = [
         adaptive_curvature: false,
         marginal_approximation: true,
         objective: ObjectiveSupport::MarginalIntegral,
+        latent_structures: SINGLE_LEVEL,
     },
     OptimizerSpec {
         kind: OptimizerKind::FullFisherRaoTrustRegion,
@@ -343,6 +360,7 @@ static CATALOG: [OptimizerSpec; 13] = [
         adaptive_curvature: false,
         marginal_approximation: false,
         objective: ObjectiveSupport::FirstOrderGaussian,
+        latent_structures: SINGLE_LEVEL,
     },
     OptimizerSpec {
         kind: OptimizerKind::IterativeTwoStage,
@@ -358,6 +376,7 @@ static CATALOG: [OptimizerSpec; 13] = [
         adaptive_curvature: false,
         marginal_approximation: false,
         objective: ObjectiveSupport::IterativeTwoStageGaussian,
+        latent_structures: SINGLE_LEVEL,
     },
 ];
 
@@ -465,16 +484,23 @@ impl OptimizerKind {
     }
 }
 
-/// The structure every `OptimizerKind` fits: random effects at the subject level only. A plan
-/// with an occasion or group level, or a residual-effect binding above the subject level, belongs
-/// to the occasion and group fitters and is rejected by name here, in that order. Called by the
-/// dispatcher and again by each entry point, so a direct call is guarded too.
+/// The structure every `OptimizerKind` fits on its own: random effects at the subject level only.
+/// A plan with an occasion or group level is fitted by its structure's trust-region fitter, which
+/// `mantra fit` reaches through [`crate::any_fit::fit_any`] (issue #185), and is rejected by name
+/// here, as is a residual-effect binding above the subject level. Called by the dispatcher and
+/// again by each entry point, so a direct call is guarded too.
 pub(crate) fn validate_plan_structure(
     plan: &mantra_model::ExecutableModelPlan,
     entry_point: &str,
 ) -> Result<()> {
-    mantra_engine::reject_occasion_level_random_effects(plan, entry_point)?;
-    mantra_engine::reject_group_level_random_effects(plan, entry_point)?;
+    let structure = mantra_engine::latent_structure(plan, entry_point)?;
+    if structure != mantra_engine::LatentStructure::SingleLevel {
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point} fits single-level plans; this plan is {}, which              mantra_fit::fit_any (`mantra fit`) fits with rtr, its trust-region fitter (issues \
+             #52, #81, #185)",
+            structure.name()
+        )));
+    }
     mantra_engine::reject_non_subject_residual_effect_bindings(plan, entry_point)
 }
 

@@ -45,8 +45,8 @@
       "name": "estimates",
       "path": "estimates.json",
       "kind": "fit_estimates",
-      "sha256": "1c334f7a5632ba4d68b1d33afa2b005679906c262f7fa0f0ed040aa724cebc52",
-      "size_bytes": 144044
+      "sha256": "9080f194dca19881a1543dce30c0070e8ada1b8f656acb1459ebe54f948bce3c",
+      "size_bytes": 144082
     },
     {
       "name": "configuration",

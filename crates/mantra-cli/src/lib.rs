@@ -1325,6 +1325,23 @@ enum Command {
         /// are refused. Check a prior first with `mantra prior check`.
         #[arg(long)]
         population_prior: Option<PathBuf>,
+        /// Issue #185: how the occasion-level fit (a plan with an occasion-level block, fitted by
+        /// `rtr`'s occasion trust-region fitter) searches each subject's `[eta; kappa]` mode:
+        /// `warm-start-with-predictor` (the default), `warm-start`, `cold-start`, or
+        /// `inexact-inner` (a capped search, `--inexact-inner-max-iterations`, default 1).
+        /// Refused for a plan without an occasion-level block. See
+        /// `validation/iov_fitting/README.md`.
+        #[arg(long, value_parser = ["cold-start", "warm-start", "warm-start-with-predictor", "inexact-inner"])]
+        inner_treatment: Option<String>,
+        /// The mode-search cap of `--inner-treatment inexact-inner`; refused without it.
+        #[arg(long)]
+        inexact_inner_max_iterations: Option<usize>,
+        /// Issue #185: the central finite-difference step of the Laplace log-determinant's
+        /// gradient in the occasion- and group-level fits (default 1e-4; the occasion fit
+        /// differences along the mode's linearized path, issue #257). Refused for a
+        /// single-level plan.
+        #[arg(long)]
+        logdet_finite_difference_step: Option<f64>,
         #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long)]
@@ -1759,6 +1776,221 @@ fn parameter_group_occasion_uncertainty_request(
     Ok(request)
 }
 
+/// `--inner-treatment` and `--inexact-inner-max-iterations` as the occasion fitter reads them
+/// (issue #185); `None` where neither is given.
+fn occasion_inner_treatment(
+    name: Option<&str>,
+    cap: Option<usize>,
+) -> Result<Option<fit::occasion_fit::OccasionInnerTreatment>> {
+    use fit::occasion_fit::OccasionInnerTreatment as Inner;
+    Ok(match (name, cap) {
+        (Some("inexact-inner"), cap) => Some(Inner::InexactInner {
+            max_inner_iterations: cap.unwrap_or(1),
+        }),
+        (_, Some(_)) => anyhow::bail!(
+            "--inexact-inner-max-iterations caps the mode search of --inner-treatment \
+             inexact-inner and is refused without it (issue #185)"
+        ),
+        (Some("cold-start"), None) => Some(Inner::ColdStart),
+        (Some("warm-start"), None) => Some(Inner::WarmStart),
+        (Some(_), None) => Some(Inner::WarmStartWithPredictor),
+        (None, None) => None,
+    })
+}
+
+/// What `mantra fit` hands the fit of an occasion- or group-level plan (issue #185).
+struct StructuredFit<'a> {
+    source: &'a Path,
+    events: &'a Path,
+    package: &'a model::ModelPackage,
+    population: &'a data::SegmentedPopulation,
+    plan: &'a model::ExecutableModelPlan,
+    policy: &'a model::RuntimePolicy,
+    resolved: fit::AnyFitConfig,
+    threads: Option<usize>,
+    uncertainty: Option<fit::AnyUncertaintyRequest>,
+    population_prior: Option<&'a [u8]>,
+    output: Option<&'a Path>,
+    bundle: Option<&'a Path>,
+    overwrite: bool,
+}
+
+/// Fits an occasion- or group-level plan with its structure's trust-region fitter, estimates its
+/// uncertainty with its structure's provider and writes the result and its bundle: one site for
+/// what `fit-occasion`, `fit-group` and `fit-group-occasion` each wrote (issue #185).
+fn fit_structured(ctx: &Ctx<'_>, run: StructuredFit<'_>) -> Result<()> {
+    let structure = run.resolved.latent_structure();
+    let _phase = ctx.progress.phase_with(
+        "fit",
+        None,
+        progress_settings([
+            ("optimizer", fit::OptimizerKind::Rtr.name().to_string()),
+            ("latent_structure", structure.name().to_string()),
+            (
+                "threads",
+                run.threads
+                    .map_or_else(|| "default".to_string(), |n| n.to_string()),
+            ),
+            (
+                "max_iterations",
+                run.resolved.fit_config().max_iterations.to_string(),
+            ),
+        ]),
+    );
+    let mut result = fit::fit_resolved(run.plan, run.population, run.policy, &run.resolved)
+        .map_err(anyhow::Error::msg)?;
+    ctx.warn_conditional_hessian_audit(result.conditional_hessian_audit());
+    if let fit::AnyFitResult::Occasion(occasion) = &result {
+        ctx.progress.failures(
+            "failed_subjects",
+            occasion.occasion_population_evaluation.failed_subjects,
+        );
+    }
+    if let Some(request) = &run.uncertainty {
+        let _phase = ctx.progress.phase("uncertainty");
+        fit::estimate_uncertainty_for(
+            run.package,
+            &mut result,
+            run.population,
+            run.policy,
+            request,
+        )
+        .map_err(anyhow::Error::msg)?;
+    }
+    if let Some(bundle_dir) = run.bundle {
+        let model_bytes = fs::read(run.source)
+            .with_context(|| format!("read model package from {}", run.source.display()))?;
+        let events_bytes = fs::read(run.events)
+            .with_context(|| format!("read events from {}", run.events.display()))?;
+        let policy_bytes =
+            serde_json::to_vec_pretty(run.policy).context("serialize runtime policy")?;
+        let status = if result.converged() && result.uncertainty_qualified() {
+            bundle::RunBundleStatus::Success
+        } else {
+            bundle::RunBundleStatus::Partial
+        };
+        let bundle_id = format!(
+            "run-{}",
+            bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                .replace(['-', ':', 'T', 'Z'], "")
+        );
+        let mut builder = bundle::RunBundleBuilder::new(
+            bundle_id,
+            "fit",
+            status,
+            ctx.frontend.environment(),
+            model_bytes,
+            events_bytes,
+            policy_bytes,
+        )
+        .with_artifact(
+            "estimates",
+            "estimates.json",
+            "fit_estimates",
+            serde_json::to_vec_pretty(&result).context("serialize estimates")?,
+        )
+        .with_artifact(
+            "configuration",
+            "configuration.json",
+            "fit_configuration",
+            run.resolved
+                .configuration_pretty()
+                .map_err(anyhow::Error::msg)?,
+        );
+        // Each structure's own evaluation of its latent blocks, and its counts: blocks whose mode
+        // search did not converge, and subjects that failed.
+        builder = match &result {
+            fit::AnyFitResult::Occasion(r) => builder
+                .with_artifact(
+                    "occasion-population-evaluation",
+                    "occasion-population-evaluation.json",
+                    "occasion_population_evaluation",
+                    serde_json::to_vec_pretty(&r.occasion_population_evaluation)
+                        .context("serialize occasion population evaluation")?,
+                )
+                .with_counts(
+                    r.non_converged_subjects,
+                    r.occasion_population_evaluation.failed_subjects,
+                ),
+            fit::AnyFitResult::Group(r) => builder
+                .with_artifact(
+                    "group-closures",
+                    "group-closures.json",
+                    "group_laplace_closures",
+                    serde_json::to_vec_pretty(&r.group_closures)
+                        .context("serialize group closures")?,
+                )
+                .with_counts(r.group_closures.iter().filter(|c| !c.converged).count(), 0),
+            fit::AnyFitResult::GroupChain(r) => builder
+                .with_artifact(
+                    "group-chain-closures",
+                    "group-chain-closures.json",
+                    "group_chain_laplace_closures",
+                    serde_json::to_vec_pretty(&r.unit_closures)
+                        .context("serialize group-chain closures")?,
+                )
+                .with_counts(r.unit_closures.iter().filter(|c| !c.converged).count(), 0),
+            fit::AnyFitResult::GroupOccasion(r) => builder
+                .with_artifact(
+                    "group-occasion-closures",
+                    "group-occasion-closures.json",
+                    "group_occasion_laplace_closures",
+                    serde_json::to_vec_pretty(&r.group_closures)
+                        .context("serialize group-occasion closures")?,
+                )
+                .with_counts(r.group_closures.iter().filter(|c| !c.converged).count(), 0),
+            fit::AnyFitResult::SingleLevel(_) => {
+                unreachable!("a single-level plan is fitted by the catalogued optimizer")
+            }
+        };
+        if let Some(bytes) = run.population_prior {
+            builder = builder.with_artifact(
+                "population-prior",
+                "population-prior.json",
+                "population_prior",
+                bytes.to_vec(),
+            );
+        }
+        if let fit::AnyFitResult::Occasion(r) = &result {
+            if let Some(diagnostics) = &r.diagnostics {
+                builder = builder.with_artifact(
+                    "diagnostics",
+                    "diagnostics.json",
+                    "population_diagnostics",
+                    serde_json::to_vec_pretty(diagnostics).context("serialize diagnostics")?,
+                );
+            }
+        }
+        if let (Some(request), Some(report)) = (
+            &run.uncertainty,
+            result.uncertainty_pretty().map_err(anyhow::Error::msg)?,
+        ) {
+            builder = builder
+                .with_artifact(
+                    "uncertainty-request",
+                    "uncertainty-request.json",
+                    request.request_kind(),
+                    request.to_pretty().map_err(anyhow::Error::msg)?,
+                )
+                .with_artifact(
+                    "parameter-uncertainty",
+                    "parameter-uncertainty.json",
+                    request.report_kind(),
+                    report,
+                );
+        }
+        let manifest = ctx.write_bundle(builder, bundle_dir, run.overwrite)?;
+        if run.output.is_none() {
+            ctx.frontend
+                .stdout(&serde_json::to_string_pretty(&manifest)?);
+        }
+    }
+    if run.output.is_some() || run.bundle.is_none() {
+        ctx.write_json(&result, run.output)?;
+    }
+    Ok(())
+}
+
 fn parse_unidentifiable_eta_policy(value: &str) -> Result<model::UnidentifiableEtaPolicy> {
     match value {
         "ignore" => Ok(model::UnidentifiableEtaPolicy::Ignore),
@@ -1852,14 +2084,30 @@ fn polish_failures(result: &fit::FitResult) -> usize {
 /// is one. A first-order law's result is refused by name: it estimates that law, not a marginal
 /// objective, so it has nothing a reader of a marginal fit reads (issues #305, #222).
 pub(crate) fn read_fit_result(path: &Path) -> Result<fit::FitResult> {
-    let value: Value = read_json(path)?;
+    match read_any_fit_result(path)? {
+        fit::AnyFitResult::SingleLevel(fit) => Ok(*fit),
+        other => anyhow::bail!(
+            "{} is the fit of {} plans; this command reads the fit of a single-level plan \
+             (issue #185)",
+            path.display(),
+            other.latent_structure().name()
+        ),
+    }
+}
+
+/// A fit result from `path` of any latent structure (issue #185), read by its `latent_structure`
+/// tag: a `fit_estimates` document, or a stage result whose payload is a marginal fit.
+pub(crate) fn read_any_fit_result(path: &Path) -> Result<fit::AnyFitResult> {
+    let bytes = fs::read(path).with_context(|| format!("read {}", path.display()))?;
+    let value: Value =
+        serde_json::from_slice(&bytes).with_context(|| format!("parse {}", path.display()))?;
     if value.get("schema_version").and_then(Value::as_str) == Some(fit::stage::STAGE_RESULT_SCHEMA)
     {
         let stage: fit::stage::StageResult =
             serde_json::from_value(value).with_context(|| format!("parse {}", path.display()))?;
         let stage = stage.verified().map_err(anyhow::Error::msg)?;
         return match stage.payload {
-            fit::stage::StagePayload::MarginalFit(fit) => Ok(*fit),
+            fit::stage::StagePayload::MarginalFit(fit) => Ok(fit::AnyFitResult::SingleLevel(fit)),
             fit::stage::StagePayload::FirstOrderGaussian(fit) => anyhow::bail!(
                 "{} is a {} stage result: an estimate of that first-order law, not of a marginal \
                  objective, so a reader of a marginal fit has no marginal objective, Laplace \
@@ -1876,7 +2124,9 @@ pub(crate) fn read_fit_result(path: &Path) -> Result<fit::FitResult> {
             ),
         };
     }
-    serde_json::from_value(value).with_context(|| format!("parse {}", path.display()))
+    fit::AnyFitResult::from_json(&bytes)
+        .map_err(anyhow::Error::msg)
+        .with_context(|| format!("parse {}", path.display()))
 }
 
 fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
@@ -5674,26 +5924,42 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             let (package, population) = ctx.load(&source, &events)?;
             let population = ctx.recorded_exclusion(&package, &fit_result, population)?;
             let _phase = ctx.progress.phase("uncertainty");
-            let mut fitted: fit::FitResult = read_fit_result(&fit_result)?;
-            let request_document = parameter_uncertainty_request(request.as_deref(), draws, d_ofv)?;
+            // Issue #185: a fit of any latent structure, estimated by its structure's provider.
+            let mut fitted = read_any_fit_result(&fit_result)?;
+            let structure = fitted.latent_structure();
+            anyhow::ensure!(
+                !capture_failures || structure == engine::LatentStructure::SingleLevel,
+                "--capture-failures is not read by the uncertainty of a fit of {} plans (issue \
+                 #185)",
+                structure.name()
+            );
+            let request_document = fit::AnyUncertaintyRequest::parse(
+                structure,
+                request.as_deref().map(read_json::<Value>).transpose()?,
+                draws,
+                d_ofv,
+            )
+            .map_err(anyhow::Error::msg)?;
             let policy = model::RuntimePolicy {
                 num_threads: threads,
                 capture_subject_failures: capture_failures,
                 generic_ode_solver,
                 ..model::RuntimePolicy::default()
             };
-            let report = fit::estimate_parameter_uncertainty(
+            fit::estimate_uncertainty_for(
                 &package,
-                &fitted,
+                &mut fitted,
                 &population,
                 &policy,
                 &request_document,
             )
             .map_err(anyhow::Error::msg)?;
-            ctx.progress.failures("failed_draws", report.counts.failed);
-            fitted.uncertainty = Some(report.clone());
+            let (diagnostics, failed) = fitted
+                .uncertainty_counts()
+                .expect("the uncertainty was just estimated");
+            ctx.progress.failures("failed_draws", failed);
             if let Some(ref bundle_dir) = bundle {
-                let status = if report.qualification.qualified {
+                let status = if fitted.uncertainty_qualified() {
                     bundle::RunBundleStatus::Success
                 } else {
                     bundle::RunBundleStatus::Partial
@@ -5720,16 +5986,19 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 .with_artifact(
                     "uncertainty-request",
                     "uncertainty-request.json",
-                    "parameter_uncertainty_request",
-                    serde_json::to_vec_pretty(&request_document)?,
+                    request_document.request_kind(),
+                    request_document.to_pretty().map_err(anyhow::Error::msg)?,
                 )
                 .with_artifact(
                     "parameter-uncertainty",
                     "parameter-uncertainty.json",
-                    "parameter_uncertainty_report",
-                    serde_json::to_vec_pretty(&report)?,
+                    request_document.report_kind(),
+                    fitted
+                        .uncertainty_pretty()
+                        .map_err(anyhow::Error::msg)?
+                        .expect("the uncertainty was just estimated"),
                 )
-                .with_counts(report.diagnostics.len(), report.counts.failed);
+                .with_counts(diagnostics, failed);
                 let manifest = ctx.write_bundle(builder, bundle_dir, overwrite)?;
                 if output.is_none() {
                     ctx.frontend
@@ -5737,7 +6006,24 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 }
             }
             if output.is_some() || bundle.is_none() {
-                ctx.write_json(&report, output.as_deref())?;
+                // The report in its own type, so its fields keep their order.
+                match &fitted {
+                    fit::AnyFitResult::SingleLevel(r) => {
+                        ctx.write_json(&r.uncertainty, output.as_deref())
+                    }
+                    fit::AnyFitResult::Occasion(r) => {
+                        ctx.write_json(&r.uncertainty, output.as_deref())
+                    }
+                    fit::AnyFitResult::Group(r) => {
+                        ctx.write_json(&r.uncertainty, output.as_deref())
+                    }
+                    fit::AnyFitResult::GroupChain(r) => {
+                        ctx.write_json(&r.uncertainty, output.as_deref())
+                    }
+                    fit::AnyFitResult::GroupOccasion(r) => {
+                        ctx.write_json(&r.uncertainty, output.as_deref())
+                    }
+                }?;
             }
         }
         Command::Sir {
@@ -5868,6 +6154,9 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             latent_seed,
             stage_request,
             population_prior,
+            inner_treatment,
+            inexact_inner_max_iterations,
+            logdet_finite_difference_step,
             output,
             bundle,
             overwrite,
@@ -5918,6 +6207,34 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
             let population = ctx.declared_exclusion(&plan, population, generic_ode_solver)?;
+            // Issue #185: the plan's latent structure picks the fitter. An occasion- or
+            // group-level plan is fitted by rtr's trust-region fitter of its structure, which
+            // reads none of the single-level fit's requests below.
+            let structure =
+                engine::latent_structure(&plan, "mantra fit").map_err(anyhow::Error::msg)?;
+            let latent_settings = fit::LatentStructureSettings {
+                occasion_inner: occasion_inner_treatment(
+                    inner_treatment.as_deref(),
+                    inexact_inner_max_iterations,
+                )?,
+                logdet_step: logdet_finite_difference_step,
+            };
+            if structure != engine::LatentStructure::SingleLevel {
+                for (given, flag) in [
+                    (held_request.is_some(), "--held-request"),
+                    (output_trace_request.is_some(), "--output-trace-request"),
+                    (search_request.is_some(), "--search-request"),
+                    (latent_seed.is_some(), "--latent-seed"),
+                    (stage_request.is_some(), "--stage-request"),
+                ] {
+                    anyhow::ensure!(
+                        !given,
+                        "{flag} is not read by the fit of {} plans, which rtr fits with its \
+                         trust-region fitter (issue #185)",
+                        structure.name()
+                    );
+                }
+            }
             let (plan, held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
             // Read before the fit so a malformed request fails in seconds, not after it.
@@ -5984,6 +6301,61 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             }
             let policy = runtime.policy(generic_ode_solver, marginal.max_points())?;
             let threads = runtime.threads;
+            if structure != engine::LatentStructure::SingleLevel {
+                let resolved =
+                    fit::AnyFitConfig::resolve(opt_kind, &plan, &policy, &config, &latent_settings)
+                        .map_err(anyhow::Error::msg)?;
+                anyhow::ensure!(
+                    !no_uncertainty
+                        || (uncertainty_request.is_none()
+                            && uncertainty_draws.is_none()
+                            && !uncertainty_d_ofv),
+                    "--no-uncertainty cannot be combined with uncertainty request, draw, or dOFV \
+                     options"
+                );
+                // Parsed for the plan's structure before the fit, so a malformed request fails
+                // in seconds.
+                let uncertainty = (!no_uncertainty)
+                    .then(|| {
+                        fit::AnyUncertaintyRequest::parse(
+                            structure,
+                            uncertainty_request
+                                .as_deref()
+                                .map(read_json::<Value>)
+                                .transpose()?,
+                            uncertainty_draws,
+                            uncertainty_d_ofv,
+                        )
+                        .map_err(anyhow::Error::msg)
+                    })
+                    .transpose()?;
+                fit_structured(
+                    ctx,
+                    StructuredFit {
+                        source: &source,
+                        events: &events,
+                        package: &package,
+                        population: &population,
+                        plan: &plan,
+                        policy: &policy,
+                        resolved,
+                        threads,
+                        uncertainty,
+                        population_prior: population_prior
+                            .as_ref()
+                            .map(|(bytes, _)| bytes.as_slice()),
+                        output: output.as_deref(),
+                        bundle: bundle.as_deref(),
+                        overwrite,
+                    },
+                )?;
+                return Ok(Exit::Success);
+            }
+            if latent_settings != fit::LatentStructureSettings::default() {
+                // Refused by name: only a structured plan's fit reads these.
+                fit::AnyFitConfig::resolve(opt_kind, &plan, &policy, &config, &latent_settings)
+                    .map_err(anyhow::Error::msg)?;
+            }
             if !config.population_objective.is_default() {
                 let iterative = config.population_objective.is_iterative_two_stage();
                 let (objective, issue) = if iterative {
@@ -6195,8 +6567,8 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     .with_context(|| format!("read events from {}", events.display()))?;
                 let policy_bytes =
                     serde_json::to_vec_pretty(&policy).context("serialize runtime policy")?;
-                let estimates_bytes =
-                    serde_json::to_vec_pretty(&result).context("serialize estimates")?;
+                let estimates_bytes = serde_json::to_vec_pretty(&fit::any_fit::tagged(&result))
+                    .context("serialize estimates")?;
                 let config_bytes =
                     serde_json::to_vec_pretty(&config).context("serialize configuration")?;
                 let subject_results_bytes =
@@ -6366,7 +6738,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             }
 
             if output.is_some() || bundle.is_none() {
-                ctx.write_json(&result, output.as_deref())?;
+                ctx.write_json(&fit::any_fit::tagged(&result), output.as_deref())?;
             }
         }
         Command::FitPipeline {

@@ -1,12 +1,10 @@
 //! Experimental occasion-aware trust-region Newton fitter (issue #52 Stage 4; the fitting
 //! substrate for issue #21's comparison of nested profiling against a joint-consistent step).
 //!
-//! **Not part of the production optimizer surface.** Unreachable from
-//! [`crate::fit_with_optimizer`]/`OptimizerKind`, the CLI, or `RuntimePolicy` — the same status as
-//! [`crate::intrinsic_hessian::fit_rtr_intrinsic_experimental`]. It exists so
-//! `crates/mantra-fit/examples/joint_fisher_step_spike.rs` and this module's own tests can fit a
-//! model with an occasion-level random-effect block at all, and so the four inner treatments of
-//! [`OccasionInnerTreatment`] can be compared on one otherwise-identical outer loop.
+//! **Reached through [`crate::any_fit::fit_any`]** (issue #185): `rtr` on a plan whose latent
+//! structure is occasion-level runs this fitter, which [`crate::fit_with_optimizer`] refuses by
+//! name. The four inner treatments of [`OccasionInnerTreatment`] are compared on one otherwise
+//! identical outer loop here.
 //!
 //! **Method, declared.** A Riemannian trust-region Newton method on the product chart
 //! `[fixed_log; omega_log_cholesky; pi_log_cholesky; rho_log_cholesky; residual_log]` (the

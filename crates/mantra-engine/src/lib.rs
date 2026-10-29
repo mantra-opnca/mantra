@@ -808,6 +808,75 @@ pub fn reject_frem_covariate_density(model: &ExecutableModelPlan, entry_point: &
     Ok(())
 }
 
+/// Where a plan's random effects sit (issue #185): the one classification every fit, score test
+/// and screen routes a plan by, so a fit reaches the fitter of its plan's structure and no other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LatentStructure {
+    /// Every random effect at the subject level (a population mixture included).
+    SingleLevel,
+    /// An occasion-level block (and possibly a period-level one) within each subject.
+    Occasion,
+    /// One group tier above the subjects.
+    Group,
+    /// A tree of group tiers deeper than one.
+    GroupChain,
+    /// One group tier above the subjects and an occasion-level block within them.
+    GroupOccasion,
+}
+
+impl LatentStructure {
+    pub const ALL: [Self; 5] = [
+        Self::SingleLevel,
+        Self::Occasion,
+        Self::Group,
+        Self::GroupChain,
+        Self::GroupOccasion,
+    ];
+
+    /// The structure as prose names it ("an occasion-level plan").
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::SingleLevel => "single-level",
+            Self::Occasion => "occasion-level",
+            Self::Group => "group-level",
+            Self::GroupChain => "group-chain",
+            Self::GroupOccasion => "group- and occasion-level",
+        }
+    }
+}
+
+/// Classifies `model` by where its random effects sit. A combination no fitter fits is refused
+/// by name: a group tree deeper than one tier with an occasion block, a forest of group tiers,
+/// and a population mixture above the subject level.
+pub fn latent_structure(model: &ExecutableModelPlan, entry_point: &str) -> Result<LatentStructure> {
+    let structure = match (model.group_chain.len(), model.occasion_block.is_some()) {
+        (0, false) => LatentStructure::SingleLevel,
+        (0, true) => LatentStructure::Occasion,
+        (1, false) => LatentStructure::Group,
+        (1, true) => LatentStructure::GroupOccasion,
+        (_, occasion) => {
+            group_membership::require_connected_group_tree(model, entry_point)?;
+            if occasion {
+                return Err(MantraError::Unsupported(format!(
+                    "{entry_point}: a plan with a group tree deeper than one tier and an \
+                     occasion-level block has no fitter; the group- and occasion-level fitter \
+                     takes one group tier (issue #185)"
+                )));
+            }
+            LatentStructure::GroupChain
+        }
+    };
+    if structure != LatentStructure::SingleLevel && model.population_mixture.is_some() {
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point}: a population mixture is fitted over subject-level random effects \
+             only, and this plan is {} (issue #185)",
+            structure.name()
+        )));
+    }
+    Ok(structure)
+}
+
 pub fn reject_occasion_level_random_effects(
     model: &ExecutableModelPlan,
     entry_point: &str,

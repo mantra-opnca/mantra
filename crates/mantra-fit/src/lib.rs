@@ -4,6 +4,7 @@
 
 mod acceptance;
 mod adaptive_closure;
+pub mod any_fit;
 mod bfgs;
 mod block_evaluations;
 mod capabilities;
@@ -71,6 +72,10 @@ mod trust_region;
 pub mod uncertainty;
 mod uncertainty_pipeline;
 
+pub use any_fit::{
+    estimate_uncertainty_for, fit_any, fit_resolved, AnyFitConfig, AnyFitResult,
+    AnyUncertaintyRequest, LatentStructure, LatentStructureSettings,
+};
 pub use bfgs::{fit_bfgs, fit_lbfgs};
 pub use catalog::{
     AutoGradientBackend, ObjectiveSupport, OptimizerAlias, OptimizerFamily, OptimizerKind,

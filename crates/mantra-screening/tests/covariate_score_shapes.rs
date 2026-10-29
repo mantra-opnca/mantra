@@ -137,7 +137,7 @@ fn objective(
 fn check(model: &str, events: &str, expected: NullShape) {
     let population = population_with_covariate(events);
     let null = candidate(model, &population, 0.0);
-    let shape = NullShape::of(&null);
+    let shape = NullShape::of(&null).unwrap();
     assert_eq!(shape, expected, "{model}");
     let form = ScoreInformationForm::LaplaceExpected {
         form: LaplaceInformationForm::ScoreOuterProduct,

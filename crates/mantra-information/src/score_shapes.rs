@@ -53,22 +53,19 @@ pub enum NullShape {
 }
 
 impl NullShape {
-    pub fn of(model: &ExecutableModelPlan) -> Self {
+    /// The null's shape: a population mixture, or the plan's latent structure
+    /// (`mantra_engine::latent_structure`, the classification every fit routes by).
+    pub fn of(model: &ExecutableModelPlan) -> Result<Self> {
         if model.population_mixture.is_some() {
-            Self::Mixture
-        } else if !model.group_chain.is_empty() {
-            if model.occasion_block.is_some() {
-                Self::GroupOccasion
-            } else if model.group_chain.len() == 1 {
-                Self::Group
-            } else {
-                Self::GroupChain
-            }
-        } else if model.occasion_block.is_some() {
-            Self::Occasion
-        } else {
-            Self::SingleLevel
+            return Ok(Self::Mixture);
         }
+        Ok(match mantra_engine::latent_structure(model, ENTRY)? {
+            mantra_engine::LatentStructure::SingleLevel => Self::SingleLevel,
+            mantra_engine::LatentStructure::Occasion => Self::Occasion,
+            mantra_engine::LatentStructure::Group => Self::Group,
+            mantra_engine::LatentStructure::GroupChain => Self::GroupChain,
+            mantra_engine::LatentStructure::GroupOccasion => Self::GroupOccasion,
+        })
     }
 
     fn name(self) -> &'static str {
@@ -167,7 +164,7 @@ pub fn score_inputs(
     approximation: &MarginalApproximation,
     cache: Option<&SubjectModeCache>,
 ) -> Result<ScoreInputs> {
-    let shape = NullShape::of(model);
+    let shape = NullShape::of(model)?;
     let approximation = approximation.resolve();
     let spec: Option<AgqSpec> = match approximation {
         MarginalApproximation::LaplaceContinuous => None,

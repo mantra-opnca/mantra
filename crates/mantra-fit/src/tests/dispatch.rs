@@ -25,7 +25,7 @@ fn fitting_rejects_occasion_level_random_effects() {
     let population = mantra_data::compile_event_document(&document).unwrap();
     let policy = RuntimePolicy::default();
     let config = FitConfig::default();
-    let is_rejection = |error: MantraError| matches!(&error, MantraError::Unsupported(message) if message.contains("issue #52"));
+    let is_rejection = |error: MantraError| matches!(&error, MantraError::Unsupported(message) if message.contains("fits single-level plans"));
     for optimizer in OptimizerKind::ALL {
         // The first-order recovery step optimizes another objective and returns a stage
         // result, not a marginal fit (issue #305; `tests/first_order_recovery.rs`).
@@ -410,4 +410,337 @@ fn fit_is_bitwise_identical_across_thread_counts() {
         assert_eq!(it_1.gradient_norm, it_4.gradient_norm);
         assert_eq!(it_1.step, it_4.step);
     }
+}
+
+// ---- issue #185: one fit for every latent structure -------------------------------------------
+
+fn compiled(
+    model: &[u8],
+    events: &[u8],
+) -> (ExecutableModelPlan, mantra_data::SegmentedPopulation) {
+    let plan = load_model_package(model)
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let document = mantra_data::load_event_document(events).unwrap().document;
+    (
+        plan,
+        mantra_data::compile_event_document(&document).unwrap(),
+    )
+}
+
+fn occasion_plan() -> (ExecutableModelPlan, mantra_data::SegmentedPopulation) {
+    compiled(
+        include_bytes!("../../../../fixtures/one_compartment_oral_iov_formulation.model.json"),
+        include_bytes!("../../../../fixtures/one_compartment_oral_iov.events.json"),
+    )
+}
+
+fn group_plan() -> (ExecutableModelPlan, mantra_data::SegmentedPopulation) {
+    compiled(
+        include_bytes!("../../../../fixtures/one_compartment_iv_bolus_group_only.model.json"),
+        include_bytes!("../../../../fixtures/one_compartment_iv_bolus_group_iov.events.json"),
+    )
+}
+
+fn group_occasion_plan() -> (ExecutableModelPlan, mantra_data::SegmentedPopulation) {
+    compiled(
+        include_bytes!("../../../../fixtures/one_compartment_iv_bolus_group_iov.model.json"),
+        include_bytes!("../../../../fixtures/one_compartment_iv_bolus_group_iov.events.json"),
+    )
+}
+
+fn group_chain_plan() -> (ExecutableModelPlan, mantra_data::SegmentedPopulation) {
+    compiled(
+        include_bytes!("../../../../validation/r_cli_parity/fixtures/group_chain.model.json"),
+        include_bytes!("../../../../validation/r_cli_parity/fixtures/group_chain.events.json"),
+    )
+}
+
+/// The same document: NaN (a not-computed shrinkage) is never equal to itself, so results are
+/// compared as written.
+fn same(left: &AnyFitResult, right: AnyFitResult) {
+    assert_eq!(
+        serde_json::to_string(left).unwrap(),
+        serde_json::to_string(&right).unwrap()
+    );
+}
+
+fn short_fit() -> FitConfig {
+    FitConfig {
+        max_iterations: 2,
+        ..FitConfig::default()
+    }
+}
+
+/// `fit_any` classifies each plan by its latent structure and runs that structure's fitter with
+/// the configuration `mantra fit-occasion`, `fit-group` and `fit-group-occasion` ran it with:
+/// the result is that fitter's own, bit for bit.
+#[test]
+fn fit_any_runs_each_structure_with_its_own_fitter() {
+    let policy = RuntimePolicy::default();
+    let config = short_fit();
+    let settings = any_fit::LatentStructureSettings::default();
+
+    let (plan, population) = occasion_plan();
+    let any = fit_any(
+        OptimizerKind::Rtr,
+        &plan,
+        &population,
+        &policy,
+        &config,
+        &settings,
+    )
+    .unwrap();
+    let direct = occasion_fit::fit_trust_region_occasion_experimental(
+        &plan,
+        &population,
+        &policy,
+        &occasion_fit::OccasionFitConfig {
+            fit: config.clone(),
+            inner: occasion_fit::OccasionInnerTreatment::WarmStartWithPredictor,
+            logdet_gradient:
+                mantra_information::LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
+                    step: 1e-4,
+                },
+        },
+    )
+    .unwrap();
+    assert_eq!(any.latent_structure(), LatentStructure::Occasion);
+    same(&any, AnyFitResult::from(direct));
+
+    let (plan, population) = group_plan();
+    let any = fit_any(
+        OptimizerKind::Rtr,
+        &plan,
+        &population,
+        &policy,
+        &config,
+        &settings,
+    )
+    .unwrap();
+    let direct = group_fit::fit_trust_region_group_experimental(
+        &plan,
+        &population,
+        &policy,
+        &group_fit::GroupFitConfig {
+            fit: config.clone(),
+            logdet_step: 1e-4,
+        },
+    )
+    .unwrap();
+    same(&any, AnyFitResult::from(direct));
+
+    let (plan, population) = group_occasion_plan();
+    let any = fit_any(
+        OptimizerKind::Rtr,
+        &plan,
+        &population,
+        &policy,
+        &config,
+        &settings,
+    )
+    .unwrap();
+    let direct = group_occasion_fit::fit_trust_region_group_occasion_experimental(
+        &plan,
+        &population,
+        &policy,
+        &group_occasion_fit::GroupOccasionFitConfig {
+            fit: config.clone(),
+            logdet_step: 1e-4,
+        },
+    )
+    .unwrap();
+    same(&any, AnyFitResult::from(direct));
+
+    let (plan, population) = group_chain_plan();
+    let any = fit_any(
+        OptimizerKind::Rtr,
+        &plan,
+        &population,
+        &policy,
+        &config,
+        &settings,
+    )
+    .unwrap();
+    let direct = group_chain_fit::fit_trust_region_group_chain_experimental(
+        &plan,
+        &population,
+        &policy,
+        &group_chain_fit::GroupChainFitConfig {
+            fit: config.clone(),
+            logdet_step: 1e-4,
+        },
+    )
+    .unwrap();
+    same(&any, AnyFitResult::from(direct));
+}
+
+/// Only `rtr` names the structured fitters; every other optimizer is refused by name with the
+/// structure, and a direct call of a single-level optimizer still is.
+#[test]
+fn only_rtr_fits_a_structured_plan() {
+    let policy = RuntimePolicy::default();
+    let config = short_fit();
+    let settings = any_fit::LatentStructureSettings::default();
+    for (plan, population) in [occasion_plan(), group_plan(), group_occasion_plan()] {
+        let structure = mantra_engine::latent_structure(&plan, "test").unwrap();
+        for optimizer in OptimizerKind::ALL {
+            if optimizer == OptimizerKind::Rtr {
+                continue;
+            }
+            let error =
+                AnyFitConfig::resolve(optimizer, &plan, &policy, &config, &settings).unwrap_err();
+            assert!(
+                matches!(&error, MantraError::Unsupported(m)
+                    if m.contains(optimizer.name()) && m.contains(structure.name())),
+                "{optimizer:?}: {error}"
+            );
+        }
+        let error = fit_with_optimizer(OptimizerKind::Rtr, &plan, &population, &policy, &config)
+            .unwrap_err();
+        assert!(
+            matches!(&error, MantraError::Unsupported(m) if m.contains(structure.name())),
+            "{error}"
+        );
+    }
+}
+
+/// What a structured fitter would not read is refused by name, never dropped: a structured
+/// setting on a single-level plan, an inner treatment on a group plan, a fixed-effect metric on
+/// an identity-metric fitter, and runtime knobs the structured closures never consult.
+#[test]
+fn a_request_the_structured_fitters_would_not_read_is_refused() {
+    let policy = RuntimePolicy::default();
+    let config = short_fit();
+    let inner = any_fit::LatentStructureSettings {
+        occasion_inner: Some(occasion_fit::OccasionInnerTreatment::ColdStart),
+        ..Default::default()
+    };
+    let resolve = |plan: &ExecutableModelPlan,
+                   policy: &RuntimePolicy,
+                   config: &FitConfig,
+                   settings: &any_fit::LatentStructureSettings| {
+        AnyFitConfig::resolve(OptimizerKind::Rtr, plan, policy, config, settings).unwrap_err()
+    };
+    let single = load_model_package(include_bytes!(
+        "../../../../fixtures/one_compartment_oral.model.json"
+    ))
+    .unwrap()
+    .package
+    .compile()
+    .unwrap();
+    let error = resolve(&single, &policy, &config, &inner);
+    assert!(
+        error.to_string().contains("an occasion inner treatment"),
+        "{error}"
+    );
+    assert!(error.to_string().contains("single-level"), "{error}");
+
+    let (group, _) = group_plan();
+    let error = resolve(&group, &policy, &config, &inner);
+    assert!(
+        error.to_string().contains("an occasion inner treatment"),
+        "{error}"
+    );
+    let error = resolve(
+        &group,
+        &policy,
+        &FitConfig {
+            fixed_effect_metric: FixedEffectMetric::ConditionalGaussNewton,
+            ..short_fit()
+        },
+        &Default::default(),
+    );
+    assert!(
+        error.to_string().contains("a fixed-effect metric"),
+        "{error}"
+    );
+
+    let (occasion, _) = occasion_plan();
+    // The occasion fitter reads its inner treatment and its metric's fixed-effect block.
+    assert!(AnyFitConfig::resolve(OptimizerKind::Rtr, &occasion, &policy, &config, &inner).is_ok());
+    for (policy, named) in [
+        (
+            RuntimePolicy {
+                eta_predictor: mantra_model::EtaPredictorMode::AcceptedStep,
+                ..RuntimePolicy::default()
+            },
+            "the eta predictor-corrector",
+        ),
+        (
+            RuntimePolicy {
+                lanes: Some(4),
+                ..RuntimePolicy::default()
+            },
+            "a lane count",
+        ),
+        (
+            RuntimePolicy {
+                capture_subject_failures: true,
+                ..RuntimePolicy::default()
+            },
+            "capturing subject failures",
+        ),
+    ] {
+        let error = resolve(&occasion, &policy, &config, &Default::default());
+        assert!(error.to_string().contains(named), "{error}");
+    }
+}
+
+/// The result is the fitter's own document with one more field, the tag a reader routes by; a
+/// document written before the tag existed reads as a single-level fit.
+#[test]
+fn a_fit_result_is_tagged_by_its_structure_and_an_untagged_one_is_single_level() {
+    let policy = RuntimePolicy::default();
+    let (plan, population) = group_plan();
+    let any = fit_any(
+        OptimizerKind::Rtr,
+        &plan,
+        &population,
+        &policy,
+        &short_fit(),
+        &Default::default(),
+    )
+    .unwrap();
+    let json = serde_json::to_value(&any).unwrap();
+    assert_eq!(json["latent_structure"], "group");
+    let plain = serde_json::to_value(match &any {
+        AnyFitResult::Group(result) => result,
+        _ => unreachable!(),
+    })
+    .unwrap();
+    let mut without_tag = json.clone();
+    without_tag
+        .as_object_mut()
+        .unwrap()
+        .remove("latent_structure");
+    assert_eq!(without_tag, plain);
+    let bytes = serde_json::to_vec(&any).unwrap();
+    same(&any, AnyFitResult::from_json(&bytes).unwrap());
+    same(
+        &any,
+        serde_json::from_slice::<AnyFitResult>(&bytes).unwrap(),
+    );
+
+    let legacy = std::fs::read(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../validation/basic/reports/simple_population_fit.json"),
+    )
+    .unwrap();
+    let read = AnyFitResult::from_json(&legacy).unwrap();
+    assert_eq!(read.latent_structure(), LatentStructure::SingleLevel);
+    // A single-level fit is written tag first without a copy, as the enum writes it.
+    let single = read.single_level().unwrap();
+    assert_eq!(
+        serde_json::to_string_pretty(&any_fit::tagged(single)).unwrap(),
+        serde_json::to_string_pretty(&read).unwrap()
+    );
+    assert_eq!(
+        read.objective(),
+        serde_json::from_slice::<FitResult>(&legacy)
+            .unwrap()
+            .objective
+    );
 }
