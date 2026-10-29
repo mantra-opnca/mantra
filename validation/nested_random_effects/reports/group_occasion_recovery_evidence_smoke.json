@@ -72,7 +72,7 @@
   },
   "recovery": {
     "converged": 2,
-    "description": "N independently-seeded group+occasion cohorts: fit_trust_region_group_occasion_experimental against the naive occasion-only control (no group block at all) on the *same* data.",
+    "description": "N independently-seeded group+occasion cohorts: fit_trust_region_group_occasion against the naive occasion-only control (no group block at all) on the *same* data.",
     "fit_group_occasion": {
       "cl_median": 5.330914768443263,
       "cl_relative_error": 0.06618295368865254,
@@ -108,7 +108,7 @@
   },
   "recovery_period": {
     "converged": 2,
-    "description": "N independently-seeded group+occasion+period cohorts: fit_trust_region_group_occasion_experimental against two naive controls (no group block; no period block) on the *same* data.",
+    "description": "N independently-seeded group+occasion+period cohorts: fit_trust_region_group_occasion against two naive controls (no group block; no period block) on the *same* data.",
     "fit_group_occasion_period": {
       "cl_median": 4.943623887544039,
       "cl_relative_error": -0.011275222491192238,

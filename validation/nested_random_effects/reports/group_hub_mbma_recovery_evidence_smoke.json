@@ -7,9 +7,9 @@
       {
         "design_matrix_max_abs_kernel_mismatch": 0.0,
         "difference": 1.9042545318370685e-12,
-        "joint_laplace_nll": 87.21097482587514,
+        "joint_laplace_nll": 87.2109748258751,
         "omega": 0.2,
-        "reference_nll": 87.21097482587324,
+        "reference_nll": 87.2109748258732,
         "sigma_group": 0.15
       },
       {
@@ -22,29 +22,29 @@
       },
       {
         "design_matrix_max_abs_kernel_mismatch": 0.0,
-        "difference": 8.242295734817162e-13,
+        "difference": 7.958078640513122e-13,
         "joint_laplace_nll": 90.36838849313531,
         "omega": 0.3,
-        "reference_nll": 90.36838849313449,
+        "reference_nll": 90.36838849313452,
         "sigma_group": 0.05
       }
     ]
   },
   "individual_recovery": {
     "converged": 2,
-    "description": "Individual-level study > individual recovery (16 groups x 4 subjects, closed-form one-compartment kernel): fit_trust_region_group_experimental against the naive control (no group block at all) on the *same* data. The naive control has nowhere for the group-level variance to go but the subject-level one.",
+    "description": "Individual-level study > individual recovery (16 groups x 4 subjects, closed-form one-compartment kernel): fit_trust_region_group against the naive control (no group block at all) on the *same* data. The naive control has nowhere for the group-level variance to go but the subject-level one.",
     "fit_group": {
-      "cl_median": 5.830618983215642,
-      "cl_relative_error": 0.16612379664312832,
-      "group_variance_median": 0.22625869827193584,
-      "group_variance_relative_error": 1.513985536354843,
-      "subject_variance_median": 0.04302832960610671,
-      "subject_variance_relative_error": 0.07570824015266774
+      "cl_median": 5.830618983215311,
+      "cl_relative_error": 0.16612379664306226,
+      "group_variance_median": 0.22625869827205736,
+      "group_variance_relative_error": 1.513985536356193,
+      "subject_variance_median": 0.04302832960603095,
+      "subject_variance_relative_error": 0.07570824015077376
     },
     "fits": 2,
     "naive_control": {
-      "subject_variance_median": 0.2743863334925333,
-      "subject_variance_relative_error": 5.8596583373133315
+      "subject_variance_median": 0.2743863334925331,
+      "subject_variance_relative_error": 5.859658337313327
     },
     "truth": {
       "cl": 5.0,

@@ -8,7 +8,7 @@
       0,
       6
     ],
-    "model": "one-compartment IV bolus, CL_i = CL exp(ETA_CL + KAPPA_CL * 2^-k), Pi = pi 2^2k, an independent occasion at every dose, fitted by fit_trust_region_occasion_experimental",
+    "model": "one-compartment IV bolus, CL_i = CL exp(ETA_CL + KAPPA_CL * 2^-k), Pi = pi 2^2k, an independent occasion at every dose, fitted by fit_trust_region_occasion",
     "rows": [
       {
         "absolute_threshold_control_says_collapsed": true,
