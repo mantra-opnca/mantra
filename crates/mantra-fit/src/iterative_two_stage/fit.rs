@@ -467,7 +467,7 @@ impl Driver<'_> {
             }
         };
         record.candidate_laplace_objective = Some(trial.objective);
-        let (current, candidate_value) = self.run.common_subject_objectives(&trial.evaluation);
+        let (current, candidate_value) = self.run.common_subject_objectives(&trial);
         let resolution =
             mantra_engine::population_objective_noise_floor(&self.run.model, self.policy, current)
                 .max(1e-12 * current.abs().max(1.0));
@@ -544,6 +544,7 @@ pub fn fit_iterative_two_stage(
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<IterativeTwoStageFitResult> {
+    crate::population_prior::require_read_by(config, "fit_iterative_two_stage")?;
     // The policy's thread count and the population's prepared streams, as every fitter runs in.
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
         fit_in_region(initial, population, policy, config)

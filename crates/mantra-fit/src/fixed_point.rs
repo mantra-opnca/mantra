@@ -89,6 +89,7 @@ pub fn fixed_point_direction_experimental(
     config: &FitConfig,
     kind: FixedPointMetric,
 ) -> Result<FixedPointReport> {
+    crate::population_prior::require_read_by(config, "fixed_point_direction_experimental")?;
     let cache = SubjectModeCache::new();
     let evaluation = mantra_engine::evaluate_population_with_approximation(
         initial,
@@ -210,6 +211,7 @@ pub fn fixed_point_direction_experimental(
                 config,
                 Some(&cache),
                 Some(&evaluation),
+                None,
             )?;
             let g = flat(gradient.fixed(), gradient.omega(), gradient.residual());
             let d = solve_cholesky(&lower, &g)?;

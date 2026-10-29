@@ -16,7 +16,7 @@ use mantra_types::math;
 /// `ln(Gamma(x))` via the Lanczos approximation (`g = 7`, 9-term coefficient series), valid for
 /// `x > 0`. No reflection formula for the negative real axis: the grammar restricts `lgamma`
 /// to `x > 0`, so it is never needed.
-pub(crate) fn ln_gamma(x: f64) -> f64 {
+pub fn ln_gamma(x: f64) -> f64 {
     const G: f64 = 7.0;
     const C: [f64; 9] = [
         0.999_999_999_999_809_9,
@@ -241,7 +241,7 @@ pub(crate) const INCOMPLETE_BETA_TINY: f64 = 1e-300;
 /// faster-converging) argument, with the complementary-argument symmetry
 /// `I_x(a,b) = 1 - I_{1-x}(b,a)` used to always evaluate the fraction in its well-conditioned
 /// regime (`x < (a+1)/(a+b+2)`).
-pub(crate) fn regularized_incomplete_beta(x: f64, a: f64, b: f64) -> f64 {
+pub fn regularized_incomplete_beta(x: f64, a: f64, b: f64) -> f64 {
     if x <= 0.0 {
         return 0.0;
     }
@@ -384,7 +384,7 @@ pub(crate) fn erfc(x: f64) -> f64 {
 /// `ln Phi(x)` for the standard normal CDF, stable in both tails: the lower tail goes through the
 /// scaled complementary error function so it neither underflows nor cancels, and the upper tail
 /// through `ln_1p(-Phi(-x))`.
-pub(crate) fn ln_ndtr(x: f64) -> f64 {
+pub fn ln_ndtr(x: f64) -> f64 {
     let u = -x / std::f64::consts::SQRT_2;
     if u >= 1.0 {
         -std::f64::consts::LN_2 - u * u + math::ln(erfcx_continued_fraction(u))

@@ -50,31 +50,43 @@ fn the_sums_a_step_is_judged_on_are_taken_in_the_declared_order() {
         assert!(run.evaluation.subjects.len() >= 4);
         let candidate = with_terms(run.evaluation.clone(), CANDIDATE);
         run.evaluation = with_terms(run.evaluation.clone(), TERMS);
+        let candidate_trial = Trial {
+            model: model.clone(),
+            evaluation: candidate.clone(),
+            objective: 6.0,
+            population_prior: 0.0,
+        };
 
         assert_eq!(
-            run.common_subject_objectives(&candidate),
+            run.common_subject_objectives(&candidate_trial),
             (current_sum, 0.5),
             "{mode:?}"
         );
         assert_eq!(
-            run.reduction_on_surviving_subjects(&candidate),
+            run.reduction_on_surviving_subjects(&candidate_trial),
             Some(current_sum - 0.5),
             "{mode:?}"
         );
         // With the threshold at the current objective, the step is taken exactly when the
         // candidate's sum is no larger than the current one: a half against one, or against zero.
         assert_eq!(
-            is_step_acceptable_armijo(&run.evaluation, &candidate, 7.0, 6.0, 7.0, order),
+            is_step_acceptable_armijo(
+                &run.evaluation,
+                &candidate,
+                (7.0, 0.0),
+                (6.0, 0.0),
+                7.0,
+                order
+            ),
             current_sum >= 0.5,
             "{mode:?}"
         );
         // And the run's own test of a trial takes that order from its policy.
         run.objective = 7.0;
-        let trial = Trial {
-            model: model.clone(),
-            evaluation: candidate,
-            objective: 6.0,
-        };
-        assert_eq!(run.accepts(&trial, 7.0), current_sum >= 0.5, "{mode:?}");
+        assert_eq!(
+            run.accepts(&candidate_trial, 7.0),
+            current_sum >= 0.5,
+            "{mode:?}"
+        );
     }
 }

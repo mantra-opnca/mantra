@@ -1,0 +1,609 @@
+//! The population prior's densities, derivatives and refusals (issue #202).
+
+use super::*;
+use crate::read_coordinates;
+use mantra_model::{DistributionFamily, ExecutableModelPlan};
+use mantra_reference::distributions::reference_log_density;
+use mantra_reference::population_prior::{
+    reference_inverse_wishart_nll, reference_log_cholesky_covariance,
+    reference_multivariate_normal_nll, reference_truncated_normal_nll,
+};
+use mantra_types::math;
+use serde_json::{json, Value};
+use std::sync::Arc;
+
+const ORAL: &[u8] = include_bytes!("../../../../fixtures/one_compartment_oral.model.json");
+
+fn plan_with(edit: impl FnOnce(&mut Value)) -> ExecutableModelPlan {
+    let mut package: Value = serde_json::from_slice(ORAL).unwrap();
+    edit(&mut package);
+    mantra_model::load_model_package(&serde_json::to_vec(&package).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
+fn oral() -> ExecutableModelPlan {
+    plan_with(|_| {})
+}
+
+fn document(factors: Value) -> PopulationPriorDocument {
+    serde_json::from_value(json!({
+        "schema_version": POPULATION_PRIOR_SCHEMA,
+        "factors": factors,
+    }))
+    .unwrap()
+}
+
+fn resolve(
+    plan: &ExecutableModelPlan,
+    factors: Value,
+) -> mantra_types::Result<ResolvedPopulationPrior> {
+    ResolvedPopulationPrior::resolve(&document(factors), plan)
+}
+
+fn refusal(plan: &ExecutableModelPlan, factors: Value) -> String {
+    match serde_json::from_value::<PopulationPriorDocument>(json!({
+        "schema_version": POPULATION_PRIOR_SCHEMA,
+        "factors": factors,
+    })) {
+        Err(error) => error.to_string(),
+        Ok(document) => ResolvedPopulationPrior::resolve(&document, plan)
+            .unwrap_err()
+            .to_string(),
+    }
+}
+
+fn bind(
+    plan: &ExecutableModelPlan,
+    prior: ResolvedPopulationPrior,
+) -> (BoundPopulationPrior, Vec<f64>) {
+    let point = read_coordinates(plan).unwrap();
+    let bound =
+        BoundPopulationPrior::bind(Arc::new(prior), point.layout(), VectorOrder::Chart).unwrap();
+    (bound, point.to_vec())
+}
+
+/// Central differences of the value against the gradient and of the gradient against the
+/// Hessian, on every coordinate the prior reads, with relative tolerance `tolerance`.
+fn assert_derivatives(bound: &BoundPopulationPrior, x: &[f64], tolerance: f64) {
+    let term = bound.term(x).unwrap();
+    let h = 1e-5;
+    for &i in &bound.covered() {
+        let shifted = |delta: f64| {
+            let mut y = x.to_vec();
+            y[i] += delta;
+            y
+        };
+        let fd =
+            (bound.value(&shifted(h)).unwrap() - bound.value(&shifted(-h)).unwrap()) / (2.0 * h);
+        let scale = 1.0 + term.gradient[i].abs();
+        assert!(
+            (fd - term.gradient[i]).abs() < tolerance * scale,
+            "gradient {i}: fd {fd} vs {}",
+            term.gradient[i]
+        );
+        let plus = bound.term(&shifted(h)).unwrap().gradient;
+        let minus = bound.term(&shifted(-h)).unwrap().gradient;
+        for &j in &bound.covered() {
+            let fd = (plus[j] - minus[j]) / (2.0 * h);
+            let scale = 1.0 + term.hessian[i][j].abs();
+            assert!(
+                (fd - term.hessian[i][j]).abs() < tolerance * scale,
+                "hessian {i},{j}: fd {fd} vs {}",
+                term.hessian[i][j]
+            );
+        }
+    }
+}
+
+#[test]
+fn a_natural_measure_factor_adds_no_jacobian_of_the_fit_chart() {
+    // CL is fitted on its log chart. A natural-measure normal is a density on CL itself: its value
+    // at c = ln CL is the truncated normal's at e^c, with no `-c` (the Jacobian of exp).
+    let plan = oral();
+    let prior = resolve(
+        &plan,
+        json!([{"kind": "scalar", "parameter": "CL", "measure": "natural",
+                "family": {"kind": "normal", "mean": 5.0, "dispersion": {"sd": 1.5}},
+                "support": "truncate_to_parameter_domain"}]),
+    )
+    .unwrap();
+    let (bound, x) = bind(&plan, prior);
+    let cl = 4.0_f64;
+    let expected = reference_truncated_normal_nll(cl, 5.0, 1.5, Some(0.0), None);
+    let value = bound.value(&x).unwrap();
+    assert!((value - expected).abs() < 1e-12, "{value} vs {expected}");
+    assert!(
+        (value - (expected - math::ln(cl))).abs() > 1.0,
+        "a Jacobian was added"
+    );
+    assert_derivatives(&bound, &x, 1e-6);
+}
+
+#[test]
+fn a_chart_measure_factor_is_a_density_on_the_chart_coordinate() {
+    let plan = oral();
+    let prior = resolve(
+        &plan,
+        json!([{"kind": "scalar", "parameter": "CL", "measure": "chart", "chart": "log_positive",
+                "family": {"kind": "normal", "mean": 1.5, "dispersion": {"variance": 0.04}}}]),
+    )
+    .unwrap();
+    let (bound, x) = bind(&plan, prior);
+    let expected =
+        -reference_log_density(DistributionFamily::Normal, math::ln(4.0_f64), &[1.5, 0.2]).unwrap();
+    assert!((bound.value(&x).unwrap() - expected).abs() < 1e-12);
+    assert_derivatives(&bound, &x, 1e-6);
+}
+
+#[test]
+fn every_scalar_family_agrees_with_the_reference_density() {
+    // Natural-measure families on the positive CL (and on a residual SD, log-charted).
+    let plan = oral();
+    let cases = [
+        (
+            json!({"kind": "lognormal", "median": 5.0, "gsd": 1.4}),
+            DistributionFamily::Lognormal,
+            vec![math::ln(5.0_f64), math::ln(1.4_f64)],
+        ),
+        (
+            json!({"kind": "inverse_gamma", "alpha": 3.0, "beta": 9.0}),
+            DistributionFamily::InvGamma,
+            vec![3.0, 9.0],
+        ),
+    ];
+    for (family, reference, params) in cases {
+        let prior = resolve(
+            &plan,
+            json!([{"kind": "scalar", "parameter": "CL", "measure": "natural", "family": family}]),
+        )
+        .unwrap();
+        let (bound, x) = bind(&plan, prior);
+        let expected = -reference_log_density(reference, 4.0, &params).unwrap();
+        assert!(
+            (bound.value(&x).unwrap() - expected).abs() < 1e-10,
+            "{reference:?}: {} vs {expected}",
+            bound.value(&x).unwrap()
+        );
+        assert_derivatives(&bound, &x, 1e-6);
+    }
+    // Student-t on a chart coordinate, by its SD.
+    let prior = resolve(
+        &plan,
+        json!([{"kind": "scalar", "parameter": "V", "measure": "chart", "chart": "log_positive",
+                "family": {"kind": "student_t", "nu": 5.0, "location": 3.0,
+                           "dispersion": {"sd": 0.5}}}]),
+    )
+    .unwrap();
+    let (bound, x) = bind(&plan, prior);
+    let scale = 0.5 * (3.0_f64 / 5.0).sqrt();
+    let expected = -reference_log_density(
+        DistributionFamily::StudentT,
+        math::ln(20.0_f64),
+        &[5.0, 3.0, scale],
+    )
+    .unwrap();
+    assert!((bound.value(&x).unwrap() - expected).abs() < 1e-10);
+    assert_derivatives(&bound, &x, 1e-6);
+    // A truncated Student-t on the natural residual SD.
+    let prior = resolve(
+        &plan,
+        json!([{"kind": "scalar", "parameter": "SIGMA_ADD", "measure": "natural",
+                "family": {"kind": "student_t", "nu": 3.0, "location": 0.0,
+                           "dispersion": {"scale": 0.1}},
+                "support": "truncate_to_parameter_domain"}]),
+    )
+    .unwrap();
+    let (bound, x) = bind(&plan, prior);
+    // Half-t: twice the density on the positive half-line.
+    let expected = -reference_log_density(DistributionFamily::StudentT, 0.05, &[3.0, 0.0, 0.1])
+        .unwrap()
+        - math::ln(2.0_f64);
+    assert!((bound.value(&x).unwrap() - expected).abs() < 1e-9);
+    assert_derivatives(&bound, &x, 1e-6);
+}
+
+#[test]
+fn a_block_over_a_subset_is_the_marginal_gaussian_and_is_never_padded() {
+    let plan = oral();
+    let covariance = vec![vec![0.04, 0.012], vec![0.012, 0.0225]];
+    let prior = resolve(
+        &plan,
+        json!([{"kind": "multivariate_normal", "parameters": ["CL", "V"], "measure": "chart",
+                "charts": ["log_positive", "log_positive"], "mean": [1.5, 3.0],
+                "covariance": covariance}]),
+    )
+    .unwrap();
+    let (bound, x) = bind(&plan, prior);
+    let v = [math::ln(4.0_f64), math::ln(20.0_f64)];
+    let expected = reference_multivariate_normal_nll(&v, &[1.5, 3.0], &covariance).unwrap();
+    assert!((bound.value(&x).unwrap() - expected).abs() < 1e-12);
+    // Ka and the residuals are not read: the embedded precision is rank-deficient over them.
+    assert_eq!(bound.covered().len(), 2);
+    assert_derivatives(&bound, &x, 1e-6);
+    // The same block declared by its precision, with a precision multiplier.
+    let precision =
+        super::linear::inverse_from_lower(&mantra_model::cholesky(&covariance).unwrap());
+    let prior = resolve(
+        &plan,
+        json!([{"kind": "multivariate_normal", "parameters": ["CL", "V"], "measure": "chart",
+                "charts": ["log_positive", "log_positive"], "mean": [1.5, 3.0],
+                "precision": precision, "precision_multiplier": 0.5}]),
+    )
+    .unwrap();
+    let (bound, x) = bind(&plan, prior);
+    let doubled: Vec<Vec<f64>> = covariance
+        .iter()
+        .map(|row| row.iter().map(|value| 2.0 * value).collect())
+        .collect();
+    let expected = reference_multivariate_normal_nll(&v, &[1.5, 3.0], &doubled).unwrap();
+    assert!((bound.value(&x).unwrap() - expected).abs() < 1e-10);
+    // A natural-measure block on positive parameters, truncated: derivatives still exact.
+    let prior = resolve(
+        &plan,
+        json!([{"kind": "multivariate_normal", "parameters": ["CL", "V"], "measure": "natural",
+                "mean": [5.0, 25.0], "covariance": [[1.0, 2.0], [2.0, 25.0]],
+                "support": "truncate_to_parameter_domain"}]),
+    )
+    .unwrap();
+    assert!(matches!(
+        prior.factors[0],
+        super::resolve::ResolvedFactor::Gaussian {
+            normalized: false,
+            ..
+        }
+    ));
+    let (bound, x) = bind(&plan, prior);
+    assert_derivatives(&bound, &x, 1e-6);
+}
+
+fn iw_case(q: usize) -> (Vec<String>, Vec<Vec<f64>>, f64) {
+    let names = ["ETA_CL", "ETA_V", "ETA_KA"];
+    let psi = [
+        vec![1.8, 0.3, 0.1],
+        vec![0.3, 1.2, -0.2],
+        vec![0.1, -0.2, 2.4],
+    ];
+    (
+        names[..q].iter().map(|s| s.to_string()).collect(),
+        psi[..q].iter().map(|row| row[..q].to_vec()).collect(),
+        q as f64 + 6.5,
+    )
+}
+
+#[test]
+fn the_inverse_wishart_agrees_with_the_reference_density_and_its_derivatives() {
+    for q in 1..=3 {
+        // A plan whose Omega is exactly the q x q unit: drop the other effects' covariance
+        // into their own structure groups where q < 3.
+        let plan = plan_with(|package| {
+            if q < 3 {
+                let groups: Vec<Value> = std::iter::once(json!(["ETA_CL", "ETA_V", "ETA_KA"][..q]))
+                    .chain(
+                        ["ETA_CL", "ETA_V", "ETA_KA"][q..]
+                            .iter()
+                            .map(|e| json!([e])),
+                    )
+                    .collect();
+                let block = &mut package["scientific_model"]["random_effects"][0];
+                block["covariance"] = json!([
+                    [0.09, if q == 2 { 0.01 } else { 0.0 }, 0.0],
+                    [if q == 2 { 0.01 } else { 0.0 }, 0.09, 0.0],
+                    [0.0, 0.0, 0.16]
+                ]);
+                block["structure"] = json!({"kind": "block_diagonal", "blocks": groups});
+            }
+        });
+        let (effects, psi, nu) = iw_case(q);
+        let omega_p: Vec<Vec<f64>> = psi
+            .iter()
+            .map(|row| row.iter().map(|value| value / nu).collect())
+            .collect();
+        let prior = resolve(
+            &plan,
+            json!([{"kind": "inverse_wishart", "block": "IIV", "effects": effects,
+                    "input": {"convention": "nwpri", "omega_p": omega_p, "df": nu}}]),
+        )
+        .unwrap();
+        let (bound, x) = bind(&plan, prior);
+        let covered = bound.covered();
+        let coordinates: Vec<f64> = covered.iter().map(|&i| x[i]).collect();
+        let omega = reference_log_cholesky_covariance(q, &coordinates);
+        let expected = reference_inverse_wishart_nll(&omega, nu, &psi).unwrap();
+        let value = bound.value(&x).unwrap();
+        assert!(
+            (value - expected).abs() < 1e-10,
+            "q = {q}: {value} vs {expected}"
+        );
+        assert_derivatives(&bound, &x, 1e-5);
+    }
+}
+
+#[test]
+fn an_inverse_wishart_declared_out_of_plan_order_is_the_same_prior() {
+    let plan = oral();
+    let psi = vec![
+        vec![1.8, 0.3, 0.1],
+        vec![0.3, 1.2, -0.2],
+        vec![0.1, -0.2, 2.4],
+    ];
+    let in_order = resolve(
+        &plan,
+        json!([{"kind": "inverse_wishart", "effects": ["ETA_CL", "ETA_V", "ETA_KA"],
+                "input": {"convention": "mode", "matrix": psi, "df": 9.0}}]),
+    )
+    .unwrap();
+    // The same matrix with its rows and columns permuted to the declared order.
+    let order = [2, 0, 1];
+    let permuted: Vec<Vec<f64>> = order
+        .iter()
+        .map(|&i| order.iter().map(|&j| psi[i][j]).collect())
+        .collect();
+    let out_of_order = resolve(
+        &plan,
+        json!([{"kind": "inverse_wishart", "effects": ["ETA_KA", "ETA_CL", "ETA_V"],
+                "input": {"convention": "mode", "matrix": permuted, "df": 9.0}}]),
+    )
+    .unwrap();
+    let (a, x) = bind(&plan, in_order);
+    let (b, _) = bind(&plan, out_of_order);
+    assert!((a.value(&x).unwrap() - b.value(&x).unwrap()).abs() < 1e-12);
+}
+
+#[test]
+fn the_nwpri_reading_is_nonmem_s_inverse_gamma_substitution() {
+    // NONMEM 7.5.1 guide, section I.41: an inverse-gamma(alpha, beta) prior on a variance is
+    // declared as $SIGMAPD = 2 alpha and $SIGMA = beta / alpha. On a 1 x 1 unit the `nwpri`
+    // reading of those numbers must be exactly that inverse-gamma.
+    let plan = plan_with(|package| {
+        let block = &mut package["scientific_model"]["random_effects"][0];
+        block["structure"] =
+            json!({"kind": "block_diagonal", "blocks": [["ETA_CL", "ETA_V"], ["ETA_KA"]]});
+    });
+    let (alpha, beta) = (4.5_f64, 0.7_f64);
+    let prior = resolve(
+        &plan,
+        json!([{"kind": "inverse_wishart", "effects": ["ETA_KA"],
+                "input": {"convention": "nwpri", "omega_p": [[beta / alpha]], "df": 2.0 * alpha}}]),
+    )
+    .unwrap();
+    let (bound, x) = bind(&plan, prior);
+    let expected =
+        -reference_log_density(DistributionFamily::InvGamma, 0.16, &[alpha, beta]).unwrap();
+    assert!((bound.value(&x).unwrap() - expected).abs() < 1e-11);
+}
+
+#[test]
+fn the_mode_reading_puts_the_stationary_point_at_the_declared_matrix_and_the_metric_is_the_hessian_there(
+) {
+    let plan = oral();
+    // Omega in the fixture is the declared mode: the gradient must vanish there.
+    let omega = vec![
+        vec![0.09, 0.01, 0.0],
+        vec![0.01, 0.09, 0.0],
+        vec![0.0, 0.0, 0.16],
+    ];
+    let prior = resolve(
+        &plan,
+        json!([{"kind": "inverse_wishart", "effects": ["ETA_CL", "ETA_V", "ETA_KA"],
+                "input": {"convention": "mode", "matrix": omega, "df": 12.0}}]),
+    )
+    .unwrap();
+    let (bound, x) = bind(&plan, prior);
+    let term = bound.term(&x).unwrap();
+    for &i in &bound.covered() {
+        assert!(
+            term.gradient[i].abs() < 1e-10,
+            "gradient {i} = {}",
+            term.gradient[i]
+        );
+    }
+    let n = x.len();
+    let mut metric = vec![vec![0.0; n]; n];
+    bound.add_metric(&x, &mut metric).unwrap();
+    for &i in &bound.covered() {
+        for &j in &bound.covered() {
+            assert!(
+                (metric[i][j] - term.hessian[i][j]).abs() < 1e-8 * (1.0 + term.hessian[i][j].abs()),
+                "metric {i},{j}: {} vs Hessian {}",
+                metric[i][j],
+                term.hessian[i][j]
+            );
+        }
+    }
+}
+
+#[test]
+fn a_theta_order_binding_reads_the_same_coordinates() {
+    let plan = oral();
+    let factors = json!([
+        {"kind": "scalar", "parameter": "SIGMA_PROP", "measure": "natural",
+         "family": {"kind": "lognormal", "mu": -2.0, "sigma": 0.5}},
+        {"kind": "multivariate_normal", "parameters": ["Ka", "CL"], "measure": "chart",
+         "charts": ["log_positive", "log_positive"], "mean": [0.1, 1.4],
+         "covariance": [[0.1, 0.01], [0.01, 0.2]]},
+        {"kind": "inverse_wishart", "effects": ["ETA_CL", "ETA_V", "ETA_KA"],
+         "input": {"convention": "nwpri", "omega_p": [[0.1, 0.0, 0.0], [0.0, 0.1, 0.0], [0.0, 0.0, 0.1]],
+                   "df": 5.0}}
+    ]);
+    let prior = Arc::new(resolve(&plan, factors).unwrap());
+    let point = read_coordinates(&plan).unwrap();
+    let chart =
+        BoundPopulationPrior::bind(Arc::clone(&prior), point.layout(), VectorOrder::Chart).unwrap();
+    let theta = BoundPopulationPrior::bind(prior, point.layout(), VectorOrder::Theta).unwrap();
+    let a = chart.value(&point.to_vec()).unwrap();
+    let b = theta
+        .value(&point.layout().to_theta_order(&point.to_vec()))
+        .unwrap();
+    assert_eq!(a, b);
+}
+
+#[test]
+fn every_rule_refuses_by_name() {
+    let plan = oral();
+    let normal = json!({"kind": "normal", "mean": 1.0, "dispersion": {"sd": 1.0}});
+    let cases: Vec<(Value, &str)> = vec![
+        (
+            json!([{"kind": "scalar", "parameter": "NOPE", "measure": "chart", "chart": "identity_euclidean", "family": normal}]),
+            "not a parameter of the compiled model",
+        ),
+        (
+            json!([{"kind": "scalar", "parameter": "CL", "measure": "chart", "chart": "identity_euclidean", "family": normal}]),
+            "must name that chart",
+        ),
+        (
+            json!([{"kind": "scalar", "parameter": "CL", "measure": "natural", "family": normal}]),
+            "must declare `support: truncate_to_parameter_domain`",
+        ),
+        (
+            json!([{"kind": "scalar", "parameter": "CL", "measure": "chart", "family": normal}]),
+            "names its chart",
+        ),
+        (
+            json!([{"kind": "scalar", "parameter": "CL", "measure": "chart", "chart": "log_positive", "family": normal},
+                {"kind": "multivariate_normal", "parameters": ["V", "CL"], "measure": "chart",
+                 "charts": ["log_positive", "log_positive"], "mean": [0.0, 0.0],
+                 "covariance": [[1.0, 0.0], [0.0, 1.0]]}]),
+            "both cover",
+        ),
+        (
+            json!([{"kind": "multivariate_normal", "parameters": ["V", "CL"], "measure": "chart",
+                 "charts": ["log_positive", "log_positive"], "mean": [0.0, 0.0],
+                 "covariance": [[1.0, 1.0], [1.0, 1.0]]}]),
+            "not numerically positive definite",
+        ),
+        (
+            json!([{"kind": "multivariate_normal", "parameters": ["V", "CL"], "measure": "chart",
+                 "charts": ["log_positive", "log_positive"], "mean": [0.0, 0.0],
+                 "covariance": [[1.0, 0.0], [0.0, 1.0]], "precision": [[1.0, 0.0], [0.0, 1.0]]}]),
+            "exactly one of `covariance` and `precision`",
+        ),
+        (
+            json!([{"kind": "multivariate_normal", "parameters": ["V", "CL"], "measure": "chart",
+                 "charts": ["log_positive", "log_positive"], "mean": [0.0, 0.0],
+                 "covariance": [[1.0], [0.0, 1.0]]}]),
+            "complete 2 x 2 matrix",
+        ),
+        (
+            json!([{"kind": "multivariate_normal", "parameters": ["V", "CL"], "measure": "chart",
+                 "charts": ["log_positive", "log_positive"], "mean": [0.0, 0.0],
+                 "covariance": [[1.0, 0.0], [0.0, 1.0]], "precision_multiplier": 0.0}]),
+            "precision_multiplier must be finite and positive",
+        ),
+        (
+            json!([{"kind": "scalar", "parameter": "SIGMA_ADD", "measure": "natural",
+                 "family": {"kind": "beta", "alpha": 2.0, "beta": 2.0}}]),
+            "are not within it",
+        ),
+        (
+            json!([{"kind": "scalar", "parameter": "CL", "measure": "natural",
+                 "family": {"kind": "lognormal", "mu": 1.0, "sigma": 0.5, "median": 3.0}}]),
+            "never natural-scale moments",
+        ),
+        (
+            json!([{"kind": "scalar", "parameter": "CL", "measure": "chart", "chart": "log_positive",
+                 "family": {"kind": "student_t", "nu": 2.0, "location": 0.0, "dispersion": {"sd": 1.0}}}]),
+            "has no standard deviation",
+        ),
+        (
+            json!([{"kind": "scalar", "parameter": "CL", "measure": "chart", "chart": "log_positive",
+                 "family": {"kind": "normal", "mean": 1.0,
+                            "dispersion": {"interval": {"lower": 0.0, "upper": 3.0, "probability": 0.9}}}}]),
+            "must be central",
+        ),
+        (
+            json!([{"kind": "inverse_wishart", "effects": ["ETA_CL", "ETA_V"],
+                 "input": {"convention": "nwpri", "omega_p": [[0.1, 0.0], [0.0, 0.1]], "df": 5.0}}]),
+            "not one covariance unit",
+        ),
+        (
+            json!([{"kind": "inverse_wishart", "effects": ["ETA_CL", "ETA_V", "ETA_KA"],
+                 "input": {"convention": "nwpri",
+                           "omega_p": [[0.1, 0.0, 0.0], [0.0, 0.1, 0.0], [0.0, 0.0, 0.1]], "df": -4.0}}]),
+            "flat sentinel",
+        ),
+        (
+            json!([{"kind": "inverse_wishart", "block": "OTHER", "effects": ["ETA_CL", "ETA_V", "ETA_KA"],
+                 "input": {"convention": "nwpri",
+                           "omega_p": [[0.1, 0.0, 0.0], [0.0, 0.1, 0.0], [0.0, 0.0, 0.1]], "df": 5.0}}]),
+            "not a random-effect block",
+        ),
+        (
+            json!([{"kind": "flat", "parameters": ["CL"], "effects": ["ETA_KA"], "measure": "natural"}]),
+            "either `parameters` or one unit's `effects`",
+        ),
+    ];
+    for (factors, expected) in cases {
+        let message = refusal(&plan, factors.clone());
+        assert!(
+            message.contains(expected),
+            "{factors}: expected `{expected}`, got `{message}`"
+        );
+    }
+}
+
+#[test]
+fn a_held_parameter_and_a_same_replica_have_no_coordinate_for_a_prior() {
+    let plan = oral();
+    let held = plan
+        .with_held_parameters(
+            &mantra_model::held::resolve_held_parameters(
+                &plan.model,
+                &serde_json::from_value(json!({
+                    "schema_version": mantra_model::held::HELD_PARAMETER_REQUEST_SCHEMA,
+                    "held": [{"kind": "parameter", "id": "Ka"}]
+                }))
+                .unwrap(),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    let message = refusal(
+        &held,
+        json!([{"kind": "scalar", "parameter": "Ka", "measure": "chart", "chart": "log_positive",
+                "family": {"kind": "normal", "mean": 0.0, "dispersion": {"sd": 1.0}}}]),
+    );
+    assert!(message.contains("is held"), "{message}");
+    let replicated = plan_with(|package| {
+        let block = &mut package["scientific_model"]["random_effects"][0];
+        block["covariance"] = json!([[0.09, 0.0, 0.0], [0.0, 0.09, 0.0], [0.0, 0.0, 0.09]]);
+        block["same"] = json!([{"source": ["ETA_CL"], "replicas": [["ETA_V"]]}]);
+    });
+    let message = refusal(
+        &replicated,
+        json!([{"kind": "inverse_wishart", "effects": ["ETA_V"],
+                "input": {"convention": "nwpri", "omega_p": [[0.1]], "df": 3.0}}]),
+    );
+    assert!(message.contains("`same` replica"), "{message}");
+}
+
+#[test]
+fn a_flat_factor_is_recorded_as_improper_and_contributes_nothing() {
+    let plan = oral();
+    let prior = resolve(
+        &plan,
+        json!([{"kind": "flat", "effects": ["ETA_CL", "ETA_V", "ETA_KA"], "measure": "natural"}]),
+    )
+    .unwrap();
+    assert!(prior.improper);
+    let (bound, x) = bind(&plan, prior);
+    assert_eq!(bound.value(&x).unwrap(), 0.0);
+}
+
+#[test]
+fn the_digest_is_canonical() {
+    let a = document(
+        json!([{"kind": "scalar", "parameter": "CL", "measure": "chart",
+                              "chart": "log_positive",
+                              "family": {"kind": "normal", "mean": 1.0, "dispersion": {"sd": 1.0}}}]),
+    );
+    let b: PopulationPriorDocument = serde_json::from_str(
+        r#"{"factors":[{"family":{"dispersion":{"sd":1.0},"mean":1.0,"kind":"normal"},
+            "chart":"log_positive","measure":"chart","parameter":"CL","kind":"scalar"}],
+            "schema_version":"mantra.population-prior/v1alpha1"}"#,
+    )
+    .unwrap();
+    assert_eq!(a.digest().unwrap(), b.digest().unwrap());
+}

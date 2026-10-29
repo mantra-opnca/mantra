@@ -93,7 +93,7 @@ pub(crate) fn armijo_backtrack<P>(
 ) -> LineSearchOutcome<P> {
     let mut alpha = initial_step;
     let mut accepted = None;
-    let mut noise_stop = NoiseFloorStop::new(&run.model, run.policy, run.objective);
+    let mut noise_stop = NoiseFloorStop::new(&run.model, run.policy, run.likelihood_objective());
 
     for trial in 0..policy.max_trials {
         if noise_stop.unresolvable(trial, alpha, g_dot_p) {

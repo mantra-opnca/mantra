@@ -113,8 +113,8 @@ pub(crate) fn with_noise_floor_stop(
 pub(crate) fn is_step_acceptable_armijo(
     current_eval: &PopulationEvaluation,
     candidate_eval: &PopulationEvaluation,
-    current_obj: f64,
-    candidate_obj: f64,
+    (current_obj, current_prior): (f64, f64),
+    (candidate_obj, candidate_prior): (f64, f64),
     arm_threshold: f64,
     order: ReductionOrder,
 ) -> bool {
@@ -141,8 +141,12 @@ pub(crate) fn is_step_acceptable_armijo(
     }
 
     // The same order the objective itself is summed in, over the subjects both evaluated.
-    let curr_common_obj = sum(order, current_eval.subjects.iter().map(|s| s.laplace_nll));
-    let cand_common_obj = sum(order, current_set.iter().map(|s| *cand_map.get(s).unwrap()));
+    // The population prior (issue #202) belongs to no subject: it is added to both sides once
+    // (zero without a prior).
+    let curr_common_obj =
+        sum(order, current_eval.subjects.iter().map(|s| s.laplace_nll)) + current_prior;
+    let cand_common_obj =
+        sum(order, current_set.iter().map(|s| *cand_map.get(s).unwrap())) + candidate_prior;
     let reduction_target = arm_threshold - current_obj;
 
     cand_common_obj <= curr_common_obj + reduction_target

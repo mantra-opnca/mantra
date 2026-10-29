@@ -210,12 +210,25 @@ fn observed(
             policy,
             Some(&run.cache),
         )?;
-    let (chart_gradient, chart_hessian) = crate::rtr::chart_gradient_and_hessian(
+    let (mut chart_gradient, mut chart_hessian) = crate::rtr::chart_gradient_and_hessian(
         coordinates.layout(),
         &gradient.gradient.values,
         &hessian.information.values,
         None,
     );
+    // The fit's population prior (issue #202): `K` is the curvature of the objective the fit
+    // minimized, likelihood and prior together.
+    if let Some(prior) = &run.prior {
+        let term = prior.bound.term(&coordinates.to_vec())?;
+        for (value, add) in chart_gradient.iter_mut().zip(&term.gradient) {
+            *value += add;
+        }
+        for (row, add_row) in chart_hessian.iter_mut().zip(&term.hessian) {
+            for (value, add) in row.iter_mut().zip(add_row) {
+                *value += add;
+            }
+        }
+    }
     let mut unreliable = Vec::new();
     let names = |subjects: &[mantra_types::SubjectId]| {
         subjects
@@ -288,6 +301,7 @@ impl<'a, D: EpisodeDriver<'a>> SaddleProblem for PopulationSaddleProblem<'_, 'a,
                 None,
             )?
             .objective_value()
+            .and_then(|likelihood| Ok(likelihood + run.prior_at(model)?))
         };
         let cold_nominal = cold(&nominal_policy)?;
         let cold_polished = cold(&polished_policy)?;
@@ -301,8 +315,11 @@ impl<'a, D: EpisodeDriver<'a>> SaddleProblem for PopulationSaddleProblem<'_, 'a,
                     .iter()
                     .map(|s| s.laplace_nll.abs().max(1.0)),
             );
-        let solver =
-            mantra_engine::population_objective_noise_floor(model, run.policy, run.objective);
+        let solver = mantra_engine::population_objective_noise_floor(
+            model,
+            run.policy,
+            run.likelihood_objective(),
+        );
         let mode_tolerance = (cold_nominal - cold_polished)
             .abs()
             .max((run.objective - cold_nominal).abs());
@@ -418,6 +435,7 @@ impl<'a, D: EpisodeDriver<'a>> SaddleProblem for PopulationSaddleProblem<'_, 'a,
                     run.config,
                     Some(&run.cache),
                     Some(&run.evaluation),
+                    run.prior.as_ref().map(|prior| &prior.bound),
                 );
                 let assembly = records.restore();
                 let (values, units) = assembled?;
@@ -433,8 +451,13 @@ impl<'a, D: EpisodeDriver<'a>> SaddleProblem for PopulationSaddleProblem<'_, 'a,
                         "the fit's Fisher-type search metric at the anchor, no ridge: fixed \
                          effects by fixed_effect_metric = {}, Omega and residual blocks by \
                          expected information under LaplaceContinuous at the conditional modes, \
-                         cross blocks dropped",
-                        run.config.fixed_effect_metric.description()
+                         cross blocks dropped{}",
+                        run.config.fixed_effect_metric.description(),
+                        if run.prior.is_some() {
+                            crate::population_prior::METRIC_NOTE
+                        } else {
+                            ""
+                        }
                     ),
                     coordinates: Vec::new(),
                     spectrum: Some(spectrum.clone()),
@@ -485,13 +508,11 @@ impl<'a, D: EpisodeDriver<'a>> SaddleProblem for PopulationSaddleProblem<'_, 'a,
         let trial = run
             .try_trial(&candidate, None)
             .map_err(|error| format!("candidate_evaluation_error: {}", rejection_detail(&error)))?;
-        let decrease = run
-            .reduction_on_surviving_subjects(&trial.evaluation)
-            .ok_or_else(|| {
-                "subject_evaluation_dropout: a subject the anchor holds did not evaluate at the \
+        let decrease = run.reduction_on_surviving_subjects(&trial).ok_or_else(|| {
+            "subject_evaluation_dropout: a subject the anchor holds did not evaluate at the \
                  candidate"
-                    .to_string()
-            })?;
+                .to_string()
+        })?;
         let objective = trial.objective;
         Ok((trial, decrease, objective))
     }

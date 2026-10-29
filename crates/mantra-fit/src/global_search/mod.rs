@@ -556,6 +556,7 @@ pub(crate) fn run(
             &BTreeMap::new(),
             None,
             None,
+            None,
         )?;
         report.block_evaluations = mantra_information::block_evaluations::report(
             &collector,
@@ -704,6 +705,7 @@ pub(crate) fn run(
             false,
             Vec::new(),
             &BTreeMap::new(),
+            None,
             None,
             None,
         )?;

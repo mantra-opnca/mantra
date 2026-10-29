@@ -4,6 +4,7 @@
 //! second copy of how a trial is evaluated, how a failed subject stays in the denominator or how a
 //! trace entry gets its evaluation counts.
 
+use crate::population_prior::{BoundPopulationPrior, ResolvedPopulationPrior, VectorOrder};
 use crate::{
     apply_coordinates, clear_closure_cache, finalize_result, full_gradient,
     full_gradient_with_sensitivities, is_step_acceptable_armijo, record_sensitivity,
@@ -19,12 +20,17 @@ use mantra_model::{EtaPredictorMode, ExecutableModelPlan, MarginalApproximation,
 use mantra_types::{MantraError, Result, SubjectId};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 /// A candidate point that evaluated to a finite-or-not objective.
 pub(crate) struct Trial {
     pub(crate) model: ExecutableModelPlan,
     pub(crate) evaluation: PopulationEvaluation,
+    /// The objective the fit minimizes: the likelihood, plus the population prior when the fit
+    /// declares one (issue #202).
     pub(crate) objective: f64,
+    /// `-log pi` at `model`; `0` without a prior.
+    pub(crate) population_prior: f64,
 }
 
 /// The accepted point [`FitRunContext::adopt`] replaced, for [`FitRunContext::restore`].
@@ -32,9 +38,36 @@ pub(crate) struct PreviousPoint {
     model: ExecutableModelPlan,
     evaluation: PopulationEvaluation,
     objective: f64,
+    population_prior: f64,
     cache: SubjectModeCache,
     mixture_cache: MixtureModeCache,
     permanently_excluded: BTreeMap<SubjectId, SubjectFailure>,
+}
+
+/// A fit's declared population prior (issue #202): resolved against the start plan once, and
+/// bound to the chart order the run steps in.
+pub(crate) struct RunPopulationPrior {
+    pub(crate) resolved: Arc<ResolvedPopulationPrior>,
+    pub(crate) bound: BoundPopulationPrior,
+}
+
+impl RunPopulationPrior {
+    /// The fit's prior, when it declares one.
+    pub(crate) fn of(config: &FitConfig, initial: &ExecutableModelPlan) -> Result<Option<Self>> {
+        let Some(document) = &config.population_prior else {
+            return Ok(None);
+        };
+        let resolved = Arc::new(ResolvedPopulationPrior::resolve(document, initial)?);
+        let layout = crate::read_coordinates(initial)?;
+        let bound =
+            BoundPopulationPrior::bind(Arc::clone(&resolved), layout.layout(), VectorOrder::Chart)?;
+        Ok(Some(Self { resolved, bound }))
+    }
+
+    /// `-log pi` at a plan.
+    pub(crate) fn value_at(&self, model: &ExecutableModelPlan) -> Result<f64> {
+        self.bound.value(&crate::read_coordinates(model)?.to_vec())
+    }
 }
 
 pub(crate) struct FitRunContext<'a> {
@@ -51,9 +84,13 @@ pub(crate) struct FitRunContext<'a> {
     pub(crate) cache: SubjectModeCache,
     pub(crate) mixture_cache: MixtureModeCache,
     pub(crate) permanently_excluded: BTreeMap<SubjectId, SubjectFailure>,
-    /// The evaluation of `model`, and its objective.
+    /// The evaluation of `model`, and its objective (the likelihood plus any population prior).
     pub(crate) evaluation: PopulationEvaluation,
     pub(crate) objective: f64,
+    /// `-log pi` at `model`; `0` without a prior (issue #202).
+    pub(crate) population_prior: f64,
+    /// The fit's declared population prior.
+    pub(crate) prior: Option<RunPopulationPrior>,
     trace: Vec<FitIteration>,
     /// Why a line-search fit ended at a point it had accepted, when it did
     /// ([`Self::stop_at_accepted_point`]).
@@ -114,7 +151,12 @@ impl<'a> FitRunContext<'a> {
             None,
             Some(&mixture_cache),
         )?;
-        let objective = evaluation.objective_value()?;
+        let prior = RunPopulationPrior::of(config, initial)?;
+        let population_prior = match &prior {
+            Some(prior) => prior.value_at(initial)?,
+            None => 0.0,
+        };
+        let objective = with_prior(evaluation.objective_value()?, &prior, population_prior);
         record_failures(policy, &evaluation, &mut permanently_excluded);
         if evaluation.evaluated_subjects < omega_dimension {
             return Err(MantraError::Numerical(format!(
@@ -134,6 +176,8 @@ impl<'a> FitRunContext<'a> {
             permanently_excluded,
             evaluation,
             objective,
+            population_prior,
+            prior,
             trace: Vec::new(),
             stopped_at_accepted_point: None,
             iteration_offset: 0,
@@ -147,7 +191,7 @@ impl<'a> FitRunContext<'a> {
     /// the same closure evaluation (no second solve) and is recorded as the accepted base the next
     /// line-search trials predict from.
     pub(crate) fn gradient(&mut self, coordinates: &JointCoordinates) -> Result<JointCoordinates> {
-        gradient_recording_sensitivities(
+        let gradient = gradient_recording_sensitivities(
             &self.model,
             &self.active_population,
             self.policy,
@@ -155,7 +199,38 @@ impl<'a> FitRunContext<'a> {
             coordinates,
             &mut self.cache,
             &mut self.mixture_cache,
-        )
+        )?;
+        self.with_prior_gradient(coordinates, gradient)
+    }
+
+    /// `gradient` plus the population prior's gradient at `coordinates`, when there is a prior.
+    pub(crate) fn with_prior_gradient(
+        &self,
+        coordinates: &JointCoordinates,
+        gradient: JointCoordinates,
+    ) -> Result<JointCoordinates> {
+        let Some(prior) = &self.prior else {
+            return Ok(gradient);
+        };
+        let mut values = gradient.to_vec();
+        prior
+            .bound
+            .add_gradient(&coordinates.to_vec(), &mut values)?;
+        Ok(gradient.with_vec(&values))
+    }
+
+    /// The likelihood part of the current objective.
+    pub(crate) fn likelihood_objective(&self) -> f64 {
+        self.objective - self.population_prior
+    }
+
+    /// Makes a trial the current point without the bookkeeping of [`Self::adopt`]: its model,
+    /// evaluation, objective and prior value.
+    pub(crate) fn set_point(&mut self, trial: Trial) {
+        self.model = trial.model;
+        self.objective = trial.objective;
+        self.evaluation = trial.evaluation;
+        self.population_prior = trial.population_prior;
     }
 
     /// [`Self::gradient`] at a model that has been accepted but not yet adopted as current.
@@ -164,7 +239,7 @@ impl<'a> FitRunContext<'a> {
         model: &ExecutableModelPlan,
         coordinates: &JointCoordinates,
     ) -> Result<JointCoordinates> {
-        gradient_recording_sensitivities(
+        let gradient = gradient_recording_sensitivities(
             model,
             &self.active_population,
             self.policy,
@@ -172,7 +247,8 @@ impl<'a> FitRunContext<'a> {
             coordinates,
             &mut self.cache,
             &mut self.mixture_cache,
-        )
+        )?;
+        self.with_prior_gradient(coordinates, gradient)
     }
 
     /// Evaluates the candidate at `coordinates`, seeding each subject's mode search from the
@@ -248,12 +324,22 @@ impl<'a> FitRunContext<'a> {
                 Some(&self.mixture_cache),
             )?
         };
-        let objective = evaluation.objective_value()?;
+        let population_prior = self.prior_at(&model)?;
+        let objective = with_prior(evaluation.objective_value()?, &self.prior, population_prior);
         Ok(Trial {
             model,
             evaluation,
             objective,
+            population_prior,
         })
+    }
+
+    /// `-log pi` at `model`; `0` without a prior.
+    pub(crate) fn prior_at(&self, model: &ExecutableModelPlan) -> Result<f64> {
+        match &self.prior {
+            Some(prior) => prior.value_at(model),
+            None => Ok(0.0),
+        }
     }
 
     /// The current point evaluated again with every conditional-mode search started afresh, as the
@@ -286,11 +372,16 @@ impl<'a> FitRunContext<'a> {
                 None,
             )?
         };
-        let objective = evaluation.objective_value()?;
+        let objective = with_prior(
+            evaluation.objective_value()?,
+            &self.prior,
+            self.population_prior,
+        );
         Ok(Trial {
             model: self.model.clone(),
             evaluation,
             objective,
+            population_prior: self.population_prior,
         })
     }
 
@@ -303,6 +394,7 @@ impl<'a> FitRunContext<'a> {
             model: std::mem::replace(&mut self.model, trial.model),
             evaluation: std::mem::replace(&mut self.evaluation, trial.evaluation),
             objective: std::mem::replace(&mut self.objective, trial.objective),
+            population_prior: std::mem::replace(&mut self.population_prior, trial.population_prior),
             cache: self.cache.clone(),
             mixture_cache: self.mixture_cache.clone(),
             permanently_excluded: self.permanently_excluded.clone(),
@@ -318,6 +410,7 @@ impl<'a> FitRunContext<'a> {
         self.model = previous.model;
         self.evaluation = previous.evaluation;
         self.objective = previous.objective;
+        self.population_prior = previous.population_prior;
         self.cache = previous.cache;
         self.mixture_cache = previous.mixture_cache;
         self.permanently_excluded = previous.permanently_excluded;
@@ -331,16 +424,28 @@ impl<'a> FitRunContext<'a> {
         is_step_acceptable_armijo(
             &self.evaluation,
             &trial.evaluation,
-            self.objective,
-            trial.objective,
+            (self.objective, self.population_prior),
+            (trial.objective, trial.population_prior),
             threshold,
             self.policy.execution.reduction(),
         )
     }
 
     /// The current and the candidate objective over the subjects the current evaluation holds, so a
-    /// subject that dropped out of the candidate is not read as an improvement.
-    pub(crate) fn common_subject_objectives(&self, candidate: &PopulationEvaluation) -> (f64, f64) {
+    /// subject that dropped out of the candidate is not read as an improvement. Each includes its
+    /// point's population prior, which belongs to no subject (issue #202).
+    pub(crate) fn common_subject_objectives(&self, trial: &Trial) -> (f64, f64) {
+        let (current, candidate) = self.common_subject_likelihoods(&trial.evaluation);
+        if self.prior.is_none() {
+            return (current, candidate);
+        }
+        (
+            current + self.population_prior,
+            candidate + trial.population_prior,
+        )
+    }
+
+    fn common_subject_likelihoods(&self, candidate: &PopulationEvaluation) -> (f64, f64) {
         let order = self.policy.execution.reduction();
         let current = sum(
             order,
@@ -366,7 +471,15 @@ impl<'a> FitRunContext<'a> {
     /// The objective decrease a candidate achieves over the subjects the current evaluation holds,
     /// or `None` when one of them did not evaluate in the candidate: a subject dropping out is not
     /// an improvement, and the step is rejected.
-    pub(crate) fn reduction_on_surviving_subjects(
+    pub(crate) fn reduction_on_surviving_subjects(&self, trial: &Trial) -> Option<f64> {
+        let reduction = self.likelihood_reduction_on_surviving_subjects(&trial.evaluation)?;
+        if self.prior.is_none() {
+            return Some(reduction);
+        }
+        Some(reduction + (self.population_prior - trial.population_prior))
+    }
+
+    fn likelihood_reduction_on_surviving_subjects(
         &self,
         candidate: &PopulationEvaluation,
     ) -> Option<f64> {
@@ -425,9 +538,7 @@ impl<'a> FitRunContext<'a> {
     /// yet. The fit is not converged, and its report says why.
     pub(crate) fn stop_at_accepted_point(&mut self, accepted: Option<Trial>, error: &MantraError) {
         if let Some(trial) = accepted {
-            self.model = trial.model;
-            self.objective = trial.objective;
-            self.evaluation = trial.evaluation;
+            self.set_point(trial);
         }
         self.stopped_at_accepted_point = Some(crate::rejection_detail(error));
     }
@@ -542,6 +653,7 @@ impl<'a> FitRunContext<'a> {
                 &self.permanently_excluded,
                 Some(&self.cache),
                 Some(&self.mixture_cache),
+                self.prior.as_ref().map(|prior| &prior.resolved),
             )?,
             resolution_stop,
         )?;
@@ -578,6 +690,16 @@ pub(crate) fn stamped(entry: FitIteration) -> FitIteration {
         },
     );
     entry
+}
+
+/// The objective a fit minimizes: the likelihood, plus the prior when there is one. Without a
+/// prior the likelihood itself, bit for bit.
+fn with_prior(likelihood: f64, prior: &Option<RunPopulationPrior>, value: f64) -> f64 {
+    if prior.is_some() {
+        likelihood + value
+    } else {
+        likelihood
+    }
 }
 
 fn record_failures(

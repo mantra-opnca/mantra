@@ -107,6 +107,7 @@ fn rbfgs_episode(
             config,
             Some(&run.cache),
             Some(&run.evaluation),
+            run.prior.as_ref().map(|prior| &prior.bound),
         )?;
         let grad_riemann = solve_cholesky(&lower_k, &grad_coords)?;
         Ok((grad_coords, g_0, lower_k, grad_riemann))
@@ -241,6 +242,7 @@ fn rbfgs_episode(
             config,
             Some(&run.cache),
             Some(&next.evaluation),
+            run.prior.as_ref().map(|prior| &prior.bound),
         );
         #[cfg(test)]
         let next_metric = next_metric.and_then(|metric| {
@@ -274,7 +276,7 @@ fn rbfgs_episode(
         let next_grad_norm = riemannian_norm(&next_g, &next_grad_riemann);
 
         // Check convergence on common subjects
-        let (current_common_obj, cand_common_obj) = run.common_subject_objectives(&next.evaluation);
+        let (current_common_obj, cand_common_obj) = run.common_subject_objectives(&next);
         let objective_change = (current_common_obj - cand_common_obj).abs();
         let objective_plateau = match config
             .stopping
@@ -303,9 +305,7 @@ fn rbfgs_episode(
                 return Ok(match converged {
                     // Converged at the new point: the transport was for a step it will not take.
                     Some(stop) => {
-                        run.model = next.model;
-                        run.objective = next.objective;
-                        run.evaluation = next.evaluation;
+                        run.set_point(next);
                         EpisodeEnd::new(true, None, stop)
                     }
                     None => {
@@ -323,9 +323,7 @@ fn rbfgs_episode(
                 return Ok(match converged {
                     // Converged at the new point: the transport was for a step it will not take.
                     Some(stop) => {
-                        run.model = next.model;
-                        run.objective = next.objective;
-                        run.evaluation = next.evaluation;
+                        run.set_point(next);
                         EpisodeEnd::new(true, None, stop)
                     }
                     None => {
@@ -412,11 +410,9 @@ fn rbfgs_episode(
         }
 
         // Advance iterates
-        run.model = next.model;
+        run.set_point(next);
         coordinates = next_coords;
         x_k = next_x;
-        run.objective = next.objective;
-        run.evaluation = next.evaluation;
         grad_coords = next_grad_coords;
         grad_riemann = next_grad_riemann;
         grad_norm = next_grad_norm;
@@ -443,8 +439,10 @@ pub(crate) fn assemble_metric(
     config: &FitConfig,
     cache: Option<&SubjectModeCache>,
     evaluation: Option<&PopulationEvaluation>,
+    prior: Option<&crate::population_prior::BoundPopulationPrior>,
 ) -> Result<(Vec<Vec<f64>>, Vec<Vec<f64>>)> {
-    let (g, units) = assemble_metric_values(model, population, policy, config, cache, evaluation)?;
+    let (g, units) =
+        assemble_metric_values(model, population, policy, config, cache, evaluation, prior)?;
     let floors = crate::chart_units::metric_floors(&units, g.len())?;
     ridge_cholesky(&g, &RidgeSchedule::fit_metric(config.metric_ridge), &floors).ok_or_else(|| {
         MantraError::Numerical("failed to Cholesky factorize Riemannian metric tensor".into())
@@ -452,7 +450,9 @@ pub(crate) fn assemble_metric(
 }
 
 /// [`assemble_metric`]'s matrix before any ridge, with the chart units of its coordinates: a
-/// saddle audit reads it as it is (issue #286).
+/// saddle audit reads it as it is (issue #286). A fit's population prior (issue #202) adds its
+/// positive semidefinite metric, before a coordinate the likelihood leaves uninformed is refused:
+/// the prior informs it.
 pub(crate) fn assemble_metric_values(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -460,6 +460,7 @@ pub(crate) fn assemble_metric_values(
     config: &FitConfig,
     cache: Option<&SubjectModeCache>,
     evaluation: Option<&PopulationEvaluation>,
+    prior: Option<&crate::population_prior::BoundPopulationPrior>,
 ) -> Result<(Vec<Vec<f64>>, Vec<crate::chart_units::ChartUnit>)> {
     mantra_engine::eval_counts::bump_metric();
     let step = config.finite_difference_step;
@@ -505,13 +506,16 @@ pub(crate) fn assemble_metric_values(
     // A FREM plan's covariate block (issue #212; `frem_metric`).
     let frem_metric = crate::frem_metric::frem_complete_data_metric(model, population)?;
     // Chart order `[fixed; omega; frem; residual; weights]`, cross blocks dropped.
-    let g = place_blocks(&[
+    let mut g = place_blocks(&[
         fixed_metric,
         omega_metric,
         frem_metric,
         residual_metric,
         weight_metric,
     ]);
+    if let Some(prior) = prior {
+        prior.add_metric(&crate::read_coordinates(model)?.to_vec(), &mut g)?;
+    }
     // Ridge regularization to ensure strict positive-definiteness
     // Ridge regularization, each coordinate's floor in its own chart unit (issue #278).
     let units = {

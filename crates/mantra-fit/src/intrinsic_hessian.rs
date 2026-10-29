@@ -95,8 +95,10 @@ pub(crate) fn numerical_metric_jacobian(
         let model_plus = apply_coordinates(model, &base.with_vec(&x_plus))?;
         let model_minus = apply_coordinates(model, &base.with_vec(&x_minus))?;
 
-        let (g_plus, _) = assemble_metric(&model_plus, population, policy, config, cache, None)?;
-        let (g_minus, _) = assemble_metric(&model_minus, population, policy, config, cache, None)?;
+        let (g_plus, _) =
+            assemble_metric(&model_plus, population, policy, config, cache, None, None)?;
+        let (g_minus, _) =
+            assemble_metric(&model_minus, population, policy, config, cache, None, None)?;
 
         let dg_k: Vec<Vec<f64>> = (0..d)
             .map(|i| {
@@ -245,6 +247,7 @@ impl<'a> IntrinsicProblem<'a> {
             run.config,
             Some(&run.cache),
             Some(&run.evaluation),
+            None,
         )?;
         let dg = numerical_metric_jacobian(
             &run.model,
@@ -314,8 +317,7 @@ impl TrustRegionProblem for IntrinsicProblem<'_> {
         Ok((trial, coordinates, point))
     }
     fn actual_reduction(&self, candidate: &Self::Candidate) -> Option<f64> {
-        self.run
-            .reduction_on_surviving_subjects(&candidate.0.evaluation)
+        self.run.reduction_on_surviving_subjects(&candidate.0)
     }
     fn commit(&mut self, candidate: Self::Candidate, _iteration: usize) -> Result<()> {
         let (trial, coordinates, point) = candidate;
@@ -357,6 +359,7 @@ pub fn fit_rtr_intrinsic_experimental(
     config: &FitConfig,
 ) -> Result<FitResult> {
     crate::saddle_audit::reject_for_entry_point(config, "fit_rtr_intrinsic_experimental")?;
+    crate::population_prior::require_read_by(config, "fit_rtr_intrinsic_experimental")?;
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_rtr_intrinsic_experimental")?;
     mantra_engine::reject_group_level_random_effects(initial, "fit_rtr_intrinsic_experimental")?;
     mantra_engine::reject_residual_effect_bindings(initial, "fit_rtr_intrinsic_experimental")?;

@@ -195,6 +195,12 @@ pub struct FitResult {
     /// so its result is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub global_search: Option<Box<crate::global_search::GlobalSearchReport>>,
+    /// The declared population prior a maximum a posteriori fit minimized with (issue #202,
+    /// `docs/population-priors.md`): its declaration and digest, the objective's components and
+    /// each factor's value. `objective` is then the likelihood plus the prior. Omitted for every
+    /// fit without one, whose result is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub population_prior: Option<Box<crate::population_prior::PopulationPriorRecord>>,
 }
 
 /// What a request for lanes amounted to (issue #17). Lanes change how a kernel pass is computed

@@ -55,6 +55,7 @@ pub mod metric_spectrum;
 pub mod occasion_fit;
 pub mod occasion_uncertainty;
 pub mod pipeline;
+pub mod population_prior;
 mod rbfgs;
 mod result;
 mod rtr;

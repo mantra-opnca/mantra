@@ -394,13 +394,37 @@ pub(crate) enum RtrHessianAction {
     Dense(Vec<Vec<f64>>),
     MatrixFree(mantra_information::PopulationLaplaceHessianVectorOperator),
     MixtureMatrixFree(mantra_information::PopulationMixtureLaplaceHessianVectorOperator),
+    /// A matrix-free likelihood Hessian plus a population prior's exact dense Hessian (issue
+    /// #202): the prior's is a handful of coordinates' worth of matrix, never worth an operator.
+    PlusPrior(Box<RtrHessianAction>, Vec<Vec<f64>>),
+}
+
+impl RtrHessianAction {
+    /// This action plus the dense Hessian `prior`, kept dense where the likelihood's is.
+    pub(crate) fn plus_prior(self, prior: Vec<Vec<f64>>) -> Self {
+        match self {
+            RtrHessianAction::Dense(mut h) => {
+                for (row, prior_row) in h.iter_mut().zip(&prior) {
+                    for (value, add) in row.iter_mut().zip(prior_row) {
+                        *value += add;
+                    }
+                }
+                RtrHessianAction::Dense(h)
+            }
+            other => RtrHessianAction::PlusPrior(Box::new(other), prior),
+        }
+    }
 }
 
 impl RtrHessianAction {
     /// Whether one `apply` costs ODE solves rather than a dense matrix-vector product; only then
     /// is it worth reusing products across the curvature check, tCG and the predicted reduction.
     fn apply_is_expensive(&self) -> bool {
-        !matches!(self, RtrHessianAction::Dense(_))
+        match self {
+            RtrHessianAction::Dense(_) => false,
+            RtrHessianAction::PlusPrior(inner, _) => inner.apply_is_expensive(),
+            _ => true,
+        }
     }
 }
 
@@ -410,6 +434,7 @@ impl MatrixFreeOperator for RtrHessianAction {
             RtrHessianAction::Dense(h_euc) => h_euc.len(),
             RtrHessianAction::MatrixFree(op) => op.dimension(),
             RtrHessianAction::MixtureMatrixFree(op) => op.dimension(),
+            RtrHessianAction::PlusPrior(inner, _) => inner.dimension(),
         }
     }
 
@@ -418,6 +443,13 @@ impl MatrixFreeOperator for RtrHessianAction {
             RtrHessianAction::Dense(h_euc) => DenseHessianAction { h_euc }.apply(v),
             RtrHessianAction::MatrixFree(op) => op.apply(v),
             RtrHessianAction::MixtureMatrixFree(op) => op.apply(v),
+            RtrHessianAction::PlusPrior(inner, prior) => {
+                let mut out = inner.apply(v)?;
+                for (value, row) in out.iter_mut().zip(prior) {
+                    *value += row.iter().zip(v).map(|(h, x)| h * x).sum::<f64>();
+                }
+                Ok(out)
+            }
         }
     }
 }
@@ -968,12 +1000,12 @@ fn mask_cross_blocks(
             }
             Ok(RtrHessianAction::Dense(h))
         }
-        RtrHessianAction::MatrixFree(_) | RtrHessianAction::MixtureMatrixFree(_) => {
-            Err(MantraError::Validation(
-                "the cross-block-masked RTR comparator needs the dense FullImplicitClosure backend"
-                    .into(),
-            ))
-        }
+        RtrHessianAction::MatrixFree(_)
+        | RtrHessianAction::MixtureMatrixFree(_)
+        | RtrHessianAction::PlusPrior(..) => Err(MantraError::Validation(
+            "the cross-block-masked RTR comparator needs the dense FullImplicitClosure backend"
+                .into(),
+        )),
     }
 }
 
@@ -1124,12 +1156,36 @@ impl<'a> RtrProblem<'a> {
             );
             (grad, RtrHessianAction::Dense(hess))
         } else {
-            self.exact_backend_derivatives()?
+            self.likelihood_backend_derivatives()?
         };
-        Ok((gradient, self.masked(hessian_action)?))
+        let hessian_action = self.masked(hessian_action)?;
+        self.with_prior(gradient, hessian_action)
+    }
+
+    /// The likelihood's derivatives plus the population prior's gradient and exact Hessian at
+    /// the current coordinates (issue #202).
+    fn with_prior(
+        &self,
+        mut gradient: Vec<f64>,
+        hessian_action: RtrHessianAction,
+    ) -> Result<(Vec<f64>, RtrHessianAction)> {
+        let Some(prior) = &self.run.prior else {
+            return Ok((gradient, hessian_action));
+        };
+        let term = prior.bound.term(&self.coordinates.to_vec())?;
+        for (value, add) in gradient.iter_mut().zip(&term.gradient) {
+            *value += add;
+        }
+        Ok((gradient, hessian_action.plus_prior(term.hessian)))
     }
 
     fn exact_backend_derivatives(&self) -> Result<(Vec<f64>, RtrHessianAction)> {
+        let (gradient, hessian_action) = self.likelihood_backend_derivatives()?;
+        let hessian_action = self.masked(hessian_action)?;
+        self.with_prior(gradient, hessian_action)
+    }
+
+    fn likelihood_backend_derivatives(&self) -> Result<(Vec<f64>, RtrHessianAction)> {
         let run = &self.run;
         full_gradient_and_hessian_action(
             &run.model,
@@ -1165,6 +1221,7 @@ impl<'a> RtrProblem<'a> {
             run.config,
             Some(&run.cache),
             Some(&run.evaluation),
+            run.prior.as_ref().map(|prior| &prior.bound),
         )
     }
 
@@ -1190,7 +1247,7 @@ impl<'a> RtrProblem<'a> {
                 self.curvature_switched_at = Some(self.run.run_iteration(iteration));
                 let (exact_grad, exact_action) = self.exact_backend_derivatives()?;
                 next_grad = exact_grad;
-                next_hessian_action = self.masked(exact_action)?;
+                next_hessian_action = exact_action;
             }
         }
         let metric = self.metric_at_current_point()?;
@@ -1251,8 +1308,7 @@ impl TrustRegionProblem for RtrProblem<'_> {
         })
     }
     fn actual_reduction(&self, candidate: &RtrCandidate) -> Option<f64> {
-        self.run
-            .reduction_on_surviving_subjects(&candidate.trial.evaluation)
+        self.run.reduction_on_surviving_subjects(&candidate.trial)
     }
     fn commit(&mut self, candidate: RtrCandidate, iteration: usize) -> Result<()> {
         let step_taken: Vec<f64> = candidate
@@ -1313,10 +1369,11 @@ impl TrustRegionProblem for RtrProblem<'_> {
         }
     }
     fn objective_noise_floor(&self) -> f64 {
+        // The prior is computed in closed form: only the likelihood carries evaluation noise.
         mantra_engine::population_objective_noise_floor(
             &self.run.model,
             self.run.policy,
-            self.run.objective,
+            self.run.likelihood_objective(),
         )
     }
 }
@@ -1399,6 +1456,12 @@ fn fit_rtr_with_hessian_action(
 ) -> Result<FitResult> {
     validate_eta_predictor_policy(OptimizerKind::Rtr, policy)?;
     crate::validate_rtr_curvature_policy(OptimizerKind::Rtr, initial, policy)?;
+    if mask_cross_block_curvature {
+        crate::population_prior::require_read_by(
+            config,
+            "fit_rtr_block_diagonal_masked_experimental",
+        )?;
+    }
     let mut problem = RtrProblem::for_fit(
         initial,
         population,

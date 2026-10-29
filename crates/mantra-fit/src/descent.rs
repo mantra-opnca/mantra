@@ -165,6 +165,7 @@ pub(crate) fn run_descent(
         &SegmentedPopulation,
         &SubjectModeCache,
         &PopulationEvaluation,
+        Option<&PriorMetric>,
     ) -> Result<JointCoordinates>,
 ) -> Result<FitResult> {
     validate_eta_predictor_backend(policy)?;
@@ -193,6 +194,7 @@ fn descent_episode(
         &SegmentedPopulation,
         &SubjectModeCache,
         &PopulationEvaluation,
+        Option<&PriorMetric>,
     ) -> Result<JointCoordinates>,
 ) -> Result<EpisodeEnd> {
     let config = run.config;
@@ -239,6 +241,7 @@ fn descent_episode(
         }
 
         mantra_engine::eval_counts::bump_metric();
+        let prior_metric = PriorMetric::at(run, &coordinates)?;
         let direction = match direction_of(
             &run.model,
             &coordinates,
@@ -246,6 +249,7 @@ fn descent_episode(
             &run.active_population,
             &run.cache,
             &run.evaluation,
+            prior_metric.as_ref(),
         ) {
             Ok(direction) => direction,
             Err(error) if iteration > 0 || resumed => {
@@ -302,15 +306,12 @@ fn descent_episode(
 
         if let Some(step) = search.accepted {
             let candidate = step.trial;
-            let (current_common_obj, cand_common_obj) =
-                run.common_subject_objectives(&candidate.evaluation);
+            let (current_common_obj, cand_common_obj) = run.common_subject_objectives(&candidate);
             let diff = current_common_obj - cand_common_obj;
 
-            run.model = candidate.model;
-            run.objective = candidate.objective;
             run.cache.record_from_population(&candidate.evaluation);
             run.record_failures_and_refresh_population(&candidate.evaluation);
-            run.evaluation = candidate.evaluation;
+            run.set_point(candidate);
 
             let objective_bound = match config
                 .stopping
@@ -390,9 +391,10 @@ pub fn fit_natural_gradient(
              (residual, log-positive) + BHHH weight-block metric for a population_mixture plan \
              (issue #175); cross-block curvature approximated as zero",
         ),
-        |model, coordinates, gradient, active_population, cache, evaluation| {
-            let fixed_metric =
+        |model, coordinates, gradient, active_population, cache, evaluation, prior| {
+            let mut fixed_metric =
                 fixed_effect_metric(model, active_population, policy, config, Some(evaluation))?;
+            PriorMetric::add_block(prior, ParameterBlockKind::Fixed, &mut fixed_metric);
             let units = block_units(model)?;
             crate::chart_units::require_informed_own_entries(
                 &fixed_metric,
@@ -406,7 +408,7 @@ pub fn fit_natural_gradient(
                 config.metric_ridge,
                 &units.fixed,
             )?;
-            let (omega_curvature, residual_curvature, frem_curvature) =
+            let (mut omega_curvature, mut residual_curvature, mut frem_curvature) =
                 omega_and_residual_diagonal_curvature(
                     model,
                     active_population,
@@ -415,6 +417,9 @@ pub fn fit_natural_gradient(
                     coordinates,
                     Some(cache),
                 )?;
+            PriorMetric::add_diagonal(prior, ParameterBlockKind::Omega, &mut omega_curvature);
+            PriorMetric::add_diagonal(prior, ParameterBlockKind::Residual, &mut residual_curvature);
+            PriorMetric::add_diagonal(prior, ParameterBlockKind::Frem, &mut frem_curvature);
             let omega_direction = diagonal_direction(
                 gradient.omega(),
                 &omega_curvature,
@@ -492,7 +497,7 @@ pub fn fit_euclidean(
             "euclidean_steepest_descent_product_manifold",
             "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual x mixture-weight simplex)",
         ),
-        |_model, _coordinates, gradient, _active_population, _cache, _evaluation| {
+        |_model, _coordinates, gradient, _active_population, _cache, _evaluation, _prior| {
             // Every block, the mixture weights included (issue #175: `full_gradient` already
             // populates them from the closure's own weight score).
             let scale = joint_norm(gradient).max(1.0);
@@ -538,10 +543,11 @@ pub fn fit_fisher(
              information (residual, log-positive, dense) + BHHH weight-block metric for a \
              population_mixture plan (issue #175); cross-block curvature approximated as zero",
         ),
-        |model, _coordinates, gradient, active_population, cache, evaluation| {
+        |model, _coordinates, gradient, active_population, cache, evaluation, prior| {
             let step = config.finite_difference_step;
-            let fixed_metric =
+            let mut fixed_metric =
                 fixed_effect_metric(model, active_population, policy, config, Some(evaluation))?;
+            PriorMetric::add_block(prior, ParameterBlockKind::Fixed, &mut fixed_metric);
             let units = block_units(model)?;
             crate::chart_units::require_informed_own_entries(
                 &fixed_metric,
@@ -558,7 +564,7 @@ pub fn fit_fisher(
             // Issue #175: for a `population_mixture` plan, `model.uses_monte_carlo_information()`
             // is already true, so both of these already dispatch to `monte_carlo_metric`'s own
             // mixture-aware branch — no new code needed for the fixed/omega/residual blocks.
-            let omega_metric = omega_expected_information_metric(
+            let mut omega_metric = omega_expected_information_metric(
                 model,
                 active_population,
                 policy,
@@ -566,13 +572,14 @@ pub fn fit_fisher(
                 step,
                 Some(cache),
             )?;
+            PriorMetric::add_block(prior, ParameterBlockKind::Omega, &mut omega_metric);
             let omega_direction = dense_natural_gradient_direction(
                 omega_metric,
                 gradient.omega(),
                 config.metric_ridge,
                 &units.omega,
             )?;
-            let residual_metric = residual_expected_information_metric(
+            let mut residual_metric = residual_expected_information_metric(
                 model,
                 active_population,
                 policy,
@@ -580,6 +587,7 @@ pub fn fit_fisher(
                 step,
                 Some(cache),
             )?;
+            PriorMetric::add_block(prior, ParameterBlockKind::Residual, &mut residual_metric);
             let residual_direction = dense_natural_gradient_direction(
                 residual_metric,
                 gradient.residual(),
@@ -590,8 +598,11 @@ pub fn fit_fisher(
             let frem_direction = if gradient.frem().is_empty() {
                 Vec::new()
             } else {
+                let mut frem_metric =
+                    crate::frem_metric::frem_complete_data_metric(model, active_population)?;
+                PriorMetric::add_block(prior, ParameterBlockKind::Frem, &mut frem_metric);
                 dense_natural_gradient_direction(
-                    crate::frem_metric::frem_complete_data_metric(model, active_population)?,
+                    frem_metric,
                     gradient.frem(),
                     config.metric_ridge,
                     &units.frem,
@@ -628,4 +639,58 @@ pub fn fit_fisher(
             ])
         },
     )
+}
+
+/// The population prior's positive semidefinite metric at a point, in the run's chart order
+/// (issue #202): what a block-diagonal metric adds to each of its blocks. Cross-block entries a
+/// block-diagonal metric drops are dropped from the prior's too, as from the likelihood's; the
+/// gradient carries the prior exactly.
+pub(crate) struct PriorMetric {
+    matrix: Vec<Vec<f64>>,
+    layout: crate::CoordinateLayout,
+}
+
+impl PriorMetric {
+    pub(crate) fn at(
+        run: &crate::run_context::FitRunContext<'_>,
+        coordinates: &JointCoordinates,
+    ) -> Result<Option<Self>> {
+        let Some(prior) = &run.prior else {
+            return Ok(None);
+        };
+        let x = coordinates.to_vec();
+        let mut matrix = vec![vec![0.0; x.len()]; x.len()];
+        prior.bound.add_metric(&x, &mut matrix)?;
+        Ok(Some(Self {
+            matrix,
+            layout: coordinates.layout().clone(),
+        }))
+    }
+
+    /// Adds the prior's block over `kind` to a dense block metric.
+    pub(crate) fn add_block(
+        prior: Option<&Self>,
+        kind: ParameterBlockKind,
+        metric: &mut [Vec<f64>],
+    ) {
+        let Some(prior) = prior else { return };
+        let range = prior.layout.range(kind);
+        for (a, i) in range.clone().enumerate() {
+            for (b, j) in range.clone().enumerate() {
+                metric[a][b] += prior.matrix[i][j];
+            }
+        }
+    }
+
+    /// Adds the diagonal of the prior's block over `kind` to a diagonal curvature.
+    pub(crate) fn add_diagonal(
+        prior: Option<&Self>,
+        kind: ParameterBlockKind,
+        diagonal: &mut [f64],
+    ) {
+        let Some(prior) = prior else { return };
+        for (a, i) in prior.layout.range(kind).enumerate() {
+            diagonal[a] += prior.matrix[i][i];
+        }
+    }
 }

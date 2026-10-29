@@ -1,0 +1,286 @@
+//! What a prior-informed fit records (`FitResult::population_prior`, `docs/population-priors.md`
+//! section 2): the declaration and its digest, the objective it minimized, its components and
+//! each factor's value. Absent on a fit with no prior, whose result is unchanged.
+
+use super::document::{PopulationPriorDocument, POPULATION_PRIOR_SCHEMA};
+use super::resolve::{ResolvedFactor, ResolvedPopulationPrior};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PopulationPriorRecord {
+    /// Always `mantra.population-prior/v1alpha1`: the schema of `declaration`.
+    pub schema_version: String,
+    /// The canonical SHA-256 of `declaration`.
+    pub digest: String,
+    pub declaration: PopulationPriorDocument,
+    /// The function the fit minimized, e.g. `map(LaplaceContinuous)`: the declared objective's
+    /// negative log-likelihood plus the prior's negative log density.
+    pub objective: String,
+    pub components: PopulationPriorComponents,
+    pub factors: Vec<PopulationPriorFactorValue>,
+    /// True when any factor is `flat`: the posterior's normalizing constant may not exist.
+    pub improper: bool,
+}
+
+/// The parts of the minimized objective at the reported point.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PopulationPriorComponents {
+    /// `-log L~(D | psi)`, the declared objective's own value.
+    pub likelihood: f64,
+    /// `-log pi(psi)`.
+    pub population_prior: f64,
+    /// Their sum, which is the result's `objective`.
+    pub total: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PopulationPriorFactorValue {
+    /// What the factor is over, e.g. `normal(CL, natural)`.
+    pub label: String,
+    pub kind: String,
+    /// The chart coordinates the factor reads.
+    pub coordinates: Vec<String>,
+    /// Its `-log pi` at the reported point.
+    pub value: f64,
+    /// `false` for a truncated Gaussian block of two or more parameters, whose orthant
+    /// probability (a constant) is not included in `value`.
+    pub normalized: bool,
+}
+
+impl ResolvedPopulationPrior {
+    /// The record of this prior at a point whose likelihood and per-factor values are given.
+    pub(crate) fn record(
+        &self,
+        objective_name: &str,
+        likelihood: f64,
+        factor_values: &[f64],
+    ) -> PopulationPriorRecord {
+        let population_prior = factor_values.iter().fold(0.0, |sum, value| sum + value);
+        PopulationPriorRecord {
+            schema_version: POPULATION_PRIOR_SCHEMA.to_string(),
+            digest: self.digest.clone(),
+            declaration: self.document.clone(),
+            objective: format!("map({objective_name})"),
+            components: PopulationPriorComponents {
+                likelihood,
+                population_prior,
+                total: likelihood + population_prior,
+            },
+            factors: self
+                .factors
+                .iter()
+                .zip(&self.document.factors)
+                .zip(&self.labels)
+                .zip(&self.coordinate_labels)
+                .zip(factor_values)
+                .map(|((((factor, declared), label), coordinates), value)| {
+                    PopulationPriorFactorValue {
+                        label: label.clone(),
+                        kind: declared.kind_label().to_string(),
+                        coordinates: coordinates.clone(),
+                        value: *value,
+                        normalized: !matches!(
+                            factor,
+                            ResolvedFactor::Gaussian {
+                                normalized: false,
+                                ..
+                            }
+                        ),
+                    }
+                })
+                .collect(),
+            improper: self.improper,
+        }
+    }
+}
+
+/// The schema id of a population prior's resolution report (`mantra prior check`).
+pub const POPULATION_PRIOR_CHECK_SCHEMA: &str = "mantra.population-prior-check/v1alpha1";
+
+/// What a prior means against one model, before any fit (`mantra prior check`): each factor's
+/// coordinates, measure, effective numbers and value at the model's own point, and for an
+/// inverse-Wishart the mode, mean and `E[Omega^-1]^-1` of its matrix under its convention.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PopulationPriorCheck {
+    /// Always [`POPULATION_PRIOR_CHECK_SCHEMA`].
+    pub schema_version: String,
+    /// The canonical SHA-256 of the prior document.
+    pub digest: String,
+    pub model_id: String,
+    pub improper: bool,
+    /// `-log pi` at the model's own parameter values.
+    pub value_at_model: f64,
+    pub factors: Vec<PopulationPriorFactorCheck>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PopulationPriorFactorCheck {
+    pub label: String,
+    pub kind: String,
+    /// `natural` or `chart`; an inverse-Wishart is a density on its unit's covariance entries.
+    pub measure: String,
+    pub coordinates: Vec<String>,
+    pub value_at_model: f64,
+    pub details: PopulationPriorFactorDetails,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum PopulationPriorFactorDetails {
+    Scalar {
+        family: String,
+        /// The family's parameters as resolved (`mean`/`sd`, `mu`/`sigma`, `nu`/`location`/
+        /// `scale`, `alpha`/`beta`), every dispersion converted to the family's own.
+        parameters: std::collections::BTreeMap<String, f64>,
+        /// How the dispersion was declared (`sd`, `historical_se_as_prior_sd`, ...).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        dispersion: Option<String>,
+        /// The interval the density is truncated to, when it is.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        truncation: Option<(Option<f64>, Option<f64>)>,
+    },
+    Gaussian {
+        mean: Vec<f64>,
+        /// The effective covariance (any precision multiplier applied).
+        covariance: Vec<Vec<f64>>,
+        normalized: bool,
+    },
+    InverseWishart {
+        convention: String,
+        df: f64,
+        /// The scale `Psi`, in the plan's order of the unit's effects.
+        scale: Vec<Vec<f64>>,
+        effects_in_plan_order: Vec<String>,
+        summaries: super::inverse_wishart::InverseWishartSummaries,
+    },
+    Flat {},
+}
+
+impl ResolvedPopulationPrior {
+    pub(crate) fn check(
+        self: &std::sync::Arc<Self>,
+        plan: &mantra_model::ExecutableModelPlan,
+    ) -> mantra_types::Result<PopulationPriorCheck> {
+        use super::document::{PopulationPriorFactor, ScalarFamily};
+        use super::families::ScalarKind;
+        let values = self.factor_values_at_plan(plan)?;
+        let mut factors = Vec::new();
+        for (index, (factor, declared)) in
+            self.factors.iter().zip(&self.document.factors).enumerate()
+        {
+            let measure = match declared {
+                PopulationPriorFactor::Scalar { measure, .. }
+                | PopulationPriorFactor::MultivariateNormal { measure, .. }
+                | PopulationPriorFactor::Flat { measure, .. } => measure.label().to_string(),
+                PopulationPriorFactor::InverseWishart { .. } => "covariance_entries".into(),
+            };
+            let details = match (factor, declared) {
+                (
+                    ResolvedFactor::Scalar { density, .. },
+                    PopulationPriorFactor::Scalar { family, .. },
+                ) => {
+                    let mut parameters = std::collections::BTreeMap::new();
+                    let mut put = |name: &str, value: f64| {
+                        parameters.insert(name.to_string(), value);
+                    };
+                    match density.kind {
+                        ScalarKind::Normal { mean, sd } => {
+                            put("mean", mean);
+                            put("sd", sd);
+                        }
+                        ScalarKind::Lognormal { mu, sigma } => {
+                            put("mu", mu);
+                            put("sigma", sigma);
+                        }
+                        ScalarKind::StudentT {
+                            nu,
+                            location,
+                            scale,
+                        } => {
+                            put("nu", nu);
+                            put("location", location);
+                            put("scale", scale);
+                        }
+                        ScalarKind::Beta { alpha, beta }
+                        | ScalarKind::InverseGamma { alpha, beta } => {
+                            put("alpha", alpha);
+                            put("beta", beta);
+                        }
+                    }
+                    let dispersion = match family {
+                        ScalarFamily::Normal { dispersion, .. } => Some(dispersion.label().into()),
+                        _ => None,
+                    };
+                    PopulationPriorFactorDetails::Scalar {
+                        family: family.name().into(),
+                        parameters,
+                        dispersion,
+                        truncation: density.truncation,
+                    }
+                }
+                (
+                    ResolvedFactor::Gaussian {
+                        mean,
+                        precision,
+                        normalized,
+                        ..
+                    },
+                    _,
+                ) => PopulationPriorFactorDetails::Gaussian {
+                    mean: mean.clone(),
+                    covariance: super::linear::inverse_from_lower(&mantra_model::cholesky(
+                        precision,
+                    )?),
+                    normalized: *normalized,
+                },
+                (
+                    ResolvedFactor::InverseWishart { density, .. },
+                    PopulationPriorFactor::InverseWishart { effects, input, .. },
+                ) => {
+                    // The plan order of the unit is the order its coordinates' labels name.
+                    let mut in_plan_order = Vec::new();
+                    for label in &self.coordinate_labels[index] {
+                        if let Some(effect) = label
+                            .strip_prefix("log_cholesky_diagonal[")
+                            .and_then(|rest| rest.strip_suffix(']'))
+                        {
+                            in_plan_order.push(effect.to_string());
+                        }
+                    }
+                    debug_assert_eq!(in_plan_order.len(), effects.len());
+                    PopulationPriorFactorDetails::InverseWishart {
+                        convention: input.label().into(),
+                        df: density.nu,
+                        scale: density.scale.clone(),
+                        effects_in_plan_order: in_plan_order,
+                        summaries: density.summaries(),
+                    }
+                }
+                (ResolvedFactor::Flat { .. }, _) => PopulationPriorFactorDetails::Flat {},
+                _ => unreachable!("a resolved factor has its declaration's kind"),
+            };
+            factors.push(PopulationPriorFactorCheck {
+                label: self.labels[index].clone(),
+                kind: declared.kind_label().into(),
+                measure,
+                coordinates: self.coordinate_labels[index].clone(),
+                value_at_model: values[index],
+                details,
+            });
+        }
+        Ok(PopulationPriorCheck {
+            schema_version: POPULATION_PRIOR_CHECK_SCHEMA.into(),
+            digest: self.digest.clone(),
+            model_id: plan.model.id.0.clone(),
+            improper: self.improper,
+            value_at_model: values.iter().fold(0.0, |sum, value| sum + value),
+            factors,
+        })
+    }
+}

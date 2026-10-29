@@ -364,6 +364,7 @@ pub fn fit_first_order_gaussian(
     config: &FitConfig,
 ) -> Result<FirstOrderFitResult> {
     validate_population_objective(OptimizerKind::FullFisherRaoTrustRegion, config)?;
+    crate::population_prior::require_read_by(config, ENTRY_POINT)?;
     policy.generic_ode_solver.tolerances.validate()?;
     let bound = crate::dispatch::bind_for_fit(initial, population)?;
     let initial = bound.as_ref();

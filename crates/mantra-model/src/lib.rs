@@ -38,6 +38,12 @@ pub mod routes;
 mod seeding;
 mod skew_normal;
 mod special_functions;
+/// The special functions a population prior's scalar families need (issue #202): `ln Gamma`, the
+/// regularized incomplete beta function (the Student-t CDF) and `ln Phi`, the same routines the
+/// expression registry's leaves use.
+pub mod special {
+    pub use crate::special_functions::{ln_gamma, ln_ndtr, regularized_incomplete_beta};
+}
 mod tensor;
 mod unit_check;
 pub use routes::{
@@ -3358,7 +3364,7 @@ Gaussian-tail case and is admissible; declare nonnegative so the fit can reach i
 /// The domain whose chart a residual scale declared with `domain` is actually carried on:
 /// residual scales are always log-charted (`residual_log_coordinates`), so `Nonnegative` reports
 /// as `Positive`'s log chart rather than the square chart it uses for a fixed effect.
-fn residual_chart_domain(domain: ParameterDomain) -> ParameterDomain {
+pub fn residual_chart_domain(domain: ParameterDomain) -> ParameterDomain {
     match domain {
         ParameterDomain::Nonnegative => ParameterDomain::Positive,
         other => other,

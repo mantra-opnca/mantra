@@ -106,6 +106,12 @@ pub struct FitConfig {
     /// context.
     #[serde(skip)]
     pub latent_start: Option<std::sync::Arc<crate::pipeline::LatentStart>>,
+    /// A declared population prior (issue #202, `docs/population-priors.md`): an analysis
+    /// request. The fit minimizes the declared objective's negative log-likelihood plus the
+    /// prior's negative log density, and records both. `None` is every earlier release's
+    /// unpenalized fit and serializes to nothing. Refused by name where it is not read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub population_prior: Option<Box<crate::population_prior::PopulationPriorDocument>>,
 }
 
 /// The default of [`FitConfig::covariance_pivot_floor`]: the fraction at or below which
@@ -137,6 +143,7 @@ impl Default for FitConfig {
             fisher_rao: None,
             iterative_two_stage: None,
             latent_start: None,
+            population_prior: None,
         }
     }
 }
@@ -150,6 +157,7 @@ impl FitConfig {
         family: crate::OptimizerFamily,
         entry_point: &str,
     ) -> Result<()> {
+        crate::population_prior::require_read_by(self, entry_point)?;
         let search = family == crate::OptimizerFamily::PopulationSearch;
         if search != self.global_search.is_some() {
             return Err(MantraError::Validation(if search {

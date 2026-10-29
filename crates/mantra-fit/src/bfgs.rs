@@ -240,8 +240,7 @@ fn quasi_newton_episode(
             // Before the plateau exit below, so the accepted evaluation's failed subjects are
             // recorded on every way out of the loop.
             run.record_failures_and_refresh_population(&next.evaluation);
-            let (current_common_obj, cand_common_obj) =
-                run.common_subject_objectives(&next.evaluation);
+            let (current_common_obj, cand_common_obj) = run.common_subject_objectives(&next);
             let diff = (current_common_obj - cand_common_obj).abs();
             let objective_bound = match config
                 .stopping
@@ -256,9 +255,7 @@ fn quasi_newton_episode(
             {
                 // The accepted point is the current one, objective and evaluation included (the
                 // run's finish re-evaluates the model either way; a saddle audit reads them).
-                run.model = next.model;
-                run.objective = next.objective;
-                run.evaluation = next.evaluation;
+                run.set_point(next);
                 return Ok(EpisodeEnd::new(true, None, EpisodeStop::Plateau));
             }
 
@@ -324,11 +321,9 @@ fn quasi_newton_episode(
                 }
             }
 
-            run.model = next.model;
+            run.set_point(next);
             x_k = next_x;
             g_k = next_g;
-            run.objective = next.objective;
-            run.evaluation = next.evaluation;
             norm = l2_norm(&g_k);
         } else {
             if search.stopped_without_step(config, norm) {

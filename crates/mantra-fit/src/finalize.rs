@@ -603,6 +603,7 @@ pub(crate) fn finalize_result(
     >,
     cache: Option<&SubjectModeCache>,
     mixture_cache: Option<&MixtureModeCache>,
+    population_prior: Option<&std::sync::Arc<crate::population_prior::ResolvedPopulationPrior>>,
 ) -> Result<FitResult> {
     // Issue #175: this final re-evaluation of the fitted model, for the returned `FitResult`'s own
     // reporting, must warm-start each mixture class from *its own* recorded mode too — `cache` (the
@@ -879,6 +880,21 @@ pub(crate) fn finalize_result(
     )
     .ok();
     let held = model.held_parameter_request();
+    let likelihood = population_evaluation.objective_value()?;
+    // A maximum a posteriori fit (issue #202): the objective it minimized is the likelihood plus
+    // the declared prior, recorded with its parts.
+    let (objective, metric, population_prior) = match population_prior {
+        None => (likelihood, metric, None),
+        Some(prior) => {
+            let values = prior.factor_values_at_plan(&model)?;
+            let record = prior.record(&population_evaluation.objective_name, likelihood, &values);
+            (
+                record.components.total,
+                format!("{metric}{}", crate::population_prior::METRIC_NOTE),
+                Some(Box::new(record)),
+            )
+        }
+    };
     Ok(FitResult {
         marginal_approximation: population_evaluation
             .marginal_approximation
@@ -886,7 +902,7 @@ pub(crate) fn finalize_result(
             .cloned(),
         optimizer: method.0.into(),
         metric,
-        objective: population_evaluation.objective_value()?,
+        objective,
         model: model.model.clone(),
         converged,
         iterations,
@@ -904,5 +920,6 @@ pub(crate) fn finalize_result(
         pathway_overlap: None,
         saddle_audit: None,
         global_search: None,
+        population_prior,
     })
 }
