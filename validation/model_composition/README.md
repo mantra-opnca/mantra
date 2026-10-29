@@ -153,13 +153,13 @@ its joint gradient and Hessian over `[fixed_log; eta]`, and the population `Lapl
 objective.
 
 <!-- generated:lowering-headline:begin -->
-206 analytical fixtures: 143 lowered and compared against their closed forms (131 of them through the joint Hessian), 37 lowered without a comparison the generated design could make, 26 refused by name. The largest prediction gap is 2.99e-09 and the largest conditional NLL, gradient or Hessian gap 1.23e-10, at ODE tolerances rtol 1.00e-10, atol 1.00e-12.
+207 analytical fixtures: 143 lowered and compared against their closed forms (131 of them through the joint Hessian), 38 lowered without a comparison the generated design could make, 26 refused by name. The largest prediction gap is 2.99e-09 and the largest conditional NLL, gradient or Hessian gap 1.23e-10, at ODE tolerances rtol 1.00e-10, atol 1.00e-12.
 <!-- generated:lowering-headline:end -->
 
 <!-- generated:lowering-summary:begin -->
 | kind | fixtures | lowered and compared | lowered, not compared | refused | largest prediction gap | largest conditional NLL gap | largest joint gradient gap | largest joint Hessian gap | largest Laplace objective gap |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `one_compartment_linear` | 165 | 120 | 32 | 13 | 2.21e-14 | 1.13e-13 | 3.54e-13 | 1.62e-13 | 9.56e-14 |
+| `one_compartment_linear` | 166 | 120 | 33 | 13 | 2.21e-14 | 1.13e-13 | 3.54e-13 | 1.62e-13 | 9.56e-14 |
 | `mammillary_linear` | 24 | 11 | 2 | 11 | 1.18e-14 | 1.58e-13 | 3.55e-13 | 6.56e-13 | 6.93e-14 |
 | `one_compartment_michaelis_menten` | 2 | 1 | 1 | 0 | 9.88e-10 | 9.13e-12 | 4.50e-12 | 5.81e-12 | 1.08e-12 |
 | `transit_absorption_linear` | 5 | 4 | 1 | 0 | 2.99e-09 | 2.61e-11 | 4.14e-11 | 1.23e-10 | 7.12e-11 |
@@ -204,7 +204,7 @@ a free `omega` read (issue #97). The lowered package still compiles:
 | everything | validation error: unresolved fixed parameter or covariate __mixture_eq::COHORT::COHORT::0_0 | 1 |
 | everything | validation error: unresolved fixed parameter or covariate __mixture_eq::COHORT::SLOW | 2 |
 | everything | validation error: unresolved random effect KAPPA_CL | 7 |
-| everything | validation error: unresolved random effect KAPPA_KA | 1 |
+| everything | validation error: unresolved random effect KAPPA_KA | 2 |
 | everything | validation error: unresolved random effect KAPPA_KTR | 1 |
 | everything | validation error: unresolved random effect KAPPA_SITE | 2 |
 | everything | validation error: unresolved random effect KAPPA_VMAX | 1 |

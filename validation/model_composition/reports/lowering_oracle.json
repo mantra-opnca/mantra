@@ -2387,6 +2387,20 @@
     },
     {
       "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/iov_fitting/fixtures/large_scale_ka_occasion_initial.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: unresolved random effect KAPPA_KA",
+      "status": "lowered, not compared"
+    },
+    {
+      "accepted_shapes": [
         "intravenous bolus"
       ],
       "compartments": [

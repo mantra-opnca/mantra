@@ -57,7 +57,7 @@
   "issue": 17,
   "kernels": [
     {
-      "checked_in_models": 216,
+      "checked_in_models": 217,
       "doses_in_lanes": [
         "bolus_dose",
         "extravascular_dose",
@@ -160,7 +160,7 @@
       "second_order_in_lanes": false
     }
   ],
-  "models_found": 355,
+  "models_found": 356,
   "models_not_compiled": 15,
   "passes": [
     {
