@@ -607,3 +607,66 @@ fn the_digest_is_canonical() {
     .unwrap();
     assert_eq!(a.digest().unwrap(), b.digest().unwrap());
 }
+
+#[test]
+fn prior_draws_have_their_declared_moments_and_respect_the_domain() {
+    let plan = oral();
+    let psi = [
+        vec![0.9, 0.1, 0.0],
+        vec![0.1, 0.6, 0.05],
+        vec![0.0, 0.05, 1.2],
+    ];
+    let nu = 12.0;
+    let prior = Arc::new(
+        resolve(
+            &plan,
+            json!([
+                {"kind": "inverse_wishart", "effects": ["ETA_CL", "ETA_V", "ETA_KA"],
+                 "input": {"convention": "nwpri",
+                           "omega_p": psi.iter().map(|r| r.iter().map(|v| v / nu).collect::<Vec<f64>>()).collect::<Vec<_>>(),
+                           "df": nu}},
+                {"kind": "scalar", "parameter": "CL", "measure": "natural",
+                 "family": {"kind": "normal", "mean": 0.5, "dispersion": {"sd": 1.0}},
+                 "support": "truncate_to_parameter_domain"}
+            ]),
+        )
+        .unwrap(),
+    );
+    let count = 20_000;
+    let (draws, order, rejections) =
+        super::predictive::draw_population_prior(&prior, &plan, 202, count).unwrap();
+    assert!(
+        rejections > 0,
+        "a normal at 0.5 with SD 1 truncated at 0 rejects some draws"
+    );
+    // Omega's mean is Psi / (nu - q - 1).
+    let mut mean = vec![vec![0.0; 3]; 3];
+    for x in &draws {
+        let coordinates: Vec<f64> = order[..6].iter().map(|&i| x[i]).collect();
+        let omega = reference_log_cholesky_covariance(3, &coordinates);
+        for i in 0..3 {
+            for j in 0..3 {
+                mean[i][j] += omega[i][j] / count as f64;
+            }
+        }
+    }
+    for i in 0..3 {
+        for j in 0..3 {
+            let expected = psi[i][j] / (nu - 4.0);
+            let scale = (psi[i][i] * psi[j][j]).sqrt() / (nu - 4.0);
+            assert!(
+                (mean[i][j] - expected).abs() < 0.03 * scale,
+                "mean Omega[{i}][{j}] {} vs {expected}",
+                mean[i][j]
+            );
+        }
+    }
+    // CL's draws are positive (log chart coordinates are finite) and the truncated mean is
+    // `0.5 + phi(0.5)/Phi(0.5)`.
+    let cl: Vec<f64> = draws.iter().map(|x| math::exp(x[order[6]])).collect();
+    let cl_mean = cl.iter().sum::<f64>() / count as f64;
+    let z = 0.5_f64;
+    let phi = math::exp(-0.5 * z * z) / (2.0 * std::f64::consts::PI).sqrt();
+    let expected = 0.5 + phi / mantra_reference::likelihood::reference_normal_cdf(z);
+    assert!((cl_mean - expected).abs() < 0.02, "{cl_mean} vs {expected}");
+}

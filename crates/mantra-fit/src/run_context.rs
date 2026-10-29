@@ -130,7 +130,13 @@ impl<'a> FitRunContext<'a> {
         // objective has an unbounded ascent direction shrinking some Cholesky diagonal to zero) and
         // fails downstream with an opaque numerical error instead of this explicit one.
         let omega_dimension = initial.omega_coordinate_dimension();
-        if population.subjects.len() < omega_dimension {
+        // A proper inverse-Wishart on every Omega coordinate (issue #202) makes the posterior
+        // well-posed whatever the subject count: the prior bounds the ascent direction.
+        let prior = RunPopulationPrior::of(config, initial)?;
+        let omega_held_by_prior = prior
+            .as_ref()
+            .is_some_and(|prior| prior.resolved.covers_omega_properly(omega_dimension));
+        if population.subjects.len() < omega_dimension && !omega_held_by_prior {
             return Err(MantraError::Validation(format!(
                 "Omega has {omega_dimension} free log-Cholesky coordinates (eta dimension {}) but the \
                  population has only {} subjects; population Omega/residual estimation is not \
@@ -151,14 +157,13 @@ impl<'a> FitRunContext<'a> {
             None,
             Some(&mixture_cache),
         )?;
-        let prior = RunPopulationPrior::of(config, initial)?;
         let population_prior = match &prior {
             Some(prior) => prior.value_at(initial)?,
             None => 0.0,
         };
         let objective = with_prior(evaluation.objective_value()?, &prior, population_prior);
         record_failures(policy, &evaluation, &mut permanently_excluded);
-        if evaluation.evaluated_subjects < omega_dimension {
+        if evaluation.evaluated_subjects < omega_dimension && !omega_held_by_prior {
             return Err(MantraError::Numerical(format!(
                 "only {} subjects successfully evaluated, but Omega estimation requires at least {omega_dimension} subjects",
                 evaluation.evaluated_subjects

@@ -13,13 +13,18 @@ pub(crate) mod families;
 pub mod inverse_wishart;
 pub(crate) mod linear;
 pub mod posterior;
+pub mod predictive;
 pub mod record;
 pub(crate) mod resolve;
 #[cfg(test)]
 mod tests;
 
 pub(crate) use bound::{BoundPopulationPrior, VectorOrder};
-pub use conversion::{CovarianceUnitConversion, ParameterMapping, PriorConversionRecord};
+pub use conversion::{
+    prior_from_fit, ConversionSource, CovarianceCenter, CovarianceUnitConversion,
+    CovarianceUnitRequest, DataOverlap, ParameterMapping, PriorConversionRecord,
+    PriorConversionRequest, PriorTransport,
+};
 pub use document::{
     HistoricalSe, HistoricalSeReading, InverseWishartInput, NormalDispersion,
     PopulationPriorDocument, PopulationPriorFactor, PriorInterval, PriorMeasure, PriorSupport,
@@ -27,6 +32,7 @@ pub use document::{
 };
 pub use inverse_wishart::InverseWishartSummaries;
 pub use posterior::{PosteriorLocalReport, LIKELIHOOD_METRIC_AT_POPULATION_PRIOR_MODE};
+pub use predictive::{prior_predictive, PriorPredictiveReport, PRIOR_PREDICTIVE_REPORT_SCHEMA};
 pub use record::{
     PopulationPriorCheck, PopulationPriorComponents, PopulationPriorFactorCheck,
     PopulationPriorFactorDetails, PopulationPriorFactorValue, PopulationPriorRecord,

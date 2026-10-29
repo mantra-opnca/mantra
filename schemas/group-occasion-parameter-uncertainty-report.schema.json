@@ -1196,6 +1196,46 @@
       ],
       "type": "object"
     },
+    "PosteriorLocalReport": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinate_matrix_summary": {
+          "$ref": "#/$defs/MatrixSummary"
+        },
+        "description": {
+          "type": "string"
+        },
+        "effective_relative_ridge": {
+          "format": "double",
+          "type": "number"
+        },
+        "likelihood_block": {
+          "description": "What the report's other covariance is under a prior.",
+          "type": "string"
+        },
+        "metric_spectrum": {
+          "$ref": "#/$defs/MetricSpectrum",
+          "description": "The spectrum of the posterior curvature before any ridge, and the ridge it took."
+        },
+        "natural_matrix_summary": {
+          "$ref": "#/$defs/MatrixSummary"
+        },
+        "population_prior_digest": {
+          "description": "The SHA-256 of the prior it adds, which the fit recorded.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "description",
+        "population_prior_digest",
+        "likelihood_block",
+        "metric_spectrum",
+        "effective_relative_ridge",
+        "coordinate_matrix_summary",
+        "natural_matrix_summary"
+      ],
+      "type": "object"
+    },
     "QuantileValue": {
       "additionalProperties": false,
       "properties": {
@@ -1691,6 +1731,17 @@
         "$ref": "#/$defs/GroupOccasionNaturalParameterDescriptor"
       },
       "type": "array"
+    },
+    "posterior_local": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PosteriorLocalReport"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The local Gaussian approximation of the posterior of a fit under a population prior\n(issue #202), which then qualifies the report. Absent for every fit without a prior."
     },
     "provenance": {
       "$ref": "#/$defs/GroupOccasionUncertaintyProvenance"

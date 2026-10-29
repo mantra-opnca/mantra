@@ -1461,6 +1461,11 @@
           "const": "uncertainty_definition",
           "description": "The metric operator, chart and provenance of the uncertainty report.",
           "type": "string"
+        },
+        {
+          "const": "population_prior",
+          "description": "The population prior a fit maximized the posterior under, by digest, or none (issue\n#202): objectives under different priors, or one with and one without, are different\nfunctions and are neither ranked nor set side by side.",
+          "type": "string"
         }
       ]
     },

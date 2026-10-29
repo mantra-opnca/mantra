@@ -288,3 +288,55 @@ pub fn transfer_parameters(
         recorder,
     )
 }
+
+/// What a prior made from an attempt reads (issue #202, `docs/project-contract.md` section 11): its
+/// fit estimates and its parameter-uncertainty report, each by the digest the run record names,
+/// with the events' digest and the engine version.
+pub struct AttemptPriorSource {
+    pub fit: FitResult,
+    pub report: mantra_fit::ParameterUncertaintyReport,
+    pub estimates_sha256: String,
+    pub uncertainty_sha256: String,
+    pub events_sha256: String,
+    pub engine_version: String,
+}
+
+/// The fit and its qualified uncertainty artifact an attempt recorded, by digest; refused where the
+/// run recorded no uncertainty report (a point estimate alone is not a prior).
+pub fn prior_source_of(store: &Store, attempt_id: &str) -> Result<AttemptPriorSource> {
+    let (fit, estimates_sha256) = fit_estimates_of(store, attempt_id)?;
+    let attempt = store.attempt(attempt_id)?;
+    let run_id = attempt
+        .run_id
+        .clone()
+        .ok_or_else(|| invalid(format!("attempt {attempt_id} recorded no result")))?;
+    let run = store.run(&run_id)?;
+    let report = run
+        .artifacts
+        .iter()
+        .find(|a| a.kind == "parameter_uncertainty_report")
+        .ok_or_else(|| {
+            invalid(format!(
+                "run {run_id} recorded no parameter_uncertainty_report: a point estimate alone is \
+                 not a prior (issue #202)"
+            ))
+        })?;
+    if store.payload_state(&report.digest) != PayloadState::Present {
+        return Err(invalid(format!(
+            "{} of run {run_id} is {}",
+            report.path,
+            store.payload_state(&report.digest).word()
+        )));
+    }
+    let bytes = store.read_object(&report.digest)?;
+    let parsed: mantra_fit::ParameterUncertaintyReport = serde_json::from_slice(&bytes)
+        .map_err(|e| invalid(format!("{} does not parse: {e}", report.path)))?;
+    Ok(AttemptPriorSource {
+        fit,
+        report: parsed,
+        estimates_sha256,
+        uncertainty_sha256: report.digest.hex.clone(),
+        events_sha256: run.events.digest.hex.clone(),
+        engine_version: run.engine_version.clone(),
+    })
+}

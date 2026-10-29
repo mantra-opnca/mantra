@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 pub mod frem_cli;
 pub mod jobs_cli;
 pub mod model_cli;
+pub mod prior_cli;
 pub mod progress;
 pub mod project_cli;
 
@@ -179,6 +180,7 @@ impl Command {
             Command::Project { action } => (action.name(), true),
             Command::Model { action } => (action.name(), true),
             Command::Frem { action } => (action.name(), true),
+            Command::Prior { action } => (action.name(), true),
             Command::Job { action } => (action.name(), true),
             Command::SuperviseJob { .. } => ("supervise-job", false),
         }
@@ -1316,6 +1318,13 @@ enum Command {
         /// policy, held parameters and uncertainty flags still apply.
         #[arg(long)]
         stage_request: Option<PathBuf>,
+        /// A `mantra.population-prior/v1alpha1` document (issue #202, `docs/population-priors.md`):
+        /// the fit minimizes the objective's negative log-likelihood plus the prior's negative log
+        /// density, a maximum a posteriori estimate, recorded with both parts. Every catalog
+        /// optimizer reads it. Its uncertainty report adds `posterior_local`; draws, dOFV and SIR
+        /// are refused. Check a prior first with `mantra prior check`.
+        #[arg(long)]
+        population_prior: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long)]
@@ -1455,6 +1464,11 @@ enum Command {
         #[arg(long)]
         no_uncertainty: bool,
         #[arg(long)]
+        /// A `mantra.population-prior/v1alpha1` document (issue #202): the fit maximizes the
+        /// posterior, recorded with the likelihood and prior parts; see `mantra fit
+        /// --population-prior`.
+        #[arg(long)]
+        population_prior: Option<PathBuf>,
         output: Option<PathBuf>,
         #[arg(long)]
         bundle: Option<PathBuf>,
@@ -1504,6 +1518,11 @@ enum Command {
         #[arg(long)]
         no_uncertainty: bool,
         #[arg(long)]
+        /// A `mantra.population-prior/v1alpha1` document (issue #202): the fit maximizes the
+        /// posterior, recorded with the likelihood and prior parts; see `mantra fit
+        /// --population-prior`.
+        #[arg(long)]
+        population_prior: Option<PathBuf>,
         output: Option<PathBuf>,
         #[arg(long)]
         bundle: Option<PathBuf>,
@@ -1544,6 +1563,11 @@ enum Command {
         #[arg(long)]
         no_uncertainty: bool,
         #[arg(long)]
+        /// A `mantra.population-prior/v1alpha1` document (issue #202): the fit maximizes the
+        /// posterior, recorded with the likelihood and prior parts; see `mantra fit
+        /// --population-prior`.
+        #[arg(long)]
+        population_prior: Option<PathBuf>,
         output: Option<PathBuf>,
         #[arg(long)]
         bundle: Option<PathBuf>,
@@ -1594,6 +1618,13 @@ enum Command {
     Frem {
         #[command(subcommand)]
         action: frem_cli::FremCommand,
+    },
+    /// Population priors (issue #202, `docs/population-priors.md`): check a prior against a
+    /// model, simulate what it implies for the data, and make one from an earlier fit. A fit reads
+    /// one with `mantra fit --population-prior`.
+    Prior {
+        #[command(subcommand)]
+        action: prior_cli::PriorCommand,
     },
     /// Detached local jobs (issue #189, `docs/job-contract.md`): submit a `mantra` command as a
     /// job that outlives the terminal or session that submitted it, list, report, reattach to,
@@ -2191,6 +2222,28 @@ certificates",
             )?,
         ),
         (
+            "population-prior.schema.json",
+            contract_schema::<fit::population_prior::PopulationPriorDocument>(
+                fit::population_prior::POPULATION_PRIOR_SCHEMA,
+                "MANTRA population prior: declared factors over a fit's population parameters, \
+read by every fitter as a maximum a posteriori objective (issue #202)",
+            )?,
+        ),
+        (
+            "population-prior-check.schema.json",
+            contract_schema::<fit::population_prior::PopulationPriorCheck>(
+                fit::population_prior::POPULATION_PRIOR_CHECK_SCHEMA,
+                "MANTRA population prior check: a prior resolved against a model (issue #202)",
+            )?,
+        ),
+        (
+            "population-prior-predictive.schema.json",
+            contract_schema::<fit::population_prior::PriorPredictiveReport>(
+                fit::population_prior::PRIOR_PREDICTIVE_REPORT_SCHEMA,
+                "MANTRA prior-predictive simulation of a population prior (issue #202)",
+            )?,
+        ),
+        (
             "global-search-request.schema.json",
             contract_schema::<fit::global_search::GlobalSearchRequest>(
                 fit::global_search::GLOBAL_SEARCH_REQUEST_SCHEMA,
@@ -2723,7 +2776,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 62] = [
+        let cases: [(&str, &[&str]); 63] = [
             (
                 "model-package.schema.json",
                 &[
@@ -3039,6 +3092,10 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "step-analysis.schema.json",
                 &["validation/project/fixtures/store/steps/step-001/source/analysis.json"],
+            ),
+            (
+                "population-prior.schema.json",
+                &["fixtures/population_prior/one_compartment_oral.prior.json"],
             ),
         ];
         for (schema_name, paths) in cases {
@@ -5810,6 +5867,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             its_request,
             latent_seed,
             stage_request,
+            population_prior,
             output,
             bundle,
             overwrite,
@@ -5823,6 +5881,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 && fisher_rao_request.is_none()
                 && its_request.is_none()
                 && search_request.is_none()
+                && population_prior.is_none()
                 && fixed_effect_metric == "auto"
                 && latent_coordinates == "centered"
                 && audit.conditional_hessian_flag_below.is_none()
@@ -5854,6 +5913,8 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 its_request.as_deref().map(read_json).transpose()?;
             let latent_seed: Option<fit::stage::LatentSeed> =
                 latent_seed.as_deref().map(read_json).transpose()?;
+            let population_prior =
+                prior_cli::read_population_prior(population_prior.as_deref(), &events)?;
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
             let population = ctx.declared_exclusion(&plan, population, generic_ode_solver)?;
@@ -5894,6 +5955,9 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 population_objective,
                 fisher_rao,
                 iterative_two_stage,
+                population_prior: population_prior
+                    .as_ref()
+                    .map(|(_, document)| document.clone()),
                 ..fit::FitConfig::default()
             };
             let (config, opt_kind) = match &stage_request {
@@ -6006,6 +6070,14 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                         serde_json::to_vec_pretty(&config).context("serialize configuration")?,
                     )
                     .with_counts(failures, failures);
+                    if let Some((bytes, _)) = &population_prior {
+                        builder = builder.with_artifact(
+                            "population-prior",
+                            "population-prior.json",
+                            "population_prior",
+                            bytes.clone(),
+                        );
+                    }
                     if let Some(fo) = stage.first_order() {
                         if !fo.evaluation.failures.is_empty() {
                             builder = builder.with_artifact(
@@ -6185,6 +6257,16 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                             .map_or(0, |report| report.counts.failed)
                         + polish_failures(&result),
                 );
+
+                // A population prior (issue #202): the document as given.
+                if let Some((bytes, _)) = &population_prior {
+                    builder = builder.with_artifact(
+                        "population-prior",
+                        "population-prior.json",
+                        "population_prior",
+                        bytes.clone(),
+                    );
+                }
 
                 // A population search (issue #306): its request as given, and every candidate it
                 // evaluated, the archive's hash recorded in the estimates.
@@ -6751,11 +6833,14 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             uncertainty_draws,
             uncertainty_d_ofv,
             no_uncertainty,
+            population_prior,
             output,
             bundle,
             overwrite,
             zero_variance: _,
         } => {
+            let population_prior =
+                prior_cli::read_population_prior(population_prior.as_deref(), &events)?;
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
             let population = ctx.declared_exclusion(&plan, population, generic_ode_solver)?;
@@ -6784,6 +6869,9 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     stopping: stopping.policy()?,
                     conditional_hessian_flag_below: audit.conditional_hessian_flag_below,
                     covariance_pivot_floor: audit.covariance_pivot_floor,
+                    population_prior: population_prior
+                        .as_ref()
+                        .map(|(_, document)| document.clone()),
                     ..fit::FitConfig::default()
                 },
                 inner,
@@ -6888,6 +6976,14 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     result.non_converged_subjects,
                     result.occasion_population_evaluation.failed_subjects,
                 );
+                if let Some((bytes, _)) = &population_prior {
+                    builder = builder.with_artifact(
+                        "population-prior",
+                        "population-prior.json",
+                        "population_prior",
+                        bytes.clone(),
+                    );
+                }
                 if let Some(ref diagnostics) = result.diagnostics {
                     builder = builder.with_artifact(
                         "diagnostics",
@@ -6935,11 +7031,14 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             uncertainty_draws,
             uncertainty_d_ofv,
             no_uncertainty,
+            population_prior,
             output,
             bundle,
             overwrite,
             zero_variance: _,
         } => {
+            let population_prior =
+                prior_cli::read_population_prior(population_prior.as_deref(), &events)?;
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
             let population = ctx.declared_exclusion(&plan, population, generic_ode_solver)?;
@@ -6967,6 +7066,9 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                         stopping: stopping.policy()?,
                         conditional_hessian_flag_below: audit.conditional_hessian_flag_below,
                         covariance_pivot_floor: audit.covariance_pivot_floor,
+                        population_prior: population_prior
+                            .as_ref()
+                            .map(|(_, document)| document.clone()),
                         ..fit::FitConfig::default()
                     },
                     logdet_step: logdet_finite_difference_step,
@@ -7062,6 +7164,14 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                             .context("serialize group-chain closures")?,
                     )
                     .with_counts(non_converged_units, 0);
+                    if let Some((bytes, _)) = &population_prior {
+                        builder = builder.with_artifact(
+                            "population-prior",
+                            "population-prior.json",
+                            "population_prior",
+                            bytes.clone(),
+                        );
+                    }
                     if let (Some(request_document), Some(uncertainty)) =
                         (&uncertainty_request_document, &result.uncertainty)
                     {
@@ -7238,11 +7348,14 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             uncertainty_draws,
             uncertainty_d_ofv,
             no_uncertainty,
+            population_prior,
             output,
             bundle,
             overwrite,
             zero_variance: _,
         } => {
+            let population_prior =
+                prior_cli::read_population_prior(population_prior.as_deref(), &events)?;
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
             let population = ctx.declared_exclusion(&plan, population, generic_ode_solver)?;
@@ -7269,6 +7382,9 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     stopping: stopping.policy()?,
                     conditional_hessian_flag_below: audit.conditional_hessian_flag_below,
                     covariance_pivot_floor: audit.covariance_pivot_floor,
+                    population_prior: population_prior
+                        .as_ref()
+                        .map(|(_, document)| document.clone()),
                     ..fit::FitConfig::default()
                 },
                 logdet_step: logdet_finite_difference_step,
@@ -7367,6 +7483,14 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                         .context("serialize group closures")?,
                 )
                 .with_counts(non_converged_groups, 0);
+                if let Some((bytes, _)) = &population_prior {
+                    builder = builder.with_artifact(
+                        "population-prior",
+                        "population-prior.json",
+                        "population_prior",
+                        bytes.clone(),
+                    );
+                }
                 if let (Some(request_document), Some(uncertainty)) =
                     (&uncertainty_request_document, &result.uncertainty)
                 {
@@ -7415,6 +7539,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
         Command::Project { action } => return project_cli::run(ctx, action),
         Command::Model { action } => return model_cli::run(ctx, action),
         Command::Frem { action } => return frem_cli::run(ctx, action),
+        Command::Prior { action } => return prior_cli::run(ctx, action),
         Command::Job { action } => return jobs_cli::run(ctx, action),
         Command::SuperviseJob { job_dir } => return jobs_cli::supervise(ctx, &job_dir),
     }

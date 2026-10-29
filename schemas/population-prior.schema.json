@@ -1,0 +1,800 @@
+{
+  "$defs": {
+    "CovarianceUnitConversion": {
+      "additionalProperties": false,
+      "properties": {
+        "center_as": {
+          "description": "How the source estimate is read: `nwpri` or `mode`.",
+          "type": "string"
+        },
+        "df": {
+          "description": "The caller's degrees of freedom.",
+          "format": "double",
+          "type": "number"
+        },
+        "karlsson_reference_df": {
+          "description": "Karlsson's `2 (omega / SE)^2` per diagonal, for reference only; never applied.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "source_effects": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "target_effects": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "source_effects",
+        "target_effects",
+        "center_as",
+        "df"
+      ],
+      "type": "object"
+    },
+    "HistoricalSe": {
+      "additionalProperties": false,
+      "properties": {
+        "as": {
+          "$ref": "#/$defs/HistoricalSeReading",
+          "description": "The one supported reading: `prior_sd`."
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "as"
+      ],
+      "type": "object"
+    },
+    "HistoricalSeReading": {
+      "enum": [
+        "prior_sd"
+      ],
+      "type": "string"
+    },
+    "InverseWishartInput": {
+      "description": "The two readings of an inverse-Wishart's matrix (`docs/population-priors.md` section 8).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "NONMEM's `$OMEGAP`/`$OMEGAPD` arithmetic as derived from its own guide: `Psi = df *\nomega_p`, so `omega_p` is the inverse of the prior's mean precision, not its mode.",
+          "properties": {
+            "convention": {
+              "const": "nwpri",
+              "type": "string"
+            },
+            "df": {
+              "format": "double",
+              "type": "number"
+            },
+            "omega_p": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "convention",
+            "omega_p",
+            "df"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`Psi = (df + q + 1) * matrix`: the declared matrix is the prior's mode.",
+          "properties": {
+            "convention": {
+              "const": "mode",
+              "type": "string"
+            },
+            "df": {
+              "format": "double",
+              "type": "number"
+            },
+            "matrix": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "convention",
+            "matrix",
+            "df"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "NormalDispersion": {
+      "description": "Exactly one dispersion of a normal factor.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "sd": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "sd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "variance": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "variance"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "precision": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "precision"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An earlier estimate's standard error used as this prior's SD: an explicit approximation,\nrecorded as such.",
+          "properties": {
+            "historical_se": {
+              "$ref": "#/$defs/HistoricalSe"
+            }
+          },
+          "required": [
+            "historical_se"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A central interval of the stated probability, symmetric about the mean.",
+          "properties": {
+            "interval": {
+              "$ref": "#/$defs/PriorInterval"
+            }
+          },
+          "required": [
+            "interval"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ParameterMapping": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "target"
+      ],
+      "type": "object"
+    },
+    "PopulationPriorFactor": {
+      "description": "One factor of a population prior.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A one-parameter density on a fixed-effect or residual parameter.",
+          "properties": {
+            "chart": {
+              "description": "The chart a `chart`-measure factor is written on (`log`, `logit`, `identity`, ...);\nit must be the parameter's fit chart. Absent under the `natural` measure.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "family": {
+              "$ref": "#/$defs/ScalarFamily"
+            },
+            "kind": {
+              "const": "scalar",
+              "type": "string"
+            },
+            "measure": {
+              "$ref": "#/$defs/PriorMeasure"
+            },
+            "parameter": {
+              "type": "string"
+            },
+            "support": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PriorSupport"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "parameter",
+            "measure",
+            "family"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A Gaussian over an ordered subset of fixed-effect and residual parameters.",
+          "properties": {
+            "charts": {
+              "description": "One chart per parameter under the `chart` measure; absent under `natural`.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "covariance": {
+              "description": "The covariance; exactly one of `covariance` and `precision`.",
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "multivariate_normal",
+              "type": "string"
+            },
+            "mean": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "measure": {
+              "$ref": "#/$defs/PriorMeasure"
+            },
+            "parameters": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "precision": {
+              "description": "The precision (inverse covariance); exactly one of `covariance` and `precision`.",
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "precision_multiplier": {
+              "description": "Multiplies the precision (divides the covariance); `> 0`.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "support": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PriorSupport"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "parameters",
+            "measure",
+            "mean"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An inverse-Wishart on one random-effect covariance unit (`docs/population-priors.md`\nsection 8): a density on the unit's distinct covariance entries.",
+          "properties": {
+            "block": {
+              "description": "The random-effect block the effects belong to; checked when given.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "effects": {
+              "description": "The unit's effects, in the order of `input`'s matrix rows.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "input": {
+              "$ref": "#/$defs/InverseWishartInput"
+            },
+            "kind": {
+              "const": "inverse_wishart",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effects",
+            "input"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An explicitly improper uniform factor: contributes zero and marks the prior improper.",
+          "properties": {
+            "effects": {
+              "description": "The effects of one covariance unit (flat in its entries); or empty.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "flat",
+              "type": "string"
+            },
+            "measure": {
+              "$ref": "#/$defs/PriorMeasure"
+            },
+            "parameters": {
+              "description": "Fixed-effect or residual parameters; or empty when `effects` is given.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "measure"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PriorConversionRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_unqualified": {
+          "description": "`--allow-unqualified`: an unqualified or ridged source accepted by the caller.",
+          "type": "boolean"
+        },
+        "ancestral_prior_digests": {
+          "description": "Digests of the priors already contained in this one; a fit may not declare them again.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "covariance_units": {
+          "items": {
+            "$ref": "#/$defs/CovarianceUnitConversion"
+          },
+          "type": "array"
+        },
+        "data_overlap": {
+          "description": "The caller's declaration: `none`, `disjoint_subjects` or `unknown`.",
+          "type": "string"
+        },
+        "effective_relative_ridge": {
+          "format": "double",
+          "type": "number"
+        },
+        "estimates_sha256": {
+          "description": "SHA-256 of the source fit's `estimates.json`.",
+          "type": "string"
+        },
+        "mapping": {
+          "items": {
+            "$ref": "#/$defs/ParameterMapping"
+          },
+          "type": "array"
+        },
+        "metric_operator": {
+          "type": "string"
+        },
+        "metric_outcome": {
+          "type": "string"
+        },
+        "precision_multiplier": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "source_attempt": {
+          "description": "The source project attempt, when converted from a project.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_converged": {
+          "type": "boolean"
+        },
+        "source_engine_version": {
+          "type": "string"
+        },
+        "source_events_sha256": {
+          "description": "SHA-256 of the source's events file; a fit whose events hash equals it is refused.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_manifest_sha256": {
+          "description": "The source run bundle's manifest SHA-256, when converted from a bundle directory.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_model_hash": {
+          "type": "string"
+        },
+        "source_posterior_as_prior": {
+          "description": "The source was prior-informed and its local posterior was declared the new prior.",
+          "type": "boolean"
+        },
+        "transport": {
+          "description": "`chart` (`gaussian_in_declared_chart`) or `natural` (`natural_delta_method`, lossy).",
+          "type": "string"
+        },
+        "uncertainty_qualified": {
+          "type": "boolean"
+        },
+        "uncertainty_sha256": {
+          "description": "SHA-256 of the source's `parameter-uncertainty.json`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "estimates_sha256",
+        "uncertainty_sha256",
+        "source_model_hash",
+        "source_engine_version",
+        "source_converged",
+        "uncertainty_qualified",
+        "allow_unqualified",
+        "metric_operator",
+        "metric_outcome",
+        "effective_relative_ridge",
+        "mapping",
+        "transport",
+        "data_overlap",
+        "source_posterior_as_prior"
+      ],
+      "type": "object"
+    },
+    "PriorInterval": {
+      "additionalProperties": false,
+      "properties": {
+        "lower": {
+          "format": "double",
+          "type": "number"
+        },
+        "probability": {
+          "format": "double",
+          "type": "number"
+        },
+        "upper": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "lower",
+        "upper",
+        "probability"
+      ],
+      "type": "object"
+    },
+    "PriorMeasure": {
+      "description": "The reference measure a factor's density is written on (`docs/population-priors.md`\nsection 2). Never defaulted: the two give different maximum a posteriori estimates.",
+      "oneOf": [
+        {
+          "const": "natural",
+          "description": "A density on the parameter's own value.",
+          "type": "string"
+        },
+        {
+          "const": "chart",
+          "description": "A density on the parameter's fit-chart coordinate, whose chart the factor names.",
+          "type": "string"
+        }
+      ]
+    },
+    "PriorSupport": {
+      "description": "How a natural-measure factor meets a parameter domain that is not the whole real line.",
+      "oneOf": [
+        {
+          "const": "truncate_to_parameter_domain",
+          "description": "The factor is the declared density renormalized to the parameter's domain.",
+          "type": "string"
+        }
+      ]
+    },
+    "ScalarFamily": {
+      "description": "A scalar factor's family, with Stan's parameter names (`docs/likelihood-library.md`).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "dispersion": {
+              "$ref": "#/$defs/NormalDispersion"
+            },
+            "kind": {
+              "const": "normal",
+              "type": "string"
+            },
+            "mean": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "mean",
+            "dispersion"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Log-scale `mu` and `sigma`, or `median` and geometric SD `gsd`; never natural moments.",
+          "properties": {
+            "gsd": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "lognormal",
+              "type": "string"
+            },
+            "median": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "mu": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "sigma": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "dispersion": {
+              "$ref": "#/$defs/StudentTDispersion"
+            },
+            "kind": {
+              "const": "student_t",
+              "type": "string"
+            },
+            "location": {
+              "format": "double",
+              "type": "number"
+            },
+            "nu": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "nu",
+            "location",
+            "dispersion"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "alpha": {
+              "format": "double",
+              "type": "number"
+            },
+            "beta": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "beta",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "alpha",
+            "beta"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "alpha": {
+              "format": "double",
+              "type": "number"
+            },
+            "beta": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "inverse_gamma",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "alpha",
+            "beta"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "StudentTDispersion": {
+      "description": "Exactly one dispersion of a Student-t factor.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The family's scale (not its SD).",
+          "properties": {
+            "scale": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "scale"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The SD, converted to the scale by `sd sqrt((nu - 2)/nu)`; refused for `nu <= 2`.",
+          "properties": {
+            "sd": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "sd"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.population-prior/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A declared population prior: an ordered list of independent factors, each over its own\nparameters or covariance unit. The prior is the product of the factors; a parameter no factor\nnames is unpenalized.",
+  "properties": {
+    "description": {
+      "description": "Free text for a reader; never interpreted.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "factors": {
+      "description": "The factors, in the order their values are summed and reported.",
+      "items": {
+        "$ref": "#/$defs/PopulationPriorFactor"
+      },
+      "type": "array"
+    },
+    "provenance": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PriorConversionRecord"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Where this prior came from: declared by hand (omitted) or made from an earlier fit by\n`mantra prior from-fit` (`docs/population-priors.md` section 9)."
+    },
+    "schema_version": {
+      "const": "mantra.population-prior/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "factors"
+  ],
+  "title": "MANTRA population prior: declared factors over a fit's population parameters, read by every fitter as a maximum a posteriori objective (issue #202)",
+  "type": "object"
+}

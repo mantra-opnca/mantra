@@ -505,6 +505,24 @@ fn covariance_unit(
 }
 
 impl ResolvedPopulationPrior {
+    /// Whether proper inverse-Wishart factors cover every one of Omega's `dimension` chart
+    /// coordinates: then the posterior over Omega is proper whatever the subject count.
+    pub(crate) fn covers_omega_properly(&self, dimension: usize) -> bool {
+        let covered: usize = self
+            .factors
+            .iter()
+            .map(|factor| match factor {
+                ResolvedFactor::InverseWishart {
+                    level: BlockKey::Omega,
+                    addresses,
+                    ..
+                } => addresses.len(),
+                _ => 0,
+            })
+            .sum();
+        dimension > 0 && covered == dimension
+    }
+
     /// Resolves `document` against `plan`: every id, domain, chart and covariance unit checked,
     /// and no coordinate covered twice.
     pub(crate) fn resolve(

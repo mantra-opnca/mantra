@@ -167,6 +167,11 @@ impl BoundPopulationPrior {
             .record(objective_name, likelihood, &self.factor_values(x)?))
     }
 
+    /// The vector indices factor `factor` reads, in its own order.
+    pub(crate) fn factor_indices(&self, factor: usize) -> &[usize] {
+        &self.indices[factor]
+    }
+
     /// The resolved factors this prior binds.
     pub(crate) fn resolved_factors(&self) -> Vec<super::resolve::ResolvedFactor> {
         self.resolved.factors.clone()

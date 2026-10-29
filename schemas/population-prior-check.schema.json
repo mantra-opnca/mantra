@@ -1,0 +1,284 @@
+{
+  "$defs": {
+    "InverseWishartSummaries": {
+      "description": "What an inverse-Wishart's matrix means under each reading (`mantra prior check`).",
+      "properties": {
+        "inverse_mean_precision": {
+          "description": "`E[Omega^-1]^-1 = Psi / nu`: what NONMEM's `$OMEGAP` is under its own arithmetic.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "mean": {
+          "description": "`Psi / (nu - q - 1)`; absent where `nu <= q + 1`, when the mean does not exist.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "mode": {
+          "description": "`Psi / (nu + q + 1)`.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "mode",
+        "inverse_mean_precision"
+      ],
+      "type": "object"
+    },
+    "PopulationPriorFactorCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinates": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "details": {
+          "$ref": "#/$defs/PopulationPriorFactorDetails"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "measure": {
+          "description": "`natural` or `chart`; an inverse-Wishart is a density on its unit's covariance entries.",
+          "type": "string"
+        },
+        "value_at_model": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "label",
+        "kind",
+        "measure",
+        "coordinates",
+        "value_at_model",
+        "details"
+      ],
+      "type": "object"
+    },
+    "PopulationPriorFactorDetails": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "dispersion": {
+              "description": "How the dispersion was declared (`sd`, `historical_se_as_prior_sd`, ...).",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "family": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "scalar",
+              "type": "string"
+            },
+            "parameters": {
+              "additionalProperties": {
+                "format": "double",
+                "type": "number"
+              },
+              "description": "The family's parameters as resolved (`mean`/`sd`, `mu`/`sigma`, `nu`/`location`/\n`scale`, `alpha`/`beta`), every dispersion converted to the family's own.",
+              "type": "object"
+            },
+            "truncation": {
+              "description": "The interval the density is truncated to, when it is.",
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                {
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              ],
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "family",
+            "parameters"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "covariance": {
+              "description": "The effective covariance (any precision multiplier applied).",
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "gaussian",
+              "type": "string"
+            },
+            "mean": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "normalized": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "mean",
+            "covariance",
+            "normalized"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "convention": {
+              "type": "string"
+            },
+            "df": {
+              "format": "double",
+              "type": "number"
+            },
+            "effects_in_plan_order": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "inverse_wishart",
+              "type": "string"
+            },
+            "scale": {
+              "description": "The scale `Psi`, in the plan's order of the unit's effects.",
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "summaries": {
+              "$ref": "#/$defs/InverseWishartSummaries"
+            }
+          },
+          "required": [
+            "kind",
+            "convention",
+            "df",
+            "scale",
+            "effects_in_plan_order",
+            "summaries"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "flat",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.population-prior-check/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What a prior means against one model, before any fit (`mantra prior check`): each factor's\ncoordinates, measure, effective numbers and value at the model's own point, and for an\ninverse-Wishart the mode, mean and `E[Omega^-1]^-1` of its matrix under its convention.",
+  "properties": {
+    "digest": {
+      "description": "The canonical SHA-256 of the prior document.",
+      "type": "string"
+    },
+    "factors": {
+      "items": {
+        "$ref": "#/$defs/PopulationPriorFactorCheck"
+      },
+      "type": "array"
+    },
+    "improper": {
+      "type": "boolean"
+    },
+    "model_id": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.population-prior-check/v1alpha1"
+    },
+    "value_at_model": {
+      "description": "`-log pi` at the model's own parameter values.",
+      "format": "double",
+      "type": "number"
+    }
+  },
+  "required": [
+    "schema_version",
+    "digest",
+    "model_id",
+    "improper",
+    "value_at_model",
+    "factors"
+  ],
+  "title": "MANTRA population prior check: a prior resolved against a model (issue #202)",
+  "type": "object"
+}

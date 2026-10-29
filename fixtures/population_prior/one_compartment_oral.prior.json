@@ -1,0 +1,34 @@
+{
+  "schema_version": "mantra.population-prior/v1alpha1",
+  "description": "A worked example for fixtures/one_compartment_oral.model.json (issue #202): a historical estimate of CL with its SE read as the prior SD, a correlated block on the log chart of V and Ka, an inverse-Wishart on Omega in NONMEM's NWPRI reading, and a half-normal on the additive residual SD.",
+  "factors": [
+    {
+      "kind": "scalar",
+      "parameter": "CL",
+      "measure": "natural",
+      "family": {"kind": "normal", "mean": 4.2, "dispersion": {"historical_se": {"value": 0.6, "as": "prior_sd"}}},
+      "support": "truncate_to_parameter_domain"
+    },
+    {
+      "kind": "multivariate_normal",
+      "parameters": ["V", "Ka"],
+      "measure": "chart",
+      "charts": ["log_positive", "log_positive"],
+      "mean": [3.0, 0.15],
+      "covariance": [[0.04, 0.006], [0.006, 0.09]]
+    },
+    {
+      "kind": "inverse_wishart",
+      "block": "IIV",
+      "effects": ["ETA_CL", "ETA_V", "ETA_KA"],
+      "input": {"convention": "nwpri", "omega_p": [[0.09, 0.01, 0.0], [0.01, 0.09, 0.0], [0.0, 0.0, 0.16]], "df": 20.0}
+    },
+    {
+      "kind": "scalar",
+      "parameter": "SIGMA_ADD",
+      "measure": "natural",
+      "family": {"kind": "normal", "mean": 0.0, "dispersion": {"sd": 0.1}},
+      "support": "truncate_to_parameter_domain"
+    }
+  ]
+}
