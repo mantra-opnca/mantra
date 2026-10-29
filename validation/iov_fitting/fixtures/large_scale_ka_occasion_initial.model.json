@@ -1,0 +1,210 @@
+{
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": {
+  "id": "sparse-multidose-every-dose-ka-iov-initial",
+  "parameters": [
+   {
+    "id": "CL",
+    "value": 1.2,
+    "unit": {
+     "symbol": "L/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "V",
+    "value": 9.0,
+    "unit": {
+     "symbol": "L"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "Ka",
+    "value": 0.7,
+    "unit": {
+     "symbol": "1/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "SIGMA_ADD",
+    "value": 0.03,
+    "unit": {
+     "symbol": "mg/L"
+    },
+    "domain": "nonnegative",
+    "role": "residual"
+   },
+   {
+    "id": "SIGMA_PROP",
+    "value": 0.12,
+    "unit": {
+     "symbol": "1"
+    },
+    "domain": "nonnegative",
+    "role": "residual"
+   }
+  ],
+  "random_effects": [
+   {
+    "id": "IIV",
+    "effects": [
+     "ETA_CL",
+     "ETA_V",
+     "ETA_KA"
+    ],
+    "covariance": [
+     [
+      0.1,
+      0.01,
+      0.0
+     ],
+     [
+      0.01,
+      0.05,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.05
+     ]
+    ]
+   },
+   {
+    "id": "IOV",
+    "effects": [
+     "KAPPA_KA"
+    ],
+    "covariance": [
+     [
+      0.1
+     ]
+    ],
+    "level": {
+     "occasion": {
+      "trigger": {
+       "kind": "dose"
+      },
+      "sharing": {
+       "mode": "independent"
+      },
+      "before_first_boundary": "own_occasion"
+     }
+    }
+   }
+  ],
+  "individual_parameters": [
+   {
+    "id": "CL_i",
+    "unit": {
+     "symbol": "L/h"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "CL"
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "ETA_CL"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "V_i",
+    "unit": {
+     "symbol": "L"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "V"
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "ETA_V"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "Ka_i",
+    "unit": {
+     "symbol": "1/h"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "Ka"
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "add",
+        "args": [
+         {
+          "op": "random_effect",
+          "id": "ETA_KA"
+         },
+         {
+          "op": "random_effect",
+          "id": "KAPPA_KA"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "components": [
+   {
+    "kind": "one_compartment_linear",
+    "id": "PK",
+    "administration": "extravascular_first_order",
+    "clearance": "CL_i",
+    "volume": "V_i",
+    "absorption_rate": "Ka_i"
+   }
+  ],
+  "endpoints": [
+   {
+    "id": "DV",
+    "component": "PK",
+    "prediction": "central_concentration",
+    "likelihood": {
+     "kind": "combined_normal",
+     "sigma_add": "SIGMA_ADD",
+     "sigma_prop": "SIGMA_PROP"
+    }
+   }
+  ]
+ },
+ "data_bindings": [],
+ "capability_requirements": [
+  "pk.one_compartment",
+  "route.extravascular_first_order",
+  "iiv.dense_covariance"
+ ],
+ "extensions": {
+  "validation_suite": "large_scale_sparse_multidose"
+ }
+}

@@ -215,11 +215,30 @@ now uses that merit for seeded searches only; cold starts keep the plain merit, 
 - **Scope limits.** Analytical one-compartment kernel only in §4 (on the `generic_ode`
   integrator the fitter reaches the analytical Michaelis-Menten kernel's optimum on the same data,
   objectives within `1e-4` and estimates within `1e-3` relative:
-  `crates/mantra-fit/tests/occasion_generic_ode_recovery.rs`, issue #185); no K = 181 run — an exact
-  population evaluation on that cohort is costly
-  ([`../iov`](../iov/README.md#every-dose-ka-on-the-large-scale-cohort-k--181)), and the point of
-  §2 is that the warm start is what makes repeated evaluations affordable there; the composed latent-treatment policy is
+  `crates/mantra-fit/tests/occasion_generic_ode_recovery.rs`, issue #185); the K = 181 fit is
+  §5; the composed latent-treatment policy is
   rejected at fit entry as non-differentiable rather than frozen per iterate.
+
+## 5. The occasion fit at K = 181 (issue #185)
+
+`mantra fit` on the large-scale cohort's every-dose Ka model: the #16 cohort's starting model
+([`validation/large_scale`](../large_scale/README.md)) with an independent occasion-level
+`KAPPA_KA` at every dose (`fixtures/large_scale_ka_occasion_initial.model.json`, `π² = 0.1` at the
+start), fitted to the cohort's committed data, 300 subjects with 181 once-daily doses each, so 184
+latent coordinates per subject. Those data were simulated with no IOV, so the fit is expected to
+take `π²` toward zero ([`../iov`](../iov/README.md#the-k--181-cohort-just-iov-variance-components-cohort)
+profiles the same cohort at fixed θ and Ω). The fitter, its metric (block-diagonal,
+[`../occasion_metric_density`](../occasion_metric_density/README.md)) and its inner treatment
+(`warm_start_with_predictor`) are the defaults. A one-iteration probe at `20c53af2` took 156 s
+(the start point and one trial: 2 objective and 2 closure evaluations, 3616 inner Newton
+iterations, 360 MB).
+
+<!-- k181:start -->
+Not run yet (`just on-demand iov-fit-k181`).
+<!-- k181:end -->
+
+Run with `just on-demand iov-fit-k181` (`validation/scripts/iov_fit_k181.py`); the fit's own output
+stays under `target/iov_fit_k181/`.
 
 ## History
 

@@ -489,6 +489,9 @@
   "iov-fit-occasion-spike": {
    "class": "core"
   },
+  "iov-fit-k181": {
+   "class": "heavy"
+  },
   "iov-fitting-spike": {
    "class": "record"
   },

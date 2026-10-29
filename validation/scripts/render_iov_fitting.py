@@ -249,6 +249,31 @@ def reading_block(report):
     return "\n".join(bullets)
 
 
+def k181_block(layer):
+    """Section 5 from `reports/k181_fit_summary.json` (`just iov-fit-k181`), or that it has not run."""
+    path = layer / "reports" / "k181_fit_summary.json"
+    if not path.is_file():
+        return "Not run yet (`just on-demand iov-fit-k181`)."
+    k = json.loads(path.read_text())
+    if k.get("working_tree_dirty") is not False or not k.get("head"):
+        raise SystemExit(f"{path} is not stamped at a clean tree")
+    c = k["counters"]
+    rows = [
+        ["subjects", str(k["subjects"])],
+        ["converged", "yes" if k["converged"] else f"**no** (budget {k['max_iterations']})"],
+        ["iterations", str(k["iterations"])],
+        ["objective (start, final)", f"{k['start_objective']:.4f}, {k['objective']:.4f}"],
+        ["final gradient norm", f"{k['final_gradient_norm']:.3g}"],
+        ["`π²` (start 0.1; the data hold no IOV)", f"{k['pi_variance']:.4g}"],
+        ["subjects whose mode search had not converged at the end", str(k["non_converged_subjects"])],
+        ["objective evaluations, closure evaluations", f"{c['objective_evaluations']}, {c['closure_evaluations']}"],
+        ["inner Newton iterations", str(c["inner_newton_iterations"])],
+        ["wall time", f"{k['wall_seconds'] / 60:.1f} min ({k['wall_seconds'] / max(1, k['iterations']):.0f} s per iteration)"],
+    ]
+    return (f"Computed at `{k['head'][:10]}` (clean tree), `{k['optimizer']}`, default threads.\n\n"
+            + table(["", "K = 181 occasion fit"], ["---", "---:"], rows))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -264,6 +289,7 @@ def main():
             "inner-treatments": table_block(report),
             "fitted-values": fitted_block(report),
             "reading": reading_block(report),
+            "k181": k181_block(layer),
         },
         args.check,
         "python3 validation/scripts/render_iov_fitting.py",

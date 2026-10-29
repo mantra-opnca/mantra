@@ -997,6 +997,13 @@ lower-laplace:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_lower_laplace.py .
     python3 validation/scripts/render_lower_laplace.py .
 
+# Issue #185: the occasion fit at K = 181, `mantra fit` on the large-scale cohort's every-dose Ka model
+# (validation/iov_fitting/README.md section 5). On demand, heavy (about an hour: ~80 s per iteration).
+iov-fit-k181:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/iov_fit_k181.py .
+    python3 validation/scripts/render_iov_fitting.py .
+
 # Issue #185: the occasion fit's metric, block-diagonal against dense, on the preregistered fixtures
 # (validation/occasion_metric_density/preregistration.json), one fit at a time; the rule written there decides
 # the default. Raw fits stay under target/occasion_metric_density/. On demand.
