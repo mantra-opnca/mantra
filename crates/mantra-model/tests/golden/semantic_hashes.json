@@ -273,6 +273,7 @@
   "validation/population_mixture/fixtures/two_class_recovery.model.json": "bc6ddf40384fc94bc1e51a8b94a03a5887a6e2d1b120f5fdc5455bc8a51ed0af",
   "validation/population_mixture/fixtures/two_class_recovery_fit_weights.model.json": "8848eca3aecf3068163ffbaa7a61dd744b3e729491af8b6034044830222d76b8",
   "validation/population_mixture/fixtures/two_class_recovery_naive.model.json": "496e77eb458e121fed55c13e860386e0845698e4d3d19ed1b4c5af3634bed27d",
+  "validation/population_prior/fixtures/oral_study.model.json": "ee94e0dcab7a62782ca26f23dd571d53f6f24a9e25b0e6c81dcd9b6c9ccd80bb",
   "validation/positive_definiteness/fixtures/near_singular_omega.factor.model.json": "8d35b005a6dd1d9d9543755b929198990ce13b7cb59273449e8b52bfb6c61ac7",
   "validation/positive_definiteness/fixtures/near_singular_omega.matrix.model.json": "unloadable",
   "validation/project_example/inputs/base.model.json": "de16c00606cc18ccad0caa8c8bca73636024b8fd4b5a2a8b7e11634f3e4af779",

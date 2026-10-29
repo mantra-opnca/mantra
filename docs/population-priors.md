@@ -495,6 +495,11 @@ tree. Its three decisions:
 - **D2, not met.** On the sequential study, Karlsson's degrees of freedom from study A's standard
   errors left two of the three variances further from the pooled fit than `df = N_A` did (1.16 and
   1.31 times its distance, against a 10% margin). The caller's degrees of freedom stay the only input.
+  This is one design (40 rich subjects into 20 sparse ones), not a reproduction of Karlsson's results,
+  which were made in NONMEM and were not compared. Since a variance estimated from `N` subjects has a
+  standard error near `omega^2 sqrt(2/N)`, the rule gives `df` near `N` on average, so the two arms
+  carried nearly the same prior and the rule added only its estimate's noise, largest on the variance
+  the data inform least (Ka).
 - **D3, not met.** Natural transport was not closer to the pooled fit than chart transport (they
   differ by under 0.002 on every log fixed effect). `--transport` stays required.
 

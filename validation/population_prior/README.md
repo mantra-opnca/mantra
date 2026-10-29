@@ -273,7 +273,9 @@ held_out phase, 200 replicates per scenario, protocol frozen (sha256 5a39ff4fc64
 - **D2 not met.** On the sequential study (S7) Karlsson's `2 (omega/SE)^2` degrees of freedom left
   two of the three variances further from the pooled fit than the source's subject count did, by more
   than the margin. `prior from-fit` keeps the caller's degrees of freedom as its only input, and still
-  reports Karlsson's value as a reference.
+  reports Karlsson's value as a reference. One design, and no comparison with Karlsson's own (NONMEM)
+  results: with a standard error near `omega^2 sqrt(2/N)` the rule gives about `N` on average, so the
+  two arms carry nearly the same prior and differ by the rule's estimation noise.
 - **D3 not met.** Chart and natural transport left study B's log fixed effects at distances from the
   pooled fit that differ by less than 0.002; nothing favours natural. `--transport` stays required, and the
   documentation recommends `chart` as the lossless one where the charts agree.
