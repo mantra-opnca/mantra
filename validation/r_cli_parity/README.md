@@ -57,9 +57,10 @@ The R calls pass inputs the way an R user does:
   `simulate` consumes, the evaluation `outputs` reads, and the fit results `identifiability` and
   `uncertainty` read.
 
-One report records wall-clock time: `design-sampling`'s `*_wall_seconds`. That case differs
-between two runs of the binary itself, so it declares those keys volatile. They are compared with
-their values removed, and so are its bundle artifacts' hashes. A `mantra model` case (issue #59)
+Some reports record wall-clock time: `design-sampling`'s `*_wall_seconds`, and the first-order
+recovery, iterative two-stage and `fit-pipeline` cases' `wall_seconds`. Those cases differ
+between two runs of the binary itself, so they declare those keys volatile. They are compared with
+their values removed, and so are their bundle artifacts' hashes. A `mantra model` case (issue #59)
 edits a committed fixture into each side's own directory, so the two keys of its report that name
 those paths, `model` and `output`, differ by construction and are masked the same way; the edited
 package itself is compared byte for byte. The table names every masked key, and
@@ -76,15 +77,15 @@ two path keys.
 <!-- summary:start -->
 |  |  |
 |---|---|
-| Cases identical | 87 / 87 |
-| CLI subcommands covered (all but `schema`) | 68 / 68 |
-| Run bundles compared | 15 |
-| Cases with keys masked | `model-new`, `model-apply`, `model-patch`, `model-add-parameter`, `model-set-parameter`, `model-remove-parameter`, `model-add-effect`, `model-remove-effect`, `model-set-covariance`, `model-add-individual`, `model-set-expression`, `model-remove-individual`, `model-add-component`, `model-add-endpoint`, `model-remove-endpoint`, `model-set-dose-value`, `model-rename`, `frem-construct`, `design-sampling` |
+| Cases identical | 96 / 96 |
+| CLI subcommands covered (all but `schema`) | 69 / 69 |
+| Run bundles compared | 20 |
+| Cases with keys masked | `model-new`, `model-apply`, `model-patch`, `model-add-parameter`, `model-set-parameter`, `model-remove-parameter`, `model-add-effect`, `model-remove-effect`, `model-set-covariance`, `model-add-individual`, `model-set-expression`, `model-remove-individual`, `model-add-component`, `model-add-endpoint`, `model-remove-endpoint`, `model-set-dose-value`, `model-rename`, `frem-construct`, `design-sampling`, `fit (first-order recovery)`, `fit-pipeline`, `fit (iterative two-stage)`, `fit-pipeline (iterative two-stage)` |
 | `mantra` CLI version | 0.1.0 |
 | R package version | 0.1.0 |
 | R | R version 4.6.1 (2026-06-24) |
-| MANTRA revision | `d8eda231e37d4bb89bcff5e607696a0afc572d7e` |
-| `bindings/r` revision | `988c2b95a6f8975fbb45d0891b50678d5a1d5d0b` |
+| MANTRA revision | `87527c9ccfa1c540670a6108084b648d2817f624` |
+| `bindings/r` revision | `bd469accd001b8a7704f5aa83f6c198ea6f42377` |
 <!-- summary:end -->
 
 ![R/CLI parity matrix](assets/r-cli-parity.svg)
@@ -131,6 +132,10 @@ two path keys.
 | screen-covariates | `screen-covariates` | identical | — | 10 / 10 files; manifest identical; verifies: yes | — |
 | frem-construct | `frem construct` | identical | 1 / 1 identical | — | `package` |
 | frem-report | `frem report` | identical | — | — | — |
+| prior-check | `prior check` | identical | — | — | — |
+| prior-predictive | `prior predictive` | identical | — | — | — |
+| prior-from-fit | `prior from-fit` | identical | — | — | — |
+| fit (population prior) | `fit` | identical | — | 10 / 10 files; manifest identical; verifies: yes | — |
 | frem-simulate | `frem simulate` | identical | — | — | — |
 | frem-predict | `frem predict` | identical | — | — | — |
 | metrics | `metrics` | identical | — | — | — |
@@ -162,10 +167,15 @@ two path keys.
 | fit (saddle audit) | `fit` | identical | — | — | — |
 | fit (population search) | `fit` | identical | — | 9 / 9 files; manifest identical; verifies: yes | — |
 | fit (multistart) | `fit` | identical | — | — | — |
-| fit-occasion | `fit-occasion` | identical | — | 9 / 9 files; manifest identical; verifies: yes | — |
-| fit-group (single tier) | `fit-group` | identical | — | 8 / 8 files; manifest identical; verifies: yes | — |
-| fit-group (group chain) | `fit-group` | identical | — | 8 / 8 files; manifest identical; verifies: yes | — |
-| fit-group-occasion | `fit-group-occasion` | identical | — | 8 / 8 files; manifest identical; verifies: yes | — |
+| evaluate-population (first-order) | `evaluate-population` | identical | — | — | — |
+| fit (first-order recovery) | `fit` | identical | — | 5 / 5 files; manifest identical; verifies: yes | `wall_seconds` |
+| fit-pipeline | `fit-pipeline` | identical | — | 7 / 7 files; manifest identical; verifies: yes | `total_wall_seconds`, `wall_seconds` |
+| fit (iterative two-stage) | `fit` | identical | — | 5 / 5 files; manifest identical; verifies: yes | `wall_seconds` |
+| fit-pipeline (iterative two-stage) | `fit-pipeline` | identical | — | 7 / 7 files; manifest identical; verifies: yes | `total_wall_seconds`, `wall_seconds` |
+| fit (occasion) | `fit` | identical | — | 9 / 9 files; manifest identical; verifies: yes | — |
+| fit (group, single tier) | `fit` | identical | — | 8 / 8 files; manifest identical; verifies: yes | — |
+| fit (group chain) | `fit` | identical | — | 8 / 8 files; manifest identical; verifies: yes | — |
+| fit (group and occasion) | `fit` | identical | — | 8 / 8 files; manifest identical; verifies: yes | — |
 | verify-bundle | `verify-bundle` | identical | — | — | — |
 | project ls | `project ls` | identical | — | — | — |
 | project show | `project show` | identical | — | — | — |

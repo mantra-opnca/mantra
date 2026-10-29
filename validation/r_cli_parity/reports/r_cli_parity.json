@@ -31,11 +31,9 @@
     "uncertainty",
     "sir",
     "fit",
+    "fit-pipeline",
     "screen-models",
     "screen-covariates",
-    "fit-occasion",
-    "fit-group",
-    "fit-group-occasion",
     "verify-bundle",
     "optimizers",
     "project verify",
@@ -70,6 +68,9 @@
     "frem report",
     "frem simulate",
     "frem predict",
+    "prior check",
+    "prior predictive",
+    "prior from-fit",
     "job list",
     "job status"
   ],
@@ -113,7 +114,7 @@
         }
       ],
       "volatile_keys_removed": [],
-      "seconds": 0.79,
+      "seconds": 0.96,
       "passed": true
     },
     {
@@ -141,7 +142,7 @@
         "model",
         "output"
       ],
-      "seconds": 0.07,
+      "seconds": 0.08,
       "passed": true
     },
     {
@@ -227,7 +228,7 @@
         "model",
         "output"
       ],
-      "seconds": 0.03,
+      "seconds": 0.02,
       "passed": true
     },
     {
@@ -486,7 +487,7 @@
       "id": "inspect-model",
       "command": "inspect-model",
       "report_identical": true,
-      "report_bytes": 563,
+      "report_bytes": 852,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.01,
@@ -578,7 +579,7 @@
       "report_bytes": 2609,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.01,
+      "seconds": 0.02,
       "passed": true
     },
     {
@@ -608,7 +609,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.1,
+      "seconds": 0.11,
       "passed": true
     },
     {
@@ -625,7 +626,7 @@
       "id": "screen-models",
       "command": "screen-models",
       "report_identical": true,
-      "report_bytes": 3185474,
+      "report_bytes": 3185988,
       "files": [],
       "bundle": {
         "command": "screen-models",
@@ -638,7 +639,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 26.73,
+      "seconds": 27.16,
       "passed": true
     },
     {
@@ -658,7 +659,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.39,
+      "seconds": 0.43,
       "passed": true
     },
     {
@@ -685,7 +686,57 @@
       "report_bytes": 39571,
       "files": [],
       "volatile_keys_removed": [],
+      "seconds": 0.02,
+      "passed": true
+    },
+    {
+      "id": "prior-check",
+      "command": "prior check",
+      "report_identical": true,
+      "report_bytes": 3728,
+      "files": [],
+      "volatile_keys_removed": [],
       "seconds": 0.01,
+      "passed": true
+    },
+    {
+      "id": "prior-predictive",
+      "command": "prior predictive",
+      "report_identical": true,
+      "report_bytes": 11216,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.01,
+      "passed": true
+    },
+    {
+      "id": "prior-from-fit",
+      "command": "prior from-fit",
+      "report_identical": true,
+      "report_bytes": 2756,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.02,
+      "passed": true
+    },
+    {
+      "id": "fit (population prior)",
+      "command": "fit",
+      "report_identical": true,
+      "report_bytes": 133008,
+      "files": [],
+      "bundle": {
+        "command": "fit",
+        "status": "partial",
+        "manifest_identical": true,
+        "files": 10,
+        "files_identical": 10,
+        "frontend": "mantra-r",
+        "argv_recorded": true,
+        "r_bundle_valid": true
+      },
+      "volatile_keys_removed": [],
+      "seconds": 0.23,
       "passed": true
     },
     {
@@ -715,7 +766,7 @@
       "report_bytes": 10460,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.01,
+      "seconds": 0.02,
       "passed": true
     },
     {
@@ -762,7 +813,7 @@
       "id": "design-sampling",
       "command": "design-sampling",
       "report_identical": true,
-      "report_bytes": 106034,
+      "report_bytes": 106029,
       "files": [],
       "bundle": {
         "command": "experimental-design-sampling",
@@ -780,7 +831,7 @@
         "simulation_estimation_wall_seconds",
         "total_wall_seconds"
       ],
-      "seconds": 0.61,
+      "seconds": 0.62,
       "passed": true
     },
     {
@@ -800,7 +851,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.1,
+      "seconds": 0.11,
       "passed": true
     },
     {
@@ -810,7 +861,7 @@
       "report_bytes": 136813,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.01,
+      "seconds": 0.02,
       "passed": true
     },
     {
@@ -850,7 +901,7 @@
       "report_bytes": 2415,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.01,
+      "seconds": 0.02,
       "passed": true
     },
     {
@@ -870,7 +921,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.06,
+      "seconds": 0.07,
       "passed": true
     },
     {
@@ -890,7 +941,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.08,
+      "seconds": 0.09,
       "passed": true
     },
     {
@@ -920,7 +971,7 @@
       "report_bytes": 333866,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.04,
+      "seconds": 0.05,
       "passed": true
     },
     {
@@ -970,7 +1021,7 @@
       "report_bytes": 12607,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.01,
+      "seconds": 0.02,
       "passed": true
     },
     {
@@ -1000,7 +1051,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.11,
+      "seconds": 0.12,
       "passed": true
     },
     {
@@ -1015,14 +1066,14 @@
         }
       ],
       "volatile_keys_removed": [],
-      "seconds": 0.39,
+      "seconds": 0.42,
       "passed": true
     },
     {
       "id": "fit",
       "command": "fit",
       "report_identical": true,
-      "report_bytes": 143275,
+      "report_bytes": 143313,
       "files": [],
       "bundle": {
         "command": "fit",
@@ -1035,14 +1086,14 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.15,
+      "seconds": 0.17,
       "passed": true
     },
     {
       "id": "fit (held parameters)",
       "command": "fit",
       "report_identical": true,
-      "report_bytes": 79839,
+      "report_bytes": 79877,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.03,
@@ -1052,17 +1103,17 @@
       "id": "fit (saddle audit)",
       "command": "fit",
       "report_identical": true,
-      "report_bytes": 615696,
+      "report_bytes": 615734,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.15,
+      "seconds": 0.16,
       "passed": true
     },
     {
       "id": "fit (population search)",
       "command": "fit",
       "report_identical": true,
-      "report_bytes": 83505,
+      "report_bytes": 83543,
       "files": [],
       "bundle": {
         "command": "fit",
@@ -1075,27 +1126,127 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.12,
+      "seconds": 0.13,
       "passed": true
     },
     {
       "id": "fit (multistart)",
       "command": "fit",
       "report_identical": true,
-      "report_bytes": 302941,
+      "report_bytes": 302979,
       "files": [],
       "volatile_keys_removed": [],
+      "seconds": 0.16,
+      "passed": true
+    },
+    {
+      "id": "evaluate-population (first-order)",
+      "command": "evaluate-population",
+      "report_identical": true,
+      "report_bytes": 13181,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.01,
+      "passed": true
+    },
+    {
+      "id": "fit (first-order recovery)",
+      "command": "fit",
+      "report_identical": true,
+      "report_bytes": 121807,
+      "files": [],
+      "bundle": {
+        "command": "fit",
+        "status": "success",
+        "manifest_identical": true,
+        "files": 5,
+        "files_identical": 5,
+        "frontend": "mantra-r",
+        "argv_recorded": true,
+        "r_bundle_valid": true
+      },
+      "volatile_keys_removed": [
+        "wall_seconds"
+      ],
       "seconds": 0.14,
       "passed": true
     },
     {
-      "id": "fit-occasion",
-      "command": "fit-occasion",
+      "id": "fit-pipeline",
+      "command": "fit-pipeline",
       "report_identical": true,
-      "report_bytes": 70820,
+      "report_bytes": 246731,
       "files": [],
       "bundle": {
-        "command": "fit-occasion",
+        "command": "fit-pipeline",
+        "status": "success",
+        "manifest_identical": true,
+        "files": 7,
+        "files_identical": 7,
+        "frontend": "mantra-r",
+        "argv_recorded": true,
+        "r_bundle_valid": true
+      },
+      "volatile_keys_removed": [
+        "total_wall_seconds",
+        "wall_seconds"
+      ],
+      "seconds": 0.25,
+      "passed": true
+    },
+    {
+      "id": "fit (iterative two-stage)",
+      "command": "fit",
+      "report_identical": true,
+      "report_bytes": 35209,
+      "files": [],
+      "bundle": {
+        "command": "fit",
+        "status": "partial",
+        "manifest_identical": true,
+        "files": 5,
+        "files_identical": 5,
+        "frontend": "mantra-r",
+        "argv_recorded": true,
+        "r_bundle_valid": true
+      },
+      "volatile_keys_removed": [
+        "wall_seconds"
+      ],
+      "seconds": 0.21,
+      "passed": true
+    },
+    {
+      "id": "fit-pipeline (iterative two-stage)",
+      "command": "fit-pipeline",
+      "report_identical": true,
+      "report_bytes": 176400,
+      "files": [],
+      "bundle": {
+        "command": "fit-pipeline",
+        "status": "success",
+        "manifest_identical": true,
+        "files": 7,
+        "files_identical": 7,
+        "frontend": "mantra-r",
+        "argv_recorded": true,
+        "r_bundle_valid": true
+      },
+      "volatile_keys_removed": [
+        "total_wall_seconds",
+        "wall_seconds"
+      ],
+      "seconds": 0.48,
+      "passed": true
+    },
+    {
+      "id": "fit (occasion)",
+      "command": "fit",
+      "report_identical": true,
+      "report_bytes": 70854,
+      "files": [],
+      "bundle": {
+        "command": "fit",
         "status": "partial",
         "manifest_identical": true,
         "files": 9,
@@ -1109,13 +1260,13 @@
       "passed": true
     },
     {
-      "id": "fit-group (single tier)",
-      "command": "fit-group",
+      "id": "fit (group, single tier)",
+      "command": "fit",
       "report_identical": true,
-      "report_bytes": 29126,
+      "report_bytes": 29157,
       "files": [],
       "bundle": {
-        "command": "fit-group",
+        "command": "fit",
         "status": "partial",
         "manifest_identical": true,
         "files": 8,
@@ -1125,17 +1276,17 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.16,
+      "seconds": 0.18,
       "passed": true
     },
     {
-      "id": "fit-group (group chain)",
-      "command": "fit-group",
+      "id": "fit (group chain)",
+      "command": "fit",
       "report_identical": true,
-      "report_bytes": 37051,
+      "report_bytes": 37088,
       "files": [],
       "bundle": {
-        "command": "fit-group",
+        "command": "fit",
         "status": "partial",
         "manifest_identical": true,
         "files": 8,
@@ -1145,17 +1296,17 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.16,
+      "seconds": 0.18,
       "passed": true
     },
     {
-      "id": "fit-group-occasion",
-      "command": "fit-group-occasion",
+      "id": "fit (group and occasion)",
+      "command": "fit",
       "report_identical": true,
-      "report_bytes": 35457,
+      "report_bytes": 35497,
       "files": [],
       "bundle": {
-        "command": "fit-group-occasion",
+        "command": "fit",
         "status": "partial",
         "manifest_identical": true,
         "files": 8,
@@ -1165,7 +1316,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.22,
+      "seconds": 0.24,
       "passed": true
     },
     {
@@ -1182,7 +1333,7 @@
       "id": "project ls",
       "command": "project ls",
       "report_identical": true,
-      "report_bytes": 80044,
+      "report_bytes": 80381,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.02,
@@ -1222,7 +1373,7 @@
       "id": "project show comparison",
       "command": "project show",
       "report_identical": true,
-      "report_bytes": 29868,
+      "report_bytes": 30153,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.01,
@@ -1255,7 +1406,7 @@
       "report_bytes": 4889,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.03,
+      "seconds": 0.02,
       "passed": true
     },
     {
@@ -1292,17 +1443,17 @@
       "id": "optimizers",
       "command": "optimizers",
       "report_identical": true,
-      "report_bytes": 4959,
+      "report_bytes": 7382,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.01,
       "passed": true
     }
   ],
-  "head": "d8eda231e37d4bb89bcff5e607696a0afc572d7e",
+  "head": "87527c9ccfa1c540670a6108084b648d2817f624",
   "working_tree_dirty": false,
   "bindings_r": {
-    "head": "988c2b95a6f8975fbb45d0891b50678d5a1d5d0b",
+    "head": "bd469accd001b8a7704f5aa83f6c198ea6f42377",
     "working_tree_dirty": false
   }
 }

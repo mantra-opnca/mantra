@@ -79,7 +79,7 @@ def main():
         ("model", "output") if command.startswith("model ") else ("package",) if command == "frem construct" else ()
     )
     claim("only wall-clock keys are masked, and a case's own output-path keys",
-          all(key.endswith("_wall_seconds") or key in own_path_keys(case["command"])
+          all(key == "wall_seconds" or key.endswith("_wall_seconds") or key in own_path_keys(case["command"])
               for case in cases for key in case["volatile_keys_removed"]))
     if failures:
         raise SystemExit("r_cli_parity claims that do not hold:\n  " + "\n  ".join(failures))
