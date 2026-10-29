@@ -212,8 +212,10 @@ now uses that merit for seeded searches only; cold starts keep the plain merit, 
   `--acknowledge-no-uncertainty` requirement. See
   [`../iov_uncertainty`](../iov_uncertainty/README.md) for the round-trip and independent Monte
   Carlo evidence.
-- **Scope limits.** Analytical one-compartment kernel only in §4 (the closure and carrier are
-  tested on `generic_ode`; the fitter is not yet exercised there); no K = 181 run — an exact
+- **Scope limits.** Analytical one-compartment kernel only in §4 (on the `generic_ode`
+  integrator the fitter reaches the analytical Michaelis-Menten kernel's optimum on the same data,
+  objectives within `1e-4` and estimates within `1e-3` relative:
+  `crates/mantra-fit/tests/occasion_generic_ode_recovery.rs`, issue #185); no K = 181 run — an exact
   population evaluation on that cohort is costly
   ([`../iov`](../iov/README.md#every-dose-ka-on-the-large-scale-cohort-k--181)), and the point of
   §2 is that the warm start is what makes repeated evaluations affordable there; the composed latent-treatment policy is

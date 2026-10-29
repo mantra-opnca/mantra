@@ -65,8 +65,8 @@ under all five latent treatments (`joint_laplace`, `structural_marginalization`,
   depend on it).
 - `information`/`geometry` support for an occasion-block model beyond the kinds the generic commands
   dispatch for occasion-only plans (`validation/nested_random_effects/README.md`, axis 1).
-- A K = 181 fit, and a `generic_ode` fit (the closure and carrier are tested on it; the fitter is not
-  exercised there).
+- A K = 181 fit. (The fitter on the `generic_ode` integrator is held to the analytical kernel's
+  optimum by `crates/mantra-fit/tests/occasion_generic_ode_recovery.rs`, issue #185.)
 - A properly powered recovery-accuracy check of reported posterior variance (§9).
 - Joint eta+kappa CWRES/leverage/NPDE for an occasion-block model (§10).
 - `linearized_kappa`'s speed and adaptive lookahead (left open after Gate 1).

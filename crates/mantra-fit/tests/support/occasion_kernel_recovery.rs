@@ -16,7 +16,7 @@ use mantra_data::{DoseAdministration, EventKind, EventRecord, SegmentedPopulatio
 use mantra_fit::occasion_fit::{
     fit_trust_region_occasion, OccasionFitConfig, OccasionInnerTreatment,
 };
-use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
+use mantra_fit::{fit_any, fit_with_optimizer, AnyFitResult, FitConfig, OptimizerKind};
 use mantra_information::LogdetGradientCandidate;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy, ScientificModel};
 use mantra_types::math;
@@ -485,7 +485,7 @@ pub struct FitSummary {
 
 pub const SEED: u64 = 0x100_0C0D_E100_0C0D;
 
-fn start_of(kernel: Kernel) -> Vec<(&'static str, f64)> {
+pub fn start_of(kernel: Kernel) -> Vec<(&'static str, f64)> {
     // A start 30% off on every structural parameter.
     kernel
         .truth()
@@ -588,5 +588,77 @@ pub fn fit_lumped(kernel: Kernel, subjects: usize) -> FitSummary {
         sigma: parameter(&fit.model, "SIGMA"),
         omega: covariance[0][0],
         occasion_variance: Some((1..4).map(|g| covariance[g][g]).sum::<f64>() / 3.0),
+    }
+}
+
+/// The Michaelis-Menten model `Kernel::MichaelisMenten.model` writes, as a `generic_ode` (issue
+/// #185): the same dynamics written for the central concentration, `dC/dt = -(Vmax/V) C /
+/// (Km/V + C)`, with each bolus scaled by `1/V` through a bioavailability so the state is the
+/// concentration the analytical kernel reads. A bioavailability must be dimensionless, so this
+/// model declares `V` without a unit; it is the volume in litres all the same. Nonlinear in its
+/// state, it executes on the integrator.
+pub fn generic_ode_michaelis_menten(document: &Value) -> Value {
+    let mut document = document.clone();
+    let model = &mut document["scientific_model"];
+    for parameter in model["parameters"].as_array_mut().unwrap() {
+        if parameter["id"] == "V" {
+            parameter["unit"] = json!({"symbol": "1"});
+        }
+    }
+    let individual = model["individual_parameters"].as_array_mut().unwrap();
+    for parameter in individual.iter_mut() {
+        if parameter["id"] == "V_i" {
+            parameter["unit"] = json!({"symbol": "1"});
+        }
+    }
+    let read = |id: &str| json!({"op": "individual", "id": id});
+    individual.push(json!({"id": "F_i", "unit": {"symbol": "1"},
+        "expression": {"op": "divide", "numerator": {"op": "constant", "value": 1.0},
+            "denominator": read("V_i")}}));
+    model["dose_values"] = json!({"bioavailability": {"source": "individual", "id": "F_i"}});
+    let central = json!({"op": "state", "id": "Central"});
+    model["components"] = json!([{"kind": "generic_ode", "id": "PK", "compartments": ["Central"],
+        "dosing": {"mode": "direct", "dose_compartment": "Central"},
+        "derivatives": [{"op": "negate", "arg": {"op": "divide",
+            "numerator": {"op": "multiply", "args": [
+                {"op": "divide", "numerator": read("Vmax_i"), "denominator": read("V_i")},
+                central.clone()]},
+            "denominator": {"op": "add", "args": [
+                {"op": "divide", "numerator": read("Km_i"), "denominator": read("V_i")},
+                central]}}}]}]);
+    model["endpoints"][0]["prediction"] = json!({"compartment": {"id": "Central"}});
+    document
+}
+
+/// An occasion-level fit through `mantra_fit::fit_any` (`rtr`, its default settings) of `plan`
+/// on `data`, and its headline numbers.
+pub fn fit_any_occasion(
+    plan: &ExecutableModelPlan,
+    data: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+    kernel: Kernel,
+) -> FitSummary {
+    let fit = match fit_any(
+        OptimizerKind::Rtr,
+        plan,
+        data,
+        policy,
+        config,
+        &Default::default(),
+    )
+    .unwrap_or_else(|e| panic!("{}: the occasion fit failed: {e}", kernel.label()))
+    {
+        AnyFitResult::Occasion(fit) => fit,
+        other => panic!("an occasion plan was fitted as {}", other.optimizer()),
+    };
+    FitSummary {
+        converged: fit.converged,
+        iterations: fit.iterations.len(),
+        objective: fit.objective,
+        parameters: structural(&fit.model, kernel),
+        sigma: parameter(&fit.model, "SIGMA"),
+        omega: variance(&fit.model, "IIV"),
+        occasion_variance: Some(variance(&fit.model, "IOV")),
     }
 }
