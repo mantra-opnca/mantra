@@ -16,9 +16,6 @@
 | `decode` | refused by name |
 | `classify` | refused by name |
 | `inspect-occasions` | refused by name |
-| `fit-occasion` | refused by name |
-| `fit-group` | refused by name |
-| `fit-group-occasion` | refused by name |
 | `metrics` | refused by name |
 | `outputs` | refused by name |
 | `design` | refused by name |
@@ -83,8 +80,8 @@
 <!-- runtime:start -->
 | scenario | FREM fit (s, median) | base fit (s, median) | FREM peak RSS (MB) | base peak RSS (MB) |
 |---|---:|---:|---:|---:|
-| rich_mcar | 0.944 | 0.362 | 35 | 28 |
-| rich_complete | 0.861 | 0.355 | 35 | 28 |
+| rich_mcar | 1.32 | 0.461 | 25 | 23 |
+| rich_complete | 1.32 | 0.475 | 25 | 23 |
 <!-- runtime:end -->
 
 <!-- figures:start -->

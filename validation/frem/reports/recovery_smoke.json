@@ -248,10 +248,10 @@
    },
    "stress": false,
    "runtime": {
-    "frem_fit_seconds_median": 0.9437787909992039,
-    "base_fit_seconds_median": 0.3624530000379309,
-    "frem_peak_rss_bytes_median": 34504704.0,
-    "base_peak_rss_bytes_median": 28164096.0
+    "frem_fit_seconds_median": 1.3214022499741986,
+    "base_fit_seconds_median": 0.46142437495291233,
+    "frem_peak_rss_bytes_median": 25018368.0,
+    "base_peak_rss_bytes_median": 22691840.0
    }
   },
   {
@@ -421,10 +421,10 @@
    },
    "stress": false,
    "runtime": {
-    "frem_fit_seconds_median": 0.8613884169608355,
-    "base_fit_seconds_median": 0.3553924579755403,
-    "frem_peak_rss_bytes_median": 34619392.0,
-    "base_peak_rss_bytes_median": 28262400.0
+    "frem_fit_seconds_median": 1.3240305830258876,
+    "base_fit_seconds_median": 0.4746265000430867,
+    "frem_peak_rss_bytes_median": 25051136.0,
+    "base_peak_rss_bytes_median": 22642688.0
    },
    "ffem": {
     "replicates": 3,
@@ -490,21 +490,6 @@
    "command": "inspect-occasions",
    "outcome": "refused by name",
    "message": "Error: `mantra inspect-occasions` does not support a FREM model (issue #212): it would evaluate the response model without the joint covariate density. The commands that support FREM are evaluate-popu"
-  },
-  {
-   "command": "fit-occasion",
-   "outcome": "refused by name",
-   "message": "Error: `mantra fit-occasion` does not support a FREM model (issue #212): it would evaluate the response model without the joint covariate density. The commands that support FREM are evaluate-populatio"
-  },
-  {
-   "command": "fit-group",
-   "outcome": "refused by name",
-   "message": "Error: `mantra fit-group` does not support a FREM model (issue #212): it would evaluate the response model without the joint covariate density. The commands that support FREM are evaluate-population, "
-  },
-  {
-   "command": "fit-group-occasion",
-   "outcome": "refused by name",
-   "message": "Error: `mantra fit-group-occasion` does not support a FREM model (issue #212): it would evaluate the response model without the joint covariate density. The commands that support FREM are evaluate-pop"
   },
   {
    "command": "metrics",

@@ -1,4 +1,5 @@
 {
+  "latent_structure": "occasion",
   "optimizer": "trust_region_occasion_experimental[warm_start_with_predictor]",
   "metric": "riemannian trust region (block-diagonal [fixed; omega; pi; rho; residual] expected-information metric, cross blocks dropped) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-Cholesky-Rho x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa; period_kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature (Laplace log-determinant curvature excluded); log-determinant gradient: central finite difference (step 1e-4) along the implicit-function-theorem mode path, no mode re-solve; inner treatment: warm_start_with_predictor",
   "model": {
