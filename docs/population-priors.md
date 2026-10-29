@@ -155,6 +155,7 @@ is a constant included in the reported value and absent from every derivative.
 
 ```json
 {"kind": "multivariate_normal", "parameters": ["CL", "V"], "measure": "chart",
+ "charts": ["log_positive", "log_positive"],
  "mean": [1.609, 3.912], "covariance": [[0.04, 0.012], [0.012, 0.0225]]}
 ```
 
