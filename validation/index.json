@@ -618,6 +618,12 @@
     "runs": "`just occasion-logdet-backend-spike`"
   },
   {
+    "dir": "occasion_metric_density",
+    "evidence": "Decision (issue #185): the occasion fit's trust-region metric, block-diagonal against dense (the cross blocks among Omega, Pi, Rho and the residual kept), on six preregistered fixtures under a rule written before the run; block-diagonal stays the default. Report: `reports/occasion_metric_density.json`, rendered into the README.",
+    "tier": "on demand",
+    "runs": "`just occasion-metric-density`"
+  },
+  {
     "dir": "occasion_series_covariates",
     "evidence": "Series-backed covariates under occasion-level execution (issue #245): the occasion drive reseeds at every covariate breakpoint on the `one_compartment_linear`, `mammillary_linear` and `generic_ode` kernels, `iov_lumped` included, with recovery through the occasion fitter; other kernels still reject a series at binding.",
     "tier": "tests",

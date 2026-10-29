@@ -45,20 +45,58 @@ K = 181 occasion fit is added to the table when it runs (`validation/iov_fitting
 ## Outcome
 
 <!-- stamp:start -->
+Computed at `20c53af225` (clean tree), 4 threads, one fit at a time.
 <!-- stamp:end -->
 
 <!-- outcome:start -->
+**Decision: `block-diagonal`** is the default occasion metric under the preregistered rule (5 of 6 fixtures converged under both).
 <!-- outcome:end -->
 
 <!-- gates:start -->
+| condition | outcome | rows |
+|---|---|---|
+| 1. objectives agree within 0.001 | pass | `iov_lumped_initial_occasion` +2.61e-06; `period_recovery` -2.87e-08; `kappa_identity` -3.31e-06; `kappa_declared_shash` +3.87e-05; `kappa_declared_tukey_g_h` +1.01e-06 |
+| 2. dense iterations at most 1.1x | **fail** | `iov_lumped_initial_occasion` 0.83; `period_recovery` 0.62; `kappa_identity` 0.94; `kappa_declared_shash` 2.67; `kappa_declared_tukey_g_h` 1.65 |
+| 3. dense converges wherever block-diagonal does | pass | no fixture lost |
+| 4. less wall time, or SHASH converges only under dense | **fail** | wall 7.9 s dense vs 4.7 s block-diagonal where both converge; SHASH not gained |
 <!-- gates:end -->
 
 ## Every fit
 
 <!-- runs:start -->
+| fixture | metric | converged | iterations | objective | final gradient norm | objective evaluations | inner Newton iterations | wall (s) |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| `iov_formulation` | block-diagonal | **no** | 300 | 3.331494548 | 6.02e+04 | 301 | 2051 | 2.7 |
+| `iov_formulation` | dense | **no** | 68 | 2.931230651 | 3.73e+04 | 69 | 588 | 0.5 |
+| `iov_lumped_initial_occasion` | block-diagonal | yes | 12 | 213.2527775 | 8.15e-08 | 13 | 2280 | 0.1 |
+| `iov_lumped_initial_occasion` | dense | yes | 10 | 213.2527801 | 2.4e-06 | 11 | 2031 | 0.1 |
+| `period_recovery` | block-diagonal | yes | 32 | 18.34097358 | 6.4e-06 | 33 | 869 | 0.1 |
+| `period_recovery` | dense | yes | 20 | 18.34097355 | 2.59e-06 | 21 | 569 | 0.1 |
+| `kappa_identity` | block-diagonal | yes | 17 | -930.8429005 | 6.75e-07 | 18 | 14360 | 0.8 |
+| `kappa_identity` | dense | yes | 16 | -930.8429038 | 2.19e-07 | 17 | 13476 | 0.8 |
+| `kappa_declared_shash` | block-diagonal | yes | 39 | -975.6813696 | 6.84e-06 | 40 | 29717 | 2.3 |
+| `kappa_declared_shash` | dense | yes | 104 | -975.6813309 | 0.000127 | 105 | 51511 | 4.8 |
+| `kappa_declared_tukey_g_h` | block-diagonal | yes | 23 | -975.5673276 | 1.43e-06 | 24 | 20579 | 1.5 |
+| `kappa_declared_tukey_g_h` | dense | yes | 38 | -975.5673266 | 2.51e-06 | 39 | 31034 | 2.2 |
 <!-- runs:end -->
 
 ![Gradient norm by iteration, block-diagonal and dense, per fixture](assets/occasion-metric-density.svg)
+
+Dense takes fewer iterations on the lumped-eta start, the period-recovery fixture and the kappa
+identity fit, and more on the two transformed-kappa fits, where the shape parameters are fixed
+effects the metric couples to nothing. On the declared SHASH fit its gradient levels off near
+`1e-4` and the fit ends there (the final gradient norm column), where block-diagonal reaches the
+gradient tolerance in 39 iterations.
+
+The `iov_formulation` fixture is the repository's three-subject occasion fixture. Under both
+metrics its trust region collapsed (radius near `1e-12`) with the gradient still large and one
+subject's conditional Hessian flagged as nearly singular against its prior, so neither fit
+converged, and the rule leaves it out. Dense stopped there at a lower objective than
+block-diagonal's 300 iterations reached; with three subjects that is not evidence either way.
+
+The declared SHASH fit converges under the block-diagonal metric in this run. The kappa study's
+section 4 records it not converging in 500 iterations at an earlier revision; that study's own
+rerun (`just validation-kappa-transforms`) is what updates its page.
 
 ## Reproduce
 

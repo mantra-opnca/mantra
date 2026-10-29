@@ -1174,6 +1174,13 @@
    ],
    "seconds": 239.5
   },
+  "occasion-metric-density": {
+   "head": "20c53af22576d1a49451fb00d07e0b9424bfdc31",
+   "reports": [
+    "validation/occasion_metric_density/reports/occasion_metric_density.json"
+   ],
+   "seconds": 381.7
+  },
   "population-prior-held-out": {
    "head": "2f5f8e3c6b923acce02604c937a78590ea2b880d",
    "reports": [

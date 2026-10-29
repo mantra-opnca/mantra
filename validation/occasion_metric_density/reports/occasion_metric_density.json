@@ -1,0 +1,3679 @@
+{
+ "schema": "mantra.validation.occasion-metric-density/v1",
+ "threads": 4,
+ "fixtures": {
+  "iov_formulation": {
+   "block-diagonal": {
+    "converged": false,
+    "objective": 3.331494547871893,
+    "iterations": 300,
+    "final_gradient_norm": 60150.032961758254,
+    "curvature_fallbacks": 4,
+    "counters": {
+     "objective_evaluations": 301,
+     "closure_evaluations": 287,
+     "inner_newton_iterations": 2051
+    },
+    "wall_seconds": 2.7001847500214353,
+    "metric": "riemannian trust region (block-diagonal [fixed; omega; pi; residual] expected-information metric, cross blocks dropped) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature plus a symmetric-rank-one secant estimate of the Laplace log-determinant curvature; log-determinant gradient: central finite difference (step 1e-4) along the implicit-function-theorem mode path, no mode re-solve; inner treatment: warm_start_with_predictor",
+    "trace": [
+     {
+      "iteration": 0,
+      "objective": 6.839072415391763,
+      "gradient_norm": 85.64625666142182
+     },
+     {
+      "iteration": 1,
+      "objective": 6.839072415391763,
+      "gradient_norm": 85.64625666142182
+     },
+     {
+      "iteration": 2,
+      "objective": 6.839072415391763,
+      "gradient_norm": 85.64625666142182
+     },
+     {
+      "iteration": 3,
+      "objective": 6.839072415391763,
+      "gradient_norm": 85.64625666142182
+     },
+     {
+      "iteration": 4,
+      "objective": 6.839072415391763,
+      "gradient_norm": 85.64625666142182
+     },
+     {
+      "iteration": 5,
+      "objective": 6.758693343920395,
+      "gradient_norm": 113.06686261157662
+     },
+     {
+      "iteration": 6,
+      "objective": 6.489278341693592,
+      "gradient_norm": 115.93612419480922
+     },
+     {
+      "iteration": 7,
+      "objective": 5.749179380183916,
+      "gradient_norm": 118.00877242670836
+     },
+     {
+      "iteration": 8,
+      "objective": 5.749179380183916,
+      "gradient_norm": 118.00877242670836
+     },
+     {
+      "iteration": 9,
+      "objective": 5.749179380183916,
+      "gradient_norm": 118.00877242670836
+     },
+     {
+      "iteration": 10,
+      "objective": 5.70053046775771,
+      "gradient_norm": 93.13622904448376
+     },
+     {
+      "iteration": 11,
+      "objective": 5.625649043987291,
+      "gradient_norm": 121.81395574610251
+     },
+     {
+      "iteration": 12,
+      "objective": 5.535109090307011,
+      "gradient_norm": 387.00217871354624
+     },
+     {
+      "iteration": 13,
+      "objective": 5.4981776983946755,
+      "gradient_norm": 411.9438529977506
+     },
+     {
+      "iteration": 14,
+      "objective": 5.4981776983946755,
+      "gradient_norm": 411.9438529977506
+     },
+     {
+      "iteration": 15,
+      "objective": 5.214725764501402,
+      "gradient_norm": 421.422627525569
+     },
+     {
+      "iteration": 16,
+      "objective": 4.791220583879808,
+      "gradient_norm": 2445.833284003343
+     },
+     {
+      "iteration": 17,
+      "objective": 4.791220583879808,
+      "gradient_norm": 2445.833284003343
+     },
+     {
+      "iteration": 18,
+      "objective": 4.791220583879808,
+      "gradient_norm": 2445.833284003343
+     },
+     {
+      "iteration": 19,
+      "objective": 4.360166549031629,
+      "gradient_norm": 4919.861447714646
+     },
+     {
+      "iteration": 20,
+      "objective": 4.360166549031629,
+      "gradient_norm": 4919.861447714646
+     },
+     {
+      "iteration": 21,
+      "objective": 3.9405690566166562,
+      "gradient_norm": 9652.474446362003
+     },
+     {
+      "iteration": 22,
+      "objective": 3.9405690566166562,
+      "gradient_norm": 9652.474446362003
+     },
+     {
+      "iteration": 23,
+      "objective": 3.6016928609829773,
+      "gradient_norm": 28336.34836088051
+     },
+     {
+      "iteration": 24,
+      "objective": 3.6016928609829773,
+      "gradient_norm": 28336.34836088051
+     },
+     {
+      "iteration": 25,
+      "objective": 3.37981968249352,
+      "gradient_norm": 49172.39069706964
+     },
+     {
+      "iteration": 26,
+      "objective": 3.37981968249352,
+      "gradient_norm": 49172.39069706964
+     },
+     {
+      "iteration": 27,
+      "objective": 3.3396882168008055,
+      "gradient_norm": 57096.11174318822
+     },
+     {
+      "iteration": 28,
+      "objective": 3.3331543445263163,
+      "gradient_norm": 59381.54112476401
+     },
+     {
+      "iteration": 29,
+      "objective": 3.3319000745457146,
+      "gradient_norm": 59955.2196858427
+     },
+     {
+      "iteration": 30,
+      "objective": 3.331596277390325,
+      "gradient_norm": 60100.709984857254
+     },
+     {
+      "iteration": 31,
+      "objective": 3.331520926941656,
+      "gradient_norm": 60137.2137251352
+     },
+     {
+      "iteration": 32,
+      "objective": 3.331502126555992,
+      "gradient_norm": 60146.34788605855
+     },
+     {
+      "iteration": 33,
+      "objective": 3.3314974287953927,
+      "gradient_norm": 60148.63194158995
+     },
+     {
+      "iteration": 34,
+      "objective": 3.331496254494275,
+      "gradient_norm": 60149.202986204145
+     },
+     {
+      "iteration": 35,
+      "objective": 3.3314959609319468,
+      "gradient_norm": 60149.34575009599
+     },
+     {
+      "iteration": 36,
+      "objective": 3.331495887538278,
+      "gradient_norm": 60149.38144041538
+     },
+     {
+      "iteration": 37,
+      "objective": 3.3314958691854724,
+      "gradient_norm": 60149.3903637369
+     },
+     {
+      "iteration": 38,
+      "objective": 3.331495864154677,
+      "gradient_norm": 60149.39281630529
+     },
+     {
+      "iteration": 39,
+      "objective": 3.3314958591092845,
+      "gradient_norm": 60149.395269309774
+     },
+     {
+      "iteration": 40,
+      "objective": 3.3314958540617825,
+      "gradient_norm": 60149.3977223283
+     },
+     {
+      "iteration": 41,
+      "objective": 3.3314958490152833,
+      "gradient_norm": 60149.40017447525
+     },
+     {
+      "iteration": 42,
+      "objective": 3.3314958439770495,
+      "gradient_norm": 60149.402627070805
+     },
+     {
+      "iteration": 43,
+      "objective": 3.3314958389379434,
+      "gradient_norm": 60149.405079956196
+     },
+     {
+      "iteration": 44,
+      "objective": 3.3314958338871623,
+      "gradient_norm": 60149.40753257036
+     },
+     {
+      "iteration": 45,
+      "objective": 3.331495828851386,
+      "gradient_norm": 60149.40998539163
+     },
+     {
+      "iteration": 46,
+      "objective": 3.331495823813504,
+      "gradient_norm": 60149.41243710076
+     },
+     {
+      "iteration": 47,
+      "objective": 3.331495818755605,
+      "gradient_norm": 60149.414890181695
+     },
+     {
+      "iteration": 48,
+      "objective": 3.331495813710964,
+      "gradient_norm": 60149.417343188325
+     },
+     {
+      "iteration": 49,
+      "objective": 3.3314958086744424,
+      "gradient_norm": 60149.41979599607
+     },
+     {
+      "iteration": 50,
+      "objective": 3.33149580362797,
+      "gradient_norm": 60149.42224818732
+     },
+     {
+      "iteration": 51,
+      "objective": 3.331495798581641,
+      "gradient_norm": 60149.424700566706
+     },
+     {
+      "iteration": 52,
+      "objective": 3.3314957935327643,
+      "gradient_norm": 60149.427153036886
+     },
+     {
+      "iteration": 53,
+      "objective": 3.331495788498227,
+      "gradient_norm": 60149.42960672083
+     },
+     {
+      "iteration": 54,
+      "objective": 3.3314957834455976,
+      "gradient_norm": 60149.4320580086
+     },
+     {
+      "iteration": 55,
+      "objective": 3.331495778411914,
+      "gradient_norm": 60149.43451145395
+     },
+     {
+      "iteration": 56,
+      "objective": 3.3314957733662798,
+      "gradient_norm": 60149.436964943125
+     },
+     {
+      "iteration": 57,
+      "objective": 3.3314957683189927,
+      "gradient_norm": 60149.43941718823
+     },
+     {
+      "iteration": 58,
+      "objective": 3.331495763281823,
+      "gradient_norm": 60149.441869391965
+     },
+     {
+      "iteration": 59,
+      "objective": 3.3314957582353166,
+      "gradient_norm": 60149.44432122805
+     },
+     {
+      "iteration": 60,
+      "objective": 3.331495753188194,
+      "gradient_norm": 60149.44677561646
+     },
+     {
+      "iteration": 61,
+      "objective": 3.331495748147444,
+      "gradient_norm": 60149.44922661009
+     },
+     {
+      "iteration": 62,
+      "objective": 3.3314957431141146,
+      "gradient_norm": 60149.45168045734
+     },
+     {
+      "iteration": 63,
+      "objective": 3.331495738058303,
+      "gradient_norm": 60149.45413290247
+     },
+     {
+      "iteration": 64,
+      "objective": 3.331495733019434,
+      "gradient_norm": 60149.45658538483
+     },
+     {
+      "iteration": 65,
+      "objective": 3.3314957279790853,
+      "gradient_norm": 60149.459039030786
+     },
+     {
+      "iteration": 66,
+      "objective": 3.331495722928601,
+      "gradient_norm": 60149.46149042141
+     },
+     {
+      "iteration": 67,
+      "objective": 3.3314957178970603,
+      "gradient_norm": 60149.46394356049
+     },
+     {
+      "iteration": 68,
+      "objective": 3.3314957128389695,
+      "gradient_norm": 60149.466395195916
+     },
+     {
+      "iteration": 69,
+      "objective": 3.3314957078030076,
+      "gradient_norm": 60149.468848376906
+     },
+     {
+      "iteration": 70,
+      "objective": 3.331495702758792,
+      "gradient_norm": 60149.471300357654
+     },
+     {
+      "iteration": 71,
+      "objective": 3.3314956977109196,
+      "gradient_norm": 60149.47375408187
+     },
+     {
+      "iteration": 72,
+      "objective": 3.331495692676506,
+      "gradient_norm": 60149.47620725484
+     },
+     {
+      "iteration": 73,
+      "objective": 3.33149568762553,
+      "gradient_norm": 60149.47865845364
+     },
+     {
+      "iteration": 74,
+      "objective": 3.3314956825855813,
+      "gradient_norm": 60149.48111232216
+     },
+     {
+      "iteration": 75,
+      "objective": 3.331495677543474,
+      "gradient_norm": 60149.48356451422
+     },
+     {
+      "iteration": 76,
+      "objective": 3.331495672498744,
+      "gradient_norm": 60149.48601799156
+     },
+     {
+      "iteration": 77,
+      "objective": 3.3314956674568945,
+      "gradient_norm": 60149.48847018474
+     },
+     {
+      "iteration": 78,
+      "objective": 3.331495662399809,
+      "gradient_norm": 60149.4909219655
+     },
+     {
+      "iteration": 79,
+      "objective": 3.3314956573700787,
+      "gradient_norm": 60149.493374687336
+     },
+     {
+      "iteration": 80,
+      "objective": 3.3314956523291333,
+      "gradient_norm": 60149.49582795734
+     },
+     {
+      "iteration": 81,
+      "objective": 3.331495647279622,
+      "gradient_norm": 60149.498280920816
+     },
+     {
+      "iteration": 82,
+      "objective": 3.3314956422459634,
+      "gradient_norm": 60149.50073350088
+     },
+     {
+      "iteration": 83,
+      "objective": 3.331495637185726,
+      "gradient_norm": 60149.50318521505
+     },
+     {
+      "iteration": 84,
+      "objective": 3.33149563214295,
+      "gradient_norm": 60149.505637943206
+     },
+     {
+      "iteration": 85,
+      "objective": 3.3314956271116216,
+      "gradient_norm": 60149.508090786425
+     },
+     {
+      "iteration": 86,
+      "objective": 3.3314956220658907,
+      "gradient_norm": 60149.5105433196
+     },
+     {
+      "iteration": 87,
+      "objective": 3.331495617019577,
+      "gradient_norm": 60149.51299609859
+     },
+     {
+      "iteration": 88,
+      "objective": 3.3314956119750416,
+      "gradient_norm": 60149.51544897438
+     },
+     {
+      "iteration": 89,
+      "objective": 3.3314956069293435,
+      "gradient_norm": 60149.51790289129
+     },
+     {
+      "iteration": 90,
+      "objective": 3.331495601892267,
+      "gradient_norm": 60149.52035415479
+     },
+     {
+      "iteration": 91,
+      "objective": 3.3314955968458753,
+      "gradient_norm": 60149.52280692382
+     },
+     {
+      "iteration": 92,
+      "objective": 3.3314955917982747,
+      "gradient_norm": 60149.52525943648
+     },
+     {
+      "iteration": 93,
+      "objective": 3.331495586763004,
+      "gradient_norm": 60149.5277131041
+     },
+     {
+      "iteration": 94,
+      "objective": 3.3314955817141865,
+      "gradient_norm": 60149.530165744014
+     },
+     {
+      "iteration": 95,
+      "objective": 3.33149557667201,
+      "gradient_norm": 60149.53261744568
+     },
+     {
+      "iteration": 96,
+      "objective": 3.3314955716222086,
+      "gradient_norm": 60149.535071255115
+     },
+     {
+      "iteration": 97,
+      "objective": 3.331495566587601,
+      "gradient_norm": 60149.53752300391
+     },
+     {
+      "iteration": 98,
+      "objective": 3.331495561542325,
+      "gradient_norm": 60149.53997604342
+     },
+     {
+      "iteration": 99,
+      "objective": 3.331495556498054,
+      "gradient_norm": 60149.542428496505
+     },
+     {
+      "iteration": 100,
+      "objective": 3.331495551460532,
+      "gradient_norm": 60149.544881082336
+     },
+     {
+      "iteration": 101,
+      "objective": 3.3314955464146445,
+      "gradient_norm": 60149.54733340537
+     },
+     {
+      "iteration": 102,
+      "objective": 3.3314955413711207,
+      "gradient_norm": 60149.54978680266
+     },
+     {
+      "iteration": 103,
+      "objective": 3.331495536329081,
+      "gradient_norm": 60149.55223919745
+     },
+     {
+      "iteration": 104,
+      "objective": 3.331495531281478,
+      "gradient_norm": 60149.5546915865
+     },
+     {
+      "iteration": 105,
+      "objective": 3.331495526242728,
+      "gradient_norm": 60149.55714443354
+     },
+     {
+      "iteration": 106,
+      "objective": 3.331495521198523,
+      "gradient_norm": 60149.559597140884
+     },
+     {
+      "iteration": 107,
+      "objective": 3.331495516150926,
+      "gradient_norm": 60149.56205007109
+     },
+     {
+      "iteration": 108,
+      "objective": 3.331495511114049,
+      "gradient_norm": 60149.56450296998
+     },
+     {
+      "iteration": 109,
+      "objective": 3.331495506062107,
+      "gradient_norm": 60149.566954420596
+     },
+     {
+      "iteration": 110,
+      "objective": 3.3314955010179608,
+      "gradient_norm": 60149.569408057774
+     },
+     {
+      "iteration": 111,
+      "objective": 3.331495495980734,
+      "gradient_norm": 60149.57185989507
+     },
+     {
+      "iteration": 112,
+      "objective": 3.3314954909316894,
+      "gradient_norm": 60149.574313122976
+     },
+     {
+      "iteration": 113,
+      "objective": 3.331495485896549,
+      "gradient_norm": 60149.57676562712
+     },
+     {
+      "iteration": 114,
+      "objective": 3.331495480845293,
+      "gradient_norm": 60149.57921738339
+     },
+     {
+      "iteration": 115,
+      "objective": 3.3314954758061566,
+      "gradient_norm": 60149.581671047774
+     },
+     {
+      "iteration": 116,
+      "objective": 3.3314954707673206,
+      "gradient_norm": 60149.584123270884
+     },
+     {
+      "iteration": 117,
+      "objective": 3.331495465717148,
+      "gradient_norm": 60149.586576271584
+     },
+     {
+      "iteration": 118,
+      "objective": 3.331495460669271,
+      "gradient_norm": 60149.58902947616
+     },
+     {
+      "iteration": 119,
+      "objective": 3.3314954556326297,
+      "gradient_norm": 60149.59148209886
+     },
+     {
+      "iteration": 120,
+      "objective": 3.3314954505882888,
+      "gradient_norm": 60149.593935187535
+     },
+     {
+      "iteration": 121,
+      "objective": 3.331495445547173,
+      "gradient_norm": 60149.59638664069
+     },
+     {
+      "iteration": 122,
+      "objective": 3.331495440505626,
+      "gradient_norm": 60149.5988403099
+     },
+     {
+      "iteration": 123,
+      "objective": 3.331495435459221,
+      "gradient_norm": 60149.60129286597
+     },
+     {
+      "iteration": 124,
+      "objective": 3.3314954304160747,
+      "gradient_norm": 60149.60374488885
+     },
+     {
+      "iteration": 125,
+      "objective": 3.331495425373551,
+      "gradient_norm": 60149.60619867121
+     },
+     {
+      "iteration": 126,
+      "objective": 3.331495420333831,
+      "gradient_norm": 60149.60865023477
+     },
+     {
+      "iteration": 127,
+      "objective": 3.331495415291638,
+      "gradient_norm": 60149.61110354133
+     },
+     {
+      "iteration": 128,
+      "objective": 3.3314954102414562,
+      "gradient_norm": 60149.613555131946
+     },
+     {
+      "iteration": 129,
+      "objective": 3.3314954051954917,
+      "gradient_norm": 60149.61600722656
+     },
+     {
+      "iteration": 130,
+      "objective": 3.331495400159274,
+      "gradient_norm": 60149.61846139422
+     },
+     {
+      "iteration": 131,
+      "objective": 3.331495395120026,
+      "gradient_norm": 60149.62091493405
+     },
+     {
+      "iteration": 132,
+      "objective": 3.3314953900663813,
+      "gradient_norm": 60149.62336637325
+     },
+     {
+      "iteration": 133,
+      "objective": 3.331495385024155,
+      "gradient_norm": 60149.625819475936
+     },
+     {
+      "iteration": 134,
+      "objective": 3.331495379986076,
+      "gradient_norm": 60149.6282719794
+     },
+     {
+      "iteration": 135,
+      "objective": 3.3314953749344527,
+      "gradient_norm": 60149.63072467259
+     },
+     {
+      "iteration": 136,
+      "objective": 3.3314953698932337,
+      "gradient_norm": 60149.63317612883
+     },
+     {
+      "iteration": 137,
+      "objective": 3.3314953648520413,
+      "gradient_norm": 60149.63562954
+     },
+     {
+      "iteration": 138,
+      "objective": 3.3314953598043155,
+      "gradient_norm": 60149.638081982994
+     },
+     {
+      "iteration": 139,
+      "objective": 3.331495354766095,
+      "gradient_norm": 60149.64053439232
+     },
+     {
+      "iteration": 140,
+      "objective": 3.3314953497172928,
+      "gradient_norm": 60149.642986822066
+     },
+     {
+      "iteration": 141,
+      "objective": 3.3314953446782916,
+      "gradient_norm": 60149.645440136075
+     },
+     {
+      "iteration": 142,
+      "objective": 3.3314953396255866,
+      "gradient_norm": 60149.64789289365
+     },
+     {
+      "iteration": 143,
+      "objective": 3.3314953346009837,
+      "gradient_norm": 60149.65034659783
+     },
+     {
+      "iteration": 144,
+      "objective": 3.3314953295530314,
+      "gradient_norm": 60149.65279911978
+     },
+     {
+      "iteration": 145,
+      "objective": 3.331495324507701,
+      "gradient_norm": 60149.655251596676
+     },
+     {
+      "iteration": 146,
+      "objective": 3.3314953194732952,
+      "gradient_norm": 60149.657704648074
+     },
+     {
+      "iteration": 147,
+      "objective": 3.331495314421783,
+      "gradient_norm": 60149.66015583474
+     },
+     {
+      "iteration": 148,
+      "objective": 3.3314953093691573,
+      "gradient_norm": 60149.6626086464
+     },
+     {
+      "iteration": 149,
+      "objective": 3.3314953043423587,
+      "gradient_norm": 60149.66506177197
+     },
+     {
+      "iteration": 150,
+      "objective": 3.331495299294126,
+      "gradient_norm": 60149.66751469455
+     },
+     {
+      "iteration": 151,
+      "objective": 3.3314952942481035,
+      "gradient_norm": 60149.66996747396
+     },
+     {
+      "iteration": 152,
+      "objective": 3.331495289203562,
+      "gradient_norm": 60149.67241981453
+     },
+     {
+      "iteration": 153,
+      "objective": 3.3314952841613845,
+      "gradient_norm": 60149.674871753334
+     },
+     {
+      "iteration": 154,
+      "objective": 3.3314952791158303,
+      "gradient_norm": 60149.677324739896
+     },
+     {
+      "iteration": 155,
+      "objective": 3.3314952740794466,
+      "gradient_norm": 60149.67977808447
+     },
+     {
+      "iteration": 156,
+      "objective": 3.331495269029289,
+      "gradient_norm": 60149.682230627106
+     },
+     {
+      "iteration": 157,
+      "objective": 3.331495263988833,
+      "gradient_norm": 60149.68468320938
+     },
+     {
+      "iteration": 158,
+      "objective": 3.3314952589447664,
+      "gradient_norm": 60149.687135671506
+     },
+     {
+      "iteration": 159,
+      "objective": 3.3314952539042437,
+      "gradient_norm": 60149.689588556226
+     },
+     {
+      "iteration": 160,
+      "objective": 3.331495248859948,
+      "gradient_norm": 60149.692041231305
+     },
+     {
+      "iteration": 161,
+      "objective": 3.3314952438136576,
+      "gradient_norm": 60149.69449362092
+     },
+     {
+      "iteration": 162,
+      "objective": 3.331495238774358,
+      "gradient_norm": 60149.696946636686
+     },
+     {
+      "iteration": 163,
+      "objective": 3.331495233727848,
+      "gradient_norm": 60149.69939913258
+     },
+     {
+      "iteration": 164,
+      "objective": 3.331495228685525,
+      "gradient_norm": 60149.70185197935
+     },
+     {
+      "iteration": 165,
+      "objective": 3.331495223645846,
+      "gradient_norm": 60149.7043047485
+     },
+     {
+      "iteration": 166,
+      "objective": 3.33149521859751,
+      "gradient_norm": 60149.7067572362
+     },
+     {
+      "iteration": 167,
+      "objective": 3.3314952135581333,
+      "gradient_norm": 60149.70920866132
+     },
+     {
+      "iteration": 168,
+      "objective": 3.33149520851359,
+      "gradient_norm": 60149.71166324069
+     },
+     {
+      "iteration": 169,
+      "objective": 3.331495203474373,
+      "gradient_norm": 60149.71411550062
+     },
+     {
+      "iteration": 170,
+      "objective": 3.3314951984280485,
+      "gradient_norm": 60149.71656767219
+     },
+     {
+      "iteration": 171,
+      "objective": 3.3314951933879504,
+      "gradient_norm": 60149.71902026646
+     },
+     {
+      "iteration": 172,
+      "objective": 3.331495188342136,
+      "gradient_norm": 60149.72147220272
+     },
+     {
+      "iteration": 173,
+      "objective": 3.3314951832953277,
+      "gradient_norm": 60149.72392458897
+     },
+     {
+      "iteration": 174,
+      "objective": 3.3314951782547766,
+      "gradient_norm": 60149.7263775231
+     },
+     {
+      "iteration": 175,
+      "objective": 3.3314951732078715,
+      "gradient_norm": 60149.72883158127
+     },
+     {
+      "iteration": 176,
+      "objective": 3.331495168171327,
+      "gradient_norm": 60149.73128451339
+     },
+     {
+      "iteration": 177,
+      "objective": 3.331495163120395,
+      "gradient_norm": 60149.73373664426
+     },
+     {
+      "iteration": 178,
+      "objective": 3.331495158074807,
+      "gradient_norm": 60149.73618886389
+     },
+     {
+      "iteration": 179,
+      "objective": 3.3314951530468218,
+      "gradient_norm": 60149.73864185656
+     },
+     {
+      "iteration": 180,
+      "objective": 3.3314951479913493,
+      "gradient_norm": 60149.74109352817
+     },
+     {
+      "iteration": 181,
+      "objective": 3.3314951429459523,
+      "gradient_norm": 60149.74354574975
+     },
+     {
+      "iteration": 182,
+      "objective": 3.331495137907316,
+      "gradient_norm": 60149.745999689396
+     },
+     {
+      "iteration": 183,
+      "objective": 3.331495132862867,
+      "gradient_norm": 60149.74845160744
+     },
+     {
+      "iteration": 184,
+      "objective": 3.331495127818192,
+      "gradient_norm": 60149.750905375346
+     },
+     {
+      "iteration": 185,
+      "objective": 3.331495122774019,
+      "gradient_norm": 60149.753357502836
+     },
+     {
+      "iteration": 186,
+      "objective": 3.3314951177308707,
+      "gradient_norm": 60149.75581104864
+     },
+     {
+      "iteration": 187,
+      "objective": 3.331495112702445,
+      "gradient_norm": 60149.758262272786
+     },
+     {
+      "iteration": 188,
+      "objective": 3.3314951076450523,
+      "gradient_norm": 60149.760715410266
+     },
+     {
+      "iteration": 189,
+      "objective": 3.3314951026114947,
+      "gradient_norm": 60149.76316903668
+     },
+     {
+      "iteration": 190,
+      "objective": 3.331495097560847,
+      "gradient_norm": 60149.76562033297
+     },
+     {
+      "iteration": 191,
+      "objective": 3.331495092521635,
+      "gradient_norm": 60149.7680735972
+     },
+     {
+      "iteration": 192,
+      "objective": 3.331495087481157,
+      "gradient_norm": 60149.77052610149
+     },
+     {
+      "iteration": 193,
+      "objective": 3.331495082442248,
+      "gradient_norm": 60149.772979184636
+     },
+     {
+      "iteration": 194,
+      "objective": 3.3314950773843783,
+      "gradient_norm": 60149.77543157736
+     },
+     {
+      "iteration": 195,
+      "objective": 3.331495072352438,
+      "gradient_norm": 60149.777884931915
+     },
+     {
+      "iteration": 196,
+      "objective": 3.331495067304668,
+      "gradient_norm": 60149.78033716723
+     },
+     {
+      "iteration": 197,
+      "objective": 3.3314950622585027,
+      "gradient_norm": 60149.782789480654
+     },
+     {
+      "iteration": 198,
+      "objective": 3.33149505722517,
+      "gradient_norm": 60149.78524325686
+     },
+     {
+      "iteration": 199,
+      "objective": 3.331495052172838,
+      "gradient_norm": 60149.78769528746
+     },
+     {
+      "iteration": 200,
+      "objective": 3.331495047135265,
+      "gradient_norm": 60149.7901475291
+     },
+     {
+      "iteration": 201,
+      "objective": 3.3314950420861837,
+      "gradient_norm": 60149.79260028866
+     },
+     {
+      "iteration": 202,
+      "objective": 3.33149503704323,
+      "gradient_norm": 60149.79505317209
+     },
+     {
+      "iteration": 203,
+      "objective": 3.3314950320043,
+      "gradient_norm": 60149.79750580924
+     },
+     {
+      "iteration": 204,
+      "objective": 3.3314950269550527,
+      "gradient_norm": 60149.799958234
+     },
+     {
+      "iteration": 205,
+      "objective": 3.3314950219263766,
+      "gradient_norm": 60149.80241110078
+     },
+     {
+      "iteration": 206,
+      "objective": 3.331495016872264,
+      "gradient_norm": 60149.804863666366
+     },
+     {
+      "iteration": 207,
+      "objective": 3.3314950118324456,
+      "gradient_norm": 60149.80731626625
+     },
+     {
+      "iteration": 208,
+      "objective": 3.3314950067858256,
+      "gradient_norm": 60149.80976873679
+     },
+     {
+      "iteration": 209,
+      "objective": 3.3314950017447584,
+      "gradient_norm": 60149.812221169595
+     },
+     {
+      "iteration": 210,
+      "objective": 3.33149499670198,
+      "gradient_norm": 60149.81467394431
+     },
+     {
+      "iteration": 211,
+      "objective": 3.3314949916639565,
+      "gradient_norm": 60149.817126973314
+     },
+     {
+      "iteration": 212,
+      "objective": 3.3314949866131185,
+      "gradient_norm": 60149.81957963735
+     },
+     {
+      "iteration": 213,
+      "objective": 3.3314949815657435,
+      "gradient_norm": 60149.822031193806
+     },
+     {
+      "iteration": 214,
+      "objective": 3.3314949765293376,
+      "gradient_norm": 60149.824484986064
+     },
+     {
+      "iteration": 215,
+      "objective": 3.3314949714909927,
+      "gradient_norm": 60149.826936977115
+     },
+     {
+      "iteration": 216,
+      "objective": 3.331494966441759,
+      "gradient_norm": 60149.82939071202
+     },
+     {
+      "iteration": 217,
+      "objective": 3.331494961404177,
+      "gradient_norm": 60149.831844245826
+     },
+     {
+      "iteration": 218,
+      "objective": 3.331494956358437,
+      "gradient_norm": 60149.83429675474
+     },
+     {
+      "iteration": 219,
+      "objective": 3.3314949513178442,
+      "gradient_norm": 60149.83674923082
+     },
+     {
+      "iteration": 220,
+      "objective": 3.3314949462702588,
+      "gradient_norm": 60149.839200744515
+     },
+     {
+      "iteration": 221,
+      "objective": 3.3314949412244506,
+      "gradient_norm": 60149.84165330254
+     },
+     {
+      "iteration": 222,
+      "objective": 3.3314949361817083,
+      "gradient_norm": 60149.84410711673
+     },
+     {
+      "iteration": 223,
+      "objective": 3.331494931140531,
+      "gradient_norm": 60149.84655951407
+     },
+     {
+      "iteration": 224,
+      "objective": 3.331494926098382,
+      "gradient_norm": 60149.84901218289
+     },
+     {
+      "iteration": 225,
+      "objective": 3.331494921050864,
+      "gradient_norm": 60149.85146433324
+     },
+     {
+      "iteration": 226,
+      "objective": 3.3314949160107723,
+      "gradient_norm": 60149.85391804179
+     },
+     {
+      "iteration": 227,
+      "objective": 3.3314949109700924,
+      "gradient_norm": 60149.85637103564
+     },
+     {
+      "iteration": 228,
+      "objective": 3.331494905930195,
+      "gradient_norm": 60149.858821650065
+     },
+     {
+      "iteration": 229,
+      "objective": 3.3314949008854766,
+      "gradient_norm": 60149.86127644611
+     },
+     {
+      "iteration": 230,
+      "objective": 3.331494895839885,
+      "gradient_norm": 60149.86372715291
+     },
+     {
+      "iteration": 231,
+      "objective": 3.331494890795433,
+      "gradient_norm": 60149.8661803527
+     },
+     {
+      "iteration": 232,
+      "objective": 3.3314948857547986,
+      "gradient_norm": 60149.868633531
+     },
+     {
+      "iteration": 233,
+      "objective": 3.33149488070743,
+      "gradient_norm": 60149.87108555194
+     },
+     {
+      "iteration": 234,
+      "objective": 3.3314948756669533,
+      "gradient_norm": 60149.87353908878
+     },
+     {
+      "iteration": 235,
+      "objective": 3.3314948706260905,
+      "gradient_norm": 60149.875990808236
+     },
+     {
+      "iteration": 236,
+      "objective": 3.3314948655756593,
+      "gradient_norm": 60149.8784439827
+     },
+     {
+      "iteration": 237,
+      "objective": 3.3314948605384522,
+      "gradient_norm": 60149.88089617476
+     },
+     {
+      "iteration": 238,
+      "objective": 3.331494855502875,
+      "gradient_norm": 60149.883349687516
+     },
+     {
+      "iteration": 239,
+      "objective": 3.331494850461114,
+      "gradient_norm": 60149.88580205298
+     },
+     {
+      "iteration": 240,
+      "objective": 3.331494845402635,
+      "gradient_norm": 60149.888255347265
+     },
+     {
+      "iteration": 241,
+      "objective": 3.3314948403661315,
+      "gradient_norm": 60149.890708397616
+     },
+     {
+      "iteration": 242,
+      "objective": 3.331494835331026,
+      "gradient_norm": 60149.89316092559
+     },
+     {
+      "iteration": 243,
+      "objective": 3.331494830275477,
+      "gradient_norm": 60149.89561201766
+     },
+     {
+      "iteration": 244,
+      "objective": 3.3314948252465193,
+      "gradient_norm": 60149.8980659404
+     },
+     {
+      "iteration": 245,
+      "objective": 3.331494820195177,
+      "gradient_norm": 60149.900518903254
+     },
+     {
+      "iteration": 246,
+      "objective": 3.331494815151272,
+      "gradient_norm": 60149.90297136605
+     },
+     {
+      "iteration": 247,
+      "objective": 3.331494810112514,
+      "gradient_norm": 60149.9054238729
+     },
+     {
+      "iteration": 248,
+      "objective": 3.3314948050661224,
+      "gradient_norm": 60149.90787711509
+     },
+     {
+      "iteration": 249,
+      "objective": 3.3314948000235747,
+      "gradient_norm": 60149.91032928317
+     },
+     {
+      "iteration": 250,
+      "objective": 3.33149479497989,
+      "gradient_norm": 60149.91278200489
+     },
+     {
+      "iteration": 251,
+      "objective": 3.3314947899380396,
+      "gradient_norm": 60149.91523393635
+     },
+     {
+      "iteration": 252,
+      "objective": 3.3314947848892897,
+      "gradient_norm": 60149.91768712278
+     },
+     {
+      "iteration": 253,
+      "objective": 3.3314947798551735,
+      "gradient_norm": 60149.92013940744
+     },
+     {
+      "iteration": 254,
+      "objective": 3.3314947748113743,
+      "gradient_norm": 60149.92259158215
+     },
+     {
+      "iteration": 255,
+      "objective": 3.331494769766895,
+      "gradient_norm": 60149.925044810916
+     },
+     {
+      "iteration": 256,
+      "objective": 3.331494764725128,
+      "gradient_norm": 60149.927498071665
+     },
+     {
+      "iteration": 257,
+      "objective": 3.3314947596864144,
+      "gradient_norm": 60149.929949551966
+     },
+     {
+      "iteration": 258,
+      "objective": 3.3314947546391007,
+      "gradient_norm": 60149.93240402011
+     },
+     {
+      "iteration": 259,
+      "objective": 3.3314947495984137,
+      "gradient_norm": 60149.93485540491
+     },
+     {
+      "iteration": 260,
+      "objective": 3.3314947445440897,
+      "gradient_norm": 60149.93730853837
+     },
+     {
+      "iteration": 261,
+      "objective": 3.3314947395177885,
+      "gradient_norm": 60149.939761229994
+     },
+     {
+      "iteration": 262,
+      "objective": 3.331494734464367,
+      "gradient_norm": 60149.94221458932
+     },
+     {
+      "iteration": 263,
+      "objective": 3.331494729430248,
+      "gradient_norm": 60149.944667063966
+     },
+     {
+      "iteration": 264,
+      "objective": 3.3314947243802724,
+      "gradient_norm": 60149.94711916871
+     },
+     {
+      "iteration": 265,
+      "objective": 3.3314947193397106,
+      "gradient_norm": 60149.9495717435
+     },
+     {
+      "iteration": 266,
+      "objective": 3.331494714297963,
+      "gradient_norm": 60149.95202536659
+     },
+     {
+      "iteration": 267,
+      "objective": 3.3314947092516745,
+      "gradient_norm": 60149.954476822044
+     },
+     {
+      "iteration": 268,
+      "objective": 3.3314947042115035,
+      "gradient_norm": 60149.95693068891
+     },
+     {
+      "iteration": 269,
+      "objective": 3.3314946991738354,
+      "gradient_norm": 60149.959382702065
+     },
+     {
+      "iteration": 270,
+      "objective": 3.331494694114392,
+      "gradient_norm": 60149.961834480666
+     },
+     {
+      "iteration": 271,
+      "objective": 3.331494689070305,
+      "gradient_norm": 60149.96428702145
+     },
+     {
+      "iteration": 272,
+      "objective": 3.3314946840478346,
+      "gradient_norm": 60149.96674148324
+     },
+     {
+      "iteration": 273,
+      "objective": 3.331494678985276,
+      "gradient_norm": 60149.96919276189
+     },
+     {
+      "iteration": 274,
+      "objective": 3.3314946739494786,
+      "gradient_norm": 60149.97164562048
+     },
+     {
+      "iteration": 275,
+      "objective": 3.331494668905207,
+      "gradient_norm": 60149.97409837022
+     },
+     {
+      "iteration": 276,
+      "objective": 3.331494663864455,
+      "gradient_norm": 60149.97655183994
+     },
+     {
+      "iteration": 277,
+      "objective": 3.3314946588175296,
+      "gradient_norm": 60149.97900329273
+     },
+     {
+      "iteration": 278,
+      "objective": 3.3314946537800676,
+      "gradient_norm": 60149.98145757632
+     },
+     {
+      "iteration": 279,
+      "objective": 3.3314946487325763,
+      "gradient_norm": 60149.98390848187
+     },
+     {
+      "iteration": 280,
+      "objective": 3.3314946436933344,
+      "gradient_norm": 60149.98636170293
+     },
+     {
+      "iteration": 281,
+      "objective": 3.331494638654088,
+      "gradient_norm": 60149.988813715856
+     },
+     {
+      "iteration": 282,
+      "objective": 3.3314946336084246,
+      "gradient_norm": 60149.99126648648
+     },
+     {
+      "iteration": 283,
+      "objective": 3.3314946285665945,
+      "gradient_norm": 60149.99371952499
+     },
+     {
+      "iteration": 284,
+      "objective": 3.331494623521488,
+      "gradient_norm": 60149.99617273695
+     },
+     {
+      "iteration": 285,
+      "objective": 3.331494618478228,
+      "gradient_norm": 60149.99862478996
+     },
+     {
+      "iteration": 286,
+      "objective": 3.331494613434338,
+      "gradient_norm": 60150.00107721609
+     },
+     {
+      "iteration": 287,
+      "objective": 3.3314946083946877,
+      "gradient_norm": 60150.003530166585
+     },
+     {
+      "iteration": 288,
+      "objective": 3.331494603355109,
+      "gradient_norm": 60150.005982545576
+     },
+     {
+      "iteration": 289,
+      "objective": 3.3314945983073567,
+      "gradient_norm": 60150.00843646306
+     },
+     {
+      "iteration": 290,
+      "objective": 3.3314945932608158,
+      "gradient_norm": 60150.01088870155
+     },
+     {
+      "iteration": 291,
+      "objective": 3.3314945882227764,
+      "gradient_norm": 60150.01334194392
+     },
+     {
+      "iteration": 292,
+      "objective": 3.3314945831717333,
+      "gradient_norm": 60150.015793521525
+     },
+     {
+      "iteration": 293,
+      "objective": 3.331494578137135,
+      "gradient_norm": 60150.018247270746
+     },
+     {
+      "iteration": 294,
+      "objective": 3.331494573092411,
+      "gradient_norm": 60150.0207001033
+     },
+     {
+      "iteration": 295,
+      "objective": 3.3314945680474697,
+      "gradient_norm": 60150.02315205312
+     },
+     {
+      "iteration": 296,
+      "objective": 3.3314945630020683,
+      "gradient_norm": 60150.02560484283
+     },
+     {
+      "iteration": 297,
+      "objective": 3.331494557957882,
+      "gradient_norm": 60150.028056571515
+     },
+     {
+      "iteration": 298,
+      "objective": 3.3314945529243607,
+      "gradient_norm": 60150.03050933281
+     },
+     {
+      "iteration": 299,
+      "objective": 3.331494547871893,
+      "gradient_norm": 60150.032961758254
+     }
+    ]
+   },
+   "dense": {
+    "converged": false,
+    "objective": 2.931230651458385,
+    "iterations": 68,
+    "final_gradient_norm": 37293.33531693174,
+    "curvature_fallbacks": 11,
+    "counters": {
+     "objective_evaluations": 69,
+     "closure_evaluations": 29,
+     "inner_newton_iterations": 588
+    },
+    "wall_seconds": 0.4932749170111492,
+    "metric": "riemannian trust region ([fixed] and dense [omega; pi; residual] expected-information metric, every cross block among the covariance and residual coordinates kept, none with the fixed effects) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature plus a symmetric-rank-one secant estimate of the Laplace log-determinant curvature; log-determinant gradient: central finite difference (step 1e-4) along the implicit-function-theorem mode path, no mode re-solve; inner treatment: warm_start_with_predictor",
+    "trace": [
+     {
+      "iteration": 0,
+      "objective": 6.839072415391763,
+      "gradient_norm": 85.6563906168125
+     },
+     {
+      "iteration": 1,
+      "objective": 6.839072415391763,
+      "gradient_norm": 85.6563906168125
+     },
+     {
+      "iteration": 2,
+      "objective": 6.839072415391763,
+      "gradient_norm": 85.6563906168125
+     },
+     {
+      "iteration": 3,
+      "objective": 6.839072415391763,
+      "gradient_norm": 85.6563906168125
+     },
+     {
+      "iteration": 4,
+      "objective": 6.839072415391763,
+      "gradient_norm": 85.6563906168125
+     },
+     {
+      "iteration": 5,
+      "objective": 6.758681253371364,
+      "gradient_norm": 113.2198327458867
+     },
+     {
+      "iteration": 6,
+      "objective": 6.4884375885109105,
+      "gradient_norm": 117.60437142890073
+     },
+     {
+      "iteration": 7,
+      "objective": 5.741202162820917,
+      "gradient_norm": 109.04620925004782
+     },
+     {
+      "iteration": 8,
+      "objective": 5.741202162820917,
+      "gradient_norm": 109.04620925004782
+     },
+     {
+      "iteration": 9,
+      "objective": 5.741202162820917,
+      "gradient_norm": 109.04620925004782
+     },
+     {
+      "iteration": 10,
+      "objective": 5.696677054687765,
+      "gradient_norm": 88.32450324102139
+     },
+     {
+      "iteration": 11,
+      "objective": 5.611598542356,
+      "gradient_norm": 124.50548493525442
+     },
+     {
+      "iteration": 12,
+      "objective": 5.45754763900034,
+      "gradient_norm": 314.24474051994343
+     },
+     {
+      "iteration": 13,
+      "objective": 5.317224486294853,
+      "gradient_norm": 315.2265070438153
+     },
+     {
+      "iteration": 14,
+      "objective": 4.5723662660823985,
+      "gradient_norm": 5037.023383481164
+     },
+     {
+      "iteration": 15,
+      "objective": 4.5723662660823985,
+      "gradient_norm": 5037.023383481164
+     },
+     {
+      "iteration": 16,
+      "objective": 4.5723662660823985,
+      "gradient_norm": 5037.023383481164
+     },
+     {
+      "iteration": 17,
+      "objective": 4.5723662660823985,
+      "gradient_norm": 5037.023383481164
+     },
+     {
+      "iteration": 18,
+      "objective": 4.36894566292009,
+      "gradient_norm": 9945.370316930397
+     },
+     {
+      "iteration": 19,
+      "objective": 4.36894566292009,
+      "gradient_norm": 9945.370316930397
+     },
+     {
+      "iteration": 20,
+      "objective": 4.175344376630816,
+      "gradient_norm": 21325.60381131917
+     },
+     {
+      "iteration": 21,
+      "objective": 4.175344376630816,
+      "gradient_norm": 21325.60381131917
+     },
+     {
+      "iteration": 22,
+      "objective": 4.020942998423576,
+      "gradient_norm": 45016.81837742685
+     },
+     {
+      "iteration": 23,
+      "objective": 4.020942998423576,
+      "gradient_norm": 45016.81837742685
+     },
+     {
+      "iteration": 24,
+      "objective": 3.9265376048857394,
+      "gradient_norm": 66577.70081374802
+     },
+     {
+      "iteration": 25,
+      "objective": 3.814966307091236,
+      "gradient_norm": 89005.36237647104
+     },
+     {
+      "iteration": 26,
+      "objective": 3.65277153278534,
+      "gradient_norm": 101805.74667152062
+     },
+     {
+      "iteration": 27,
+      "objective": 3.084231923673886,
+      "gradient_norm": 39650.961371860896
+     },
+     {
+      "iteration": 28,
+      "objective": 3.084231923673886,
+      "gradient_norm": 39650.961371860896
+     },
+     {
+      "iteration": 29,
+      "objective": 3.084231923673886,
+      "gradient_norm": 39650.961371860896
+     },
+     {
+      "iteration": 30,
+      "objective": 3.084231923673886,
+      "gradient_norm": 39650.961371860896
+     },
+     {
+      "iteration": 31,
+      "objective": 3.0028431327016225,
+      "gradient_norm": 33554.890540435954
+     },
+     {
+      "iteration": 32,
+      "objective": 3.0028431327016225,
+      "gradient_norm": 33554.890540435954
+     },
+     {
+      "iteration": 33,
+      "objective": 2.949294832096026,
+      "gradient_norm": 30434.403800362386
+     },
+     {
+      "iteration": 34,
+      "objective": 2.949294832096026,
+      "gradient_norm": 30434.403800362386
+     },
+     {
+      "iteration": 35,
+      "objective": 2.949294832096026,
+      "gradient_norm": 30434.403800362386
+     },
+     {
+      "iteration": 36,
+      "objective": 2.9415500756161816,
+      "gradient_norm": 30188.703206049035
+     },
+     {
+      "iteration": 37,
+      "objective": 2.9415500756161816,
+      "gradient_norm": 30188.703206049035
+     },
+     {
+      "iteration": 38,
+      "objective": 2.937612206803784,
+      "gradient_norm": 30173.479291209962
+     },
+     {
+      "iteration": 39,
+      "objective": 2.937612206803784,
+      "gradient_norm": 30173.479291209962
+     },
+     {
+      "iteration": 40,
+      "objective": 2.935633690765297,
+      "gradient_norm": 30242.441641521586
+     },
+     {
+      "iteration": 41,
+      "objective": 2.9316685441979233,
+      "gradient_norm": 31454.22734397948
+     },
+     {
+      "iteration": 42,
+      "objective": 2.9316685441979233,
+      "gradient_norm": 31454.22734397948
+     },
+     {
+      "iteration": 43,
+      "objective": 2.9316685441979233,
+      "gradient_norm": 31454.22734397948
+     },
+     {
+      "iteration": 44,
+      "objective": 2.9316685441979233,
+      "gradient_norm": 31454.22734397948
+     },
+     {
+      "iteration": 45,
+      "objective": 2.9315490619372997,
+      "gradient_norm": 31682.317307602498
+     },
+     {
+      "iteration": 46,
+      "objective": 2.931311760183206,
+      "gradient_norm": 32763.156403863646
+     },
+     {
+      "iteration": 47,
+      "objective": 2.931311760183206,
+      "gradient_norm": 32763.156403863646
+     },
+     {
+      "iteration": 48,
+      "objective": 2.931311760183206,
+      "gradient_norm": 32763.156403863646
+     },
+     {
+      "iteration": 49,
+      "objective": 2.9312830725535224,
+      "gradient_norm": 33136.89522884219
+     },
+     {
+      "iteration": 50,
+      "objective": 2.9312830725535224,
+      "gradient_norm": 33136.89522884219
+     },
+     {
+      "iteration": 51,
+      "objective": 2.9312688904031186,
+      "gradient_norm": 33413.81346614828
+     },
+     {
+      "iteration": 52,
+      "objective": 2.931240760697471,
+      "gradient_norm": 34618.82930732733
+     },
+     {
+      "iteration": 53,
+      "objective": 2.931240760697471,
+      "gradient_norm": 34618.82930732733
+     },
+     {
+      "iteration": 54,
+      "objective": 2.931240760697471,
+      "gradient_norm": 34618.82930732733
+     },
+     {
+      "iteration": 55,
+      "objective": 2.9312373669908562,
+      "gradient_norm": 34988.611379443115
+     },
+     {
+      "iteration": 56,
+      "objective": 2.931230651458385,
+      "gradient_norm": 37293.33531693174
+     },
+     {
+      "iteration": 57,
+      "objective": 2.931230651458385,
+      "gradient_norm": 37293.33531693174
+     },
+     {
+      "iteration": 58,
+      "objective": 2.931230651458385,
+      "gradient_norm": 37293.33531693174
+     },
+     {
+      "iteration": 59,
+      "objective": 2.931230651458385,
+      "gradient_norm": 37293.33531693174
+     },
+     {
+      "iteration": 60,
+      "objective": 2.931230651458385,
+      "gradient_norm": 37293.33531693174
+     },
+     {
+      "iteration": 61,
+      "objective": 2.931230651458385,
+      "gradient_norm": 37293.33531693174
+     },
+     {
+      "iteration": 62,
+      "objective": 2.931230651458385,
+      "gradient_norm": 37293.33531693174
+     },
+     {
+      "iteration": 63,
+      "objective": 2.931230651458385,
+      "gradient_norm": 37293.33531693174
+     },
+     {
+      "iteration": 64,
+      "objective": 2.931230651458385,
+      "gradient_norm": 37293.33531693174
+     },
+     {
+      "iteration": 65,
+      "objective": 2.931230651458385,
+      "gradient_norm": 37293.33531693174
+     },
+     {
+      "iteration": 66,
+      "objective": 2.931230651458385,
+      "gradient_norm": 37293.33531693174
+     },
+     {
+      "iteration": 67,
+      "objective": 2.931230651458385,
+      "gradient_norm": 37293.33531693174
+     }
+    ]
+   }
+  },
+  "iov_lumped_initial_occasion": {
+   "block-diagonal": {
+    "converged": true,
+    "objective": 213.2527774714515,
+    "iterations": 12,
+    "final_gradient_norm": 8.154692152655124e-08,
+    "curvature_fallbacks": 0,
+    "counters": {
+     "objective_evaluations": 13,
+     "closure_evaluations": 12,
+     "inner_newton_iterations": 2280
+    },
+    "wall_seconds": 0.1116117499768734,
+    "metric": "riemannian trust region (block-diagonal [fixed; omega; pi; residual] expected-information metric, cross blocks dropped) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature plus a symmetric-rank-one secant estimate of the Laplace log-determinant curvature; log-determinant gradient: central finite difference (step 1e-4) along the implicit-function-theorem mode path, no mode re-solve; inner treatment: warm_start_with_predictor",
+    "trace": [
+     {
+      "iteration": 0,
+      "objective": 255.01494067830396,
+      "gradient_norm": 8.462689891804319
+     },
+     {
+      "iteration": 1,
+      "objective": 241.3678267800449,
+      "gradient_norm": 5.147769305526385
+     },
+     {
+      "iteration": 2,
+      "objective": 230.18921285433316,
+      "gradient_norm": 1.9836103696444378
+     },
+     {
+      "iteration": 3,
+      "objective": 218.65626636274072,
+      "gradient_norm": 1.516138137609354
+     },
+     {
+      "iteration": 4,
+      "objective": 218.65626636274072,
+      "gradient_norm": 1.516138137609354
+     },
+     {
+      "iteration": 5,
+      "objective": 217.00180867144635,
+      "gradient_norm": 2.0794108553637254
+     },
+     {
+      "iteration": 6,
+      "objective": 215.37506120308618,
+      "gradient_norm": 1.212862489641815
+     },
+     {
+      "iteration": 7,
+      "objective": 214.06533009950263,
+      "gradient_norm": 0.6938971358322849
+     },
+     {
+      "iteration": 8,
+      "objective": 213.26212534514735,
+      "gradient_norm": 0.13158756304977254
+     },
+     {
+      "iteration": 9,
+      "objective": 213.25282701130502,
+      "gradient_norm": 0.007053024377997105
+     },
+     {
+      "iteration": 10,
+      "objective": 213.25277747370816,
+      "gradient_norm": 5.59024406489196e-05
+     },
+     {
+      "iteration": 11,
+      "objective": 213.2527774714515,
+      "gradient_norm": 8.154692152655124e-08
+     }
+    ]
+   },
+   "dense": {
+    "converged": true,
+    "objective": 213.25278008160672,
+    "iterations": 10,
+    "final_gradient_norm": 2.3996668383245223e-06,
+    "curvature_fallbacks": 0,
+    "counters": {
+     "objective_evaluations": 11,
+     "closure_evaluations": 10,
+     "inner_newton_iterations": 2031
+    },
+    "wall_seconds": 0.09271699993405491,
+    "metric": "riemannian trust region ([fixed] and dense [omega; pi; residual] expected-information metric, every cross block among the covariance and residual coordinates kept, none with the fixed effects) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature plus a symmetric-rank-one secant estimate of the Laplace log-determinant curvature; log-determinant gradient: central finite difference (step 1e-4) along the implicit-function-theorem mode path, no mode re-solve; inner treatment: warm_start_with_predictor",
+    "trace": [
+     {
+      "iteration": 0,
+      "objective": 255.7025287906418,
+      "gradient_norm": 7.966813282967206
+     },
+     {
+      "iteration": 1,
+      "objective": 242.52052618777242,
+      "gradient_norm": 5.185271070643062
+     },
+     {
+      "iteration": 2,
+      "objective": 230.32043019696633,
+      "gradient_norm": 1.9997362664380254
+     },
+     {
+      "iteration": 3,
+      "objective": 219.27519419223358,
+      "gradient_norm": 1.7253941648917794
+     },
+     {
+      "iteration": 4,
+      "objective": 219.27519419223358,
+      "gradient_norm": 1.7253941648917794
+     },
+     {
+      "iteration": 5,
+      "objective": 216.2115048403043,
+      "gradient_norm": 1.538235784225877
+     },
+     {
+      "iteration": 6,
+      "objective": 213.345915382632,
+      "gradient_norm": 0.4438788117941705
+     },
+     {
+      "iteration": 7,
+      "objective": 213.25317670721404,
+      "gradient_norm": 0.01942580473381233
+     },
+     {
+      "iteration": 8,
+      "objective": 213.2527806150734,
+      "gradient_norm": 0.0009794925667835283
+     },
+     {
+      "iteration": 9,
+      "objective": 213.25278008160672,
+      "gradient_norm": 2.3996668383245223e-06
+     }
+    ]
+   }
+  },
+  "period_recovery": {
+   "block-diagonal": {
+    "converged": true,
+    "objective": 18.340973578051212,
+    "iterations": 32,
+    "final_gradient_norm": 6.395639654713478e-06,
+    "curvature_fallbacks": 0,
+    "counters": {
+     "objective_evaluations": 33,
+     "closure_evaluations": 24,
+     "inner_newton_iterations": 869
+    },
+    "wall_seconds": 0.1372212499845773,
+    "metric": "riemannian trust region (block-diagonal [fixed; omega; pi; rho; residual] expected-information metric, cross blocks dropped) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-Cholesky-Rho x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa; period_kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature plus a symmetric-rank-one secant estimate of the Laplace log-determinant curvature; log-determinant gradient: central finite difference (step 1e-4) along the implicit-function-theorem mode path, no mode re-solve; inner treatment: warm_start_with_predictor",
+    "trace": [
+     {
+      "iteration": 0,
+      "objective": 22.425477224081643,
+      "gradient_norm": 1.6346265101576352
+     },
+     {
+      "iteration": 1,
+      "objective": 19.847155727826127,
+      "gradient_norm": 1.2084576914875393
+     },
+     {
+      "iteration": 2,
+      "objective": 19.847155727826127,
+      "gradient_norm": 1.2084576914875393
+     },
+     {
+      "iteration": 3,
+      "objective": 18.893097909992427,
+      "gradient_norm": 0.8743185027179442
+     },
+     {
+      "iteration": 4,
+      "objective": 18.825232802600137,
+      "gradient_norm": 1.2352545736235676
+     },
+     {
+      "iteration": 5,
+      "objective": 18.488156807299504,
+      "gradient_norm": 0.4653061018478713
+     },
+     {
+      "iteration": 6,
+      "objective": 18.384217724488554,
+      "gradient_norm": 0.29230239576863276
+     },
+     {
+      "iteration": 7,
+      "objective": 18.360759149308763,
+      "gradient_norm": 0.12133312398242241
+     },
+     {
+      "iteration": 8,
+      "objective": 18.360759149308763,
+      "gradient_norm": 0.12133312398242241
+     },
+     {
+      "iteration": 9,
+      "objective": 18.360759149308763,
+      "gradient_norm": 0.12133312398242241
+     },
+     {
+      "iteration": 10,
+      "objective": 18.358032251728787,
+      "gradient_norm": 0.20088435216748135
+     },
+     {
+      "iteration": 11,
+      "objective": 18.35264084563908,
+      "gradient_norm": 0.14565300055969246
+     },
+     {
+      "iteration": 12,
+      "objective": 18.346858771770773,
+      "gradient_norm": 0.05488396410337232
+     },
+     {
+      "iteration": 13,
+      "objective": 18.34344493320149,
+      "gradient_norm": 0.03798743139055342
+     },
+     {
+      "iteration": 14,
+      "objective": 18.34344493320149,
+      "gradient_norm": 0.03798743139055342
+     },
+     {
+      "iteration": 15,
+      "objective": 18.341981545962422,
+      "gradient_norm": 0.032190841925842435
+     },
+     {
+      "iteration": 16,
+      "objective": 18.341672010480806,
+      "gradient_norm": 0.025553858130273895
+     },
+     {
+      "iteration": 17,
+      "objective": 18.341305373234658,
+      "gradient_norm": 0.021069450861687815
+     },
+     {
+      "iteration": 18,
+      "objective": 18.34106569114288,
+      "gradient_norm": 0.010370729561539255
+     },
+     {
+      "iteration": 19,
+      "objective": 18.341055417520344,
+      "gradient_norm": 0.009677428762551019
+     },
+     {
+      "iteration": 20,
+      "objective": 18.341040107450777,
+      "gradient_norm": 0.007863984165541795
+     },
+     {
+      "iteration": 21,
+      "objective": 18.341040107450777,
+      "gradient_norm": 0.007863984165541795
+     },
+     {
+      "iteration": 22,
+      "objective": 18.340988668152725,
+      "gradient_norm": 0.004803561804280169
+     },
+     {
+      "iteration": 23,
+      "objective": 18.34097365997358,
+      "gradient_norm": 0.00029551909678396225
+     },
+     {
+      "iteration": 24,
+      "objective": 18.34097358091536,
+      "gradient_norm": 7.571340318871345e-05
+     },
+     {
+      "iteration": 25,
+      "objective": 18.34097358091536,
+      "gradient_norm": 7.571340318871345e-05
+     },
+     {
+      "iteration": 26,
+      "objective": 18.34097358091536,
+      "gradient_norm": 7.571340318871345e-05
+     },
+     {
+      "iteration": 27,
+      "objective": 18.34097358091536,
+      "gradient_norm": 7.571340318871345e-05
+     },
+     {
+      "iteration": 28,
+      "objective": 18.34097358091536,
+      "gradient_norm": 7.571340318871345e-05
+     },
+     {
+      "iteration": 29,
+      "objective": 18.340973578366945,
+      "gradient_norm": 2.0941628961932312e-05
+     },
+     {
+      "iteration": 30,
+      "objective": 18.340973578149153,
+      "gradient_norm": 1.1590083803630779e-05
+     },
+     {
+      "iteration": 31,
+      "objective": 18.340973578051212,
+      "gradient_norm": 6.395639654713478e-06
+     }
+    ]
+   },
+   "dense": {
+    "converged": true,
+    "objective": 18.340973549325362,
+    "iterations": 20,
+    "final_gradient_norm": 2.588739307887653e-06,
+    "curvature_fallbacks": 0,
+    "counters": {
+     "objective_evaluations": 21,
+     "closure_evaluations": 16,
+     "inner_newton_iterations": 569
+    },
+    "wall_seconds": 0.09257162502035499,
+    "metric": "riemannian trust region ([fixed] and dense [omega; pi; rho; residual] expected-information metric, every cross block among the covariance and residual coordinates kept, none with the fixed effects) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-Cholesky-Rho x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa; period_kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature plus a symmetric-rank-one secant estimate of the Laplace log-determinant curvature; log-determinant gradient: central finite difference (step 1e-4) along the implicit-function-theorem mode path, no mode re-solve; inner treatment: warm_start_with_predictor",
+    "trace": [
+     {
+      "iteration": 0,
+      "objective": 22.327372519149485,
+      "gradient_norm": 1.793472313320374
+     },
+     {
+      "iteration": 1,
+      "objective": 20.652847182410166,
+      "gradient_norm": 1.4881439045403704
+     },
+     {
+      "iteration": 2,
+      "objective": 18.666171500743754,
+      "gradient_norm": 0.5605657972360969
+     },
+     {
+      "iteration": 3,
+      "objective": 18.666171500743754,
+      "gradient_norm": 0.5605657972360969
+     },
+     {
+      "iteration": 4,
+      "objective": 18.45951059864956,
+      "gradient_norm": 0.19858644939915937
+     },
+     {
+      "iteration": 5,
+      "objective": 18.45951059864956,
+      "gradient_norm": 0.19858644939915937
+     },
+     {
+      "iteration": 6,
+      "objective": 18.432777947441778,
+      "gradient_norm": 0.11379323705163069
+     },
+     {
+      "iteration": 7,
+      "objective": 18.4121594476452,
+      "gradient_norm": 0.10578401638885951
+     },
+     {
+      "iteration": 8,
+      "objective": 18.37839749275483,
+      "gradient_norm": 0.10426991575370188
+     },
+     {
+      "iteration": 9,
+      "objective": 18.343455479632375,
+      "gradient_norm": 0.05964467336727294
+     },
+     {
+      "iteration": 10,
+      "objective": 18.34177980348337,
+      "gradient_norm": 0.03636526113217596
+     },
+     {
+      "iteration": 11,
+      "objective": 18.34177980348337,
+      "gradient_norm": 0.03636526113217596
+     },
+     {
+      "iteration": 12,
+      "objective": 18.34177980348337,
+      "gradient_norm": 0.03636526113217596
+     },
+     {
+      "iteration": 13,
+      "objective": 18.34177980348337,
+      "gradient_norm": 0.03636526113217596
+     },
+     {
+      "iteration": 14,
+      "objective": 18.34110532256698,
+      "gradient_norm": 0.011675635511764818
+     },
+     {
+      "iteration": 15,
+      "objective": 18.341006578617392,
+      "gradient_norm": 0.005971597670294082
+     },
+     {
+      "iteration": 16,
+      "objective": 18.340982600826546,
+      "gradient_norm": 0.003825392670253654
+     },
+     {
+      "iteration": 17,
+      "objective": 18.340974003612786,
+      "gradient_norm": 0.0008771032096373009
+     },
+     {
+      "iteration": 18,
+      "objective": 18.340973553040275,
+      "gradient_norm": 9.60309530173854e-05
+     },
+     {
+      "iteration": 19,
+      "objective": 18.340973549325362,
+      "gradient_norm": 2.588739307887653e-06
+     }
+    ]
+   }
+  },
+  "kappa_identity": {
+   "block-diagonal": {
+    "converged": true,
+    "objective": -930.8429005333484,
+    "iterations": 17,
+    "final_gradient_norm": 6.754882137404711e-07,
+    "curvature_fallbacks": 0,
+    "counters": {
+     "objective_evaluations": 18,
+     "closure_evaluations": 17,
+     "inner_newton_iterations": 14360
+    },
+    "wall_seconds": 0.7728929159929976,
+    "metric": "riemannian trust region (block-diagonal [fixed; omega; pi; residual] expected-information metric, cross blocks dropped) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature plus a symmetric-rank-one secant estimate of the Laplace log-determinant curvature; log-determinant gradient: central finite difference (step 1e-4) along the implicit-function-theorem mode path, no mode re-solve; inner treatment: warm_start_with_predictor",
+    "trace": [
+     {
+      "iteration": 0,
+      "objective": 5097.221661209768,
+      "gradient_norm": 250.2089478744765
+     },
+     {
+      "iteration": 1,
+      "objective": 4602.717491870774,
+      "gradient_norm": 228.08642335962622
+     },
+     {
+      "iteration": 2,
+      "objective": 3724.8469959705617,
+      "gradient_norm": 187.72532124959892
+     },
+     {
+      "iteration": 3,
+      "objective": 2388.3278020847633,
+      "gradient_norm": 124.94315253607586
+     },
+     {
+      "iteration": 4,
+      "objective": 959.953165204243,
+      "gradient_norm": 53.35317861261689
+     },
+     {
+      "iteration": 5,
+      "objective": -62.90317272847202,
+      "gradient_norm": 21.276052715036354
+     },
+     {
+      "iteration": 6,
+      "objective": -62.90317272847202,
+      "gradient_norm": 21.276052715036354
+     },
+     {
+      "iteration": 7,
+      "objective": -328.4441332269776,
+      "gradient_norm": 11.304670499590705
+     },
+     {
+      "iteration": 8,
+      "objective": -441.51741800701313,
+      "gradient_norm": 2.9132820838845004
+     },
+     {
+      "iteration": 9,
+      "objective": -519.8247079887088,
+      "gradient_norm": 4.546676461780844
+     },
+     {
+      "iteration": 10,
+      "objective": -672.9215697900398,
+      "gradient_norm": 4.0329091511845165
+     },
+     {
+      "iteration": 11,
+      "objective": -813.6793086639514,
+      "gradient_norm": 8.328017955703851
+     },
+     {
+      "iteration": 12,
+      "objective": -920.8682641384214,
+      "gradient_norm": 3.2752635569445827
+     },
+     {
+      "iteration": 13,
+      "objective": -930.2779077734108,
+      "gradient_norm": 0.5133946953174687
+     },
+     {
+      "iteration": 14,
+      "objective": -930.8423559976967,
+      "gradient_norm": 0.022187718584313117
+     },
+     {
+      "iteration": 15,
+      "objective": -930.8429005307391,
+      "gradient_norm": 6.459520774311279e-05
+     },
+     {
+      "iteration": 16,
+      "objective": -930.8429005333484,
+      "gradient_norm": 6.754882137404711e-07
+     }
+    ]
+   },
+   "dense": {
+    "converged": true,
+    "objective": -930.8429038469304,
+    "iterations": 16,
+    "final_gradient_norm": 2.1874755380386144e-07,
+    "curvature_fallbacks": 0,
+    "counters": {
+     "objective_evaluations": 17,
+     "closure_evaluations": 17,
+     "inner_newton_iterations": 13476
+    },
+    "wall_seconds": 0.7649571250658482,
+    "metric": "riemannian trust region ([fixed] and dense [omega; pi; residual] expected-information metric, every cross block among the covariance and residual coordinates kept, none with the fixed effects) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature plus a symmetric-rank-one secant estimate of the Laplace log-determinant curvature; log-determinant gradient: central finite difference (step 1e-4) along the implicit-function-theorem mode path, no mode re-solve; inner treatment: warm_start_with_predictor",
+    "trace": [
+     {
+      "iteration": 0,
+      "objective": 5098.355327086077,
+      "gradient_norm": 249.16977349573884
+     },
+     {
+      "iteration": 1,
+      "objective": 4602.285974053994,
+      "gradient_norm": 228.86662338665593
+     },
+     {
+      "iteration": 2,
+      "objective": 3711.7688279200447,
+      "gradient_norm": 190.58468196661312
+     },
+     {
+      "iteration": 3,
+      "objective": 2338.1997547314318,
+      "gradient_norm": 128.3382245919754
+     },
+     {
+      "iteration": 4,
+      "objective": 859.4791243560929,
+      "gradient_norm": 54.247214214046124
+     },
+     {
+      "iteration": 5,
+      "objective": -161.6911488248278,
+      "gradient_norm": 18.52572676702332
+     },
+     {
+      "iteration": 6,
+      "objective": -447.8743454286497,
+      "gradient_norm": 9.951776752472638
+     },
+     {
+      "iteration": 7,
+      "objective": -563.8640039873816,
+      "gradient_norm": 9.359287776788795
+     },
+     {
+      "iteration": 8,
+      "objective": -652.5815326061271,
+      "gradient_norm": 22.910175662618183
+     },
+     {
+      "iteration": 9,
+      "objective": -774.0098697454491,
+      "gradient_norm": 5.318761847916854
+     },
+     {
+      "iteration": 10,
+      "objective": -889.7756474253018,
+      "gradient_norm": 6.375553594433282
+     },
+     {
+      "iteration": 11,
+      "objective": -928.9390751560062,
+      "gradient_norm": 1.7558178070394523
+     },
+     {
+      "iteration": 12,
+      "objective": -930.8067212426153,
+      "gradient_norm": 0.16440433044621303
+     },
+     {
+      "iteration": 13,
+      "objective": -930.8428839813289,
+      "gradient_norm": 0.004260939555969937
+     },
+     {
+      "iteration": 14,
+      "objective": -930.8429038377302,
+      "gradient_norm": 0.00010705007693401351
+     },
+     {
+      "iteration": 15,
+      "objective": -930.8429038469304,
+      "gradient_norm": 2.1874755380386144e-07
+     }
+    ]
+   }
+  },
+  "kappa_declared_shash": {
+   "block-diagonal": {
+    "converged": true,
+    "objective": -975.6813695966069,
+    "iterations": 39,
+    "final_gradient_norm": 6.838364026060327e-06,
+    "curvature_fallbacks": 0,
+    "counters": {
+     "objective_evaluations": 40,
+     "closure_evaluations": 34,
+     "inner_newton_iterations": 29717
+    },
+    "wall_seconds": 2.2650902919704095,
+    "metric": "riemannian trust region (block-diagonal [fixed; omega; pi; residual] expected-information metric, cross blocks dropped) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature plus a symmetric-rank-one secant estimate of the Laplace log-determinant curvature; log-determinant gradient: central finite difference (step 1e-4) along the implicit-function-theorem mode path, no mode re-solve; inner treatment: warm_start_with_predictor; fixed-effect block: auto (latent=0 expected block, replaced by conditional Gauss-Newton at each subject's joint [eta; kappa] mode where rank-deficient)",
+    "trace": [
+     {
+      "iteration": 0,
+      "objective": 2337.2547127232847,
+      "gradient_norm": 136.13496465520208
+     },
+     {
+      "iteration": 1,
+      "objective": 2073.5995162168333,
+      "gradient_norm": 122.50864085759947
+     },
+     {
+      "iteration": 2,
+      "objective": 1619.0298544363986,
+      "gradient_norm": 98.47701268460328
+     },
+     {
+      "iteration": 3,
+      "objective": 957.9122549249659,
+      "gradient_norm": 63.44623062600775
+     },
+     {
+      "iteration": 4,
+      "objective": 248.2702471818087,
+      "gradient_norm": 32.03787973037566
+     },
+     {
+      "iteration": 5,
+      "objective": -427.98050203274323,
+      "gradient_norm": 14.658873398990584
+     },
+     {
+      "iteration": 6,
+      "objective": -685.7674672911043,
+      "gradient_norm": 11.464220106940564
+     },
+     {
+      "iteration": 7,
+      "objective": -819.2928052157389,
+      "gradient_norm": 6.483514496956818
+     },
+     {
+      "iteration": 8,
+      "objective": -943.461277300107,
+      "gradient_norm": 3.214665970349888
+     },
+     {
+      "iteration": 9,
+      "objective": -966.8322715901722,
+      "gradient_norm": 3.1031588565571093
+     },
+     {
+      "iteration": 10,
+      "objective": -974.8424313339144,
+      "gradient_norm": 0.6010085835192572
+     },
+     {
+      "iteration": 11,
+      "objective": -975.2776193962419,
+      "gradient_norm": 0.13866229815323305
+     },
+     {
+      "iteration": 12,
+      "objective": -975.3499225173011,
+      "gradient_norm": 0.26661300608924315
+     },
+     {
+      "iteration": 13,
+      "objective": -975.3499225173011,
+      "gradient_norm": 0.26661300608924315
+     },
+     {
+      "iteration": 14,
+      "objective": -975.3499225173011,
+      "gradient_norm": 0.26661300608924315
+     },
+     {
+      "iteration": 15,
+      "objective": -975.3499225173011,
+      "gradient_norm": 0.26661300608924315
+     },
+     {
+      "iteration": 16,
+      "objective": -975.3499225173011,
+      "gradient_norm": 0.26661300608924315
+     },
+     {
+      "iteration": 17,
+      "objective": -975.4013016801615,
+      "gradient_norm": 0.15226646166122154
+     },
+     {
+      "iteration": 18,
+      "objective": -975.4392117669347,
+      "gradient_norm": 0.06468944045695747
+     },
+     {
+      "iteration": 19,
+      "objective": -975.452742894993,
+      "gradient_norm": 0.06859171608315924
+     },
+     {
+      "iteration": 20,
+      "objective": -975.4692879252805,
+      "gradient_norm": 0.04606624099109293
+     },
+     {
+      "iteration": 21,
+      "objective": -975.4793874806272,
+      "gradient_norm": 0.03131220067912168
+     },
+     {
+      "iteration": 22,
+      "objective": -975.4891072004817,
+      "gradient_norm": 0.039425274189778085
+     },
+     {
+      "iteration": 23,
+      "objective": -975.507648486783,
+      "gradient_norm": 0.05135873327680645
+     },
+     {
+      "iteration": 24,
+      "objective": -975.5423264687001,
+      "gradient_norm": 0.05985183564975514
+     },
+     {
+      "iteration": 25,
+      "objective": -975.576742876716,
+      "gradient_norm": 0.0247613184073855
+     },
+     {
+      "iteration": 26,
+      "objective": -975.6392749262366,
+      "gradient_norm": 0.02053101983842481
+     },
+     {
+      "iteration": 27,
+      "objective": -975.6779527710678,
+      "gradient_norm": 0.04009862459557523
+     },
+     {
+      "iteration": 28,
+      "objective": -975.6801722613579,
+      "gradient_norm": 0.0030826655436081082
+     },
+     {
+      "iteration": 29,
+      "objective": -975.6801722613579,
+      "gradient_norm": 0.0030826655436081082
+     },
+     {
+      "iteration": 30,
+      "objective": -975.6801722613579,
+      "gradient_norm": 0.0030826655436081082
+     },
+     {
+      "iteration": 31,
+      "objective": -975.6802893359103,
+      "gradient_norm": 0.0073942113986440565
+     },
+     {
+      "iteration": 32,
+      "objective": -975.6810237882141,
+      "gradient_norm": 0.002196408708488627
+     },
+     {
+      "iteration": 33,
+      "objective": -975.6812751518272,
+      "gradient_norm": 0.005284594206354333
+     },
+     {
+      "iteration": 34,
+      "objective": -975.6813039007649,
+      "gradient_norm": 0.004388648116627559
+     },
+     {
+      "iteration": 35,
+      "objective": -975.681352734839,
+      "gradient_norm": 0.00029572737729840494
+     },
+     {
+      "iteration": 36,
+      "objective": -975.6813662373329,
+      "gradient_norm": 0.0004042028100861534
+     },
+     {
+      "iteration": 37,
+      "objective": -975.681367762541,
+      "gradient_norm": 0.00011893457963405279
+     },
+     {
+      "iteration": 38,
+      "objective": -975.6813695966069,
+      "gradient_norm": 6.838364026060327e-06
+     }
+    ]
+   },
+   "dense": {
+    "converged": true,
+    "objective": -975.6813309456065,
+    "iterations": 104,
+    "final_gradient_norm": 0.00012724636676225077,
+    "curvature_fallbacks": 0,
+    "counters": {
+     "objective_evaluations": 105,
+     "closure_evaluations": 73,
+     "inner_newton_iterations": 51511
+    },
+    "wall_seconds": 4.753584917052649,
+    "metric": "riemannian trust region ([fixed] and dense [omega; pi; residual] expected-information metric, every cross block among the covariance and residual coordinates kept, none with the fixed effects) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature plus a symmetric-rank-one secant estimate of the Laplace log-determinant curvature; log-determinant gradient: central finite difference (step 1e-4) along the implicit-function-theorem mode path, no mode re-solve; inner treatment: warm_start_with_predictor; fixed-effect block: auto (latent=0 expected block, replaced by conditional Gauss-Newton at each subject's joint [eta; kappa] mode where rank-deficient)",
+    "trace": [
+     {
+      "iteration": 0,
+      "objective": 2334.5155805161075,
+      "gradient_norm": 138.7209988783998
+     },
+     {
+      "iteration": 1,
+      "objective": 2064.9734762107073,
+      "gradient_norm": 125.12434568433906
+     },
+     {
+      "iteration": 2,
+      "objective": 1598.4718170936962,
+      "gradient_norm": 100.81015866616688
+     },
+     {
+      "iteration": 3,
+      "objective": 917.8434046173923,
+      "gradient_norm": 64.80199908562793
+     },
+     {
+      "iteration": 4,
+      "objective": 192.74201477420007,
+      "gradient_norm": 31.65636135185684
+     },
+     {
+      "iteration": 5,
+      "objective": -448.10728009358576,
+      "gradient_norm": 13.503676899283997
+     },
+     {
+      "iteration": 6,
+      "objective": -709.624617365348,
+      "gradient_norm": 8.521824184234513
+     },
+     {
+      "iteration": 7,
+      "objective": -827.9108411569982,
+      "gradient_norm": 5.871159080041896
+     },
+     {
+      "iteration": 8,
+      "objective": -936.790763832349,
+      "gradient_norm": 4.387296503845339
+     },
+     {
+      "iteration": 9,
+      "objective": -968.1175384193024,
+      "gradient_norm": 3.1046759892258864
+     },
+     {
+      "iteration": 10,
+      "objective": -975.1563267283716,
+      "gradient_norm": 0.416711693611612
+     },
+     {
+      "iteration": 11,
+      "objective": -975.1563267283716,
+      "gradient_norm": 0.416711693611612
+     },
+     {
+      "iteration": 12,
+      "objective": -975.1563267283716,
+      "gradient_norm": 0.416711693611612
+     },
+     {
+      "iteration": 13,
+      "objective": -975.4235854494434,
+      "gradient_norm": 0.09044688672091566
+     },
+     {
+      "iteration": 14,
+      "objective": -975.4552761392775,
+      "gradient_norm": 0.05278938712946984
+     },
+     {
+      "iteration": 15,
+      "objective": -975.4552761392775,
+      "gradient_norm": 0.05278938712946984
+     },
+     {
+      "iteration": 16,
+      "objective": -975.4552761392775,
+      "gradient_norm": 0.05278938712946984
+     },
+     {
+      "iteration": 17,
+      "objective": -975.4552761392775,
+      "gradient_norm": 0.05278938712946984
+     },
+     {
+      "iteration": 18,
+      "objective": -975.4610457904558,
+      "gradient_norm": 0.05134895557528074
+     },
+     {
+      "iteration": 19,
+      "objective": -975.4645175336592,
+      "gradient_norm": 0.02018948718695756
+     },
+     {
+      "iteration": 20,
+      "objective": -975.467654835669,
+      "gradient_norm": 0.021837544048227173
+     },
+     {
+      "iteration": 21,
+      "objective": -975.4739793195035,
+      "gradient_norm": 0.06613181128272354
+     },
+     {
+      "iteration": 22,
+      "objective": -975.485847579856,
+      "gradient_norm": 0.025706780887593733
+     },
+     {
+      "iteration": 23,
+      "objective": -975.5109736505706,
+      "gradient_norm": 0.1234987593055035
+     },
+     {
+      "iteration": 24,
+      "objective": -975.554435568476,
+      "gradient_norm": 0.10618889321546703
+     },
+     {
+      "iteration": 25,
+      "objective": -975.6289344130099,
+      "gradient_norm": 0.013765260525004753
+     },
+     {
+      "iteration": 26,
+      "objective": -975.6761857975866,
+      "gradient_norm": 0.048021917270981776
+     },
+     {
+      "iteration": 27,
+      "objective": -975.6785367229616,
+      "gradient_norm": 0.006845366856571595
+     },
+     {
+      "iteration": 28,
+      "objective": -975.6785367229616,
+      "gradient_norm": 0.006845366856571595
+     },
+     {
+      "iteration": 29,
+      "objective": -975.6795483449649,
+      "gradient_norm": 0.024269270755261547
+     },
+     {
+      "iteration": 30,
+      "objective": -975.6807890211087,
+      "gradient_norm": 0.008882198526785453
+     },
+     {
+      "iteration": 31,
+      "objective": -975.6812377965872,
+      "gradient_norm": 0.0014078010065214496
+     },
+     {
+      "iteration": 32,
+      "objective": -975.6813005429098,
+      "gradient_norm": 0.0023032724529743805
+     },
+     {
+      "iteration": 33,
+      "objective": -975.6813005429098,
+      "gradient_norm": 0.0023032724529743805
+     },
+     {
+      "iteration": 34,
+      "objective": -975.6813005429098,
+      "gradient_norm": 0.0023032724529743805
+     },
+     {
+      "iteration": 35,
+      "objective": -975.6813005429098,
+      "gradient_norm": 0.0023032724529743805
+     },
+     {
+      "iteration": 36,
+      "objective": -975.6813005429098,
+      "gradient_norm": 0.0023032724529743805
+     },
+     {
+      "iteration": 37,
+      "objective": -975.6813005429098,
+      "gradient_norm": 0.0023032724529743805
+     },
+     {
+      "iteration": 38,
+      "objective": -975.6813083613962,
+      "gradient_norm": 0.0015225695935111203
+     },
+     {
+      "iteration": 39,
+      "objective": -975.6813112745808,
+      "gradient_norm": 0.0011044314621838367
+     },
+     {
+      "iteration": 40,
+      "objective": -975.6813182486286,
+      "gradient_norm": 0.0006485966245022791
+     },
+     {
+      "iteration": 41,
+      "objective": -975.6813210138323,
+      "gradient_norm": 0.00029068260690064693
+     },
+     {
+      "iteration": 42,
+      "objective": -975.6813214967179,
+      "gradient_norm": 0.00023797515669101384
+     },
+     {
+      "iteration": 43,
+      "objective": -975.6813224103641,
+      "gradient_norm": 0.0002538936724978524
+     },
+     {
+      "iteration": 44,
+      "objective": -975.6813224103641,
+      "gradient_norm": 0.0002538936724978524
+     },
+     {
+      "iteration": 45,
+      "objective": -975.6813231428376,
+      "gradient_norm": 0.00024323503475118905
+     },
+     {
+      "iteration": 46,
+      "objective": -975.6813251899315,
+      "gradient_norm": 0.00022745985707881217
+     },
+     {
+      "iteration": 47,
+      "objective": -975.6813261426605,
+      "gradient_norm": 0.00028391690415464097
+     },
+     {
+      "iteration": 48,
+      "objective": -975.6813261426605,
+      "gradient_norm": 0.00028391690415464097
+     },
+     {
+      "iteration": 49,
+      "objective": -975.6813262148358,
+      "gradient_norm": 0.00011675052271874259
+     },
+     {
+      "iteration": 50,
+      "objective": -975.6813263295397,
+      "gradient_norm": 0.00012003837965255902
+     },
+     {
+      "iteration": 51,
+      "objective": -975.6813265347829,
+      "gradient_norm": 0.00010600187382994577
+     },
+     {
+      "iteration": 52,
+      "objective": -975.6813265347829,
+      "gradient_norm": 0.00010600187382994577
+     },
+     {
+      "iteration": 53,
+      "objective": -975.6813266018663,
+      "gradient_norm": 9.551881144934901e-05
+     },
+     {
+      "iteration": 54,
+      "objective": -975.6813268371941,
+      "gradient_norm": 9.578164164235276e-05
+     },
+     {
+      "iteration": 55,
+      "objective": -975.6813270583577,
+      "gradient_norm": 0.00013476667108863836
+     },
+     {
+      "iteration": 56,
+      "objective": -975.6813279143638,
+      "gradient_norm": 0.00028948267047282584
+     },
+     {
+      "iteration": 57,
+      "objective": -975.6813279143638,
+      "gradient_norm": 0.00028948267047282584
+     },
+     {
+      "iteration": 58,
+      "objective": -975.6813281194115,
+      "gradient_norm": 0.00017007308639014598
+     },
+     {
+      "iteration": 59,
+      "objective": -975.6813293199403,
+      "gradient_norm": 0.00024519583388880325
+     },
+     {
+      "iteration": 60,
+      "objective": -975.6813293199403,
+      "gradient_norm": 0.00024519583388880325
+     },
+     {
+      "iteration": 61,
+      "objective": -975.6813295931561,
+      "gradient_norm": 0.00017067126432033123
+     },
+     {
+      "iteration": 62,
+      "objective": -975.6813295931561,
+      "gradient_norm": 0.00017067126432033123
+     },
+     {
+      "iteration": 63,
+      "objective": -975.6813295931561,
+      "gradient_norm": 0.00017067126432033123
+     },
+     {
+      "iteration": 64,
+      "objective": -975.6813297027136,
+      "gradient_norm": 0.00016068100759502961
+     },
+     {
+      "iteration": 65,
+      "objective": -975.6813297027136,
+      "gradient_norm": 0.00016068100759502961
+     },
+     {
+      "iteration": 66,
+      "objective": -975.6813297271862,
+      "gradient_norm": 9.111436683266863e-05
+     },
+     {
+      "iteration": 67,
+      "objective": -975.6813297271862,
+      "gradient_norm": 9.111436683266863e-05
+     },
+     {
+      "iteration": 68,
+      "objective": -975.6813297392584,
+      "gradient_norm": 7.991358335353854e-05
+     },
+     {
+      "iteration": 69,
+      "objective": -975.6813297608746,
+      "gradient_norm": 6.963655361698688e-05
+     },
+     {
+      "iteration": 70,
+      "objective": -975.6813297702895,
+      "gradient_norm": 6.57132375788077e-05
+     },
+     {
+      "iteration": 71,
+      "objective": -975.6813297896217,
+      "gradient_norm": 0.0001094191353379687
+     },
+     {
+      "iteration": 72,
+      "objective": -975.6813298393123,
+      "gradient_norm": 7.765695304545358e-05
+     },
+     {
+      "iteration": 73,
+      "objective": -975.6813299246111,
+      "gradient_norm": 0.00010933505848330451
+     },
+     {
+      "iteration": 74,
+      "objective": -975.6813300980408,
+      "gradient_norm": 0.00010824272324188062
+     },
+     {
+      "iteration": 75,
+      "objective": -975.6813303429965,
+      "gradient_norm": 0.00016605695988879766
+     },
+     {
+      "iteration": 76,
+      "objective": -975.6813305061034,
+      "gradient_norm": 0.0004515219931013289
+     },
+     {
+      "iteration": 77,
+      "objective": -975.6813308029613,
+      "gradient_norm": 0.0002176591313570205
+     },
+     {
+      "iteration": 78,
+      "objective": -975.6813308029613,
+      "gradient_norm": 0.0002176591313570205
+     },
+     {
+      "iteration": 79,
+      "objective": -975.6813308029613,
+      "gradient_norm": 0.0002176591313570205
+     },
+     {
+      "iteration": 80,
+      "objective": -975.6813308029613,
+      "gradient_norm": 0.0002176591313570205
+     },
+     {
+      "iteration": 81,
+      "objective": -975.6813308688086,
+      "gradient_norm": 0.000184462178306688
+     },
+     {
+      "iteration": 82,
+      "objective": -975.6813308688086,
+      "gradient_norm": 0.000184462178306688
+     },
+     {
+      "iteration": 83,
+      "objective": -975.6813308929482,
+      "gradient_norm": 0.00017004444445271872
+     },
+     {
+      "iteration": 84,
+      "objective": -975.6813308929482,
+      "gradient_norm": 0.00017004444445271872
+     },
+     {
+      "iteration": 85,
+      "objective": -975.6813309026585,
+      "gradient_norm": 0.0001629951401444212
+     },
+     {
+      "iteration": 86,
+      "objective": -975.6813309026585,
+      "gradient_norm": 0.0001629951401444212
+     },
+     {
+      "iteration": 87,
+      "objective": -975.6813309069361,
+      "gradient_norm": 0.0001595145687648719
+     },
+     {
+      "iteration": 88,
+      "objective": -975.6813309161207,
+      "gradient_norm": 0.0001526220677737202
+     },
+     {
+      "iteration": 89,
+      "objective": -975.6813309161207,
+      "gradient_norm": 0.0001526220677737202
+     },
+     {
+      "iteration": 90,
+      "objective": -975.6813309201426,
+      "gradient_norm": 0.0001492274987580595
+     },
+     {
+      "iteration": 91,
+      "objective": -975.6813309288049,
+      "gradient_norm": 0.00014251957686698723
+     },
+     {
+      "iteration": 92,
+      "objective": -975.6813309288049,
+      "gradient_norm": 0.00014251957686698723
+     },
+     {
+      "iteration": 93,
+      "objective": -975.6813309325778,
+      "gradient_norm": 0.0001392267911767933
+     },
+     {
+      "iteration": 94,
+      "objective": -975.6813309325778,
+      "gradient_norm": 0.0001392267911767933
+     },
+     {
+      "iteration": 95,
+      "objective": -975.681330934328,
+      "gradient_norm": 0.00013759689242085835
+     },
+     {
+      "iteration": 96,
+      "objective": -975.6813309379769,
+      "gradient_norm": 0.00013436195175116713
+     },
+     {
+      "iteration": 97,
+      "objective": -975.6813309379769,
+      "gradient_norm": 0.00013436195175116713
+     },
+     {
+      "iteration": 98,
+      "objective": -975.6813309396654,
+      "gradient_norm": 0.0001327624611423806
+     },
+     {
+      "iteration": 99,
+      "objective": -975.6813309431932,
+      "gradient_norm": 0.00012959065378599478
+     },
+     {
+      "iteration": 100,
+      "objective": -975.6813309431932,
+      "gradient_norm": 0.00012959065378599478
+     },
+     {
+      "iteration": 101,
+      "objective": -975.6813309448243,
+      "gradient_norm": 0.0001280243751541591
+     },
+     {
+      "iteration": 102,
+      "objective": -975.6813309448243,
+      "gradient_norm": 0.0001280243751541591
+     },
+     {
+      "iteration": 103,
+      "objective": -975.6813309456065,
+      "gradient_norm": 0.00012724636676225077
+     }
+    ]
+   }
+  },
+  "kappa_declared_tukey_g_h": {
+   "block-diagonal": {
+    "converged": true,
+    "objective": -975.5673276230923,
+    "iterations": 23,
+    "final_gradient_norm": 1.429422638871836e-06,
+    "curvature_fallbacks": 0,
+    "counters": {
+     "objective_evaluations": 24,
+     "closure_evaluations": 21,
+     "inner_newton_iterations": 20579
+    },
+    "wall_seconds": 1.4623250409495085,
+    "metric": "riemannian trust region (block-diagonal [fixed; omega; pi; residual] expected-information metric, cross blocks dropped) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature plus a symmetric-rank-one secant estimate of the Laplace log-determinant curvature; log-determinant gradient: central finite difference (step 1e-4) along the implicit-function-theorem mode path, no mode re-solve; inner treatment: warm_start_with_predictor; fixed-effect block: auto (latent=0 expected block, replaced by conditional Gauss-Newton at each subject's joint [eta; kappa] mode where rank-deficient)",
+    "trace": [
+     {
+      "iteration": 0,
+      "objective": 4093.46332055452,
+      "gradient_norm": 231.89900563980558
+     },
+     {
+      "iteration": 1,
+      "objective": 3639.6678158770214,
+      "gradient_norm": 207.58136561952233
+     },
+     {
+      "iteration": 2,
+      "objective": 2871.8536541405474,
+      "gradient_norm": 163.43803336447553
+     },
+     {
+      "iteration": 3,
+      "objective": 1786.6312981888734,
+      "gradient_norm": 100.58100192752322
+     },
+     {
+      "iteration": 4,
+      "objective": 710.0190102224559,
+      "gradient_norm": 42.26974649413773
+     },
+     {
+      "iteration": 5,
+      "objective": -94.45281130678129,
+      "gradient_norm": 20.411068318839316
+     },
+     {
+      "iteration": 6,
+      "objective": -426.87887298808727,
+      "gradient_norm": 18.888906450454996
+     },
+     {
+      "iteration": 7,
+      "objective": -696.8391354186443,
+      "gradient_norm": 14.314312053082565
+     },
+     {
+      "iteration": 8,
+      "objective": -885.6781114835579,
+      "gradient_norm": 6.94989412478565
+     },
+     {
+      "iteration": 9,
+      "objective": -951.7682153419821,
+      "gradient_norm": 5.665716185575177
+     },
+     {
+      "iteration": 10,
+      "objective": -972.5679875284169,
+      "gradient_norm": 1.2420633292196703
+     },
+     {
+      "iteration": 11,
+      "objective": -974.7243671225283,
+      "gradient_norm": 0.31188340847100665
+     },
+     {
+      "iteration": 12,
+      "objective": -974.8413155887944,
+      "gradient_norm": 0.23042608766258182
+     },
+     {
+      "iteration": 13,
+      "objective": -975.2121250603183,
+      "gradient_norm": 0.6448448355379032
+     },
+     {
+      "iteration": 14,
+      "objective": -975.2121250603183,
+      "gradient_norm": 0.6448448355379032
+     },
+     {
+      "iteration": 15,
+      "objective": -975.2121250603183,
+      "gradient_norm": 0.6448448355379032
+     },
+     {
+      "iteration": 16,
+      "objective": -975.2121250603183,
+      "gradient_norm": 0.6448448355379032
+     },
+     {
+      "iteration": 17,
+      "objective": -975.5182640431591,
+      "gradient_norm": 0.15276820618885642
+     },
+     {
+      "iteration": 18,
+      "objective": -975.565256170427,
+      "gradient_norm": 0.01435123727974043
+     },
+     {
+      "iteration": 19,
+      "objective": -975.567294645062,
+      "gradient_norm": 0.003234136794252486
+     },
+     {
+      "iteration": 20,
+      "objective": -975.567327339782,
+      "gradient_norm": 0.00028075873484564536
+     },
+     {
+      "iteration": 21,
+      "objective": -975.5673276073309,
+      "gradient_norm": 5.292377789538741e-05
+     },
+     {
+      "iteration": 22,
+      "objective": -975.5673276230923,
+      "gradient_norm": 1.429422638871836e-06
+     }
+    ]
+   },
+   "dense": {
+    "converged": true,
+    "objective": -975.5673266097511,
+    "iterations": 38,
+    "final_gradient_norm": 2.507446279883686e-06,
+    "curvature_fallbacks": 0,
+    "counters": {
+     "objective_evaluations": 39,
+     "closure_evaluations": 31,
+     "inner_newton_iterations": 31034
+    },
+    "wall_seconds": 2.1524145420407876,
+    "metric": "riemannian trust region ([fixed] and dense [omega; pi; residual] expected-information metric, every cross block among the covariance and residual coordinates kept, none with the fixed effects) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature plus a symmetric-rank-one secant estimate of the Laplace log-determinant curvature; log-determinant gradient: central finite difference (step 1e-4) along the implicit-function-theorem mode path, no mode re-solve; inner treatment: warm_start_with_predictor; fixed-effect block: auto (latent=0 expected block, replaced by conditional Gauss-Newton at each subject's joint [eta; kappa] mode where rank-deficient)",
+    "trace": [
+     {
+      "iteration": 0,
+      "objective": 4090.9586486828694,
+      "gradient_norm": 234.27712622365493
+     },
+     {
+      "iteration": 1,
+      "objective": 3631.0333299349168,
+      "gradient_norm": 210.10929440001922
+     },
+     {
+      "iteration": 2,
+      "objective": 2850.506459086797,
+      "gradient_norm": 165.805019354267
+     },
+     {
+      "iteration": 3,
+      "objective": 1744.0340864596874,
+      "gradient_norm": 102.1493853298811
+     },
+     {
+      "iteration": 4,
+      "objective": 645.1712672177016,
+      "gradient_norm": 42.282262232503804
+     },
+     {
+      "iteration": 5,
+      "objective": -162.59601436387726,
+      "gradient_norm": 18.162998470137232
+     },
+     {
+      "iteration": 6,
+      "objective": -528.0708187808663,
+      "gradient_norm": 13.909369652674506
+     },
+     {
+      "iteration": 7,
+      "objective": -747.1633584718965,
+      "gradient_norm": 4.893007584598359
+     },
+     {
+      "iteration": 8,
+      "objective": -747.1633584718965,
+      "gradient_norm": 4.893007584598359
+     },
+     {
+      "iteration": 9,
+      "objective": -747.1633584718965,
+      "gradient_norm": 4.893007584598359
+     },
+     {
+      "iteration": 10,
+      "objective": -763.728891101515,
+      "gradient_norm": 2.71501660260511
+     },
+     {
+      "iteration": 11,
+      "objective": -786.5102898548869,
+      "gradient_norm": 4.50641617641106
+     },
+     {
+      "iteration": 12,
+      "objective": -843.9240766917857,
+      "gradient_norm": 5.062364286132266
+     },
+     {
+      "iteration": 13,
+      "objective": -879.3427537512157,
+      "gradient_norm": 6.499434227889904
+     },
+     {
+      "iteration": 14,
+      "objective": -944.1393120322631,
+      "gradient_norm": 5.091209518101498
+     },
+     {
+      "iteration": 15,
+      "objective": -944.1393120322631,
+      "gradient_norm": 5.091209518101498
+     },
+     {
+      "iteration": 16,
+      "objective": -944.1393120322631,
+      "gradient_norm": 5.091209518101498
+     },
+     {
+      "iteration": 17,
+      "objective": -944.1393120322631,
+      "gradient_norm": 5.091209518101498
+     },
+     {
+      "iteration": 18,
+      "objective": -954.9135120134183,
+      "gradient_norm": 2.521317875723934
+     },
+     {
+      "iteration": 19,
+      "objective": -959.609100083867,
+      "gradient_norm": 1.377652590741494
+     },
+     {
+      "iteration": 20,
+      "objective": -964.7028099660661,
+      "gradient_norm": 1.3698942821601012
+     },
+     {
+      "iteration": 21,
+      "objective": -971.3259285081763,
+      "gradient_norm": 0.8152741849567305
+     },
+     {
+      "iteration": 22,
+      "objective": -974.1957249471001,
+      "gradient_norm": 0.4658922409799338
+     },
+     {
+      "iteration": 23,
+      "objective": -974.1957249471001,
+      "gradient_norm": 0.4658922409799338
+     },
+     {
+      "iteration": 24,
+      "objective": -974.1957249471001,
+      "gradient_norm": 0.4658922409799338
+     },
+     {
+      "iteration": 25,
+      "objective": -974.1980806480105,
+      "gradient_norm": 0.889858501402723
+     },
+     {
+      "iteration": 26,
+      "objective": -974.4726645331639,
+      "gradient_norm": 0.5281524791514067
+     },
+     {
+      "iteration": 27,
+      "objective": -974.6979412907077,
+      "gradient_norm": 0.26973845123620105
+     },
+     {
+      "iteration": 28,
+      "objective": -974.9675718972205,
+      "gradient_norm": 0.3429554888724576
+     },
+     {
+      "iteration": 29,
+      "objective": -975.39747306453,
+      "gradient_norm": 0.1868483849915877
+     },
+     {
+      "iteration": 30,
+      "objective": -975.5385883911372,
+      "gradient_norm": 0.08937148290437381
+     },
+     {
+      "iteration": 31,
+      "objective": -975.5385883911372,
+      "gradient_norm": 0.08937148290437381
+     },
+     {
+      "iteration": 32,
+      "objective": -975.5482832146173,
+      "gradient_norm": 0.07229641733140797
+     },
+     {
+      "iteration": 33,
+      "objective": -975.563971549187,
+      "gradient_norm": 0.025284007940226852
+     },
+     {
+      "iteration": 34,
+      "objective": -975.5672712592824,
+      "gradient_norm": 0.0041433703843752985
+     },
+     {
+      "iteration": 35,
+      "objective": -975.5673258550348,
+      "gradient_norm": 0.00025316073514901355
+     },
+     {
+      "iteration": 36,
+      "objective": -975.5673263075137,
+      "gradient_norm": 0.00015883581023826788
+     },
+     {
+      "iteration": 37,
+      "objective": -975.5673266097511,
+      "gradient_norm": 2.507446279883686e-06
+     }
+    ]
+   }
+  }
+ },
+ "gates": {
+  "agree": {
+   "pass": true,
+   "rows": [
+    {
+     "fixture": "iov_lumped_initial_occasion",
+     "difference": 2.6101552066393197e-06
+    },
+    {
+     "fixture": "period_recovery",
+     "difference": -2.872585014301876e-08
+    },
+    {
+     "fixture": "kappa_identity",
+     "difference": -3.3135820558527485e-06
+    },
+    {
+     "fixture": "kappa_declared_shash",
+     "difference": 3.865100040911784e-05
+    },
+    {
+     "fixture": "kappa_declared_tukey_g_h",
+     "difference": 1.0133411478818743e-06
+    }
+   ]
+  },
+  "iterations": {
+   "pass": false,
+   "rows": [
+    {
+     "fixture": "iov_lumped_initial_occasion",
+     "ratio": 0.8333333333333334
+    },
+    {
+     "fixture": "period_recovery",
+     "ratio": 0.625
+    },
+    {
+     "fixture": "kappa_identity",
+     "ratio": 0.9411764705882353
+    },
+    {
+     "fixture": "kappa_declared_shash",
+     "ratio": 2.6666666666666665
+    },
+    {
+     "fixture": "kappa_declared_tukey_g_h",
+     "ratio": 1.6521739130434783
+    }
+   ]
+  },
+  "no_loss": {
+   "pass": true,
+   "lost": []
+  },
+  "benefit": {
+   "pass": false,
+   "wall_seconds_where_both_converge": {
+    "block-diagonal": 4.749141248874366,
+    "dense": 7.856245209113695
+   },
+   "shash_gained": false
+  },
+  "both_converged": [
+   "iov_lumped_initial_occasion",
+   "period_recovery",
+   "kappa_identity",
+   "kappa_declared_shash",
+   "kappa_declared_tukey_g_h"
+  ],
+  "decision": "block-diagonal"
+ },
+ "head": "20c53af22576d1a49451fb00d07e0b9424bfdc31",
+ "working_tree_dirty": false
+}
