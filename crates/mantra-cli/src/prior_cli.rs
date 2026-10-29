@@ -73,12 +73,12 @@ pub enum PriorCommand {
         #[arg(long)]
         held_request: Option<PathBuf>,
         /// `SOURCE=TARGET`, one per fixed-effect or residual parameter carried.
-        #[arg(long = "map")]
-        mapping: Vec<String>,
+        #[arg(long)]
+        map: Vec<String>,
         /// `SOURCE_EFFECTS=TARGET_EFFECTS` (comma-separated effect ids), one per covariance unit,
         /// each with its `--omega-df`.
-        #[arg(long = "omega")]
-        covariance_units: Vec<String>,
+        #[arg(long)]
+        omega: Vec<String>,
         /// The degrees of freedom of each `--omega`, in order: the caller's, never inferred.
         #[arg(long = "omega-df")]
         omega_df: Vec<f64>,
@@ -207,8 +207,8 @@ pub(crate) fn run(ctx: &Ctx, action: PriorCommand) -> Result<Exit> {
             attempt,
             model: target,
             held_request,
-            mapping,
-            covariance_units,
+            map: mapping,
+            omega: covariance_units,
             omega_df,
             omega_center,
             transport,

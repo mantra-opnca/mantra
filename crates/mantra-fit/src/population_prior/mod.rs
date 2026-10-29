@@ -133,3 +133,50 @@ pub(crate) fn bound_for(
     let resolved = std::sync::Arc::new(ResolvedPopulationPrior::resolve(document, plan)?);
     Ok(Some(BoundPopulationPrior::bind(resolved, layout, order)?))
 }
+
+/// The prior's value, gradient and exact Hessian at `plan`'s own point over the chart coordinates
+/// its factors read (labels in factor order): what an evidence study checks against independent
+/// densities and finite differences.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct PopulationPriorTermAtPlan {
+    pub labels: Vec<String>,
+    pub coordinates: Vec<f64>,
+    pub value: f64,
+    pub factor_values: Vec<f64>,
+    pub gradient: Vec<f64>,
+    pub hessian: Vec<Vec<f64>>,
+}
+
+pub fn population_prior_term_at_plan(
+    document: &PopulationPriorDocument,
+    plan: &mantra_model::ExecutableModelPlan,
+) -> Result<PopulationPriorTermAtPlan> {
+    let resolved = std::sync::Arc::new(ResolvedPopulationPrior::resolve(document, plan)?);
+    let point = crate::read_coordinates(plan)?;
+    let bound = BoundPopulationPrior::bind(
+        std::sync::Arc::clone(&resolved),
+        point.layout(),
+        VectorOrder::Chart,
+    )?;
+    let x = point.to_vec();
+    let term = bound.term(&x)?;
+    let order: Vec<usize> = (0..resolved.factors.len())
+        .flat_map(|f| bound.factor_indices(f).to_vec())
+        .collect();
+    Ok(PopulationPriorTermAtPlan {
+        labels: resolved
+            .coordinate_labels
+            .iter()
+            .flatten()
+            .cloned()
+            .collect(),
+        coordinates: order.iter().map(|&i| x[i]).collect(),
+        value: term.value,
+        factor_values: bound.factor_values(&x)?,
+        gradient: order.iter().map(|&i| term.gradient[i]).collect(),
+        hessian: order
+            .iter()
+            .map(|&i| order.iter().map(|&j| term.hessian[i][j]).collect())
+            .collect(),
+    })
+}

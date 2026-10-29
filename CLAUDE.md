@@ -66,6 +66,27 @@ whitened coordinates, its score and Fisher from the same law assembly
 most three effects with an additive residual; it is not promoted, and its preregistered comparison is
 `validation/prior_moment_gaussian/`.
 
+A **population prior** (issue #202, `docs/population-priors.md`) is an analysis request,
+`mantra.population-prior/v1alpha1` (`FitConfig::population_prior`, `mantra fit --population-prior`),
+never part of a model package: declared factors (`scalar` normal/lognormal/student_t/beta/
+inverse_gamma, `multivariate_normal` over a named subset, `inverse_wishart` on one covariance unit,
+an explicit improper `flat`), each on a declared measure (`natural` or `chart`, never defaulted; no
+Jacobian is added because a fitter steps in a chart). Every catalog optimizer then minimizes the
+objective's negative log-likelihood plus the prior's (a MAP estimate, named `map(<objective>)`,
+recorded with both parts in `population_prior` on every result): one `ResolvedPopulationPrior`
+resolved against the plan once and bound by `(block, offset)` to each fitter's chart or theta order
+(`mantra-fit`'s `population_prior/`), added outside every likelihood routine and cache. The
+inverse-Wishart has two named readings, `nwpri` (`Psi = df * omega_p`, NONMEM's arithmetic as its
+7.5.1 guide's inverse-gamma substitution implies; its matrix is never called a mode) and `mode`
+(`Psi = (df + q + 1) M`); no NONMEM comparison was available and no compatibility is claimed. The
+iterative two-stage stage is a MAP-EM (conjugate Omega update, penalized GLS). A prior-informed
+fit's uncertainty report adds `posterior_local` (likelihood metric plus the prior's exact Hessian),
+which qualifies it; draws, dOFV, SIR and the covariate score screen refuse such a fit, and a project
+comparison ranks only fits under one prior (`CheckRule::PopulationPrior`). `mantra prior check`,
+`prior predictive` and `prior from-fit` (a verified bundle or a project attempt, by digest; marginal
+covariance; caller's degrees of freedom; events reuse refused) complete it.
+`validation/population_prior/` is the evidence.
+
 ## Scientific constraints
 
 The authoritative, tool-agnostic list of invariants lives in [`AGENTS.md`](AGENTS.md)
@@ -562,7 +583,7 @@ crates/
                        the local store (`store.rs`: objects by fsync+rename made read-only, manifests written once,
                        refs under a compare-and-swap on `lock`), registration, bundle ingestion/materialization and
                        the registrar (`register.rs`), the copy harness (`steps.rs`), and (#290) comparisons and
-                       decisions over exact attempts (`comparison.rs`: seven eligibility checks recorded as the values
+                       decisions over exact attempts (`comparison.rs`: eight eligibility checks recorded as the values
                        they compared, a ranking and an uncertainty verdict, failed and indeterminate candidates kept
                        in the counts, subject terms with failed subjects in the denominator; `decision.rs`: a frozen
                        universe, exclusions, rationale, nothing removed), the run table (`run_table.rs`) and the

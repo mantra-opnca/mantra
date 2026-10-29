@@ -29,6 +29,11 @@ loop that is not one of its functions does not compile.
 
 `RuntimePolicy.execution.numerical_mode` is `strict` (the default) or `relaxed`.
 
+A population prior (issue #202) belongs to no subject: it is folded once, after the subject
+reduction, its factors summed left to right in the document's order, in either mode; it is
+computed in closed form and carries no evaluation noise, so a stop at the objective's resolution
+reads the likelihood's part.
+
 **Strict.** Every sum is a left fold in canonical index order, with no fused multiply-add and no
 reassociation. Two strict results of the same request are the same bits at every thread count
 and every lane count. The invariance gate (`just execution-invariance`, section 1) holds 349

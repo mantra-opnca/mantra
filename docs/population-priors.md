@@ -1,13 +1,16 @@
 # Population priors and maximum a posteriori fitting (issue #202)
 
-Status: decision record, taken with the project owner on 2026-10-28. The *Decision* notes are the
-owner's choices; every other statement is a derivation or a design rule this page is the authority
-for. Sections marked *(implementation)* name where the rule lives in code.
+Status: decision record, taken with the project owner on 2026-10-28, and implemented as described
+(`mantra-fit`'s `population_prior/`, `mantra prior`, `mantra fit --population-prior`). The
+*Decision* notes are the owner's choices; every other statement is a derivation or a design rule
+this page is the authority for.
 
 ```sh
 mantra prior check MODEL --request PRIOR.json
 mantra fit MODEL EVENTS --population-prior PRIOR.json
-mantra prior from-fit BUNDLE --map CL=CL --map V=V --transport chart --data-overlap none --output PRIOR.json
+mantra prior predictive MODEL EVENTS --request PRIOR.json --replicates 200
+mantra prior from-fit BUNDLE --model MODEL --map CL=CL --map V=V \
+  --omega ETA_CL,ETA_V=ETA_CL,ETA_V --omega-df 30 --transport chart --data-overlap none --output PRIOR.json
 ```
 
 A population prior is a declared density `pi(psi)` over a fit's estimated population parameters
@@ -292,21 +295,20 @@ NONMEM's flat-prior sentinel, degrees of freedom equal to `-(q + 1)`, makes the 
 
 ### What a unit is
 
-An inverse-Wishart factor targets one **covariance unit**: a set of effects whose covariance is
-estimated in full and has structural zeros to every other effect. That is one of
-
-- a `RandomEffectBlock` with no structure (subject level, IIV), or an occasion-level block (IOV `Pi`,
-  `Rho`);
-- one group of a `BlockDiagonal` structure;
-- the source of a `same` replication group (the replicas mirror it and are not separate units);
-- a single variance on a structurally diagonal block (a group of one): the inverse-gamma.
+An inverse-Wishart factor targets one **covariance unit**: a set of free effects whose covariance is
+estimated in full and has structural zeros to every other effect. That is the free effects of one
+level's block (subject level `Omega`, occasion level `Pi`, period level `Rho`, a group tier's
+covariance) when it has no structure, or one group of its `BlockDiagonal` structure (a group of
+one is a single variance: the inverse-gamma). The free effects are the block's effects without its
+held ones and without the replicas of a `same` group, whose source stays in the unit and is counted
+once.
 
 A prior on a proper subset of a dense unit is refused by name. The marginal of an inverse-Wishart's
 `p x p` sub-block is itself inverse-Wishart with `nu - (q - p)` degrees of freedom, so "an
 inverse-Wishart on the sub-block" and "the sub-block of an inverse-Wishart on the unit" are different
 priors, and the choice is not made silently. A replica of a `same` group is refused; the source's
-factor is counted once, however many replicas mirror it. Held effects of a unit leave it (#199); a
-unit with a held effect is refused.
+factor is counted once, however many replicas mirror it. A held effect has no coordinate and is not
+in any unit (#199).
 
 A prior on `Omega` is a prior on the population covariance. It is not another density on each
 subject's `eta`, which the Laplace term already carries.
@@ -350,8 +352,9 @@ What it checks and records:
    the `fit_estimates` and `parameter_uncertainty_report` artifacts' sha256, the engine version, the
    fit's status and convergence, the uncertainty report's qualification, operator, chart, metric outcome
    and ridge;
-2. the parameter mapping, declared per parameter (`--map SOURCE=TARGET`), identical names included:
-   matching by name alone is not a mapping;
+2. the parameter mapping, declared per parameter (`--map SOURCE=TARGET`, `--omega
+   SOURCE_EFFECTS=TARGET_EFFECTS` for a covariance unit), identical names included: matching by name
+   alone is not a mapping;
 3. the covariance used: `--transport chart` (`gaussian_in_declared_chart`) takes the report's
    **coordinate** covariance and writes a chart-measure Gaussian; it requires every mapped target to
    have the source's chart. `--transport natural` takes the delta-method natural covariance and writes
@@ -360,16 +363,16 @@ What it checks and records:
 4. the **marginal** covariance submatrix of the mapped parameters (section 5);
 5. whether the source was itself prior-informed (its result carries a `population_prior`): refused
    unless `--source-posterior-as-prior` declares that its local posterior is the new prior, in which
-   case the conversion reads `posterior_local`, records the ancestral prior's digest, and a fit that
-   declares that ancestral prior again beside the converted one is refused;
+   case the conversion reads `posterior_local` and records the ancestral prior's digest (and its own
+   ancestors') in the provenance, so a reader can see what the new prior already contains;
 6. data lineage: the caller declares `--data-overlap none|disjoint-subjects|unknown` (recorded), and a
    source whose events sha256 equals the destination fit's is refused at fit time as detected reuse.
    Equal hashes detect identical files only; a partially overlapping cohort is not detected, and the
    declaration is the caller's statement about it;
 7. `--precision-multiplier w` (section 5), recorded;
 8. for a covariance unit, the earlier estimate supplies a **centre only**: the caller declares how it
-   is read (`--omega-center nwpri` or `mode`) and supplies the degrees of freedom (`--omega-df
-   BLOCK=nu`). An estimated covariance carries no prior strength of its own; the subject count, the
+   is read (`--omega-center nwpri` or `mode`) and supplies the degrees of freedom (one `--omega-df`
+   per `--omega`). An estimated covariance carries no prior strength of its own; the subject count, the
    shrinkage and a standard error do not determine one. The conversion reports Karlsson's
    `2 (omega/SE)^2` per diagonal as a reference value beside the declared one, and does not apply it.
 
@@ -413,10 +416,17 @@ carry no information on is not refused when a prior informs it: the MAP is defin
 | occasion fitter | value, gradient, Hessian and metric over `[fixed; Omega; Pi; Rho; residual]` |
 | group, group-occasion, group-chain | value, gradient and Hessian of the trust region |
 | `FirstOrderGaussianContinuous`, the conditional and prior-moment laws | the law's score and Fisher information gain the prior's gradient and metric |
-| `iterative-two-stage` | the M-step is the conjugate MAP: Omega `= (S_w + Psi)/(N + nu + q + 1)`; a Gaussian on a mu-referenced coordinate enters the GLS; everything else in the surrogate `Q` |
+| `iterative-two-stage` | a MAP-EM: the M-step is the conjugate update of each covered Omega group, `(N S + Psi)/(N + nu + q + 1)`, a penalized GLS for the mu-referenced coefficients (Newton on the GLS quadratic plus the prior, one exact step for a Gaussian on their charts), and the prior in the surrogate `Q`; acceptance compares `LaplaceContinuous` plus the prior. An inverse-Wishart on an Omega with `same` replicas has no conjugate update and is refused by name there |
 
 The experimental entry points that are not catalog optimizers (`fit_rtr_intrinsic_experimental`,
-the masked block-diagonal RTR, the fixed-point direction) refuse a prior by name.
+the masked block-diagonal RTR, the fixed-point direction) refuse a prior by name. A fit pipeline
+estimates one posterior: its stages may declare no prior (a start for the next) or the same one,
+never two different ones.
+
+The likelihood fits refuse an Omega with more free coordinates than the population has subjects
+(the likelihood then has an unbounded ascent direction). Under proper inverse-Wishart factors
+covering every Omega coordinate the posterior is proper whatever the subject count, and the refusal
+does not apply: a prior is the way to fit a covariance a small study cannot estimate alone.
 
 ## 12. Uncertainty under a prior
 
@@ -431,10 +441,16 @@ A prior-informed fit's uncertainty report carries two covariances, never one rel
   It is the local Gaussian approximation of the posterior at its mode, labelled as such; it is not
   expected likelihood information and draws are never taken from it.
 
-SIR and the dOFV check refuse a prior-informed fit by name: their calibration is the frequentist one
-for a likelihood ratio, which the posterior is not. Model screening's likelihood-ratio tests and the
-surface exploration refuse one too. A project comparison of two fits is eligible only when both
-declare the same prior digest (or none).
+SIR, parameter draws and the dOFV check refuse a prior-informed fit by name: their calibration is the
+frequentist one for a likelihood ratio, and their draws would be read as posterior samples, which they
+are not. The covariate score screen refuses a prior-informed null (a score test is the likelihood's
+at the likelihood's own null); model screening runs its own fits, which declare no prior; surface
+exploration explores the likelihood surface, and a MAP anchor is a point like any other there. A
+project comparison of two fits is eligible only when both declare the same prior digest (or none):
+`CheckRule::PopulationPrior`, which gates ranking and uncertainty.
+
+The first-order laws report `posterior_local` beside their own Fisher covariance in the same way
+(`FirstOrderUncertainty::posterior_local`).
 
 ## 13. Rejected alternatives
 

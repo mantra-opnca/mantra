@@ -1463,12 +1463,12 @@ enum Command {
         uncertainty_d_ofv: bool,
         #[arg(long)]
         no_uncertainty: bool,
-        #[arg(long)]
         /// A `mantra.population-prior/v1alpha1` document (issue #202): the fit maximizes the
         /// posterior, recorded with the likelihood and prior parts; see `mantra fit
         /// --population-prior`.
         #[arg(long)]
         population_prior: Option<PathBuf>,
+        #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long)]
         bundle: Option<PathBuf>,
@@ -1517,12 +1517,12 @@ enum Command {
         uncertainty_d_ofv: bool,
         #[arg(long)]
         no_uncertainty: bool,
-        #[arg(long)]
         /// A `mantra.population-prior/v1alpha1` document (issue #202): the fit maximizes the
         /// posterior, recorded with the likelihood and prior parts; see `mantra fit
         /// --population-prior`.
         #[arg(long)]
         population_prior: Option<PathBuf>,
+        #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long)]
         bundle: Option<PathBuf>,
@@ -1562,12 +1562,12 @@ enum Command {
         uncertainty_d_ofv: bool,
         #[arg(long)]
         no_uncertainty: bool,
-        #[arg(long)]
         /// A `mantra.population-prior/v1alpha1` document (issue #202): the fit maximizes the
         /// posterior, recorded with the likelihood and prior parts; see `mantra fit
         /// --population-prior`.
         #[arg(long)]
         population_prior: Option<PathBuf>,
+        #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long)]
         bundle: Option<PathBuf>,
