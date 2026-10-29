@@ -10,6 +10,7 @@ guide declares it to be; each inverse-Wishart reading's mode and mean against Sc
 states: every estimator on the Gaussian update, `posterior_local` on `H_D + C^-1`, the prior from a
 fit moving study B toward the pooled fit, and every refusal by name. Exits non-zero on a failure.
 """
+import hashlib
 import json
 import math
 import sys
@@ -20,6 +21,11 @@ from scipy import stats
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
 REPORT = ROOT / "validation/population_prior/reports/evidence.json"
+STUDY = ROOT / "validation/population_prior/reports/study.json"
+PROTOCOL = ROOT / "validation/population_prior/protocol.json"
+
+# What the README and docs/population-priors.md state the frozen decision rules gave.
+STATED_DECISIONS = {"D1": True, "D2": False, "D3": False}
 
 DENSITY_TOLERANCE = 1e-9
 UPDATE_TOLERANCE = 2e-4
@@ -115,6 +121,69 @@ def inverse_wishart_oracle(factor, omega, effects):
     return -stats.invwishart.logpdf(declared_omega, df=data["df"], scale=psi)
 
 
+def protocol_digest(protocol):
+    body = {k: v for k, v in protocol.items() if k != "frozen_digest"}
+    return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+
+
+def verify_study(study):
+    """The held-out run was made under the frozen protocol, and the decisions and findings the README
+    states are what it measured (recomputed here from the per-arm summaries, not read from the page)."""
+    protocol = json.loads(PROTOCOL.read_text())
+    claim(protocol["frozen"] and protocol["frozen_digest"] == protocol_digest(protocol),
+          "protocol.json is not frozen under its own digest")
+    claim(study["phase"] == "held_out" and study["protocol_frozen"]
+          and study["protocol_digest"] == protocol["frozen_digest"],
+          "study.json is not the held-out run under the frozen protocol")
+    arms = {s["id"]: s["summary"] for s in study["scenarios"]}
+    for scenario in arms.values():
+        for arm, entry in scenario.items():
+            claim(entry["converged"] + entry["failed"] + entry["not_converged"] == entry["replicates"],
+                  f"{arm}: a replicate left its arm's denominator")
+
+    fixed = ("log_CL", "log_V", "log_Ka")
+    variances = ("omega_ETA_CL", "omega_ETA_V", "omega_ETA_KA")
+    s1 = arms["S1_calibrated"]["map"]["quantities"]
+    d1 = all(0.92 <= s1[q]["coverage_all"] <= 0.975 for q in fixed)
+    s7 = arms["S7_sequential"]
+    distance = {arm: {q: v["mean_abs"] for q, v in s7[arm]["difference_from_pooled"].items()}
+                for arm in s7 if arm != "pooled"}
+    karlsson, by_n = distance["map_chart_omega_karlsson"], distance["map_chart_omega_n"]
+    d2 = all(karlsson[q] <= 1.10 * by_n[q] for q in variances) and \
+        all(karlsson[q] <= by_n[q] for q in fixed)
+    d3 = all(distance["map_chart"][q] - distance["map_natural"][q] >= 0.05 for q in fixed)
+    for rule, met in [("D1", d1), ("D2", d2), ("D3", d3)]:
+        claim(met == STATED_DECISIONS[rule],
+              f"{rule}: the held-out run gives {'met' if met else 'not met'}, the README states otherwise")
+
+    # The findings the README states beside the decisions.
+    s3 = arms["S3_sparse"]
+    rate = lambda entry: entry["converged"] / entry["replicates"]
+    claim(rate(s3["map"]) < 0.5 and rate(s3["mle"]) < 0.2 and rate(s3["map_full"]) == 1.0,
+          "S3: a fixed-effect prior alone under half, unpenalized under a fifth, the full prior in all")
+    claim(rate(s7["mle"]) < 0.5 and rate(s7["map_chart"]) < 0.5
+          and 0.6 <= rate(s7["map_chart_omega_n"]) <= 0.75 and rate(s7["map_full"]) >= 0.95,
+          "S7: completion rates are not as the README states")
+    claim(all(distance["map_full"][q] == min(d[q] for d in distance.values()) for q in distance["map_full"]),
+          "S7: map_full is not the closest to the pooled fit on every quantity")
+    claim(all(abs(distance["map_chart"][q] - distance["map_natural"][q]) < 0.002 for q in fixed),
+          "S7: chart and natural transport differ by 0.002 or more")
+    claim(all(arms[s]["naive_held"]["quantities"][q]["coverage_all"] == 0.0
+              for s in arms if "naive_held" in arms[s] for q in fixed),
+          "the naive control covered a truth")
+    s2 = arms["S2_conflicting"]
+    claim(s2["map"]["quantities"]["log_CL"]["bias"] > 0.03 and abs(s2["mle"]["quantities"]["log_CL"]["bias"]) < 0.01
+          and s2["map"]["quantities"]["log_CL"]["coverage_all"] < 0.9,
+          "S2: the conflicting prior's bias and coverage are not as stated")
+    s5 = arms["S5_misspecified"]
+    claim(all(s5["map"]["quantities"][q]["coverage_all"] >= s5["mle"]["quantities"][q]["coverage_all"]
+              for q in fixed), "S5: the MAP fit covers less than the unpenalized fit")
+    s6 = arms["S6_boundary"]
+    claim(s6["map"]["quantities"]["omega_ETA_KA"]["bias"] > 0.02
+          and abs(s6["mle"]["quantities"]["omega_ETA_KA"]["bias"]) < 0.005,
+          "S6: the inverse-Wishart's pull on the near-zero variance is not as stated")
+
+
 def main():
     report = json.loads(REPORT.read_text())
     densities = report["densities"]
@@ -187,13 +256,17 @@ def main():
     for row in report["refusals"]:
         claim(row["refused"], f"{row['case']}: not refused as `{row['expected']}` ({row['message']})")
 
+    if STUDY.exists():
+        verify_study(json.loads(STUDY.read_text()))
+
     if failures:
         for failure in failures:
             print("FAIL:", failure)
         raise SystemExit(1)
     print(f"population prior evidence verified: {len(densities['cases'])} densities, "
           f"{len(nwpri['identity'])} NWPRI identities, {len(update['estimators'])} estimators, "
-          f"{len(report['refusals'])} refusals")
+          f"{len(report['refusals'])} refusals"
+          + (f", held-out study and decisions {STATED_DECISIONS}" if STUDY.exists() else ""))
 
 
 if __name__ == "__main__":

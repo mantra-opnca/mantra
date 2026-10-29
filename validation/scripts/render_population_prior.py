@@ -46,6 +46,41 @@ def study_table(study):
         ["---", "---", "---", "---:", "---:", "---:", "---:", "---"], rows)
 
 
+VARIANCES = ("omega_ETA_CL", "omega_ETA_V", "omega_ETA_KA")
+LOG_FIXED = ("log_CL", "log_V", "log_Ka")
+
+
+def decisions(study):
+    """The frozen protocol's three rules (`protocol.json` `thresholds`), applied to the held-out run."""
+    arms = {s["id"]: s["summary"] for s in study["scenarios"]}
+    s1 = arms["S1_calibrated"]["map"]["quantities"]
+    coverage = [s1[q]["coverage_all"] for q in LOG_FIXED]
+    s7 = arms["S7_sequential"]
+    karlsson = s7["map_chart_omega_karlsson"]["difference_from_pooled"]
+    by_n = s7["map_chart_omega_n"]["difference_from_pooled"]
+    ratios = [karlsson[q]["mean_abs"] / by_n[q]["mean_abs"] for q in VARIANCES]
+    fixed_no_worse = all(karlsson[q]["mean_abs"] <= by_n[q]["mean_abs"] for q in LOG_FIXED)
+    chart = s7["map_chart"]["difference_from_pooled"]
+    natural = s7["map_natural"]["difference_from_pooled"]
+    gains = [chart[q]["mean_abs"] - natural[q]["mean_abs"] for q in LOG_FIXED]
+    return [
+        ("D1", "S1 MAP coverage of log CL, log V, log Ka each in [0.92, 0.975]",
+         " / ".join(f"{c:.3f}" for c in coverage), all(0.92 <= c <= 0.975 for c in coverage)),
+        ("D2", "S7 Karlsson df within 10% of df = N_A on every variance, no worse on the fixed effects",
+         "variance ratios " + " / ".join(f"{r:.2f}" for r in ratios)
+         + f"; fixed effects {'no worse' if fixed_no_worse else 'worse'}",
+         all(r <= 1.10 for r in ratios) and fixed_no_worse),
+        ("D3", "S7 natural transport closer to pooled than chart by at least 0.05 on each log fixed effect",
+         "chart minus natural " + " / ".join(f"{g:+.4f}" for g in gains), all(g >= 0.05 for g in gains)),
+    ]
+
+
+def decision_table(study):
+    rows = [[rule, text, measured, "met" if met else "not met"] for rule, text, measured, met in decisions(study)]
+    return table(["rule", "frozen threshold", "held-out measurement", "outcome"],
+                 ["---", "---", "---", "---"], rows)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -123,6 +158,9 @@ def main():
         path = layer / "reports" / f"{stem}.json"
         blocks[name] = study_table(json.loads(path.read_text())) if path.exists() else \
             "Not run yet."
+    held_out = layer / "reports" / "study.json"
+    blocks["study-decisions"] = decision_table(json.loads(held_out.read_text())) \
+        if held_out.exists() else "Not run yet."
 
     render(layer / "README.md", {
         **blocks,

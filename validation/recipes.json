@@ -1174,6 +1174,13 @@
    ],
    "seconds": 239.5
   },
+  "population-prior-held-out": {
+   "head": "2f5f8e3c6b923acce02604c937a78590ea2b880d",
+   "reports": [
+    "validation/population_prior/reports/study.json"
+   ],
+   "seconds": 139.4
+  },
   "population-screening-budget-ladder": {
    "head": "3ebe250fa43d42cf6f9c07a947a7d306351c847d",
    "reports": [

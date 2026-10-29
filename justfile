@@ -1042,6 +1042,7 @@ population-prior-held-out:
     cargo build --release -p mantra-cli
     python3 validation/scripts/population_prior_study.py . --phase held_out
     python3 validation/scripts/render_population_prior.py .
+    python3 validation/scripts/verify_population_prior.py .
 
 # Issue #305's poor-start ablation, smoke slice: the linear mixed model's ordinary and one adverse
 # start through every arm (`validation/first_order_recovery/PROTOCOL.md`), every planned run

@@ -224,6 +224,75 @@ pilot phase, 20 replicates per scenario, protocol frozen (sha256 5a39ff4fc642), 
 ### Held out
 
 <!-- study-held-out:start -->
-Not run yet.
+held_out phase, 200 replicates per scenario, protocol frozen (sha256 5a39ff4fc642), 138.0 s.
+
+| scenario | arm | converged of replicates | log CL: bias / RMSE / coverage | log V: bias / RMSE / coverage | log Ka: bias / RMSE / coverage | Ka variance: bias / RMSE | mean abs difference from pooled (log CL, log V, log Ka, three variances) |
+|---|---|---|---:|---:|---:|---:|---|
+| S1_calibrated | `map` | 200/200 (0 failed, 0 unconverged) | -0.001 / 0.053 / 0.94 | -0.003 / 0.038 / 0.93 | +0.005 / 0.073 / 0.94 | -0.0133 / 0.0486 | - |
+| S1_calibrated | `mle` | 200/200 (0 failed, 0 unconverged) | -0.000 / 0.057 / 0.92 | -0.004 / 0.040 / 0.89 | +0.003 / 0.082 / 0.94 | -0.0142 / 0.0486 | - |
+| S1_calibrated | `naive_held` | 200/200 (0 failed, 0 unconverged) | -0.007 / 0.139 / 0.00 | -0.000 / 0.160 / 0.00 | +0.015 / 0.145 / 0.00 | +0.0128 / 0.0565 | - |
+| S2_conflicting | `map` | 200/200 (0 failed, 0 unconverged) | +0.051 / 0.072 / 0.86 | +0.002 / 0.035 / 0.96 | +0.003 / 0.061 / 0.97 | -0.0063 / 0.0481 | - |
+| S2_conflicting | `mle` | 200/200 (0 failed, 0 unconverged) | -0.004 / 0.058 / 0.93 | -0.000 / 0.037 / 0.96 | +0.001 / 0.077 / 0.94 | -0.0067 / 0.0480 | - |
+| S2_conflicting | `naive_held` | 200/200 (0 failed, 0 unconverged) | +0.450 / 0.450 / 0.00 | +0.000 / 0.000 / 0.00 | +0.000 / 0.000 / 0.00 | -0.0002 / 0.0487 | - |
+| S3_sparse | `map` | 85/200 (76 failed, 39 unconverged) | -0.002 / 0.066 / 0.40 | +0.008 / 0.055 / 0.41 | -0.001 / 0.034 / 0.42 | -0.1116 / 0.1334 | - |
+| S3_sparse | `map_full` | 200/200 (0 failed, 0 unconverged) | -0.003 / 0.070 / 0.96 | +0.011 / 0.062 / 0.99 | +0.009 / 0.042 / 1.00 | -0.0119 / 0.0253 | - |
+| S3_sparse | `mle` | 33/200 (84 failed, 83 unconverged) | -0.006 / 0.054 / 0.14 | -0.091 / 0.276 / 0.12 | +0.404 / 3.051 / 0.12 | -0.1283 / 0.1400 | - |
+| S3_sparse | `naive_held` | 171/200 (3 failed, 26 unconverged) | +0.000 / 0.000 / 0.00 | +0.000 / 0.000 / 0.00 | +0.000 / 0.000 / 0.00 | -0.0759 / 0.1439 | - |
+| S4_prior_dominated | `map` | 173/200 (5 failed, 22 unconverged) | -0.005 / 0.045 / 0.85 | -0.002 / 0.040 / 0.85 | +0.002 / 0.035 / 0.86 | -0.0806 / 0.1136 | - |
+| S4_prior_dominated | `map_full` | 196/200 (0 failed, 4 unconverged) | -0.007 / 0.046 / 0.96 | +0.001 / 0.041 / 0.96 | +0.018 / 0.044 / 0.98 | -0.0063 / 0.0141 | - |
+| S4_prior_dominated | `mle` | 94/200 (4 failed, 102 unconverged) | +0.045 / 0.117 / 0.38 | +0.041 / 0.103 / 0.34 | +1.412 / 5.449 / 0.34 | -0.1304 / 0.2100 | - |
+| S4_prior_dominated | `naive_held` | 186/200 (0 failed, 14 unconverged) | +0.000 / 0.000 / 0.00 | +0.000 / 0.000 / 0.00 | +0.000 / 0.000 / 0.00 | -0.0707 / 0.1119 | - |
+| S5_misspecified | `map` | 200/200 (0 failed, 0 unconverged) | -0.000 / 0.051 / 0.94 | +0.001 / 0.041 / 0.90 | -0.006 / 0.065 / 0.93 | -0.0124 / 0.0468 | - |
+| S5_misspecified | `mle` | 200/200 (0 failed, 0 unconverged) | -0.002 / 0.055 / 0.93 | +0.001 / 0.045 / 0.90 | -0.007 / 0.082 / 0.89 | -0.0127 / 0.0468 | - |
+| S5_misspecified | `naive_held` | 200/200 (0 failed, 0 unconverged) | +0.008 / 0.159 / 0.00 | +0.000 / 0.000 / 0.00 | +0.000 / 0.000 / 0.00 | -0.0063 / 0.0460 | - |
+| S6_boundary | `map` | 200/200 (0 failed, 0 unconverged) | -0.004 / 0.050 / 0.94 | -0.000 / 0.038 / 0.95 | +0.002 / 0.023 / 1.00 | +0.0271 / 0.0272 | - |
+| S6_boundary | `mle` | 200/200 (0 failed, 0 unconverged) | -0.005 / 0.057 / 0.94 | +0.000 / 0.041 / 0.95 | -0.001 / 0.025 / 0.97 | +0.0017 / 0.0044 | - |
+| S6_boundary | `naive_held` | 200/200 (0 failed, 0 unconverged) | +0.000 / 0.000 / 0.00 | +0.000 / 0.000 / 0.00 | +0.000 / 0.000 / 0.00 | +0.0020 / 0.0048 | - |
+| S7_sequential | `map_chart` | 88/200 (69 failed, 43 unconverged) | -0.005 / 0.036 / 0.40 | +0.008 / 0.029 / 0.40 | -0.004 / 0.063 / 0.39 | -0.0972 / 0.1309 | 0.009 0.004 0.009 0.036 0.036 0.112 |
+| S7_sequential | `map_chart_omega_karlsson` | 139/200 (14 failed, 47 unconverged) | -0.006 / 0.041 / 0.62 | +0.005 / 0.032 / 0.65 | +0.002 / 0.061 / 0.63 | -0.0233 / 0.0406 | 0.003 0.003 0.006 0.007 0.004 0.012 |
+| S7_sequential | `map_chart_omega_n` | 134/200 (17 failed, 49 unconverged) | -0.005 / 0.043 / 0.59 | +0.006 / 0.032 / 0.62 | +0.010 / 0.061 / 0.62 | -0.0205 / 0.0391 | 0.003 0.003 0.006 0.007 0.003 0.009 |
+| S7_sequential | `map_full` | 194/200 (6 failed, 0 unconverged) | -0.002 / 0.041 / 0.89 | +0.004 / 0.031 / 0.94 | +0.000 / 0.062 / 0.93 | -0.0169 / 0.0387 | 0.001 0.001 0.002 0.003 0.002 0.005 |
+| S7_sequential | `map_natural` | 91/200 (65 failed, 44 unconverged) | -0.007 / 0.038 / 0.42 | +0.004 / 0.029 / 0.42 | -0.005 / 0.056 / 0.42 | -0.0937 / 0.1302 | 0.010 0.004 0.009 0.037 0.033 0.111 |
+| S7_sequential | `mle` | 33/200 (71 failed, 96 unconverged) | -0.023 / 0.060 / 0.14 | -0.307 / 0.502 / 0.10 | -0.445 / 0.665 / 0.10 | -0.1347 / 0.1496 | 0.041 0.348 0.489 0.033 0.058 0.140 |
+| S7_sequential | `pooled` | 200/200 (0 failed, 0 unconverged) | -0.002 / 0.040 / 0.94 | +0.004 / 0.031 / 0.96 | +0.000 / 0.061 / 0.94 | -0.0117 / 0.0384 | - |
 <!-- study-held-out:end -->
+
+### Decisions
+
+<!-- study-decisions:start -->
+| rule | frozen threshold | held-out measurement | outcome |
+|---|---|---|---|
+| D1 | S1 MAP coverage of log CL, log V, log Ka each in [0.92, 0.975] | 0.935 / 0.925 / 0.935 | met |
+| D2 | S7 Karlsson df within 10% of df = N_A on every variance, no worse on the fixed effects | variance ratios 1.04 / 1.16 / 1.31; fixed effects no worse | not met |
+| D3 | S7 natural transport closer to pooled than chart by at least 0.05 on each log fixed effect | chart minus natural -0.0011 / -0.0004 / -0.0007 | not met |
+<!-- study-decisions:end -->
+
+- **D1 met.** Where the prior is the distribution the truth is drawn from (S1), `posterior_local`'s
+  95% intervals cover each log fixed effect at the nominal rate, every replicate in the denominator,
+  and the report stays qualified by it.
+- **D2 not met.** On the sequential study (S7) Karlsson's `2 (omega/SE)^2` degrees of freedom left
+  two of the three variances further from the pooled fit than the source's subject count did, by more
+  than the margin. `prior from-fit` keeps the caller's degrees of freedom as its only input, and still
+  reports Karlsson's value as a reference.
+- **D3 not met.** Chart and natural transport left study B's log fixed effects at distances from the
+  pooled fit that differ by less than 0.002; nothing favours natural. `--transport` stays required, and the
+  documentation recommends `chart` as the lossless one where the charts agree.
+
+What the held-out run shows beside the decisions:
+
+- A prior on the fixed effects alone does not rescue a design that cannot identify the variances. In
+  the sparse design (S3) the MAP fit converged in fewer than half the replicates, and the unpenalized
+  fit in under a fifth. A prior on every population parameter (`map_full`) converged in every one;
+  its intervals over-cover there because its centre is the truth.
+- The same holds for the sequential study: study B alone and with a fixed-effect prior from study A
+  failed or did not converge in most replicates; carrying Omega converged in about two thirds, and
+  carrying Omega and sigma (`map_full`) in nearly all, closest to the pooled fit on every quantity.
+- Holding the fixed effects at the prior's centre (the naive control) never covers the truth: it has
+  no interval to give.
+- A conflicting prior (S2, centre three prior SDs off on CL) biases log CL (+0.05 against the
+  unpenalized fit's 0.00) and costs its coverage (0.86), as it should. Heavy-tailed truths under a
+  normal prior (S5) leave the MAP fit's coverage as the unpenalized fit's, or better.
+- At a near-zero variance (S6, Ka variance 0.001) an inverse-Wishart whose mode is 0.05 holds the
+  estimate off the boundary, biased upward (+0.027 against the unpenalized fit's +0.002): the prior
+  says the variance is not near zero, and the fit believes it.
 

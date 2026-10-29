@@ -359,7 +359,8 @@ What it checks and records:
    **coordinate** covariance and writes a chart-measure Gaussian; it requires every mapped target to
    have the source's chart. `--transport natural` takes the delta-method natural covariance and writes
    a natural-measure Gaussian, recorded as a lossy re-expression (a Gaussian in one chart is not a
-   Gaussian in another);
+   Gaussian in another). The flag is required; `chart` is the recommended one where the charts agree
+   (decision D3, section 14: natural transport did not move a sequential fit closer to the pooled one);
 4. the **marginal** covariance submatrix of the mapped parameters (section 5);
 5. whether the source was itself prior-informed (its result carries a `population_prior`): refused
    unless `--source-posterior-as-prior` declares that its local posterior is the new prior, in which
@@ -374,7 +375,9 @@ What it checks and records:
    is read (`--omega-center nwpri` or `mode`) and supplies the degrees of freedom (one `--omega-df`
    per `--omega`). An estimated covariance carries no prior strength of its own; the subject count, the
    shrinkage and a standard error do not determine one. The conversion reports Karlsson's
-   `2 (omega/SE)^2` per diagonal as a reference value beside the declared one, and does not apply it.
+   `2 (omega/SE)^2` per diagonal as a reference value beside the declared one, and does not apply it:
+   the preregistered study's decision D2 (section 14) found it no better than the source's subject
+   count, so it is not offered as an input.
 
 Refused, each by name: a bundle that does not verify; a failed fit; a fit with no uncertainty report
 (a point estimate alone would be an infinitely informative prior); an unqualified report or one whose
@@ -479,6 +482,28 @@ sequential-equals-pooled identity through a bundle conversion, a refusal table, 
 simulation study (`PROTOCOL.md`) of consistent, conflicting, sparse, prior-dominated, misspecified and
 boundary cases against the unpenalized fit and the naive control of holding parameters at their
 historical values.
+
+The study's protocol was frozen at the owner's gate after a pilot on development seeds (with a
+`map_full` arm added there, a prior on every population parameter, after the pilot showed sparse
+designs failing in every arm), and its held-out phase ran 200 replicates per scenario on a clean
+tree. Its three decisions:
+
+- **D1, met.** Where the prior is the distribution the truth is drawn from, `posterior_local`'s 95%
+  intervals covered log CL, log V and log Ka at 0.935, 0.925 and 0.935, inside the frozen band
+  `[0.92, 0.975]` with every replicate in the denominator. A prior-informed uncertainty report stays
+  qualified by `posterior_local`.
+- **D2, not met.** On the sequential study, Karlsson's degrees of freedom from study A's standard
+  errors left two of the three variances further from the pooled fit than `df = N_A` did (1.16 and
+  1.31 times its distance, against a 10% margin). The caller's degrees of freedom stay the only input.
+- **D3, not met.** Natural transport was not closer to the pooled fit than chart transport (they
+  differ by under 0.002 on every log fixed effect). `--transport` stays required.
+
+Beside them: a prior on the fixed effects alone does not rescue a design that cannot identify the
+variances (the sparse design's MAP fit converged in 85 of 200 replicates, the unpenalized fit in 33),
+while a prior on every population parameter converged in all 200; and an inverse-Wishart whose mode
+sits away from a near-zero variance holds the estimate off the boundary, as it says it will.
+`validation/population_prior/README.md` section 7 has the tables, and its verify script recomputes
+every statement here from the held-out report.
 
 ## References
 
