@@ -318,10 +318,11 @@ fn a_fit_without_a_prior_has_no_prior_record() {
 }
 
 #[test]
-fn an_estimator_that_does_not_read_a_prior_refuses_it_by_name() {
+fn an_experimental_entry_point_refuses_a_prior_by_name() {
+    // Every catalog optimizer reads a population prior; the research entry points outside the
+    // catalog do not, and say so rather than ignore it.
     let (_, population) = lmm_data(30, 202);
-    let error = fit_with_optimizer(
-        OptimizerKind::Gage,
+    let error = mantra_fit::fit_rtr_intrinsic_experimental(
         &lmm((9.0, 0.7)),
         &population,
         &RuntimePolicy::default(),
@@ -329,10 +330,7 @@ fn an_estimator_that_does_not_read_a_prior_refuses_it_by_name() {
     )
     .unwrap_err()
     .to_string();
-    assert!(
-        error.contains("does not read a population prior"),
-        "{error}"
-    );
+    assert!(error.contains("does not read a population prior"), "{error}");
 }
 
 /// The package with `fit`'s parameter values and Omega, perturbed by `edit`, compiled.
@@ -590,4 +588,132 @@ fn a_population_search_ranks_by_the_posterior_and_its_polish_reads_the_prior() {
         );
     }
     assert!(fit.population_prior.is_some());
+}
+
+#[test]
+fn the_first_order_law_reads_the_prior() {
+    // The linear model is Gaussian in the effects: the first-order law at eta = 0 is its exact
+    // marginal, so the update holds there too.
+    let (observations, population) = lmm_data(30, 202);
+    let mean = [8.0, 0.9];
+    let c = [[0.04, 0.002], [0.002, 0.0025]];
+    let result = mantra_fit::fit_first_order_gaussian(
+        &lmm((9.0, 0.7)),
+        &population,
+        &RuntimePolicy::default(),
+        &FitConfig {
+            population_objective: mantra_fit::PopulationObjective::FirstOrderGaussianContinuous {
+                information: Default::default(),
+            },
+            gradient_tolerance: 1e-5,
+            ..config(prior(mean, c))
+        },
+    )
+    .unwrap();
+    assert!(result.converged, "{:?}", result.stop);
+    let value = |id: &str| {
+        result
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == id)
+            .unwrap()
+            .value
+    };
+    let omega = result.model.random_effects[0].covariance.clone();
+    let (h_d, x_hat) = gls(&observations, &omega, value("SIGMA_ADD"));
+    let c_rows: Vec<Vec<f64>> = c.iter().map(|row| row.to_vec()).collect();
+    let (map, _) = reference_gaussian_update(&h_d, &x_hat, &c_rows, &mean).unwrap();
+    let got = [value("A"), value("B")];
+    for k in 0..2 {
+        assert!(
+            (got[k] - map[k]).abs() < 2e-4 * (1.0 + map[k].abs()),
+            "{got:?} vs {map:?}"
+        );
+    }
+    let record = result.population_prior.as_ref().unwrap();
+    assert_eq!(record.components.total, result.objective);
+}
+
+#[test]
+fn the_iterative_two_stage_map_em_reaches_the_trust_region_s_map() {
+    // On the linear model the E-step's Gaussian is the exact posterior of the effects, so the
+    // MAP-EM's fixed point is the posterior mode the trust region finds by a different
+    // algorithm: a conjugate inverse-Wishart M-step for Omega and a penalized GLS for (A, B).
+    let (_, population) = lmm_data(30, 202);
+    let document: PopulationPriorDocument = serde_json::from_value(json!({
+        "schema_version": "mantra.population-prior/v1alpha1",
+        "factors": [
+            {"kind": "inverse_wishart", "block": "IIV", "effects": ["ETA_A", "ETA_B"],
+             "input": {"convention": "nwpri", "omega_p": [[0.5, 0.0], [0.0, 0.02]], "df": 25.0}},
+            {"kind": "multivariate_normal", "parameters": ["A", "B"], "measure": "natural",
+             "mean": [8.0, 0.9], "covariance": [[0.04, 0.002], [0.002, 0.0025]]},
+            {"kind": "scalar", "parameter": "SIGMA_ADD", "measure": "chart", "chart": "log_positive",
+             "family": {"kind": "normal", "mean": -1.5, "dispersion": {"sd": 0.1}}}
+        ]
+    }))
+    .unwrap();
+    let its = mantra_fit::fit_iterative_two_stage(
+        &lmm((9.0, 0.7)),
+        &population,
+        &RuntimePolicy::default(),
+        &FitConfig {
+            max_iterations: 500,
+            gradient_tolerance: 1e-12,
+            population_objective: mantra_fit::PopulationObjective::IterativeTwoStageGaussian,
+            iterative_two_stage: Some(mantra_fit::IterativeTwoStagePolicy {
+                conditional_maximization_steps: 60,
+                fixed_point_tolerance: 1e-11,
+                ..mantra_fit::IterativeTwoStagePolicy::default()
+            }),
+            population_prior: Some(Box::new(document.clone())),
+            ..FitConfig::default()
+        },
+    )
+    .unwrap();
+    assert!(its.converged, "{:?}", its.stop);
+    let rtr = fit_with_optimizer(
+        OptimizerKind::Rtr,
+        &lmm((9.0, 0.7)),
+        &population,
+        &RuntimePolicy::default(),
+        &FitConfig {
+            gradient_tolerance: 1e-9,
+            ..config(document)
+        },
+    )
+    .unwrap();
+    let record = its.population_prior.as_ref().unwrap();
+    assert_eq!(record.components.total, its.objective);
+    assert!(
+        (its.objective - rtr.objective).abs() < 1e-6 * (1.0 + rtr.objective.abs()),
+        "MAP-EM objective {} vs trust region {}",
+        its.objective,
+        rtr.objective
+    );
+    let value = |model: &mantra_model::ScientificModel, id: &str| {
+        model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == id)
+            .unwrap()
+            .value
+    };
+    for id in ["A", "B", "SIGMA_ADD"] {
+        let (a, b) = (value(&its.model, id), value(&rtr.model, id));
+        assert!((a - b).abs() < 1e-4 * (1.0 + b.abs()), "{id}: {a} vs {b}");
+    }
+    let (oa, ob) = (
+        &its.model.random_effects[0].covariance,
+        &rtr.model.random_effects[0].covariance,
+    );
+    for i in 0..2 {
+        for j in 0..2 {
+            let scale = (ob[i][i] * ob[j][j]).sqrt();
+            assert!(
+                (oa[i][j] - ob[i][j]).abs() < 1e-4 * scale,
+                "omega[{i}][{j}]: {oa:?} vs {ob:?}"
+            );
+        }
+    }
 }

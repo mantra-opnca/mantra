@@ -104,6 +104,10 @@ pub(crate) enum ResolvedFactor {
     },
     InverseWishart {
         addresses: Vec<PriorAddress>,
+        /// The unit's level and its effects' positions among that level's free effects,
+        /// ascending (the plan order `density` is in).
+        level: BlockKey,
+        positions: Vec<usize>,
         density: InverseWishartDensity,
     },
     Flat {
@@ -328,6 +332,9 @@ type Level = (
 
 /// The level, plan order and chart addresses of a covariance unit's effects.
 struct Unit {
+    level: BlockKey,
+    /// Positions among the level's free effects, ascending.
+    positions: Vec<usize>,
     /// The unit's effects in the plan's order, as indices into the declared `effects`.
     declared_order: Vec<usize>,
     addresses: Vec<PriorAddress>,
@@ -489,6 +496,8 @@ fn covariance_unit(
         });
     }
     Ok(Unit {
+        level: *key,
+        positions: sorted.clone(),
         declared_order,
         addresses,
         labels,
@@ -707,6 +716,8 @@ impl ResolvedPopulationPrior {
                 Ok((
                     ResolvedFactor::InverseWishart {
                         addresses: unit.addresses,
+                        level: unit.level,
+                        positions: unit.positions,
                         density,
                     },
                     format!(

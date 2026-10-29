@@ -75,6 +75,11 @@ pub(crate) const READERS: &[&str] = &[
     "fit_trust_region_group_experimental",
     "fit_trust_region_group_occasion_experimental",
     "fit_trust_region_group_chain_experimental",
+    // The first-order Gaussian laws: score and Fisher gain the prior's gradient and metric.
+    "fit_first_order_gaussian",
+    // The iterative two-stage stage: a MAP-EM, the conjugate M-step and the surrogate with the
+    // prior, acceptance on LaplaceContinuous plus the prior.
+    "fit_iterative_two_stage",
 ];
 
 /// Refuses a population prior on an entry point that does not read one.

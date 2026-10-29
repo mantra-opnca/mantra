@@ -124,6 +124,26 @@ impl PipelineRequest {
             }
             crate::first_order::validate_population_objective(stage.optimizer, &stage.config)?;
         }
+        // One pipeline estimates one posterior (issue #202): a stage may declare no population
+        // prior (it is then a start for the next), but two stages that declare one declare the
+        // same.
+        let mut declared: Option<(&str, String)> = None;
+        for stage in &self.stages {
+            if let Some(document) = &stage.config.population_prior {
+                let digest = document.digest()?;
+                match &declared {
+                    Some((first, seen)) if *seen != digest => {
+                        return Err(MantraError::Validation(format!(
+                            "stages `{first}` and `{}` declare different population priors \
+                             (sha256 {seen} and {digest}); a pipeline estimates one posterior",
+                            stage.id
+                        )))
+                    }
+                    Some(_) => {}
+                    None => declared = Some((&stage.id, digest)),
+                }
+            }
+        }
         for (index, stage) in self.stages.iter().enumerate() {
             if let StageFailurePolicy::Fallback { stage: target } = &stage.on_failure {
                 match seen.get(target.as_str()) {

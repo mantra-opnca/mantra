@@ -56,6 +56,9 @@ pub struct ConditionalSurrogate<'a> {
     points: Vec<Vec<SurrogatePoint>>,
     coordinates: Vec<SurrogateCoordinate>,
     pub evaluations: usize,
+    /// A fit's population prior (issue #202), in the chart order of the plan: `Q` gains its value,
+    /// gradient and Hessian over the surrogate's coordinates, every other coordinate held.
+    prior: Option<crate::population_prior::BoundPopulationPrior>,
 }
 
 /// What one surrogate evaluation found.
@@ -88,7 +91,17 @@ impl<'a> ConditionalSurrogate<'a> {
             points,
             coordinates,
             evaluations: 0,
+            prior: None,
         })
+    }
+
+    /// This surrogate with a fit's population prior added to `Q` (issue #202).
+    pub(crate) fn with_population_prior(
+        mut self,
+        prior: Option<&crate::population_prior::BoundPopulationPrior>,
+    ) -> Self {
+        self.prior = prior.cloned();
+        self
     }
 
     pub fn coordinates(&self) -> &[SurrogateCoordinate] {
@@ -245,9 +258,35 @@ impl<'a> ConditionalSurrogate<'a> {
                 hessian[b][a] = mean;
             }
         }
+        let mut value = value.finish();
+        let mut gradient = gradient.finish();
+        if let Some(prior) = &self.prior {
+            let point = crate::read_coordinates(&plan)?;
+            let layout = point.layout();
+            let index: Vec<usize> = self
+                .coordinates
+                .iter()
+                .map(|c| {
+                    let block = if c.residual {
+                        crate::ParameterBlockKind::Residual
+                    } else {
+                        crate::ParameterBlockKind::Fixed
+                    };
+                    layout.range(block).start + c.free_position
+                })
+                .collect();
+            let term = prior.term(&point.to_vec())?;
+            value += term.value;
+            for a in 0..k {
+                gradient[a] += term.gradient[index[a]];
+                for b in 0..k {
+                    hessian[a][b] += term.hessian[index[a]][index[b]];
+                }
+            }
+        }
         Ok(SurrogateValue {
-            value: value.finish(),
-            gradient: gradient.finish(),
+            value,
+            gradient,
             hessian,
         })
     }

@@ -188,6 +188,22 @@ pub fn closed_form_m_step(
     design: &MuDesign,
     order: ReductionOrder,
 ) -> Result<ClosedFormUpdate> {
+    closed_form_m_step_with_prior(plan, stats, design, order, None)
+}
+
+/// [`closed_form_m_step`] maximizing the expected complete-data log-likelihood plus a fit's
+/// population prior (issue #202, `docs/population-priors.md` section 11): the conditional
+/// maximization of a MAP-EM step. A prior on a mu-referenced coefficient joins its GLS (exactly,
+/// for a Gaussian on its chart coordinate, by Newton otherwise), each other coefficient held
+/// where it is; an inverse-Wishart on a group of Omega's free effects gives that group's moments
+/// the conjugate update `(N S + Psi) / (N + nu + q + 1)`.
+pub(crate) fn closed_form_m_step_with_prior(
+    plan: &ExecutableModelPlan,
+    stats: &SufficientStatistics,
+    design: &MuDesign,
+    order: ReductionOrder,
+    prior: Option<&crate::population_prior::BoundPopulationPrior>,
+) -> Result<ClosedFormUpdate> {
     let block = &stats.blocks[0];
     let basis = &block.basis;
     let q = basis.len();
@@ -269,8 +285,14 @@ pub fn closed_form_m_step(
                 .collect();
             rhs.add(&projected);
         }
-        let gram_factor = cholesky(&gram.finish()).map_err(|e| no_factor("mean regression", e))?;
-        mantra_engine::solve_cholesky(&gram_factor, &rhs.finish())?
+        let (gram, rhs) = (gram.finish(), rhs.finish());
+        match prior {
+            Some(prior) => penalized_regression(plan, &columns, &gram, &rhs, prior)?,
+            None => {
+                let gram_factor = cholesky(&gram).map_err(|e| no_factor("mean regression", e))?;
+                mantra_engine::solve_cholesky(&gram_factor, &rhs)?
+            }
+        }
     };
     // Each subject's whitened shift d_i = X_i delta.
     let shift: Vec<Vec<f64>> = (0..subjects)
@@ -312,6 +334,9 @@ pub fn closed_form_m_step(
     let free = plan.omega_free_indices();
     let free_basis = sub(basis, &free, &free);
     let mut free_moments = sub(&centered, &free, &free);
+    if let Some(prior) = prior {
+        conjugate_inverse_wishart(plan, &free_basis, &mut free_moments, n, prior)?;
+    }
     let free_factor = if plan.omega_replicas.is_empty() {
         // The constrained maximizer of a block-diagonal structure is each group's own average: the
         // cross-group moments are not part of it.
@@ -537,4 +562,177 @@ pub(crate) fn with_fixed_values(
         coordinates[position] = domain.to_coordinate(*value)?;
     }
     plan.with_free_fixed_coordinates(&coordinates)
+}
+
+/// The GLS `gram delta = rhs` with the population prior added at the plan's point moved by
+/// `delta` along each column's chart coordinate (the mu chart is the fit chart, and a regressed
+/// coefficient's is its value): Newton on `1/2 d'Gd - d'r - log pi`, with the prior's positive
+/// semidefinite metric in place of its Hessian where the sum is not positive definite, and a
+/// backtracking test on the objective. A Gaussian on the coordinates is one exact step.
+fn penalized_regression(
+    plan: &ExecutableModelPlan,
+    columns: &[Column],
+    gram: &[Vec<f64>],
+    rhs: &[f64],
+    prior: &crate::population_prior::BoundPopulationPrior,
+) -> Result<Vec<f64>> {
+    let point = crate::read_coordinates(plan)?;
+    let fixed = point.layout().range(crate::ParameterBlockKind::Fixed);
+    let free_ids = plan.free_fixed_parameter_ids();
+    let index: Vec<usize> = columns
+        .iter()
+        .map(|column| {
+            free_ids
+                .iter()
+                .position(|id| *id == column.coefficient)
+                .map(|offset| fixed.start + offset)
+                .ok_or_else(|| {
+                    MantraError::Numerical(format!(
+                        "the mu-referenced coefficient {} has no free coordinate",
+                        column.coefficient.0
+                    ))
+                })
+        })
+        .collect::<Result<_>>()?;
+    let x0 = point.to_vec();
+    let k = columns.len();
+    let at = |delta: &[f64]| -> Vec<f64> {
+        let mut x = x0.clone();
+        for (c, &i) in index.iter().enumerate() {
+            x[i] += delta[c];
+        }
+        x
+    };
+    let objective = |delta: &[f64]| -> Result<f64> {
+        let quadratic: f64 = (0..k)
+            .map(|c| {
+                0.5 * delta[c] * (0..k).map(|d| gram[c][d] * delta[d]).sum::<f64>()
+                    - delta[c] * rhs[c]
+            })
+            .sum();
+        Ok(quadratic + prior.value(&at(delta))?)
+    };
+    let mut delta = vec![0.0; k];
+    let mut value = objective(&delta)?;
+    for _ in 0..100 {
+        let x = at(&delta);
+        let term = prior.term(&x)?;
+        let gradient: Vec<f64> = (0..k)
+            .map(|c| {
+                (0..k).map(|d| gram[c][d] * delta[d]).sum::<f64>() - rhs[c]
+                    + term.gradient[index[c]]
+            })
+            .collect();
+        let with = |matrix: &[Vec<f64>]| -> Vec<Vec<f64>> {
+            (0..k)
+                .map(|c| {
+                    (0..k)
+                        .map(|d| gram[c][d] + matrix[index[c]][index[d]])
+                        .collect()
+                })
+                .collect()
+        };
+        let factor = match cholesky(&with(&term.hessian)) {
+            Ok(factor) => factor,
+            Err(_) => {
+                let mut metric = vec![vec![0.0; x.len()]; x.len()];
+                prior.add_metric(&x, &mut metric)?;
+                cholesky(&with(&metric)).map_err(|e| no_factor("penalized mean regression", e))?
+            }
+        };
+        let step: Vec<f64> = mantra_engine::solve_cholesky(&factor, &gradient)?
+            .into_iter()
+            .map(|g| -g)
+            .collect();
+        let mut alpha = 1.0;
+        let mut accepted = None;
+        for _ in 0..40 {
+            let trial: Vec<f64> = delta
+                .iter()
+                .zip(&step)
+                .map(|(d, s)| d + alpha * s)
+                .collect();
+            if let Ok(trial_value) = objective(&trial) {
+                if trial_value.is_finite() && trial_value <= value {
+                    accepted = Some((trial, trial_value));
+                    break;
+                }
+            }
+            alpha *= 0.5;
+        }
+        let Some((next, next_value)) = accepted else {
+            break;
+        };
+        let size = step.iter().map(|s| (alpha * s).abs()).fold(0.0, f64::max);
+        let scale = next.iter().map(|d| d.abs()).fold(1.0, f64::max);
+        delta = next;
+        value = next_value;
+        if size <= 1e-14 * scale {
+            break;
+        }
+    }
+    Ok(delta)
+}
+
+/// The conjugate update of each Omega group an inverse-Wishart covers: its whitened moments
+/// `S_w` become `(N S_w + B^-1 Psi B^-T) / (N + nu + q + 1)`, `B` the group's block of the free
+/// factor the statistics are whitened by, which is `(N S + Psi) / (N + nu + q + 1)` in latent
+/// units.
+fn conjugate_inverse_wishart(
+    plan: &ExecutableModelPlan,
+    free_basis: &[Vec<f64>],
+    free_moments: &mut [Vec<f64>],
+    n: f64,
+    prior: &crate::population_prior::BoundPopulationPrior,
+) -> Result<()> {
+    use crate::population_prior::resolve::{BlockKey, ResolvedFactor};
+    for factor in &prior.resolved_factors() {
+        let ResolvedFactor::InverseWishart {
+            level,
+            positions,
+            density,
+            ..
+        } = factor
+        else {
+            continue;
+        };
+        if *level != BlockKey::Omega {
+            continue;
+        }
+        if !plan.omega_replicas.is_empty() {
+            return Err(MantraError::Validation(
+                "iterative-two-stage: an inverse-Wishart on Omega with `same` replicas has no \
+                 conjugate M-step (the replicas are further observations of a sub-block of the \
+                 unit); fit it with a marginal optimizer"
+                    .into(),
+            ));
+        }
+        let q = positions.len();
+        let block = sub(free_basis, positions, positions);
+        // B^-1 Psi B^-T, column by column through triangular solves.
+        let scale = &density.scale;
+        let mut half = vec![vec![0.0; q]; q];
+        for j in 0..q {
+            let column: Vec<f64> = (0..q).map(|i| scale[i][j]).collect();
+            let solved = solve_cholesky_forward_substitution(&block, &column)?;
+            for i in 0..q {
+                half[i][j] = solved[i];
+            }
+        }
+        let mut whitened = vec![vec![0.0; q]; q];
+        for i in 0..q {
+            let row = half[i].clone();
+            let solved = solve_cholesky_forward_substitution(&block, &row)?;
+            whitened[i][..q].copy_from_slice(&solved[..q]);
+        }
+        let denominator = n + density.nu + q as f64 + 1.0;
+        for (a, &i) in positions.iter().enumerate() {
+            for (b, &j) in positions.iter().enumerate() {
+                free_moments[i][j] = (n * free_moments[i][j]
+                    + 0.5 * (whitened[a][b] + whitened[b][a]))
+                    / denominator;
+            }
+        }
+    }
+    Ok(())
 }

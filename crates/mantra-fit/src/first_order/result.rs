@@ -177,6 +177,10 @@ pub struct FirstOrderFitResult {
     /// name; omitted where every block was audited and none flagged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conditional_hessian_audit: Option<crate::ConditionalHessianAudit>,
+    /// The declared population prior the episode minimized with (issue #202): `objective` is
+    /// then the law's value plus the prior. Omitted for every fit without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub population_prior: Option<Box<crate::population_prior::PopulationPriorRecord>>,
 }
 
 /// One subject's conditional mode at a conditional law fit's last accepted point.

@@ -23,8 +23,8 @@ use super::{FailedSubjectPolicy, IterativeTwoStagePolicy, ITERATIVE_TWO_STAGE_OB
 use crate::chart_units::{laplace_closure_chart_units, ChartUnit};
 use crate::episode::{EpisodeDriver, EpisodeEnd, EpisodeStop};
 use crate::expectation_maximization::{
-    closed_form_m_step, ConditionalSurrogate, LatentPoint, MuDesign, SubjectLatentSet,
-    SubjectUpdateFailure, SufficientStatistics, SurrogateCoordinate, SurrogatePoint,
+    ConditionalSurrogate, LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure,
+    SufficientStatistics, SurrogateCoordinate, SurrogatePoint,
     CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE,
 };
 use crate::rtr_core::{minimize_on_manifold, RtrCoreConfig};
@@ -354,16 +354,23 @@ impl Driver<'_> {
             return Ok(Some(IterativeTwoStageStop::FailedSubjectUpdate));
         }
         let order = self.policy.execution.reduction();
-        let closed = match SufficientStatistics::accumulate(&sets, &lower, order)
-            .and_then(|stats| closed_form_m_step(&model, &stats, &self.design, order))
-        {
-            Ok(closed) => closed,
-            Err(error) => {
-                record.refusal = Some(crate::result::rejection_detail(&error));
-                self.trace.push(record);
-                return Ok(Some(IterativeTwoStageStop::MStepFailed));
-            }
-        };
+        let closed =
+            match SufficientStatistics::accumulate(&sets, &lower, order).and_then(|stats| {
+                crate::expectation_maximization::m_step::closed_form_m_step_with_prior(
+                    &model,
+                    &stats,
+                    &self.design,
+                    order,
+                    self.run.prior.as_ref().map(|prior| &prior.bound),
+                )
+            }) {
+                Ok(closed) => closed,
+                Err(error) => {
+                    record.refusal = Some(crate::result::rejection_detail(&error));
+                    self.trace.push(record);
+                    return Ok(Some(IterativeTwoStageStop::MStepFailed));
+                }
+            };
         record.population_moves = closed.moves.clone();
 
         // The surrogate's points: the E-step's Gaussians, shifted with the closed form's means.
@@ -406,7 +413,8 @@ impl Driver<'_> {
             base
         } else {
             let mut surrogate =
-                ConditionalSurrogate::new(base, self.population, self.policy, points, coordinates)?;
+                ConditionalSurrogate::new(base, self.population, self.policy, points, coordinates)?
+                    .with_population_prior(self.run.prior.as_ref().map(|prior| &prior.bound));
             let start = surrogate.start();
             let manifold = ProductManifold::new(vec![ManifoldFactor::Real {
                 dimension: start.len(),
@@ -626,6 +634,15 @@ fn finish(mut driver: Driver<'_>, end: EpisodeEnd) -> Result<IterativeTwoStageFi
     }
     let objective = driver.run.objective;
     let finite_accepted_point = objective.is_finite() && failures.is_empty();
+    // The stage's MAP target (issue #202): LaplaceContinuous plus the prior, with its parts.
+    let population_prior = match &driver.run.prior {
+        Some(prior) => Some(Box::new(prior.resolved.record(
+            &evaluation.objective_name,
+            driver.run.likelihood_objective(),
+            &prior.resolved.factor_values_at_plan(&model)?,
+        ))),
+        None => None,
+    };
     let mut boundary_diagnostics = Vec::new();
     if driver.stop == IterativeTwoStageStop::LaplaceIncrease {
         boundary_diagnostics.push(
@@ -708,5 +725,6 @@ fn finish(mut driver: Driver<'_>, end: EpisodeEnd) -> Result<IterativeTwoStageFi
         latent_seed,
         held: model.held_parameter_request(),
         execution: (!policy.execution.is_default()).then(|| policy.execution.provenance()),
+        population_prior,
     })
 }

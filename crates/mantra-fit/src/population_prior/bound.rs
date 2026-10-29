@@ -168,6 +168,11 @@ impl BoundPopulationPrior {
             .record(objective_name, likelihood, &self.factor_values(x)?))
     }
 
+    /// The resolved factors this prior binds.
+    pub(crate) fn resolved_factors(&self) -> Vec<super::resolve::ResolvedFactor> {
+        self.resolved.factors.clone()
+    }
+
     fn gather(&self, factor: usize, x: &[f64]) -> Vec<f64> {
         self.indices[factor].iter().map(|&i| x[i]).collect()
     }

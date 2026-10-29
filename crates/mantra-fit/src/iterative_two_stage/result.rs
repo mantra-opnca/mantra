@@ -145,4 +145,9 @@ pub struct IterativeTwoStageFitResult {
     pub held: Option<mantra_model::held::HeldParameterRequest>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub execution: Option<mantra_types::ExecutionProvenance>,
+    /// The declared population prior the stage maximized the posterior under (issue #202): its
+    /// M-step is the conjugate MAP update, its acceptance compares LaplaceContinuous plus the
+    /// prior, and `objective` is that sum. Omitted for every stage without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub population_prior: Option<Box<crate::population_prior::PopulationPriorRecord>>,
 }

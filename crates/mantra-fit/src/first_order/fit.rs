@@ -148,25 +148,83 @@ fn theta_units(plan: &ExecutableModelPlan, layout: &FirstOrderParameterLayout) -
     units
 }
 
-/// One evaluated point of the episode.
+/// One evaluated point of the episode: the law's evaluation and, under a population prior
+/// (issue #202), the objective the episode minimizes, its score and its metric: the law's plus
+/// the prior's value, gradient and positive semidefinite metric.
 struct Point {
     plan: ExecutableModelPlan,
     theta: Vec<f64>,
     evaluation: FirstOrderEvaluation,
+    /// The prior's value, gradient and metric at `theta`; `None` without a prior.
+    prior: Option<(f64, Vec<f64>, Vec<Vec<f64>>)>,
+    score: Vec<f64>,
+    fisher: Vec<Vec<f64>>,
 }
 
 impl Point {
-    fn value(&self) -> f64 {
+    fn new(
+        plan: ExecutableModelPlan,
+        theta: Vec<f64>,
+        evaluation: FirstOrderEvaluation,
+        prior: Option<&crate::population_prior::BoundPopulationPrior>,
+    ) -> Result<Self> {
+        let mut score = evaluation.score.clone().unwrap_or_default();
+        let mut fisher = evaluation
+            .fisher
+            .as_ref()
+            .map(|f| f.values.clone())
+            .unwrap_or_default();
+        let prior = match prior {
+            Some(prior) if !score.is_empty() => {
+                let term = prior.term(&theta)?;
+                let mut metric = vec![vec![0.0; theta.len()]; theta.len()];
+                prior.add_metric(&theta, &mut metric)?;
+                for (value, add) in score.iter_mut().zip(&term.gradient) {
+                    *value += add;
+                }
+                for (row, add_row) in fisher.iter_mut().zip(&metric) {
+                    for (value, add) in row.iter_mut().zip(add_row) {
+                        *value += add;
+                    }
+                }
+                Some((term.value, term.gradient, metric))
+            }
+            _ => None,
+        };
+        Ok(Self {
+            plan,
+            theta,
+            evaluation,
+            prior,
+            score,
+            fisher,
+        })
+    }
+
+    /// The law's own value.
+    fn likelihood(&self) -> f64 {
         self.evaluation
             .value
             .expect("a point is a complete evaluation")
     }
 
+    fn value(&self) -> f64 {
+        match &self.prior {
+            Some((prior, _, _)) => self.likelihood() + prior,
+            None => self.likelihood(),
+        }
+    }
+
     fn score(&self) -> &[f64] {
-        self.evaluation.score.as_deref().expect("a full evaluation")
+        &self.score
     }
 
     fn fisher(&self) -> &[Vec<f64>] {
+        &self.fisher
+    }
+
+    /// The law's own Fisher information, without the prior's metric.
+    fn law_fisher(&self) -> &[Vec<f64>] {
         &self
             .evaluation
             .fisher
@@ -201,6 +259,8 @@ struct Episode<'a> {
     floor: f64,
     evaluations: usize,
     pivot_refusals: usize,
+    /// The fit's population prior (issue #202), in the law's theta order.
+    prior: Option<crate::population_prior::BoundPopulationPrior>,
 }
 
 impl Episode<'_> {
@@ -256,11 +316,12 @@ impl Episode<'_> {
                 detail,
             });
         }
-        let point = Point {
-            plan,
-            theta,
-            evaluation,
-        };
+        let point = Point::new(plan, theta, evaluation, self.prior.as_ref()).map_err(|error| {
+            TrialRefusal {
+                refusal: FisherRaoRefusal::IncompleteEvaluation,
+                detail: error.to_string(),
+            }
+        })?;
         if !point.value().is_finite() {
             return Err(TrialRefusal {
                 refusal: FisherRaoRefusal::NonFiniteTrialObjective,
@@ -377,6 +438,12 @@ pub fn fit_first_order_gaussian(
     let floor = config.covariance_pivot_floor()?;
     let layout = mantra_information::first_order_gaussian_layout(initial)?;
     let map = FirstOrderChartMap::new(initial, &layout)?;
+    let prior = crate::population_prior::bound_for(
+        config,
+        initial,
+        map.template.layout(),
+        crate::population_prior::VectorOrder::Theta,
+    )?;
     let mut episode = Episode {
         base: initial,
         population,
@@ -390,6 +457,7 @@ pub fn fit_first_order_gaussian(
         floor,
         evaluations: 0,
         pivot_refusals: 0,
+        prior,
     };
     let start = episode.map.theta_of(initial)?;
     let (plan, theta) = episode.map.plan_at(initial, &start)?;
@@ -421,11 +489,7 @@ pub fn fit_first_order_gaussian(
             diagnostics,
         ));
     }
-    let point = Point {
-        plan,
-        theta,
-        evaluation,
-    };
+    let point = Point::new(plan, theta, evaluation, episode.prior.as_ref())?;
     run(episode, point)
 }
 
@@ -682,8 +746,9 @@ fn run(mut episode: Episode<'_>, mut point: Point) -> Result<FirstOrderFitResult
     .ok();
     // A variance or residual scale whose coordinate the Fisher information does not inform, in
     // chart units, is collapsed: its value is not estimated by this objective.
+    // Read from the law's own information: what the data identify, not what a prior holds.
     let units = theta_units(&point.plan, &episode.layout);
-    let fisher = point.fisher().to_vec();
+    let fisher = point.law_fisher().to_vec();
     for c in crate::metric_blocks::uninformed_coordinates(&fisher, &units) {
         let name = &episode.layout.parameters[c];
         if !episode.layout.span(FirstOrderBlock::Fixed).contains(&c) {
@@ -701,8 +766,16 @@ fn run(mut episode: Episode<'_>, mut point: Point) -> Result<FirstOrderFitResult
             stop.name()
         ));
     }
+    let population_prior = match (&episode.prior, &point.prior) {
+        (Some(prior), Some(_)) => Some(Box::new(prior.record(
+            &point.theta,
+            episode.law.objective_name(),
+            point.likelihood(),
+        )?)),
+        _ => None,
+    };
     let plan = point.plan;
-    Ok(finish(
+    let mut result = finish(
         &episode,
         plan,
         point.evaluation,
@@ -713,7 +786,12 @@ fn run(mut episode: Episode<'_>, mut point: Point) -> Result<FirstOrderFitResult
         trace,
         spectrum,
         diagnostics,
-    ))
+    );
+    if population_prior.is_some() {
+        result.metric.push_str(crate::population_prior::METRIC_NOTE);
+    }
+    result.population_prior = population_prior;
+    Ok(result)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -778,6 +856,7 @@ fn finish(
         uncertainty,
         conditional_modes,
         conditional_hessian_audit,
+        population_prior: None,
     }
 }
 

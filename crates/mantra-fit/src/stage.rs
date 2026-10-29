@@ -231,6 +231,18 @@ impl StageResult {
     }
 }
 
+/// The objective a stage minimized: its own, or `map(...)` of it under a population prior (issue
+/// #202), whose `objective` is the likelihood plus the prior.
+fn map_name(
+    prior: Option<&crate::population_prior::PopulationPriorRecord>,
+    objective_name: &str,
+) -> String {
+    match prior {
+        Some(record) => record.objective.clone(),
+        None => objective_name.to_string(),
+    }
+}
+
 fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> StageHeader {
     match payload {
         StagePayload::MarginalFit(fit) => {
@@ -241,7 +253,10 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
             let gradient_evaluations = fit.iterations.iter().map(|i| i.evaluations.gradient).sum();
             StageHeader {
                 stage_id: stage_id.into(),
-                objective_name: evaluation.objective_name.clone(),
+                objective_name: map_name(
+                    fit.population_prior.as_deref(),
+                    &evaluation.objective_name,
+                ),
                 population_objective: PopulationObjective::MarginalIntegral,
                 optimizer: fit.optimizer.clone(),
                 metric: fit.metric.clone(),
@@ -281,7 +296,10 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
             let (active, held) = identities(&fit.model, fit.held.as_ref());
             StageHeader {
                 stage_id: stage_id.into(),
-                objective_name: fit.evaluation.declaration.objective_name.clone(),
+                objective_name: map_name(
+                    fit.population_prior.as_deref(),
+                    &fit.evaluation.declaration.objective_name,
+                ),
                 // The law the evaluation declares, the prior-moment law by its rule (issue
                 // #222), never relabelled as the first-order law.
                 population_objective: PopulationObjective::of_law(
