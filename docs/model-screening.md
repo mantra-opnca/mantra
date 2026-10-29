@@ -140,7 +140,7 @@ allows, and every record names its evaluation point.
 6. **Policy** (`decisions`): see below.
 
 The **comparison** (`comparison`) is the project comparison's body (`docs/project-contract.md`
-§14) over the fitted candidates with the policy's reference first: the seven checks as the values
+§14) over the fitted candidates with the policy's reference first: the eight checks as the values
 they compared, the ranking and uncertainty verdicts, every compared result and the per-subject
 differences. The likelihood-treatment check compares treatment *classes*, so a proportional and a
 combined residual error rank as two models under one treatment. Under `--record-run` the project
