@@ -664,6 +664,15 @@
   "population-prior": {
    "class": "core"
   },
+  "population-prior-held-out": {
+   "class": "heavy"
+  },
+  "population-prior-pilot": {
+   "class": "heavy"
+  },
+  "population-prior-study-smoke": {
+   "class": "core"
+  },
   "population-screening": {
    "class": "core"
   },

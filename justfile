@@ -1023,6 +1023,26 @@ population-prior:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/population_prior_evidence.py .
     python3 validation/scripts/render_population_prior.py .
 
+# Issue #202's preregistered simulation study, smoke slice: two replicates of every scenario and arm
+# (`validation/population_prior/PROTOCOL.md`), every planned fit counted; decides nothing. A few
+# seconds with the release build.
+population-prior-study-smoke:
+    python3 validation/scripts/population_prior_study.py . --phase smoke
+
+# On demand (issue #202): the study's pilot on development seeds, which sets the thresholds the
+# protocol freezes; it applies none. Writes reports/study_pilot.json and the README's pilot table.
+population-prior-pilot:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/population_prior_study.py . --phase pilot
+    python3 validation/scripts/render_population_prior.py .
+
+# On demand (issue #202): the held-out study. Refuses to run until protocol.json is frozen with its
+# own digest. Writes reports/study.json and the README's study tables.
+population-prior-held-out:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/population_prior_study.py . --phase held_out
+    python3 validation/scripts/render_population_prior.py .
+
 # Issue #305's poor-start ablation, smoke slice: the linear mixed model's ordinary and one adverse
 # start through every arm (`validation/first_order_recovery/PROTOCOL.md`), every planned run
 # counted; decides nothing. A few seconds with the release build.
@@ -1463,6 +1483,7 @@ validation-serial:
     just first-order-gaussian
     just iterative-two-stage
     just population-prior
+    just population-prior-study-smoke
     just first-order-recovery-smoke
     just design-criteria
     just design-constraints

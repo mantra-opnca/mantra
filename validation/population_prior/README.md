@@ -174,3 +174,53 @@ fit of the events a prior was made from) are `crates/mantra-cli/tests/population
 | NONMEM's flat sentinel df = -(q + 1) | yes | validation error: population prior: factor 0: validation error: population prior: an inverse-Wishart on a 3 x 3 unit is proper only for df > 2; got -4. NONMEM's flat sentinel df = -(q + 1) is not a distribution: declare a `flat` factor for an improper uniform prior |
 | a block id the model does not have | yes | validation error: population prior: `OTHER` is not a random-effect block of the model (factor 0, inverse_wishart over ["ETA_CL", "ETA_V", "ETA_KA"]) |
 <!-- refusals:end -->
+
+## 7. The preregistered study
+
+`PROTOCOL.md` and `protocol.json`: seven scenarios (prior-calibrated, conflicting, sparse,
+prior-dominated, misspecified family, boundary, sequential) on data NumPy generates from a
+one-compartment oral model in closed form, the unpenalized fit, the MAP fit and the control of
+holding the fixed effects at the prior's centre, every failure and unconverged fit in its arm's
+denominator. Coverage is of the 95% Wald interval from the covariance an arm is qualified by
+(`posterior_local` under a prior), every replicate counted (a failed fit is a miss). The pilot runs
+on development seeds and sets the thresholds; the held-out phase runs only under the frozen protocol.
+
+### Pilot
+
+<!-- study-pilot:start -->
+pilot phase, 20 replicates per scenario, protocol not frozen (sha256 91738ffe8378), 20.5 s.
+
+| scenario | arm | converged of replicates | log CL: bias / RMSE / coverage | log V: bias / RMSE / coverage | log Ka: bias / RMSE / coverage | Ka variance: bias / RMSE | mean abs difference from pooled (log CL, log V, log Ka, three variances) |
+|---|---|---|---:|---:|---:|---:|---|
+| S1_calibrated | `map` | 20/20 (0 failed, 0 unconverged) | -0.020 / 0.051 / 0.95 | +0.005 / 0.036 / 0.95 | -0.004 / 0.068 / 0.90 | -0.0102 / 0.0447 | - |
+| S1_calibrated | `mle` | 20/20 (0 failed, 0 unconverged) | -0.020 / 0.057 / 0.90 | +0.004 / 0.034 / 0.95 | -0.010 / 0.070 / 0.95 | -0.0113 / 0.0440 | - |
+| S1_calibrated | `naive_held` | 20/20 (0 failed, 0 unconverged) | -0.024 / 0.172 / 0.00 | +0.035 / 0.178 / 0.00 | +0.007 / 0.151 / 0.00 | +0.0151 / 0.0539 | - |
+| S2_conflicting | `map` | 20/20 (0 failed, 0 unconverged) | +0.072 / 0.089 / 0.75 | -0.008 / 0.036 / 0.90 | +0.006 / 0.066 / 0.95 | -0.0031 / 0.0500 | - |
+| S2_conflicting | `mle` | 20/20 (0 failed, 0 unconverged) | +0.018 / 0.063 / 0.85 | -0.011 / 0.039 / 0.90 | +0.006 / 0.084 / 0.95 | -0.0035 / 0.0500 | - |
+| S2_conflicting | `naive_held` | 20/20 (0 failed, 0 unconverged) | +0.450 / 0.450 / 0.00 | +0.000 / 0.000 / 0.00 | +0.000 / 0.000 / 0.00 | +0.0034 / 0.0523 | - |
+| S3_sparse | `map` | 7/20 (8 failed, 5 unconverged) | -0.074 / 0.101 / 0.30 | -0.002 / 0.052 / 0.35 | -0.013 / 0.041 / 0.35 | -0.0756 / 0.0973 | - |
+| S3_sparse | `mle` | 4/20 (8 failed, 8 unconverged) | -0.045 / 0.084 / 0.15 | -0.261 / 0.441 / 0.10 | -0.490 / 0.683 / 0.10 | -0.0088 / 0.1157 | - |
+| S3_sparse | `naive_held` | 16/20 (0 failed, 4 unconverged) | +0.000 / 0.000 / 0.00 | +0.000 / 0.000 / 0.00 | +0.000 / 0.000 / 0.00 | -0.0669 / 0.1276 | - |
+| S4_prior_dominated | `map` | 19/20 (0 failed, 1 unconverged) | -0.010 / 0.051 / 0.95 | -0.021 / 0.043 / 0.85 | +0.005 / 0.025 / 0.95 | -0.0402 / 0.1183 | - |
+| S4_prior_dominated | `mle` | 5/20 (0 failed, 15 unconverged) | -0.008 / 0.100 / 0.20 | +0.019 / 0.096 / 0.20 | +3.059 / 7.376 / 0.20 | -0.1600 / 0.1600 | - |
+| S4_prior_dominated | `naive_held` | 19/20 (1 failed, 0 unconverged) | +0.000 / 0.000 / 0.00 | +0.000 / 0.000 / 0.00 | +0.000 / 0.000 / 0.00 | -0.0367 / 0.0988 | - |
+| S5_misspecified | `map` | 20/20 (0 failed, 0 unconverged) | -0.015 / 0.055 / 0.95 | -0.009 / 0.028 / 1.00 | -0.008 / 0.067 / 1.00 | -0.0027 / 0.0488 | - |
+| S5_misspecified | `mle` | 20/20 (0 failed, 0 unconverged) | -0.017 / 0.060 / 0.95 | -0.010 / 0.030 / 0.95 | -0.012 / 0.085 / 0.95 | -0.0031 / 0.0485 | - |
+| S5_misspecified | `naive_held` | 20/20 (0 failed, 0 unconverged) | -0.006 / 0.156 / 0.00 | +0.000 / 0.000 / 0.00 | +0.000 / 0.000 / 0.00 | +0.0042 / 0.0502 | - |
+| S6_boundary | `map` | 20/20 (0 failed, 0 unconverged) | +0.003 / 0.039 / 1.00 | +0.003 / 0.037 / 0.95 | +0.003 / 0.028 / 1.00 | +0.0269 / 0.0270 | - |
+| S6_boundary | `mle` | 20/20 (0 failed, 0 unconverged) | +0.003 / 0.044 / 1.00 | +0.004 / 0.039 / 0.95 | +0.000 / 0.030 / 0.95 | +0.0012 / 0.0042 | - |
+| S6_boundary | `naive_held` | 20/20 (0 failed, 0 unconverged) | +0.000 / 0.000 / 0.00 | +0.000 / 0.000 / 0.00 | +0.000 / 0.000 / 0.00 | +0.0012 / 0.0041 | - |
+| S7_sequential | `map_chart` | 7/20 (3 failed, 10 unconverged) | -0.003 / 0.032 / 0.25 | +0.010 / 0.037 / 0.25 | +0.021 / 0.054 / 0.20 | -0.0799 / 0.1056 | 0.011 0.005 0.009 0.042 0.036 0.095 |
+| S7_sequential | `map_chart_omega_karlsson` | 16/20 (0 failed, 4 unconverged) | -0.000 / 0.037 / 0.80 | -0.003 / 0.043 / 0.60 | +0.017 / 0.062 / 0.75 | -0.0269 / 0.0451 | 0.005 0.003 0.009 0.008 0.004 0.013 |
+| S7_sequential | `map_chart_omega_n` | 15/20 (2 failed, 3 unconverged) | +0.002 / 0.037 / 0.70 | -0.002 / 0.044 / 0.55 | +0.024 / 0.060 / 0.70 | -0.0226 / 0.0439 | 0.006 0.003 0.010 0.008 0.004 0.010 |
+| S7_sequential | `map_natural` | 6/20 (2 failed, 12 unconverged) | -0.004 / 0.033 / 0.30 | -0.012 / 0.039 / 0.20 | +0.004 / 0.056 / 0.25 | -0.1207 / 0.1249 | 0.011 0.003 0.006 0.045 0.051 0.098 |
+| S7_sequential | `mle` | 1/20 (11 failed, 8 unconverged) | -0.000 / 0.000 / 0.05 | -0.002 / 0.002 / 0.05 | +0.005 / 0.005 / 0.05 | -0.1600 / 0.1600 | 0.035 0.023 0.089 0.053 0.059 0.119 |
+| S7_sequential | `pooled` | 20/20 (0 failed, 0 unconverged) | +0.005 / 0.034 / 1.00 | -0.002 / 0.039 / 0.90 | +0.013 / 0.058 / 1.00 | -0.0096 / 0.0426 | - |
+<!-- study-pilot:end -->
+
+### Held out
+
+<!-- study-held-out:start -->
+Not run yet.
+<!-- study-held-out:end -->
+

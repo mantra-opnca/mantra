@@ -2027,6 +2027,11 @@
    "after": [],
    "command": "just population-prior",
    "seconds": 6.0
+  },
+  {
+   "after": [],
+   "command": "just population-prior-study-smoke",
+   "seconds": 5.0
   }
  ],
  "epilogue": [
