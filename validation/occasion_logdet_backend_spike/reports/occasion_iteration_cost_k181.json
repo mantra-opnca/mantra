@@ -1,0 +1,23 @@
+{
+  "head": "41e41baae33bbcc769b5f48cb765138aaf3d9413",
+  "inner_newton_iterations": {
+    "at_mode": 300,
+    "cold": 2343,
+    "trial": 1180
+  },
+  "mode_search_share": 0.11762754305544482,
+  "model": "validation/iov_fitting/fixtures/large_scale_ka_occasion_initial.model.json",
+  "objective": 1287.4611711917814,
+  "schema": "mantra.validation.occasion-iteration-cost/v1",
+  "seconds": {
+    "at_mode": 1.3860747500000001,
+    "closure": 35.4474585,
+    "cold": 11.199250208,
+    "iteration": 69.008539209,
+    "metric": 28.215925292,
+    "trial": 5.345155417
+  },
+  "subjects": 300,
+  "threads": 14,
+  "working_tree_dirty": false
+}

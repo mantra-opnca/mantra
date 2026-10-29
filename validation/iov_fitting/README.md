@@ -234,7 +234,20 @@ profiles the same cohort at fixed θ and Ω). The fitter, its metric (block-diag
 iterations, 360 MB).
 
 <!-- k181:start -->
-Not run yet (`just on-demand iov-fit-k181`).
+Computed at `41e41baae3` (clean tree), `rtr[occasion; warm_start_with_predictor]`, default threads.
+
+|  | K = 181 occasion fit |
+|---|---:|
+| subjects | 300 |
+| converged | yes |
+| iterations | 59 |
+| objective (start, final) | 1271.7953, 1061.2504 |
+| final gradient norm | 4.69e-06 |
+| `π²` (start 0.1; the data hold no IOV) | 0.003656 |
+| subjects whose mode search had not converged at the end | 0 |
+| objective evaluations, closure evaluations | 60, 44 |
+| inner Newton iterations | 61341 |
+| wall time | 49.2 min (50 s per iteration) |
 <!-- k181:end -->
 
 Run with `just on-demand iov-fit-k181` (`validation/scripts/iov_fit_k181.py`); the fit's own output

@@ -1,0 +1,413 @@
+{
+ "schema": "mantra.validation.iov-fit-k181/v1",
+ "argv": [
+  "fit",
+  "validation/iov_fitting/fixtures/large_scale_ka_occasion_initial.model.json",
+  "validation/large_scale/fixtures/sparse_multidose_study.events.json",
+  "--max-iterations",
+  "150",
+  "--no-uncertainty",
+  "--output",
+  "/Users/jprybylski/mantra/target/iov_fit_k181/fit.json"
+ ],
+ "subjects": 300,
+ "converged": true,
+ "iterations": 59,
+ "max_iterations": 150,
+ "objective": 1061.2503900977094,
+ "start_objective": 1271.7952579991804,
+ "final_gradient_norm": 4.694394269021719e-06,
+ "non_converged_subjects": 0,
+ "counters": {
+  "objective_evaluations": 60,
+  "closure_evaluations": 44,
+  "inner_newton_iterations": 61341
+ },
+ "wall_seconds": 2954.5805638749152,
+ "optimizer": "rtr[occasion; warm_start_with_predictor]",
+ "metric": "riemannian trust region (block-diagonal [fixed; omega; pi; residual] expected-information metric, cross blocks dropped) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature plus a symmetric-rank-one secant estimate of the Laplace log-determinant curvature; log-determinant gradient: central finite difference (step 1e-4) along the implicit-function-theorem mode path, no mode re-solve; inner treatment: warm_start_with_predictor",
+ "parameters": {
+  "CL": 0.9937394231426359,
+  "V": 9.994199197546285,
+  "Ka": 0.8114547267363384,
+  "SIGMA_ADD": 0.02181851146738224,
+  "SIGMA_PROP": 0.10022789032305784
+ },
+ "omega": [
+  [
+   0.08945614466488276,
+   0.020149287818067792,
+   0.0024047200240640675
+  ],
+  [
+   0.020149287818067792,
+   0.030419851950726825,
+   -0.0066314814611910635
+  ],
+  [
+   0.0024047200240640675,
+   -0.0066314814611910635,
+   0.049231026022810515
+  ]
+ ],
+ "pi_variance": 0.0036560965816320483,
+ "boundary_diagnostics": [],
+ "trace": [
+  {
+   "iteration": 0,
+   "objective": 1271.7952579991804,
+   "gradient_norm": 15.19934728147939,
+   "trust_region_radius": 1.0
+  },
+  {
+   "iteration": 1,
+   "objective": 1243.8702064360423,
+   "gradient_norm": 13.10605206525804,
+   "trust_region_radius": 2.0
+  },
+  {
+   "iteration": 2,
+   "objective": 1200.2224724775556,
+   "gradient_norm": 9.32301453579901,
+   "trust_region_radius": 4.0
+  },
+  {
+   "iteration": 3,
+   "objective": 1156.9954702630214,
+   "gradient_norm": 2.610647275514433,
+   "trust_region_radius": 8.0
+  },
+  {
+   "iteration": 4,
+   "objective": 1156.9954702630214,
+   "gradient_norm": 2.610647275514433,
+   "trust_region_radius": 16.0
+  },
+  {
+   "iteration": 5,
+   "objective": 1151.5426228397157,
+   "gradient_norm": 1.2048802399778942,
+   "trust_region_radius": 4.0
+  },
+  {
+   "iteration": 6,
+   "objective": 1150.5060430099236,
+   "gradient_norm": 2.1241696406850012,
+   "trust_region_radius": 4.0
+  },
+  {
+   "iteration": 7,
+   "objective": 1146.1669380430674,
+   "gradient_norm": 1.4919158267580308,
+   "trust_region_radius": 4.0
+  },
+  {
+   "iteration": 8,
+   "objective": 1146.1669380430674,
+   "gradient_norm": 1.4919158267580308,
+   "trust_region_radius": 8.0
+  },
+  {
+   "iteration": 9,
+   "objective": 1143.7267401645481,
+   "gradient_norm": 1.2917863170960882,
+   "trust_region_radius": 2.0
+  },
+  {
+   "iteration": 10,
+   "objective": 1140.9280429203736,
+   "gradient_norm": 1.250808306743418,
+   "trust_region_radius": 4.0
+  },
+  {
+   "iteration": 11,
+   "objective": 1140.9280429203736,
+   "gradient_norm": 1.250808306743418,
+   "trust_region_radius": 8.0
+  },
+  {
+   "iteration": 12,
+   "objective": 1139.703170649997,
+   "gradient_norm": 0.9222659394755643,
+   "trust_region_radius": 2.0
+  },
+  {
+   "iteration": 13,
+   "objective": 1137.5975108948712,
+   "gradient_norm": 1.0350054004466496,
+   "trust_region_radius": 4.0
+  },
+  {
+   "iteration": 14,
+   "objective": 1133.424891213701,
+   "gradient_norm": 0.9201632938376632,
+   "trust_region_radius": 8.0
+  },
+  {
+   "iteration": 15,
+   "objective": 1128.4099624177659,
+   "gradient_norm": 2.8015947973261706,
+   "trust_region_radius": 16.0
+  },
+  {
+   "iteration": 16,
+   "objective": 1119.5995025665634,
+   "gradient_norm": 1.8696782785575319,
+   "trust_region_radius": 16.0
+  },
+  {
+   "iteration": 17,
+   "objective": 1104.6378383263575,
+   "gradient_norm": 2.132315828811727,
+   "trust_region_radius": 32.0
+  },
+  {
+   "iteration": 18,
+   "objective": 1104.6378383263575,
+   "gradient_norm": 2.132315828811727,
+   "trust_region_radius": 64.0
+  },
+  {
+   "iteration": 19,
+   "objective": 1104.6378383263575,
+   "gradient_norm": 2.132315828811727,
+   "trust_region_radius": 16.0
+  },
+  {
+   "iteration": 20,
+   "objective": 1104.0030916179687,
+   "gradient_norm": 2.6076260710973096,
+   "trust_region_radius": 4.0
+  },
+  {
+   "iteration": 21,
+   "objective": 1102.2890019101494,
+   "gradient_norm": 1.7361537185760922,
+   "trust_region_radius": 1.0
+  },
+  {
+   "iteration": 22,
+   "objective": 1100.8229072216,
+   "gradient_norm": 1.2482932907000721,
+   "trust_region_radius": 2.0
+  },
+  {
+   "iteration": 23,
+   "objective": 1100.8229072216,
+   "gradient_norm": 1.2482932907000721,
+   "trust_region_radius": 4.0
+  },
+  {
+   "iteration": 24,
+   "objective": 1100.0645104912503,
+   "gradient_norm": 0.6917806482707661,
+   "trust_region_radius": 1.0
+  },
+  {
+   "iteration": 25,
+   "objective": 1099.6138129344567,
+   "gradient_norm": 1.1064456048383786,
+   "trust_region_radius": 2.0
+  },
+  {
+   "iteration": 26,
+   "objective": 1098.5939381088983,
+   "gradient_norm": 0.6936112400683269,
+   "trust_region_radius": 2.0
+  },
+  {
+   "iteration": 27,
+   "objective": 1097.1324462882549,
+   "gradient_norm": 1.2248547010280944,
+   "trust_region_radius": 4.0
+  },
+  {
+   "iteration": 28,
+   "objective": 1093.3916879706574,
+   "gradient_norm": 0.9348300551301313,
+   "trust_region_radius": 8.0
+  },
+  {
+   "iteration": 29,
+   "objective": 1087.8795095239238,
+   "gradient_norm": 1.8206354153456996,
+   "trust_region_radius": 16.0
+  },
+  {
+   "iteration": 30,
+   "objective": 1078.107903576372,
+   "gradient_norm": 2.522401258817861,
+   "trust_region_radius": 32.0
+  },
+  {
+   "iteration": 31,
+   "objective": 1067.1897077126587,
+   "gradient_norm": 2.8879290126310955,
+   "trust_region_radius": 64.0
+  },
+  {
+   "iteration": 32,
+   "objective": 1065.102751038442,
+   "gradient_norm": 3.076455098711992,
+   "trust_region_radius": 100.0
+  },
+  {
+   "iteration": 33,
+   "objective": 1064.9672837726082,
+   "gradient_norm": 2.951728345231128,
+   "trust_region_radius": 100.0
+  },
+  {
+   "iteration": 34,
+   "objective": 1064.7624017330406,
+   "gradient_norm": 2.8507716661977653,
+   "trust_region_radius": 100.0
+  },
+  {
+   "iteration": 35,
+   "objective": 1064.7624017330406,
+   "gradient_norm": 2.8507716661977653,
+   "trust_region_radius": 100.0
+  },
+  {
+   "iteration": 36,
+   "objective": 1064.7624017330406,
+   "gradient_norm": 2.8507716661977653,
+   "trust_region_radius": 25.0
+  },
+  {
+   "iteration": 37,
+   "objective": 1064.7624017330406,
+   "gradient_norm": 2.8507716661977653,
+   "trust_region_radius": 6.25
+  },
+  {
+   "iteration": 38,
+   "objective": 1064.7624017330406,
+   "gradient_norm": 2.8507716661977653,
+   "trust_region_radius": 1.5625
+  },
+  {
+   "iteration": 39,
+   "objective": 1064.4530522009418,
+   "gradient_norm": 2.674819292923816,
+   "trust_region_radius": 0.390625
+  },
+  {
+   "iteration": 40,
+   "objective": 1064.335220563838,
+   "gradient_norm": 2.4666996734853726,
+   "trust_region_radius": 0.78125
+  },
+  {
+   "iteration": 41,
+   "objective": 1064.2951424283162,
+   "gradient_norm": 2.500585266721887,
+   "trust_region_radius": 0.78125
+  },
+  {
+   "iteration": 42,
+   "objective": 1064.2880576895388,
+   "gradient_norm": 2.496542301080967,
+   "trust_region_radius": 0.78125
+  },
+  {
+   "iteration": 43,
+   "objective": 1062.6680663956893,
+   "gradient_norm": 1.3956235075228258,
+   "trust_region_radius": 0.78125
+  },
+  {
+   "iteration": 44,
+   "objective": 1061.716459883476,
+   "gradient_norm": 0.37009161503398447,
+   "trust_region_radius": 1.5625
+  },
+  {
+   "iteration": 45,
+   "objective": 1061.4885066682216,
+   "gradient_norm": 0.13972950814846088,
+   "trust_region_radius": 3.125
+  },
+  {
+   "iteration": 46,
+   "objective": 1061.319605524843,
+   "gradient_norm": 0.1661859161341325,
+   "trust_region_radius": 6.25
+  },
+  {
+   "iteration": 47,
+   "objective": 1061.2504504734347,
+   "gradient_norm": 0.010917083366310242,
+   "trust_region_radius": 12.5
+  },
+  {
+   "iteration": 48,
+   "objective": 1061.2503920257464,
+   "gradient_norm": 0.0019075416571997727,
+   "trust_region_radius": 12.5
+  },
+  {
+   "iteration": 49,
+   "objective": 1061.2503920257464,
+   "gradient_norm": 0.0019075416571997727,
+   "trust_region_radius": 12.5
+  },
+  {
+   "iteration": 50,
+   "objective": 1061.2503920257464,
+   "gradient_norm": 0.0019075416571997727,
+   "trust_region_radius": 3.125
+  },
+  {
+   "iteration": 51,
+   "objective": 1061.2503920257464,
+   "gradient_norm": 0.0019075416571997727,
+   "trust_region_radius": 0.78125
+  },
+  {
+   "iteration": 52,
+   "objective": 1061.2503920257464,
+   "gradient_norm": 0.0019075416571997727,
+   "trust_region_radius": 0.1953125
+  },
+  {
+   "iteration": 53,
+   "objective": 1061.2503920257464,
+   "gradient_norm": 0.0019075416571997727,
+   "trust_region_radius": 0.048828125
+  },
+  {
+   "iteration": 54,
+   "objective": 1061.2503920257464,
+   "gradient_norm": 0.0019075416571997727,
+   "trust_region_radius": 0.01220703125
+  },
+  {
+   "iteration": 55,
+   "objective": 1061.250390930042,
+   "gradient_norm": 0.001146732617382649,
+   "trust_region_radius": 0.0030517578125
+  },
+  {
+   "iteration": 56,
+   "objective": 1061.2503903684883,
+   "gradient_norm": 0.00016175371619159815,
+   "trust_region_radius": 0.0030517578125
+  },
+  {
+   "iteration": 57,
+   "objective": 1061.2503901590187,
+   "gradient_norm": 0.00014672369240403797,
+   "trust_region_radius": 0.006103515625
+  },
+  {
+   "iteration": 58,
+   "objective": 1061.2503900977094,
+   "gradient_norm": 4.694394269021719e-06,
+   "trust_region_radius": 0.01220703125
+  }
+ ],
+ "head": "41e41baae33bbcc769b5f48cb765138aaf3d9413",
+ "working_tree_dirty": false
+}

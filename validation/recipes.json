@@ -937,6 +937,13 @@
    ],
    "seconds": 114.1
   },
+  "iov-fit-k181": {
+   "head": "41e41baae33bbcc769b5f48cb765138aaf3d9413",
+   "reports": [
+    "validation/iov_fitting/reports/k181_fit_summary.json"
+   ],
+   "seconds": 2956.1
+  },
   "iov-fit-occasion-spike": {
    "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
    "reports": [
@@ -1166,6 +1173,13 @@
     "validation/nested_random_effects/reports/group_hub_multi_tier_spike.json"
    ],
    "seconds": 193.1
+  },
+  "occasion-iteration-cost-k181": {
+   "head": "41e41baae33bbcc769b5f48cb765138aaf3d9413",
+   "reports": [
+    "validation/occasion_logdet_backend_spike/reports/occasion_iteration_cost_k181.json"
+   ],
+   "seconds": 143.4
   },
   "occasion-logdet-backend-spike": {
    "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",

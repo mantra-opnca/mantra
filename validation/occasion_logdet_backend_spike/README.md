@@ -39,8 +39,8 @@ example binary writes, stamped with the revision it ran at (see [Regenerating](#
 - **Research Question A stays open.** Issues #52 and #182 are closed; the two leads for a next
   attempt are listed under [Open leads](#open-leads).
 - **`generic_ode` support** for the occasion-aware directional third-order contraction is not
-  attempted (the analytical-kernel result already answers the cost question) and is tracked in
-  issue #193 (open).
+  built: issue #193 is closed by the measurement in [Issue #193](#issue-193-is-there-a-use-for-a-generic_ode-contraction),
+  where the inner mode searches an occasion joint step would save are 12% of a K = 181 iteration.
 
 ## Candidate 1: exact directional contraction
 
@@ -280,7 +280,18 @@ the finite difference is never three times dearer. Condition 2 is measured only 
 holds.
 
 <!-- issue-193:start -->
-Not measured yet (`just on-demand occasion-iteration-cost-k181`).
+Measured at `41e41baae3` (clean tree) on the K = 181 fixture's starting point, 300 subjects, 14 threads (`cargo run --release -p mantra-fit --example occasion_iteration_cost`).
+
+| step | seconds | inner Newton iterations |
+|---|---:|---:|
+| cold population evaluation (every mode search from no seed) | 11.2 | 2343 |
+| evaluation seeded at its own modes | 1.4 | 300 |
+| trial: 1% move, seeded at the modes | 5.3 | 1180 |
+| closure (gradient, conditional-term Hessian, log-determinant gradient) | 35.4 |  |
+| metric (expected-information blocks) | 28.2 |  |
+| **one iteration** (trial + closure + metric) | **69.0** |  |
+
+**Condition 1 does not hold**: the mode searches are 12% of an iteration (`(trial + 2 at_mode) / iteration`). Issue #193 is closed: an occasion joint step would save at most that share of an iteration, and condition 2 is not measured.
 <!-- issue-193:end -->
 
 ## Open leads

@@ -1124,10 +1124,13 @@ There is no occasion-level fixture (the IOV substrate is `validation/iov_fitting
    such regime: an optimum on the boundary of the positive-definite cone (§3a), for which
    `--latent-coordinates non-centered` is the declared alternative within this method (§3c).
    (`fit_rtr`'s ungated plateau convergence, the side discovery, is fixed as #178.)
-6. **An occasion-level version: open.** The joint row band exists
+6. **An occasion-level version: not built.** The joint row band exists
    (`conditional_nll_occasion_aware_joint_gradient_hessian`), but the Laplace-at-η merit needs
-   third-order occasion derivatives that do not exist; issue #52 Stage 4's Research Question A is
-   the same gap seen from the other side.
+   third-order occasion derivatives at points that are not modes, which exist only for the
+   analytical one-compartment kernel. Issue #193 measured what such a step could save first: the
+   inner mode searches are 12% of an iteration of the K = 181 occasion fit, the closure and the
+   metric the rest (`validation/occasion_logdet_backend_spike/README.md`, "Issue #193"), so it was
+   closed without building one.
 
 ## 6. Monte Carlo on the calibration ladder
 
