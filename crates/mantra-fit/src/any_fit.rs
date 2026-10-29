@@ -8,18 +8,17 @@
 //! as that result with one more field, `latent_structure`, the tag a reader routes by.
 
 use crate::group_chain_fit::{
-    fit_trust_region_group_chain_experimental, GroupChainFitConfig, GroupChainFitResult,
+    fit_trust_region_group_chain, GroupChainFitConfig, GroupChainFitResult,
 };
 use crate::group_chain_uncertainty::{
     estimate_group_chain_parameter_uncertainty, GroupChainParameterUncertaintyRequest,
 };
-use crate::group_fit::{fit_trust_region_group_experimental, GroupFitConfig, GroupFitResult};
+use crate::group_fit::{fit_trust_region_group, GroupFitConfig, GroupFitResult};
 use crate::group_occasion_fit::{
-    fit_trust_region_group_occasion_experimental, GroupOccasionFitConfig, GroupOccasionFitResult,
+    fit_trust_region_group_occasion, GroupOccasionFitConfig, GroupOccasionFitResult,
 };
 use crate::occasion_fit::{
-    fit_trust_region_occasion_experimental, OccasionFitConfig, OccasionFitResult,
-    OccasionInnerTreatment,
+    fit_trust_region_occasion, OccasionFitConfig, OccasionFitResult, OccasionInnerTreatment,
 };
 use crate::population_prior::PopulationPriorRecord;
 use crate::{
@@ -310,16 +309,16 @@ pub fn fit_resolved(
             fit_with_optimizer(*optimizer, plan, population, policy, config)?,
         )),
         AnyFitConfig::Occasion(config) => AnyFitResult::Occasion(Box::new(
-            fit_trust_region_occasion_experimental(plan, population, policy, config)?,
+            fit_trust_region_occasion(plan, population, policy, config)?,
         )),
-        AnyFitConfig::Group(config) => AnyFitResult::Group(Box::new(
-            fit_trust_region_group_experimental(plan, population, policy, config)?,
-        )),
+        AnyFitConfig::Group(config) => AnyFitResult::Group(Box::new(fit_trust_region_group(
+            plan, population, policy, config,
+        )?)),
         AnyFitConfig::GroupChain(config) => AnyFitResult::GroupChain(Box::new(
-            fit_trust_region_group_chain_experimental(plan, population, policy, config)?,
+            fit_trust_region_group_chain(plan, population, policy, config)?,
         )),
         AnyFitConfig::GroupOccasion(config) => AnyFitResult::GroupOccasion(Box::new(
-            fit_trust_region_group_occasion_experimental(plan, population, policy, config)?,
+            fit_trust_region_group_occasion(plan, population, policy, config)?,
         )),
     })
 }

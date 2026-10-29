@@ -233,8 +233,8 @@ lines.append(
     "On "
     f"{recovery['fits']} independently-seeded cohorts ({recovery['n_groups']} groups x "
     f"{recovery['subjects_per_group']} subjects, 2 occasions per subject, closed-form "
-    "one-compartment kernel), `fit_trust_region_group_occasion_experimental` is fit against the "
-    "naive occasion-only control (`fit_trust_region_occasion_experimental`, no group block at "
+    "one-compartment kernel), `fit_trust_region_group_occasion` is fit against the "
+    "naive occasion-only control (`fit_trust_region_occasion`, no group block at "
     "all) on the *same* data."
 )
 lines.append("")

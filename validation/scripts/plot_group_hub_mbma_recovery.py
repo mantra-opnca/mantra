@@ -162,7 +162,7 @@ lines.append(
     "nesting on individual data -- study, site, patient-type, or any other declared categorical "
     "covariate -- not only the aggregate-data MBMA scenario below. On "
     f"{individual['fits']} independently-seeded `study > individual` cohorts (16 groups x 4 "
-    "subjects, closed-form one-compartment kernel), `fit_trust_region_group_experimental` is fit "
+    "subjects, closed-form one-compartment kernel), `fit_trust_region_group` is fit "
     "against a naive control with no group block at all, on the *same* data."
 )
 lines.append("")

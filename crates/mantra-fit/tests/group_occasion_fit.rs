@@ -1,5 +1,5 @@
 //! Issue #81 axis 1 item C, phase C-vi: the group+occasion production fit entry point
-//! (`mantra_fit::group_occasion_fit::fit_trust_region_group_occasion_experimental`).
+//! (`mantra_fit::group_occasion_fit::fit_trust_region_group_occasion`).
 //!
 //! Generates a synthetic multi-group, multi-occasion cohort under the model's own kernel (no
 //! model misspecification confound) with a plain, MANTRA-independent xorshift RNG (the same
@@ -13,9 +13,7 @@ use mantra_data::{
     CovariateDeclaration, DeclaredValueType, DoseAdministration, EventDeclarations, EventKind,
     EventRecord, MissingnessDeclaration, SegmentedPopulation, SeriesValue, SubjectEvents,
 };
-use mantra_fit::group_occasion_fit::{
-    fit_trust_region_group_occasion_experimental, GroupOccasionFitConfig,
-};
+use mantra_fit::group_occasion_fit::{fit_trust_region_group_occasion, GroupOccasionFitConfig};
 use mantra_fit::FitConfig;
 use mantra_model::{ExecutableModelPlan, RandomEffectLevel, RuntimePolicy};
 use mantra_types::SubjectId;
@@ -228,9 +226,8 @@ fn fit_converges_and_recovers_every_parameter_closer_to_truth_than_the_perturbed
         eta_max_iterations: 100,
         ..RuntimePolicy::default()
     };
-    let result =
-        fit_trust_region_group_occasion_experimental(&start, &population, &policy, &config)
-            .expect("the group+occasion fit runs to completion");
+    let result = fit_trust_region_group_occasion(&start, &population, &policy, &config)
+        .expect("the group+occasion fit runs to completion");
 
     assert!(
         result.converged,
@@ -336,7 +333,7 @@ fn a_group_only_model_is_rejected_by_name() {
         logdet_step: 1e-4,
     };
     let policy = RuntimePolicy::default();
-    let error = fit_trust_region_group_occasion_experimental(&plan, &population, &policy, &config)
+    let error = fit_trust_region_group_occasion(&plan, &population, &policy, &config)
         .expect_err("a group-only plan (no occasion block) must be rejected, not silently fit");
     assert!(error.to_string().contains("occasion-level"), "{error}");
 }
@@ -399,7 +396,7 @@ fn fits_a_subject_level_residual_effect_binding() {
         logdet_step: 1e-4,
     };
     let policy = RuntimePolicy::default();
-    let result = fit_trust_region_group_occasion_experimental(&plan, &population, &policy, &config)
+    let result = fit_trust_region_group_occasion(&plan, &population, &policy, &config)
         .expect("a Subject-level residual-effect binding should fit end to end");
     assert!(
         result.converged,
@@ -476,7 +473,7 @@ fn fits_a_group_level_residual_effect_binding() {
         logdet_step: 1e-4,
     };
     let policy = RuntimePolicy::default();
-    let result = fit_trust_region_group_occasion_experimental(&plan, &population, &policy, &config)
+    let result = fit_trust_region_group_occasion(&plan, &population, &policy, &config)
         .expect("a Group-level residual-effect binding should fit end to end");
     let first_gradient_norm = result
         .iterations

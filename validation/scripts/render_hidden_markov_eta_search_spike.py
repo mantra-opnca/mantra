@@ -255,7 +255,7 @@ def scaling_block(report):
         )
     return (
         f"{len(grid)} grid points (subjects x occasions/subject: {points}), {seeds.pop()} independently\n"
-        "simulated-and-refit seeds each (`fit_trust_region_occasion_experimental`, "
+        "simulated-and-refit seeds each (`fit_trust_region_occasion`, "
         f"`max_iterations: {budgets.pop()}`), median of\nthe seeds' estimates per parameter:\n\n"
         + table(
             [

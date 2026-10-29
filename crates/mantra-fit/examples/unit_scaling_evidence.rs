@@ -30,7 +30,7 @@ use mantra_data::{compile_events, EventKind, EventRecord, SegmentedPopulation, S
 use mantra_engine::occasion_execution::simulate_subject_occasion_aware;
 use mantra_engine::occasions::build_subject_schedule;
 use mantra_fit::occasion_fit::{
-    fit_trust_region_occasion_experimental, OccasionFitConfig, OccasionInnerTreatment,
+    fit_trust_region_occasion, OccasionFitConfig, OccasionInnerTreatment,
 };
 use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
 use mantra_information::LogdetGradientCandidate;
@@ -392,7 +392,7 @@ fn occasion_rows() -> Vec<Value> {
         let population = occasion_cohort(occasion_scale);
         for k in OCCASION_EXPONENTS {
             let unit = 2f64.powi(k);
-            let mut row = match fit_trust_region_occasion_experimental(
+            let mut row = match fit_trust_region_occasion(
                 &occasion_plan(OCCASION_START, unit),
                 &population,
                 &policy,
@@ -499,7 +499,7 @@ fn main() {
             "rows": real_rows,
         },
         "collapse_report": {
-            "model": "one-compartment IV bolus, CL_i = CL exp(ETA_CL + KAPPA_CL * 2^-k), Pi = pi 2^2k, an independent occasion at every dose, fitted by fit_trust_region_occasion_experimental",
+            "model": "one-compartment IV bolus, CL_i = CL exp(ETA_CL + KAPPA_CL * 2^-k), Pi = pi 2^2k, an independent occasion at every dose, fitted by fit_trust_region_occasion",
             "subjects": OCCASION_SUBJECTS,
             "exponents_of_two": OCCASION_EXPONENTS,
             "absolute_threshold_control": ABSOLUTE_COLLAPSE_THRESHOLD,

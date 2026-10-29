@@ -2252,7 +2252,7 @@ iov-variance-components-cohort:
 # Fuller issue #81 Stage 2a phase 6 evidence: more recovery replicates and a finer 3D oracle grid
 # than `--mode smoke`. Issue #224 found `--mode smoke` itself costing ~80s inline — not because of
 # its own (adjustable) seed/subject/grid-interval counts, which barely move the wall time, but
-# because `fit_trust_region_occasion_experimental`'s ~300-iteration convergence budget on this
+# because `fit_trust_region_occasion`'s ~300-iteration convergence budget on this
 # genuinely 3-tier structure is roughly fixed regardless of cohort size. That's the same code path
 # and the same recovery/exact-control/oracle claims `crates/mantra-fit/tests/
 # nested_period_recovery.rs` already exercises with real assertions every commit via `cargo test

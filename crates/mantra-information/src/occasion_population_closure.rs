@@ -375,7 +375,7 @@ fn subject_occasion_laplace_closure_sharing(
     // — unlike the eta-only closure (`population_conditional_nll_closure.rs`), this function's
     // own `p`/`s`/`theta_dim` have not been made free-coordinate-aware, so a held-nonzero
     // parameter reaching here (now that `OmegaPrecomputedDerivatives::for_omega` itself accepts
-    // held-nonzero) would silently misalign rather than error. `fit_trust_region_occasion_experimental`
+    // held-nonzero) would silently misalign rather than error. `fit_trust_region_occasion`
     // already rejects any held model before reaching this function; this guard is defense in depth
     // for any other caller.
     model.reject_any_held("subject_occasion_laplace_closure")?;

@@ -13,13 +13,11 @@ mod chain;
 mod group_occasion;
 
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
-use mantra_fit::group_chain_fit::fit_trust_region_group_chain_experimental;
-use mantra_fit::group_fit::{fit_trust_region_group_experimental, GroupFitConfig};
-use mantra_fit::group_occasion_fit::{
-    fit_trust_region_group_occasion_experimental, GroupOccasionFitConfig,
-};
+use mantra_fit::group_chain_fit::fit_trust_region_group_chain;
+use mantra_fit::group_fit::{fit_trust_region_group, GroupFitConfig};
+use mantra_fit::group_occasion_fit::{fit_trust_region_group_occasion, GroupOccasionFitConfig};
 use mantra_fit::occasion_fit::{
-    fit_trust_region_occasion_experimental, OccasionFitConfig, OccasionInnerTreatment,
+    fit_trust_region_occasion, OccasionFitConfig, OccasionInnerTreatment,
 };
 use mantra_fit::{FitConfig, StoppingPolicy};
 use mantra_information::LogdetGradientCandidate;
@@ -147,11 +145,11 @@ fn the_occasion_fitter_audits_each_subjects_joint_block() {
         "../../../validation/iov_lumped_eta/fixtures/population.events.json"
     ));
     check(
-        "fit_trust_region_occasion_experimental",
+        "fit_trust_region_occasion",
         "subject_with_occasions",
         population.subjects.len(),
         |fit| {
-            fit_trust_region_occasion_experimental(
+            fit_trust_region_occasion(
                 &plan,
                 &population,
                 &RuntimePolicy::default(),
@@ -175,7 +173,7 @@ fn the_group_fitter_audits_each_groups_joint_block() {
     let plan = chain::group_chain_model(4.0, chain::TRUE_V, 0.4, 0.06, 0.04, None)
         .compile()
         .unwrap();
-    let groups = fit_trust_region_group_experimental(
+    let groups = fit_trust_region_group(
         &plan,
         &population,
         &RuntimePolicy::default(),
@@ -187,23 +185,18 @@ fn the_group_fitter_audits_each_groups_joint_block() {
     .unwrap()
     .group_count;
     assert!(groups > 1);
-    check(
-        "fit_trust_region_group_experimental",
-        "group",
-        groups,
-        |fit| {
-            fit_trust_region_group_experimental(
-                &plan,
-                &population,
-                &RuntimePolicy::default(),
-                &GroupFitConfig {
-                    fit,
-                    logdet_step: 1e-4,
-                },
-            )
-            .unwrap()
-        },
-    );
+    check("fit_trust_region_group", "group", groups, |fit| {
+        fit_trust_region_group(
+            &plan,
+            &population,
+            &RuntimePolicy::default(),
+            &GroupFitConfig {
+                fit,
+                logdet_step: 1e-4,
+            },
+        )
+        .unwrap()
+    });
 }
 
 #[test]
@@ -217,7 +210,7 @@ fn the_group_chain_fitter_audits_each_units_joint_block() {
         config.fit = fit;
         config
     };
-    let units = fit_trust_region_group_chain_experimental(
+    let units = fit_trust_region_group_chain(
         &plan,
         &population,
         &RuntimePolicy::default(),
@@ -226,11 +219,11 @@ fn the_group_chain_fitter_audits_each_units_joint_block() {
     .unwrap()
     .unit_count;
     check(
-        "fit_trust_region_group_chain_experimental",
+        "fit_trust_region_group_chain",
         "group_chain_unit",
         units,
         |fit| {
-            fit_trust_region_group_chain_experimental(
+            fit_trust_region_group_chain(
                 &plan,
                 &population,
                 &RuntimePolicy::default(),
@@ -250,7 +243,7 @@ fn the_group_occasion_fitter_audits_each_groups_joint_block() {
         fit,
         logdet_step: 1e-4,
     };
-    let groups = fit_trust_region_group_occasion_experimental(
+    let groups = fit_trust_region_group_occasion(
         &plan,
         &population,
         &RuntimePolicy::default(),
@@ -259,11 +252,11 @@ fn the_group_occasion_fitter_audits_each_groups_joint_block() {
     .unwrap()
     .group_count;
     check(
-        "fit_trust_region_group_occasion_experimental",
+        "fit_trust_region_group_occasion",
         "group_with_occasions",
         groups,
         |fit| {
-            fit_trust_region_group_occasion_experimental(
+            fit_trust_region_group_occasion(
                 &plan,
                 &population,
                 &RuntimePolicy::default(),

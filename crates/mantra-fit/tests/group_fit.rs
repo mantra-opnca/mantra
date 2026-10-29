@@ -1,5 +1,5 @@
 //! Issue #81 axis 1, phase 4b-ii-E: the group-hub production fit entry point
-//! (`mantra_fit::group_fit::fit_trust_region_group_experimental`).
+//! (`mantra_fit::group_fit::fit_trust_region_group`).
 //!
 //! Generates a synthetic multi-group cohort under the model's own kernel (no model
 //! misspecification confound) with a plain, MANTRA-independent xorshift RNG (the same convention
@@ -15,7 +15,7 @@ use mantra_data::{
     CovariateDeclaration, DeclaredValueType, DoseAdministration, EventDeclarations, EventKind,
     EventRecord, MissingnessDeclaration, SegmentedPopulation, SeriesValue, SubjectEvents,
 };
-use mantra_fit::group_fit::{fit_trust_region_group_experimental, GroupFitConfig};
+use mantra_fit::group_fit::{fit_trust_region_group, GroupFitConfig};
 use mantra_fit::FitConfig;
 use mantra_model::{
     AdministrationRoute, Endpoint, Expression, IndividualParameter, ObservationLikelihood,
@@ -281,7 +281,7 @@ fn fit_converges_and_recovers_every_parameter_closer_to_truth_than_the_perturbed
         eta_max_iterations: 100,
         ..RuntimePolicy::default()
     };
-    let result = fit_trust_region_group_experimental(&start, &population, &policy, &config)
+    let result = fit_trust_region_group(&start, &population, &policy, &config)
         .expect("the group-hub fit runs to completion");
 
     assert!(
@@ -389,7 +389,7 @@ fn a_chained_group_model_is_rejected_by_name() {
         logdet_step: 1e-4,
     };
     let policy = RuntimePolicy::default();
-    let error = fit_trust_region_group_experimental(&plan, &population, &policy, &config)
+    let error = fit_trust_region_group(&plan, &population, &policy, &config)
         .expect_err("a chained/multi-tier group plan must be rejected, not silently fit");
     assert!(error.to_string().contains("unparented"), "{error}");
 }
@@ -420,7 +420,7 @@ fn fits_a_subject_level_residual_effect_binding() {
         logdet_step: 1e-4,
     };
     let policy = RuntimePolicy::default();
-    let result = fit_trust_region_group_experimental(&plan, &population, &policy, &config)
+    let result = fit_trust_region_group(&plan, &population, &policy, &config)
         .expect("a Subject-level residual-effect binding should fit end to end");
     assert!(
         result.converged,
@@ -458,7 +458,7 @@ fn fits_a_group_level_residual_effect_binding() {
         logdet_step: 1e-4,
     };
     let policy = RuntimePolicy::default();
-    let result = fit_trust_region_group_experimental(&plan, &population, &policy, &config)
+    let result = fit_trust_region_group(&plan, &population, &policy, &config)
         .expect("a Group-level residual-effect binding should fit end to end");
     assert!(
         result.converged,
@@ -489,8 +489,7 @@ fn a_population_prior_moves_the_group_fit_and_is_recorded() {
             },
             logdet_step: 1e-4,
         };
-    let mle =
-        fit_trust_region_group_experimental(&start, &population, &policy, &config(None)).unwrap();
+    let mle = fit_trust_region_group(&start, &population, &policy, &config(None)).unwrap();
     assert!(mle.population_prior.is_none());
     let prior_cl = 4.0_f64;
     let document = serde_json::from_value(serde_json::json!({
@@ -504,8 +503,7 @@ fn a_population_prior_moves_the_group_fit_and_is_recorded() {
     }))
     .unwrap();
     let map =
-        fit_trust_region_group_experimental(&start, &population, &policy, &config(Some(document)))
-            .unwrap();
+        fit_trust_region_group(&start, &population, &policy, &config(Some(document))).unwrap();
     assert!(map.converged, "{:?}", map.iterations.last());
     let record = map.population_prior.as_ref().unwrap();
     assert_eq!(record.components.total, map.objective);

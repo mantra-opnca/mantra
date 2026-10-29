@@ -43,7 +43,7 @@ use mantra_data::{CanonicalEventDocument, EVENTS_SCHEMA};
 use mantra_engine::{evaluate_population, evaluate_subject, telemetry};
 #[cfg(not(feature = "memory-benchmark"))]
 use mantra_fit::occasion_fit::{
-    fit_trust_region_occasion_experimental, OccasionFitConfig, OccasionInnerTreatment,
+    fit_trust_region_occasion, OccasionFitConfig, OccasionInnerTreatment,
 };
 #[cfg(not(feature = "memory-benchmark"))]
 use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
@@ -1471,7 +1471,7 @@ fn workload_run(
             );
             let serial = serial.clone();
             Box::new(move || {
-                fit_trust_region_occasion_experimental(
+                fit_trust_region_occasion(
                     &plan,
                     &population,
                     &serial,

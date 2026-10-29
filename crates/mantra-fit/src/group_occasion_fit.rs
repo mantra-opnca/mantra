@@ -165,7 +165,7 @@ impl LatentClosure for GroupStructure<'_> {
 
 /// Fits a model with a single, unparented group-level random-effect block combined with an
 /// occasion (and optionally period) block (see the module doc).
-pub fn fit_trust_region_group_occasion_experimental(
+pub fn fit_trust_region_group_occasion(
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
@@ -174,12 +174,12 @@ pub fn fit_trust_region_group_occasion_experimental(
     // One region for everything below, so a leaf axis mapped by a callee that takes no
     // policy runs on the requested threads and not on the ambient pool.
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
-        fit_trust_region_group_occasion_experimental_in_region(initial, population, policy, config)
+        fit_trust_region_group_occasion_in_region(initial, population, policy, config)
     })?
 }
 
-/// [`fit_trust_region_group_occasion_experimental`], inside the region it opened.
-fn fit_trust_region_group_occasion_experimental_in_region(
+/// [`fit_trust_region_group_occasion`], inside the region it opened.
+fn fit_trust_region_group_occasion_in_region(
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
@@ -189,33 +189,30 @@ fn fit_trust_region_group_occasion_experimental_in_region(
     mantra_engine::eval_counts::reset();
     config.fit.validate_for(
         crate::OptimizerFamily::TrustRegion,
-        "fit_trust_region_group_occasion_experimental",
+        "fit_trust_region_group_occasion",
     )?;
     config.fit.conditional_hessian_flag_below()?;
     crate::marginal_approximation::reject_for_entry_point(
         config.fit.marginal_approximation,
-        "fit_trust_region_group_occasion_experimental",
+        "fit_trust_region_group_occasion",
     )?;
-    crate::saddle_audit::reject_for_entry_point(
-        &config.fit,
-        "fit_trust_region_group_occasion_experimental",
-    )?;
+    crate::saddle_audit::reject_for_entry_point(&config.fit, "fit_trust_region_group_occasion")?;
     if initial.group_chain.len() != 1 || initial.group_chain[0].parent.is_some() {
         return Err(MantraError::Validation(
-            "fit_trust_region_group_occasion_experimental needs a compiled plan with exactly \
+            "fit_trust_region_group_occasion needs a compiled plan with exactly \
 one, unparented group-level random-effect block (issue #81 axis 1 item C scope)"
                 .into(),
         ));
     }
     if initial.occasion_block.is_none() {
         return Err(MantraError::Validation(
-            "fit_trust_region_group_occasion_experimental needs an occasion-level random-effect \
-block; a group-only plan is fitted by fit_trust_region_group_experimental"
+            "fit_trust_region_group_occasion needs an occasion-level random-effect \
+block; a group-only plan is fitted by fit_trust_region_group"
                 .into(),
         ));
     }
-    initial.reject_any_held("fit_trust_region_group_occasion_experimental")?;
-    initial.reject_structured_omega("fit_trust_region_group_occasion_experimental")?;
+    initial.reject_any_held("fit_trust_region_group_occasion")?;
+    initial.reject_structured_omega("fit_trust_region_group_occasion")?;
     // Issue #81 axis 3 phase 10: no guard needed any more — `conditional_nll_occasion_aware_with_
     // group_joint_gradient_hessian` resolves a Subject/Occasion/Period/Group-level residual-effect
     // binding correctly, and this identity-metric MVP fitter needs no fitter-layer expected-
@@ -320,7 +317,7 @@ converge at the fitted point",
             ),
             &crate::conditional_hessian_audit::AuditContext::structured(
                 crate::BlockKind::GroupWithOccasions,
-                "fit_trust_region_group_occasion_experimental",
+                "fit_trust_region_group_occasion",
                 0,
             ),
             config.fit.conditional_hessian_flag_below()?,
@@ -329,9 +326,10 @@ converge at the fitted point",
     );
 
     Ok(GroupOccasionFitResult {
-        optimizer: "group_occasion_trust_region_experimental".into(),
-        metric: "identity (issue #81 axis 1 item C phase C-vi: no expected-information metric \
-built this phase, see module doc)"
+        optimizer: "rtr[group_occasion]".into(),
+        metric: "riemannian trust region (identity metric: no expected-information metric for a \
+group- and occasion-level fit, see the module doc); objective: LaplaceContinuous; model Hessian: exact conditional-term implicit-function-theorem curvature plus a \
+symmetric-rank-one secant estimate of the Laplace log-determinant curvature"
             .into(),
         model: model.model.clone(),
         objective: population_prior

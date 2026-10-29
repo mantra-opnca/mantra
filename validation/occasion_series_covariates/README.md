@@ -48,7 +48,7 @@ step, with true values `CL` 4, `theta` 0.75, `SIGMA` 0.15, `Omega` 0.04 and occa
 The data come from the closed-form solution and a plain xorshift RNG. The exact-weight fit and two
 controls on the same observations (the baseline weight only, and the weight change moved to the
 next dose, i.e. reseeding at occasion boundaries only) go through
-`fit_trust_region_occasion_experimental`.
+`fit_trust_region_occasion`.
 
 The test asserts that the exact-weight fit converges with `theta` within 0.15 of the truth, `CL`
 within 12% and `SIGMA` within 25%, and that each control's residual SD is more than 1.5 times the

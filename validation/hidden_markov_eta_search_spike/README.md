@@ -92,7 +92,7 @@ production-validated replica of the two per-subject searches, instrumented with
   plus an ambiguous-states variant of `two_state` with the transition logits scaled toward 0 (states
   harder to tell apart from data alone) to probe whether instability tracks state ambiguity.
 - **Occasion-chain scale sweep (§3.3).** `support::occasion`'s model, refit through
-  `fit_trust_region_occasion_experimental` exactly as `generality_evidence()` does, at a grid of
+  `fit_trust_region_occasion` exactly as `generality_evidence()` does, at a grid of
   (subjects, occasions/subject) points, each with more seeds than the generality table uses, using a new
   parameterized subject/document generator (occasions x records-per-occasion) added alongside the
   existing fixed `support::occasion::subject()` rather than editing it.
@@ -225,7 +225,7 @@ Indefiniteness at `eta = 0` does not track separation either: 49.2–57.0% at th
 
 <!-- scaling:start -->
 6 grid points (subjects x occasions/subject: 30x2, 30x4, 30x8, 60x2, 60x4, 60x8), 4 independently
-simulated-and-refit seeds each (`fit_trust_region_occasion_experimental`, `max_iterations: 40`), median of
+simulated-and-refit seeds each (`fit_trust_region_occasion`, `max_iterations: 40`), median of
 the seeds' estimates per parameter:
 
 | subjects | occ./subj. | certificate hits | `CL` rel. err | `V` rel. err | `SHIFT` rel. err | `PI` median (truth `-0.4`) | `T_CB` rel. err | `T_BC` rel. err |

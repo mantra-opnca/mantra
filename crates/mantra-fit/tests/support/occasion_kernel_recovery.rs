@@ -14,7 +14,7 @@
 
 use mantra_data::{DoseAdministration, EventKind, EventRecord, SegmentedPopulation, SubjectEvents};
 use mantra_fit::occasion_fit::{
-    fit_trust_region_occasion_experimental, OccasionFitConfig, OccasionInnerTreatment,
+    fit_trust_region_occasion, OccasionFitConfig, OccasionInnerTreatment,
 };
 use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
 use mantra_information::LogdetGradientCandidate;
@@ -504,7 +504,7 @@ fn structural(model: &ScientificModel, kernel: Kernel) -> Vec<(String, f64)> {
 
 pub fn fit_occasion(kernel: Kernel, subjects: usize) -> FitSummary {
     let data = population(kernel, SEED, subjects);
-    let fit = fit_trust_region_occasion_experimental(
+    let fit = fit_trust_region_occasion(
         &plan(&kernel.model(&start_of(kernel), 0.2, 2.0 * kernel.sigma(), Mode::Occasion)),
         &data,
         &policy(),

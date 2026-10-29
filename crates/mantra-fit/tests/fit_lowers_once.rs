@@ -15,13 +15,11 @@ mod mixture;
 
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
 use mantra_engine::telemetry;
-use mantra_fit::group_chain_fit::fit_trust_region_group_chain_experimental;
-use mantra_fit::group_fit::{fit_trust_region_group_experimental, GroupFitConfig};
-use mantra_fit::group_occasion_fit::{
-    fit_trust_region_group_occasion_experimental, GroupOccasionFitConfig,
-};
+use mantra_fit::group_chain_fit::fit_trust_region_group_chain;
+use mantra_fit::group_fit::{fit_trust_region_group, GroupFitConfig};
+use mantra_fit::group_occasion_fit::{fit_trust_region_group_occasion, GroupOccasionFitConfig};
 use mantra_fit::occasion_fit::{
-    fit_trust_region_occasion_experimental, OccasionFitConfig, OccasionInnerTreatment,
+    fit_trust_region_occasion, OccasionFitConfig, OccasionInnerTreatment,
 };
 use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
 use mantra_information::LogdetGradientCandidate;
@@ -141,7 +139,7 @@ fn every_fit_family_lowers_each_subjects_stream_once() {
         "../../../validation/iov_lumped_eta/fixtures/population.events.json"
     ));
     let occasion = lowered(|| {
-        fit_trust_region_occasion_experimental(
+        fit_trust_region_occasion(
             &occasion_plan,
             &occasion_population,
             &policy,
@@ -167,7 +165,7 @@ fn every_fit_family_lowers_each_subjects_stream_once() {
         .compile()
         .unwrap();
     let group = lowered(|| {
-        fit_trust_region_group_experimental(
+        fit_trust_region_group(
             &group_plan,
             &chain_population,
             &policy,
@@ -186,13 +184,8 @@ fn every_fit_family_lowers_each_subjects_stream_once() {
     let mut chain_config = chain::fit_config();
     chain_config.fit.max_iterations = 3;
     let chained = lowered(|| {
-        fit_trust_region_group_chain_experimental(
-            &chain_plan,
-            &chain_population,
-            &policy,
-            &chain_config,
-        )
-        .unwrap();
+        fit_trust_region_group_chain(&chain_plan, &chain_population, &policy, &chain_config)
+            .unwrap();
     });
     rows.push((
         "group-chain fit".into(),
@@ -204,7 +197,7 @@ fn every_fit_family_lowers_each_subjects_stream_once() {
     let group_occasion_plan =
         group_occasion::group_occasion_model(3.0, group_occasion::TRUE_V, 0.6, 0.16, 0.12, 0.25);
     let grouped_occasions = lowered(|| {
-        fit_trust_region_group_occasion_experimental(
+        fit_trust_region_group_occasion(
             &group_occasion_plan,
             &group_occasion_population,
             &policy,

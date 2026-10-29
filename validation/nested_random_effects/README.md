@@ -421,7 +421,7 @@ Phase 4a checked exactly one `(N_GROUPS, seed)` combination and found the profil
 <!-- evidence:start -->
 ### Phase 6: recovery, independent oracle, naive 2-tier-collapsed control
 
-A genuine 3-tier model (`CL_i = CL * exp(ETA_CL + KAPPA_CL + KAPPA_PERIOD)`, `every_nth: 2` occasion boundaries nesting an every-dose period block, matching `occasion_fit.rs`'s own `period_iov_plan`/`PERIOD_TRUTH` fixture) is simulated through the real production kernel and fitted through `fit_trust_region_occasion_experimental` — the sole production entry point for occasion/period-level fitting — from a start off on every parameter. The naive control is the same likelihood a modeller reaches for having only ever declared `Omega`/`Pi`: the `KAPPA_PERIOD` random effect and its `period`-level block removed entirely, fitted to the *same* data.
+A genuine 3-tier model (`CL_i = CL * exp(ETA_CL + KAPPA_CL + KAPPA_PERIOD)`, `every_nth: 2` occasion boundaries nesting an every-dose period block, matching `occasion_fit.rs`'s own `period_iov_plan`/`PERIOD_TRUTH` fixture) is simulated through the real production kernel and fitted through `fit_trust_region_occasion` — the sole production entry point for occasion/period-level fitting — from a start off on every parameter. The naive control is the same likelihood a modeller reaches for having only ever declared `Omega`/`Pi`: the `KAPPA_PERIOD` random effect and its `period`-level block removed entirely, fitted to the *same* data.
 
 | model | $CL$ (truth 4) | rel. err | $\sigma$ (truth 0.2) | rel. err | converged | max ‖grad‖ |
 |---|--:|--:|--:|--:|:-:|--:|
@@ -465,7 +465,7 @@ checks that a `group_chain` combined with an occasion block is rejected by name.
 <!-- group-hub-evidence:start -->
 ### Phase 4b-ii-G evidence: individual-level recovery, the exact control, and the real MBMA aggregate case
 
-**Primary evidence.** `RandomEffectLevel::Group` is designed for a `<covariate> > individual` nesting on individual data -- study, site, patient-type, or any other declared categorical covariate -- not only the aggregate-data MBMA scenario below. On 6 independently-seeded `study > individual` cohorts (16 groups x 4 subjects, closed-form one-compartment kernel), `fit_trust_region_group_experimental` is fit against a naive control with no group block at all, on the *same* data.
+**Primary evidence.** `RandomEffectLevel::Group` is designed for a `<covariate> > individual` nesting on individual data -- study, site, patient-type, or any other declared categorical covariate -- not only the aggregate-data MBMA scenario below. On 6 independently-seeded `study > individual` cohorts (16 groups x 4 subjects, closed-form one-compartment kernel), `fit_trust_region_group` is fit against a naive control with no group block at all, on the *same* data.
 
 | | subject variance (truth 0.04) | rel. err | group variance (truth 0.09) | rel. err | converged |
 |---|--:|--:|--:|--:|:-:|
@@ -500,7 +500,7 @@ variance from their RNG stream invalidates their committed recovery evidence (se
 <!-- group-occasion-evidence:start -->
 ### Phase C-xii evidence: group+occasion recovery, the naive control, and the exact control
 
-On 6 independently-seeded cohorts (16 groups x 6 subjects, 2 occasions per subject, closed-form one-compartment kernel), `fit_trust_region_group_occasion_experimental` is fit against the naive occasion-only control (`fit_trust_region_occasion_experimental`, no group block at all) on the *same* data.
+On 6 independently-seeded cohorts (16 groups x 6 subjects, 2 occasions per subject, closed-form one-compartment kernel), `fit_trust_region_group_occasion` is fit against the naive occasion-only control (`fit_trust_region_occasion`, no group block at all) on the *same* data.
 
 | | CL (truth 5) | subject var. (truth 0.04) | occasion var. (truth 0.03) | group var. (truth 0.09) | residual SD (truth 0.3) | converged |
 |---|--:|--:|--:|--:|--:|:-:|
@@ -521,7 +521,7 @@ The naive control has nowhere for the group-level variance to go but the subject
 
 ### Phase C-xvi evidence: the group+occasion+period triple's own recovery, beyond the exact control
 
-Phase C-xiv's own triple exact control above checks value agreement only, on a model genuinely linear in every random effect; it is not a recovery check. On 4 independently-seeded cohorts (12 groups x 6 subjects, 2 occasions of 2 periods each per subject, closed-form one-compartment kernel), `fit_trust_region_group_occasion_experimental` (now fit to a period-bearing model) is compared against two naive controls on the *same* data: naive #1 drops the group block (fit via `fit_trust_region_occasion_experimental`, already period-capable per axis-2 phase 4); naive #2 drops the period block (fit via the same group+occasion fitter, just given a period-less start model).
+Phase C-xiv's own triple exact control above checks value agreement only, on a model genuinely linear in every random effect; it is not a recovery check. On 4 independently-seeded cohorts (12 groups x 6 subjects, 2 occasions of 2 periods each per subject, closed-form one-compartment kernel), `fit_trust_region_group_occasion` (now fit to a period-bearing model) is compared against two naive controls on the *same* data: naive #1 drops the group block (fit via `fit_trust_region_occasion`, already period-capable per axis-2 phase 4); naive #2 drops the period block (fit via the same group+occasion fitter, just given a period-less start model).
 
 | | subject var. (truth 0.04) | occasion var. (truth 0.03) | period var. (truth 0.02) | group var. (truth 0.09) | converged |
 |---|--:|--:|--:|--:|:-:|

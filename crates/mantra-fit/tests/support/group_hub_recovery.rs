@@ -1,5 +1,5 @@
 //! Shared support for issue #81 axis 1 phase 4b-ii-G: validation evidence for the group-hub
-//! production fit path (`mantra_fit::group_fit::fit_trust_region_group_experimental`).
+//! production fit path (`mantra_fit::group_fit::fit_trust_region_group`).
 //!
 //! Three independent checks, all cheap enough to run every `just check` except the last:
 //!
@@ -48,7 +48,7 @@ use std::path::{Path, PathBuf};
 
 use mantra_data::{DoseAdministration, EventKind, EventRecord, SegmentedPopulation, SubjectEvents};
 use mantra_engine::group_membership::resolve_group_membership;
-use mantra_fit::group_fit::{fit_trust_region_group_experimental, GroupFitConfig, GroupFitResult};
+use mantra_fit::group_fit::{fit_trust_region_group, GroupFitConfig, GroupFitResult};
 use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
 use mantra_information::population_group_laplace_nll_closure;
 use mantra_model::{
@@ -168,7 +168,7 @@ fn fitted_from(
     }
 }
 
-/// Fits `plan` through `fit_trust_region_group_experimental` — the sole production entry point for
+/// Fits `plan` through `fit_trust_region_group` — the sole production entry point for
 /// group-hub fitting.
 pub fn fit_group(
     plan: &ExecutableModelPlan,
@@ -183,9 +183,8 @@ pub fn fit_group(
         },
         logdet_step: 1e-4,
     };
-    let result: GroupFitResult =
-        fit_trust_region_group_experimental(plan, population, &policy, &config)
-            .expect("the group-hub fitter runs");
+    let result: GroupFitResult = fit_trust_region_group(plan, population, &policy, &config)
+        .expect("the group-hub fitter runs");
     fitted_from(result.model, result.converged, &result.iterations)
 }
 

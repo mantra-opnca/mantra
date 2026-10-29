@@ -10,7 +10,7 @@ mod chain_fit;
 use mantra_fit::geometric_uncertainty_group_chain::{
     GroupChainExperimentalMetricKind, GroupChainMetricField,
 };
-use mantra_fit::group_chain_fit::fit_trust_region_group_chain_experimental;
+use mantra_fit::group_chain_fit::fit_trust_region_group_chain;
 use mantra_fit::group_chain_fit::GroupChainFitConfig;
 use mantra_fit::group_chain_uncertainty::{
     estimate_group_chain_parameter_uncertainty, GroupChainParameterUncertaintyRequest,
@@ -176,13 +176,9 @@ fn round_trip_reports_uncertainty_with_a_nonzero_cross_term() {
     .unwrap();
     let package = package_for(&start);
     let policy = chain_fit::eta_policy();
-    let fit_result = fit_trust_region_group_chain_experimental(
-        &start,
-        &population,
-        &policy,
-        &chain_fit::fit_config(),
-    )
-    .expect("chain fit runs");
+    let fit_result =
+        fit_trust_region_group_chain(&start, &population, &policy, &chain_fit::fit_config())
+            .expect("chain fit runs");
 
     let request = GroupChainParameterUncertaintyRequest {
         draws: Some(UncertaintyDrawRequest {
@@ -263,9 +259,8 @@ fn estimates_uncertainty_for_a_group_level_residual_effect_binding_on_the_second
         },
         ..chain_fit::fit_config()
     };
-    let fit_result =
-        fit_trust_region_group_chain_experimental(&model, &population, &policy, &config)
-            .expect("a Group-level residual-effect binding should fit end to end");
+    let fit_result = fit_trust_region_group_chain(&model, &population, &policy, &config)
+        .expect("a Group-level residual-effect binding should fit end to end");
 
     let report = estimate_group_chain_parameter_uncertainty(
         &package,
@@ -314,13 +309,9 @@ fn connection_aware_draws_produce_a_populated_report() {
     .unwrap();
     let package = package_for(&start);
     let policy = chain_fit::eta_policy();
-    let fit_result = fit_trust_region_group_chain_experimental(
-        &start,
-        &population,
-        &policy,
-        &chain_fit::fit_config(),
-    )
-    .expect("chain fit runs");
+    let fit_result =
+        fit_trust_region_group_chain(&start, &population, &policy, &chain_fit::fit_config())
+            .expect("chain fit runs");
 
     let request = GroupChainParameterUncertaintyRequest {
         draws: Some(UncertaintyDrawRequest {

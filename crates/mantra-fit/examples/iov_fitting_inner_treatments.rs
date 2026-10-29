@@ -1,4 +1,4 @@
-//! Issue #52 Stage 4: the inner treatments of `fit_trust_region_occasion_experimental` — how each
+//! Issue #52 Stage 4: the inner treatments of `fit_trust_region_occasion` — how each
 //! subject's `[eta; kappa]` mode search is handled inside one otherwise-identical outer loop — on
 //! deterministic synthetic every-dose-IOV cohorts (2 and 6 occasions per subject), with the
 //! log-determinant gradient candidate switched between the central finite difference and
@@ -21,8 +21,7 @@ use mantra_data::{compile_events, EventKind, EventRecord, SegmentedPopulation, S
 use mantra_engine::occasion_execution::simulate_subject_occasion_aware;
 use mantra_engine::occasions::build_subject_schedule;
 use mantra_fit::occasion_fit::{
-    fit_trust_region_occasion_experimental, OccasionFitConfig, OccasionFitResult,
-    OccasionInnerTreatment,
+    fit_trust_region_occasion, OccasionFitConfig, OccasionFitResult, OccasionInnerTreatment,
 };
 use mantra_fit::FitConfig;
 use mantra_information::LogdetGradientCandidate;
@@ -354,12 +353,7 @@ fn main() {
                     logdet_gradient: candidate,
                 };
                 let start = Instant::now();
-                match fit_trust_region_occasion_experimental(
-                    &start_plan,
-                    &cohort,
-                    &iov_policy,
-                    &fit_config,
-                ) {
+                match fit_trust_region_occasion(&start_plan, &cohort, &iov_policy, &fit_config) {
                     Ok(result) => {
                         let wall_ms = start.elapsed().as_secs_f64() * 1000.0;
                         println!(

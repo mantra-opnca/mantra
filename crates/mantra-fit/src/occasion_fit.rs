@@ -898,7 +898,7 @@ impl TrustRegionProblem for OccasionProblem<'_> {
 }
 
 /// Fits a model with an occasion-level random-effect block (see the module doc).
-pub fn fit_trust_region_occasion_experimental(
+pub fn fit_trust_region_occasion(
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
@@ -907,12 +907,12 @@ pub fn fit_trust_region_occasion_experimental(
     // One region for everything below, so a leaf axis mapped by a callee that takes no
     // policy runs on the requested threads and not on the ambient pool.
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
-        fit_trust_region_occasion_experimental_in_region(initial, population, policy, config)
+        fit_trust_region_occasion_in_region(initial, population, policy, config)
     })?
 }
 
-/// [`fit_trust_region_occasion_experimental`], inside the region it opened.
-fn fit_trust_region_occasion_experimental_in_region(
+/// [`fit_trust_region_occasion`], inside the region it opened.
+fn fit_trust_region_occasion_in_region(
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
@@ -922,35 +922,29 @@ fn fit_trust_region_occasion_experimental_in_region(
     mantra_engine::eval_counts::reset();
     config.fit.validate_for(
         crate::OptimizerFamily::TrustRegion,
-        "fit_trust_region_occasion_experimental",
+        "fit_trust_region_occasion",
     )?;
     config.fit.conditional_hessian_flag_below()?;
     crate::marginal_approximation::reject_for_entry_point(
         config.fit.marginal_approximation,
-        "fit_trust_region_occasion_experimental",
+        "fit_trust_region_occasion",
     )?;
-    crate::saddle_audit::reject_for_entry_point(
-        &config.fit,
-        "fit_trust_region_occasion_experimental",
-    )?;
+    crate::saddle_audit::reject_for_entry_point(&config.fit, "fit_trust_region_occasion")?;
     if initial.occasion_block.is_none() {
         return Err(MantraError::Validation(
-            "fit_trust_region_occasion_experimental needs an occasion-level random-effect block; \
+            "fit_trust_region_occasion needs an occasion-level random-effect block; \
              use fit_with_optimizer for an eta-only model"
                 .into(),
         ));
     }
-    initial.reject_any_held("fit_trust_region_occasion_experimental")?;
-    initial.reject_structured_omega("fit_trust_region_occasion_experimental")?;
+    initial.reject_any_held("fit_trust_region_occasion")?;
+    initial.reject_structured_omega("fit_trust_region_occasion")?;
     // Issue #81 axis 3 phase 8d: `occasion_expected_information_blocks_cached`/
     // `conditional_nll_occasion_aware_joint_gradient_hessian_and_period`/
     // `evaluate_subject_occasion_aware_laplace_detailed_and_period` all now resolve a Subject-,
     // Occasion-, or Period-level residual-effect binding correctly (phases 8b/8d); Group still
     // needs its own block-elimination-aware structure (phase 9), so it stays rejected by name here.
-    mantra_engine::reject_group_residual_effect_bindings(
-        initial,
-        "fit_trust_region_occasion_experimental",
-    )?;
+    mantra_engine::reject_group_residual_effect_bindings(initial, "fit_trust_region_occasion")?;
     let fit = &config.fit;
     crate::clear_closure_cache();
     let mut problem = OccasionProblem::for_fit(initial, population, policy, config)?;
@@ -1081,7 +1075,7 @@ default; omega/pi fallback step {fallback_step:e})"
             ),
             &crate::conditional_hessian_audit::AuditContext::structured(
                 crate::BlockKind::SubjectWithOccasions,
-                "fit_trust_region_occasion_experimental",
+                "fit_trust_region_occasion",
                 current_eval.failed_subjects,
             ),
             fit.conditional_hessian_flag_below()?,
@@ -1100,7 +1094,7 @@ default; omega/pi fallback step {fallback_step:e})"
     .ok();
     let mut result = OccasionFitResult {
         optimizer: format!(
-            "trust_region_occasion_experimental[{}]",
+            "rtr[occasion; {}]",
             config.inner.label()
         ),
         metric: format!(
@@ -1108,7 +1102,8 @@ default; omega/pi fallback step {fallback_step:e})"
              metric, cross blocks dropped) on log-fixed x log-Cholesky-Omega \
              x log-Cholesky-Pi{} x log-residual; objective: LaplaceContinuous under exact \
              joint_laplace over [eta; kappa{}]; model Hessian: exact conditional-term \
-             implicit-function-theorem curvature (Laplace log-determinant curvature excluded); \
+             implicit-function-theorem curvature plus a symmetric-rank-one secant estimate of the Laplace \
+             log-determinant curvature; \
              log-determinant gradient: {logdet}; inner treatment: {}{fixed_metric_note}",
             if model.period_block.is_some() {
                 "; rho"
@@ -1632,7 +1627,7 @@ pub(crate) mod tests {
             },
             ..fit_config(OccasionInnerTreatment::WarmStart)
         };
-        let result = fit_trust_region_occasion_experimental(&plan, &population, &policy(), &config)
+        let result = fit_trust_region_occasion(&plan, &population, &policy(), &config)
             .expect("a Subject-level residual-effect binding should fit end to end");
         assert!(
             result.converged,
@@ -1697,7 +1692,7 @@ pub(crate) mod tests {
             mantra_model::ResidualEffectLevel::Occasion
         );
         let population = synthetic_cohort(&plan, 8);
-        let result = fit_trust_region_occasion_experimental(
+        let result = fit_trust_region_occasion(
             &plan,
             &population,
             &policy(),
@@ -1734,9 +1729,7 @@ pub(crate) mod tests {
         config.fit.population_prior = Some(Box::new(document.clone()));
         config.fit.gradient_tolerance = 1e-6;
         config.fit.max_iterations = 100;
-        let result =
-            fit_trust_region_occasion_experimental(&start, &population, &policy(), &config)
-                .unwrap();
+        let result = fit_trust_region_occasion(&start, &population, &policy(), &config).unwrap();
         assert!(result.converged, "{:?}", result.iterations.last());
         let record = result.population_prior.as_ref().unwrap();
         assert_eq!(record.components.total, result.objective);
@@ -1819,13 +1812,7 @@ pub(crate) mod tests {
         let results: Vec<OccasionFitResult> = variants
             .iter()
             .map(|&inner| {
-                fit_trust_region_occasion_experimental(
-                    &start,
-                    &population,
-                    &policy,
-                    &fit_config(inner),
-                )
-                .unwrap()
+                fit_trust_region_occasion(&start, &population, &policy, &fit_config(inner)).unwrap()
             })
             .collect();
         for result in &results {
@@ -1895,7 +1882,7 @@ pub(crate) mod tests {
         let truth = iov_plan(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4);
         let population = synthetic_cohort(&truth, 8);
         let start = iov_plan(START.0, START.1, START.2, START.3, START.4);
-        let result = fit_trust_region_occasion_experimental(
+        let result = fit_trust_region_occasion(
             &start,
             &population,
             &policy(),
@@ -1934,7 +1921,9 @@ pub(crate) mod tests {
             TRUTH.4
         ));
         assert!(result.metric.contains("log-Cholesky-Pi"));
-        assert!(result.metric.contains("log-determinant curvature excluded"));
+        assert!(result
+            .metric
+            .contains("secant estimate of the Laplace log-determinant curvature"));
     }
 
     /// `assemble_occasion_metric` places each block at the offset `JointCoordinates::block_lengths`
@@ -2105,7 +2094,7 @@ pub(crate) mod tests {
         let informed = synthetic_cohort(&truth, 8);
         let uninformed = synthetic_cohort_with_occasion_effects(&truth, 8, 0.0);
         let fit = |population: &SegmentedPopulation, unit: f64| {
-            fit_trust_region_occasion_experimental(
+            fit_trust_region_occasion(
                 &iov_plan_in_occasion_units(START, unit),
                 population,
                 &policy(),
@@ -2205,7 +2194,7 @@ pub(crate) mod tests {
             subjects: Vec::new(),
             declarations: Default::default(),
         };
-        let error = fit_trust_region_occasion_experimental(
+        let error = fit_trust_region_occasion(
             &model,
             &population,
             &policy(),
@@ -2317,7 +2306,7 @@ pub(crate) mod tests {
             let mut config = fit_config(OccasionInnerTreatment::WarmStartWithPredictor);
             config.fit.fixed_effect_metric = metric;
             config.fit.max_iterations = 25;
-            fit_trust_region_occasion_experimental(model, &population, &policy, &config)
+            fit_trust_region_occasion(model, &population, &policy, &config)
         };
         let run = |model: &ExecutableModelPlan, metric: FixedEffectMetric| {
             attempt(model, metric).unwrap()
@@ -2392,9 +2381,7 @@ pub(crate) mod tests {
             },
             ..fit_config(OccasionInnerTreatment::WarmStart)
         };
-        let result =
-            fit_trust_region_occasion_experimental(&start, &population, &policy(), &config)
-                .unwrap();
+        let result = fit_trust_region_occasion(&start, &population, &policy(), &config).unwrap();
         assert!(result.converged);
         let fitted = load_model_package(
             &serde_json::to_vec(&json!({

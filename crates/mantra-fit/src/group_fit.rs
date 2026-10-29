@@ -188,7 +188,7 @@ impl LatentClosure for GroupStructure<'_> {
 }
 
 /// Fits a model with a single, unparented group-level random-effect block (see the module doc).
-pub fn fit_trust_region_group_experimental(
+pub fn fit_trust_region_group(
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
@@ -197,12 +197,12 @@ pub fn fit_trust_region_group_experimental(
     // One region for everything below, so a leaf axis mapped by a callee that takes no
     // policy runs on the requested threads and not on the ambient pool.
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
-        fit_trust_region_group_experimental_in_region(initial, population, policy, config)
+        fit_trust_region_group_in_region(initial, population, policy, config)
     })?
 }
 
-/// [`fit_trust_region_group_experimental`], inside the region it opened.
-fn fit_trust_region_group_experimental_in_region(
+/// [`fit_trust_region_group`], inside the region it opened.
+fn fit_trust_region_group_in_region(
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
@@ -212,26 +212,23 @@ fn fit_trust_region_group_experimental_in_region(
     mantra_engine::eval_counts::reset();
     config.fit.validate_for(
         crate::OptimizerFamily::TrustRegion,
-        "fit_trust_region_group_experimental",
+        "fit_trust_region_group",
     )?;
     config.fit.conditional_hessian_flag_below()?;
     crate::marginal_approximation::reject_for_entry_point(
         config.fit.marginal_approximation,
-        "fit_trust_region_group_experimental",
+        "fit_trust_region_group",
     )?;
-    crate::saddle_audit::reject_for_entry_point(
-        &config.fit,
-        "fit_trust_region_group_experimental",
-    )?;
+    crate::saddle_audit::reject_for_entry_point(&config.fit, "fit_trust_region_group")?;
     if initial.group_chain.len() != 1 || initial.group_chain[0].parent.is_some() {
         return Err(MantraError::Validation(
-            "fit_trust_region_group_experimental needs a compiled plan with exactly one, \
+            "fit_trust_region_group needs a compiled plan with exactly one, \
 unparented group-level random-effect block (issue #81 axis 1 phase 4b-ii+ scope)"
                 .into(),
         ));
     }
-    initial.reject_any_held("fit_trust_region_group_experimental")?;
-    initial.reject_structured_omega("fit_trust_region_group_experimental")?;
+    initial.reject_any_held("fit_trust_region_group")?;
+    initial.reject_structured_omega("fit_trust_region_group")?;
     // Issue #81 axis 3 phase 9d: no guard needed any more. This fitter uses an identity metric
     // (see the module doc) with gradient/Hessian from `population_group_laplace_nll_closure`,
     // already confirmed to need zero changes for a Subject- or Group-level residual-effect binding
@@ -331,7 +328,7 @@ fitted point",
             ),
             &crate::conditional_hessian_audit::AuditContext::structured(
                 crate::BlockKind::Group,
-                "fit_trust_region_group_experimental",
+                "fit_trust_region_group",
                 0,
             ),
             config.fit.conditional_hessian_flag_below()?,
@@ -340,9 +337,10 @@ fitted point",
     );
 
     Ok(GroupFitResult {
-        optimizer: "group_trust_region_experimental".into(),
-        metric: "identity (issue #81 axis 1 phase 4b-ii-E: no expected-information metric built \
-this phase, see module doc)"
+        optimizer: "rtr[group]".into(),
+        metric: "riemannian trust region (identity metric: no expected-information metric for a \
+group-level fit, see the module doc); objective: LaplaceContinuous; model Hessian: exact conditional-term implicit-function-theorem curvature plus a \
+symmetric-rank-one secant estimate of the Laplace log-determinant curvature"
             .into(),
         model: model.model.clone(),
         objective: population_prior

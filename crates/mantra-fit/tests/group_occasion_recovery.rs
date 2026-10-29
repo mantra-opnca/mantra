@@ -1,12 +1,12 @@
 //! Issue #81 axis 1 item C, phase C-viii: validation evidence for the group+occasion combination
-//! (`mantra_fit::group_occasion_fit::fit_trust_region_group_occasion_experimental`) beyond
+//! (`mantra_fit::group_occasion_fit::fit_trust_region_group_occasion`) beyond
 //! `group_occasion_fit.rs`'s own single-cohort recovery check — a naive control on the *same*
 //! simulated data, mirroring phase 4b-ii-G's own primary-evidence pattern for the group-only case
 //! ("a naive control has nowhere for the group-level variance to go but the subject-level one").
 //!
-//! Here the naive control is `fit_trust_region_occasion_experimental` (the sole production
+//! Here the naive control is `fit_trust_region_occasion` (the sole production
 //! occasion-only fitter) on a model that never declares the group-level block at all, fit to
-//! exactly the same cohort `fit_trust_region_group_occasion_experimental` recovers — showing the
+//! exactly the same cohort `fit_trust_region_group_occasion` recovers — showing the
 //! missing group-level variance component gets misattributed to the subject-level one it collapses
 //! into, not merely that the group+occasion fit itself runs. Extended (phase C-xii) to also
 //! compare CL, residual SD, and occasion-variance (Pi) recovery between the two fits, and to add
@@ -28,11 +28,9 @@ use fixture::{
     pi_variance, rho_variance, sigma_add, sigma_group_variance, TRUE_CL, TRUE_OMEGA_VAR,
     TRUE_PI_VAR, TRUE_RHO_VAR, TRUE_SIGMA_ADD, TRUE_SIGMA_GROUP_VAR, TRUE_V,
 };
-use mantra_fit::group_occasion_fit::{
-    fit_trust_region_group_occasion_experimental, GroupOccasionFitConfig,
-};
+use mantra_fit::group_occasion_fit::{fit_trust_region_group_occasion, GroupOccasionFitConfig};
 use mantra_fit::occasion_fit::{
-    fit_trust_region_occasion_experimental, OccasionFitConfig, OccasionInnerTreatment,
+    fit_trust_region_occasion, OccasionFitConfig, OccasionInnerTreatment,
 };
 use mantra_fit::FitConfig;
 use mantra_information::LogdetGradientCandidate;
@@ -60,7 +58,7 @@ fn naive_occasion_only_control_misattributes_the_group_variance_to_the_subject_t
         eta_max_iterations: 100,
         ..RuntimePolicy::default()
     };
-    let group_occasion_result = fit_trust_region_group_occasion_experimental(
+    let group_occasion_result = fit_trust_region_group_occasion(
         &group_occasion_start,
         &population,
         &policy,
@@ -90,9 +88,8 @@ fn naive_occasion_only_control_misattributes_the_group_variance_to_the_subject_t
             step: 1e-4,
         },
     };
-    let naive_result =
-        fit_trust_region_occasion_experimental(&naive_start, &population, &policy, &naive_config)
-            .expect("the naive occasion-only fit runs to completion");
+    let naive_result = fit_trust_region_occasion(&naive_start, &population, &policy, &naive_config)
+        .expect("the naive occasion-only fit runs to completion");
     assert!(naive_result.converged);
     let naive_omega = omega_variance(&naive_result.model.random_effects);
     let naive_pi = pi_variance(&naive_result.model.random_effects);
@@ -232,10 +229,10 @@ pi={pi}, rho={rho}, sigma_group={sigma_group})"
 /// beyond the closed-form value-agreement oracle above. Mirrors
 /// `naive_occasion_only_control_misattributes_the_group_variance_to_the_subject_tier`'s own
 /// pattern one random-effect tier deeper, with two naive controls on the *same* simulated cohort:
-/// naive #1 drops the group block entirely (fit via `fit_trust_region_occasion_experimental`,
+/// naive #1 drops the group block entirely (fit via `fit_trust_region_occasion`,
 /// already period-capable per axis-2 phase 4), showing the missing group-level variance
 /// misattributes to the subject tier exactly as the pair test's own naive control does; naive #2
-/// drops the period block entirely (fit via the same `fit_trust_region_group_occasion_experimental`
+/// drops the period block entirely (fit via the same `fit_trust_region_group_occasion`
 /// used for the truth fit, just given a period-less start model), showing the missing period-level
 /// variance misattributes to the occasion tier.
 #[test]
@@ -266,13 +263,9 @@ fn naive_controls_misattribute_the_group_and_period_variance() {
         eta_max_iterations: 100,
         ..RuntimePolicy::default()
     };
-    let truth_result = fit_trust_region_group_occasion_experimental(
-        &truth_start,
-        &population,
-        &policy,
-        &truth_config,
-    )
-    .expect("the group+occasion+period fit runs to completion");
+    let truth_result =
+        fit_trust_region_group_occasion(&truth_start, &population, &policy, &truth_config)
+            .expect("the group+occasion+period fit runs to completion");
     assert!(truth_result.converged);
     let truth_omega = omega_variance(&truth_result.model.random_effects);
     let truth_pi = pi_variance(&truth_result.model.random_effects);
@@ -296,7 +289,7 @@ fn naive_controls_misattribute_the_group_and_period_variance() {
             step: 1e-4,
         },
     };
-    let naive_group_result = fit_trust_region_occasion_experimental(
+    let naive_group_result = fit_trust_region_occasion(
         &naive_group_start,
         &population,
         &policy,
@@ -308,13 +301,9 @@ fn naive_controls_misattribute_the_group_and_period_variance() {
 
     // Naive #2: group+occasion only, no period block (reuses the pair's own truth model builder).
     let naive_period_start = group_occasion_model(3.0, TRUE_V, 0.6, 0.16, 0.12, 0.25);
-    let naive_period_result = fit_trust_region_group_occasion_experimental(
-        &naive_period_start,
-        &population,
-        &policy,
-        &truth_config,
-    )
-    .expect("the naive group+occasion-only fit runs to completion");
+    let naive_period_result =
+        fit_trust_region_group_occasion(&naive_period_start, &population, &policy, &truth_config)
+            .expect("the naive group+occasion-only fit runs to completion");
     assert!(naive_period_result.converged);
     let naive_period_pi = pi_variance(&naive_period_result.model.random_effects);
     assert!(

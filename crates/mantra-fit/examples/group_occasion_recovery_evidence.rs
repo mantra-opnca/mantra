@@ -1,5 +1,5 @@
 //! Quantitative evidence for issue #81 axis 1 item C, phase C-xii: validation evidence for the
-//! group+occasion combination (`fit_trust_region_group_occasion_experimental`) beyond
+//! group+occasion combination (`fit_trust_region_group_occasion`) beyond
 //! `tests/group_occasion_recovery.rs`'s own single-cohort check.
 //!
 //! Writes `validation/nested_random_effects/reports/group_occasion_recovery_evidence_{smoke,full}.json`
@@ -10,8 +10,8 @@
 //!   Gaussian marginal — `support/group_occasion_hub_recovery.rs`'s own oracle.
 //! - **recovery** — the naive-control comparison (`tests/group_occasion_recovery.rs`'s own
 //!   scenario, generalized to several independently-seeded cohorts and, in `--mode full`, a
-//!   larger cohort): `fit_trust_region_group_occasion_experimental` against
-//!   `fit_trust_region_occasion_experimental` (no group block at all) on the *same* data, for
+//!   larger cohort): `fit_trust_region_group_occasion` against
+//!   `fit_trust_region_occasion` (no group block at all) on the *same* data, for
 //!   CL, subject variance (Omega), occasion variance (Pi), residual SD, and (for the group+
 //!   occasion fit only) group variance (Sigma_group).
 //!
@@ -32,11 +32,9 @@ use fixture::{
     omega_variance, pi_variance, rho_variance, sigma_add, sigma_group_variance, TRUE_CL,
     TRUE_OMEGA_VAR, TRUE_PI_VAR, TRUE_RHO_VAR, TRUE_SIGMA_ADD, TRUE_SIGMA_GROUP_VAR, TRUE_V,
 };
-use mantra_fit::group_occasion_fit::{
-    fit_trust_region_group_occasion_experimental, GroupOccasionFitConfig,
-};
+use mantra_fit::group_occasion_fit::{fit_trust_region_group_occasion, GroupOccasionFitConfig};
 use mantra_fit::occasion_fit::{
-    fit_trust_region_occasion_experimental, OccasionFitConfig, OccasionInnerTreatment,
+    fit_trust_region_occasion, OccasionFitConfig, OccasionInnerTreatment,
 };
 use mantra_fit::FitConfig;
 use mantra_information::LogdetGradientCandidate;
@@ -157,7 +155,7 @@ fn fit_group_occasion_summary(
         },
         logdet_step: 1e-4,
     };
-    let result = fit_trust_region_group_occasion_experimental(&start, population, policy, &config)
+    let result = fit_trust_region_group_occasion(&start, population, policy, &config)
         .expect("the group+occasion fit runs to completion");
     FitSummary {
         converged: result.converged,
@@ -185,7 +183,7 @@ fn fit_naive_summary(
             step: 1e-4,
         },
     };
-    let result = fit_trust_region_occasion_experimental(&start, population, policy, &config)
+    let result = fit_trust_region_occasion(&start, population, policy, &config)
         .expect("the naive occasion-only fit runs to completion");
     FitSummary {
         converged: result.converged,
@@ -249,7 +247,7 @@ fn recovery_evidence(
         median(naive_sigma),
     );
     json!({
-        "description": "N independently-seeded group+occasion cohorts: fit_trust_region_group_occasion_experimental against the naive occasion-only control (no group block at all) on the *same* data.",
+        "description": "N independently-seeded group+occasion cohorts: fit_trust_region_group_occasion against the naive occasion-only control (no group block at all) on the *same* data.",
         "n_groups": n_groups,
         "subjects_per_group": subjects_per_group,
         "fits": seeds.len(),
@@ -310,7 +308,7 @@ fn fit_group_occasion_period_summary(
         },
         logdet_step: 1e-4,
     };
-    let result = fit_trust_region_group_occasion_experimental(&start, population, policy, &config)
+    let result = fit_trust_region_group_occasion(&start, population, policy, &config)
         .expect("the group+occasion+period fit runs to completion");
     TripleFitSummary {
         converged: result.converged,
@@ -341,7 +339,7 @@ fn fit_naive_occasion_period_summary(
             step: 1e-4,
         },
     };
-    let result = fit_trust_region_occasion_experimental(&start, population, policy, &config)
+    let result = fit_trust_region_occasion(&start, population, policy, &config)
         .expect("the naive occasion+period-only fit runs to completion");
     TripleFitSummary {
         converged: result.converged,
@@ -368,7 +366,7 @@ fn fit_naive_group_occasion_summary(
         },
         logdet_step: 1e-4,
     };
-    let result = fit_trust_region_group_occasion_experimental(&start, population, policy, &config)
+    let result = fit_trust_region_group_occasion(&start, population, policy, &config)
         .expect("the naive group+occasion-only fit runs to completion");
     TripleFitSummary {
         converged: result.converged,
@@ -439,7 +437,7 @@ fn recovery_period_evidence(
     );
     let (naive1_omega_m, naive2_pi_m) = (median(n1_omega), median(n2_pi));
     json!({
-        "description": "N independently-seeded group+occasion+period cohorts: fit_trust_region_group_occasion_experimental against two naive controls (no group block; no period block) on the *same* data.",
+        "description": "N independently-seeded group+occasion+period cohorts: fit_trust_region_group_occasion against two naive controls (no group block; no period block) on the *same* data.",
         "n_groups": n_groups,
         "subjects_per_group": subjects_per_group,
         "fits": seeds.len(),

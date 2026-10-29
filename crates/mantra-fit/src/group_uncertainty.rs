@@ -417,7 +417,7 @@ fn estimate_group_parameter_uncertainty_in_region(
 mod tests {
     use super::*;
     use crate::geometric_uncertainty_group::GroupNaturalParameterKind;
-    use crate::group_fit::{fit_trust_region_group_experimental, GroupFitConfig};
+    use crate::group_fit::{fit_trust_region_group, GroupFitConfig};
     use crate::FitConfig;
     use mantra_data::{
         CovariateDeclaration, DeclaredValueType, DoseAdministration, EventDeclarations, EventKind,
@@ -715,7 +715,7 @@ mod tests {
     fn round_trip_estimates_dense_uncertainty_with_draws_and_d_ofv() {
         let (model, population) = fixture();
         let policy = policy();
-        let fit = fit_trust_region_group_experimental(
+        let fit = fit_trust_region_group(
             &model,
             &population,
             &policy,
@@ -799,7 +799,7 @@ mod tests {
             mantra_model::ResidualEffectLevel::Group(0)
         );
         let policy = policy();
-        let fit = fit_trust_region_group_experimental(
+        let fit = fit_trust_region_group(
             &model,
             &population,
             &policy,

@@ -16,10 +16,10 @@
 //!
 //! | Fitter | Block | Evaluations |
 //! |---|---|---|
-//! | `fit_trust_region_occasion_experimental` | subject, `[eta; kappa; period]` | the objective at the start and at every trial; the closure at the start and at every adopted point |
-//! | `fit_trust_region_group_experimental` | group, `[kappa_g; eta..]` | the closure at the start and at every trial |
-//! | `fit_trust_region_group_occasion_experimental` | group, `[kappa_g; latent..]` | the same |
-//! | `fit_trust_region_group_chain_experimental` | top-level unit, `[hub; eta..]` | the same |
+//! | `fit_trust_region_occasion` | subject, `[eta; kappa; period]` | the objective at the start and at every trial; the closure at the start and at every adopted point |
+//! | `fit_trust_region_group` | group, `[kappa_g; eta..]` | the closure at the start and at every trial |
+//! | `fit_trust_region_group_occasion` | group, `[kappa_g; latent..]` | the same |
+//! | `fit_trust_region_group_chain` | top-level unit, `[hub; eta..]` | the same |
 //!
 //! The single-level fitters report the same two facts through `finalize_result`, by subject, from
 //! the same phrases ([`REQUIRED_DAMPING`], [`REGULARIZED_NOT_EXACT`], [`UNCONVERGED_SEARCH`]).

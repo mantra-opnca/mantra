@@ -1,5 +1,5 @@
 //! Issue #81 axis 1 phase 4b-ii-G: validation evidence for the group-hub production fit path
-//! (`population_group_laplace_nll_closure`/`fit_trust_region_group_experimental`), cheap enough to
+//! (`population_group_laplace_nll_closure`/`fit_trust_region_group`), cheap enough to
 //! run every `just check`.
 //!
 //! - **Individual-level nested recovery** (primary): `RandomEffectLevel::Group` is designed for a
@@ -26,7 +26,7 @@ use support::{
 };
 
 /// The primary evidence for phase 4b-ii-G: on individual-level data generated under the model's own
-/// kernel, `fit_trust_region_group_experimental` recovers both variance components; the naive
+/// kernel, `fit_trust_region_group` recovers both variance components; the naive
 /// control (no group block at all) has nowhere for the group-level variance to go but the
 /// subject-level one, so it must land measurably more biased there on the *same* data.
 #[test]

@@ -29,16 +29,14 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 
 use mantra_data::SegmentedPopulation;
-use mantra_fit::group_chain_fit::{fit_trust_region_group_chain_experimental, GroupChainFitConfig};
+use mantra_fit::group_chain_fit::{fit_trust_region_group_chain, GroupChainFitConfig};
 use mantra_fit::group_chain_uncertainty::{
     estimate_group_chain_parameter_uncertainty, GroupChainParameterUncertaintyRequest,
 };
-use mantra_fit::group_fit::{fit_trust_region_group_experimental, GroupFitConfig};
-use mantra_fit::group_occasion_fit::{
-    fit_trust_region_group_occasion_experimental, GroupOccasionFitConfig,
-};
+use mantra_fit::group_fit::{fit_trust_region_group, GroupFitConfig};
+use mantra_fit::group_occasion_fit::{fit_trust_region_group_occasion, GroupOccasionFitConfig};
 use mantra_fit::occasion_fit::{
-    fit_trust_region_occasion_experimental, OccasionFitConfig, OccasionInnerTreatment,
+    fit_trust_region_occasion, OccasionFitConfig, OccasionInnerTreatment,
 };
 use mantra_fit::{
     estimate_group_occasion_parameter_uncertainty, estimate_group_parameter_uncertainty,
@@ -620,7 +618,7 @@ fn stopping_cases(harness: &mut Harness) {
             "fixtures/one_compartment_oral_iov.events.json",
         );
         harness.record(&format!("stopping/occasion/{stop}"), |policy| {
-            fit_trust_region_occasion_experimental(
+            fit_trust_region_occasion(
                 &occasion.plan,
                 &occasion.population,
                 policy,
@@ -641,7 +639,7 @@ fn stopping_cases(harness: &mut Harness) {
             "validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json",
         );
         harness.record(&format!("stopping/occasion-period/{stop}"), |policy| {
-            fit_trust_region_occasion_experimental(
+            fit_trust_region_occasion(
                 &period.plan,
                 &period.population,
                 policy,
@@ -663,7 +661,7 @@ fn stopping_cases(harness: &mut Harness) {
             "fixtures/one_compartment_iv_bolus_group_iov.events.json",
         );
         harness.record(&format!("stopping/group/{stop}"), |policy| {
-            fit_trust_region_group_experimental(
+            fit_trust_region_group(
                 &group.plan,
                 &group.population,
                 policy,
@@ -678,7 +676,7 @@ fn stopping_cases(harness: &mut Harness) {
             "fixtures/one_compartment_iv_bolus_group_iov.events.json",
         );
         harness.record(&format!("stopping/group-occasion/{stop}"), |policy| {
-            fit_trust_region_group_occasion_experimental(
+            fit_trust_region_group_occasion(
                 &group_occasion.plan,
                 &group_occasion.population,
                 policy,
@@ -694,7 +692,7 @@ fn stopping_cases(harness: &mut Harness) {
                 .compile()
                 .expect("group-chain model compiles");
         harness.record(&format!("stopping/group-chain/{stop}"), |policy| {
-            fit_trust_region_group_chain_experimental(
+            fit_trust_region_group_chain(
                 &chain_plan,
                 &chain_population,
                 &RuntimePolicy {
@@ -744,7 +742,7 @@ fn occasion_cases(harness: &mut Harness) {
         ),
     ] {
         harness.record(&format!("occasion/{name}"), |policy| {
-            fit_trust_region_occasion_experimental(
+            fit_trust_region_occasion(
                 &occasion.plan,
                 &occasion.population,
                 policy,
@@ -753,7 +751,7 @@ fn occasion_cases(harness: &mut Harness) {
         });
     }
     harness.record("occasion/period", |policy| {
-        fit_trust_region_occasion_experimental(
+        fit_trust_region_occasion(
             &period.plan,
             &period.population,
             policy,
@@ -764,7 +762,7 @@ fn occasion_cases(harness: &mut Harness) {
         harness.record(
             &format!("uncertainty/occasion/{construction_name}"),
             |policy| {
-                let fit = fit_trust_region_occasion_experimental(
+                let fit = fit_trust_region_occasion(
                     &occasion.plan,
                     &occasion.population,
                     policy,
@@ -797,18 +795,13 @@ fn group_cases(harness: &mut Harness) {
         logdet_step: LOGDET_STEP,
     };
     harness.record("group/fit", |policy| {
-        fit_trust_region_group_experimental(
-            &group.plan,
-            &group.population,
-            policy,
-            &group_config(6),
-        )
+        fit_trust_region_group(&group.plan, &group.population, policy, &group_config(6))
     });
     for (construction, construction_name) in CONSTRUCTIONS {
         harness.record(
             &format!("uncertainty/group/{construction_name}"),
             |policy| {
-                let fit = fit_trust_region_group_experimental(
+                let fit = fit_trust_region_group(
                     &group.plan,
                     &group.population,
                     policy,
@@ -839,7 +832,7 @@ fn group_cases(harness: &mut Harness) {
         logdet_step: LOGDET_STEP,
     };
     harness.record("group-occasion/fit", |policy| {
-        fit_trust_region_group_occasion_experimental(
+        fit_trust_region_group_occasion(
             &group_occasion.plan,
             &group_occasion.population,
             policy,
@@ -850,7 +843,7 @@ fn group_cases(harness: &mut Harness) {
         harness.record(
             &format!("uncertainty/group-occasion/{construction_name}"),
             |policy| {
-                let fit = fit_trust_region_group_occasion_experimental(
+                let fit = fit_trust_region_group_occasion(
                     &group_occasion.plan,
                     &group_occasion.population,
                     policy,
@@ -890,7 +883,7 @@ fn group_cases(harness: &mut Harness) {
         logdet_step: LOGDET_STEP,
     };
     harness.record("group-chain/fit", |policy| {
-        fit_trust_region_group_chain_experimental(
+        fit_trust_region_group_chain(
             &chain_plan,
             &chain_population,
             &chain_policy(policy),
@@ -902,7 +895,7 @@ fn group_cases(harness: &mut Harness) {
             &format!("uncertainty/group-chain/{construction_name}"),
             |policy| {
                 let policy = chain_policy(policy);
-                let fit = fit_trust_region_group_chain_experimental(
+                let fit = fit_trust_region_group_chain(
                     &chain_plan,
                     &chain_population,
                     &policy,

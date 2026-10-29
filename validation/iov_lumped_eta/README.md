@@ -251,7 +251,7 @@ occasion chart carries a Pi block with dense Omega x Pi and Pi x residual cross-
 `crates/mantra-fit/examples/iov_lumped_uncertainty_comparison.rs` (seeded keyed-ChaCha8 replicates and
 empirical-quantile coverage draws, the `calibration_ladder.rs` conventions), simulating replicates of
 the RQ-a design (K=3, 50 subjects) and fitting three arms per replicate: the occasion arm
-(`fit_trust_region_occasion_experimental` + `estimate_occasion_parameter_uncertainty`) and two lumped
+(`fit_trust_region_occasion` + `estimate_occasion_parameter_uncertainty`) and two lumped
 arms sharing one `rtr` fit, `expected_block_product_information` (the like-for-like pairing: both it
 and the occasion metric are expected-information-family) and `full_observed_laplace_hessian`.
 `validation/scripts/verify_iov_lumped_uncertainty_comparison.py` checks, per arm and parameter, a

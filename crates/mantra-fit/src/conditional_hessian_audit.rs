@@ -18,10 +18,10 @@
 //! | Fitter | Block | Lister |
 //! |---|---|---|
 //! | `fit_with_optimizer` (every optimizer, Laplace and adaptive quadrature) | subject, or subject and mixture class | `mantra_engine::prior_whitened_curvature::single_level_block_curvatures` |
-//! | `fit_trust_region_occasion_experimental` | subject, `[eta; kappa; period]` | `mantra_engine::prior_whitened_curvature::occasion_block_curvatures` |
-//! | `fit_trust_region_group_experimental` | group, `[kappa_g; eta..]` | `mantra_information::group_block_curvatures` |
-//! | `fit_trust_region_group_occasion_experimental` | group, `[kappa_g; latent..]` | `mantra_information::group_occasion_block_curvatures` |
-//! | `fit_trust_region_group_chain_experimental` | top-level unit, `[hub; eta..]` | `mantra_information::group_chain_block_curvatures` |
+//! | `fit_trust_region_occasion` | subject, `[eta; kappa; period]` | `mantra_engine::prior_whitened_curvature::occasion_block_curvatures` |
+//! | `fit_trust_region_group` | group, `[kappa_g; eta..]` | `mantra_information::group_block_curvatures` |
+//! | `fit_trust_region_group_occasion` | group, `[kappa_g; latent..]` | `mantra_information::group_occasion_block_curvatures` |
+//! | `fit_trust_region_group_chain` | top-level unit, `[hub; eta..]` | `mantra_information::group_chain_block_curvatures` |
 //!
 //! A block that could not be audited is reported as such, by name and reason. A block the
 //! evaluation failed stays in the denominator. Nothing is dropped.

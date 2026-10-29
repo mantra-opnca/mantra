@@ -12,7 +12,7 @@
 //!   closed-form one-compartment kernel, not `generic_ode`): `RandomEffectLevel::Group` is designed
 //!   for a `<covariate> > individual` nesting on individual data (study, site, patient-type, or any
 //!   other declared categorical covariate), not only the aggregate-data MBMA scenario below.
-//!   Several independently-seeded cohorts, `fit_trust_region_group_experimental` against a naive
+//!   Several independently-seeded cohorts, `fit_trust_region_group` against a naive
 //!   control with no group block at all — the naive control has nowhere for the group-level
 //!   variance to go but the subject-level one, so it must land measurably more biased there on the
 //!   *same* data.
@@ -134,7 +134,7 @@ fn individual_recovery_evidence(seeds: &[u64]) -> serde_json::Value {
     let sigma_group = median(group_sigma_group.clone());
     let naive_omega_median = median(naive_omega.clone());
     json!({
-        "description": "Individual-level study > individual recovery (16 groups x 4 subjects, closed-form one-compartment kernel): fit_trust_region_group_experimental against the naive control (no group block at all) on the *same* data. The naive control has nowhere for the group-level variance to go but the subject-level one.",
+        "description": "Individual-level study > individual recovery (16 groups x 4 subjects, closed-form one-compartment kernel): fit_trust_region_group against the naive control (no group block at all) on the *same* data. The naive control has nowhere for the group-level variance to go but the subject-level one.",
         "fits": seeds.len(),
         "converged": converged,
         "truth": {
@@ -198,7 +198,7 @@ fn trial_nested_recovery_evidence() -> serde_json::Value {
     let group_fitted = fit_group(&trial_nested_plan(), &population, 10);
     let naive_fitted = fit_naive(&naive_collapsed_plan(), &population, 100);
     json!({
-        "description": "The real MBMA trial-nested worked example (4 trials x 5 arms, nonlinear generic_ode + aggregate_likelihood on *aggregate* arm-level summaries, not individual observations), fit through fit_trust_region_group_experimental at a bounded 10 iterations (not run to convergence -- see this example's own module doc), against the naive collapsed-trial control (the same scenario with no KAPPA_TRIAL block) fit through the ordinary production default (OptimizerKind::Rtr) on the *same* events.",
+        "description": "The real MBMA trial-nested worked example (4 trials x 5 arms, nonlinear generic_ode + aggregate_likelihood on *aggregate* arm-level summaries, not individual observations), fit through fit_trust_region_group at a bounded 10 iterations (not run to convergence -- see this example's own module doc), against the naive collapsed-trial control (the same scenario with no KAPPA_TRIAL block) fit through the ordinary production default (OptimizerKind::Rtr) on the *same* events.",
         "truth": {
             "r0": TRUE_R0, "kout": TRUE_KOUT, "ic50": TRUE_IC50, "sigma_add": TRUE_SIGMA_ADD,
             "omega_r0": TRUE_OMEGA_R0, "omega_trial": TRUE_OMEGA_TRIAL,

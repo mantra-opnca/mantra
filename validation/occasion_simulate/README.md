@@ -75,7 +75,7 @@ misalignment and dropped-`Pi` risks the new code introduces.
 - `consumes_one_draw_per_replicate_and_guards_qualification` — adapts
   `simulate_uncertainty.rs::supported_report_consumption_is_one_draw_per_replicate_and_guards_qualification`'s
   shape to a real `OccasionParameterUncertaintyReport` (fit via
-  `fit_trust_region_occasion_experimental` + `estimate_occasion_parameter_uncertainty` on the
+  `fit_trust_region_occasion` + `estimate_occasion_parameter_uncertainty` on the
   shared issue #52 IOV fixture, `crate::occasion_fit::tests::{iov_plan, synthetic_cohort}`): one
   draw consumed per replicate, and the unqualified-report gate (rejected by default, accepted with
   `allow_unqualified_parameter_uncertainty`).

@@ -14,7 +14,7 @@ subject effect (variance 0.04) and an independent occasion effect (variance 0.09
 parameter. The data come from a fixed-step RK4 integrator and a plain RNG written in the
 support module, so neither the kernels nor the fit's own simulator produce the data they are
 asked to recover. The same data are fitted three ways: the occasion block
-(`fit_trust_region_occasion_experimental`), lumped group etas tied to one variance with the
+(`fit_trust_region_occasion`), lumped group etas tied to one variance with the
 default `Rtr`, and a naive control with no occasion effect at all. The transit scenario uses
 doses 4 h apart with samples 0.75-3.5 h after each, so a dose is still in the chain when the
 next occasion opens.

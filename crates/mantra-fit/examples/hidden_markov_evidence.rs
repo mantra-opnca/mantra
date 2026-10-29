@@ -1318,7 +1318,7 @@ fn generality_evidence() -> Value {
     // independently simulated datasets is refit from the same perturbed start; the median relative
     // error per parameter is the recovery claim (a single noisy fit is not), as elsewhere in this file.
     use mantra_fit::occasion_fit::{
-        fit_trust_region_occasion_experimental, OccasionFitConfig, OccasionInnerTreatment,
+        fit_trust_region_occasion, OccasionFitConfig, OccasionInnerTreatment,
     };
     const OCCASION_SUBJECTS: usize = 30;
     const OCCASION_SEEDS: [u64; 3] = [4, 11, 22];
@@ -1396,8 +1396,7 @@ fn generality_evidence() -> Value {
         }
         let population = construct_replicate_population(&truth, &template, &sim_records).unwrap();
         let started = Instant::now();
-        let fit = fit_trust_region_occasion_experimental(&initial, &population, &policy, &config)
-            .unwrap();
+        let fit = fit_trust_region_occasion(&initial, &population, &policy, &config).unwrap();
         let seconds = started.elapsed().as_secs_f64();
         let fitted = fit.model.compile().unwrap();
         for (a, id) in ids.iter().enumerate() {

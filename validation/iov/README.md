@@ -61,7 +61,7 @@ under all five latent treatments (`joint_laplace`, `structural_marginalization`,
 - A scalable log-determinant backend
   ([`validation/occasion_logdet_backend_spike/`](../occasion_logdet_backend_spike/README.md)).
 - An expected-information Π block wired into `fit_rtr` proper, so `fit_fisher`/`fit_natural_gradient`
-  can reach an IOV model (parameter uncertainty for `fit_trust_region_occasion_experimental` does not
+  can reach an IOV model (parameter uncertainty for `fit_trust_region_occasion` does not
   depend on it).
 - `information`/`geometry` support for an occasion-block model beyond the kinds the generic commands
   dispatch for occasion-only plans (`validation/nested_random_effects/README.md`, axis 1).
@@ -1376,7 +1376,7 @@ this setting and never exposes the choice.
 `occasion-population-evaluation.json` as their own artifacts (a genuinely different type from the
 eta-only `PopulationEvaluation` a single-level `mantra fit` captures under `subject-results`).
 
-`mantra fit` on an occasion-level plan runs `fit_trust_region_occasion_experimental`, the fitter
+`mantra fit` on an occasion-level plan runs `fit_trust_region_occasion`, the fitter
 `rtr` names for that structure (issue #185; until then it was the separate subcommand
 `mantra fit-occasion`). Its result is the fitter's own `OccasionFitResult`, never forced into the
 `FitResult` shape, tagged `latent_structure: occasion`. It estimates uncertainty by default

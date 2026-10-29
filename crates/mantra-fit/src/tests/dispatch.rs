@@ -493,7 +493,7 @@ fn fit_any_runs_each_structure_with_its_own_fitter() {
         &settings,
     )
     .unwrap();
-    let direct = occasion_fit::fit_trust_region_occasion_experimental(
+    let direct = occasion_fit::fit_trust_region_occasion(
         &plan,
         &population,
         &policy,
@@ -520,7 +520,7 @@ fn fit_any_runs_each_structure_with_its_own_fitter() {
         &settings,
     )
     .unwrap();
-    let direct = group_fit::fit_trust_region_group_experimental(
+    let direct = group_fit::fit_trust_region_group(
         &plan,
         &population,
         &policy,
@@ -542,7 +542,7 @@ fn fit_any_runs_each_structure_with_its_own_fitter() {
         &settings,
     )
     .unwrap();
-    let direct = group_occasion_fit::fit_trust_region_group_occasion_experimental(
+    let direct = group_occasion_fit::fit_trust_region_group_occasion(
         &plan,
         &population,
         &policy,
@@ -564,7 +564,7 @@ fn fit_any_runs_each_structure_with_its_own_fitter() {
         &settings,
     )
     .unwrap();
-    let direct = group_chain_fit::fit_trust_region_group_chain_experimental(
+    let direct = group_chain_fit::fit_trust_region_group_chain(
         &plan,
         &population,
         &policy,

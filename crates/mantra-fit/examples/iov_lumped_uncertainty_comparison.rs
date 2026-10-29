@@ -18,7 +18,7 @@
 //! cannot reach an occasion-level model directly, so truth is always generated in the `iov_lumped`
 //! representation, exactly as `generate_fixture.py`'s own RQ-a design already established), three
 //! arms are fit and their uncertainty estimated against the identical simulated dataset:
-//!   - `occasion`: `fit_trust_region_occasion_experimental` + `estimate_occasion_parameter_uncertainty`
+//!   - `occasion`: `fit_trust_region_occasion` + `estimate_occasion_parameter_uncertainty`
 //!   - `lumped_expected_block_product`: `fit_with_optimizer(Rtr)` +
 //!     `estimate_parameter_uncertainty` with `MetricOperator::ExpectedBlockProductInformation` —
 //!     the true apples-to-apples pairing against the occasion arm (both expected-information-family)
@@ -40,7 +40,7 @@ use mantra_data::{compile_events, load_event_document, SegmentedPopulation};
 use mantra_engine::{simulate_population_stochastic, SimulationConfig, SimulationReport};
 use mantra_fit::geometric_uncertainty::ParameterDerivation;
 use mantra_fit::occasion_fit::{
-    fit_trust_region_occasion_experimental, OccasionFitConfig, OccasionInnerTreatment,
+    fit_trust_region_occasion, OccasionFitConfig, OccasionInnerTreatment,
 };
 use mantra_fit::{
     estimate_occasion_parameter_uncertainty, estimate_parameter_uncertainty, fit_with_optimizer,
@@ -313,8 +313,7 @@ fn run_occasion_arm(
             step: 1e-4,
         },
     };
-    let fit_result = match fit_trust_region_occasion_experimental(plan, population, policy, &config)
-    {
+    let fit_result = match fit_trust_region_occasion(plan, population, policy, &config) {
         Ok(result) => result,
         Err(error) => {
             return serde_json::json!({"status": "fit_error", "error": error.to_string()});

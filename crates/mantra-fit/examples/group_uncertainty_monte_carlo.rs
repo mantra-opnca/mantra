@@ -25,7 +25,7 @@ use mantra_data::{
 };
 use mantra_engine::KeyedRng;
 use mantra_fit::geometric_uncertainty_group::{GroupExperimentalMetricKind, GroupMetricField};
-use mantra_fit::group_fit::{fit_trust_region_group_experimental, GroupFitConfig};
+use mantra_fit::group_fit::{fit_trust_region_group, GroupFitConfig};
 use mantra_fit::{
     estimate_group_parameter_uncertainty, FitConfig, GroupParameterUncertaintyRequest,
 };
@@ -517,9 +517,8 @@ fn main() {
     // ---- also run the full estimate_group_parameter_uncertainty report once, at a fit from
     // `start` on the reference cohort, so this study also exercises (and can seed a fixture from)
     // the production entry point, not just the lower-level blocks. ----
-    let reference_fit =
-        fit_trust_region_group_experimental(&start, &design_cohort, &policy, &fit_config)
-            .expect("reference fit for the production uncertainty report");
+    let reference_fit = fit_trust_region_group(&start, &design_cohort, &policy, &fit_config)
+        .expect("reference fit for the production uncertainty report");
     let reference_package = package_for(&reference_fit.model);
     let reference_request = GroupParameterUncertaintyRequest {
         draws: Some(mantra_fit::UncertaintyDrawRequest {
@@ -557,7 +556,7 @@ fn main() {
             "latent_and_noise",
         );
         let cohort = random_cohort(&mut rng);
-        match fit_trust_region_group_experimental(&start, &cohort, &policy, &fit_config) {
+        match fit_trust_region_group(&start, &cohort, &policy, &fit_config) {
             Ok(result) if result.converged && result.group_closures.iter().all(|c| c.converged) => {
                 let fitted_package = package_for(&result.model);
                 let fitted_plan = fitted_package.compile().expect("recompile fitted plan");

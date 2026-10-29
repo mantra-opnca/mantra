@@ -4,7 +4,7 @@
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
 use mantra_engine::telemetry::{self, ExecutionTelemetry};
 use mantra_fit::occasion_fit::{
-    fit_trust_region_occasion_experimental, OccasionFitConfig, OccasionInnerTreatment,
+    fit_trust_region_occasion, OccasionFitConfig, OccasionInnerTreatment,
 };
 use mantra_fit::{fit_with_optimizer, FitConfig, FitResult, OptimizerKind};
 use mantra_information::LogdetGradientCandidate;
@@ -119,7 +119,7 @@ fn binding_covariates_shares_the_plan_and_scans_what_it_reads_once_per_body() {
         },
     };
     let (_, occasion) = counted(|| {
-        fit_trust_region_occasion_experimental(
+        fit_trust_region_occasion(
             &occasion_plan,
             &occasion_population,
             &policy,

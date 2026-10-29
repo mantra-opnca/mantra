@@ -116,7 +116,7 @@ fn fit_occasion_runs_end_to_end_and_bundles_the_occasion_population_evaluation()
     assert!(estimates["optimizer"]
         .as_str()
         .unwrap()
-        .starts_with("trust_region_occasion_experimental"));
+        .starts_with("rtr[occasion; "));
     // The default inner treatment is warm start plus the predictor seed, per
     // validation/iov_fitting/README.md §4's own decided recommendation ("Gate B" there) — not
     // plain warm start.

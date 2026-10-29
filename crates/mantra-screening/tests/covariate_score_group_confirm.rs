@@ -69,7 +69,7 @@ fn fitted_null(
     };
     let (bytes, null) = match shape {
         Shape::Group => {
-            let result = mantra_fit::group_fit::fit_trust_region_group_experimental(
+            let result = mantra_fit::group_fit::fit_trust_region_group(
                 &plan,
                 population,
                 &policy,
@@ -84,23 +84,22 @@ fn fitted_null(
             (serde_json::to_vec(&result).unwrap(), NullFit::from(&result))
         }
         Shape::GroupOccasion => {
-            let result =
-                mantra_fit::group_occasion_fit::fit_trust_region_group_occasion_experimental(
-                    &plan,
-                    population,
-                    &policy,
-                    &mantra_fit::group_occasion_fit::GroupOccasionFitConfig {
-                        fit,
-                        logdet_step: GROUP_LOGDET_STEP,
-                    },
-                )
-                .unwrap();
+            let result = mantra_fit::group_occasion_fit::fit_trust_region_group_occasion(
+                &plan,
+                population,
+                &policy,
+                &mantra_fit::group_occasion_fit::GroupOccasionFitConfig {
+                    fit,
+                    logdet_step: GROUP_LOGDET_STEP,
+                },
+            )
+            .unwrap();
             // As `mantra fit` writes it: the fitter's result under its structure's tag.
             let result = mantra_fit::AnyFitResult::from(result);
             (serde_json::to_vec(&result).unwrap(), NullFit::from(&result))
         }
         Shape::GroupChain => {
-            let result = mantra_fit::group_chain_fit::fit_trust_region_group_chain_experimental(
+            let result = mantra_fit::group_chain_fit::fit_trust_region_group_chain(
                 &plan,
                 population,
                 &policy,

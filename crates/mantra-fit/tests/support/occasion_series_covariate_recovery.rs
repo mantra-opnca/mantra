@@ -19,7 +19,7 @@
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
 use mantra_engine::covariates::bind_series_backed_covariates;
 use mantra_fit::occasion_fit::{
-    fit_trust_region_occasion_experimental, OccasionFitConfig, OccasionInnerTreatment,
+    fit_trust_region_occasion, OccasionFitConfig, OccasionInnerTreatment,
 };
 use mantra_fit::FitConfig;
 use mantra_information::LogdetGradientCandidate;
@@ -278,7 +278,7 @@ pub fn fit(weights: Weights) -> FitSummary {
 
 pub fn fit_from(weights: Weights, start_cl: f64, start_theta: f64) -> FitSummary {
     let (data, plan) = population_from(weights, start_cl, start_theta);
-    let fit = fit_trust_region_occasion_experimental(
+    let fit = fit_trust_region_occasion(
         &plan,
         &data,
         &RuntimePolicy {

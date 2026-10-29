@@ -16,16 +16,14 @@ mod indefinite_start;
 
 use indefinite_start::{capped, Layout, LAYOUTS};
 use mantra_data::{compile_events, load_event_document, SegmentedPopulation};
-use mantra_fit::group_chain_fit::{fit_trust_region_group_chain_experimental, GroupChainFitConfig};
+use mantra_fit::group_chain_fit::{fit_trust_region_group_chain, GroupChainFitConfig};
 use mantra_fit::group_chain_uncertainty::{
     estimate_group_chain_parameter_uncertainty, GroupChainParameterUncertaintyRequest,
 };
-use mantra_fit::group_fit::{fit_trust_region_group_experimental, GroupFitConfig};
-use mantra_fit::group_occasion_fit::{
-    fit_trust_region_group_occasion_experimental, GroupOccasionFitConfig,
-};
+use mantra_fit::group_fit::{fit_trust_region_group, GroupFitConfig};
+use mantra_fit::group_occasion_fit::{fit_trust_region_group_occasion, GroupOccasionFitConfig};
 use mantra_fit::occasion_fit::{
-    fit_trust_region_occasion_experimental, OccasionFitConfig, OccasionInnerTreatment,
+    fit_trust_region_occasion, OccasionFitConfig, OccasionInnerTreatment,
 };
 use mantra_fit::uncertainty::{DofvQualificationPolicy, UncertaintyDrawRequest};
 use mantra_fit::{
@@ -66,7 +64,7 @@ fn structured_report(layout: Layout, policy: &RuntimePolicy) -> Value {
     let value = |report: mantra_types::Result<Value>| report.unwrap();
     match layout {
         Layout::Occasion => value(
-            fit_trust_region_occasion_experimental(
+            fit_trust_region_occasion(
                 &plan,
                 &population,
                 &fit_policy,
@@ -94,7 +92,7 @@ fn structured_report(layout: Layout, policy: &RuntimePolicy) -> Value {
             .map(|report| serde_json::to_value(report).unwrap()),
         ),
         Layout::Group => value(
-            fit_trust_region_group_experimental(
+            fit_trust_region_group(
                 &plan,
                 &population,
                 &fit_policy,
@@ -119,7 +117,7 @@ fn structured_report(layout: Layout, policy: &RuntimePolicy) -> Value {
             .map(|report| serde_json::to_value(report).unwrap()),
         ),
         Layout::GroupOccasion => value(
-            fit_trust_region_group_occasion_experimental(
+            fit_trust_region_group_occasion(
                 &plan,
                 &population,
                 &fit_policy,
@@ -144,7 +142,7 @@ fn structured_report(layout: Layout, policy: &RuntimePolicy) -> Value {
             .map(|report| serde_json::to_value(report).unwrap()),
         ),
         Layout::GroupChain => value(
-            fit_trust_region_group_chain_experimental(
+            fit_trust_region_group_chain(
                 &plan,
                 &population,
                 &fit_policy,

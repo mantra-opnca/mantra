@@ -77,12 +77,12 @@ pub(crate) const READERS: &[&str] = &[
     "fit_multistart",
     // The occasion fitter: value, gradient, conditional-term Hessian and metric over
     // `[fixed; Omega; Pi; Rho; residual]`.
-    "fit_trust_region_occasion_experimental",
+    "fit_trust_region_occasion",
     // The group fitters' identity-metric trust region: value, gradient and conditional-term
     // Hessian.
-    "fit_trust_region_group_experimental",
-    "fit_trust_region_group_occasion_experimental",
-    "fit_trust_region_group_chain_experimental",
+    "fit_trust_region_group",
+    "fit_trust_region_group_occasion",
+    "fit_trust_region_group_chain",
     // The first-order Gaussian laws: score and Fisher gain the prior's gradient and metric.
     "fit_first_order_gaussian",
     // The iterative two-stage stage: a MAP-EM, the conjugate M-step and the surrogate with the

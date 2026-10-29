@@ -21,8 +21,7 @@ use mantra_engine::occasion_execution::{
 };
 use mantra_engine::occasions::{build_subject_period_schedule, build_subject_schedule};
 use mantra_fit::occasion_fit::{
-    fit_trust_region_occasion_experimental, OccasionFitConfig, OccasionFitResult,
-    OccasionInnerTreatment,
+    fit_trust_region_occasion, OccasionFitConfig, OccasionFitResult, OccasionInnerTreatment,
 };
 use mantra_fit::FitConfig;
 use mantra_information::LogdetGradientCandidate;
@@ -304,17 +303,13 @@ fn occasion_fit_config() -> OccasionFitConfig {
     }
 }
 
-/// Fits `plan` to `population` through `fit_trust_region_occasion_experimental` — the sole
+/// Fits `plan` to `population` through `fit_trust_region_occasion` — the sole
 /// production entry point for occasion/period-level fitting (`mantra fit`/the default `Rtr`
 /// rejects every occasion-level model outright, unrelated to issue #81).
 pub fn fit(plan: &ExecutableModelPlan, population: &SegmentedPopulation) -> Fitted {
-    let result: OccasionFitResult = fit_trust_region_occasion_experimental(
-        plan,
-        population,
-        &occasion_policy(),
-        &occasion_fit_config(),
-    )
-    .expect("the occasion-aware fitter runs");
+    let result: OccasionFitResult =
+        fit_trust_region_occasion(plan, population, &occasion_policy(), &occasion_fit_config())
+            .expect("the occasion-aware fitter runs");
     let fixed_cl = result
         .model
         .parameters

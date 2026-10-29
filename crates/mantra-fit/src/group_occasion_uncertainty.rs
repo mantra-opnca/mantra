@@ -429,9 +429,7 @@ fn estimate_group_occasion_parameter_uncertainty_in_region(
 mod tests {
     use super::*;
     use crate::geometric_uncertainty_group_occasion::GroupOccasionNaturalParameterKind;
-    use crate::group_occasion_fit::{
-        fit_trust_region_group_occasion_experimental, GroupOccasionFitConfig,
-    };
+    use crate::group_occasion_fit::{fit_trust_region_group_occasion, GroupOccasionFitConfig};
     use crate::FitConfig;
     use mantra_data::{
         CovariateDeclaration, DeclaredValueType, DoseAdministration, EventDeclarations, EventKind,
@@ -663,7 +661,7 @@ mod tests {
     fn round_trip_estimates_dense_uncertainty_with_draws_and_d_ofv() {
         let (model, population) = fixture();
         let policy = policy();
-        let fit = fit_trust_region_group_occasion_experimental(
+        let fit = fit_trust_region_group_occasion(
             &model,
             &population,
             &policy,
@@ -756,7 +754,7 @@ mod tests {
         // This identity-metric MVP fitter is documented as needing many iterations on some
         // cohorts; the bar here is material progress, not `converged`, mirroring `group_occasion_
         // fit.rs`'s own bar for its Group-level test.
-        let fit = fit_trust_region_group_occasion_experimental(
+        let fit = fit_trust_region_group_occasion(
             &model,
             &population,
             &policy,

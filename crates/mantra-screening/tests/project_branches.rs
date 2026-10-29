@@ -518,7 +518,7 @@ fn an_occasion_level_candidate_is_not_recorded_without_the_occasion_fitters_conf
             },
     };
     let fit = mantra_fit::AnyFitResult::from(
-        mantra_fit::occasion_fit::fit_trust_region_occasion_experimental(
+        mantra_fit::occasion_fit::fit_trust_region_occasion(
             &plan,
             &population,
             &RuntimePolicy::default(),

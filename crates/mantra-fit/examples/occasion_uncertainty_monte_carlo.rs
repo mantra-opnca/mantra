@@ -29,7 +29,7 @@ use mantra_fit::geometric_uncertainty_occasion::{
     OccasionExperimentalMetricKind, OccasionMetricField,
 };
 use mantra_fit::occasion_fit::{
-    fit_trust_region_occasion_experimental, OccasionFitConfig, OccasionInnerTreatment,
+    fit_trust_region_occasion, OccasionFitConfig, OccasionInnerTreatment,
 };
 use mantra_fit::{
     estimate_occasion_parameter_uncertainty, FitConfig, OccasionParameterUncertaintyRequest,
@@ -467,9 +467,8 @@ fn main() {
     // ---- also run the full estimate_occasion_parameter_uncertainty report once, at a fit from
     // `start` on the reference cohort, so this spike also exercises (and can seed a fixture from)
     // the production entry point, not just the lower-level blocks. ----
-    let reference_fit =
-        fit_trust_region_occasion_experimental(&start, &design_cohort, &policy, &fit_config)
-            .expect("reference fit for the production uncertainty report");
+    let reference_fit = fit_trust_region_occasion(&start, &design_cohort, &policy, &fit_config)
+        .expect("reference fit for the production uncertainty report");
     let reference_package = package_for(&reference_fit.model);
     let reference_request = OccasionParameterUncertaintyRequest {
         draws: Some(mantra_fit::UncertaintyDrawRequest {
@@ -507,7 +506,7 @@ fn main() {
             "latent_and_noise",
         );
         let cohort = random_cohort(&truth, &mut rng);
-        match fit_trust_region_occasion_experimental(&start, &cohort, &policy, &fit_config) {
+        match fit_trust_region_occasion(&start, &cohort, &policy, &fit_config) {
             Ok(result) if result.converged && result.non_converged_subjects == 0 => {
                 let fitted_package = package_for(&result.model);
                 let fitted_plan = fitted_package.compile().expect("recompile fitted plan");

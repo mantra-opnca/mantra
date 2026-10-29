@@ -56,7 +56,7 @@ counts; a warm start from the recorded modes begins converged.
 
 ## 2. The inner treatments
 
-`fit_trust_region_occasion_experimental` (`crates/mantra-fit/src/occasion_fit.rs`): a Euclidean
+`fit_trust_region_occasion` (`crates/mantra-fit/src/occasion_fit.rs`): a Euclidean
 trust-region Newton method (identity metric — no expected-information block exists for `Pi`
 yet) on `[fixed; omega; pi; residual]`, Steihaug-Toint tCG on the closure's Hessian, every step
 accepted against the exact `joint_laplace` population objective. Not reachable from
@@ -70,7 +70,7 @@ treatments on one outer loop:
 | `warm_start_with_predictor` | warm start, each trial seeded at `x_hat + d(x_hat)/d(theta)·delta_theta` — the latent row of the joint Newton step, as a seed |
 | `inexact_inner_k` | the inner search capped at `k` iterations inside the closure, the population gradient carrying the arrow correction `−Q_thetax H_xx^-1 g_x` for the unconverged residual, predicted seeds; acceptance still re-converges every mode against the exact objective (the marginal objective is only defined there), so this is a simultaneous *direction*, not a simultaneous estimator |
 
-`fit_trust_region_occasion_experimental`'s four inner treatments are issue #21's arms
+`fit_trust_region_occasion`'s four inner treatments are issue #21's arms
 transplanted to the IOV inner problem (see that layer for the eta-only, genuinely simultaneous
 variant); here they answer a narrower question: how much of the latent mode search can an outer
 loop avoid?
@@ -156,7 +156,7 @@ now uses that merit for seeded searches only; cold starts keep the plain merit, 
 | `Pi` expected-information block, nested variance-component sandwich | `mantra_information::occasion_expected_information_blocks_cached` (new `occasion_information` module) | independent-oracle check: converges to `expected_fim_eta_zero`/`expected_information_omega_log_cholesky_cached`/`expected_information_residual_log_positive_cached` as Pi's true variance shrinks to zero; scales with occasion count K; handles varying K per subject |
 | occasion-aware population closure (§1) | `mantra_information::occasion_population_closure` | §1 |
 | experimental fitter (§2) | `mantra_fit::occasion_fit` | all inner treatments reach the same optimum and move every block toward truth |
-| block-diagonal `[fixed; omega; pi; residual]` Riemannian metric in `fit_trust_region_occasion_experimental` (replacing the identity metric) | `mantra_fit::occasion_fit::assemble_occasion_metric` | existing inner-treatment/truth-recovery tests pass unchanged under the new metric; block placement verified against a hand-assembled reference |
+| block-diagonal `[fixed; omega; pi; residual]` Riemannian metric in `fit_trust_region_occasion` (replacing the identity metric) | `mantra_fit::occasion_fit::assemble_occasion_metric` | existing inner-treatment/truth-recovery tests pass unchanged under the new metric; block placement verified against a hand-assembled reference |
 
 ## 4. Decision gates and what is not settled
 
@@ -189,7 +189,7 @@ now uses that merit for seeded searches only; cold starts keep the plain merit, 
   §3) — a nested variance-component sandwich, not a copy of Omega's, since Pi's random effect is
   nested within Omega's (records inside one occasion share both `eta` and that occasion's own
   `kappa_g`; records in a different occasion of the same subject share only `eta`). It replaces
-  `fit_trust_region_occasion_experimental`'s Euclidean (identity) metric with a Riemannian,
+  `fit_trust_region_occasion`'s Euclidean (identity) metric with a Riemannian,
   block-diagonal `[fixed; omega; pi; residual]` expected-information metric — the fitter's own
   module doc comment has the exact construction. **The Omega x Pi cross-information block is
   measured, not assumed zero** on a representative synthetic cohort

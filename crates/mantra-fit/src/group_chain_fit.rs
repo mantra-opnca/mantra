@@ -159,7 +159,7 @@ impl LatentClosure for GroupChainStructure<'_> {
 
 /// Fits a model with a `group_chain` forming a single tree of any depth/branching (see the module
 /// doc's caveat).
-pub fn fit_trust_region_group_chain_experimental(
+pub fn fit_trust_region_group_chain(
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
@@ -168,12 +168,12 @@ pub fn fit_trust_region_group_chain_experimental(
     // One region for everything below, so a leaf axis mapped by a callee that takes no
     // policy runs on the requested threads and not on the ambient pool.
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
-        fit_trust_region_group_chain_experimental_in_region(initial, population, policy, config)
+        fit_trust_region_group_chain_in_region(initial, population, policy, config)
     })?
 }
 
-/// [`fit_trust_region_group_chain_experimental`], inside the region it opened.
-fn fit_trust_region_group_chain_experimental_in_region(
+/// [`fit_trust_region_group_chain`], inside the region it opened.
+fn fit_trust_region_group_chain_in_region(
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
@@ -183,23 +183,20 @@ fn fit_trust_region_group_chain_experimental_in_region(
     mantra_engine::eval_counts::reset();
     config.fit.validate_for(
         crate::OptimizerFamily::TrustRegion,
-        "fit_trust_region_group_chain_experimental",
+        "fit_trust_region_group_chain",
     )?;
     config.fit.conditional_hessian_flag_below()?;
     crate::marginal_approximation::reject_for_entry_point(
         config.fit.marginal_approximation,
-        "fit_trust_region_group_chain_experimental",
+        "fit_trust_region_group_chain",
     )?;
-    crate::saddle_audit::reject_for_entry_point(
-        &config.fit,
-        "fit_trust_region_group_chain_experimental",
-    )?;
+    crate::saddle_audit::reject_for_entry_point(&config.fit, "fit_trust_region_group_chain")?;
     mantra_engine::group_membership::require_connected_group_tree(
         initial,
-        "fit_trust_region_group_chain_experimental",
+        "fit_trust_region_group_chain",
     )?;
-    initial.reject_any_held("fit_trust_region_group_chain_experimental")?;
-    initial.reject_structured_omega("fit_trust_region_group_chain_experimental")?;
+    initial.reject_any_held("fit_trust_region_group_chain")?;
+    initial.reject_structured_omega("fit_trust_region_group_chain")?;
     // Issue #81 axis 3 phase 9d: no guard needed any more, mirroring `fit_trust_region_group_
     // experimental`'s identical phase 9d change — this fitter's identity metric uses gradient/
     // Hessian from `population_group_chain_laplace_nll_closure`, already confirmed to need zero
@@ -318,7 +315,7 @@ point",
             ),
             &crate::conditional_hessian_audit::AuditContext::structured(
                 crate::BlockKind::GroupChainUnit,
-                "fit_trust_region_group_chain_experimental",
+                "fit_trust_region_group_chain",
                 0,
             ),
             config.fit.conditional_hessian_flag_below()?,
@@ -327,12 +324,11 @@ point",
     );
 
     Ok(GroupChainFitResult {
-        optimizer: "group_chain_trust_region_experimental".into(),
-        metric: "identity (issue #81 axis 1 item D1: the fit itself always uses the identity \
-metric, see module doc -- a separate expected-information module now backs parameter uncertainty, \
-see group_chain_uncertainty.rs; the decision-gate sweep found the middle-tier bias does not \
-shrink with more studies, unlike the single-tier case -- see \
-validation/nested_random_effects/README.md)"
+        optimizer: "rtr[group_chain]".into(),
+        metric: "riemannian trust region (identity metric: no expected-information metric for a \
+group-chain fit, see the module doc; its parameter uncertainty reads the expected information of \
+group_chain_uncertainty.rs); objective: LaplaceContinuous; model Hessian: exact conditional-term implicit-function-theorem curvature plus a \
+symmetric-rank-one secant estimate of the Laplace log-determinant curvature"
             .into(),
         model: model.model.clone(),
         objective: population_prior

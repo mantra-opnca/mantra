@@ -233,7 +233,7 @@ pub fn group_occasion_period_model(
 /// Naive control #1 for the triple (issue #81 axis 1, phase C-xvi): identical to
 /// [`group_occasion_period_model`] except the group-level block is never declared —
 /// `CL_i = CL * exp(ETA_CL + KAPPA_CL + KAPPA_PERIOD)`. Fit via the sole production occasion+
-/// period fitter, `fit_trust_region_occasion_experimental` (already period-capable, axis-2 phase
+/// period fitter, `fit_trust_region_occasion` (already period-capable, axis-2 phase
 /// 4), so the missing group-level variance has nowhere to go but the subject tier, exactly
 /// mirroring [`occasion_only_model`]'s own role for the pair.
 pub fn occasion_period_only_model(

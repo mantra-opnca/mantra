@@ -1033,11 +1033,11 @@ single, unparented group tier (`mantra_engine::group_membership::require_single_
 real support in stochastic simulation (`simulate_population_stochastic`, value-only — no
 sensitivities), the population objective and fit (`mantra_information::group_population_closure`,
 `mantra fit` on a group-level plan, via
-`mantra_fit::group_fit::fit_trust_region_group_experimental`), and expected-information/uncertainty
+`mantra_fit::group_fit::fit_trust_region_group`), and expected-information/uncertainty
 reporting (`mantra_information::group_information`,
 `estimate_group_parameter_uncertainty`). A chain deeper than one unparented tier (a single tree)
 is fitted by the group-chain fitter (`mantra fit`, via
-`mantra_fit::group_chain_fit::fit_trust_region_group_chain_experimental`, with
+`mantra_fit::group_chain_fit::fit_trust_region_group_chain`, with
 `estimate_group_chain_parameter_uncertainty`); a forest of unrelated root tiers is refused by name.
 Every *other* entry point — deterministic
 `simulate`, `diagnostics`, `information`, `geometry`, and every eta-only optimizer — rejects any
@@ -1096,7 +1096,7 @@ with a fitted `population_mixture`), `mantra-information::information_decomposit
 `mantra-geometry::analyze_geometry`'s two fixed-effect `InformationKind` variants, the
 occasion-aware and group-aware (single-tier and multi-tier `group_chain`) experimental
 fitters/uncertainty modules, and the group+occasion combination's own fitter/expected-
-information/uncertainty modules (`fit_trust_region_group_occasion_experimental`/
+information/uncertainty modules (`fit_trust_region_group_occasion`/
 `GroupOccasionMetricField`) all resolve the binding via `resolved_endpoint_residual`/
 `resolved_endpoint_residual_occasion_aware` at each record's own active latent draw, rather
 than rejecting it. No entry point silently drops a binding: a residual-effect binding combined

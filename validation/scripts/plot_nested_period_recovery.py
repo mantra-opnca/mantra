@@ -159,7 +159,7 @@ lines.append(
     "A genuine 3-tier model (`CL_i = CL * exp(ETA_CL + KAPPA_CL + KAPPA_PERIOD)`, `every_nth: 2` "
     "occasion boundaries nesting an every-dose period block, matching `occasion_fit.rs`'s own "
     "`period_iov_plan`/`PERIOD_TRUTH` fixture) is simulated through the real production kernel and "
-    f"fitted through `fit_trust_region_occasion_experimental` — the sole production entry point "
+    f"fitted through `fit_trust_region_occasion` — the sole production entry point "
     f"for occasion/period-level fitting — from a start off on every parameter. The naive control "
     "is the same likelihood a modeller reaches for having only ever declared `Omega`/`Pi`: the "
     "`KAPPA_PERIOD` random effect and its `period`-level block removed entirely, fitted to the "

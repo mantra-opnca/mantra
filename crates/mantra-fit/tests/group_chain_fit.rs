@@ -1,11 +1,11 @@
 //! Issue #81 axis 1 item D1: the multi-tier group-hub production fit entry point
-//! (`mantra_fit::group_chain_fit::fit_trust_region_group_chain_experimental`).
+//! (`mantra_fit::group_chain_fit::fit_trust_region_group_chain`).
 //!
 //! Mirrors `group_fit.rs`'s own recovery test one nesting level deeper (subject `eta` -> site
 //! `kappa_site` -> study `kappa_study`): a synthetic cohort generated under the model's own kernel
 //! (no model-misspecification confound), fit from a deliberately perturbed start, checked for
 //! convergence and recovery closer to the truth than the start. Also fits the *same* cohort with
-//! the naive single-tier control (`group_fit::fit_trust_region_group_experimental` on a model
+//! the naive single-tier control (`group_fit::fit_trust_region_group` on a model
 //! declaring only the SITE tier, dropping STUDY) -- every subject sharing a site also shares that
 //! site's own study, so the naive site-only variance has nowhere to put the study-level variance
 //! but its own site estimate, the same "naive control" operational point every other axis-1 phase
@@ -15,8 +15,8 @@
 mod support;
 pub use support::*;
 
-use mantra_fit::group_chain_fit::{fit_trust_region_group_chain_experimental, GroupChainFitConfig};
-use mantra_fit::group_fit::{fit_trust_region_group_experimental, GroupFitConfig};
+use mantra_fit::group_chain_fit::{fit_trust_region_group_chain, GroupChainFitConfig};
+use mantra_fit::group_fit::{fit_trust_region_group, GroupFitConfig};
 use mantra_fit::FitConfig;
 use mantra_model::RandomEffectLevel;
 
@@ -37,13 +37,8 @@ fn fit_recovers_well_identified_quantities_from_the_perturbed_start() {
     let start = group_chain_model(4.0, TRUE_V, 0.4, 0.06, 0.04, Some(0.13))
         .compile()
         .expect("perturbed-start model compiles");
-    let result = fit_trust_region_group_chain_experimental(
-        &start,
-        &population,
-        &eta_policy(),
-        &fit_config(),
-    )
-    .expect("the group-chain fit runs to completion");
+    let result = fit_trust_region_group_chain(&start, &population, &eta_policy(), &fit_config())
+        .expect("the group-chain fit runs to completion");
 
     assert_eq!(result.unit_count, N_STUDIES, "one top-level unit per study");
     assert!(result.unit_closures.iter().all(|u| u.converged));
@@ -143,13 +138,9 @@ fn naive_site_only_control_is_more_biased_in_site_variance_than_the_chain_fit() 
     )
     .compile()
     .unwrap();
-    let chain_result = fit_trust_region_group_chain_experimental(
-        &chain_start,
-        &population,
-        &eta_policy(),
-        &fit_config(),
-    )
-    .expect("chain fit runs");
+    let chain_result =
+        fit_trust_region_group_chain(&chain_start, &population, &eta_policy(), &fit_config())
+            .expect("chain fit runs");
     let chain_site_var = chain_result
         .model
         .random_effects
@@ -169,13 +160,9 @@ fn naive_site_only_control_is_more_biased_in_site_variance_than_the_chain_fit() 
         fit: fit_config().fit,
         logdet_step: fit_config().logdet_step,
     };
-    let naive_result = fit_trust_region_group_experimental(
-        &naive_start,
-        &population,
-        &eta_policy(),
-        &naive_config,
-    )
-    .expect("naive fit runs");
+    let naive_result =
+        fit_trust_region_group(&naive_start, &population, &eta_policy(), &naive_config)
+            .expect("naive fit runs");
     let naive_site_var = naive_result
         .model
         .random_effects
@@ -220,9 +207,8 @@ fn a_forest_of_unrelated_root_tiers_is_rejected_by_name() {
     };
     plan.group_chain.push(second_tier);
     let config = fit_config();
-    let error =
-        fit_trust_region_group_chain_experimental(&plan, &population, &eta_policy(), &config)
-            .expect_err("a forest of unrelated root tiers must be rejected, not silently fit");
+    let error = fit_trust_region_group_chain(&plan, &population, &eta_policy(), &config)
+        .expect_err("a forest of unrelated root tiers must be rejected, not silently fit");
     assert!(error.to_string().contains("forest"), "{error}");
 }
 
@@ -249,9 +235,8 @@ fn fits_a_subject_level_residual_effect_binding() {
     });
     let plan: ExecutableModelPlan = model.compile().unwrap();
     let config = fit_config();
-    let result =
-        fit_trust_region_group_chain_experimental(&plan, &population, &eta_policy(), &config)
-            .expect("a Subject-level residual-effect binding should fit end to end");
+    let result = fit_trust_region_group_chain(&plan, &population, &eta_policy(), &config)
+        .expect("a Subject-level residual-effect binding should fit end to end");
     assert!(
         result.converged,
         "fit did not converge: {:?}",
@@ -297,9 +282,8 @@ fn fits_a_group_level_residual_effect_binding_on_the_second_tier() {
         },
         ..fit_config()
     };
-    let result =
-        fit_trust_region_group_chain_experimental(&plan, &population, &eta_policy(), &config)
-            .expect("a Group-level residual-effect binding should fit end to end");
+    let result = fit_trust_region_group_chain(&plan, &population, &eta_policy(), &config)
+        .expect("a Group-level residual-effect binding should fit end to end");
     let first_gradient_norm = result
         .iterations
         .first()
@@ -333,7 +317,7 @@ fn a_declared_stopping_policy_reaches_the_group_chain_fitter() {
         let mut config = fit_config();
         config.fit.max_iterations = 2;
         config.fit.stopping = stopping;
-        fit_trust_region_group_chain_experimental(&start, &population, &eta_policy(), &config)
+        fit_trust_region_group_chain(&start, &population, &eta_policy(), &config)
     };
     let largest_radius = |result: &mantra_fit::group_chain_fit::GroupChainFitResult| {
         result
@@ -379,13 +363,8 @@ fn a_population_prior_on_a_deeper_tier_moves_the_chain_fit() {
     let start = group_chain_model(4.0, TRUE_V, 0.4, 0.06, 0.04, Some(0.13))
         .compile()
         .unwrap();
-    let mle = fit_trust_region_group_chain_experimental(
-        &start,
-        &population,
-        &eta_policy(),
-        &fit_config(),
-    )
-    .unwrap();
+    let mle =
+        fit_trust_region_group_chain(&start, &population, &eta_policy(), &fit_config()).unwrap();
     let mut config = fit_config();
     config.fit.population_prior = Some(Box::new(
         serde_json::from_value(serde_json::json!({
@@ -397,9 +376,7 @@ fn a_population_prior_on_a_deeper_tier_moves_the_chain_fit() {
         }))
         .unwrap(),
     ));
-    let map =
-        fit_trust_region_group_chain_experimental(&start, &population, &eta_policy(), &config)
-            .unwrap();
+    let map = fit_trust_region_group_chain(&start, &population, &eta_policy(), &config).unwrap();
     let record = map.population_prior.as_ref().unwrap();
     assert_eq!(record.components.total, map.objective);
     assert_eq!(record.factors[0].coordinates.len(), 1);

@@ -213,7 +213,7 @@ mod tests {
     use super::*;
     use crate::geometric_uncertainty_occasion::OccasionNaturalParameterKind;
     use crate::occasion_fit::tests::{fit_config, iov_plan, synthetic_cohort, START, TRUTH};
-    use crate::occasion_fit::{fit_trust_region_occasion_experimental, OccasionInnerTreatment};
+    use crate::occasion_fit::{fit_trust_region_occasion, OccasionInnerTreatment};
     use crate::occasion_uncertainty::{
         estimate_occasion_parameter_uncertainty, OccasionParameterUncertaintyRequest,
     };
@@ -261,7 +261,7 @@ mod tests {
         let population = synthetic_cohort(&truth, 8);
         let start = iov_plan(START.0, START.1, START.2, START.3, START.4);
         let policy = policy();
-        let fit = fit_trust_region_occasion_experimental(
+        let fit = fit_trust_region_occasion(
             &start,
             &population,
             &policy,

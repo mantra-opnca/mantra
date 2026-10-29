@@ -48,7 +48,7 @@ use mantra_engine::{
     conditional_nll, conditional_nll_gradient_hessian, evaluate_subject_detailed, solve_cholesky,
 };
 use mantra_fit::occasion_fit::{
-    fit_trust_region_occasion_experimental, OccasionFitConfig, OccasionInnerTreatment,
+    fit_trust_region_occasion, OccasionFitConfig, OccasionInnerTreatment,
 };
 use mantra_information::construct_replicate_population;
 use mantra_manifolds::symmetric_eigenvalues;
@@ -1046,12 +1046,7 @@ fn scaling_point(subjects_n: usize, occasions: usize, max_iterations: usize) -> 
             );
         }
         let population = construct_replicate_population(&truth, &template, &sim_records).unwrap();
-        let fit = match fit_trust_region_occasion_experimental(
-            &initial,
-            &population,
-            &policy,
-            &config,
-        ) {
+        let fit = match fit_trust_region_occasion(&initial, &population, &policy, &config) {
             Ok(fit) => fit,
             Err(e) => {
                 eprintln!("[scaling] subjects={subjects_n} occasions={occasions} seed={seed}: fit error {e}");

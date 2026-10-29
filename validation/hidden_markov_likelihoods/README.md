@@ -269,7 +269,7 @@ The Monte Carlo score-outer-product metric applies to any likelihood with no usa
 | median estimate | 0.29 |
 | converged (strict `1e-5` certificate) | 9/9 |
 
-A hidden-Markov chain with a **state-independent** occasion-level random effect (IOV on `CL`, the chain running unchanged across the occasion switch) fits through the occasion-aware trust-region fitter (`fit_trust_region_occasion_experimental`), whose metric is likewise the Monte Carlo score outer product of the occasion-aware closure (fixed, Omega, Pi and residual blocks), over 3 independently simulated datasets refit from the same perturbed start. `CL` and `V` (fixed effects driven directly by the observed concentrations) recover to a tight median; the chain's own logits (`PI`, `T_CB`, `T_BC`) do not, and are reported rather than asserted tight (see the note below the table).
+A hidden-Markov chain with a **state-independent** occasion-level random effect (IOV on `CL`, the chain running unchanged across the occasion switch) fits through the occasion-aware trust-region fitter (`fit_trust_region_occasion`), whose metric is likewise the Monte Carlo score outer product of the occasion-aware closure (fixed, Omega, Pi and residual blocks), over 3 independently simulated datasets refit from the same perturbed start. `CL` and `V` (fixed effects driven directly by the observed concentrations) recover to a tight median; the chain's own logits (`PI`, `T_CB`, `T_BC`) do not, and are reported rather than asserted tight (see the note below the table).
 
 | parameter | truth | perturbed start | median fitted | per-seed estimates | median rel. error |
 |---|--:|--:|--:|---|--:|

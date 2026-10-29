@@ -12,7 +12,7 @@ use mantra_data::{compile_events, SegmentedPopulation};
 use mantra_engine::occasions::build_subject_schedule;
 use mantra_engine::simulate::{simulate_subject_occasion_aware_stochastic, SimulationConfig};
 use mantra_fit::occasion_fit::{
-    fit_trust_region_occasion_experimental, OccasionFitConfig, OccasionInnerTreatment,
+    fit_trust_region_occasion, OccasionFitConfig, OccasionInnerTreatment,
 };
 use mantra_fit::FitConfig;
 use mantra_information::{construct_replicate_population, LogdetGradientCandidate};
@@ -92,7 +92,7 @@ fn a_chain_with_iov_fits_through_the_occasion_fitter_with_the_monte_carlo_metric
             step: 1e-4,
         },
     };
-    let fit = fit_trust_region_occasion_experimental(&initial, &population, &policy, &config)
+    let fit = fit_trust_region_occasion(&initial, &population, &policy, &config)
         .expect("the occasion fitter runs on a chain");
     assert!(fit.objective.is_finite());
     let first = fit.iterations.first().expect("an iteration").objective;

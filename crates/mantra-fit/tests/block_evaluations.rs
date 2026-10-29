@@ -19,13 +19,11 @@ mod indefinite_start;
 
 use indefinite_start::{capped, Layout, LAYOUTS};
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
-use mantra_fit::group_chain_fit::{fit_trust_region_group_chain_experimental, GroupChainFitConfig};
-use mantra_fit::group_fit::{fit_trust_region_group_experimental, GroupFitConfig};
-use mantra_fit::group_occasion_fit::{
-    fit_trust_region_group_occasion_experimental, GroupOccasionFitConfig,
-};
+use mantra_fit::group_chain_fit::{fit_trust_region_group_chain, GroupChainFitConfig};
+use mantra_fit::group_fit::{fit_trust_region_group, GroupFitConfig};
+use mantra_fit::group_occasion_fit::{fit_trust_region_group_occasion, GroupOccasionFitConfig};
 use mantra_fit::occasion_fit::{
-    fit_trust_region_occasion_experimental, OccasionFitConfig, OccasionInnerTreatment,
+    fit_trust_region_occasion, OccasionFitConfig, OccasionInnerTreatment,
 };
 use mantra_fit::FitConfig;
 use mantra_information::LogdetGradientCandidate;
@@ -48,7 +46,7 @@ fn fit(
     };
     match layout {
         Layout::Occasion => value(
-            fit_trust_region_occasion_experimental(
+            fit_trust_region_occasion(
                 &plan,
                 population,
                 policy,
@@ -63,7 +61,7 @@ fn fit(
             .map(|fit| serde_json::to_value(fit).unwrap()),
         ),
         Layout::Group => value(
-            fit_trust_region_group_experimental(
+            fit_trust_region_group(
                 &plan,
                 population,
                 policy,
@@ -75,7 +73,7 @@ fn fit(
             .map(|fit| serde_json::to_value(fit).unwrap()),
         ),
         Layout::GroupOccasion => value(
-            fit_trust_region_group_occasion_experimental(
+            fit_trust_region_group_occasion(
                 &plan,
                 population,
                 policy,
@@ -87,7 +85,7 @@ fn fit(
             .map(|fit| serde_json::to_value(fit).unwrap()),
         ),
         Layout::GroupChain => value(
-            fit_trust_region_group_chain_experimental(
+            fit_trust_region_group_chain(
                 &plan,
                 population,
                 policy,
@@ -172,7 +170,7 @@ fn a_trial_on_a_block_with_no_laplace_term_is_refused_by_name_and_the_fit_goes_o
     )
     .unwrap();
     let result = serde_json::to_value(
-        fit_trust_region_occasion_experimental(
+        fit_trust_region_occasion(
             &plan,
             &population,
             &RuntimePolicy::default(),
@@ -380,10 +378,7 @@ fn a_search_capped_by_the_inexact_inner_treatment_is_not_reported_as_stopped_sho
         },
     )
     .unwrap();
-    assert_eq!(
-        result["optimizer"],
-        "trust_region_occasion_experimental[inexact_inner_1]"
-    );
+    assert_eq!(result["optimizer"], "rtr[occasion; inexact_inner_1]");
     assert!(
         result["counters"]["closure_evaluations"].as_u64().unwrap() > 1,
         "the fit adopted a step, so a closure ran from a predicted seed under the cap"
