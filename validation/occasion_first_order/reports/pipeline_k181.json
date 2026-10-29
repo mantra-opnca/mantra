@@ -1,0 +1,239 @@
+{
+ "schema": "mantra.validation.occasion-first-order-k181/v1",
+ "model": "validation/iov_fitting/fixtures/large_scale_ka_occasion_initial.model.json",
+ "events": "validation/large_scale/fixtures/sparse_multidose_study.events.json",
+ "direct": {
+  "converged": true,
+  "iterations": 59,
+  "objective": 1061.2503900977094,
+  "start_objective": 1271.7952579991804,
+  "counters": {
+   "objective_evaluations": 60,
+   "closure_evaluations": 44,
+   "inner_newton_iterations": 61341
+  },
+  "wall_seconds": 2954.5805638749152,
+  "pi_variance": 0.0036560965816320483,
+  "parameters": {
+   "CL": 0.9937394231426359,
+   "V": 9.994199197546285,
+   "Ka": 0.8114547267363384,
+   "SIGMA_ADD": 0.02181851146738224,
+   "SIGMA_PROP": 0.10022789032305784
+  },
+  "omega": [
+   [
+    0.08945614466488276,
+    0.020149287818067792,
+    0.0024047200240640675
+   ],
+   [
+    0.020149287818067792,
+    0.030419851950726825,
+    -0.0066314814611910635
+   ],
+   [
+    0.0024047200240640675,
+    -0.0066314814611910635,
+    0.049231026022810515
+   ]
+  ],
+  "head": "41e41baae33bbcc769b5f48cb765138aaf3d9413"
+ },
+ "arms": {
+  "staged": {
+   "argv": [
+    "fit-pipeline",
+    "validation/iov_fitting/fixtures/large_scale_ka_occasion_initial.model.json",
+    "validation/large_scale/fixtures/sparse_multidose_study.events.json",
+    "target/occasion_first_order_k181/staged.pipeline.json",
+    "--no-uncertainty",
+    "--bundle",
+    "target/occasion_first_order_k181/staged.bundle",
+    "--overwrite"
+   ],
+   "authoritative_stage": "laplace",
+   "wall_seconds": 1557.5868471249705,
+   "first_order": {
+    "outcome": "ran",
+    "objective_name": "FirstOrderGaussianContinuous",
+    "optimizer": "full-fisher-rao-trust-region",
+    "converged": true,
+    "terminal_reason": "objective_resolution",
+    "objective": 1550.651470108657,
+    "iterations": 16,
+    "objective_evaluations": 17,
+    "gradient_evaluations": 0,
+    "wall_seconds": 22.353051917,
+    "parameters": {
+     "CL": 0.9358777767764124,
+     "V": 10.501056093937956,
+     "Ka": 0.9014154166517215,
+     "SIGMA_ADD": 0.015533530707739973,
+     "SIGMA_PROP": 0.10993740301671118
+    },
+    "omega": [
+     [
+      0.09206502676568712,
+      0.02134708441737484,
+      0.012673258860775487
+     ],
+     [
+      0.02134708441737484,
+      0.031382895041103545,
+      0.004506984960535742
+     ],
+     [
+      0.012673258860775487,
+      0.004506984960535742,
+      0.08893935894139902
+     ]
+    ],
+    "pi_variance": 0.002876628812413956,
+    "boundary_diagnostics": [
+     "the first-order law's uncertainty could not be computed at the fitted point: validation error: first-order uncertainty: 11 chart coordinates for a 12-coordinate law"
+    ]
+   },
+   "laplace": {
+    "outcome": "ran",
+    "objective_name": "LaplaceContinuous",
+    "optimizer": "rtr[occasion; warm_start_with_predictor]",
+    "converged": true,
+    "terminal_reason": "converged",
+    "objective": 1061.2503904590803,
+    "iterations": 32,
+    "objective_evaluations": 33,
+    "gradient_evaluations": 23,
+    "wall_seconds": 1534.971646125,
+    "parameters": {
+     "CL": 0.9937393862269538,
+     "V": 9.994199222627183,
+     "Ka": 0.8114547573297457,
+     "SIGMA_ADD": 0.0218184993118259,
+     "SIGMA_PROP": 0.10022789708893351
+    },
+    "omega": [
+     [
+      0.08945615969447536,
+      0.020149294114731323,
+      0.0024047225244271018
+     ],
+     [
+      0.020149294114731323,
+      0.030419845387277065,
+      -0.006631483484256172
+     ],
+     [
+      0.0024047225244271018,
+      -0.006631483484256172,
+      0.0492310081849737
+     ]
+    ],
+    "pi_variance": 0.003656077771151561,
+    "boundary_diagnostics": [],
+    "transfer": {
+     "taken": 12,
+     "continued_from_unconverged": false
+    }
+   }
+  },
+  "staged_declared_pi": {
+   "argv": [
+    "fit-pipeline",
+    "validation/iov_fitting/fixtures/large_scale_ka_occasion_initial.model.json",
+    "validation/large_scale/fixtures/sparse_multidose_study.events.json",
+    "target/occasion_first_order_k181/staged_declared_pi.pipeline.json",
+    "--no-uncertainty",
+    "--bundle",
+    "target/occasion_first_order_k181/staged_declared_pi.bundle",
+    "--overwrite"
+   ],
+   "authoritative_stage": "laplace",
+   "wall_seconds": 1657.7051908749854,
+   "first_order": {
+    "outcome": "ran",
+    "objective_name": "FirstOrderGaussianContinuous",
+    "optimizer": "full-fisher-rao-trust-region",
+    "converged": true,
+    "terminal_reason": "objective_resolution",
+    "objective": 1550.651470108657,
+    "iterations": 16,
+    "objective_evaluations": 17,
+    "gradient_evaluations": 0,
+    "wall_seconds": 20.167241959,
+    "parameters": {
+     "CL": 0.9358777767764124,
+     "V": 10.501056093937956,
+     "Ka": 0.9014154166517215,
+     "SIGMA_ADD": 0.015533530707739973,
+     "SIGMA_PROP": 0.10993740301671118
+    },
+    "omega": [
+     [
+      0.09206502676568712,
+      0.02134708441737484,
+      0.012673258860775487
+     ],
+     [
+      0.02134708441737484,
+      0.031382895041103545,
+      0.004506984960535742
+     ],
+     [
+      0.012673258860775487,
+      0.004506984960535742,
+      0.08893935894139902
+     ]
+    ],
+    "pi_variance": 0.002876628812413956,
+    "boundary_diagnostics": [
+     "the first-order law's uncertainty could not be computed at the fitted point: validation error: first-order uncertainty: 11 chart coordinates for a 12-coordinate law"
+    ]
+   },
+   "laplace": {
+    "outcome": "ran",
+    "objective_name": "LaplaceContinuous",
+    "optimizer": "rtr[occasion; warm_start_with_predictor]",
+    "converged": true,
+    "terminal_reason": "converged",
+    "objective": 1061.2503902207395,
+    "iterations": 35,
+    "objective_evaluations": 36,
+    "gradient_evaluations": 25,
+    "wall_seconds": 1637.326458791,
+    "parameters": {
+     "CL": 0.9937393938134327,
+     "V": 9.994199096302479,
+     "Ka": 0.8114547227902744,
+     "SIGMA_ADD": 0.021818507870159067,
+     "SIGMA_PROP": 0.10022789063800966
+    },
+    "omega": [
+     [
+      0.08945614992747293,
+      0.02014928372548616,
+      0.0024047491557443335
+     ],
+     [
+      0.02014928372548616,
+      0.030419845596925617,
+      -0.006631466310524143
+     ],
+     [
+      0.0024047491557443335,
+      -0.006631466310524143,
+      0.04923101361593416
+     ]
+    ],
+    "pi_variance": 0.0036561110085430357,
+    "boundary_diagnostics": [],
+    "transfer": {
+     "taken": 8,
+     "continued_from_unconverged": false
+    }
+   }
+  }
+ },
+ "head": "86f876975c2c8be6712a2ffa2942783cd158756c",
+ "working_tree_dirty": false
+}

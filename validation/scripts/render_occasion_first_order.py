@@ -106,7 +106,8 @@ def figure(report, path):
 
     style.use()
     cases = report["cases"]
-    labels = [f"{c['kernel']}\n{c['start']}" for c in cases]
+    short = {"michaelis_menten": "MM", "zero_order": "zero order", "matrix_exponential": "matrix exp"}
+    labels = [f"{short.get(c['kernel'], c['kernel'])}\n{c['start']}" for c in cases]
     series = [
         ("direct", [c["direct"]["laplace"]["iterations"] for c in cases], style.TEAL),
         ("staged", [c["staged"]["laplace"]["iterations"] for c in cases], style.ORANGE),
@@ -117,6 +118,10 @@ def figure(report, path):
     fig, ax = plt.subplots(figsize=(9.0, 3.6))
     for k, (label, values, color) in enumerate(series):
         ax.bar(x + (k - 1) * width, values, width, label=label, color=color)
+    for i, c in enumerate(cases):
+        if not c["direct"]["laplace"]["converged"]:
+            ax.annotate("not converged", (x[i] - width, c["direct"]["laplace"]["iterations"]),
+                        ha="center", va="bottom", fontsize=7)
     ax.set_xticks(x)
     ax.set_xticklabels(labels, fontsize=7)
     ax.set_ylabel("Laplace-stage iterations")

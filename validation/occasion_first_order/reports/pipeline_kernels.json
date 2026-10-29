@@ -1,0 +1,1422 @@
+{
+  "cases": [
+    {
+      "direct": {
+        "authoritative": "laplace",
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 28,
+          "iterations": 28,
+          "objective": 446.8380592869124,
+          "objective_evaluations": 29,
+          "objective_name": "LaplaceContinuous",
+          "omega": 0.04437760468565978,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "VMAX",
+              "value": 48.84803131783636
+            },
+            {
+              "id": "KM",
+              "value": 100.66788874012708
+            },
+            {
+              "id": "V",
+              "value": 9.995800796066613
+            }
+          ],
+          "pi": 0.0911021214773886,
+          "sigma": 0.2952863025245837,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.36433325
+        }
+      },
+      "kernel": "michaelis_menten",
+      "sigma_truth": 0.3,
+      "staged": {
+        "authoritative": "laplace",
+        "first_order": {
+          "converged": true,
+          "gradient_evaluations": 0,
+          "iterations": 16,
+          "objective": 741.5078584774617,
+          "objective_evaluations": 17,
+          "objective_name": "FirstOrderGaussianContinuous",
+          "omega": 0.05014127116672564,
+          "optimizer": "full-fisher-rao-trust-region",
+          "parameters": [
+            {
+              "id": "VMAX",
+              "value": 69.78613149971223
+            },
+            {
+              "id": "KM",
+              "value": 261.7728971355122
+            },
+            {
+              "id": "V",
+              "value": 9.916244457105819
+            }
+          ],
+          "pi": 0.08883235329381482,
+          "sigma": 1.1407632727872667,
+          "terminal_reason": "geometric_gradient",
+          "wall_seconds": 0.014898167
+        },
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 16,
+          "iterations": 15,
+          "objective": 446.83799787650435,
+          "objective_evaluations": 16,
+          "objective_name": "LaplaceContinuous",
+          "omega": 0.04437378281936641,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "VMAX",
+              "value": 48.87554716490133
+            },
+            {
+              "id": "KM",
+              "value": 100.66742852505487
+            },
+            {
+              "id": "V",
+              "value": 9.995800849339059
+            }
+          ],
+          "pi": 0.09110400542163993,
+          "sigma": 0.2952863877978099,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.186168208
+        }
+      },
+      "staged_declared_pi": {
+        "authoritative": "laplace",
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 15,
+          "iterations": 14,
+          "objective": 446.8379971707325,
+          "objective_evaluations": 15,
+          "objective_name": "LaplaceContinuous",
+          "omega": 0.0443737396383313,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "VMAX",
+              "value": 48.87357082789921
+            },
+            {
+              "id": "KM",
+              "value": 100.66747339358133
+            },
+            {
+              "id": "V",
+              "value": 9.995800833446582
+            }
+          ],
+          "pi": 0.09110401484902535,
+          "sigma": 0.29528640533841227,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.1631155
+        }
+      },
+      "start": "near",
+      "start_factor": 1.3,
+      "truth": [
+        {
+          "id": "VMAX",
+          "value": 50.0
+        },
+        {
+          "id": "KM",
+          "value": 100.0
+        },
+        {
+          "id": "V",
+          "value": 10.0
+        }
+      ]
+    },
+    {
+      "direct": {
+        "authoritative": "laplace",
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 21,
+          "iterations": 27,
+          "objective": 849.7487930914867,
+          "objective_evaluations": 28,
+          "objective_name": "LaplaceContinuous",
+          "omega": 0.1050351417984624,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "VMAX",
+              "value": 1.5508357251000272e+16
+            },
+            {
+              "id": "KM",
+              "value": 1.1565635956555408e+17
+            },
+            {
+              "id": "V",
+              "value": 9.731448174161564
+            }
+          ],
+          "pi": 0.11600998565829669,
+          "sigma": 1.8829013553717362,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.258833041
+        }
+      },
+      "kernel": "michaelis_menten",
+      "sigma_truth": 0.3,
+      "staged": {
+        "authoritative": "laplace",
+        "first_order": {
+          "converged": true,
+          "gradient_evaluations": 0,
+          "iterations": 42,
+          "objective": 815.8166312900328,
+          "objective_evaluations": 43,
+          "objective_name": "FirstOrderGaussianContinuous",
+          "omega": 0.16332806500744743,
+          "optimizer": "full-fisher-rao-trust-region",
+          "parameters": [
+            {
+              "id": "VMAX",
+              "value": 1.5892175921945054e+21
+            },
+            {
+              "id": "KM",
+              "value": 1.6892849128235686e+22
+            },
+            {
+              "id": "V",
+              "value": 9.735449852751632
+            }
+          ],
+          "pi": 0.1210265328014724,
+          "sigma": 1.4964313567312517,
+          "terminal_reason": "objective_resolution",
+          "wall_seconds": 0.031786417
+        },
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 10,
+          "iterations": 9,
+          "objective": 849.74879306759,
+          "objective_evaluations": 10,
+          "objective_name": "LaplaceContinuous",
+          "omega": 0.1050360341344249,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "VMAX",
+              "value": 1.8973282047845692e+21
+            },
+            {
+              "id": "KM",
+              "value": 1.414965577452439e+22
+            },
+            {
+              "id": "V",
+              "value": 9.731459965814945
+            }
+          ],
+          "pi": 0.11601661215542526,
+          "sigma": 1.8828859170707903,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.12408875
+        }
+      },
+      "staged_declared_pi": {
+        "authoritative": "laplace",
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 13,
+          "iterations": 15,
+          "objective": 849.7487930458427,
+          "objective_evaluations": 16,
+          "objective_name": "LaplaceContinuous",
+          "omega": 0.10503101047896098,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "VMAX",
+              "value": 1.897306946944201e+21
+            },
+            {
+              "id": "KM",
+              "value": 1.414955588818958e+22
+            },
+            {
+              "id": "V",
+              "value": 9.731456127474042
+            }
+          ],
+          "pi": 0.11601585177706761,
+          "sigma": 1.8828962023904283,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.163910417
+        }
+      },
+      "start": "far",
+      "start_factor": 2.5,
+      "truth": [
+        {
+          "id": "VMAX",
+          "value": 50.0
+        },
+        {
+          "id": "KM",
+          "value": 100.0
+        },
+        {
+          "id": "V",
+          "value": 10.0
+        }
+      ]
+    },
+    {
+      "direct": {
+        "authoritative": "laplace",
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 18,
+          "iterations": 18,
+          "objective": 274.1171021815933,
+          "objective_evaluations": 19,
+          "objective_name": "LaplaceContinuous",
+          "omega": 0.03715975076306242,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "K0",
+              "value": 19.59901288256525
+            },
+            {
+              "id": "V",
+              "value": 50.02863311285951
+            }
+          ],
+          "pi": 0.0939039276964067,
+          "sigma": 0.30492134882667477,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.092254709
+        }
+      },
+      "kernel": "zero_order",
+      "sigma_truth": 0.3,
+      "staged": {
+        "authoritative": "laplace",
+        "first_order": {
+          "converged": true,
+          "gradient_evaluations": 0,
+          "iterations": 10,
+          "objective": 286.1855379434072,
+          "objective_evaluations": 11,
+          "objective_name": "FirstOrderGaussianContinuous",
+          "omega": 0.03364537259432535,
+          "optimizer": "full-fisher-rao-trust-region",
+          "parameters": [
+            {
+              "id": "K0",
+              "value": 20.80356157273619
+            },
+            {
+              "id": "V",
+              "value": 49.94750045494071
+            }
+          ],
+          "pi": 0.08971938831019094,
+          "sigma": 0.3167307997428718,
+          "terminal_reason": "objective_resolution",
+          "wall_seconds": 0.006017584
+        },
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 7,
+          "iterations": 6,
+          "objective": 274.11710311260305,
+          "objective_evaluations": 7,
+          "objective_name": "LaplaceContinuous",
+          "omega": 0.037167589546610265,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "K0",
+              "value": 19.597886889013928
+            },
+            {
+              "id": "V",
+              "value": 50.02868184108378
+            }
+          ],
+          "pi": 0.09389380169411106,
+          "sigma": 0.30492794145153257,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.03463075
+        }
+      },
+      "staged_declared_pi": {
+        "authoritative": "laplace",
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 11,
+          "iterations": 11,
+          "objective": 274.11710216665597,
+          "objective_evaluations": 12,
+          "objective_name": "LaplaceContinuous",
+          "omega": 0.037161318313338215,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "K0",
+              "value": 19.598979065241295
+            },
+            {
+              "id": "V",
+              "value": 50.0286273725033
+            }
+          ],
+          "pi": 0.09390017271739952,
+          "sigma": 0.3049234270118459,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.054948791
+        }
+      },
+      "start": "near",
+      "start_factor": 1.3,
+      "truth": [
+        {
+          "id": "K0",
+          "value": 20.0
+        },
+        {
+          "id": "V",
+          "value": 50.0
+        }
+      ]
+    },
+    {
+      "direct": {
+        "authoritative": null,
+        "laplace": {
+          "converged": false,
+          "gradient_evaluations": 7,
+          "iterations": 75,
+          "objective": 590.5446962430336,
+          "objective_evaluations": 76,
+          "objective_name": "LaplaceContinuous",
+          "omega": 1.236579264301262,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "K0",
+              "value": 101.55131987810155
+            },
+            {
+              "id": "V",
+              "value": 43.51382652665856
+            }
+          ],
+          "pi": 0.09017240118468788,
+          "sigma": 0.4194406898112545,
+          "terminal_reason": "not_converged",
+          "wall_seconds": 1.625527875
+        }
+      },
+      "kernel": "zero_order",
+      "sigma_truth": 0.3,
+      "staged": {
+        "authoritative": "laplace",
+        "first_order": {
+          "converged": true,
+          "gradient_evaluations": 0,
+          "iterations": 15,
+          "objective": 416.4462874142291,
+          "objective_evaluations": 16,
+          "objective_name": "FirstOrderGaussianContinuous",
+          "omega": 0.07136940226313376,
+          "optimizer": "full-fisher-rao-trust-region",
+          "parameters": [
+            {
+              "id": "K0",
+              "value": 20.79988765886302
+            },
+            {
+              "id": "V",
+              "value": 49.84266460008425
+            }
+          ],
+          "pi": 1.2625697647250179e-306,
+          "sigma": 0.6797052436411797,
+          "terminal_reason": "geometric_gradient",
+          "wall_seconds": 0.008599292
+        },
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 6,
+          "iterations": 5,
+          "objective": 413.57290987615613,
+          "objective_evaluations": 6,
+          "objective_name": "LaplaceContinuous",
+          "omega": 0.0719568555378739,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "K0",
+              "value": 20.12875289945722
+            },
+            {
+              "id": "V",
+              "value": 49.790794634874494
+            }
+          ],
+          "pi": 1.2625697647250179e-306,
+          "sigma": 0.6778824547145618,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.030201125
+        }
+      },
+      "staged_declared_pi": {
+        "authoritative": "laplace",
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 10,
+          "iterations": 9,
+          "objective": 274.11710216333887,
+          "objective_evaluations": 10,
+          "objective_name": "LaplaceContinuous",
+          "omega": 0.037160800807140466,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "K0",
+              "value": 19.598951644101824
+            },
+            {
+              "id": "V",
+              "value": 50.02862768149389
+            }
+          ],
+          "pi": 0.09390128061728742,
+          "sigma": 0.3049230596379081,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.049766209
+        }
+      },
+      "start": "far",
+      "start_factor": 2.5,
+      "truth": [
+        {
+          "id": "K0",
+          "value": 20.0
+        },
+        {
+          "id": "V",
+          "value": 50.0
+        }
+      ]
+    },
+    {
+      "direct": {
+        "authoritative": "laplace",
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 29,
+          "iterations": 34,
+          "objective": 289.60225416890785,
+          "objective_evaluations": 35,
+          "objective_name": "LaplaceContinuous",
+          "omega": 0.0437880308273951,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "CL",
+              "value": 3.745050579419715
+            },
+            {
+              "id": "V",
+              "value": 20.104938292426088
+            },
+            {
+              "id": "Q",
+              "value": 3.0492179771317427
+            },
+            {
+              "id": "V2",
+              "value": 36.034116209924164
+            }
+          ],
+          "pi": 0.10734869103763804,
+          "sigma": 0.29232040723064545,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.376514875
+        }
+      },
+      "kernel": "mammillary",
+      "sigma_truth": 0.3,
+      "staged": {
+        "authoritative": "laplace",
+        "first_order": {
+          "converged": true,
+          "gradient_evaluations": 0,
+          "iterations": 16,
+          "objective": 315.22946882536655,
+          "objective_evaluations": 17,
+          "objective_name": "FirstOrderGaussianContinuous",
+          "omega": 0.04100837154066832,
+          "optimizer": "full-fisher-rao-trust-region",
+          "parameters": [
+            {
+              "id": "CL",
+              "value": 3.94225409492234
+            },
+            {
+              "id": "V",
+              "value": 20.124819122981567
+            },
+            {
+              "id": "Q",
+              "value": 3.2561913104304807
+            },
+            {
+              "id": "V2",
+              "value": 31.948206632181886
+            }
+          ],
+          "pi": 0.09915563174006632,
+          "sigma": 0.33010890145900385,
+          "terminal_reason": "geometric_gradient",
+          "wall_seconds": 0.014587584
+        },
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 10,
+          "iterations": 11,
+          "objective": 289.60225417354076,
+          "objective_evaluations": 12,
+          "objective_name": "LaplaceContinuous",
+          "omega": 0.04378814182663059,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "CL",
+              "value": 3.7450690748608166
+            },
+            {
+              "id": "V",
+              "value": 20.104933029659733
+            },
+            {
+              "id": "Q",
+              "value": 3.049204292655837
+            },
+            {
+              "id": "V2",
+              "value": 36.03347082216191
+            }
+          ],
+          "pi": 0.10734671343921318,
+          "sigma": 0.29232060481745714,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.126421667
+        }
+      },
+      "staged_declared_pi": {
+        "authoritative": "laplace",
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 9,
+          "iterations": 9,
+          "objective": 289.60225528716904,
+          "objective_evaluations": 10,
+          "objective_name": "LaplaceContinuous",
+          "omega": 0.043788464546011575,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "CL",
+              "value": 3.745382273396825
+            },
+            {
+              "id": "V",
+              "value": 20.104890906258746
+            },
+            {
+              "id": "Q",
+              "value": 3.0490046503002044
+            },
+            {
+              "id": "V2",
+              "value": 36.02529146590643
+            }
+          ],
+          "pi": 0.10733065128474807,
+          "sigma": 0.29231700674732014,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.112216583
+        }
+      },
+      "start": "near",
+      "start_factor": 1.3,
+      "truth": [
+        {
+          "id": "CL",
+          "value": 4.0
+        },
+        {
+          "id": "V",
+          "value": 20.0
+        },
+        {
+          "id": "Q",
+          "value": 3.0
+        },
+        {
+          "id": "V2",
+          "value": 30.0
+        }
+      ]
+    },
+    {
+      "direct": {
+        "authoritative": "laplace",
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 65,
+          "iterations": 69,
+          "objective": 289.60225477751743,
+          "objective_evaluations": 70,
+          "objective_name": "LaplaceContinuous",
+          "omega": 0.04379726279075063,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "CL",
+              "value": 3.744864672036233
+            },
+            {
+              "id": "V",
+              "value": 20.104961363043188
+            },
+            {
+              "id": "Q",
+              "value": 3.0493414037652005
+            },
+            {
+              "id": "V2",
+              "value": 36.04050601031896
+            }
+          ],
+          "pi": 0.1073614799435797,
+          "sigma": 0.2923170373870617,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.790478667
+        }
+      },
+      "kernel": "mammillary",
+      "sigma_truth": 0.3,
+      "staged": {
+        "authoritative": "laplace",
+        "first_order": {
+          "converged": true,
+          "gradient_evaluations": 0,
+          "iterations": 35,
+          "objective": 315.2294688253555,
+          "objective_evaluations": 36,
+          "objective_name": "FirstOrderGaussianContinuous",
+          "omega": 0.04100828470484997,
+          "optimizer": "full-fisher-rao-trust-region",
+          "parameters": [
+            {
+              "id": "CL",
+              "value": 3.942253372196996
+            },
+            {
+              "id": "V",
+              "value": 20.124819025970904
+            },
+            {
+              "id": "Q",
+              "value": 3.2561911878128664
+            },
+            {
+              "id": "V2",
+              "value": 31.948207084606572
+            }
+          ],
+          "pi": 0.09915563439187293,
+          "sigma": 0.33010893066327457,
+          "terminal_reason": "objective_resolution",
+          "wall_seconds": 0.030004458
+        },
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 10,
+          "iterations": 11,
+          "objective": 289.6022541735401,
+          "objective_evaluations": 12,
+          "objective_name": "LaplaceContinuous",
+          "omega": 0.04378814207807621,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "CL",
+              "value": 3.7450690743045247
+            },
+            {
+              "id": "V",
+              "value": 20.104933029757348
+            },
+            {
+              "id": "Q",
+              "value": 3.049204293663576
+            },
+            {
+              "id": "V2",
+              "value": 36.033470855752746
+            }
+          ],
+          "pi": 0.10734671359291707,
+          "sigma": 0.29232060470177607,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.1247465
+        }
+      },
+      "staged_declared_pi": {
+        "authoritative": "laplace",
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 9,
+          "iterations": 9,
+          "objective": 289.6022552868864,
+          "objective_evaluations": 10,
+          "objective_name": "LaplaceContinuous",
+          "omega": 0.0437884656741817,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "CL",
+              "value": 3.745382227040612
+            },
+            {
+              "id": "V",
+              "value": 20.104890911910267
+            },
+            {
+              "id": "Q",
+              "value": 3.0490046778462347
+            },
+            {
+              "id": "V2",
+              "value": 36.025292591569546
+            }
+          ],
+          "pi": 0.10733065318040862,
+          "sigma": 0.2923170071507456,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.111195292
+        }
+      },
+      "start": "far",
+      "start_factor": 2.5,
+      "truth": [
+        {
+          "id": "CL",
+          "value": 4.0
+        },
+        {
+          "id": "V",
+          "value": 20.0
+        },
+        {
+          "id": "Q",
+          "value": 3.0
+        },
+        {
+          "id": "V2",
+          "value": 30.0
+        }
+      ]
+    },
+    {
+      "direct": {
+        "authoritative": "laplace",
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 15,
+          "iterations": 14,
+          "objective": 1260.8058356111433,
+          "objective_evaluations": 15,
+          "objective_name": "LaplaceContinuous",
+          "omega": 0.0412772107907044,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "K10",
+              "value": 0.19299190764530771
+            },
+            {
+              "id": "K12",
+              "value": 0.14983299976409253
+            },
+            {
+              "id": "K21",
+              "value": 0.09400475206173858
+            }
+          ],
+          "pi": 0.10037226810500101,
+          "sigma": 5.86391999579517,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.234624917
+        }
+      },
+      "kernel": "matrix_exponential",
+      "sigma_truth": 6.0,
+      "staged": {
+        "authoritative": "laplace",
+        "first_order": {
+          "converged": true,
+          "gradient_evaluations": 0,
+          "iterations": 12,
+          "objective": 1286.3581268667242,
+          "objective_evaluations": 13,
+          "objective_name": "FirstOrderGaussianContinuous",
+          "omega": 0.038715421838334374,
+          "optimizer": "full-fisher-rao-trust-region",
+          "parameters": [
+            {
+              "id": "K10",
+              "value": 0.20207715848096838
+            },
+            {
+              "id": "K12",
+              "value": 0.1609977559182682
+            },
+            {
+              "id": "K21",
+              "value": 0.11385980660778966
+            }
+          ],
+          "pi": 0.09335321610020679,
+          "sigma": 6.6183198493977,
+          "terminal_reason": "objective_resolution",
+          "wall_seconds": 0.014957708
+        },
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 11,
+          "iterations": 11,
+          "objective": 1260.8058351043735,
+          "objective_evaluations": 12,
+          "objective_name": "LaplaceContinuous",
+          "omega": 0.04129451020297597,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "K10",
+              "value": 0.19299093529818306
+            },
+            {
+              "id": "K12",
+              "value": 0.1498346053579569
+            },
+            {
+              "id": "K21",
+              "value": 0.09400036581506002
+            }
+          ],
+          "pi": 0.10037308153939557,
+          "sigma": 5.863909167917152,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.166852375
+        }
+      },
+      "staged_declared_pi": {
+        "authoritative": "laplace",
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 10,
+          "iterations": 10,
+          "objective": 1260.8058352409348,
+          "objective_evaluations": 11,
+          "objective_name": "LaplaceContinuous",
+          "omega": 0.041303926722850715,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "K10",
+              "value": 0.1929913094944916
+            },
+            {
+              "id": "K12",
+              "value": 0.14983436811675496
+            },
+            {
+              "id": "K21",
+              "value": 0.09400020787124874
+            }
+          ],
+          "pi": 0.10036901468795795,
+          "sigma": 5.863890478831016,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.154221958
+        }
+      },
+      "start": "near",
+      "start_factor": 1.3,
+      "truth": [
+        {
+          "id": "K10",
+          "value": 0.2
+        },
+        {
+          "id": "K12",
+          "value": 0.15
+        },
+        {
+          "id": "K21",
+          "value": 0.1
+        }
+      ]
+    },
+    {
+      "direct": {
+        "authoritative": "laplace",
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 24,
+          "iterations": 26,
+          "objective": 1260.8058351108252,
+          "objective_evaluations": 27,
+          "objective_name": "LaplaceContinuous",
+          "omega": 0.04129578421037136,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "K10",
+              "value": 0.19299141616146165
+            },
+            {
+              "id": "K12",
+              "value": 0.14983430520813193
+            },
+            {
+              "id": "K21",
+              "value": 0.09400093167574626
+            }
+          ],
+          "pi": 0.10037123706688611,
+          "sigma": 5.863915178255871,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.382153417
+        }
+      },
+      "kernel": "matrix_exponential",
+      "sigma_truth": 6.0,
+      "staged": {
+        "authoritative": "laplace",
+        "first_order": {
+          "converged": true,
+          "gradient_evaluations": 0,
+          "iterations": 20,
+          "objective": 1286.3581268667406,
+          "objective_evaluations": 21,
+          "objective_name": "FirstOrderGaussianContinuous",
+          "omega": 0.038715460202841424,
+          "optimizer": "full-fisher-rao-trust-region",
+          "parameters": [
+            {
+              "id": "K10",
+              "value": 0.20207717483953888
+            },
+            {
+              "id": "K12",
+              "value": 0.1609977595475136
+            },
+            {
+              "id": "K21",
+              "value": 0.11385981181902963
+            }
+          ],
+          "pi": 0.09335321461729189,
+          "sigma": 6.618319574936489,
+          "terminal_reason": "objective_resolution",
+          "wall_seconds": 0.025458375
+        },
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 11,
+          "iterations": 11,
+          "objective": 1260.8058351043735,
+          "objective_evaluations": 12,
+          "objective_name": "LaplaceContinuous",
+          "omega": 0.041294510216276004,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "K10",
+              "value": 0.19299093531282208
+            },
+            {
+              "id": "K12",
+              "value": 0.1498346053492513
+            },
+            {
+              "id": "K21",
+              "value": 0.09400036583710418
+            }
+          ],
+          "pi": 0.10037308151752072,
+          "sigma": 5.863909167856141,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.170980833
+        }
+      },
+      "staged_declared_pi": {
+        "authoritative": "laplace",
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 10,
+          "iterations": 10,
+          "objective": 1260.8058352409441,
+          "objective_evaluations": 11,
+          "objective_name": "LaplaceContinuous",
+          "omega": 0.04130392702530775,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "K10",
+              "value": 0.19299130955509586
+            },
+            {
+              "id": "K12",
+              "value": 0.14983436807305464
+            },
+            {
+              "id": "K21",
+              "value": 0.09400020792070267
+            }
+          ],
+          "pi": 0.10036901450775318,
+          "sigma": 5.863890478174072,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.155195417
+        }
+      },
+      "start": "far",
+      "start_factor": 2.5,
+      "truth": [
+        {
+          "id": "K10",
+          "value": 0.2
+        },
+        {
+          "id": "K12",
+          "value": 0.15
+        },
+        {
+          "id": "K21",
+          "value": 0.1
+        }
+      ]
+    },
+    {
+      "direct": {
+        "authoritative": "laplace",
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 20,
+          "iterations": 21,
+          "objective": 358.7684770528097,
+          "objective_evaluations": 22,
+          "objective_name": "LaplaceContinuous",
+          "omega": 0.046217802254711615,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "KTR",
+              "value": 1.4738245864938744
+            },
+            {
+              "id": "CL",
+              "value": 3.954716620476793
+            },
+            {
+              "id": "V",
+              "value": 20.375843692534357
+            }
+          ],
+          "pi": 0.0911458191406637,
+          "sigma": 0.29533161287706705,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.520086958
+        }
+      },
+      "kernel": "transit",
+      "sigma_truth": 0.3,
+      "staged": {
+        "authoritative": "laplace",
+        "first_order": {
+          "converged": true,
+          "gradient_evaluations": 0,
+          "iterations": 19,
+          "objective": 601.9491815946326,
+          "objective_evaluations": 20,
+          "objective_name": "FirstOrderGaussianContinuous",
+          "omega": 0.05195337410156146,
+          "optimizer": "full-fisher-rao-trust-region",
+          "parameters": [
+            {
+              "id": "KTR",
+              "value": 1.53352241530426
+            },
+            {
+              "id": "CL",
+              "value": 3.842707300628219
+            },
+            {
+              "id": "V",
+              "value": 23.010084064848506
+            }
+          ],
+          "pi": 0.09420043983308284,
+          "sigma": 0.9381804735583436,
+          "terminal_reason": "objective_resolution",
+          "wall_seconds": 0.039634667
+        },
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 13,
+          "iterations": 14,
+          "objective": 358.7685237702656,
+          "objective_evaluations": 15,
+          "objective_name": "LaplaceContinuous",
+          "omega": 0.046228576350819256,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "KTR",
+              "value": 1.4744772977580909
+            },
+            {
+              "id": "CL",
+              "value": 3.954719717835054
+            },
+            {
+              "id": "V",
+              "value": 20.375784047809734
+            }
+          ],
+          "pi": 0.0911392744998965,
+          "sigma": 0.2953303373607633,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.3369695
+        }
+      },
+      "staged_declared_pi": {
+        "authoritative": "laplace",
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 15,
+          "iterations": 18,
+          "objective": 358.76847705287094,
+          "objective_evaluations": 19,
+          "objective_name": "LaplaceContinuous",
+          "omega": 0.04621796704837503,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "KTR",
+              "value": 1.4738248315375224
+            },
+            {
+              "id": "CL",
+              "value": 3.954716669689554
+            },
+            {
+              "id": "V",
+              "value": 20.37584354709915
+            }
+          ],
+          "pi": 0.09114571582556648,
+          "sigma": 0.29533160976645806,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.389023917
+        }
+      },
+      "start": "near",
+      "start_factor": 1.3,
+      "truth": [
+        {
+          "id": "KTR",
+          "value": 1.5
+        },
+        {
+          "id": "CL",
+          "value": 4.0
+        },
+        {
+          "id": "V",
+          "value": 20.0
+        }
+      ]
+    },
+    {
+      "direct": {
+        "authoritative": "laplace",
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 20,
+          "iterations": 21,
+          "objective": 364.2143716834921,
+          "objective_evaluations": 22,
+          "objective_name": "LaplaceContinuous",
+          "omega": 1.6688185201288615e-8,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "KTR",
+              "value": 1.4747048684871649
+            },
+            {
+              "id": "CL",
+              "value": 3.952314644679301
+            },
+            {
+              "id": "V",
+              "value": 20.39599850236675
+            }
+          ],
+          "pi": 0.13730604171939967,
+          "sigma": 0.29540542390891533,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.544966166
+        }
+      },
+      "kernel": "transit",
+      "sigma_truth": 0.3,
+      "staged": {
+        "authoritative": "laplace",
+        "first_order": {
+          "converged": true,
+          "gradient_evaluations": 0,
+          "iterations": 33,
+          "objective": 607.2767695306719,
+          "objective_evaluations": 34,
+          "objective_name": "FirstOrderGaussianContinuous",
+          "omega": 8.034220238504022e-77,
+          "optimizer": "full-fisher-rao-trust-region",
+          "parameters": [
+            {
+              "id": "KTR",
+              "value": 1.5485884592036379
+            },
+            {
+              "id": "CL",
+              "value": 3.8328415811575023
+            },
+            {
+              "id": "V",
+              "value": 23.01998095494686
+            }
+          ],
+          "pi": 0.1405720392662314,
+          "sigma": 0.9434026000074138,
+          "terminal_reason": "objective_resolution",
+          "wall_seconds": 0.065686542
+        },
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 10,
+          "iterations": 9,
+          "objective": 364.2143752783023,
+          "objective_evaluations": 10,
+          "objective_name": "LaplaceContinuous",
+          "omega": 8.034220238504022e-77,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "KTR",
+              "value": 1.4746389266848667
+            },
+            {
+              "id": "CL",
+              "value": 3.952315118530432
+            },
+            {
+              "id": "V",
+              "value": 20.39599804476358
+            }
+          ],
+          "pi": 0.13730608775385195,
+          "sigma": 0.2954053145058435,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.252557792
+        }
+      },
+      "staged_declared_pi": {
+        "authoritative": "laplace",
+        "laplace": {
+          "converged": true,
+          "gradient_evaluations": 11,
+          "iterations": 10,
+          "objective": 364.2143752783133,
+          "objective_evaluations": 11,
+          "objective_name": "LaplaceContinuous",
+          "omega": 8.034220238504022e-77,
+          "optimizer": "rtr[occasion; warm_start_with_predictor]",
+          "parameters": [
+            {
+              "id": "KTR",
+              "value": 1.4746387324715118
+            },
+            {
+              "id": "CL",
+              "value": 3.9523150922385804
+            },
+            {
+              "id": "V",
+              "value": 20.395998259370465
+            }
+          ],
+          "pi": 0.13730618645346124,
+          "sigma": 0.29540539399991167,
+          "terminal_reason": "converged",
+          "wall_seconds": 0.2815145
+        }
+      },
+      "start": "far",
+      "start_factor": 2.5,
+      "truth": [
+        {
+          "id": "KTR",
+          "value": 1.5
+        },
+        {
+          "id": "CL",
+          "value": 4.0
+        },
+        {
+          "id": "V",
+          "value": 20.0
+        }
+      ]
+    }
+  ],
+  "head": "86f876975c2c8be6712a2ffa2942783cd158756c",
+  "schema": "mantra.validation.occasion-first-order-pipeline/v1",
+  "subjects": 36,
+  "truth": {
+    "omega": 0.04,
+    "pi": 0.09
+  },
+  "working_tree_dirty": false
+}
