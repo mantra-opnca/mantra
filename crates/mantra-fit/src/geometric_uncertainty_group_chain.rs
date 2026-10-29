@@ -230,36 +230,7 @@ impl<'a> GroupChainMetricField<'a> {
     /// The block layout of [`Self::coordinates`]: one covariance block per tier of the chain,
     /// residual last. Theta order is `group_chain_theta_coordinates`'s, residual second.
     fn layout(&self) -> Result<CoordinateLayout> {
-        let mut chart = vec![
-            (
-                ParameterBlockKind::Fixed,
-                self.model.fixed_parameter_ids.len(),
-            ),
-            (
-                ParameterBlockKind::Omega,
-                self.model.omega_coordinate_dimension(),
-            ),
-        ];
-        for (tier_index, tier) in self.model.group_chain.iter().enumerate() {
-            let dimension = tier.group_effect_ids.len();
-            chart.push((
-                ParameterBlockKind::GroupSigma { tier: tier_index },
-                dimension * (dimension + 1) / 2,
-            ));
-        }
-        chart.push((
-            ParameterBlockKind::Residual,
-            self.model.residual_parameter_ids().len(),
-        ));
-        let mut theta = vec![
-            ParameterBlockKind::Fixed,
-            ParameterBlockKind::Residual,
-            ParameterBlockKind::Omega,
-        ];
-        theta.extend(
-            (0..self.model.group_chain.len()).map(|tier| ParameterBlockKind::GroupSigma { tier }),
-        );
-        CoordinateLayout::new(&chart, &theta)
+        group_chain_layout(self.model)
     }
 
     pub fn parameter_names(&self) -> Vec<String> {
@@ -817,3 +788,33 @@ crate::uncertainty_pipeline::impl_metric_field_adapter!(
     GroupChainMetricField<'_>,
     GroupChainNaturalParameterDescriptor
 );
+
+/// The block layout of [`Self::coordinates`]: one covariance block per tier of the chain,
+/// residual last. Theta order is `group_chain_theta_coordinates`'s, residual second.
+pub(crate) fn group_chain_layout(model: &ExecutableModelPlan) -> Result<CoordinateLayout> {
+    let mut chart = vec![
+        (ParameterBlockKind::Fixed, model.fixed_parameter_ids.len()),
+        (
+            ParameterBlockKind::Omega,
+            model.omega_coordinate_dimension(),
+        ),
+    ];
+    for (tier_index, tier) in model.group_chain.iter().enumerate() {
+        let dimension = tier.group_effect_ids.len();
+        chart.push((
+            ParameterBlockKind::GroupSigma { tier: tier_index },
+            dimension * (dimension + 1) / 2,
+        ));
+    }
+    chart.push((
+        ParameterBlockKind::Residual,
+        model.residual_parameter_ids().len(),
+    ));
+    let mut theta = vec![
+        ParameterBlockKind::Fixed,
+        ParameterBlockKind::Residual,
+        ParameterBlockKind::Omega,
+    ];
+    theta.extend((0..model.group_chain.len()).map(|tier| ParameterBlockKind::GroupSigma { tier }));
+    CoordinateLayout::new(&chart, &theta)
+}

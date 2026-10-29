@@ -502,6 +502,14 @@ pub(crate) fn run(
             .transpose()?,
         SearchAlgorithm::CmaEs(_) | SearchAlgorithm::Multistart(_) => None,
     };
+    let population_prior = config
+        .population_prior
+        .as_deref()
+        .map(|document| {
+            crate::population_prior::ResolvedPopulationPrior::resolve(document, initial)
+                .map(std::sync::Arc::new)
+        })
+        .transpose()?;
     let objective = objective::PopulationObjective {
         field: &field,
         space: &space,
@@ -510,6 +518,7 @@ pub(crate) fn run(
         approximation: config.marginal_approximation,
         covariance_pivot_floor: floor,
         scale,
+        population_prior: population_prior.clone(),
     };
     let outcome = search(
         &objective,
@@ -556,7 +565,7 @@ pub(crate) fn run(
             &BTreeMap::new(),
             None,
             None,
-            None,
+            population_prior.as_ref(),
         )?;
         report.block_evaluations = mantra_information::block_evaluations::report(
             &collector,
@@ -707,7 +716,7 @@ pub(crate) fn run(
             &BTreeMap::new(),
             None,
             None,
-            None,
+            population_prior.as_ref(),
         )?;
         result.boundary_diagnostics.insert(
             0,

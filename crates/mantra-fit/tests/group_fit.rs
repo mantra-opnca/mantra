@@ -466,3 +466,72 @@ fn fits_a_group_level_residual_effect_binding() {
         result.iterations.last()
     );
 }
+
+/// A population prior (issue #202) in the group fitter: an inverse-Wishart on the site variance
+/// and a tight normal on CL move the fit off the likelihood's optimum toward the prior, and the
+/// result records the objective's parts.
+#[test]
+fn a_population_prior_moves_the_group_fit_and_is_recorded() {
+    let population = generate_population(0x9E37_79B9_7F4A_7C15);
+    let start = group_model(3.0, TRUE_V, 0.6, 0.16, 0.25).compile().unwrap();
+    let policy = RuntimePolicy {
+        eta_tolerance: 1e-9,
+        eta_max_iterations: 100,
+        ..RuntimePolicy::default()
+    };
+    let config =
+        |prior: Option<mantra_fit::population_prior::PopulationPriorDocument>| GroupFitConfig {
+            fit: FitConfig {
+                max_iterations: 80,
+                gradient_tolerance: 1e-4,
+                population_prior: prior.map(Box::new),
+                ..FitConfig::default()
+            },
+            logdet_step: 1e-4,
+        };
+    let mle =
+        fit_trust_region_group_experimental(&start, &population, &policy, &config(None)).unwrap();
+    assert!(mle.population_prior.is_none());
+    let prior_cl = 4.0_f64;
+    let document = serde_json::from_value(serde_json::json!({
+        "schema_version": "mantra.population-prior/v1alpha1",
+        "factors": [
+            {"kind": "inverse_wishart", "block": "IOG_SITE", "effects": ["KAPPA_SITE"],
+             "input": {"convention": "mode", "matrix": [[0.01]], "df": 60.0}},
+            {"kind": "scalar", "parameter": "CL", "measure": "chart", "chart": "log_positive",
+             "family": {"kind": "normal", "mean": math::ln(prior_cl), "dispersion": {"sd": 0.02}}}
+        ]
+    }))
+    .unwrap();
+    let map =
+        fit_trust_region_group_experimental(&start, &population, &policy, &config(Some(document)))
+            .unwrap();
+    assert!(map.converged, "{:?}", map.iterations.last());
+    let record = map.population_prior.as_ref().unwrap();
+    assert_eq!(record.components.total, map.objective);
+    let value = |result: &[mantra_model::PopulationParameter], id: &str| {
+        result.iter().find(|p| p.id.0 == id).unwrap().value
+    };
+    let site = |model: &ScientificModel| {
+        model
+            .random_effects
+            .iter()
+            .find(|b| b.id.0 == "IOG_SITE")
+            .unwrap()
+            .covariance[0][0]
+    };
+    let (cl_mle, cl_map) = (
+        value(&mle.model.parameters, "CL"),
+        value(&map.model.parameters, "CL"),
+    );
+    assert!(
+        (cl_map - prior_cl).abs() < (cl_mle - prior_cl).abs(),
+        "CL {cl_mle} -> {cl_map}, prior {prior_cl}"
+    );
+    assert!(
+        (site(&map.model) - 0.01).abs() < (site(&mle.model) - 0.01).abs(),
+        "site variance {} -> {}",
+        site(&mle.model),
+        site(&map.model)
+    );
+}

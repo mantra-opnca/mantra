@@ -120,6 +120,10 @@ pub struct GroupFitResult {
     /// such a fit's result is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block_evaluations: Option<crate::BlockEvaluationReport>,
+    /// The declared population prior the fit minimized with (issue #202); `objective` is then
+    /// the closure's likelihood plus the prior. Omitted for every fit without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub population_prior: Option<Box<crate::population_prior::PopulationPriorRecord>>,
 }
 
 struct GroupStructure<'a> {
@@ -248,9 +252,16 @@ unparented group-level random-effect block (issue #81 axis 1 phase 4b-ii+ scope)
         coordinates.to_vec(),
         GroupModeCache::new(),
         config.fit.covariance_pivot_floor()?,
+        crate::population_prior::bound_for(
+            &config.fit,
+            initial,
+            coordinates.layout(),
+            crate::population_prior::VectorOrder::Chart,
+        )?,
     )?;
     let outcome = run_trust_region(&mut problem, &config.fit)?;
     let converged = outcome.converged;
+    let population_prior = problem.population_prior_record()?;
     let (model, current_closure, trace, evaluations) = (
         problem.model,
         problem.closure,
@@ -335,7 +346,9 @@ fitted point",
 this phase, see module doc)"
             .into(),
         model: model.model.clone(),
-        objective: current_obj,
+        objective: population_prior
+            .as_ref()
+            .map_or(current_obj, |record| record.components.total),
         converged,
         iterations: trace,
         boundary_diagnostics,
@@ -345,5 +358,6 @@ this phase, see module doc)"
         stopping_policy: config.fit.stopping.recorded(),
         conditional_hessian_audit,
         block_evaluations,
+        population_prior,
     })
 }

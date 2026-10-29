@@ -547,6 +547,10 @@ struct Evaluation {
     /// The norm of the merit's gradient over `(theta, w)`: what the fit stops on, in either
     /// parameterization ([`ClassBasis::stop_terms`]).
     stop_gradient_norm: f64,
+    /// The theta part of that gradient at fixed `w`, and the latent part's squared norm: what
+    /// the population prior's gradient is added to (issue #202).
+    stop_theta: Vec<f64>,
+    stop_latent: f64,
     /// The largest subject's gradient with respect to its `eta` itself: what the per-subject
     /// safeguard's ceiling is in and `eta_gradient_norms` records.
     eta_gradient_max: f64,
@@ -1278,6 +1282,8 @@ fn assemble_evaluation(
         mixture_classes: mixture.then_some(mixture_classes),
         basis,
         stop_gradient_norm,
+        stop_theta: at_fixed_latent,
+        stop_latent,
         eta_gradient_max,
     })
 }
@@ -2183,6 +2189,36 @@ fn trust_region_step(
 /// subject's gradient with respect to its `w`, bounded where Omega goes singular), and the
 /// largest subject's gradient with respect to its `eta` itself, which the per-subject safeguard's
 /// ceiling is in and `eta_gradient_norms` records.
+/// Adds the fit's population prior (issue #202) to an evaluation at `theta` (the theta-order
+/// vector, a fitted mixture's weights after it): the merit, the theta gradient at fixed state,
+/// the stop gradient, and the theta hub block of the model's curvature, once (on the first
+/// subject's block, which every arrow solve, operator and block-Jacobi metric sums over).
+fn add_population_prior(
+    evaluation: &mut Evaluation,
+    prior: &crate::population_prior::BoundPopulationPrior,
+    theta: &[f64],
+) -> Result<()> {
+    let term = prior.term(theta)?;
+    evaluation.merit += term.value;
+    for (value, add) in evaluation.theta_gradient.iter_mut().zip(&term.gradient) {
+        *value += add;
+    }
+    for (value, add) in evaluation.stop_theta.iter_mut().zip(&term.gradient) {
+        *value += add;
+    }
+    evaluation.stop_gradient_norm =
+        (evaluation.stop_theta.iter().map(|g| g * g).sum::<f64>() + evaluation.stop_latent).sqrt();
+    if let Some(first) = evaluation.model.first_mut() {
+        let hub = first.theta_hessian.len();
+        for (i, row) in first.theta_hessian.iter_mut().enumerate().take(hub) {
+            for (j, value) in row.iter_mut().enumerate().take(hub) {
+                *value += term.hessian[i][j];
+            }
+        }
+    }
+    Ok(())
+}
+
 fn joint_gradient_norm(evaluation: &Evaluation) -> (f64, f64) {
     (evaluation.stop_gradient_norm, evaluation.eta_gradient_max)
 }
@@ -2317,6 +2353,21 @@ pub fn fit_joint_simultaneous_experimental(
         }
     };
 
+    // The fit's population prior (issue #202), bound to the theta order the joint step is in.
+    let population_prior = match &fit.population_prior {
+        Some(document) => {
+            let resolved = std::sync::Arc::new(
+                crate::population_prior::ResolvedPopulationPrior::resolve(document, &model)?,
+            );
+            let bound = crate::population_prior::BoundPopulationPrior::bind(
+                std::sync::Arc::clone(&resolved),
+                coordinates.layout(),
+                crate::population_prior::VectorOrder::Theta,
+            )?;
+            Some((resolved, bound))
+        }
+        None => None,
+    };
     let mut current = evaluate(
         &model,
         population,
@@ -2326,6 +2377,9 @@ pub fn fit_joint_simultaneous_experimental(
         latent_coordinates,
         &states,
     )?;
+    if let Some((_, prior)) = &population_prior {
+        add_population_prior(&mut current, prior, &theta)?;
+    }
     counters.trial_evaluations += 1;
     let (mut grad_norm, mut eta_grad_max) = joint_gradient_norm(&current);
     // Issue #175: `theta.len()` (via `coordinates.to_theta_order_vec()`) includes the trailing
@@ -2567,7 +2621,7 @@ pub fn fit_joint_simultaneous_experimental(
                 &candidate_model,
                 config.fit.covariance_pivot_floor()?,
             )?;
-            let evaluation = evaluate(
+            let mut evaluation = evaluate(
                 &candidate_model,
                 population,
                 policy,
@@ -2576,6 +2630,9 @@ pub fn fit_joint_simultaneous_experimental(
                 latent_coordinates,
                 &candidate_states,
             )?;
+            if let Some((_, prior)) = &population_prior {
+                add_population_prior(&mut evaluation, prior, &candidate_theta)?;
+            }
             Ok((candidate_model, evaluation))
         });
         counters.trial_evaluations += 1;
@@ -2775,7 +2832,7 @@ pub fn fit_joint_simultaneous_experimental(
         &empty_exclusions,
         None,
         None,
-        None,
+        population_prior.as_ref().map(|(resolved, _)| resolved),
     )?;
     let marginal_objective = marginal_fit.objective;
     // The carried random effects themselves, at the final point's factor.

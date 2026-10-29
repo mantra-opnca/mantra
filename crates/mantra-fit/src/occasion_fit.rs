@@ -87,6 +87,7 @@ fn assemble_occasion_metric(
     policy: &RuntimePolicy,
     config: &FitConfig,
     cache: Option<&OccasionSubjectModeCache>,
+    prior: Option<&crate::population_prior::BoundPopulationPrior>,
 ) -> Result<(Vec<Vec<f64>>, Vec<Vec<f64>>)> {
     let (fixed_block, omega_block, pi_block, rho_block, residual_block) = if model
         .uses_monte_carlo_information()
@@ -179,13 +180,18 @@ fn assemble_occasion_metric(
         (blocks.fixed, omega, pi, rho, blocks.residual)
     };
     // Chart order `[fixed; omega; pi; rho; residual]`, cross blocks dropped.
-    let g = place_blocks(&[
+    let mut g = place_blocks(&[
         fixed_block,
         omega_block,
         pi_block,
         rho_block,
         residual_block,
     ]);
+    // A population prior's positive semidefinite metric (issue #202), before an uninformed
+    // coordinate is refused: the prior informs it.
+    if let Some(prior) = prior {
+        prior.add_metric(&read_coordinates(model)?.to_vec(), &mut g)?;
+    }
     // Each coordinate's ridge floor in its own chart unit (issue #278).
     let units = {
         use crate::chart_units::{chart_units_in, ChartBlock};
@@ -322,6 +328,10 @@ pub struct OccasionFitResult {
     /// either, so such a fit's result is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block_evaluations: Option<crate::BlockEvaluationReport>,
+    /// The declared population prior the fit minimized with (issue #202); `objective` is then
+    /// the likelihood plus the prior. Omitted for every fit without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub population_prior: Option<Box<crate::population_prior::PopulationPriorRecord>>,
 }
 
 struct Derivatives {
@@ -503,6 +513,28 @@ fn derivatives_at(
     ))
 }
 
+/// Adds the population prior's gradient and exact Hessian at `point` (issue #202). The
+/// log-determinant gradient the secant model differences is the likelihood's alone.
+fn add_prior_derivatives(
+    prior: &Option<crate::run_context::RunPopulationPrior>,
+    point: &[f64],
+    derivatives: &mut Derivatives,
+) -> Result<()> {
+    let Some(prior) = prior else {
+        return Ok(());
+    };
+    let term = prior.bound.term(point)?;
+    for (value, add) in derivatives.gradient.iter_mut().zip(&term.gradient) {
+        *value += add;
+    }
+    for (row, add_row) in derivatives.hessian.iter_mut().zip(&term.hessian) {
+        for (value, add) in row.iter_mut().zip(add_row) {
+            *value += add;
+        }
+    }
+    Ok(())
+}
+
 /// The predicted seeds for a trial at `candidate` from the last accepted point `base`.
 fn predicted_cache(
     derivatives: &Derivatives,
@@ -555,6 +587,8 @@ pub(crate) struct OccasionProblem<'a> {
     /// What every evaluation the fit ran said of each subject's block (issue #276). A log of
     /// evaluations, not part of the point: a commit that fails keeps what it logged.
     evaluations: BlockEvaluations,
+    /// The fit's population prior (issue #202), bound to the occasion chart.
+    prior: Option<crate::run_context::RunPopulationPrior>,
 }
 
 pub(crate) struct OccasionCandidate {
@@ -612,6 +646,7 @@ impl<'a> OccasionProblem<'a> {
         let model = initial.clone();
         let coordinates = read_coordinates(&model)?;
         let point = coordinates.to_vec();
+        let prior = crate::run_context::RunPopulationPrior::of(&config.fit, &model)?;
 
         let (objective, evaluation) = objective_at(
             &model,
@@ -621,11 +656,15 @@ impl<'a> OccasionProblem<'a> {
             &mut counters,
             &mut evaluations,
         )?;
+        let objective = match &prior {
+            Some(prior) => objective + prior.value_at(&model)?,
+            None => objective,
+        };
         if use_cache {
             cache.record_from_evaluation(&evaluation);
         }
         let seeds = use_cache.then(|| cache.clone());
-        let (derivatives, closure) = derivatives_at(
+        let (mut derivatives, closure) = derivatives_at(
             &model,
             population,
             &closure_policy,
@@ -636,6 +675,7 @@ impl<'a> OccasionProblem<'a> {
             &mut counters,
             &mut evaluations,
         )?;
+        add_prior_derivatives(&prior, &point, &mut derivatives)?;
         if use_cache && !matches!(config.inner, OccasionInnerTreatment::InexactInner { .. }) {
             closure.record_modes(&mut cache);
         }
@@ -646,6 +686,7 @@ impl<'a> OccasionProblem<'a> {
             policy,
             &config.fit,
             seeds_for_metric.as_ref(),
+            prior.as_ref().map(|prior| &prior.bound),
         )?;
         let logdet_curvature = vec![vec![0.0; point.len()]; point.len()];
         Ok(Self {
@@ -668,6 +709,7 @@ impl<'a> OccasionProblem<'a> {
             metric_factor,
             trace: Vec::new(),
             evaluations,
+            prior,
         })
     }
 }
@@ -678,7 +720,7 @@ impl OccasionProblem<'_> {
     /// point's is replaced until all of them exist; the mode cache is the caller's to put back.
     fn refresh_at_adopted_point(&mut self, step: &[f64]) -> Result<()> {
         let seeds = self.use_cache.then(|| self.cache.clone());
-        let (next, closure) = derivatives_at(
+        let (mut next, closure) = derivatives_at(
             &self.model,
             self.population,
             &self.closure_policy,
@@ -689,6 +731,7 @@ impl OccasionProblem<'_> {
             &mut self.counters,
             &mut self.evaluations,
         )?;
+        add_prior_derivatives(&self.prior, &self.point, &mut next)?;
         if self.use_cache
             && !matches!(
                 self.config.inner,
@@ -706,6 +749,7 @@ impl OccasionProblem<'_> {
             self.policy,
             &self.config.fit,
             seeds_for_metric.as_ref(),
+            self.prior.as_ref().map(|prior| &prior.bound),
         )?;
         #[cfg(test)]
         refresh_fault::check(refresh_fault::Stage::Metric)?;
@@ -798,6 +842,10 @@ impl TrustRegionProblem for OccasionProblem<'_> {
             &mut self.counters,
             &mut self.evaluations,
         )?;
+        let objective = match &self.prior {
+            Some(prior) => objective + prior.value_at(&model)?,
+            None => objective,
+        };
         Ok(OccasionCandidate {
             model,
             coordinates,
@@ -920,8 +968,24 @@ fn fit_trust_region_occasion_experimental_in_region(
         counters,
         trace,
         evaluations,
+        prior,
         ..
     } = problem;
+    // A maximum a posteriori fit (issue #202): the objective's parts, and the prior's record.
+    let population_prior = match &prior {
+        Some(prior) => {
+            let values = prior.resolved.factor_values_at_plan(&model)?;
+            let likelihood = current_eval.objective.ok_or_else(|| {
+                MantraError::Numerical("the fitted point has no likelihood value".into())
+            })?;
+            Some(Box::new(prior.resolved.record(
+                "LaplaceContinuous",
+                likelihood,
+                &values,
+            )))
+        }
+        None => None,
+    };
 
     let mut boundary_diagnostics = Vec::new();
     if outcome.stopped_at_noise_floor {
@@ -1036,7 +1100,7 @@ default; omega/pi fallback step {fallback_step:e})"
         policy.generic_ode_solver,
     )
     .ok();
-    Ok(OccasionFitResult {
+    let mut result = OccasionFitResult {
         optimizer: format!(
             "trust_region_occasion_experimental[{}]",
             config.inner.label()
@@ -1084,7 +1148,12 @@ default; omega/pi fallback step {fallback_step:e})"
         stopping_policy: config.fit.stopping.recorded(),
         conditional_hessian_audit,
         block_evaluations,
-    })
+        population_prior,
+    };
+    if result.population_prior.is_some() {
+        result.metric.push_str(crate::population_prior::METRIC_NOTE);
+    }
+    Ok(result)
 }
 
 #[cfg(test)]
@@ -1644,6 +1713,95 @@ pub(crate) mod tests {
         );
     }
 
+    /// A population prior on the occasion covariance (issue #202): an inverse-Wishart on Pi and
+    /// a normal on CL move the fit to a minimum of likelihood plus prior, recorded with its parts,
+    /// where the likelihood alone is not stationary.
+    #[test]
+    fn an_inverse_wishart_on_pi_moves_the_occasion_fit_to_the_posterior_mode() {
+        let truth = iov_plan(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4);
+        let population = synthetic_cohort(&truth, 8);
+        let start = iov_plan(START.0, START.1, START.2, START.3, START.4);
+        let document: crate::population_prior::PopulationPriorDocument =
+            serde_json::from_value(json!({
+                "schema_version": crate::population_prior::POPULATION_PRIOR_SCHEMA,
+                "factors": [
+                    {"kind": "inverse_wishart", "block": "IOV", "effects": ["KAPPA_CL"],
+                     "input": {"convention": "mode", "matrix": [[0.25]], "df": 40.0}},
+                    {"kind": "scalar", "parameter": "CL", "measure": "chart", "chart": "log_positive",
+                     "family": {"kind": "normal", "mean": 1.0, "dispersion": {"sd": 0.05}}}
+                ]
+            }))
+            .unwrap();
+        let mut config = fit_config(OccasionInnerTreatment::WarmStart);
+        config.fit.population_prior = Some(Box::new(document.clone()));
+        config.fit.gradient_tolerance = 1e-6;
+        config.fit.max_iterations = 100;
+        let result =
+            fit_trust_region_occasion_experimental(&start, &population, &policy(), &config)
+                .unwrap();
+        assert!(result.converged, "{:?}", result.iterations.last());
+        let record = result.population_prior.as_ref().unwrap();
+        assert_eq!(record.components.total, result.objective);
+        assert!(result.metric.contains("population prior"));
+        // The value of likelihood and prior along CL and the Pi variance, about the fit.
+        let parameter = |id: &str| {
+            result
+                .model
+                .parameters
+                .iter()
+                .find(|p| p.id.0 == id)
+                .unwrap()
+                .value
+        };
+        let covariance = |id: &str| {
+            result
+                .model
+                .random_effects
+                .iter()
+                .find(|b| b.id.0 == id)
+                .unwrap()
+                .covariance[0][0]
+        };
+        let fitted = (
+            parameter("CL"),
+            parameter("V"),
+            covariance("IIV"),
+            covariance("IOV"),
+            parameter("SIGMA_ADD"),
+        );
+        let settings = settings_for(&policy());
+        let at = |p: (f64, f64, f64, f64, f64)| {
+            let plan = iov_plan(p.0, p.1, p.2, p.3, p.4);
+            let likelihood =
+                evaluate_population_occasion_aware_with_cache(&plan, &population, &settings, None)
+                    .unwrap()
+                    .objective
+                    .unwrap();
+            let prior = crate::population_prior::population_prior_value(&document, &plan).unwrap();
+            (likelihood + prior, likelihood)
+        };
+        let (centre, centre_likelihood) = at(fitted);
+        let moves = [
+            (fitted.0 * 1.01, fitted.1, fitted.2, fitted.3, fitted.4),
+            (fitted.0 / 1.01, fitted.1, fitted.2, fitted.3, fitted.4),
+            (fitted.0, fitted.1, fitted.2, fitted.3 * 1.05, fitted.4),
+            (fitted.0, fitted.1, fitted.2, fitted.3 / 1.05, fitted.4),
+        ];
+        let mut likelihood_improves = false;
+        for p in moves {
+            let (value, likelihood) = at(p);
+            assert!(
+                value >= centre - 1e-6,
+                "J fell from {centre} to {value} at {p:?}"
+            );
+            likelihood_improves |= likelihood < centre_likelihood - 1e-3;
+        }
+        assert!(
+            likelihood_improves,
+            "the prior did not move the fit off the likelihood's optimum"
+        );
+    }
+
     /// Every inner treatment is a different path to the same objective: all four converge, agree
     /// on the optimum, and the warm-started ones do less inner Newton work than the cold start.
     #[test]
@@ -1799,7 +1957,7 @@ pub(crate) mod tests {
         )
         .unwrap();
         let (g, lower) =
-            assemble_occasion_metric(&model, &population, &policy, &fit, None).unwrap();
+            assemble_occasion_metric(&model, &population, &policy, &fit, None, None).unwrap();
 
         let p = blocks.fixed.len();
         let o = blocks.omega.len();
@@ -2010,7 +2168,8 @@ pub(crate) mod tests {
         assert_eq!(blocks.occasion_groups, 16);
         assert!(blocks.pi[0][0] < 1e-12, "{}", blocks.pi[0][0]);
         crate::clear_closure_cache();
-        let (g, _) = assemble_occasion_metric(&model, &population, &policy, &fit, None).unwrap();
+        let (g, _) =
+            assemble_occasion_metric(&model, &population, &policy, &fit, None, None).unwrap();
         let at = blocks.fixed.len() + blocks.omega.len();
         let expected = 2.0 * blocks.occasion_groups as f64;
         assert!(
@@ -2307,7 +2466,7 @@ pub(crate) mod tests {
         )
         .unwrap();
         let (g, lower) =
-            assemble_occasion_metric(&model, &population, &policy, &fit, None).unwrap();
+            assemble_occasion_metric(&model, &population, &policy, &fit, None, None).unwrap();
 
         let p = blocks.fixed.len();
         let o = blocks.omega.len();

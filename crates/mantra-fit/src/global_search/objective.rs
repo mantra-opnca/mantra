@@ -53,6 +53,9 @@ pub(crate) struct PopulationObjective<'a> {
     pub approximation: MarginalApproximation,
     pub covariance_pivot_floor: f64,
     pub scale: Option<ScaleProfiler>,
+    /// The fit's population prior (issue #202): a candidate is ranked by the likelihood plus the
+    /// prior, the objective the fit minimizes.
+    pub population_prior: Option<std::sync::Arc<crate::population_prior::ResolvedPopulationPrior>>,
 }
 
 fn failed(reason: FailureReason, detail: impl Into<String>) -> Outcome {
@@ -93,7 +96,14 @@ impl PopulationObjective<'_> {
 
 impl SearchObjective for PopulationObjective<'_> {
     fn name(&self) -> String {
-        self.field.objective_label()
+        match &self.population_prior {
+            None => self.field.objective_label(),
+            Some(prior) => format!(
+                "{} + population prior sha256:{}",
+                self.field.objective_label(),
+                prior.digest
+            ),
+        }
     }
 
     fn profile(&self, point: &[f64]) -> Option<Vec<f64>> {
@@ -188,9 +198,16 @@ impl SearchObjective for PopulationObjective<'_> {
                 .sum(),
         };
         let outcome = match evaluation.status {
-            PopulationStatus::Converged => match evaluation.objective {
-                Some(value) if value.is_finite() => Outcome::Finite { value },
-                other => failed(
+            PopulationStatus::Converged => match (evaluation.objective, &self.population_prior) {
+                (Some(value), None) if value.is_finite() => Outcome::Finite { value },
+                (Some(value), Some(prior)) if value.is_finite() => match prior.value_at_plan(&plan)
+                {
+                    Ok(prior) => Outcome::Finite {
+                        value: value + prior,
+                    },
+                    Err(error) => failed(FailureReason::EvaluationError, error.to_string()),
+                },
+                (other, _) => failed(
                     FailureReason::NonfiniteValue,
                     format!("the objective is {other:?}"),
                 ),

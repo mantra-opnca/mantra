@@ -156,6 +156,18 @@ impl BoundPopulationPrior {
         })
     }
 
+    /// The record of this prior at `x` with the likelihood `likelihood` of `objective_name`.
+    pub(crate) fn record(
+        &self,
+        x: &[f64],
+        objective_name: &str,
+        likelihood: f64,
+    ) -> Result<super::PopulationPriorRecord> {
+        Ok(self
+            .resolved
+            .record(objective_name, likelihood, &self.factor_values(x)?))
+    }
+
     fn gather(&self, factor: usize, x: &[f64]) -> Vec<f64> {
         self.indices[factor].iter().map(|&i| x[i]).collect()
     }

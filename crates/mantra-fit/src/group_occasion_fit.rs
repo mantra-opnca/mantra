@@ -96,6 +96,10 @@ pub struct GroupOccasionFitResult {
     /// such a fit's result is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block_evaluations: Option<crate::BlockEvaluationReport>,
+    /// The declared population prior the fit minimized with (issue #202); `objective` is then
+    /// the closure's likelihood plus the prior. Omitted for every fit without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub population_prior: Option<Box<crate::population_prior::PopulationPriorRecord>>,
 }
 
 struct GroupStructure<'a> {
@@ -232,9 +236,16 @@ block; use mantra fit-group for a group-only plan"
         coordinates.to_vec(),
         GroupOccasionModeCache::new(),
         config.fit.covariance_pivot_floor()?,
+        crate::population_prior::bound_for(
+            &config.fit,
+            initial,
+            coordinates.layout(),
+            crate::population_prior::VectorOrder::Chart,
+        )?,
     )?;
     let outcome = run_trust_region(&mut problem, &config.fit)?;
     let converged = outcome.converged;
+    let population_prior = problem.population_prior_record()?;
     let (model, current_closure, trace, evaluations) = (
         problem.model,
         problem.closure,
@@ -324,7 +335,9 @@ converge at the fitted point",
 built this phase, see module doc)"
             .into(),
         model: model.model.clone(),
-        objective: current_obj,
+        objective: population_prior
+            .as_ref()
+            .map_or(current_obj, |record| record.components.total),
         converged,
         iterations: trace,
         boundary_diagnostics,
@@ -334,5 +347,6 @@ built this phase, see module doc)"
         stopping_policy: config.fit.stopping.recorded(),
         conditional_hessian_audit,
         block_evaluations,
+        population_prior,
     })
 }

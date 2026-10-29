@@ -370,3 +370,51 @@ fn a_declared_stopping_policy_reaches_the_group_chain_fitter() {
         "{error}"
     );
 }
+
+/// A population prior (issue #202) binds to the group chain's own coordinate order: an
+/// inverse-Wishart on the study tier's variance pulls it toward the prior's mode.
+#[test]
+fn a_population_prior_on_a_deeper_tier_moves_the_chain_fit() {
+    let population = generate_population(0x81_0081_0081_0D51);
+    let start = group_chain_model(4.0, TRUE_V, 0.4, 0.06, 0.04, Some(0.13))
+        .compile()
+        .unwrap();
+    let mle = fit_trust_region_group_chain_experimental(
+        &start,
+        &population,
+        &eta_policy(),
+        &fit_config(),
+    )
+    .unwrap();
+    let mut config = fit_config();
+    config.fit.population_prior = Some(Box::new(
+        serde_json::from_value(serde_json::json!({
+            "schema_version": "mantra.population-prior/v1alpha1",
+            "factors": [
+                {"kind": "inverse_wishart", "block": "IOG_STUDY", "effects": ["KAPPA_STUDY"],
+                 "input": {"convention": "mode", "matrix": [[0.5]], "df": 80.0}}
+            ]
+        }))
+        .unwrap(),
+    ));
+    let map =
+        fit_trust_region_group_chain_experimental(&start, &population, &eta_policy(), &config)
+            .unwrap();
+    let record = map.population_prior.as_ref().unwrap();
+    assert_eq!(record.components.total, map.objective);
+    assert_eq!(record.factors[0].coordinates.len(), 1);
+    let study = |model: &mantra_model::ScientificModel| {
+        model
+            .random_effects
+            .iter()
+            .find(|b| b.id.0 == "IOG_STUDY")
+            .unwrap()
+            .covariance[0][0]
+    };
+    assert!(
+        (study(&map.model) - 0.5).abs() < (study(&mle.model) - 0.5).abs(),
+        "study variance {} -> {}",
+        study(&mle.model),
+        study(&map.model)
+    );
+}

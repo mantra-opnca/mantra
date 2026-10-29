@@ -247,6 +247,40 @@ fn a_correlated_prior_moves_every_line_search_to_the_gaussian_update() {
 }
 
 #[test]
+fn the_joint_step_reads_the_prior_in_either_latent_state() {
+    let (observations, population) = lmm_data(30, 202);
+    let mean = [8.0, 0.9];
+    let c = [[0.04, 0.002], [0.002, 0.0025]];
+    for latent_coordinates in [
+        mantra_fit::LatentCoordinates::Centered,
+        mantra_fit::LatentCoordinates::NonCentered,
+    ] {
+        let fit = fit_with_optimizer(
+            OptimizerKind::JointSimultaneous,
+            &lmm((9.0, 0.7)),
+            &population,
+            &RuntimePolicy::default(),
+            &FitConfig {
+                latent_coordinates,
+                ..config(prior(mean, c))
+            },
+        )
+        .unwrap();
+        let (got, h_d, x_hat) = estimate_and_gls(&fit, &observations);
+        let c_rows: Vec<Vec<f64>> = c.iter().map(|row| row.to_vec()).collect();
+        let (map, _) = reference_gaussian_update(&h_d, &x_hat, &c_rows, &mean).unwrap();
+        for k in 0..2 {
+            assert!(
+                (got[k] - map[k]).abs() < 2e-4 * (1.0 + map[k].abs()),
+                "{latent_coordinates:?}: {got:?} vs {map:?}"
+            );
+        }
+        let record = fit.population_prior.as_ref().unwrap();
+        assert_eq!(record.components.total, fit.objective);
+    }
+}
+
+#[test]
 fn a_weak_prior_barely_moves_and_a_strong_one_dominates() {
     // Weak: the MAP is near the MLE; strong: near the prior mean. Both are the update exactly.
     assert_lands_on_the_gaussian_update(
@@ -287,7 +321,7 @@ fn a_fit_without_a_prior_has_no_prior_record() {
 fn an_estimator_that_does_not_read_a_prior_refuses_it_by_name() {
     let (_, population) = lmm_data(30, 202);
     let error = fit_with_optimizer(
-        OptimizerKind::JointSimultaneous,
+        OptimizerKind::Gage,
         &lmm((9.0, 0.7)),
         &population,
         &RuntimePolicy::default(),
@@ -490,4 +524,70 @@ fn every_marginal_approximation_reads_the_prior() {
         let record = fit.population_prior.as_ref().unwrap();
         assert!(record.objective.starts_with("map("), "{}", record.objective);
     }
+}
+
+#[test]
+fn a_population_search_ranks_by_the_posterior_and_its_polish_reads_the_prior() {
+    use mantra_fit::global_search::*;
+    let (observations, population) = lmm_data(30, 202);
+    let mean = [8.0, 0.9];
+    let c = [[0.04, 0.002], [0.002, 0.0025]];
+    let request = GlobalSearchRequest {
+        schema_version: GLOBAL_SEARCH_REQUEST_SCHEMA.into(),
+        algorithm: SearchAlgorithm::Multistart(MultistartSpec {
+            starts: 6,
+            include_package_start: true,
+            same_optimum_radius: 0.1,
+        }),
+        coordinates: vec![
+            CoordinateBox {
+                label: "A".into(),
+                range: CoordinateRange::Offset([-2.0, 2.0]),
+                scale: Some(1.0),
+            },
+            CoordinateBox {
+                label: "B".into(),
+                range: CoordinateRange::Offset([-0.5, 0.5]),
+                scale: Some(0.1),
+            },
+        ],
+        held: HeldCoordinates::PackageValues,
+        box_policy: BoxPolicy::Reflect,
+        budget: SearchBudget { evaluations: 7 },
+        seed: 202,
+        stops: None,
+        inventory: None,
+        polish: Some(PolishSpec {
+            optimizer: OptimizerKind::Rtr,
+            representatives: 1,
+            alternative_optimum_tolerance: 1e-3,
+        }),
+    };
+    let fit = fit_with_optimizer(
+        OptimizerKind::Multistart,
+        &lmm((9.0, 0.7)),
+        &population,
+        &RuntimePolicy::default(),
+        &FitConfig {
+            global_search: Some(Box::new(request)),
+            ..config(prior(mean, c))
+        },
+    )
+    .unwrap();
+    let report = fit.global_search.as_ref().expect("a search report");
+    assert!(
+        report.objective.contains("population prior sha256:"),
+        "{}",
+        report.objective
+    );
+    let (got, h_d, x_hat) = estimate_and_gls(&fit, &observations);
+    let c_rows: Vec<Vec<f64>> = c.iter().map(|row| row.to_vec()).collect();
+    let (map, _) = reference_gaussian_update(&h_d, &x_hat, &c_rows, &mean).unwrap();
+    for k in 0..2 {
+        assert!(
+            (got[k] - map[k]).abs() < 2e-4 * (1.0 + map[k].abs()),
+            "{got:?} vs {map:?}"
+        );
+    }
+    assert!(fit.population_prior.is_some());
 }

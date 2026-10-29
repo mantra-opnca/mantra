@@ -528,6 +528,10 @@ pub(crate) struct IdentityMetricProblem<'a, S: LatentClosure> {
     /// What every closure the fit evaluated said of its blocks (issue #276): the start, and each
     /// trial that evaluated, adopted or refused.
     pub(crate) evaluations: BlockEvaluations,
+    /// The fit's population prior (issue #202), bound to the fitter's own point vector: the
+    /// objective, gradient and Hessian are the closure's plus the prior's.
+    pub(crate) prior: Option<crate::population_prior::BoundPopulationPrior>,
+    prior_value: f64,
 }
 
 impl<'a, S: LatentClosure> IdentityMetricProblem<'a, S> {
@@ -537,12 +541,17 @@ impl<'a, S: LatentClosure> IdentityMetricProblem<'a, S> {
         point: Vec<f64>,
         mut cache: S::Cache,
         covariance_pivot_floor: f64,
+        prior: Option<crate::population_prior::BoundPopulationPrior>,
     ) -> Result<Self> {
         let closure = structure.evaluate(&model, &cache)?;
         let mut evaluations = BlockEvaluations::default();
         evaluations.record(S::blocks(&closure));
         S::record_modes(&closure, &mut cache);
-        let derivatives = structure.derivatives(&closure);
+        let derivatives = with_prior(structure.derivatives(&closure), &prior, &point)?;
+        let prior_value = match &prior {
+            Some(prior) => prior.value(&point)?,
+            None => 0.0,
+        };
         let d = derivatives.gradient.len();
         let identity = (0..d)
             .map(|i| (0..d).map(|j| if i == j { 1.0 } else { 0.0 }).collect())
@@ -559,8 +568,45 @@ impl<'a, S: LatentClosure> IdentityMetricProblem<'a, S> {
             covariance_pivot_floor,
             trace: Vec::new(),
             evaluations,
+            prior,
+            prior_value,
         })
     }
+
+    /// The fit's population-prior record at the current point (issue #202); `None` without one.
+    pub(crate) fn population_prior_record(
+        &self,
+    ) -> Result<Option<Box<crate::population_prior::PopulationPriorRecord>>> {
+        let Some(prior) = &self.prior else {
+            return Ok(None);
+        };
+        Ok(Some(Box::new(prior.record(
+            &self.point,
+            "LaplaceContinuous",
+            S::objective(&self.closure),
+        )?)))
+    }
+}
+
+/// A closure's derivatives plus the population prior's gradient and exact Hessian at `point`
+/// (issue #202). The log-determinant gradient a secant model differences stays the closure's.
+fn with_prior(
+    mut derivatives: ClosureDerivatives,
+    prior: &Option<crate::population_prior::BoundPopulationPrior>,
+    point: &[f64],
+) -> Result<ClosureDerivatives> {
+    if let Some(prior) = prior {
+        let term = prior.term(point)?;
+        for (value, add) in derivatives.gradient.iter_mut().zip(&term.gradient) {
+            *value += add;
+        }
+        for (row, add_row) in derivatives.hessian.iter_mut().zip(&term.hessian) {
+            for (value, add) in row.iter_mut().zip(add_row) {
+                *value += add;
+            }
+        }
+    }
+    Ok(derivatives)
 }
 
 impl<S: LatentClosure> TrustRegionProblem for IdentityMetricProblem<'_, S> {
@@ -570,7 +616,11 @@ impl<S: LatentClosure> TrustRegionProblem for IdentityMetricProblem<'_, S> {
         &self.point
     }
     fn objective(&self) -> f64 {
-        S::objective(&self.closure)
+        if self.prior.is_some() {
+            S::objective(&self.closure) + self.prior_value
+        } else {
+            S::objective(&self.closure)
+        }
     }
     fn gradient(&self) -> &[f64] {
         &self.derivatives.gradient
@@ -597,14 +647,29 @@ impl<S: LatentClosure> TrustRegionProblem for IdentityMetricProblem<'_, S> {
         Ok((model, candidate_point, closure))
     }
     fn actual_reduction(&self, candidate: &Self::Candidate) -> Option<f64> {
-        Some(self.objective() - S::objective(&candidate.2))
+        let candidate_prior = match &self.prior {
+            Some(prior) => prior.value(&candidate.1).ok()?,
+            None => 0.0,
+        };
+        if self.prior.is_some() {
+            Some(self.objective() - (S::objective(&candidate.2) + candidate_prior))
+        } else {
+            Some(self.objective() - S::objective(&candidate.2))
+        }
     }
     fn commit(&mut self, candidate: Self::Candidate, _iteration: usize) -> Result<()> {
         let (model, point, closure) = candidate;
         let step: Vec<f64> = point.iter().zip(&self.point).map(|(c, x)| c - x).collect();
+        if let Some(prior) = &self.prior {
+            self.prior_value = prior.value(&point)?;
+        }
         (self.model, self.point, self.closure) = (model, point, closure);
         S::record_modes(&self.closure, &mut self.cache);
-        let next = self.structure.derivatives(&self.closure);
+        let next = with_prior(
+            self.structure.derivatives(&self.closure),
+            &self.prior,
+            &self.point,
+        )?;
         let logdet_change: Vec<f64> = next
             .logdet_gradient
             .iter()

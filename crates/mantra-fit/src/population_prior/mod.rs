@@ -60,6 +60,21 @@ pub(crate) const READERS: &[&str] = &[
     // metric; every marginal approximation; the saddle audit's curvature.
     "fit_rtr",
     "run_trust_region",
+    // The joint step: merit, theta gradient, stop gradient and the arrow system's theta hub.
+    "fit_joint_simultaneous_experimental",
+    // Population searches rank candidates by the likelihood plus the prior; a polish is a fit
+    // that reads the same prior.
+    "fit_gage",
+    "fit_cma_es",
+    "fit_multistart",
+    // The occasion fitter: value, gradient, conditional-term Hessian and metric over
+    // `[fixed; Omega; Pi; Rho; residual]`.
+    "fit_trust_region_occasion_experimental",
+    // The group fitters' identity-metric trust region: value, gradient and conditional-term
+    // Hessian.
+    "fit_trust_region_group_experimental",
+    "fit_trust_region_group_occasion_experimental",
+    "fit_trust_region_group_chain_experimental",
 ];
 
 /// Refuses a population prior on an entry point that does not read one.
@@ -89,4 +104,19 @@ pub fn check_population_prior(
     plan: &mantra_model::ExecutableModelPlan,
 ) -> Result<PopulationPriorCheck> {
     std::sync::Arc::new(ResolvedPopulationPrior::resolve(document, plan)?).check(plan)
+}
+
+/// The fit's prior resolved against `plan` and bound to vectors of `layout` in `order`; `None`
+/// without a prior.
+pub(crate) fn bound_for(
+    config: &crate::FitConfig,
+    plan: &mantra_model::ExecutableModelPlan,
+    layout: &crate::CoordinateLayout,
+    order: VectorOrder,
+) -> Result<Option<BoundPopulationPrior>> {
+    let Some(document) = &config.population_prior else {
+        return Ok(None);
+    };
+    let resolved = std::sync::Arc::new(ResolvedPopulationPrior::resolve(document, plan)?);
+    Ok(Some(BoundPopulationPrior::bind(resolved, layout, order)?))
 }

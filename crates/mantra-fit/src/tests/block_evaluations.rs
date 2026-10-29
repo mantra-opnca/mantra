@@ -92,9 +92,15 @@ fn every_closure_the_fit_evaluates_is_counted_whether_or_not_its_trial_is_adopte
         ],
         next: Cell::new(0),
     };
-    let mut problem =
-        IdentityMetricProblem::start(&structure, perturbed_initial_model(), vec![0.0], (), 0.0)
-            .unwrap();
+    let mut problem = IdentityMetricProblem::start(
+        &structure,
+        perturbed_initial_model(),
+        vec![0.0],
+        (),
+        0.0,
+        None,
+    )
+    .unwrap();
     let converged = run_trust_region(
         &mut problem,
         &FitConfig {
