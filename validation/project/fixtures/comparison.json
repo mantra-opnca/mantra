@@ -155,9 +155,22 @@
       "holds": true,
       "reference": "none",
       "rule": "population_prior"
+    },
+    {
+      "candidates": {
+        "import-20261017-120000-0002": "subjects (8)",
+        "import-20261017-120000-0004": "subjects (8)"
+      },
+      "gates": [
+        "ranking",
+        "uncertainty"
+      ],
+      "holds": true,
+      "reference": "subjects (8)",
+      "rule": "factor_partition"
     }
   ],
-  "comparison_id": "cmp:6901534b99e703b20679e4ee43d7911db061b1b5f8384eccbbc882e81d5c7c5e",
+  "comparison_id": "cmp:28b6ededbdbf18a2ac0b045bfb821a75cdda029326a69865cf5482313d9d674a",
   "counts": {
     "candidates": 4,
     "compared": 3,

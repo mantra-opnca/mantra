@@ -197,6 +197,13 @@
         "converged": {
           "type": "boolean"
         },
+        "groups": {
+          "description": "Each unit's term of a group-level objective (issue #316); empty, and omitted, for a fit\nsummed over subjects.",
+          "items": {
+            "$ref": "#/$defs/GroupTerm"
+          },
+          "type": "array"
+        },
         "objective": {
           "format": "double",
           "type": "number"
@@ -337,6 +344,11 @@
           "const": "population_prior",
           "description": "The population prior a fit maximized the posterior under, by digest, or none (issue\n#202): objectives under different priors, or one with and one without, are different\nfunctions and are neither ranked nor set side by side.",
           "type": "string"
+        },
+        {
+          "const": "factor_partition",
+          "description": "The partition of the subjects into the independent units the objective is summed over\n(issue #316): each subject of a single-level or occasion-level fit, each group of a\ngroup-level fit, each root unit of a group chain. It holds where one candidate's partition\nrefines the other's (subjects refine sites), compared by member sets, never by labels;\nthe recorded value names the units' covariate, their count and the digest of\n`{label: members}`.",
+          "type": "string"
         }
       ]
     },
@@ -379,6 +391,137 @@
         "uncertainty"
       ],
       "type": "string"
+    },
+    "GroupDifference": {
+      "additionalProperties": false,
+      "description": "One unit's row of the group differences (issue #316): a block of the partition every compared\nfit's partition refines, with each fit's term for it (a group's own term, or the sum of its\nmember subjects' terms) and status (failed where a member failed, no observations where no\nmember has one).",
+      "properties": {
+        "candidates": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SubjectCandidateTerm"
+          },
+          "type": "object"
+        },
+        "reference_status": {
+          "$ref": "#/$defs/SubjectStatus"
+        },
+        "reference_term": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "subjects": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "unit",
+        "subjects",
+        "reference_status",
+        "candidates"
+      ],
+      "type": "object"
+    },
+    "GroupDifferences": {
+      "additionalProperties": false,
+      "description": "Per-unit objective differences where a compared fit's objective is summed over groups (issue\n#316), present only where the ranking is commensurate; every unit is a row, failed and\nobservation-less ones included and counted.",
+      "properties": {
+        "objective_name": {
+          "type": "string"
+        },
+        "partition": {
+          "description": "The units: the value the factor-partition rule records for them.",
+          "type": "string"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/GroupDifference"
+          },
+          "type": "array"
+        },
+        "totals": {
+          "$ref": "#/$defs/GroupTotals"
+        }
+      },
+      "required": [
+        "objective_name",
+        "partition",
+        "rows",
+        "totals"
+      ],
+      "type": "object"
+    },
+    "GroupTerm": {
+      "additionalProperties": false,
+      "description": "One unit's term of a group-level objective in one result (issue #316): a group of a group- or\ngroup- and occasion-level fit, a root unit of a group chain. A fitted group-level result has\nevery unit evaluated: a unit that fails fails the evaluation it is in, so no fit reports one.",
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/SubjectStatus"
+        },
+        "subjects": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "term": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "unit",
+        "subjects",
+        "status"
+      ],
+      "type": "object"
+    },
+    "GroupTotals": {
+      "additionalProperties": false,
+      "properties": {
+        "compared": {
+          "description": "Evaluated in the reference and in every compared candidate.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed_in_any": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "units": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "without_observations": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "units",
+        "compared",
+        "failed_in_any",
+        "without_observations"
+      ],
+      "type": "object"
     },
     "Interval": {
       "additionalProperties": false,
@@ -1013,6 +1156,24 @@
             "kind"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Evaluated inside its unit's term, which a group-level fit does not split by subject\n(issue #316).",
+          "properties": {
+            "kind": {
+              "const": "in_group_term",
+              "type": "string"
+            },
+            "unit": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "unit"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -1160,6 +1321,16 @@
     },
     "counts": {
       "$ref": "#/$defs/Counts"
+    },
+    "group_differences": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/GroupDifferences"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "note": {
       "type": [

@@ -62,10 +62,17 @@ pub enum CheckRule {
     /// #202): objectives under different priors, or one with and one without, are different
     /// functions and are neither ranked nor set side by side.
     PopulationPrior,
+    /// The partition of the subjects into the independent units the objective is summed over
+    /// (issue #316): each subject of a single-level or occasion-level fit, each group of a
+    /// group-level fit, each root unit of a group chain. It holds where one candidate's partition
+    /// refines the other's (subjects refine sites), compared by member sets, never by labels;
+    /// the recorded value names the units' covariate, their count and the digest of
+    /// `{label: members}`.
+    FactorPartition,
 }
 
 impl CheckRule {
-    pub const ALL: [CheckRule; 8] = [
+    pub const ALL: [CheckRule; 9] = [
         Self::DataCut,
         Self::EffectiveObservations,
         Self::ObjectiveDeclaration,
@@ -74,6 +81,7 @@ impl CheckRule {
         Self::ParameterCharts,
         Self::UncertaintyDefinition,
         Self::PopulationPrior,
+        Self::FactorPartition,
     ];
 
     pub fn word(self) -> &'static str {
@@ -86,6 +94,7 @@ impl CheckRule {
             Self::ParameterCharts => "parameter charts",
             Self::UncertaintyDefinition => "uncertainty definition",
             Self::PopulationPrior => "population prior",
+            Self::FactorPartition => "factor partition",
         }
     }
 
@@ -284,6 +293,11 @@ pub enum SubjectStatus {
     NoObservations,
     /// In the events, neither evaluated nor failed by the result.
     NotEvaluated,
+    /// Evaluated inside its unit's term, which a group-level fit does not split by subject
+    /// (issue #316).
+    InGroupTerm {
+        unit: String,
+    },
 }
 
 impl SubjectStatus {
@@ -293,6 +307,7 @@ impl SubjectStatus {
             Self::Failed { .. } => "failed",
             Self::NoObservations => "no observations",
             Self::NotEvaluated => "not evaluated",
+            Self::InGroupTerm { .. } => "in its group's term",
         }
     }
 }
@@ -302,6 +317,19 @@ impl SubjectStatus {
 #[serde(deny_unknown_fields)]
 pub struct SubjectTerm {
     pub subject: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub term: Option<f64>,
+    pub status: SubjectStatus,
+}
+
+/// One unit's term of a group-level objective in one result (issue #316): a group of a group- or
+/// group- and occasion-level fit, a root unit of a group chain. A fitted group-level result has
+/// every unit evaluated: a unit that fails fails the evaluation it is in, so no fit reports one.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GroupTerm {
+    pub unit: String,
+    pub subjects: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub term: Option<f64>,
     pub status: SubjectStatus,
@@ -360,6 +388,10 @@ pub struct CandidateResult {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub audit: Option<Audit>,
     pub subjects: Vec<SubjectTerm>,
+    /// Each unit's term of a group-level objective (issue #316); empty, and omitted, for a fit
+    /// summed over subjects.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<GroupTerm>,
 }
 
 /// A candidate's term and difference for one subject.
@@ -405,6 +437,44 @@ pub struct SubjectDifferences {
     pub totals: SubjectTotals,
 }
 
+/// One unit's row of the group differences (issue #316): a block of the partition every compared
+/// fit's partition refines, with each fit's term for it (a group's own term, or the sum of its
+/// member subjects' terms) and status (failed where a member failed, no observations where no
+/// member has one).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GroupDifference {
+    pub unit: String,
+    pub subjects: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference_term: Option<f64>,
+    pub reference_status: SubjectStatus,
+    pub candidates: BTreeMap<String, SubjectCandidateTerm>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GroupTotals {
+    pub units: u64,
+    /// Evaluated in the reference and in every compared candidate.
+    pub compared: u64,
+    pub failed_in_any: u64,
+    pub without_observations: u64,
+}
+
+/// Per-unit objective differences where a compared fit's objective is summed over groups (issue
+/// #316), present only where the ranking is commensurate; every unit is a row, failed and
+/// observation-less ones included and counted.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GroupDifferences {
+    pub objective_name: String,
+    /// The units: the value the factor-partition rule records for them.
+    pub partition: String,
+    pub rows: Vec<GroupDifference>,
+    pub totals: GroupTotals,
+}
+
 /// The assessment a comparison carries, apart from its record metadata: what `compare_loaded`
 /// computes over in-memory fits. A screening report (issue #50) embeds one verbatim, with
 /// candidate ids in place of attempt ids; a project comparison records one with its id, time
@@ -424,6 +494,8 @@ pub struct ComparisonBody {
     pub results: Vec<CandidateResult>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subject_differences: Option<SubjectDifferences>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group_differences: Option<GroupDifferences>,
 }
 
 impl ComparisonBody {
@@ -493,6 +565,12 @@ impl ComparisonBody {
         if self.subject_differences.is_some() && self.ranking != RankingVerdict::Commensurate {
             return Err("subject differences exist only where the ranking is commensurate".into());
         }
+        if self.group_differences.is_some() && self.ranking != RankingVerdict::Commensurate {
+            return Err("group differences exist only where the ranking is commensurate".into());
+        }
+        if self.group_differences.is_some() && self.subject_differences.is_some() {
+            return Err("a comparison's differences are by subject or by group, not both".into());
+        }
         if self.ranking == RankingVerdict::Commensurate
             && self
                 .checks
@@ -526,6 +604,8 @@ pub struct Comparison {
     pub results: Vec<CandidateResult>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subject_differences: Option<SubjectDifferences>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group_differences: Option<GroupDifferences>,
     /// RFC 3339 UTC.
     pub recorded_at: String,
     pub agent: Agent,
@@ -554,6 +634,7 @@ impl Comparison {
             uncertainty: self.uncertainty.clone(),
             results: self.results.clone(),
             subject_differences: self.subject_differences.clone(),
+            group_differences: self.group_differences.clone(),
         }
     }
 
@@ -570,6 +651,7 @@ impl Comparison {
             uncertainty: body.uncertainty,
             results: body.results,
             subject_differences: body.subject_differences,
+            group_differences: body.group_differences,
             recorded_at: recorder.recorded_at.clone(),
             agent: recorder.agent.clone(),
             note,
@@ -707,20 +789,6 @@ fn load(store: &Store, attempt_id: &str) -> StoreResult<Loaded> {
         let result = AnyFitResult::from_json(&estimates_bytes).map_err(|e| Standing::Failed {
             reason: format!("{} does not parse as a fit result: {e}", estimates.path),
         })?;
-        // A group-level fit's objective sums over groups, not subjects: it has no subject terms
-        // for the comparison's per-subject rules to read (issue #185).
-        if matches!(
-            result,
-            AnyFitResult::Group(_) | AnyFitResult::GroupChain(_) | AnyFitResult::GroupOccasion(_)
-        ) {
-            return Err(Standing::Indeterminate {
-                reason: format!(
-                    "the fit of {} plans has an objective summed over groups, not subjects, and no \
-                     subject terms to compare (issue #185)",
-                    result.latent_structure().name()
-                ),
-            });
-        }
         // A fitted block states its covariance, as the matrix or its factor; a result whose
         // block states neither (or a ragged one) has no estimate to report for its cells, and
         // nothing is made up for them.
@@ -741,11 +809,23 @@ fn load(store: &Store, attempt_id: &str) -> StoreResult<Loaded> {
                 let bytes = read(&entry.digest, &entry.path)?;
                 // The configuration of the fitter the result's tag names.
                 let parsed = match &result {
+                    AnyFitResult::SingleLevel(_) => serde_json::from_slice::<FitConfig>(&bytes),
                     AnyFitResult::Occasion(_) => serde_json::from_slice::<
                         mantra_fit::occasion_fit::OccasionFitConfig,
                     >(&bytes)
                     .map(|c| c.fit),
-                    _ => serde_json::from_slice::<FitConfig>(&bytes),
+                    AnyFitResult::Group(_) => {
+                        serde_json::from_slice::<mantra_fit::group_fit::GroupFitConfig>(&bytes)
+                            .map(|c| c.fit)
+                    }
+                    AnyFitResult::GroupChain(_) => serde_json::from_slice::<
+                        mantra_fit::group_chain_fit::GroupChainFitConfig,
+                    >(&bytes)
+                    .map(|c| c.fit),
+                    AnyFitResult::GroupOccasion(_) => serde_json::from_slice::<
+                        mantra_fit::group_occasion_fit::GroupOccasionFitConfig,
+                    >(&bytes)
+                    .map(|c| c.fit),
                 };
                 Some(parsed.map_err(|e| Standing::Failed {
                     reason: format!("{} does not parse as a fit configuration: {e}", entry.path),
@@ -1237,12 +1317,16 @@ pub fn subject_terms(fit: &LoadedFit, counts: &EventCounts) -> Vec<SubjectTerm> 
                 }
                 (evaluated, failed)
             }
-            // A group-level fit has no subject terms: every subject is not evaluated (`load`
-            // keeps such a fit out of a stored comparison).
+            // A group-level fit has no subject terms: each member is evaluated inside its unit's
+            // term (issue #316), and `group_terms` carries the terms.
             AnyFitResult::Group(_)
             | AnyFitResult::GroupChain(_)
             | AnyFitResult::GroupOccasion(_) => (BTreeMap::new(), BTreeMap::new()),
         };
+    let unit_of: BTreeMap<String, String> = group_units(&fit.result)
+        .into_iter()
+        .flat_map(|(unit, members, _)| members.into_iter().map(move |m| (m, unit.clone())))
+        .collect();
     let mut subjects: BTreeSet<String> = counts.subjects.clone();
     subjects.extend(evaluated.keys().map(|s| s.to_string()));
     subjects.extend(failed.keys().map(|s| s.to_string()));
@@ -1254,6 +1338,8 @@ pub fn subject_terms(fit: &LoadedFit, counts: &EventCounts) -> Vec<SubjectTerm> 
                     stage: stage.clone(),
                     error_kind: error_kind.clone(),
                 }
+            } else if let Some(unit) = unit_of.get(subject.as_str()) {
+                SubjectStatus::InGroupTerm { unit: unit.clone() }
             } else if evaluated.contains_key(subject.as_str()) {
                 SubjectStatus::Evaluated
             } else if !counts.with_observations.contains(&subject) {
@@ -1268,6 +1354,132 @@ pub fn subject_terms(fit: &LoadedFit, counts: &EventCounts) -> Vec<SubjectTerm> 
             }
         })
         .collect()
+}
+
+/// The units a group-level objective is summed over, each with its members (sorted) and its term:
+/// a group of a group- or group- and occasion-level fit, a root unit of a group chain. Empty for
+/// a fit summed over subjects.
+fn group_units(result: &AnyFitResult) -> Vec<(String, Vec<String>, f64)> {
+    let unit = |label: &str, members: &[mantra_types::SubjectId], term: f64| {
+        let mut members: Vec<String> = members.iter().map(|m| m.0.clone()).collect();
+        members.sort();
+        (label.to_string(), members, term)
+    };
+    match result {
+        AnyFitResult::SingleLevel(_) | AnyFitResult::Occasion(_) => Vec::new(),
+        AnyFitResult::Group(r) => r
+            .group_closures
+            .iter()
+            .map(|g| unit(&g.group_label, &g.member_subjects, g.laplace_nll))
+            .collect(),
+        AnyFitResult::GroupOccasion(r) => r
+            .group_closures
+            .iter()
+            .map(|g| unit(&g.group_label, &g.member_subjects, g.laplace_nll))
+            .collect(),
+        AnyFitResult::GroupChain(r) => r
+            .unit_closures
+            .iter()
+            .map(|u| unit(&u.root_label, &u.member_subjects, u.laplace_nll))
+            .collect(),
+    }
+}
+
+/// Every unit's term of a group-level objective in this result (issue #316); empty for a fit
+/// summed over subjects.
+pub fn group_terms(fit: &LoadedFit) -> Vec<GroupTerm> {
+    group_units(&fit.result)
+        .into_iter()
+        .map(|(unit, subjects, term)| GroupTerm {
+            unit,
+            subjects,
+            term: Some(term),
+            status: SubjectStatus::Evaluated,
+        })
+        .collect()
+}
+
+/// The partition of the subjects into the independent units a fit's objective is summed over
+/// (issue #316), by label, and the value the factor-partition rule records for it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FactorPartition {
+    pub value: String,
+    /// Label to members; a subject-level partition labels each subject by itself.
+    pub blocks: BTreeMap<String, BTreeSet<String>>,
+    pub per_subject: bool,
+}
+
+impl FactorPartition {
+    /// Whether every block of `self` lies inside a block of `other`.
+    pub fn refines(&self, other: &FactorPartition) -> bool {
+        let home: BTreeMap<&str, &str> = other
+            .blocks
+            .iter()
+            .flat_map(|(label, members)| members.iter().map(move |m| (m.as_str(), label.as_str())))
+            .collect();
+        self.blocks.values().all(|members| {
+            let mut labels = members.iter().map(|m| home.get(m.as_str()));
+            match labels.next() {
+                Some(Some(first)) => labels.all(|l| l == Some(first)),
+                Some(None) => false,
+                None => true,
+            }
+        })
+    }
+}
+
+fn partition_digest(blocks: &BTreeMap<String, BTreeSet<String>>) -> String {
+    canonical_sha256(&serde_json::json!(blocks)).unwrap_or_default()
+}
+
+/// The covariate a group-level fit's units are drawn by: the group tier's, or a chain's root
+/// tier's (the tier with no parent).
+fn unit_covariate(model: &mantra_model::ScientificModel) -> Option<String> {
+    model
+        .random_effects
+        .iter()
+        .find_map(|block| match &block.level {
+            mantra_model::RandomEffectLevel::Group {
+                covariate,
+                parent: None,
+            } => Some(covariate.0.clone()),
+            _ => None,
+        })
+}
+
+/// A fit's factorization partition (issue #316): its subjects, or its groups or root units.
+pub fn factor_partition(fit: &LoadedFit, counts: &EventCounts) -> FactorPartition {
+    let units = group_units(&fit.result);
+    if units.is_empty() {
+        let blocks: BTreeMap<String, BTreeSet<String>> = counts
+            .subjects
+            .iter()
+            .map(|s| (s.clone(), BTreeSet::from([s.clone()])))
+            .collect();
+        return FactorPartition {
+            value: format!("subjects ({})", blocks.len()),
+            blocks,
+            per_subject: true,
+        };
+    }
+    let blocks: BTreeMap<String, BTreeSet<String>> = units
+        .into_iter()
+        .map(|(label, members, _)| (label, members.into_iter().collect()))
+        .collect();
+    let what = match fit.result.latent_structure() {
+        mantra_fit::LatentStructure::GroupChain => "root units",
+        _ => "groups",
+    };
+    FactorPartition {
+        value: format!(
+            "{what} by {}: {} blocks, sha256:{}",
+            unit_covariate(fit.result.model()).unwrap_or_else(|| "an undeclared covariate".into()),
+            blocks.len(),
+            partition_digest(&blocks)
+        ),
+        blocks,
+        per_subject: false,
+    }
 }
 
 /// The analysis requests the fit ran under.
@@ -1290,12 +1502,25 @@ pub fn settings(fit: &LoadedFit, marginal: &str) -> Settings {
             .and_then(|r| r.held.as_ref())
             .is_some_and(|h| !h.held.is_empty()),
         numerical_mode: enum_word(&fit.policy.execution.numerical_mode),
-        latent_treatment: fit.result.occasion().map(|r| {
-            format!(
+        latent_treatment: match &fit.result {
+            AnyFitResult::SingleLevel(_) => None,
+            AnyFitResult::Occasion(r) => Some(format!(
                 "joint_laplace over the subject and occasion effects ({})",
                 r.optimizer
-            )
-        }),
+            )),
+            AnyFitResult::Group(r) => Some(format!(
+                "joint_laplace over each group's group and subject effects ({})",
+                r.optimizer
+            )),
+            AnyFitResult::GroupChain(r) => Some(format!(
+                "joint_laplace over each root unit's group-tier and subject effects ({})",
+                r.optimizer
+            )),
+            AnyFitResult::GroupOccasion(r) => Some(format!(
+                "joint_laplace over each group's group, subject and occasion effects ({})",
+                r.optimizer
+            )),
+        },
         saddle_audit: config.and_then(|c| c.saddle_audit.recorded()),
     }
 }
@@ -1310,6 +1535,8 @@ pub struct CheckValues {
     /// What the likelihood-treatment rule compares (`likelihood_treatment_class`).
     pub likelihood_class: String,
     pub has_uncertainty: bool,
+    /// What the factor-partition rule compares (issue #316).
+    pub partition: FactorPartition,
 }
 
 /// Whether `rule` holds between a reference and a candidate: equal recorded values, except that
@@ -1329,6 +1556,10 @@ pub fn rule_holds(rule: CheckRule, reference: &CheckValues, candidate: &CheckVal
                 && candidate.values[&rule] == reference.values[&rule]
         }
         CheckRule::LikelihoodTreatment => candidate.likelihood_class == reference.likelihood_class,
+        CheckRule::FactorPartition => {
+            candidate.partition.refines(&reference.partition)
+                || reference.partition.refines(&candidate.partition)
+        }
         _ => candidate.values[&rule] == reference.values[&rule],
     }
 }
@@ -1408,11 +1639,212 @@ pub fn check_values(
             |record| format!("sha256:{}", record.digest),
         ),
     );
+    let partition = factor_partition(fit, counts);
+    values.insert(CheckRule::FactorPartition, partition.value.clone());
     CheckValues {
         values,
         charts,
         likelihood_class: likelihood_treatment_class(&fit.model),
         has_uncertainty: fit.result.has_uncertainty(),
+        partition,
+    }
+}
+
+/// One compared fit as the group differences read it.
+struct UnitInput<'a> {
+    attempt_id: &'a str,
+    partition: &'a FactorPartition,
+    with_observations: &'a BTreeSet<String>,
+    result: &'a CandidateResult,
+}
+
+/// The finest partition every compared partition refines: the connected components of the
+/// subjects under "in one block of some compared partition".
+fn join(inputs: &[UnitInput<'_>]) -> Vec<BTreeSet<String>> {
+    let mut parent: BTreeMap<String, String> = BTreeMap::new();
+    fn find(parent: &mut BTreeMap<String, String>, x: &str) -> String {
+        let up = parent
+            .entry(x.to_string())
+            .or_insert_with(|| x.to_string())
+            .clone();
+        if up == x {
+            return up;
+        }
+        let root = find(parent, &up);
+        parent.insert(x.to_string(), root.clone());
+        root
+    }
+    for input in inputs {
+        for members in input.partition.blocks.values() {
+            let mut members = members.iter();
+            let Some(first) = members.next() else {
+                continue;
+            };
+            let first = find(&mut parent, first);
+            for member in members {
+                let root = find(&mut parent, member);
+                if root != first {
+                    parent.insert(root, first.clone());
+                }
+            }
+        }
+    }
+    let subjects: Vec<String> = parent.keys().cloned().collect();
+    let mut components: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for subject in subjects {
+        let root = find(&mut parent, &subject);
+        components.entry(root).or_default().insert(subject);
+    }
+    components.into_values().collect()
+}
+
+/// One fit's term and status for a unit: its groups' terms inside the unit, or the sum of its
+/// member subjects' terms; failed where a member failed, no observations where no member has one.
+fn unit_term(input: &UnitInput<'_>, members: &BTreeSet<String>) -> (Option<f64>, SubjectStatus) {
+    if !members.iter().any(|m| input.with_observations.contains(m)) {
+        return (None, SubjectStatus::NoObservations);
+    }
+    if !input.result.groups.is_empty() {
+        let inside: Vec<&GroupTerm> = input
+            .result
+            .groups
+            .iter()
+            .filter(|g| g.subjects.iter().all(|m| members.contains(m)))
+            .collect();
+        if inside.is_empty() {
+            return (None, SubjectStatus::NotEvaluated);
+        }
+        return (
+            inside.iter().map(|g| g.term).sum::<Option<f64>>(),
+            SubjectStatus::Evaluated,
+        );
+    }
+    let terms: Vec<&SubjectTerm> = input
+        .result
+        .subjects
+        .iter()
+        .filter(|t| members.contains(&t.subject))
+        .collect();
+    if let Some(failed) = terms
+        .iter()
+        .find(|t| matches!(t.status, SubjectStatus::Failed { .. }))
+    {
+        return (None, failed.status.clone());
+    }
+    let observed = |t: &&&SubjectTerm| input.with_observations.contains(&t.subject);
+    if terms
+        .iter()
+        .filter(observed)
+        .any(|t| t.status != SubjectStatus::Evaluated)
+    {
+        return (None, SubjectStatus::NotEvaluated);
+    }
+    (
+        Some(terms.iter().filter_map(|t| t.term).sum()),
+        SubjectStatus::Evaluated,
+    )
+}
+
+/// The per-unit differences of a comparison in which a compared objective is summed over groups
+/// (issue #316): one row per block of the join of the compared partitions, every unit counted.
+fn group_differences(inputs: &[UnitInput<'_>]) -> GroupDifferences {
+    let components = join(inputs);
+    let grouped: Vec<&UnitInput<'_>> = inputs
+        .iter()
+        .filter(|input| !input.partition.per_subject)
+        .collect();
+    // A unit is named by the block of a group-level fit it equals, or by the blocks it joins.
+    let label_of = |members: &BTreeSet<String>| -> String {
+        for input in &grouped {
+            if let Some((label, _)) = input
+                .partition
+                .blocks
+                .iter()
+                .find(|(_, block)| *block == members)
+            {
+                return label.clone();
+            }
+        }
+        let labels: Vec<&str> = grouped
+            .first()
+            .map(|input| {
+                input
+                    .partition
+                    .blocks
+                    .iter()
+                    .filter(|(_, block)| block.iter().all(|m| members.contains(m)))
+                    .map(|(label, _)| label.as_str())
+                    .collect()
+            })
+            .unwrap_or_default();
+        labels.join("+")
+    };
+    let units: BTreeMap<String, BTreeSet<String>> = components
+        .into_iter()
+        .map(|members| (label_of(&members), members))
+        .collect();
+    let partition = inputs
+        .iter()
+        .find(|input| input.partition.blocks == units)
+        .map(|input| input.partition.value.clone())
+        .unwrap_or_else(|| {
+            format!(
+                "the join of the compared partitions: {} blocks, sha256:{}",
+                units.len(),
+                partition_digest(&units)
+            )
+        });
+    let mut totals = GroupTotals {
+        units: units.len() as u64,
+        compared: 0,
+        failed_in_any: 0,
+        without_observations: 0,
+    };
+    let (reference, candidates) = inputs.split_first().expect("a reference");
+    let rows = units
+        .iter()
+        .map(|(unit, members)| {
+            let (reference_term, reference_status) = unit_term(reference, members);
+            let mut all = reference_status == SubjectStatus::Evaluated;
+            let mut failed = matches!(reference_status, SubjectStatus::Failed { .. });
+            let mut without = reference_status == SubjectStatus::NoObservations;
+            let candidates = candidates
+                .iter()
+                .map(|candidate| {
+                    let (term, status) = unit_term(candidate, members);
+                    all &= status == SubjectStatus::Evaluated;
+                    failed |= matches!(status, SubjectStatus::Failed { .. });
+                    without |= status == SubjectStatus::NoObservations;
+                    (
+                        candidate.attempt_id.to_string(),
+                        SubjectCandidateTerm {
+                            difference: match (term, reference_term) {
+                                (Some(t), Some(r)) => Some(t - r),
+                                _ => None,
+                            },
+                            term,
+                            status,
+                        },
+                    )
+                })
+                .collect();
+            totals.compared += u64::from(all);
+            totals.failed_in_any += u64::from(failed);
+            totals.without_observations += u64::from(without);
+            GroupDifference {
+                unit: unit.clone(),
+                subjects: members.iter().cloned().collect(),
+                reference_term,
+                reference_status,
+                candidates,
+            }
+        })
+        .collect();
+    GroupDifferences {
+        objective_name: reference.result.objective_name.clone(),
+        partition,
+        rows,
+        totals,
     }
 }
 
@@ -1504,6 +1936,7 @@ pub fn compare_loaded(reference: &str, loaded: &[Loaded]) -> Result<ComparisonBo
             spectrum: spectrum(fit),
             audit: audit(fit),
             subjects: subject_terms(fit, &counts),
+            groups: group_terms(fit),
         };
         compared.push(Compared {
             attempt_id: entry.candidate.attempt_id.clone(),
@@ -1570,7 +2003,20 @@ pub fn compare_loaded(reference: &str, loaded: &[Loaded]) -> Result<ComparisonBo
         }
     };
 
-    let subject_differences = (ranking == RankingVerdict::Commensurate).then(|| {
+    let per_subject = compared.iter().all(|c| c.values.partition.per_subject);
+    let group_differences = (ranking == RankingVerdict::Commensurate && !per_subject).then(|| {
+        let inputs: Vec<UnitInput<'_>> = compared
+            .iter()
+            .map(|c| UnitInput {
+                attempt_id: &c.attempt_id,
+                partition: &c.values.partition,
+                with_observations: &c.counts.with_observations,
+                result: &c.result,
+            })
+            .collect();
+        group_differences(&inputs)
+    });
+    let subject_differences = (ranking == RankingVerdict::Commensurate && per_subject).then(|| {
         let mut subjects: BTreeSet<String> = reference_fit.counts.subjects.clone();
         for candidate in &compared {
             subjects.extend(candidate.result.subjects.iter().map(|s| s.subject.clone()));
@@ -1667,6 +2113,7 @@ pub fn compare_loaded(reference: &str, loaded: &[Loaded]) -> Result<ComparisonBo
         uncertainty,
         results: compared.into_iter().map(|c| c.result).collect(),
         subject_differences,
+        group_differences,
     };
     body.validate()?;
     Ok(body)

@@ -41,20 +41,56 @@ pub type SubjectRow = (String, Option<f64>, Option<f64>, Option<f64>, String);
 
 /// The subjects' rows in the plot's order: by the size of the difference, the compared
 /// subjects first, then the failed and observation-less ones by name.
+/// A comparison's group differences (issue #316) are its rows by unit, in the same strip.
 pub fn subject_rows(comparison: &Comparison, candidate: &str, letter: char) -> Vec<SubjectRow> {
-    let Some(differences) = &comparison.subject_differences else {
-        return Vec::new();
+    type Unit<'a> = (
+        &'a str,
+        Option<f64>,
+        &'a SubjectStatus,
+        &'a std::collections::BTreeMap<
+            String,
+            mantra_api::project::comparison::SubjectCandidateTerm,
+        >,
+    );
+    let units: Vec<Unit<'_>> = match (
+        &comparison.subject_differences,
+        &comparison.group_differences,
+    ) {
+        (Some(differences), _) => differences
+            .rows
+            .iter()
+            .map(|row| {
+                (
+                    row.subject.as_str(),
+                    row.reference_term,
+                    &row.reference_status,
+                    &row.candidates,
+                )
+            })
+            .collect(),
+        (None, Some(differences)) => differences
+            .rows
+            .iter()
+            .map(|row| {
+                (
+                    row.unit.as_str(),
+                    row.reference_term,
+                    &row.reference_status,
+                    &row.candidates,
+                )
+            })
+            .collect(),
+        (None, None) => return Vec::new(),
     };
-    let mut rows: Vec<SubjectRow> = differences
-        .rows
-        .iter()
-        .map(|row| {
-            let term = row.candidates.get(candidate);
-            let status = match (&row.reference_status, term.map(|t| &t.status)) {
+    let mut rows: Vec<SubjectRow> = units
+        .into_iter()
+        .map(|(unit, reference_term, reference_status, candidates)| {
+            let term = candidates.get(candidate);
+            let status = match (reference_status, term.map(|t| &t.status)) {
                 (SubjectStatus::Evaluated, Some(SubjectStatus::Evaluated)) => "compared".into(),
                 (reference, candidate) => {
                     let mut words = Vec::new();
-                    if *reference != SubjectStatus::Evaluated {
+                    if reference != &SubjectStatus::Evaluated {
                         words.push(format!("A {}", reference.word()));
                     }
                     match candidate {
@@ -68,8 +104,8 @@ pub fn subject_rows(comparison: &Comparison, candidate: &str, letter: char) -> V
                 }
             };
             (
-                row.subject.clone(),
-                row.reference_term,
+                unit.to_string(),
+                reference_term,
                 term.and_then(|t| t.term),
                 term.and_then(|t| t.difference),
                 status,
@@ -653,6 +689,37 @@ pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
         }
     }
 
+    if let Some(differences) = &comparison.group_differences {
+        out.push(heading("Groups", theme));
+        let totals = &differences.totals;
+        out.push(kv("units", differences.partition.clone(), KEY, theme));
+        out.push(kv("compared", totals.compared.to_string(), KEY, theme));
+        out.push(kv_styled(
+            "failed",
+            Span::styled(
+                format!("{} retained of {}", totals.failed_in_any, totals.units),
+                theme.state(if totals.failed_in_any > 0 {
+                    StateKind::Fail
+                } else {
+                    StateKind::Ok
+                }),
+            ),
+            KEY,
+            theme,
+        ));
+        out.push(kv(
+            "no observations",
+            totals.without_observations.to_string(),
+            KEY,
+            theme,
+        ));
+        out.push(kv(
+            "term",
+            format!("{} group term, {letter} − A", differences.objective_name),
+            KEY,
+            theme,
+        ));
+    }
     out.push(heading("Subjects", theme));
     match &comparison.subject_differences {
         Some(differences) => {
@@ -705,7 +772,11 @@ pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
                 ));
             }
             out.push(Line::from(Span::styled(
-                "  no common ranking, so no per-subject differences",
+                if comparison.group_differences.is_some() {
+                    "  a group-level objective, so differences by group above"
+                } else {
+                    "  no common ranking, so no per-subject differences"
+                },
                 theme.dim(),
             )));
         }

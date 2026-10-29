@@ -1,6 +1,7 @@
 //! Branches of the comparison and of the store's small helpers that the workflow tests do not
 //! reach: an occasion-aware fit's estimates, intervals, failed subjects and absent uncertainty;
-//! a result tagged as another structure's fit, a group-level fit; `compare_loaded`'s
+//! a result tagged as another structure's fit, a group-level fit and its partition (issue #316);
+//! `compare_loaded`'s
 //! refusals; the body's lookups; and the import, normalization, digest, path, descriptor and
 //! fingerprint helpers on inputs the workflows never give them.
 
@@ -231,7 +232,7 @@ fn an_occasion_aware_fit_without_a_report_says_so_and_takes_no_interval() {
 /// its body is (and compared), or a group-level fit compared on subject terms it does not have.
 /// A fit is read by its `latent_structure` tag, never by the command that wrote it (issue #185).
 #[test]
-fn a_fit_is_read_by_its_tag_and_a_group_level_fit_is_not_compared() {
+fn a_fit_is_read_by_its_tag_and_a_group_level_fit_is_compared_by_its_partition() {
     let dir = scratch("tagged");
     let store = init(&dir);
     let reference = "import-20261022-120000-0001";
@@ -258,40 +259,27 @@ fn a_fit_is_read_by_its_tag_and_a_group_level_fit_is_not_compared() {
     let occasion = "import-20261022-120000-0002";
     ingest(&store, &rewrite(mistagged, "occasion"), occasion);
     // A group-level fit, as `mantra fit` writes one.
-    let group_plan = mantra_model::load_model_package(
-        &fs::read(root().join("fixtures/one_compartment_iv_bolus_group_only.model.json")).unwrap(),
-    )
-    .unwrap()
-    .package
-    .compile()
-    .unwrap();
-    let group_population = mantra_data::compile_event_document(
-        &mantra_data::load_event_document(
-            &fs::read(root().join("fixtures/one_compartment_iv_bolus_group_iov.events.json"))
-                .unwrap(),
-        )
-        .unwrap()
-        .document,
-    )
-    .unwrap();
-    let group_fit = mantra_fit::fit_any(
-        mantra_fit::OptimizerKind::Rtr,
-        &group_plan,
-        &group_population,
-        &mantra_model::RuntimePolicy::default(),
-        &mantra_fit::FitConfig {
-            max_iterations: 1,
-            ..Default::default()
-        },
-        &Default::default(),
-    )
-    .unwrap();
+    let group_fit = fit_sites(&site_model(Some("SITE")), &site_events(false), 1);
     let group = "import-20261022-120000-0003";
-    ingest(
-        &store,
-        &rewrite(serde_json::to_value(&group_fit).unwrap(), "group"),
-        group,
-    );
+    // Its configuration is the group fitter's, which the comparison reads by the tag.
+    let group_bundle = dir.join("group");
+    let estimates = serde_json::to_value(&group_fit).unwrap();
+    let set_estimates = move |value: &mut Value| *value = estimates.clone();
+    let set_configuration = |value: &mut Value| {
+        *value = json!({"fit": value.clone(), "logdet_step": 1e-4});
+    };
+    let edits: &[BundleEdit<'_>] = &[
+        ("estimates.json", &set_estimates),
+        ("configuration.json", &set_configuration),
+    ];
+    mantra_project::fixtures::rewrite_bundle(
+        &root().join(GOLDEN_BUNDLE),
+        &group_bundle,
+        "run-group",
+        edits,
+    )
+    .unwrap();
+    ingest(&store, &group_bundle, group);
 
     let comparison = compare(
         &store,
@@ -312,13 +300,302 @@ fn a_fit_is_read_by_its_tag_and_a_group_level_fit_is_not_compared() {
         "{reason}"
     );
     assert_eq!(comparison.counts.failed, 1);
-    let Standing::Indeterminate { reason } = comparison.candidate(group).unwrap().standing.clone()
-    else {
-        panic!("{:?}", comparison.candidate(group));
-    };
-    assert!(reason.contains("group-level plans"), "{reason}");
-    assert_eq!(comparison.compared(), vec![reference]);
+    // Issue #316: a group-level fit is compared, its configuration read by its tag; on other data
+    // than the reference's it does not rank, by the data cut and its partition, never by being
+    // left out.
+    assert_eq!(
+        comparison.candidate(group).unwrap().standing,
+        Standing::Compared
+    );
+    assert_eq!(comparison.compared(), vec![reference, group]);
+    let result = comparison.result(group).unwrap();
+    assert_eq!(result.groups.len(), 2);
+    assert!(result
+        .settings
+        .latent_treatment
+        .as_deref()
+        .unwrap()
+        .contains("rtr[group]"));
+    let check = comparison
+        .checks
+        .iter()
+        .find(|c| c.rule == CheckRule::FactorPartition)
+        .unwrap();
+    assert!(!check.holds, "{check:?}");
+    assert!(check.candidates[group].starts_with("groups by SITE: 2 blocks, sha256:"));
+    assert!(comparison.group_differences.is_none() && comparison.subject_differences.is_none());
     let _ = fs::remove_dir_all(&dir);
+}
+
+// ---- issue #316: group-level fits ------------------------------------------------------------
+
+const SITE_MODEL: &str = "fixtures/one_compartment_iv_bolus_group_only.model.json";
+const SITE_EVENTS: &str = "fixtures/one_compartment_iv_bolus_group_iov.events.json";
+
+/// The four-subject, two-site fixture's model: grouped by `covariate`, or single-level (the site
+/// effect and its block removed) where none.
+fn site_model(covariate: Option<&str>) -> Value {
+    let mut model: Value =
+        serde_json::from_slice(&fs::read(root().join(SITE_MODEL)).unwrap()).unwrap();
+    let science = &mut model["scientific_model"];
+    match covariate {
+        Some(covariate) => {
+            science["random_effects"][1]["level"]["group"]["covariate"] = json!(covariate);
+        }
+        None => {
+            science["random_effects"]
+                .as_array_mut()
+                .unwrap()
+                .truncate(1);
+            science["individual_parameters"][0]["expression"]["args"][1]["arg"] =
+                json!({"op": "random_effect", "id": "ETA_CL"});
+        }
+    }
+    model
+}
+
+/// The fixture's events, with a second categorical covariate `REGION` crossing `SITE` (one
+/// subject of each site in each region) where asked.
+fn site_events(region: bool) -> Value {
+    let mut events: Value =
+        serde_json::from_slice(&fs::read(root().join(SITE_EVENTS)).unwrap()).unwrap();
+    if region {
+        let records = events["records"].as_array_mut().unwrap();
+        let mut added = Vec::new();
+        for record in records.iter() {
+            if record["kind"] == "covariate_value" {
+                let subject = record["subject"].as_str().unwrap();
+                let mut copy = record.clone();
+                copy["covariate"] = json!("REGION");
+                copy["value"] = json!(if subject.ends_with("s0") { "R0" } else { "R1" });
+                added.push(copy);
+            }
+        }
+        records.extend(added);
+        let mut region = events["covariates"][0].clone();
+        region["id"] = json!("REGION");
+        region["value"]["levels"] = json!(["R0", "R1"]);
+        events["covariates"].as_array_mut().unwrap().push(region);
+    }
+    events
+}
+
+fn fit_sites(model: &Value, events: &Value, max_iterations: usize) -> mantra_fit::AnyFitResult {
+    let plan = mantra_model::load_model_package(&serde_json::to_vec(model).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let document = mantra_data::load_event_document(&serde_json::to_vec(events).unwrap())
+        .unwrap()
+        .document;
+    let population = mantra_data::compile_event_document(&document).unwrap();
+    mantra_fit::fit_any(
+        mantra_fit::OptimizerKind::Rtr,
+        &plan,
+        &population,
+        &mantra_model::RuntimePolicy::default(),
+        &mantra_fit::FitConfig {
+            max_iterations,
+            ..Default::default()
+        },
+        &Default::default(),
+    )
+    .unwrap()
+}
+
+fn site_loaded(
+    id: &str,
+    model: &Value,
+    events: &Value,
+    result: mantra_fit::AnyFitResult,
+) -> Loaded {
+    Loaded {
+        candidate: candidate(id),
+        fit: Some(LoadedFit {
+            result,
+            config: Some(mantra_fit::FitConfig::default()),
+            policy: mantra_model::RuntimePolicy::default(),
+            events: mantra_data::load_event_document(&serde_json::to_vec(events).unwrap())
+                .unwrap()
+                .document,
+            model: mantra_model::load_model_package(&serde_json::to_vec(model).unwrap())
+                .unwrap()
+                .package
+                .scientific_model,
+            effective_digest: "cut".into(),
+        }),
+    }
+}
+
+/// Wrong implementation: a group-level fit left out of the ranking, or its per-site rows not the
+/// single-level fit's subject terms summed over each site's members.
+#[test]
+fn a_single_level_and_a_group_level_fit_rank_with_differences_by_site() {
+    let events = site_events(false);
+    let single_model = site_model(None);
+    let group_model = site_model(Some("SITE"));
+    let single = fit_sites(&single_model, &events, 3);
+    let group = fit_sites(&group_model, &events, 3);
+    let body = compare_loaded(
+        "cand:single",
+        &[
+            site_loaded("cand:single", &single_model, &events, single.clone()),
+            site_loaded("cand:group", &group_model, &events, group.clone()),
+        ],
+    )
+    .unwrap();
+    assert_eq!(
+        body.ranking,
+        RankingVerdict::Commensurate,
+        "{:?}",
+        body.ranking
+    );
+    let check = body.check(CheckRule::FactorPartition).unwrap();
+    assert!(check.holds);
+    assert_eq!(check.reference, "subjects (4)");
+    assert!(body.subject_differences.is_none());
+    let differences = body.group_differences.as_ref().unwrap();
+    assert!(differences
+        .partition
+        .starts_with("groups by SITE: 2 blocks"));
+    assert_eq!(differences.totals.units, 2);
+    assert_eq!(differences.totals.compared, 2);
+    assert_eq!(differences.totals.failed_in_any, 0);
+    let single_fit = single.single_level().unwrap();
+    let mantra_fit::AnyFitResult::Group(group_fit) = &group else {
+        panic!("a group fit")
+    };
+    for row in &differences.rows {
+        let expected: f64 = single_fit
+            .population_evaluation
+            .subjects
+            .iter()
+            .filter(|s| row.subjects.contains(&s.subject.0))
+            .map(|s| s.laplace_nll)
+            .sum();
+        assert_eq!(row.reference_term, Some(expected), "{}", row.unit);
+        let closure = group_fit
+            .group_closures
+            .iter()
+            .find(|g| g.group_label == row.unit)
+            .unwrap();
+        let term = &row.candidates["cand:group"];
+        assert_eq!(term.term, Some(closure.laplace_nll));
+        assert_eq!(term.difference, Some(closure.laplace_nll - expected));
+    }
+    // The units' terms sum to the objectives they are terms of.
+    let total: f64 = differences
+        .rows
+        .iter()
+        .filter_map(|r| r.reference_term)
+        .sum();
+    assert!((total - single.objective()).abs() <= 1e-9 * single.objective().abs().max(1.0));
+    // Each member of a group is evaluated inside its group's term.
+    let group_result = body.result("cand:group").unwrap();
+    assert!(group_result.subjects.iter().all(
+        |s| matches!(&s.status, SubjectStatus::InGroupTerm { unit } if unit.starts_with('S'))
+    ));
+    assert_eq!(group_result.groups.len(), 2);
+    body.validate().unwrap();
+}
+
+/// Two group-level fits over one partition rank with rows by their groups; two crossed
+/// partitions (sites and regions, neither inside the other) fail the factor-partition check by
+/// the values it compared.
+#[test]
+fn group_fits_rank_on_one_partition_and_crossed_partitions_do_not() {
+    let events = site_events(true);
+    let sites = site_model(Some("SITE"));
+    let regions = site_model(Some("REGION"));
+    let first = fit_sites(&sites, &events, 1);
+    let second = fit_sites(&sites, &events, 3);
+    let body = compare_loaded(
+        "cand:first",
+        &[
+            site_loaded("cand:first", &sites, &events, first.clone()),
+            site_loaded("cand:second", &sites, &events, second),
+        ],
+    )
+    .unwrap();
+    assert_eq!(body.ranking, RankingVerdict::Commensurate);
+    let differences = body.group_differences.as_ref().unwrap();
+    assert_eq!(
+        differences.partition,
+        body.check(CheckRule::FactorPartition).unwrap().reference
+    );
+    let units: Vec<&str> = differences.rows.iter().map(|r| r.unit.as_str()).collect();
+    assert_eq!(units, ["S0", "S1"]);
+
+    let crossed = fit_sites(&regions, &events, 1);
+    let body = compare_loaded(
+        "cand:first",
+        &[
+            site_loaded("cand:first", &sites, &events, first),
+            site_loaded("cand:regions", &regions, &events, crossed),
+        ],
+    )
+    .unwrap();
+    let check = body.check(CheckRule::FactorPartition).unwrap();
+    assert!(!check.holds);
+    assert!(check.candidates["cand:regions"].starts_with("groups by REGION: 2 blocks"));
+    let RankingVerdict::Incompatible { reasons } = &body.ranking else {
+        panic!("{:?}", body.ranking)
+    };
+    assert!(
+        reasons
+            .iter()
+            .any(|r| r.starts_with("factor partition differs")),
+        "{reasons:?}"
+    );
+    assert!(body.group_differences.is_none());
+}
+
+/// Wrong implementation: a site whose subject failed in the single-level fit dropped from the
+/// rows, or given the sum of its other members' terms.
+#[test]
+fn a_failed_subject_fails_its_unit_and_stays_counted() {
+    let events = site_events(false);
+    let single_model = site_model(None);
+    let group_model = site_model(Some("SITE"));
+    let mut single = fit_sites(&single_model, &events, 3);
+    let mantra_fit::AnyFitResult::SingleLevel(fit) = &mut single else {
+        panic!("a single-level fit")
+    };
+    let evaluation = &mut fit.population_evaluation;
+    let position = evaluation
+        .subjects
+        .iter()
+        .position(|s| s.subject.0 == "g1s0")
+        .unwrap();
+    let removed = evaluation.subjects.remove(position);
+    evaluation.failures.push(mantra_engine::SubjectFailure {
+        subject: removed.subject,
+        stage: mantra_engine::EvaluationStage::ConditionalModeSearch,
+        error_kind: mantra_engine::SubjectErrorKind::NumericalDivergence,
+        message: "diverged".into(),
+        partial_state: None,
+    });
+    let group = fit_sites(&group_model, &events, 3);
+    let body = compare_loaded(
+        "cand:single",
+        &[
+            site_loaded("cand:single", &single_model, &events, single),
+            site_loaded("cand:group", &group_model, &events, group),
+        ],
+    )
+    .unwrap();
+    let differences = body.group_differences.as_ref().unwrap();
+    assert_eq!(differences.totals.units, 2);
+    assert_eq!(differences.totals.compared, 1);
+    assert_eq!(differences.totals.failed_in_any, 1);
+    let failed = differences.rows.iter().find(|r| r.unit == "S1").unwrap();
+    assert!(matches!(
+        failed.reference_status,
+        SubjectStatus::Failed { .. }
+    ));
+    assert_eq!(failed.reference_term, None);
+    assert_eq!(failed.candidates["cand:group"].difference, None);
 }
 
 /// Wrong implementation: `compare_loaded` comparing under a reference that is not first, or

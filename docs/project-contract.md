@@ -328,7 +328,7 @@ portability and migration (Stage 2).
   content, so two recordings are two comparisons sharing nothing but their candidates). Every
   candidate is listed with its **standing**, `compared`, `failed` (the attempt or its result
   failed, or its estimates do not parse) or `indeterminate` (not a fit, no result, a payload not
-  present here), and counted; the reference must be comparable. Seven **checks** are recorded as
+  present here), and counted; the reference must be comparable. Nine **checks** are recorded as
   the values they compared, never a bare bool: the data cut (the view's effective digest), the
   effective observations (records by state and subjects, from the events object), the objective
   declaration (its name with the quadrature's nodes and grid factor), the likelihood treatment
@@ -343,8 +343,9 @@ portability and migration (Stage 2).
   numerical mode, the parameter charts (every parameter shared by id; an unshared one is listed,
   not a failure), the uncertainty definition (operator, chart, provenance) and the population
   prior a fit maximized the posterior under, by digest or `none` (issue #202: a MAP objective is
-  another function). The first five and the population prior gate the **ranking** verdict, all
-  eight the **uncertainty** verdict (`unavailable` names a
+  another function), and the **factor partition** (issue #316, below). The first five, the
+  population prior and the factor partition gate the **ranking** verdict, all nine the
+  **uncertainty** verdict (`unavailable` names a
   compared result without a report). Each compared result carries the objective by its name, its
   quadrature, convergence, the fit's settings, every estimate with the standard deviation and RSE
   its report declares and the interval only where draws were taken (the outermost draw quantiles,
@@ -402,14 +403,29 @@ portability and migration (Stage 2).
   (`validation/project/README.md`).
 - **Occasion-aware fits** (issues #50, #185): every fit is a `fit` attempt, and a comparison reads
   its `fit_estimates` by the result's `latent_structure` tag (`mantra_fit::AnyFitResult`), each
-  fitter's result through its own type. An occasion-level fit is compared through the objective
-  `LaplaceContinuous` of the joint subject and occasion effects, with `settings.latent_treatment`
-  naming it, its occasion-aware uncertainty report's estimates and spectrum, and its subjects'
-  terms; it ranks with single-level fits under the eight checks, and its uncertainty definition
-  is its own. A group-, group-chain or group- and occasion-level fit is `indeterminate`: its
-  objective is summed over groups, and it has no subject terms to compare.
+  fitter's result and configuration through its own type. An occasion-level fit is compared
+  through the objective `LaplaceContinuous` of the joint subject and occasion effects, with
+  `settings.latent_treatment` naming it, its occasion-aware uncertainty report's estimates and
+  spectrum, and its subjects' terms; it ranks with single-level fits, and its uncertainty
+  definition is its own.
+- **Group-level fits** (issue #316): a group-, group-chain or group- and occasion-level fit's
+  objective is a sum of independent **units**, one per group (a chain's per root unit), each the
+  Laplace term of the unit's group and subject effects (`GroupTerm`: the unit, its member
+  subjects, its term; the members' status is `in_group_term`). A fitted group-level result has
+  every unit evaluated: a unit that fails fails the evaluation it is in. The **factor partition**
+  rule records each fit's partition of the subjects into its units: `subjects (N)` for a fit summed
+  over subjects, `groups by SITE: K blocks, sha256:...` (the digest of `{label: sorted members}`)
+  for a group-level one. It holds where one candidate's partition refines the other's, compared by
+  member sets, never by labels: subjects refine sites, so a single-level and a group-level fit of
+  the same data rank, and two fits grouped by crossed covariates do not. Where a compared
+  partition is coarser than subjects, the per-subject table gives way to **group differences**:
+  one row per block of the join of the compared partitions (the finest partition each refines),
+  each fit's term for it (its group's own term, or the sum of its member subjects' terms) and
+  status (failed where a member failed in that fit, no observations where no member has one),
+  with failed and observation-less units in the totals' denominators
+  (`crates/mantra-project/tests/comparison_branches.rs`).
 - **Not built**: exclusions and criteria from `mantra ui` (the CLI takes them); comparisons of
-  group-level fits (above) and of mixture fits beyond what their `fit_estimates` parse as;
+  mixture fits beyond what their `fit_estimates` parse as;
   a declared interval from a covariance alone (no report declares one, and none is made up); the
   index, garbage collection (since built, section 18), exact-input reuse, the storage benchmark
   (issue #291, since built), Windows (issue #292).

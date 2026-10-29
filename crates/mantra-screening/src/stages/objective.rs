@@ -536,6 +536,7 @@ pub fn run(
         spectrum: spectrum(&loaded),
         audit: audit(&loaded),
         subjects: subject_terms(&loaded, &counts),
+        groups: Vec::new(),
     };
 
     let (held_out, fold_results) = held_out_folds(

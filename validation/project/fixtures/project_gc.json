@@ -16,15 +16,15 @@
   "retained_runs": [
     {
       "because": [
-        "comparison cmp:6901534b99e703b20679e4ee43d7911db061b1b5f8384eccbbc882e81d5c7c5e",
-        "decision dec:bd73f70d084ee22b576080a0d23154807e5493321fbbf4734c601d26072e8366"
+        "comparison cmp:28b6ededbdbf18a2ac0b045bfb821a75cdda029326a69865cf5482313d9d674a",
+        "decision dec:2f1318495b33a2d71f64beafceabc7cf9834dd2d64c30717d657f5625585655c"
       ],
       "run_id": "run-run-20261001035609"
     },
     {
       "because": [
-        "comparison cmp:6901534b99e703b20679e4ee43d7911db061b1b5f8384eccbbc882e81d5c7c5e",
-        "decision dec:bd73f70d084ee22b576080a0d23154807e5493321fbbf4734c601d26072e8366",
+        "comparison cmp:28b6ededbdbf18a2ac0b045bfb821a75cdda029326a69865cf5482313d9d674a",
+        "decision dec:2f1318495b33a2d71f64beafceabc7cf9834dd2d64c30717d657f5625585655c",
         "ref golden",
         "revision rev:e6e0e71862f03c849897f2f9f22cad79cf8b7b1961a506981b31aab2a37409e5 initialized from it"
       ],
@@ -32,15 +32,15 @@
     },
     {
       "because": [
-        "comparison cmp:6901534b99e703b20679e4ee43d7911db061b1b5f8384eccbbc882e81d5c7c5e",
-        "decision dec:bd73f70d084ee22b576080a0d23154807e5493321fbbf4734c601d26072e8366"
+        "comparison cmp:28b6ededbdbf18a2ac0b045bfb821a75cdda029326a69865cf5482313d9d674a",
+        "decision dec:2f1318495b33a2d71f64beafceabc7cf9834dd2d64c30717d657f5625585655c"
       ],
       "run_id": "run-run-20261018190212"
     },
     {
       "because": [
-        "comparison cmp:6901534b99e703b20679e4ee43d7911db061b1b5f8384eccbbc882e81d5c7c5e",
-        "decision dec:bd73f70d084ee22b576080a0d23154807e5493321fbbf4734c601d26072e8366"
+        "comparison cmp:28b6ededbdbf18a2ac0b045bfb821a75cdda029326a69865cf5482313d9d674a",
+        "decision dec:2f1318495b33a2d71f64beafceabc7cf9834dd2d64c30717d657f5625585655c"
       ],
       "run_id": "run-run-20261018231957"
     }
