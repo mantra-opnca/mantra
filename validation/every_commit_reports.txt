@@ -459,6 +459,8 @@ validation/pediatric_ads/reports/reference.json
 validation/pediatric_ads/reports/reference_typical.json
 validation/pediatric_ads/reports/workflow_smoke.json
 validation/population_mixture/reports/evidence_smoke.json
+validation/population_prior/reports/evidence.json
+validation/population_prior/reports/study_smoke.json
 validation/population_screening/reports/study_smoke.json
 validation/positive_definiteness/reports/positive_definiteness.json
 validation/positive_definiteness/reports/unit_scaling.json
