@@ -101,7 +101,7 @@ class Runner:
 
     def write(self, name, document):
         path = self.work / name
-        path.write_text(json.dumps(document))
+        path.write_bytes(json.dumps(document).encode())
         return str(path)
 
     def fit(self, name, model, events, prior=None, held_request=None, bundle=False):
@@ -354,7 +354,7 @@ def main():
     mode = "smoke" if args.phase == "smoke" else "full"
     name = "study_pilot" if args.phase == "pilot" else "study"
     path = evidence_tier.report_path(layer / "reports", name, mode) if mode == "smoke" else layer / "reports" / f"{name}.json"
-    path.write_text(json.dumps(report, indent=1) + "\n")
+    path.write_bytes((json.dumps(report, indent=1) + "\n").encode())
     print(f"wrote {path.relative_to(root)} in {report['seconds']} s")
 
 
