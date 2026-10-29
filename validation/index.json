@@ -720,6 +720,12 @@
     "runs": "`just check-heavy` (`population_mixture_recovery`); the smoke tier (`README.smoke.md`) in `just validation`; the full Study I grid (`README.md`) on demand (`just validation-population-mixture-full`)"
   },
   {
+    "dir": "population_prior",
+    "evidence": "Population priors and maximum a posteriori fitting (issue #202): every family and measure, the inverse-Wishart and NONMEM's NWPRI reading (its guide's inverse-gamma substitution) against SciPy; every estimator (the line searches, the trust region, the joint step in both latent states, the first-order law and the iterative two-stage MAP-EM) on the analytic Gaussian update of a linear mixed model; posterior_local's precision against H_D + C^-1; a prior made from one study's fit read by a second against the pooled fit; every refusal by name. The preregistered simulation study is PROTOCOL.md.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-fit --test population_prior`, `-p mantra-cli --test population_prior_cli`); `just population-prior` (about 6 s, run by `just validation`)"
+  },
+  {
     "dir": "population_screening",
     "evidence": "The Tier-8 population screening campaign (issue #50): simulated populations from declared structural, absorption, residual, IIV, covariate, recirculation and inter-occasion truths (censored records among them) and deliberately ambiguous designs, screened by `mantra screen-models` from a base package over a declared candidate space; three versions of the geometric research policy (version 3 reading first-order marginal-law separations) and its objective-only and rank-only baselines compared on recovery, false certainty, false indeterminacy, stability transitions, held-out objectives and the truth candidate's parameter recovery, every planned replicate in every denominator with Wilson intervals; the preregistered limits of `protocol.json`, evaluated on the full tier.",
     "tier": "every commit",

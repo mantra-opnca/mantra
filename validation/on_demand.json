@@ -661,6 +661,9 @@
   "plateau-rule-study": {
    "class": "heavy"
   },
+  "population-prior": {
+   "class": "core"
+  },
   "population-screening": {
    "class": "core"
   },

@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Render `validation/population_prior/README.md`'s tables from its report (issue #202). `--check`
+writes nothing and fails when the page is out of date.
+
+    python3 validation/scripts/render_population_prior.py [ROOT] [--check]
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from readme_blocks import render, table  # noqa: E402
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("root", nargs="?", default=".")
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    layer = Path(args.root) / "validation" / "population_prior"
+    report = json.loads((layer / "reports" / "evidence.json").read_text())
+
+    densities = table(
+        ["factor", "chart coordinates", "-log pi at the model's point"],
+        ["---", "---", "---:"],
+        [[case["case"], ", ".join(f"`{l}`" for l in case["labels"]), f"{case['value']:.6f}"]
+         for case in report["densities"]["cases"]])
+
+    nwpri = report["nwpri"]
+    identity = table(
+        ["alpha", "beta", "variance", "-log pi (nwpri, df = 2 alpha, omega_p = beta / alpha)"],
+        ["---:", "---:", "---:", "---:"],
+        [[f"{r['alpha']:g}", f"{r['beta']:g}", f"{r['variance']:g}", f"{r['value']:.6f}"]
+         for r in nwpri["identity"]])
+    reading_rows = []
+    for reading in nwpri["readings"]:
+        s = reading["details"]["summaries"]
+        reading_rows.append([
+            f"`{reading['convention']}`", f"{reading['df']:g}", f"{reading['matrix'][0][0]:g}",
+            f"{reading['details']['scale'][0][0]:.4f}", f"{s['mode'][0][0]:.4f}",
+            f"{s['mean'][0][0]:.4f}" if s.get("mean") else "none",
+            f"{s['inverse_mean_precision'][0][0]:.4f}"])
+    readings = table(
+        ["reading", "df", "declared [0][0]", "Psi [0][0]", "mode [0][0]", "mean [0][0]",
+         "E[Omega^-1]^-1 [0][0]"],
+        ["---", "---:", "---:", "---:", "---:", "---:", "---:"], reading_rows)
+
+    update = report["gaussian_update"]
+    estimators = table(
+        ["estimator", "A", "B", "update A", "update B", "largest relative distance",
+         "objective = likelihood + prior"],
+        ["---", "---:", "---:", "---:", "---:", "---:", "---"],
+        [[f"`{r['estimator']}`", f"{r['estimate'][0]:.6f}", f"{r['estimate'][1]:.6f}",
+          f"{r['update'][0]:.6f}", f"{r['update'][1]:.6f}", f"{r['largest_relative_error']:.1e}",
+          "yes" if r["objective_is_likelihood_plus_prior"] else "no"]
+         for r in update["estimators"]])
+
+    posterior = report["posterior_local"]
+    p, e = posterior["precision"], posterior["expected"]
+    posterior_table = table(
+        ["entry", "posterior_local precision", "H_D + C^-1"],
+        ["---", "---:", "---:"],
+        [[f"[{i}][{j}]", f"{p[i][j]:.6f}", f"{e[i][j]:.6f}"] for i in range(2) for j in range(2)]
+        + [["likelihood block at the posterior mode", posterior["likelihood_outcome"],
+            f"ridge {posterior['likelihood_ridge']:g}"],
+           ["posterior_local", posterior["posterior_outcome"], f"ridge {posterior['posterior_ridge']:g}"]])
+
+    sequential = report["sequential"]
+    sequential_rows = [["study B alone (no prior)",
+                        f"{sequential['study_b_alone_difference_in_pooled_se'][0]:+.3f}",
+                        f"{sequential['study_b_alone_difference_in_pooled_se'][1]:+.3f}",
+                        f"{sequential['study_b_alone_omega'][0][0]:.3f}"]]
+    for row in sequential["sequential"]:
+        sequential_rows.append([row["prior"], f"{row['difference_in_pooled_se'][0]:+.3f}",
+                                f"{row['difference_in_pooled_se'][1]:+.3f}", f"{row['omega'][0][0]:.3f}"])
+    sequential_rows.append(["pooled fit of A and B", "0", "0", f"{sequential['pooled_omega'][0][0]:.3f}"])
+    sequential_table = table(
+        ["study B fitted with", "A minus pooled (pooled SE)", "B minus pooled (pooled SE)", "Omega[A][A]"],
+        ["---", "---:", "---:", "---:"], sequential_rows)
+
+    refusals = table(
+        ["declaration", "refused by name", "message"],
+        ["---", "---", "---"],
+        [[r["case"], "yes" if r["refused"] else "**no**", r["message"].replace("|", "/")]
+         for r in report["refusals"]])
+
+    render(layer / "README.md", {
+        "densities": densities, "nwpri-identity": identity, "nwpri-readings": readings,
+        "estimators": estimators, "posterior": posterior_table, "sequential": sequential_table,
+        "refusals": refusals,
+    }, args.check, "python3 validation/scripts/render_population_prior.py")
+
+
+if __name__ == "__main__":
+    main()

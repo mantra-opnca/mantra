@@ -1014,6 +1014,15 @@ iterative-two-stage:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/iterative_two_stage_evidence.py .
     python3 validation/scripts/render_iterative_two_stage.py .
 
+# Issue #202's every-commit evidence: population priors against SciPy (every family and measure, the
+# inverse-Wishart, NONMEM's NWPRI reading as its guide's inverse-gamma substitution), every estimator on
+# the Gaussian update of a linear mixed model, posterior_local's precision, a prior made from one study's
+# fit read by a second against the pooled fit, and every refusal; regenerates validation/population_prior/
+# (README via render_population_prior.py). About 6 s with the release example.
+population-prior:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/population_prior_evidence.py .
+    python3 validation/scripts/render_population_prior.py .
+
 # Issue #305's poor-start ablation, smoke slice: the linear mixed model's ordinary and one adverse
 # start through every arm (`validation/first_order_recovery/PROTOCOL.md`), every planned run
 # counted; decides nothing. A few seconds with the release build.
@@ -1453,6 +1462,7 @@ validation-serial:
     just design-information
     just first-order-gaussian
     just iterative-two-stage
+    just population-prior
     just first-order-recovery-smoke
     just design-criteria
     just design-constraints

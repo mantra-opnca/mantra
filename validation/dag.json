@@ -2022,6 +2022,11 @@
    "after": [
     310
    ]
+  },
+  {
+   "after": [],
+   "command": "just population-prior",
+   "seconds": 6.0
   }
  ],
  "epilogue": [

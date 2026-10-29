@@ -1,0 +1,1172 @@
+{
+  "densities": {
+    "cases": [
+      {
+        "case": "normal on CL, natural, truncated",
+        "coordinates": [
+          1.3862943611198906
+        ],
+        "factor": {
+          "family": {
+            "dispersion": {
+              "historical_se": {
+                "as": "prior_sd",
+                "value": 1.5
+              }
+            },
+            "kind": "normal",
+            "mean": 5.0
+          },
+          "kind": "scalar",
+          "measure": "natural",
+          "parameter": "CL",
+          "support": "truncate_to_parameter_domain"
+        },
+        "labels": [
+          "log_CL"
+        ],
+        "value": 1.5461967111291404
+      },
+      {
+        "case": "normal on log CL, chart",
+        "coordinates": [
+          1.3862943611198906
+        ],
+        "factor": {
+          "chart": "log_positive",
+          "family": {
+            "dispersion": {
+              "interval": {
+                "lower": 1.1,
+                "probability": 0.9,
+                "upper": 1.9
+              }
+            },
+            "kind": "normal",
+            "mean": 1.5
+          },
+          "kind": "scalar",
+          "measure": "chart",
+          "parameter": "CL"
+        },
+        "labels": [
+          "log_CL"
+        ],
+        "value": -0.38569142207001084
+      },
+      {
+        "case": "lognormal on V, natural",
+        "coordinates": [
+          2.995732273553991
+        ],
+        "factor": {
+          "family": {
+            "gsd": 1.3,
+            "kind": "lognormal",
+            "median": 18.0
+          },
+          "kind": "scalar",
+          "measure": "natural",
+          "parameter": "V"
+        },
+        "labels": [
+          "log_V"
+        ],
+        "value": 2.657283056429432
+      },
+      {
+        "case": "student_t on log Ka, chart",
+        "coordinates": [
+          0.1823215567939546
+        ],
+        "factor": {
+          "chart": "log_positive",
+          "family": {
+            "dispersion": {
+              "scale": 0.5
+            },
+            "kind": "student_t",
+            "location": 0.0,
+            "nu": 4.0
+          },
+          "kind": "scalar",
+          "measure": "chart",
+          "parameter": "Ka"
+        },
+        "labels": [
+          "log_Ka"
+        ],
+        "value": 0.3694335955408138
+      },
+      {
+        "case": "half student_t on SIGMA_ADD, natural, truncated",
+        "coordinates": [
+          -2.995732273553991
+        ],
+        "factor": {
+          "family": {
+            "dispersion": {
+              "sd": 0.2
+            },
+            "kind": "student_t",
+            "location": 0.0,
+            "nu": 3.0
+          },
+          "kind": "scalar",
+          "measure": "natural",
+          "parameter": "SIGMA_ADD",
+          "support": "truncate_to_parameter_domain"
+        },
+        "labels": [
+          "log_SIGMA_ADD"
+        ],
+        "value": -1.7297531440717209
+      },
+      {
+        "case": "inverse_gamma on SIGMA_PROP, natural",
+        "coordinates": [
+          -2.3025850929940455
+        ],
+        "factor": {
+          "family": {
+            "alpha": 3.0,
+            "beta": 0.25,
+            "kind": "inverse_gamma"
+          },
+          "kind": "scalar",
+          "measure": "natural",
+          "parameter": "SIGMA_PROP"
+        },
+        "labels": [
+          "log_SIGMA_PROP"
+        ],
+        "value": -1.8583101080565645
+      },
+      {
+        "case": "multivariate_normal on log CL, log V, chart",
+        "coordinates": [
+          1.3862943611198906,
+          2.995732273553991
+        ],
+        "factor": {
+          "charts": [
+            "log_positive",
+            "log_positive"
+          ],
+          "covariance": [
+            [
+              0.04,
+              0.012
+            ],
+            [
+              0.012,
+              0.0225
+            ]
+          ],
+          "kind": "multivariate_normal",
+          "mean": [
+            1.5,
+            3.0
+          ],
+          "measure": "chart",
+          "parameters": [
+            "CL",
+            "V"
+          ]
+        },
+        "labels": [
+          "log_CL",
+          "log_V"
+        ],
+        "value": -1.5706828769197883
+      },
+      {
+        "case": "multivariate_normal on log CL, log V, by precision x 0.5",
+        "coordinates": [
+          1.3862943611198906,
+          2.995732273553991
+        ],
+        "factor": {
+          "charts": [
+            "log_positive",
+            "log_positive"
+          ],
+          "kind": "multivariate_normal",
+          "mean": [
+            1.5,
+            3.0
+          ],
+          "measure": "chart",
+          "parameters": [
+            "CL",
+            "V"
+          ],
+          "precision": [
+            [
+              31.25,
+              -16.666666666666668
+            ],
+            [
+              -16.666666666666668,
+              55.55555555555556
+            ]
+          ],
+          "precision_multiplier": 0.5
+        },
+        "labels": [
+          "log_CL",
+          "log_V"
+        ],
+        "value": -1.0142838181218123
+      },
+      {
+        "case": "inverse_wishart on Omega, nwpri",
+        "coordinates": [
+          -1.2039728043259361,
+          0.03333333333333333,
+          -1.2101840643252144,
+          0.0,
+          0.0,
+          -0.916290731874155
+        ],
+        "factor": {
+          "block": "IIV",
+          "effects": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ],
+          "input": {
+            "convention": "nwpri",
+            "df": 9.0,
+            "omega_p": [
+              [
+                0.1,
+                0.02,
+                0.0
+              ],
+              [
+                0.02,
+                0.08,
+                0.01
+              ],
+              [
+                0.0,
+                0.01,
+                0.2
+              ]
+            ]
+          },
+          "kind": "inverse_wishart"
+        },
+        "labels": [
+          "log_cholesky_diagonal[ETA_CL]",
+          "cholesky[ETA_V,ETA_CL]",
+          "log_cholesky_diagonal[ETA_V]",
+          "cholesky[ETA_KA,ETA_CL]",
+          "cholesky[ETA_KA,ETA_V]",
+          "log_cholesky_diagonal[ETA_KA]"
+        ],
+        "value": -12.694393865418125
+      },
+      {
+        "case": "inverse_wishart on Omega, mode, declared out of order",
+        "coordinates": [
+          -1.2039728043259361,
+          0.03333333333333333,
+          -1.2101840643252144,
+          0.0,
+          0.0,
+          -0.916290731874155
+        ],
+        "factor": {
+          "effects": [
+            "ETA_KA",
+            "ETA_CL",
+            "ETA_V"
+          ],
+          "input": {
+            "convention": "mode",
+            "df": 7.0,
+            "matrix": [
+              [
+                0.2,
+                0.0,
+                0.01
+              ],
+              [
+                0.0,
+                0.1,
+                0.02
+              ],
+              [
+                0.01,
+                0.02,
+                0.08
+              ]
+            ]
+          },
+          "kind": "inverse_wishart"
+        },
+        "labels": [
+          "log_cholesky_diagonal[ETA_CL]",
+          "cholesky[ETA_V,ETA_CL]",
+          "log_cholesky_diagonal[ETA_V]",
+          "cholesky[ETA_KA,ETA_CL]",
+          "cholesky[ETA_KA,ETA_V]",
+          "log_cholesky_diagonal[ETA_KA]"
+        ],
+        "value": -10.16662039358422
+      }
+    ],
+    "model": "fixtures/one_compartment_oral.model.json",
+    "omega": [
+      [
+        0.09,
+        0.01,
+        0.0
+      ],
+      [
+        0.01,
+        0.09,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.16
+      ]
+    ],
+    "omega_effects": [
+      "ETA_CL",
+      "ETA_V",
+      "ETA_KA"
+    ],
+    "parameter_values": {
+      "CL": 4.0,
+      "Ka": 1.2,
+      "SIGMA_ADD": 0.05,
+      "SIGMA_PROP": 0.1,
+      "V": 20.0
+    }
+  },
+  "gaussian_update": {
+    "estimators": [
+      {
+        "data_estimate": [
+          9.917462190647964,
+          0.539705030067485
+        ],
+        "estimate": [
+          8.427985653011271,
+          0.8644197750730263
+        ],
+        "estimator": "rtr",
+        "largest_relative_error": 4.107407512500335e-14,
+        "objective_is_likelihood_plus_prior": true,
+        "update": [
+          8.427985653011659,
+          0.864419775072983
+        ]
+      },
+      {
+        "data_estimate": [
+          9.917462190648049,
+          0.5397050300674646
+        ],
+        "estimate": [
+          8.427985641838236,
+          0.8644197759515324
+        ],
+        "estimator": "rbfgs",
+        "largest_relative_error": 8.058272202616471e-10,
+        "objective_is_likelihood_plus_prior": true,
+        "update": [
+          8.427985649285034,
+          0.8644197744491322
+        ]
+      },
+      {
+        "data_estimate": [
+          9.91746219064801,
+          0.5397050300674824
+        ],
+        "estimate": [
+          8.42573075838262,
+          0.8639250159919937
+        ],
+        "estimator": "fisher",
+        "largest_relative_error": 0.00010807046821667229,
+        "objective_is_likelihood_plus_prior": true,
+        "update": [
+          8.426569304943753,
+          0.8641264730127473
+        ]
+      },
+      {
+        "data_estimate": [
+          9.917462190648038,
+          0.5397050300674682
+        ],
+        "estimate": [
+          8.425720769164156,
+          0.8639240503813788
+        ],
+        "estimator": "natural-gradient",
+        "largest_relative_error": 0.00010882678702604749,
+        "objective_is_likelihood_plus_prior": true,
+        "update": [
+          8.42656576983851,
+          0.8641269173244
+        ]
+      },
+      {
+        "data_estimate": [
+          9.917462190648106,
+          0.5397050300674611
+        ],
+        "estimate": [
+          8.427985638684849,
+          0.8644197721866993
+        ],
+        "estimator": "bfgs",
+        "largest_relative_error": 2.1758919686178733e-9,
+        "objective_is_likelihood_plus_prior": true,
+        "update": [
+          8.427985659199127,
+          0.864419771456264
+        ]
+      },
+      {
+        "data_estimate": [
+          9.91746219064802,
+          0.53970503006747
+        ],
+        "estimate": [
+          8.427985665595576,
+          0.8644197778878062
+        ],
+        "estimator": "lbfgs",
+        "largest_relative_error": 1.4830282816240198e-9,
+        "objective_is_likelihood_plus_prior": true,
+        "update": [
+          8.427985651613607,
+          0.8644197754349819
+        ]
+      },
+      {
+        "data_estimate": [
+          9.917462190648063,
+          0.5397050300674628
+        ],
+        "estimate": [
+          8.427985969404052,
+          0.8644197955350548
+        ],
+        "estimator": "euclidean",
+        "largest_relative_error": 1.357409507348601e-8,
+        "objective_is_likelihood_plus_prior": true,
+        "update": [
+          8.427985841427676,
+          0.8644197770727868
+        ]
+      },
+      {
+        "data_estimate": [
+          9.917462190647946,
+          0.5397050300674868
+        ],
+        "estimate": [
+          8.427985653011504,
+          0.8644197750730036
+        ],
+        "estimator": "joint-simultaneous (Centered)",
+        "largest_relative_error": 1.5073055091744617e-15,
+        "objective_is_likelihood_plus_prior": true,
+        "update": [
+          8.42798565301149,
+          0.8644197750730053
+        ]
+      },
+      {
+        "data_estimate": [
+          9.91746219064812,
+          0.5397050300674504
+        ],
+        "estimate": [
+          8.427985647967132,
+          0.8644197771123272
+        ],
+        "estimator": "joint-simultaneous (NonCentered)",
+        "largest_relative_error": 8.294756602330556e-10,
+        "objective_is_likelihood_plus_prior": true,
+        "update": [
+          8.427985646947194,
+          0.8644197755658364
+        ]
+      },
+      {
+        "data_estimate": [
+          9.91746219064813,
+          0.5397050300674433
+        ],
+        "estimate": [
+          8.427985743123758,
+          0.8644197927534999
+        ],
+        "estimator": "full-fisher-rao-trust-region (FirstOrderGaussianContinuous)",
+        "largest_relative_error": 6.646863779170684e-8,
+        "objective_is_likelihood_plus_prior": true,
+        "update": [
+          8.427986369789169,
+          0.8644199157140205
+        ]
+      },
+      {
+        "data_estimate": [
+          9.917462190648092,
+          0.5397050300674611
+        ],
+        "estimate": [
+          8.427984517703349,
+          0.8644195516736495
+        ],
+        "estimator": "iterative-two-stage (MAP-EM)",
+        "largest_relative_error": 4.657229458086789e-8,
+        "objective_is_likelihood_plus_prior": true,
+        "update": [
+          8.427984956786242,
+          0.8644196382793041
+        ]
+      }
+    ],
+    "path": [
+      {
+        "a": 9.916306685008585,
+        "a_data": 9.917462190648033,
+        "a_update": 9.916306685008548,
+        "b": 0.5400740011144388,
+        "b_update": 0.5400740011144177,
+        "precision_multiplier": 0.001
+      },
+      {
+        "a": 9.913813468274714,
+        "a_data": 9.917462190648061,
+        "a_update": 9.913813468274721,
+        "b": 0.5408695913865537,
+        "b_update": 0.5408695913865385,
+        "precision_multiplier": 0.0031622776601683794
+      },
+      {
+        "a": 9.90597351045092,
+        "a_data": 9.917462190648042,
+        "a_update": 9.905973510450934,
+        "b": 0.5433665833017701,
+        "b_update": 0.5433665833017687,
+        "precision_multiplier": 0.01
+      },
+      {
+        "a": 9.881525460753304,
+        "a_data": 9.917462190648036,
+        "a_update": 9.88152546075352,
+        "b": 0.551106612711599,
+        "b_update": 0.5511066127117543,
+        "precision_multiplier": 0.03162277660168379
+      },
+      {
+        "a": 9.805017092630884,
+        "a_data": 9.917462190648076,
+        "a_update": 9.805017092312358,
+        "b": 0.5748653663082895,
+        "b_update": 0.5748653667528294,
+        "precision_multiplier": 0.1
+      },
+      {
+        "a": 9.483594111095375,
+        "a_data": 9.917462190647992,
+        "a_update": 9.483594111095355,
+        "b": 0.6665571506714878,
+        "b_update": 0.6665571506714871,
+        "precision_multiplier": 0.31622776601683794
+      },
+      {
+        "a": 8.427985653011271,
+        "a_data": 9.917462190647964,
+        "a_update": 8.427985653011659,
+        "b": 0.8644197750730263,
+        "b_update": 0.864419775072983,
+        "precision_multiplier": 1.0
+      },
+      {
+        "a": 8.12740351225942,
+        "a_data": 9.91746219064806,
+        "a_update": 8.12740351477538,
+        "b": 0.8918225327021907,
+        "b_update": 0.8918225326988503,
+        "precision_multiplier": 3.1622776601683795
+      },
+      {
+        "a": 8.039633867530911,
+        "a_data": 9.917462190648074,
+        "a_update": 8.03963386753094,
+        "b": 0.8976639646069247,
+        "b_update": 0.8976639646069433,
+        "precision_multiplier": 10.0
+      },
+      {
+        "a": 8.012471144153588,
+        "a_data": 9.917462190648042,
+        "a_update": 8.01247114420776,
+        "b": 0.8992848442121598,
+        "b_update": 0.8992848442119659,
+        "precision_multiplier": 31.622776601683793
+      },
+      {
+        "a": 8.003937598743569,
+        "a_data": 9.917462190648013,
+        "a_update": 8.00393759874363,
+        "b": 0.8997761620300673,
+        "b_update": 0.8997761620300475,
+        "precision_multiplier": 100.0
+      },
+      {
+        "a": 8.001244568615913,
+        "a_data": 9.917462190647946,
+        "a_update": 8.001244568654672,
+        "b": 0.8999294463352135,
+        "b_update": 0.8999294463262804,
+        "precision_multiplier": 316.2277660168379
+      },
+      {
+        "a": 8.000393506317156,
+        "a_data": 9.917462190647722,
+        "a_update": 8.000393506317176,
+        "b": 0.8999777119390437,
+        "b_update": 0.8999777119390469,
+        "precision_multiplier": 1000.0
+      }
+    ],
+    "prior_covariance": [
+      [
+        0.04,
+        0.002
+      ],
+      [
+        0.002,
+        0.0025
+      ]
+    ],
+    "prior_mean": [
+      8.0,
+      0.9
+    ],
+    "subjects": 30
+  },
+  "issue": 202,
+  "nwpri": {
+    "identity": [
+      {
+        "alpha": 2.5,
+        "beta": 0.3,
+        "value": -1.1904480761512084,
+        "variance": 0.05
+      },
+      {
+        "alpha": 2.5,
+        "beta": 0.3,
+        "value": -1.2444202418313242,
+        "variance": 0.16
+      },
+      {
+        "alpha": 2.5,
+        "beta": 0.3,
+        "value": 2.0067251981067935,
+        "variance": 0.6
+      },
+      {
+        "alpha": 6.0,
+        "beta": 1.2,
+        "value": 6.72343648714038,
+        "variance": 0.05
+      },
+      {
+        "alpha": 6.0,
+        "beta": 1.2,
+        "value": -1.6345078442198488,
+        "variance": 0.16
+      },
+      {
+        "alpha": 6.0,
+        "beta": 1.2,
+        "value": 2.1177830356563856,
+        "variance": 0.6
+      },
+      {
+        "alpha": 15.0,
+        "beta": 0.9,
+        "value": -3.160087459257781,
+        "variance": 0.05
+      },
+      {
+        "alpha": 15.0,
+        "beta": 0.9,
+        "value": 3.0753254976331164,
+        "variance": 0.16
+      },
+      {
+        "alpha": 15.0,
+        "beta": 0.9,
+        "value": 20.098418937350225,
+        "variance": 0.6
+      }
+    ],
+    "readings": [
+      {
+        "convention": "nwpri",
+        "details": {
+          "convention": "nwpri",
+          "df": 12.0,
+          "effects_in_plan_order": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ],
+          "kind": "inverse_wishart",
+          "scale": [
+            [
+              1.08,
+              0.12,
+              0.0
+            ],
+            [
+              0.12,
+              1.08,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.92
+            ]
+          ],
+          "summaries": {
+            "inverse_mean_precision": [
+              [
+                0.09000000000000001,
+                0.01,
+                0.0
+              ],
+              [
+                0.01,
+                0.09000000000000001,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.16
+              ]
+            ],
+            "mean": [
+              [
+                0.135,
+                0.015,
+                0.0
+              ],
+              [
+                0.015,
+                0.135,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.24
+              ]
+            ],
+            "mode": [
+              [
+                0.0675,
+                0.0075,
+                0.0
+              ],
+              [
+                0.0075,
+                0.0675,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.12
+              ]
+            ]
+          }
+        },
+        "df": 12.0,
+        "matrix": [
+          [
+            0.09,
+            0.01,
+            0.0
+          ],
+          [
+            0.01,
+            0.09,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.16
+          ]
+        ]
+      },
+      {
+        "convention": "mode",
+        "details": {
+          "convention": "mode",
+          "df": 12.0,
+          "effects_in_plan_order": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ],
+          "kind": "inverse_wishart",
+          "scale": [
+            [
+              1.44,
+              0.16,
+              0.0
+            ],
+            [
+              0.16,
+              1.44,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              2.56
+            ]
+          ],
+          "summaries": {
+            "inverse_mean_precision": [
+              [
+                0.12,
+                0.013333333333333334,
+                0.0
+              ],
+              [
+                0.013333333333333334,
+                0.12,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.21333333333333335
+              ]
+            ],
+            "mean": [
+              [
+                0.18,
+                0.02,
+                0.0
+              ],
+              [
+                0.02,
+                0.18,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.32
+              ]
+            ],
+            "mode": [
+              [
+                0.09,
+                0.01,
+                0.0
+              ],
+              [
+                0.01,
+                0.09,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.16
+              ]
+            ]
+          }
+        },
+        "df": 12.0,
+        "matrix": [
+          [
+            0.09,
+            0.01,
+            0.0
+          ],
+          [
+            0.01,
+            0.09,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.16
+          ]
+        ]
+      }
+    ]
+  },
+  "posterior_local": {
+    "expected": [
+      [
+        52.88248087701191,
+        65.67967246522997
+      ],
+      [
+        65.67967246522983,
+        886.6193133363964
+      ]
+    ],
+    "likelihood_outcome": "RegularizedIndefinite",
+    "likelihood_ridge": 0.1,
+    "posterior_outcome": "PositiveDefinite",
+    "posterior_ridge": 0.0,
+    "precision": [
+      [
+        52.882480877011886,
+        65.67967246522983
+      ],
+      [
+        65.67967246522977,
+        886.6193133363902
+      ]
+    ],
+    "qualified": true
+  },
+  "refusals": [
+    {
+      "case": "an unknown parameter",
+      "expected": "not a parameter of the compiled model",
+      "message": "validation error: population prior: `NOPE` is not a parameter of the compiled model (factor 0, scalar over [\"NOPE\"])",
+      "refused": true
+    },
+    {
+      "case": "a chart that is not the fit's",
+      "expected": "must name that chart",
+      "message": "validation error: population prior: `CL` is fitted on the `log_positive` chart; a chart-measure factor on it must name that chart, not `identity_euclidean` (factor 0, scalar over [\"CL\"])",
+      "refused": true
+    },
+    {
+      "case": "a natural normal on a bounded domain, undeclared truncation",
+      "expected": "must declare `support: truncate_to_parameter_domain`",
+      "message": "validation error: population prior: `CL`'s domain Positive is not the real line: a natural-measure normal factor on it must declare `support: truncate_to_parameter_domain` (factor 0, scalar over [\"CL\"])",
+      "refused": true
+    },
+    {
+      "case": "two factors on one coordinate",
+      "expected": "both cover",
+      "message": "validation error: population prior: factors 0 and 1 both cover the fixed coordinate 0: one coordinate, at most one factor (a scalar and a block, or two overlapping blocks, are refused rather than multiplied)",
+      "refused": true
+    },
+    {
+      "case": "a singular covariance",
+      "expected": "not numerically positive definite",
+      "message": "validation error: population prior: factor 0: validation error: population prior: covariance is not numerically positive definite (numerical failure: matrix is not numerically positive definite); a singular prior is an exact constraint, which is a held parameter or a model rewrite, never a prior",
+      "refused": true
+    },
+    {
+      "case": "covariance and precision both",
+      "expected": "exactly one of `covariance` and `precision`",
+      "message": "validation error: population prior: factor 0: validation error: population prior: give exactly one of `covariance` and `precision`; which one a matrix is, is never inferred from its numbers",
+      "refused": true
+    },
+    {
+      "case": "an incomplete covariance table",
+      "expected": "complete 2 x 2 matrix",
+      "message": "validation error: population prior: factor 0: validation error: population prior: covariance must be a complete 2 x 2 matrix (no cell is left to a completion rule)",
+      "refused": true
+    },
+    {
+      "case": "a zero precision multiplier",
+      "expected": "precision_multiplier must be finite and positive",
+      "message": "validation error: population prior: factor 0: validation error: population prior: precision_multiplier must be finite and positive, got 0; no factor is the declared form of no information",
+      "refused": true
+    },
+    {
+      "case": "a support that does not contain the domain",
+      "expected": "are not within it",
+      "message": "validation error: population prior: a beta factor's support is (0, 1); the values `SIGMA_ADD` can take on its fit chart (Positive) are not within it (factor 0, scalar over [\"SIGMA_ADD\"])",
+      "refused": true
+    },
+    {
+      "case": "lognormal natural moments",
+      "expected": "never natural-scale moments",
+      "message": "validation error: population prior: factor 0: validation error: population prior: a lognormal declares either `mu` and `sigma` (log scale) or `median` and `gsd`, never natural-scale moments",
+      "refused": true
+    },
+    {
+      "case": "a Student-t SD at nu <= 2",
+      "expected": "has no standard deviation",
+      "message": "validation error: population prior: factor 0: validation error: population prior: a Student-t with nu = 2 <= 2 has no standard deviation; declare its `scale`",
+      "refused": true
+    },
+    {
+      "case": "an interval not centred on the mean",
+      "expected": "must be central",
+      "message": "validation error: population prior: factor 0: validation error: population prior: an interval must be central about the factor's centre 1; [0, 3] is centred at 1.5",
+      "refused": true
+    },
+    {
+      "case": "an inverse-Wishart on a sub-block of a dense unit",
+      "expected": "not one covariance unit",
+      "message": "validation error: population prior: effects [\"ETA_CL\", \"ETA_V\"] are not one covariance unit of Omega: an inverse-Wishart covers exactly the free effects of a block or one group of its block-diagonal structure, because the inverse-Wishart on a sub-block of a dense unit is a different prior from the sub-block of the unit's (its marginal has df - (q - p) degrees of freedom) (factor 0, inverse_wishart over [\"ETA_CL\", \"ETA_V\"])",
+      "refused": true
+    },
+    {
+      "case": "NONMEM's flat sentinel df = -(q + 1)",
+      "expected": "flat sentinel",
+      "message": "validation error: population prior: factor 0: validation error: population prior: an inverse-Wishart on a 3 x 3 unit is proper only for df > 2; got -4. NONMEM's flat sentinel df = -(q + 1) is not a distribution: declare a `flat` factor for an improper uniform prior",
+      "refused": true
+    },
+    {
+      "case": "a block id the model does not have",
+      "expected": "not a random-effect block",
+      "message": "validation error: population prior: `OTHER` is not a random-effect block of the model (factor 0, inverse_wishart over [\"ETA_CL\", \"ETA_V\", \"ETA_KA\"])",
+      "refused": true
+    }
+  ],
+  "schema": "mantra.population-prior-evidence/v1alpha1",
+  "sequential": {
+    "pooled": [
+      9.960096834971328,
+      0.4823988881876256
+    ],
+    "pooled_omega": [
+      [
+        1.2603127174987088,
+        0.05817227669648863
+      ],
+      [
+        0.05817227669648863,
+        0.03726185270616414
+      ]
+    ],
+    "sequential": [
+      {
+        "difference_in_pooled_se": [
+          -0.6266739191491231,
+          -0.6061896155956868
+        ],
+        "estimate": [
+          9.879994616663664,
+          0.46884345225699287
+        ],
+        "omega": [
+          [
+            1.563166659317116,
+            0.11243932234710756
+          ],
+          [
+            0.11243932234710756,
+            0.04587201202610787
+          ]
+        ],
+        "prior": "chart (a, b)"
+      },
+      {
+        "difference_in_pooled_se": [
+          -0.6266739191491231,
+          -0.6061896155956868
+        ],
+        "estimate": [
+          9.879994616663664,
+          0.46884345225699287
+        ],
+        "omega": [
+          [
+            1.563166659317116,
+            0.11243932234710756
+          ],
+          [
+            0.11243932234710756,
+            0.04587201202610787
+          ]
+        ],
+        "prior": "natural (a, b)"
+      },
+      {
+        "difference_in_pooled_se": [
+          -0.3442939688152578,
+          -0.3360983369651314
+        ],
+        "estimate": [
+          9.916088763453851,
+          0.4748831548990472
+        ],
+        "omega": [
+          [
+            1.1980554145987456,
+            0.053725454107576114
+          ],
+          [
+            0.053725454107576114,
+            0.035446799391472765
+          ]
+        ],
+        "prior": "chart (a, b) + inverse-wishart on omega, nwpri, df 40"
+      },
+      {
+        "difference_in_pooled_se": [
+          -0.3668312646578356,
+          -0.35015440605448817
+        ],
+        "estimate": [
+          9.913208019040397,
+          0.4745688371689586
+        ],
+        "omega": [
+          [
+            1.234609256049833,
+            0.053655084045125874
+          ],
+          [
+            0.053655084045125874,
+            0.03658822012770182
+          ]
+        ],
+        "prior": "chart (a, b) + inverse-wishart on omega, mode, df 40"
+      }
+    ],
+    "study_b_alone": [
+      10.195713127336449,
+      0.5130102795740046
+    ],
+    "study_b_alone_difference_in_pooled_se": [
+      1.8433270447606231,
+      1.3689200164654547
+    ],
+    "study_b_alone_omega": [
+      [
+        1.463488493897572,
+        0.09849502113404406
+      ],
+      [
+        0.09849502113404406,
+        0.043921298985496335
+      ]
+    ],
+    "subjects": [
+      40,
+      40
+    ]
+  }
+}

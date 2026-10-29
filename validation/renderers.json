@@ -736,5 +736,10 @@
    "full"
   ],
   "write": true
+ },
+ {
+  "script": "render_population_prior.py",
+  "args": [],
+  "write": true
  }
 ]
