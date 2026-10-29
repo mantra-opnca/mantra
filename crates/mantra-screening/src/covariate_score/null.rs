@@ -22,6 +22,9 @@ pub struct NullFit {
     pub held: Option<HeldParameterRequest>,
     pub conditional_hessian_audit: Option<ConditionalHessianAudit>,
     pub approximation: MarginalApproximation,
+    /// The digest of the population prior the fit was a maximum a posteriori fit under (issue
+    /// #202); a score test is the likelihood's and refuses one.
+    pub population_prior: Option<String>,
 }
 
 impl From<&FitResult> for NullFit {
@@ -45,6 +48,7 @@ impl From<&FitResult> for NullFit {
             held: fit.held.clone(),
             conditional_hessian_audit: fit.conditional_hessian_audit.clone(),
             approximation,
+            population_prior: fit.population_prior.as_ref().map(|r| r.digest.clone()),
         }
     }
 }
@@ -62,6 +66,7 @@ macro_rules! structured_null {
                     held: None,
                     conditional_hessian_audit: fit.conditional_hessian_audit.clone(),
                     approximation: MarginalApproximation::LaplaceContinuous,
+                    population_prior: fit.population_prior.as_ref().map(|r| r.digest.clone()),
                 }
             }
         }

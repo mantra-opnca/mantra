@@ -181,6 +181,10 @@ pub(crate) struct RegularizedField<F> {
     pub(crate) metric: MetricTensor,
     pub(crate) ridge: f64,
     pub(crate) spectrum: MetricSpectrum,
+    /// The metric at the fitted point before any ridge, with its chart units: what a
+    /// prior-informed report's posterior curvature adds the prior to (issue #202).
+    pub(crate) unregularized: Matrix,
+    pub(crate) units: Vec<ChartUnit>,
 }
 
 /// [`escalate_ridge_shaped`] of the field's own metric.
@@ -214,6 +218,7 @@ pub(crate) fn escalate_ridge_shaped<F: MetricFieldAdapter>(
     if let Some(reference) = &mut reference {
         shape(&mut reference.values);
     }
+    let unregularized_values = values.clone();
     let RegularizedMatrix {
         metric,
         ridge,
@@ -238,6 +243,8 @@ pub(crate) fn escalate_ridge_shaped<F: MetricFieldAdapter>(
         metric,
         ridge,
         spectrum,
+        unregularized: unregularized_values,
+        units,
     })
 }
 

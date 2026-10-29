@@ -301,6 +301,13 @@ pub fn screen_covariates(
 ) -> Result<CovariateScreen> {
     request.validate()?;
     package.validate()?;
+    if let Some(digest) = &fit.population_prior {
+        return Err(MantraError::Validation(format!(
+            "the null is a maximum a posteriori fit under the population prior sha256:{digest}; a \
+             score test is the likelihood's, at the likelihood's own fitted null, and is not \
+             offered at a posterior mode (issue #202)"
+        )));
+    }
     validate_fit_structure(&package.scientific_model, &fit.model, fit.held.as_ref())?;
     let source_model_hash = package.semantic_hash()?;
     let mut fitted_package = package.clone();

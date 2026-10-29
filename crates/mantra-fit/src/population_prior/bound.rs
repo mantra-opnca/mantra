@@ -20,7 +20,6 @@ pub(crate) enum VectorOrder {
     /// The layout's chart order (`JointCoordinates`'s flat values).
     Chart,
     /// The closures' theta order (`CoordinateLayout::to_theta_order`): the uncertainty fields'.
-    #[cfg_attr(not(test), allow(dead_code))]
     Theta,
 }
 
@@ -236,6 +235,11 @@ impl BoundPopulationPrior {
             }
         }
         Ok(())
+    }
+
+    /// Adds the exact Hessian of `-log pi` at `x` to `hessian`.
+    pub(crate) fn add_hessian(&self, x: &[f64], hessian: &mut [Vec<f64>]) -> Result<()> {
+        self.add_local(x, hessian, |local| &local.hessian)
     }
 
     /// Adds the prior's positive semidefinite metric contribution at `x` to `metric`: a Gaussian's

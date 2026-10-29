@@ -330,7 +330,10 @@ fn an_experimental_entry_point_refuses_a_prior_by_name() {
     )
     .unwrap_err()
     .to_string();
-    assert!(error.contains("does not read a population prior"), "{error}");
+    assert!(
+        error.contains("does not read a population prior"),
+        "{error}"
+    );
 }
 
 /// The package with `fit`'s parameter values and Omega, perturbed by `edit`, compiled.
@@ -716,4 +719,96 @@ fn the_iterative_two_stage_map_em_reaches_the_trust_region_s_map() {
             );
         }
     }
+}
+
+fn lmm_package() -> mantra_model::ModelPackage {
+    let bytes = std::fs::read(root().join("validation/design_information/fixtures/lmm.model.json"))
+        .unwrap();
+    load_model_package(&bytes).unwrap().package
+}
+
+#[test]
+fn posterior_local_is_the_gaussian_update_s_precision_and_frequentist_calibration_is_refused() {
+    let (observations, population) = lmm_data(30, 202);
+    let mean = [8.0, 0.9];
+    let c = [[0.04, 0.002], [0.002, 0.0025]];
+    let fit = fit_with_optimizer(
+        OptimizerKind::Rtr,
+        &lmm((9.0, 0.7)),
+        &population,
+        &RuntimePolicy::default(),
+        &config(prior(mean, c)),
+    )
+    .unwrap();
+    // The exact observed Laplace Hessian: on the linear model its (A, B) block is the GLS
+    // precision H_D at the fit's Omega and sigma, and the prior adds C^-1 there. So the (A, B)
+    // block of the inverse of the posterior's covariance is H_D + C^-1, whatever the cross terms
+    // with the variances.
+    let request = mantra_fit::ParameterUncertaintyRequest::default();
+    let report = mantra_fit::estimate_parameter_uncertainty(
+        &lmm_package(),
+        &fit,
+        &population,
+        &RuntimePolicy::default(),
+        &request,
+    )
+    .unwrap();
+    let posterior = report.posterior_local.as_ref().expect("a posterior block");
+    assert!(posterior.qualified());
+    let (_, h_d, _) = estimate_and_gls(&fit, &observations);
+    let c_inverse =
+        reference_matrix_inverse(&c.iter().map(|row| row.to_vec()).collect::<Vec<_>>()).unwrap();
+    let precision = |summary: &mantra_fit::MatrixSummary| {
+        reference_matrix_inverse(summary.covariance.as_ref().unwrap()).unwrap()
+    };
+    let posterior_precision = precision(&posterior.coordinate_matrix_summary);
+    for i in 0..2 {
+        for j in 0..2 {
+            let expected = h_d[i][j] + c_inverse[i][j];
+            assert!(
+                (posterior_precision[i][j] - expected).abs() < 1e-5 * expected.abs().max(h_d[i][i]),
+                "posterior precision [{i}][{j}]: {} vs {expected}",
+                posterior_precision[i][j]
+            );
+        }
+    }
+    // At the posterior mode the likelihood is not stationary: here its observed Hessian is not
+    // positive definite, takes a ridge, and could not qualify a report, which the posterior's
+    // curvature (positive definite, no ridge) does.
+    assert_eq!(
+        report.metric_spectrum.outcome,
+        mantra_fit::MetricOutcome::RegularizedIndefinite
+    );
+    assert!(report.provenance.effective_relative_ridge > 0.0);
+    assert_eq!(posterior.effective_relative_ridge, 0.0);
+    assert!(report.qualification.qualified);
+    assert!(report
+        .coordinate_matrix_summary
+        .method
+        .starts_with(mantra_fit::population_prior::LIKELIHOOD_METRIC_AT_POPULATION_PRIOR_MODE));
+    // Draws, dOFV and SIR are calibrated for a likelihood and refused by name.
+    let draws = mantra_fit::ParameterUncertaintyRequest {
+        draws: Some(mantra_fit::UncertaintyDrawRequest::default()),
+        ..request.clone()
+    };
+    let error = mantra_fit::estimate_parameter_uncertainty(
+        &lmm_package(),
+        &fit,
+        &population,
+        &RuntimePolicy::default(),
+        &draws,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("maximum a posteriori"), "{error}");
+    let error = mantra_fit::estimate_sir_uncertainty(
+        &lmm_package(),
+        &fit,
+        &population,
+        &RuntimePolicy::default(),
+        &mantra_fit::SirRequest::default(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("maximum a posteriori"), "{error}");
 }

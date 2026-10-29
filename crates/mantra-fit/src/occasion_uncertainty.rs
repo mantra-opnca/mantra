@@ -173,6 +173,10 @@ pub struct OccasionParameterUncertaintyReport {
     /// #283). Absent where every mode search converged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block_evaluations: Option<mantra_information::BlockEvaluationReport>,
+    /// The local Gaussian approximation of the posterior of a fit under a population prior
+    /// (issue #202), which then qualifies the report. Absent for every fit without a prior.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub posterior_local: Option<crate::population_prior::PosteriorLocalReport>,
 }
 
 fn regularized_occasion_field_and_metric<'a>(
@@ -220,6 +224,12 @@ fn estimate_occasion_parameter_uncertainty_in_region(
     request: &OccasionParameterUncertaintyRequest,
 ) -> Result<OccasionParameterUncertaintyReport> {
     request.validate()?;
+    crate::population_prior::posterior::refuse_frequentist_calibration(
+        fit.population_prior.as_deref(),
+        request.draws.is_some(),
+        request.d_ofv.is_some(),
+        "the structured parameter uncertainty",
+    )?;
     let (source_model_hash, fitted_model_hash, model) =
         compile_unheld_fit(package, &fit.model, population)?;
     if model.occasion_block.is_none() {
@@ -250,6 +260,8 @@ fn estimate_occasion_parameter_uncertainty_in_region(
         metric,
         ridge: effective_ridge,
         spectrum,
+        unregularized,
+        units,
     } = regularized_occasion_field_and_metric(&model, population, policy, request)?;
     let run = run_uncertainty(
         &field,
@@ -298,7 +310,38 @@ fn estimate_occasion_parameter_uncertainty_in_region(
         && fit_qualification.no_subject_failures
         && fit_qualification.no_non_converged_subjects
         && fit_qualification.no_boundary_diagnostics;
-    let qualified = run.qualified(fit_qualified, spectrum.outcome);
+    // Issue #202: a prior-informed fit's report is qualified by its posterior's curvature.
+    let posterior_local = match fit.population_prior.as_deref() {
+        Some(record) => {
+            let coordinates = field.coordinates()?;
+            let point = crate::read_coordinates(&model)?;
+            let layout = point.layout();
+            Some(crate::population_prior::posterior::posterior_local(
+                crate::population_prior::posterior::PosteriorInputs {
+                    record,
+                    plan: &model,
+                    layout,
+                    order: crate::population_prior::VectorOrder::Chart,
+                    likelihood: &unregularized,
+                    units: &units,
+                    coordinates: &coordinates,
+                    coordinate_names: run.parameter_names.clone(),
+                    natural_names: run.parameter_names.clone(),
+                    natural_jacobian: &run.fitted_point.natural_jacobian,
+                    regularization: &request.regularization,
+                },
+            )?)
+        }
+        None => None,
+    };
+    let qualified = run.qualified(
+        fit_qualified,
+        posterior_local
+            .as_ref()
+            .map_or(spectrum.outcome, |posterior| {
+                posterior.metric_spectrum.outcome
+            }),
+    );
     let diagnostics = unqualified_diagnostics(
         qualified,
         "occasion_parameter_uncertainty_unqualified",
@@ -320,7 +363,7 @@ fn estimate_occasion_parameter_uncertainty_in_region(
         block_evaluations,
         ..
     } = run;
-    let matrices = matrix_summaries(
+    let mut matrices = matrix_summaries(
         parameter_names.clone(),
         parameter_names,
         coordinate_covariance,
@@ -328,6 +371,15 @@ fn estimate_occasion_parameter_uncertainty_in_region(
         &draws,
         request.draws.is_some(),
     );
+    if posterior_local.is_some() {
+        for summary in [&mut matrices.coordinate, &mut matrices.natural] {
+            summary.method = format!(
+                "{}: {}",
+                crate::population_prior::LIKELIHOOD_METRIC_AT_POPULATION_PRIOR_MODE,
+                summary.method
+            );
+        }
+    }
     Ok(OccasionParameterUncertaintyReport {
         schema_version: OCCASION_PARAMETER_UNCERTAINTY_REPORT_SCHEMA.into(),
         status: if qualified {
@@ -376,6 +428,7 @@ fn estimate_occasion_parameter_uncertainty_in_region(
         },
         metric_spectrum: spectrum,
         block_evaluations,
+        posterior_local,
     })
 }
 

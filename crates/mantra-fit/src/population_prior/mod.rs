@@ -12,6 +12,7 @@ pub mod document;
 pub(crate) mod families;
 pub mod inverse_wishart;
 pub(crate) mod linear;
+pub mod posterior;
 pub mod record;
 pub(crate) mod resolve;
 #[cfg(test)]
@@ -25,6 +26,7 @@ pub use document::{
     ScalarFamily, StudentTDispersion, POPULATION_PRIOR_SCHEMA,
 };
 pub use inverse_wishart::InverseWishartSummaries;
+pub use posterior::{PosteriorLocalReport, LIKELIHOOD_METRIC_AT_POPULATION_PRIOR_MODE};
 pub use record::{
     PopulationPriorCheck, PopulationPriorComponents, PopulationPriorFactorCheck,
     PopulationPriorFactorDetails, PopulationPriorFactorValue, PopulationPriorRecord,

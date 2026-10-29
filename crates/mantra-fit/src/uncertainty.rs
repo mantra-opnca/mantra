@@ -439,6 +439,11 @@ pub struct ParameterUncertaintyReport {
     /// #283). Absent where every mode search converged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block_evaluations: Option<mantra_information::BlockEvaluationReport>,
+    /// The local Gaussian approximation of the posterior of a fit under a population prior
+    /// (issue #202): what qualifies such a report, its other covariance being the likelihood's at
+    /// the posterior mode. Absent for every fit without a prior.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub posterior_local: Option<crate::population_prior::PosteriorLocalReport>,
 }
 
 pub fn validate_fit_structure(
@@ -1068,6 +1073,12 @@ pub fn estimate_parameter_uncertainty(
     request: &ParameterUncertaintyRequest,
 ) -> Result<ParameterUncertaintyReport> {
     request.validate()?;
+    crate::population_prior::posterior::refuse_frequentist_calibration(
+        fit.population_prior.as_deref(),
+        request.draws.is_some(),
+        request.d_ofv.is_some(),
+        "estimate_parameter_uncertainty",
+    )?;
     let (source_model_hash, fitted_model_hash, model) =
         compile_fitted_plan(package, fit, population)?;
     let RegularizedField {
@@ -1075,6 +1086,8 @@ pub fn estimate_parameter_uncertainty(
         metric,
         ridge: effective_ridge,
         spectrum,
+        unregularized,
+        units,
     } = regularized_field_and_metric(
         &model,
         population,
@@ -1132,9 +1145,33 @@ pub fn estimate_parameter_uncertainty(
         && fit_qualification.all_subjects_evaluated
         && fit_qualification.no_subject_failures
         && fit_qualification.no_boundary_diagnostics;
+    // Issue #202: a prior-informed fit's report is qualified by its posterior's curvature.
+    let posterior_local = match fit.population_prior.as_deref() {
+        Some(record) => Some(crate::population_prior::posterior::posterior_local(
+            crate::population_prior::posterior::PosteriorInputs {
+                record,
+                plan: &model,
+                layout: crate::read_coordinates(&model)?.layout(),
+                order: crate::population_prior::VectorOrder::Theta,
+                likelihood: &unregularized,
+                units: &units,
+                coordinates: &coordinates,
+                coordinate_names: coordinate_names.clone(),
+                natural_names: parameter_names.clone(),
+                natural_jacobian: &fitted_point.natural_jacobian,
+                regularization: &request.regularization,
+            },
+        )?),
+        None => None,
+    };
+    let qualifying_outcome = posterior_local
+        .as_ref()
+        .map_or(spectrum.outcome, |posterior| {
+            posterior.metric_spectrum.outcome
+        });
     let qualified = qualified(
         fit_qualified,
-        spectrum.outcome,
+        qualifying_outcome,
         draw_qualification.as_ref(),
         d_ofv.as_ref(),
     );
@@ -1200,7 +1237,28 @@ pub fn estimate_parameter_uncertainty(
         },
         metric_spectrum: spectrum,
         block_evaluations,
-    })
+        posterior_local,
+    }
+    .with_likelihood_block_named())
+}
+
+impl ParameterUncertaintyReport {
+    /// Under a population prior, names the likelihood-only covariance for what it is.
+    fn with_likelihood_block_named(mut self) -> Self {
+        if self.posterior_local.is_some() {
+            for summary in [
+                &mut self.coordinate_matrix_summary,
+                &mut self.natural_matrix_summary,
+            ] {
+                summary.method = format!(
+                    "{}: {}",
+                    crate::population_prior::LIKELIHOOD_METRIC_AT_POPULATION_PRIOR_MODE,
+                    summary.method
+                );
+            }
+        }
+        self
+    }
 }
 
 #[cfg(test)]

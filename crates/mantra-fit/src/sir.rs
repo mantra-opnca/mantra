@@ -971,6 +971,15 @@ pub fn estimate_sir_uncertainty(
     request: &SirRequest,
 ) -> Result<SirReport> {
     request.validate()?;
+    if fit.population_prior.is_some() {
+        return Err(mantra_types::MantraError::Validation(
+            "estimate_sir_uncertainty: the fit is a maximum a posteriori fit under a population \
+             prior; SIR's proposal and its dOFV test are calibrated for a likelihood, and its \
+             draws are not posterior samples (issue #202; the parameter uncertainty report's \
+             posterior_local is the posterior's local approximation)"
+                .into(),
+        ));
+    }
     let (source_model_hash, fitted_model_hash, model) =
         compile_fitted_plan(package, fit, population)?;
     let (kind, operator, block_decouple_source) = match request.proposal_source {
@@ -996,6 +1005,7 @@ pub fn estimate_sir_uncertainty(
         metric,
         ridge: effective_ridge,
         spectrum,
+        ..
     } = regularized_field_and_metric_shaped_for(
         &model,
         population,
@@ -1738,6 +1748,7 @@ pub fn estimate_sir_uncertainty(
         },
         metric_spectrum: spectrum,
         block_evaluations: block_record.clone(),
+        posterior_local: None,
     };
     let iterations_executed = iterations.len();
     let criterion = match request.stopping {

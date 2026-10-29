@@ -766,16 +766,8 @@ fn run(mut episode: Episode<'_>, mut point: Point) -> Result<FirstOrderFitResult
             stop.name()
         ));
     }
-    let population_prior = match (&episode.prior, &point.prior) {
-        (Some(prior), Some(_)) => Some(Box::new(prior.record(
-            &point.theta,
-            episode.law.objective_name(),
-            point.likelihood(),
-        )?)),
-        _ => None,
-    };
     let plan = point.plan;
-    let mut result = finish(
+    let result = finish(
         &episode,
         plan,
         point.evaluation,
@@ -787,10 +779,6 @@ fn run(mut episode: Episode<'_>, mut point: Point) -> Result<FirstOrderFitResult
         spectrum,
         diagnostics,
     );
-    if population_prior.is_some() {
-        result.metric.push_str(crate::population_prior::METRIC_NOTE);
-    }
-    result.population_prior = population_prior;
     Ok(result)
 }
 
@@ -809,12 +797,29 @@ fn finish(
 ) -> FirstOrderFitResult {
     let rules = episode.rules.clone();
     let mut boundary_diagnostics = boundary_diagnostics;
+    // The episode's MAP target (issue #202): the law's value plus the prior, with its parts.
+    let population_prior = match (&episode.prior, evaluation.value) {
+        (Some(prior), Some(likelihood)) if finite_accepted_point => episode
+            .map
+            .theta_of(&plan)
+            .and_then(|theta| prior.record(&theta, episode.law.objective_name(), likelihood))
+            .map(Box::new)
+            .map_err(|error| {
+                boundary_diagnostics.push(format!(
+                    "the population prior's record could not be formed at the fitted point: \
+                     {error}"
+                ))
+            })
+            .ok(),
+        _ => None,
+    };
     let uncertainty = match super::uncertainty::first_order_uncertainty(
         &plan,
         &evaluation,
         &episode.layout,
         &theta_units(&plan, &episode.layout),
         converged,
+        population_prior.as_deref(),
     ) {
         Ok(uncertainty) => uncertainty,
         Err(error) => {
@@ -831,11 +836,16 @@ fn finish(
         optimizer: OptimizerKind::FullFisherRaoTrustRegion.name().into(),
         metric: format!(
             "{} ({} variant) of the {} law, unmodified where it factors with full rank, else \
-             under the relative chart-unit ridge schedule; step control {}",
+             under the relative chart-unit ridge schedule; step control {}{}",
             METRIC,
             episode.variant.name(),
             episode.law.objective_name(),
-            rules.step_control.name()
+            rules.step_control.name(),
+            if episode.prior.is_some() {
+                crate::population_prior::METRIC_NOTE
+            } else {
+                ""
+            }
         ),
         step_control: rules.step_control,
         rules,
@@ -856,7 +866,7 @@ fn finish(
         uncertainty,
         conditional_modes,
         conditional_hessian_audit,
-        population_prior: None,
+        population_prior,
     }
 }
 

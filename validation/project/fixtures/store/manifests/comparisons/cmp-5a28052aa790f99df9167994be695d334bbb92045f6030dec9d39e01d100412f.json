@@ -1,6 +1,6 @@
 {
   "schema_version": "mantra.comparison/v1alpha1",
-  "comparison_id": "cmp:d557b1270e307a4e664812ab86a9ca4e5d2f02aea4d721aca1607fdb089ad196",
+  "comparison_id": "cmp:5a28052aa790f99df9167994be695d334bbb92045f6030dec9d39e01d100412f",
   "reference": "import-20261017-120000-0001",
   "candidates": [
     {
@@ -147,6 +147,19 @@
       "candidates": {
         "import-20261017-120000-0002": "metric operator full_observed_laplace_hessian; request chart model_declared_product; declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky; spectrum of full observed Laplace Hessian",
         "import-20261017-120000-0004": "metric operator full_observed_laplace_hessian; request chart model_declared_product; declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky; spectrum of full observed Laplace Hessian"
+      }
+    },
+    {
+      "rule": "population_prior",
+      "gates": [
+        "ranking",
+        "uncertainty"
+      ],
+      "holds": true,
+      "reference": "none",
+      "candidates": {
+        "import-20261017-120000-0002": "none",
+        "import-20261017-120000-0004": "none"
       }
     }
   ],

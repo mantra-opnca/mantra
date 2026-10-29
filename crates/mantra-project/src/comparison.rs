@@ -59,10 +59,14 @@ pub enum CheckRule {
     ParameterCharts,
     /// The metric operator, chart and provenance of the uncertainty report.
     UncertaintyDefinition,
+    /// The population prior a fit maximized the posterior under, by digest, or none (issue
+    /// #202): objectives under different priors, or one with and one without, are different
+    /// functions and are neither ranked nor set side by side.
+    PopulationPrior,
 }
 
 impl CheckRule {
-    pub const ALL: [CheckRule; 7] = [
+    pub const ALL: [CheckRule; 8] = [
         Self::DataCut,
         Self::EffectiveObservations,
         Self::ObjectiveDeclaration,
@@ -70,6 +74,7 @@ impl CheckRule {
         Self::NumericalMode,
         Self::ParameterCharts,
         Self::UncertaintyDefinition,
+        Self::PopulationPrior,
     ];
 
     pub fn word(self) -> &'static str {
@@ -81,6 +86,7 @@ impl CheckRule {
             Self::NumericalMode => "numerical mode",
             Self::ParameterCharts => "parameter charts",
             Self::UncertaintyDefinition => "uncertainty definition",
+            Self::PopulationPrior => "population prior",
         }
     }
 
@@ -683,6 +689,15 @@ impl FitRecord {
             Self::Population(r) => r.conditional_hessian_audit.as_ref(),
             Self::Occasion(r) => r.conditional_hessian_audit.as_ref(),
         }
+    }
+
+    /// The digest of the population prior the fit maximized the posterior under, if any.
+    pub fn population_prior(&self) -> Option<&str> {
+        match self {
+            Self::Population(r) => r.population_prior.as_ref(),
+            Self::Occasion(r) => r.population_prior.as_ref(),
+        }
+        .map(|record| record.digest.as_str())
     }
 
     pub fn has_uncertainty(&self) -> bool {
@@ -1499,6 +1514,12 @@ pub fn check_values(
     values.insert(
         CheckRule::UncertaintyDefinition,
         fit_uncertainty_definition(&fit.result),
+    );
+    values.insert(
+        CheckRule::PopulationPrior,
+        fit.result
+            .population_prior()
+            .map_or_else(|| "none".to_string(), |digest| format!("sha256:{digest}")),
     );
     CheckValues {
         values,

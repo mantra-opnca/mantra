@@ -51,6 +51,11 @@ pub struct FirstOrderUncertainty {
     pub parameter_summaries: Vec<ParameterSummary>,
     pub coordinate_matrix_summary: MatrixSummary,
     pub natural_matrix_summary: MatrixSummary,
+    /// Under a population prior (issue #202): the inverse of the law's Fisher information plus
+    /// the prior's exact Hessian, which then qualifies the report; the covariance above is the
+    /// law's alone at the posterior mode. Absent without a prior.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub posterior_local: Option<crate::population_prior::PosteriorLocalReport>,
 }
 
 const COVARIANCE_METHOD: &str =
@@ -64,6 +69,7 @@ pub(crate) fn first_order_uncertainty(
     layout: &FirstOrderParameterLayout,
     units: &[ChartUnit],
     converged: bool,
+    population_prior: Option<&crate::population_prior::PopulationPriorRecord>,
 ) -> Result<Option<FirstOrderUncertainty>> {
     let Some(fisher) = evaluation
         .fisher
@@ -113,11 +119,36 @@ pub(crate) fn first_order_uncertainty(
             .map(|i| natural_covariance[i][i])
             .collect::<Vec<_>>(),
     );
-    let natural_names = parameters
+    let natural_names: Vec<String> = parameters
         .iter()
         .map(|descriptor| descriptor.parameter.clone())
         .collect();
-    let qualified = converged && regularized.spectrum.outcome.qualifies();
+    let posterior_local = match population_prior {
+        Some(record) => {
+            let point = crate::read_coordinates(plan)?;
+            Some(crate::population_prior::posterior::posterior_local(
+                crate::population_prior::posterior::PosteriorInputs {
+                    record,
+                    plan,
+                    layout: point.layout(),
+                    order: crate::population_prior::VectorOrder::Theta,
+                    likelihood: &fisher.values,
+                    units,
+                    coordinates: &coordinates,
+                    coordinate_names: layout.parameters.clone(),
+                    natural_names: natural_names.clone(),
+                    natural_jacobian: &fitted_point.natural_jacobian,
+                    regularization: &schedule,
+                },
+            )?)
+        }
+        None => None,
+    };
+    let qualified = converged
+        && match &posterior_local {
+            Some(posterior) => posterior.qualified(),
+            None => regularized.spectrum.outcome.qualifies(),
+        };
     Ok(Some(FirstOrderUncertainty {
         objective_name,
         metric,
@@ -136,5 +167,6 @@ pub(crate) fn first_order_uncertainty(
         metric_spectrum: regularized.spectrum,
         fitted_point,
         parameter_summaries,
+        posterior_local,
     }))
 }
