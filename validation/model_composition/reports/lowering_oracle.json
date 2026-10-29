@@ -266,6 +266,12 @@
       "subjects": 2
     },
     {
+      "fixture": "fixtures/one_compartment_lag_proportional.model.json",
+      "kind": "mammillary_linear",
+      "reason": "unsupported feature: a mammillary_linear component cannot be written as a generic_ode exactly: a closed-form absorption submodel has no ODE form here (issue #34)",
+      "status": "refused"
+    },
+    {
       "accepted_shapes": [
         "intravenous bolus"
       ],
