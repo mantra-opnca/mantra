@@ -99,18 +99,20 @@ evidence-age *args:
 
 # On demand (issue #234): the recovery, uncertainty and Laplace-exactness tests that take over ~10 s each
 # in a debug build and are `#[ignore = "heavy: run with just check-heavy"]` so `check` stays a fast gate.
-# Release build; run it before closing anything that touches mantra-fit's population-mixture, group/period
-# Measured at issue #174: the tests run 15 min (240 test binaries, serially; `likelihood_library_recovery`
-# is 8 min of it and `tte_validation` 4); the release build before them is a few minutes warm and 47
-# min after a change under every crate.
-# chain, likelihood-library, MBMA or TTE code paths.
+# Run it before closing anything that touches mantra-fit's population-mixture, group/period chain,
+# likelihood-library, MBMA or TTE code paths.
+# Built under the `heavy` profile (issue #313): opt-level 3 without `release`'s thin LTO and
+# codegen-units = 1, which took 75 min to build the test binaries after an engine change. Measured at
+# issue #313: the build is 8 min cold and about 1 min after a change to mantra-engine's interface; the
+# tests run 21 min (416 test binaries, serially; `likelihood_library_recovery` is 9.5 min of it and
+# `tte_validation` 6), about 8% slower than the same tests built under `release`.
 # Only the targets that can hold a test are built (library and binary unit tests, `tests/`). Without
-# the target flags `cargo test` also builds all 155 examples in release, none of which has a test:
+# the target flags `cargo test` also builds all 155 examples optimized, none of which has a test:
 # about an hour of a cold build on this machine, measured at issue #275.
 # A test ignored for any other reason is named `on_demand_*` and run by its own recipe
 # (`validation/scripts/check_test_rules.py`), so this recipe skips it.
 check-heavy:
-    cargo test --workspace --release --lib --bins --tests -- --ignored --skip on_demand_
+    cargo test --workspace --profile heavy --lib --bins --tests -- --ignored --skip on_demand_
 
 # Test coverage of the production sources (issue #174): the tests `just check` runs, instrumented by
 # `cargo llvm-cov` (`cargo install cargo-llvm-cov --locked`; `llvm-tools-preview` is in

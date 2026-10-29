@@ -83,3 +83,12 @@ inherits = "release"
 debug = true
 lto = false
 codegen-units = 16
+
+# Used only by `just check-heavy` (issue #313). Keeps opt-level = 3 from `release`, which the heavy
+# recovery and uncertainty fits need, but drops thin LTO and codegen-units = 1: those made the build of
+# the ~240 test executables take 75 min. `release` keeps them for the shipped binary and timing evidence.
+[profile.heavy]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
