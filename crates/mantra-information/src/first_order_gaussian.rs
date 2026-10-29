@@ -43,8 +43,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::first_order_marginal::{
-    law_information, law_scale, record_terms_at, require_first_order_information, solve,
-    subject_law, subject_records, subject_records_at, FirstOrderInformationVariant,
+    law_information, law_scale, record_terms_at, require_first_order_law, solve,
+    subject_law_tiered, subject_records_at, subject_records_tiered, FirstOrderInformationVariant,
     FirstOrderRecordCounts, FirstOrderUnsupportedRecordState, LawScale, Layout, ModeLinearization,
     RecordTermFailure, RecordTerms, SubjectLaw, FIRST_ORDER_COVARIANCE_NOT_POSITIVE_DEFINITE,
 };
@@ -140,6 +140,10 @@ pub enum FirstOrderBlock {
     Fixed,
     Residual,
     Omega,
+    /// The occasion block's Pi (issue #315).
+    Pi,
+    /// The period block's Rho (issue #315).
+    Rho,
 }
 
 /// One block's span of the layout, `[start, end)`.
@@ -301,17 +305,36 @@ pub fn first_order_gaussian_declaration(
         stated on ln y and the value adds ln y per such record (the density of the original \
         data); log_scale_value omits it"
         .into();
-    let supported_hierarchy = "single-level subject Gaussian random effects".into();
+    let occasions = point == LinearizationPoint::Zero && model.occasion_block.is_some();
+    let supported_hierarchy = if occasions {
+        "subject Gaussian random effects with occasion-level (and period-level) Gaussian random \
+         effects nested within the subject (issue #315)"
+    } else {
+        "single-level subject Gaussian random effects"
+    }
+    .into();
     match point {
         LinearizationPoint::Zero => FirstOrderObjectiveDeclaration {
             objective_name: FIRST_ORDER_GAUSSIAN_OBJECTIVE.into(),
             linearization: point,
             observation_scales,
             normalization,
-            linearization_point: point.description().into(),
-            random_effect_treatment: "marginalized to first order: linearized in eta at eta = 0, \
-                V = J Omega J^T + R; not the Laplace marginal"
-                .into(),
+            linearization_point: if occasions {
+                "eta = 0 and every occasion's (and period's) kappa = 0"
+            } else {
+                point.description()
+            }
+            .into(),
+            random_effect_treatment: if occasions {
+                "marginalized to first order: linearized in eta and every occasion's (and \
+                 period's) kappa at zero, V = J blockdiag(Omega, Pi x K, Rho x M) J^T + R over \
+                 the subject's K occasion and M period groups, carry-over between occasions in J; \
+                 not the Laplace marginal"
+            } else {
+                "marginalized to first order: linearized in eta at eta = 0, V = J Omega J^T + R; \
+                 not the Laplace marginal"
+            }
+            .into(),
             supported_hierarchy,
             residual_variance: "R = diag(Var(y | mu)) at eta = 0, the observation variance; not \
                 the 1 / fisher_weight working variance"
@@ -416,30 +439,56 @@ pub fn first_order_gaussian_layout(
     }
     let p = layout.p();
     let r = layout.free_residual.len();
+    let omega_end = p + r + model.omega_coordinate_dimension();
+    let mut blocks = vec![
+        FirstOrderBlockSpan {
+            block: FirstOrderBlock::Fixed,
+            start: 0,
+            end: p,
+        },
+        FirstOrderBlockSpan {
+            block: FirstOrderBlock::Residual,
+            start: p,
+            end: p + r,
+        },
+        FirstOrderBlockSpan {
+            block: FirstOrderBlock::Omega,
+            start: p + r,
+            end: omega_end,
+        },
+    ];
+    let mut chart = format!(
+        "{}; residual: {}; omega: log-cholesky",
+        model.free_fixed_chart_description(),
+        model.free_residual_coordinate_labels().join(", ")
+    );
+    // The occasion and period tiers' coordinates after Omega's (issue #315), as the closures'
+    // theta order puts them.
+    let pi_end = omega_end
+        + model
+            .occasion_block
+            .as_ref()
+            .map_or(0, |_| model.pi_coordinate_dimension());
+    if pi_end > omega_end {
+        blocks.push(FirstOrderBlockSpan {
+            block: FirstOrderBlock::Pi,
+            start: omega_end,
+            end: pi_end,
+        });
+        chart.push_str("; pi: log-cholesky");
+    }
+    if layout.dimension > pi_end {
+        blocks.push(FirstOrderBlockSpan {
+            block: FirstOrderBlock::Rho,
+            start: pi_end,
+            end: layout.dimension,
+        });
+        chart.push_str("; rho: log-cholesky");
+    }
     Ok(FirstOrderParameterLayout {
         parameters,
-        blocks: vec![
-            FirstOrderBlockSpan {
-                block: FirstOrderBlock::Fixed,
-                start: 0,
-                end: p,
-            },
-            FirstOrderBlockSpan {
-                block: FirstOrderBlock::Residual,
-                start: p,
-                end: p + r,
-            },
-            FirstOrderBlockSpan {
-                block: FirstOrderBlock::Omega,
-                start: p + r,
-                end: layout.dimension,
-            },
-        ],
-        chart: format!(
-            "{}; residual: {}; omega: log-cholesky",
-            model.free_fixed_chart_description(),
-            model.free_residual_coordinate_labels().join(", ")
-        ),
+        blocks,
+        chart,
     })
 }
 
@@ -476,7 +525,13 @@ pub fn gaussian_law_evaluation(
     want: FirstOrderWant,
     policy: &RuntimePolicy,
 ) -> Result<FirstOrderEvaluation> {
-    require_first_order_information(model, law.objective_name())?;
+    // The law at `eta = 0` linearizes every occasion's kappa too (issue #315); the conditional
+    // and prior-moment laws are single-level.
+    require_first_order_law(
+        model,
+        law.objective_name(),
+        law == GaussianLaw::Linearized(LinearizationPoint::Zero),
+    )?;
     let layout = first_order_gaussian_layout(model)?;
     let dimension = layout.parameters.len();
     let (precomputed, basis) = match law {
@@ -628,8 +683,8 @@ fn subject_outcome(
         .map_err(evaluation_failure)?;
     let plan = bound.as_ref().unwrap_or(model);
     let layout = Layout::of(plan).map_err(evaluation_failure)?;
-    let records =
-        subject_records(plan, subject, policy.generic_ode_solver).map_err(evaluation_failure)?;
+    let (records, tiers) = subject_records_tiered(plan, subject, policy.generic_ode_solver)
+        .map_err(evaluation_failure)?;
     let counts = records.counts;
     let fail = |code, rows, message| Err(Box::new((counts, failure(id, code, rows, message))));
     if let Some(&(_, state)) = records.unsupported.first() {
@@ -860,7 +915,7 @@ fn subject_outcome(
                 residuals.push(residual);
                 terms.push(terms_of);
             }
-            let law = match subject_law(&layout, &terms, id, derivatives) {
+            let law = match subject_law_tiered(&layout, &terms, id, derivatives, tiers) {
                 Ok(law) => law,
                 Err(error) => {
                     let message = error.to_string();

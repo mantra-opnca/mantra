@@ -2,11 +2,16 @@
 //! -> LaplaceContinuous / rtr` as one pipeline, and its hand-over.
 
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
+use mantra_fit::occasion_fit::OccasionInnerTreatment;
+use mantra_fit::pipeline::handover_package;
 use mantra_fit::pipeline::{
     run_pipeline, ContinuationPolicy, PipelineRequest, StageFailurePolicy, StageOutcome,
     StageRequest, DISCARDED_AT_HANDOVER, FIT_PIPELINE_REQUEST_SCHEMA,
 };
-use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind, PopulationObjective};
+use mantra_fit::{
+    fit_any, fit_with_optimizer, FitConfig, LatentStructure, LatentStructureSettings,
+    OptimizerKind, PopulationObjective,
+};
 use mantra_information::FirstOrderInformationVariant;
 use mantra_model::{load_model_package, ExecutableModelPlan, ModelPackage, RuntimePolicy};
 use std::path::PathBuf;
@@ -68,6 +73,7 @@ fn first_order_stage(max_iterations: usize) -> StageRequest {
         continuation: ContinuationPolicy::RequireConverged,
         transfer: Default::default(),
         latent_seed: Default::default(),
+        latent_structure: Default::default(),
     }
 }
 
@@ -84,6 +90,7 @@ fn laplace_stage(id: &str, from: Option<&str>) -> StageRequest {
         continuation: ContinuationPolicy::RequireConverged,
         transfer: Default::default(),
         latent_seed: Default::default(),
+        latent_structure: Default::default(),
     }
 }
 
@@ -335,29 +342,192 @@ fn an_ill_declared_request_is_refused_before_any_stage_runs() {
     refuse(vec![back], "not a later stage");
 }
 
-/// An occasion-level plan has no single-level stage to run: the pipeline refuses it by name and
-/// points at `mantra fit` (issue #185).
+fn package_at(path: &str) -> ModelPackage {
+    load_model_package(&std::fs::read(root().join(path)).unwrap())
+        .unwrap()
+        .package
+}
+
+/// A short structured stage that a later one may start from unconverged.
+fn structured_stage(
+    id: &str,
+    from: Option<&str>,
+    settings: LatentStructureSettings,
+) -> StageRequest {
+    StageRequest {
+        id: id.into(),
+        optimizer: OptimizerKind::Rtr,
+        config: FitConfig {
+            max_iterations: 2,
+            ..FitConfig::default()
+        },
+        from: from.map(String::from),
+        on_failure: StageFailurePolicy::Stop,
+        continuation: ContinuationPolicy::AllowFiniteSeed,
+        transfer: Default::default(),
+        latent_seed: Default::default(),
+        latent_structure: settings,
+    }
+}
+
+/// Issue #315: a marginal stage on an occasion- or group-level plan is its structure's
+/// trust-region fitter, and the stage after it is exactly `fit_any` from the transferred package:
+/// nothing of the source stage reaches it but the transferred values.
 #[test]
-fn an_occasion_level_plan_is_refused_by_name() {
-    let package = load_model_package(
-        &std::fs::read(root().join("fixtures/one_compartment_oral_iov_formulation.model.json"))
-            .unwrap(),
-    )
-    .unwrap()
-    .package;
-    let population = population("fixtures/one_compartment_oral_iov.events.json");
-    let error = run_pipeline(
-        &package,
-        &population,
-        &RuntimePolicy::default(),
-        &request(vec![laplace_stage("laplace", None)]),
-        &compile,
-    )
-    .unwrap_err()
-    .to_string();
-    assert!(
-        error.contains("single-level stages") && error.contains("occasion-level"),
-        "{error}"
+fn a_structured_stage_is_an_ordinary_structured_fit_from_the_transferred_package() {
+    for (model, events, structure, settings) in [
+        (
+            "fixtures/one_compartment_oral_iov_formulation.model.json",
+            "fixtures/one_compartment_oral_iov.events.json",
+            LatentStructure::Occasion,
+            LatentStructureSettings {
+                occasion_inner: Some(OccasionInnerTreatment::WarmStart),
+                ..Default::default()
+            },
+        ),
+        (
+            "fixtures/one_compartment_iv_bolus_group_only.model.json",
+            "fixtures/one_compartment_iv_bolus_group_iov.events.json",
+            LatentStructure::Group,
+            LatentStructureSettings::default(),
+        ),
+    ] {
+        let package = package_at(model);
+        let population = population(events);
+        let policy = RuntimePolicy::default();
+        let result = run_pipeline(
+            &package,
+            &population,
+            &policy,
+            &request(vec![
+                structured_stage("first", None, settings),
+                structured_stage("second", Some("first"), LatentStructureSettings::default()),
+            ]),
+            &compile,
+        )
+        .unwrap();
+        assert_eq!((result.ran, result.failed, result.not_run), (2, 0, 0));
+        let first = result.stage("first").unwrap();
+        let second = result.stage("second").unwrap();
+        for stage in [first, second] {
+            let fit = stage.structured_fit().expect("a structured stage");
+            assert_eq!(fit.latent_structure(), structure);
+            assert!(stage.is_marginal_integral() && stage.marginal_fit().is_none());
+            assert_eq!(stage.header.objective_name, "LaplaceContinuous");
+            assert!(stage.header.cost.objective_evaluations > 0);
+            // A header read back is the one its payload derives.
+            let written = serde_json::to_vec(stage).unwrap();
+            serde_json::from_slice::<mantra_fit::stage::StageResult>(&written)
+                .unwrap()
+                .verified()
+                .unwrap();
+        }
+        assert_eq!(
+            first.header.standing.groups.is_some(),
+            structure == LatentStructure::Group
+        );
+        let record = result.stages[1].transfer_in.as_ref().unwrap();
+        assert_eq!(record.latent_seed, "none");
+        // The direct fit from the package the hand-over wrote.
+        let (transferred, _) = handover_package(first, &package, &Default::default()).unwrap();
+        let direct = fit_any(
+            OptimizerKind::Rtr,
+            &compile(&transferred).unwrap(),
+            &population,
+            &policy,
+            &FitConfig {
+                max_iterations: 2,
+                ..FitConfig::default()
+            },
+            &LatentStructureSettings::default(),
+        )
+        .unwrap();
+        assert_eq!(
+            serde_json::to_value(second.structured_fit().unwrap()).unwrap(),
+            serde_json::to_value(&direct).unwrap(),
+            "{structure:?}"
+        );
+        // The first stage read its settings: the occasion fitter names its inner treatment.
+        if structure == LatentStructure::Occasion {
+            assert!(
+                first.header.optimizer.contains("warm_start"),
+                "{}",
+                first.header.optimizer
+            );
+            assert!(second
+                .header
+                .optimizer
+                .contains("warm_start_with_predictor"));
+        }
+    }
+}
+
+/// A stage not defined for the plan's structure is refused by name before any stage runs
+/// (issue #315): the iterative two-stage stage and the conditional and prior-moment laws are
+/// single-level, every recovery stage is refused on a group-level plan, and the structured
+/// settings are refused where nothing reads them.
+#[test]
+fn a_stage_not_defined_for_the_structure_is_refused_before_any_stage_runs() {
+    let occasion = package_at("fixtures/one_compartment_oral_iov_formulation.model.json");
+    let occasion_population = population("fixtures/one_compartment_oral_iov.events.json");
+    let group = package_at("fixtures/one_compartment_iv_bolus_group_only.model.json");
+    let group_population = population("fixtures/one_compartment_iv_bolus_group_iov.events.json");
+    let refuse =
+        |package: &ModelPackage, population: &SegmentedPopulation, stages, needle: &str| {
+            let error = run_pipeline(
+                package,
+                population,
+                &RuntimePolicy::default(),
+                &request(stages),
+                &compile,
+            )
+            .unwrap_err()
+            .to_string();
+            assert!(error.contains(needle), "{needle}: {error}");
+        };
+    refuse(
+        &occasion,
+        &occasion_population,
+        vec![
+            iterative_two_stage_stage(5),
+            laplace_stage("laplace", Some("its")),
+        ],
+        "iterative-two-stage is not defined for occasion-level plans",
+    );
+    refuse(
+        &group,
+        &group_population,
+        vec![first_order_stage(5), laplace_stage("laplace", Some("fo"))],
+        "full-fisher-rao-trust-region is not defined for group-level plans",
+    );
+    let mut conditional = first_order_stage(5);
+    conditional.config.population_objective =
+        PopulationObjective::FirstOrderConditionalGaussianContinuous {
+            information: FirstOrderInformationVariant::Full,
+        };
+    refuse(
+        &occasion,
+        &occasion_population,
+        vec![conditional],
+        "is defined for single-level plans; this plan is occasion-level",
+    );
+    let settings = LatentStructureSettings {
+        logdet_step: Some(1e-3),
+        ..Default::default()
+    };
+    refuse(
+        &far_start(),
+        &oral_population(),
+        vec![structured_stage("laplace", None, settings)],
+        "latent_structure settings are read only by a marginal stage",
+    );
+    let mut fo = first_order_stage(5);
+    fo.latent_structure = settings;
+    refuse(
+        &occasion,
+        &occasion_population,
+        vec![fo],
+        "latent_structure settings are read only by a marginal stage",
     );
 }
 
@@ -399,6 +569,7 @@ fn iterative_two_stage_stage(max_iterations: usize) -> StageRequest {
         continuation: ContinuationPolicy::AllowFiniteSeed,
         transfer: Default::default(),
         latent_seed: Default::default(),
+        latent_structure: Default::default(),
     }
 }
 

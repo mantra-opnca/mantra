@@ -1446,6 +1446,62 @@ pub(crate) fn omega_log_cholesky_natural_derivatives(
     Ok(omega_derivatives)
 }
 
+/// `d Pi / d c` per free log-Cholesky coordinate of the occasion block's Pi (issue #315), on the
+/// fitters' chart (`free_pi_chart_point`) and expanded to the whole `Pi` (a held cell's
+/// derivative zero), as [`omega_log_cholesky_natural_derivatives`] does for Omega.
+pub(crate) fn pi_log_cholesky_natural_derivatives(
+    model: &ExecutableModelPlan,
+) -> Result<Vec<Vec<Vec<f64>>>> {
+    use mantra_manifolds::CovarianceChart;
+    let point = model.free_pi_chart_point()?;
+    let free = model.pi_free_dimension();
+    Ok(
+        lower_triangle_derivatives(&point, free, model.pi_coordinate_dimension())?
+            .into_iter()
+            .map(|derivative| model.expand_pi_derivative_like(&derivative))
+            .collect(),
+    )
+}
+
+/// The period block's Rho analogue of [`pi_log_cholesky_natural_derivatives`].
+pub(crate) fn rho_log_cholesky_natural_derivatives(
+    model: &ExecutableModelPlan,
+) -> Result<Vec<Vec<Vec<f64>>>> {
+    use mantra_manifolds::CovarianceChart;
+    let point = model.free_rho_chart_point()?;
+    let free = model.rho_free_dimension();
+    Ok(
+        lower_triangle_derivatives(&point, free, model.rho_coordinate_dimension())?
+            .into_iter()
+            .map(|derivative| model.expand_rho_derivative_like(&derivative))
+            .collect(),
+    )
+}
+
+/// The symmetric `d M / d c` of an SPD chart point's natural matrix per log-Cholesky coordinate.
+#[allow(clippy::needless_range_loop)]
+fn lower_triangle_derivatives(
+    point: &mantra_manifolds::SpdPoint,
+    size: usize,
+    dimension: usize,
+) -> Result<Vec<Vec<Vec<f64>>>> {
+    let (_, natural_jacobian) = point.natural_lower_triangle_and_coordinate_jacobian()?;
+    Ok((0..dimension)
+        .map(|a| {
+            let mut derivative = vec![vec![0.0; size]; size];
+            let mut row = 0;
+            for i in 0..size {
+                for j in 0..=i {
+                    derivative[i][j] = natural_jacobian[row][a];
+                    derivative[j][i] = natural_jacobian[row][a];
+                    row += 1;
+                }
+            }
+            derivative
+        })
+        .collect())
+}
+
 /// Per-subject linearization shared by the Omega and residual-error expected-information
 /// operators below: at the given `eta`, the marginal covariance of a subject's *included*
 /// (observed/censored) predictions is approximated as `V = J * Omega * J^T + R`, where `J` is

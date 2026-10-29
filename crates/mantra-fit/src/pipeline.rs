@@ -28,8 +28,10 @@ use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::stage::{fit_stage, LatentSeed, StageCost, StageResult};
+use crate::any_fit::LatentStructureSettings;
+use crate::stage::{fit_stage_with, LatentSeed, StageCost, StageResult};
 use crate::{FitConfig, OptimizerKind};
+use mantra_engine::LatentStructure;
 
 pub const FIT_PIPELINE_REQUEST_SCHEMA: &str = "mantra.fit-pipeline-request/v1alpha1";
 pub const FIT_PIPELINE_RESULT_SCHEMA: &str = "mantra.fit-pipeline-result/v1alpha1";
@@ -82,6 +84,11 @@ pub struct StageRequest {
     /// What the stage does with a latent seed its source hands over (issue #307).
     #[serde(default, skip_serializing_if = "LatentSeedPolicy::is_default")]
     pub latent_seed: LatentSeedPolicy,
+    /// The structured fitter's own settings, for a marginal stage on an occasion- or group-level
+    /// plan (issue #315): the occasion inner treatment and metric density, the log-determinant
+    /// step. Refused by name on a plan or a stage that does not read them.
+    #[serde(default, skip_serializing_if = "LatentStructureSettings::is_default")]
+    pub latent_structure: LatentStructureSettings,
 }
 
 /// An ordered list of stages.
@@ -159,6 +166,75 @@ impl PipelineRequest {
         }
         Ok(())
     }
+
+    /// Refuses, before any stage runs, a stage that is not defined for a plan of `structure`
+    /// (issue #315), naming the stage, the structure and why.
+    pub fn validate_for(&self, structure: LatentStructure) -> Result<()> {
+        for stage in &self.stages {
+            validate_stage_for(
+                &stage.id,
+                stage.optimizer,
+                &stage.config,
+                &stage.latent_structure,
+                structure,
+            )?;
+        }
+        Ok(())
+    }
+}
+
+/// Whether one stage is defined for a plan of `structure` (issue #315). A marginal stage runs the
+/// structure's own fitter, which `rtr` names on every structure; a recovery stage runs where its
+/// law is defined: the first-order Gaussian law at `eta = 0` on single-level and occasion-level
+/// plans, every other recovery law on single-level plans only (the iterative two-stage E-step
+/// reads a single-level conditional covariance, and its M-step has no occasion or group
+/// covariance update; `docs/fit-pipeline.md`). The structured settings are read only by a
+/// marginal stage on a structured plan.
+pub fn validate_stage_for(
+    stage_id: &str,
+    optimizer: OptimizerKind,
+    config: &FitConfig,
+    settings: &LatentStructureSettings,
+    structure: LatentStructure,
+) -> Result<()> {
+    if !optimizer.spec().latent_structures.contains(&structure) {
+        let defined: Vec<&str> = optimizer
+            .spec()
+            .latent_structures
+            .iter()
+            .map(|s| s.name())
+            .collect();
+        let why = match optimizer.spec().objective {
+            crate::ObjectiveSupport::MarginalIntegral => {
+                "rtr fits every latent structure with that structure's trust-region fitter".into()
+            }
+            crate::ObjectiveSupport::FirstOrderGaussian => format!(
+                "the first-order Gaussian law is defined for {} plans",
+                defined.join(" and ")
+            ),
+            crate::ObjectiveSupport::IterativeTwoStageGaussian => {
+                "the iterative two-stage stage reads each subject's single-level conditional \
+                 covariance and updates Omega alone"
+                    .to_string()
+            }
+        };
+        return Err(MantraError::Unsupported(format!(
+            "stage `{stage_id}`: {} is not defined for {} plans: {why} (issue #315)",
+            optimizer.name(),
+            structure.name()
+        )));
+    }
+    if !settings.is_default()
+        && (structure == LatentStructure::SingleLevel || !optimizer.fits_marginal_objective())
+    {
+        return Err(MantraError::Validation(format!(
+            "stage `{stage_id}`: its latent_structure settings are read only by a marginal stage \
+             on an occasion- or group-level plan; this stage is {} on a {} plan (issue #315)",
+            optimizer.name(),
+            structure.name()
+        )));
+    }
+    crate::first_order::validate_population_objective_for(optimizer, config, structure)
 }
 
 /// What the hand-over into a stage wrote and discarded.
@@ -385,9 +461,11 @@ pub fn handover_package(
         converged: source.header.converged,
         objective: source.header.objective_name.clone(),
         conditional_hessian_flagged: source
-            .marginal_fit()
-            .and_then(|fit| fit.conditional_hessian_audit.as_ref())
-            .map(|audit| audit.flagged.len() as u64)
+            .any_fit()
+            .and_then(|fit| {
+                fit.conditional_hessian_audit()
+                    .map(|a| a.flagged.len() as u64)
+            })
             .unwrap_or(0),
         accepted_unconverged: !source.header.converged,
         terminal_reason: Some(source.header.terminal_reason.clone()),
@@ -416,16 +494,10 @@ pub fn run_pipeline(
     compile: &dyn Fn(&ModelPackage) -> Result<ExecutableModelPlan>,
 ) -> Result<PipelineResult> {
     request.validate()?;
-    // Every stage is a single-level stage: an occasion- or group-level plan has no recovery
-    // stage to hand over from and is fitted by `mantra fit` (issue #185).
+    // Every stage runs on the package's own structure, which a transfer never changes; a stage
+    // not defined for it is refused before any stage runs (issue #315).
     let structure = mantra_engine::latent_structure(&compile(package)?, "the fit pipeline")?;
-    if structure != mantra_engine::LatentStructure::SingleLevel {
-        return Err(mantra_types::MantraError::Unsupported(format!(
-            "the fit pipeline runs single-level stages; this plan is {}, which `mantra fit` fits \
-             with rtr's trust-region fitter of its structure (issue #185)",
-            structure.name()
-        )));
-    }
+    request.validate_for(structure)?;
     let started = std::time::Instant::now();
     let mut stages: Vec<PipelineStage> = Vec::with_capacity(request.stages.len());
     let mut skip_until: Option<String> = None;
@@ -517,13 +589,14 @@ pub fn run_pipeline(
                 record.latent_seed = state.into();
                 record.latent_seed_note = Some(note);
             }
-            fit_stage(
+            fit_stage_with(
                 &stage.id,
                 stage.optimizer,
                 &plan,
                 population,
                 policy,
                 &config,
+                &stage.latent_structure,
             )
         });
         let entry = match outcome {
@@ -574,7 +647,7 @@ pub fn run_pipeline(
             StageOutcome::Ran { result } => Some((stage, result)),
             _ => None,
         })
-        .filter(|(_, result)| result.marginal_fit().is_some() && result.header.converged)
+        .filter(|(_, result)| result.is_marginal_integral() && result.header.converged)
         .map(|(stage, _)| stage.stage_id.clone());
     let count = |f: fn(&StageOutcome) -> bool| stages.iter().filter(|s| f(&s.outcome)).count();
     Ok(PipelineResult {
@@ -601,6 +674,14 @@ pub fn apply_latent_seed(
         return (
             "discarded",
             "the stage's latent_seed policy is discard".into(),
+        );
+    }
+    if mantra_engine::latent_structure(plan, "a latent seed")
+        .is_ok_and(|structure| structure != LatentStructure::SingleLevel)
+    {
+        return (
+            "discarded",
+            "the structured fitters start every mode search from their own warm start".into(),
         );
     }
     if !starts_from_modes(stage.optimizer) {
@@ -652,6 +733,9 @@ pub struct StageFitRequest {
     #[serde(default)]
     #[schemars(with = "serde_json::Value")]
     pub config: FitConfig,
+    /// The structured fitter's own settings (issue #315), as [`StageRequest::latent_structure`].
+    #[serde(default, skip_serializing_if = "LatentStructureSettings::is_default")]
+    pub latent_structure: LatentStructureSettings,
 }
 
 impl StageFitRequest {
@@ -661,6 +745,7 @@ impl StageFitRequest {
             stage_id: stage.id.clone(),
             optimizer: stage.optimizer,
             config: stage.config.clone(),
+            latent_structure: stage.latent_structure,
         }
     }
 

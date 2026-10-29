@@ -622,6 +622,12 @@
   "occasion-kernels": {
    "class": "core"
   },
+  "occasion-first-order-k181": {
+   "class": "heavy"
+  },
+  "occasion-first-order-kernels": {
+   "class": "core"
+  },
   "occasion-logdet-backend-spike": {
    "class": "default"
   },

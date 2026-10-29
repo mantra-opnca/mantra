@@ -11,7 +11,7 @@ use crate::provenance::{Capture, Derivation, TransferSourceStatus};
 use crate::register::{register_model, Recorder};
 use crate::store::{PayloadState, Store, StoreError};
 use mantra_fit::stage::{StagePayload, StageResult};
-use mantra_fit::FitResult;
+use mantra_fit::{AnyFitResult, FitResult};
 use mantra_interop::bundle::RunBundleStatus;
 use mantra_jobs::JobState;
 use mantra_model::estimate_transfer::{
@@ -44,13 +44,26 @@ fn invalid(message: impl Into<String>) -> StoreError {
 /// An attempt's recorded fit estimates, with the SHA-256 (hex) of the artifact they were read
 /// from: what a population search's seed taken from an attempt is checked against (issue #306).
 /// The same rules as a transfer's source: a fit that wrote a result, not a failed one. A
-/// first-order recovery stage's attempt has no marginal fit and is refused by name (issue #305).
+/// first-order recovery stage's attempt has no marginal fit and is refused by name (issue #305),
+/// and so is the fit of an occasion- or group-level plan, whose estimates are another fitter's
+/// (issue #315).
 pub fn fit_estimates_of(store: &Store, attempt_id: &str) -> Result<(FitResult, String)> {
     let (source, _, digest) = source_fit(store, attempt_id)?;
+    let structured = |fit: &AnyFitResult| {
+        invalid(format!(
+            "attempt {attempt_id} is the fit of {} plans; its estimates are read here only from \
+             the fit of a single-level plan (issue #315)",
+            fit.latent_structure().name()
+        ))
+    };
     match source {
-        SourceFit::Marginal(result) => Ok((*result, digest)),
+        SourceFit::Marginal(result) => match *result {
+            AnyFitResult::SingleLevel(result) => Ok((*result, digest)),
+            other => Err(structured(&other)),
+        },
         SourceFit::Stage(stage) => match stage.payload {
             StagePayload::MarginalFit(result) => Ok((*result, digest)),
+            StagePayload::StructuredFit(fit) => Err(structured(&fit)),
             StagePayload::FirstOrderGaussian(_) => Err(invalid(format!(
                 "attempt {attempt_id} is a {} stage, which has no marginal fit estimates \
                  (issue #305)",
@@ -84,29 +97,29 @@ pub fn latent_seed_of(
 pub fn fit_standing_of(store: &Store, attempt_id: &str) -> Result<(bool, bool)> {
     let (source, _, _) = source_fit(store, attempt_id)?;
     Ok(match &source {
-        SourceFit::Marginal(result) => (result.converged, result.objective.is_finite()),
+        SourceFit::Marginal(result) => (result.converged(), result.objective().is_finite()),
         SourceFit::Stage(stage) => (stage.header.converged, stage.header.finite_accepted_point),
     })
 }
 
-/// What a fit attempt recorded: a marginal fit's estimates (`fit_estimates`) or a stage result
-/// (`fit_stage_result`, issue #305).
+/// What a fit attempt recorded: a marginal fit's estimates (`fit_estimates`, read by its
+/// `latent_structure` tag, issue #315) or a stage result (`fit_stage_result`, issue #305).
 enum SourceFit {
-    Marginal(Box<FitResult>),
+    Marginal(Box<AnyFitResult>),
     Stage(Box<StageResult>),
 }
 
 impl SourceFit {
     fn model(&self) -> &mantra_model::ScientificModel {
         match self {
-            Self::Marginal(result) => &result.model,
+            Self::Marginal(result) => result.model(),
             Self::Stage(stage) => &stage.header.model,
         }
     }
 
     fn converged(&self) -> bool {
         match self {
-            Self::Marginal(result) => result.converged,
+            Self::Marginal(result) => result.converged(),
             Self::Stage(stage) => stage.header.converged,
         }
     }
@@ -183,9 +196,11 @@ fn source_fit(
             converged: stage.header.converged,
             objective: stage.header.objective_name.clone(),
             conditional_hessian_flagged: stage
-                .marginal_fit()
-                .and_then(|fit| fit.conditional_hessian_audit.as_ref())
-                .map(|a| a.flagged.len() as u64)
+                .any_fit()
+                .and_then(|fit| {
+                    fit.conditional_hessian_audit()
+                        .map(|a| a.flagged.len() as u64)
+                })
                 .unwrap_or(0),
             accepted_unconverged: false,
             terminal_reason: Some(stage.header.terminal_reason.clone()),
@@ -197,7 +212,7 @@ fn source_fit(
             estimates.digest.hex.clone(),
         ));
     }
-    let result: FitResult = serde_json::from_slice(&bytes).map_err(|e| {
+    let result = AnyFitResult::from_json(&bytes).map_err(|e| {
         invalid(format!(
             "{} does not parse as a fit result: {e}",
             estimates.path
@@ -206,11 +221,10 @@ fn source_fit(
     let status = TransferSourceStatus {
         execution,
         scientific_status,
-        converged: result.converged,
-        objective: result.population_evaluation.objective_name.clone(),
+        converged: result.converged(),
+        objective: result.objective_name(),
         conditional_hessian_flagged: result
-            .conditional_hessian_audit
-            .as_ref()
+            .conditional_hessian_audit()
             .map(|a| a.flagged.len() as u64)
             .unwrap_or(0),
         accepted_unconverged: false,

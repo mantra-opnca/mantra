@@ -1,6 +1,7 @@
 //! Issue #305: the `FirstOrderGaussianContinuous` objective refuses, by feature name and before
 //! any subject is evaluated, every plan whose density has a term the first-order Gaussian law does
-//! not: every hierarchy but single-level subject random effects, every likelihood but the built-in
+//! not: every hierarchy but subject random effects and occasion-level ones nested in them (issue
+//! #315, `first_order_occasion.rs`), every likelihood but the built-in
 //! normal family and the log-normal residual (custom, transform-both-sides and sample-size-scaled
 //! desugar to custom; mixed, hidden-Markov and library distributions are custom too), residual-
 //! effect bindings, observed lags, FREM covariate densities, and free omega/sigma leaf reads. An
@@ -68,11 +69,6 @@ fn every_unsupported_plan_feature_is_refused_by_name() {
             "population mixture",
             "validation/population_mixture/fixtures/two_class_recovery.model.json",
             "population_mixture",
-        ),
-        (
-            "occasion-level random effects",
-            "fixtures/one_compartment_oral_iov_formulation.model.json",
-            "occasion-level random effects",
         ),
         (
             "group-level random effects",

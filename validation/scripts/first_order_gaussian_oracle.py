@@ -16,7 +16,11 @@ Shares no code or algorithm with mantra:
   (`h = 1e-20`), which shares nothing with the closed form;
 * the linear mixed model's maximum-likelihood point by scipy, on this negative log density (the FO
   law of a linear model is its exact marginal law), written as
-  `fixtures/lmm_optimum.model.json` for the evidence to evaluate mantra's score at.
+  `fixtures/lmm_optimum.model.json` for the evidence to evaluate mantra's score at;
+* the occasion-level law (issue #315): each subject's concentrations written here by propagating
+  its depot and central amounts through every dosing interval at that occasion's parameters (an
+  occasion at every dose), symbolic in the chart coordinates, `eta` and every occasion's `kappa`;
+  `V = J_eta Omega J_eta' + sum_g J_g Pi J_g' + R`, with its own log-Cholesky chart of Pi.
 
 Writes `validation/first_order_gaussian/reports/oracle.json`.
 """
@@ -45,6 +49,11 @@ CASES = {
     "oral_lognormal": ("oral_lognormal.model.json", "oral.events.json"),
     "oral_ill": ("oral_ill.model.json", "oral.events.json"),
     "lmm": ("lmm.model.json", "lmm.events.json"),
+}
+
+OCCASION_CASES = {
+    "oral_occasion_cl": ("oral_occasion_cl.model.json", "oral_occasion.events.json"),
+    "oral_occasion_ka_v": ("oral_occasion_ka_v.model.json", "oral_occasion.events.json"),
 }
 
 t = sp.Symbol("t", positive=True)
@@ -144,6 +153,189 @@ class Model:
             dL[a, b] = L[a, a] if a == b else 1
             derivatives.append(dL * L.T + L * dL.T)
         return omega, derivatives
+
+
+def log_cholesky(covariance, x, offset):
+    """A covariance and its derivatives per log-Cholesky coordinate, from `x[offset:]`."""
+    q = len(covariance)
+    entries = [(a, b) for a in range(q) for b in range(a + 1)]
+    L = mp.zeros(q, q)
+    for k, (a, b) in enumerate(entries):
+        c = x[offset + k]
+        L[a, b] = mp.exp(c) if a == b else c
+    derivatives = []
+    for a, b in entries:
+        dL = mp.zeros(q, q)
+        dL[a, b] = L[a, a] if a == b else 1
+        derivatives.append(dL * L.T + L * dL.T)
+    return L * L.T, derivatives
+
+
+def log_cholesky_start(covariance):
+    q = len(covariance)
+    L = mp.cholesky(mp.matrix([[mp.mpf(v) for v in row] for row in covariance]))
+    return [mp.log(L[a, b]) if a == b else L[a, b] for a in range(q) for b in range(a + 1)]
+
+
+class OccasionModel:
+    """Issue #315: the oral model with an occasion at every dose, `kappa` on the named parameters."""
+
+    TARGET = {"KAPPA_CL": "CL", "KAPPA_KA": "Ka", "KAPPA_V": "V"}
+
+    def __init__(self, document):
+        sm = document["scientific_model"]
+        self.parameters = sm["parameters"]
+        self.fixed = [p for p in self.parameters if p["role"] != "residual"]
+        self.residual = [p for p in self.parameters if p["role"] == "residual"]
+        iiv, iov = sm["random_effects"]
+        self.omega, self.pi = iiv["covariance"], iov["covariance"]
+        self.q, self.r = len(iiv["effects"]), len(iov["effects"])
+        self.kappas = iov["effects"]
+        self.labels = [("log_" if chart(p["domain"]) == "log" else "") + p["id"]
+                       for p in self.fixed + self.residual]
+        self.labels += [f"omega_log_cholesky_{a}_{b}" for a in range(self.q) for b in range(a + 1)]
+        self.labels += [f"pi_log_cholesky_{a}_{b}" for a in range(self.r) for b in range(a + 1)]
+        self.cs = sp.symbols(f"c0:{len(self.fixed)}")
+        self.ss = sp.symbols(f"s0:{len(self.residual)}")
+        self.es = sp.symbols(f"e0:{self.q}")
+        self.likelihood = sm["endpoints"][0]["likelihood"]
+        self.n_fixed, self.n_residual = len(self.fixed), len(self.residual)
+
+    def subject(self, doses, observations):
+        """Per observation: mean, latent Jacobian and variance with their theta derivatives."""
+        value = {p["id"]: sp.exp(c) for p, c in zip(self.fixed, self.cs)}
+        value.update({p["id"]: sp.exp(s) for p, s in zip(self.residual, self.ss)})
+        K = len(doses)
+        ks = [sp.symbols(f"k{g}_0:{self.r}") for g in range(K)]
+        eta = dict(zip(("CL", "V", "Ka"), self.es))
+
+        def at(g):
+            out = {}
+            for name in ("CL", "V", "Ka"):
+                exponent = eta[name]
+                for j, kappa in enumerate(self.kappas):
+                    if self.TARGET[kappa] == name:
+                        exponent = exponent + ks[g][j]
+                out[name] = value[name] * sp.exp(exponent)
+            return out
+
+        dose = sp.Float(100.0)
+        rows = []
+        for time, y in observations:
+            g = max(i for i, d in enumerate(doses) if d <= time)
+            depot, central = sp.Integer(0), sp.Integer(0)
+            for i in range(g + 1):
+                depot = depot + dose
+                p = at(i)
+                k_el, ka = p["CL"] / p["V"], p["Ka"]
+                span = (doses[i + 1] if i < g else time) - doses[i]
+                tau = sp.Float(float(span))
+                new_central = central * sp.exp(-k_el * tau) + depot * ka / (ka - k_el) * (
+                    sp.exp(-k_el * tau) - sp.exp(-ka * tau))
+                depot = depot * sp.exp(-ka * tau)
+                central = new_central
+            f = central / at(g)["V"]
+            field = lambda key: value[self.likelihood[key]]
+            kind = self.likelihood["kind"]
+            if kind == "combined_normal":
+                var = field("sigma_add") ** 2 + (field("sigma_prop") * f) ** 2
+            elif kind == "proportional_normal":
+                var = (field("sigma_prop") * f) ** 2
+            else:
+                raise ValueError(kind)
+            latent = list(self.es) + [k for group in ks for k in group]
+            zero = {e: 0 for e in latent}
+            theta = list(self.cs) + list(self.ss)
+            jac = [sp.diff(f, e) for e in latent]
+            exprs = {
+                "mu": f.subs(zero),
+                "J": [x.subs(zero) for x in jac],
+                "var": var.subs(zero),
+                "dmu": [sp.diff(f, a).subs(zero) for a in theta],
+                "dJ": [[sp.diff(x, a).subs(zero) for x in jac] for a in theta],
+                "dvar": [sp.diff(var, a).subs(zero) for a in theta],
+            }
+            rows.append(({k: sp.lambdify(theta, v, "mpmath") for k, v in exprs.items()}, mp.mpf(y)))
+        return K, rows
+
+    def start(self):
+        x = [mp.log(mp.mpf(p["value"])) for p in self.fixed + self.residual]
+        return x + log_cholesky_start(self.omega) + log_cholesky_start(self.pi)
+
+    def evaluate(self, subjects, x, derivatives=True):
+        p = self.n_fixed + self.n_residual
+        n_omega = self.q * (self.q + 1) // 2
+        omega, domega = log_cholesky(self.omega, x, p)
+        pi, dpi = log_cholesky(self.pi, x, p + n_omega)
+        theta = x[:p]
+        total, score, fisher = mp.mpf(0), [mp.mpf(0)] * len(x), [[mp.mpf(0)] * len(x) for _ in x]
+        for K, rows in subjects:
+            w = self.q + K * self.r
+            prior = mp.zeros(w, w)
+            for a in range(self.q):
+                for b in range(self.q):
+                    prior[a, b] = omega[a, b]
+            for g in range(K):
+                o = self.q + g * self.r
+                for a in range(self.r):
+                    for b in range(self.r):
+                        prior[o + a, o + b] = pi[a, b]
+            values = [({k: fn(*theta) for k, fn in fns.items()}, y) for fns, y in rows]
+            n = len(values)
+            J = mp.matrix([[v["J"][k] for k in range(w)] for v, _ in values])
+            V = J * prior * J.T
+            for i, (v, _) in enumerate(values):
+                V[i, i] += v["var"]
+            r = mp.matrix([y - v["mu"] for v, y in values])
+            L = mp.cholesky(V)
+            alpha = mp.cholesky_solve(V, r)
+            total += mp.mpf("0.5") * (n * mp.log(2 * mp.pi) + 2 * sum(mp.log(L[i, i]) for i in range(n))
+                                      + (r.T * alpha)[0])
+            if not derivatives:
+                continue
+            dmu, dV = [], []
+            for a in range(len(x)):
+                if a < p:
+                    dJ = mp.matrix([[v["dJ"][a][k] for k in range(w)] for v, _ in values])
+                    dv = dJ * prior * J.T + J * prior * dJ.T
+                    for i, (v, _) in enumerate(values):
+                        dv[i, i] += v["dvar"][a]
+                    dmu.append(mp.matrix([v["dmu"][a] for v, _ in values]))
+                else:
+                    dprior = mp.zeros(w, w)
+                    c = a - p
+                    if c < n_omega:
+                        for i in range(self.q):
+                            for j in range(self.q):
+                                dprior[i, j] = domega[c][i, j]
+                    else:
+                        for g in range(K):
+                            o = self.q + g * self.r
+                            for i in range(self.r):
+                                for j in range(self.r):
+                                    dprior[o + i, o + j] = dpi[c - n_omega][i, j]
+                    dv = J * dprior * J.T
+                    dmu.append(mp.zeros(n, 1))
+                dV.append(dv)
+            Vinv = mp.inverse(V)
+            scored = [Vinv * dv for dv in dV]
+            for a in range(len(x)):
+                score[a] += -(dmu[a].T * alpha)[0] + mp.mpf("0.5") * sum(scored[a][i, i] for i in range(n)) \
+                    - mp.mpf("0.5") * (alpha.T * dV[a] * alpha)[0]
+                for b in range(len(x)):
+                    fisher[a][b] += (dmu[a].T * Vinv * dmu[b])[0] + mp.mpf("0.5") * sum(
+                        (scored[a] * scored[b])[i, i] for i in range(n))
+        return total, (score if derivatives else None), (fisher if derivatives else None)
+
+
+def occasion_subjects(model, events):
+    doses, observations = {}, {}
+    for r in events["records"]:
+        if r["kind"] == "dose":
+            doses.setdefault(r["subject"], []).append(r["time"])
+        elif r["kind"] == "observation":
+            observations.setdefault(r["subject"], []).append((r["time"], r["value"]))
+    return [model.subject(sorted(doses[s]), observations[s]) for s in observations]
 
 
 def subjects_of(events):
@@ -283,6 +475,30 @@ def main():
                 "score": floats(so),
                 "fisher": [floats(row) for row in fo],
             }
+    for case, (model_file, events_file) in OCCASION_CASES.items():
+        model = OccasionModel(json.loads((FIX / model_file).read_text()))
+        events = json.loads((FIX / events_file).read_text())
+        subjects = occasion_subjects(model, events)
+        x = model.start()
+        value, score, fisher = model.evaluate(subjects, x)
+        h = mp.mpf("1e-20")
+        fd = []
+        for a in range(len(x)):
+            up, down = list(x), list(x)
+            up[a] += h
+            down[a] -= h
+            fd.append((model.evaluate(subjects, up, False)[0] - model.evaluate(subjects, down, False)[0]) / (2 * h))
+        report["cases"][case] = {
+            "parameters": model.labels,
+            "events": events_file,
+            "value": float(value),
+            "score": floats(score),
+            "finite_difference_score": floats(fd),
+            "fisher": [floats(row) for row in fisher],
+            "subjects": len(subjects),
+            "records_per_subject": sorted(len(rows) for _, rows in subjects),
+            "occasions_per_subject": sorted(K for K, _ in subjects),
+        }
     (OUT / "oracle.json").write_bytes((json.dumps(report, indent=2) + "\n").encode())
 
 

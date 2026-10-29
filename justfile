@@ -1011,6 +1011,21 @@ iov-fit-k181:
     python3 validation/scripts/iov_fit_k181.py .
     python3 validation/scripts/render_iov_fitting.py .
 
+# Issue #315: the first-order Gaussian law of an occasion-level plan as a recovery stage, on issue #100's five
+# occasion kernels from two starts: direct rtr[occasion] against first-order then rtr[occasion], with the transfer
+# taking everything or leaving Pi at its declaration (validation/occasion_first_order/README.md). On demand, a few
+# minutes release-built.
+occasion-first-order-kernels:
+    cargo run -q --release -p mantra-fit --example occasion_first_order_pipeline
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_occasion_first_order.py .
+
+# Issue #315: the same two pipelines on the K = 181 cohort, against the direct fit of `just iov-fit-k181`. On demand,
+# heavy (about an hour).
+occasion-first-order-k181:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/occasion_first_order_k181.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_occasion_first_order.py .
+
 # Issue #185: the occasion fit's metric, block-diagonal against dense, on the preregistered fixtures
 # (validation/occasion_metric_density/preregistration.json), one fit at a time; the rule written there decides
 # the default. Raw fits stay under target/occasion_metric_density/. On demand.

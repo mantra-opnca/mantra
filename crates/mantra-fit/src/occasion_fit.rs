@@ -285,7 +285,7 @@ fn assemble_occasion_metric(
 
 /// How each subject's `[eta; kappa]` mode search is treated inside the outer loop — issue #21's
 /// arms, on one outer loop.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum OccasionInnerTreatment {
     /// Every mode search starts from zero (nested profiling as every Stage 2 evaluation ran it).
@@ -333,7 +333,9 @@ pub struct OccasionFitConfig {
 /// covariance and residual coordinates that the expected information already computes (issue
 /// #185). Neither has a block between the fixed effects and a covariance: the expected
 /// information at `latent = 0` has none.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum OccasionMetricDensity {
     /// `[fixed; omega; pi; rho; residual]`, every cross block dropped.
@@ -429,6 +431,9 @@ pub struct OccasionFitResult {
     /// the likelihood plus the prior. Omitted for every fit without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub population_prior: Option<Box<crate::population_prior::PopulationPriorRecord>>,
+    /// The fit ended at the objective's resolution (issue #34); omitted when it did not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stopped_at_noise_floor: bool,
 }
 
 struct Derivatives {
@@ -1241,6 +1246,7 @@ default; omega/pi fallback step {fallback_step:e})"
         iterations: trace,
         boundary_diagnostics,
         counters,
+        stopped_at_noise_floor: outcome.stopped_at_noise_floor,
         non_converged_subjects: current_eval.non_converged_subjects,
         total_subjects: current_eval.total_subjects,
         occasion_population_evaluation: current_eval,

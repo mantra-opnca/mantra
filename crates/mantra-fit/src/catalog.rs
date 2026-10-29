@@ -155,12 +155,18 @@ pub struct OptimizerSpec {
     /// The population objective it optimizes (issue #305).
     pub objective: ObjectiveSupport,
     /// The latent structures it fits (issue #185): `rtr` names each structure's trust-region
-    /// fitter; every other optimizer fits single-level plans only.
+    /// fitter; the first-order recovery step fits single-level and occasion-level plans (issue
+    /// #315); every other optimizer fits single-level plans only.
     pub latent_structures: &'static [mantra_engine::LatentStructure],
 }
 
 const SINGLE_LEVEL: &[mantra_engine::LatentStructure] =
     &[mantra_engine::LatentStructure::SingleLevel];
+
+const SINGLE_LEVEL_AND_OCCASION: &[mantra_engine::LatentStructure] = &[
+    mantra_engine::LatentStructure::SingleLevel,
+    mantra_engine::LatentStructure::Occasion,
+];
 
 /// One entry per [`OptimizerKind`], in declaration order.
 static CATALOG: [OptimizerSpec; 13] = [
@@ -360,7 +366,8 @@ static CATALOG: [OptimizerSpec; 13] = [
         adaptive_curvature: false,
         marginal_approximation: false,
         objective: ObjectiveSupport::FirstOrderGaussian,
-        latent_structures: SINGLE_LEVEL,
+        // Issue #315: the first-order law at zero linearizes every occasion's kappa too.
+        latent_structures: SINGLE_LEVEL_AND_OCCASION,
     },
     OptimizerSpec {
         kind: OptimizerKind::IterativeTwoStage,
@@ -496,7 +503,8 @@ pub(crate) fn validate_plan_structure(
     let structure = mantra_engine::latent_structure(plan, entry_point)?;
     if structure != mantra_engine::LatentStructure::SingleLevel {
         return Err(MantraError::Unsupported(format!(
-            "{entry_point} fits single-level plans; this plan is {}, which              mantra_fit::fit_any (`mantra fit`) fits with rtr, its trust-region fitter (issues \
+            "{entry_point} fits single-level plans; this plan is {}, which \
+             mantra_fit::fit_any (`mantra fit`) fits with rtr, its trust-region fitter (issues \
              #52, #81, #185)",
             structure.name()
         )));

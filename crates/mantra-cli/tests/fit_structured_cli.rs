@@ -318,3 +318,114 @@ fn uncertainty_routes_a_structured_fit_and_sir_refuses_one() {
     assert!(stderr.contains("group-level plans"), "{stderr}");
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// Issue #315: `fit-pipeline` runs a structured plan's stages with its structure's fitter, each
+/// stage's settings its own; the authoritative stage's uncertainty comes from its structure's
+/// provider, and `uncertainty` reads a structured stage result as its fit.
+#[test]
+fn fit_pipeline_runs_structured_stages_and_names_the_authoritative_one() {
+    let dir = scratch("pipeline");
+    let request = dir.join("pipeline.json");
+    fs::write(
+        &request,
+        serde_json::to_vec(&serde_json::json!({
+            "schema_version": "mantra.fit-pipeline-request/v1alpha1",
+            "stages": [
+                {"id": "short", "optimizer": "rtr", "continuation": "allow_finite_seed",
+                 "config": {"max_iterations": 3}},
+                {"id": "laplace", "optimizer": "rtr", "from": "short",
+                 "config": {"max_iterations": 200}}
+            ]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let bundle = dir.join("bundle");
+    let run = mantra(&[
+        "fit-pipeline",
+        GROUP_MODEL,
+        GROUP_EVENTS,
+        request.to_str().unwrap(),
+        "--bundle",
+        bundle.to_str().unwrap(),
+    ]);
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let result = read(&bundle.join("pipeline-result.json"));
+    assert_eq!(result["authoritative_stage"], "laplace");
+    let stage = &result["stages"][1]["outcome"]["result"];
+    assert_eq!(stage["payload"]["kind"], "structured_fit");
+    assert_eq!(stage["payload"]["result"]["latent_structure"], "group");
+    assert_eq!(stage["header"]["standing"]["groups"], 2);
+    assert!(
+        stage["payload"]["result"]["uncertainty"]["schema_version"]
+            .as_str()
+            .unwrap()
+            .starts_with("mantra.group-parameter-uncertainty-report"),
+        "{}",
+        stage["payload"]["result"]["uncertainty"]
+    );
+    // A structured stage result is a fit a reader of any structure reads.
+    let report = dir.join("report.json");
+    let uncertainty = mantra(&[
+        "uncertainty",
+        GROUP_MODEL,
+        GROUP_EVENTS,
+        "--fit-result",
+        bundle.join("stage-laplace.json").to_str().unwrap(),
+        "--output",
+        report.to_str().unwrap(),
+    ]);
+    assert!(
+        uncertainty.status.success(),
+        "{}",
+        String::from_utf8_lossy(&uncertainty.stderr)
+    );
+    // A stage request on a structured plan carries its settings, and refuses the flags.
+    let stage_request = dir.join("stage.json");
+    fs::write(
+        &stage_request,
+        serde_json::to_vec(&serde_json::json!({
+            "schema_version": "mantra.fit-stage-request/v1alpha1",
+            "stage_id": "warm",
+            "optimizer": "rtr",
+            "config": {"max_iterations": 2},
+            "latent_structure": {"occasion_inner": "warm_start"}
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let estimates = dir.join("estimates.json");
+    let fit = mantra(&[
+        "fit",
+        OCCASION_MODEL,
+        OCCASION_EVENTS,
+        "--stage-request",
+        stage_request.to_str().unwrap(),
+        "--no-uncertainty",
+        "--output",
+        estimates.to_str().unwrap(),
+    ]);
+    assert!(
+        fit.status.success(),
+        "{}",
+        String::from_utf8_lossy(&fit.stderr)
+    );
+    let estimates = read(&estimates);
+    assert_eq!(estimates["latent_structure"], "occasion");
+    assert_eq!(estimates["optimizer"], "rtr[occasion; warm_start]");
+    let stderr = refused(&[
+        "fit",
+        OCCASION_MODEL,
+        OCCASION_EVENTS,
+        "--stage-request",
+        stage_request.to_str().unwrap(),
+        "--inner-treatment",
+        "cold-start",
+    ]);
+    assert!(stderr.contains("--stage-request sets"), "{stderr}");
+    let _ = fs::remove_dir_all(&dir);
+}

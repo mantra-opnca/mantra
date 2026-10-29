@@ -225,6 +225,11 @@
   "write": true
  },
  {
+  "script": "render_occasion_first_order.py",
+  "args": [],
+  "write": true
+ },
+ {
   "script": "render_iov_lumped_eta.py",
   "args": [],
   "write": true

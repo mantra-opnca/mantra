@@ -1288,6 +1288,67 @@ fn a_fit_pipeline_step_runs_each_stage_as_an_attempt_linked_by_initialized_from(
     );
 }
 
+/// Issue #315: a group-level plan's pipeline runs each structured stage as an attempt linked by
+/// `initialized_from`, each attempt's estimates read by their `latent_structure` tag: the second
+/// stage starts from the first, unconverged under its continuation policy, and is authoritative.
+#[test]
+fn a_structured_fit_pipeline_runs_each_stage_as_a_linked_attempt() {
+    let dir = scratch("pipeline-structured");
+    let project = dir.join("project");
+    let p = s(&project);
+    json(&["project", "init", &p, "--name", "pipeline"]);
+    json(&[
+        "project",
+        "add-model",
+        "--project",
+        &p,
+        "fixtures/one_compartment_iv_bolus_group_only.model.json",
+        "--name",
+        "base",
+    ]);
+    json(&[
+        "project",
+        "add-data",
+        "--project",
+        &p,
+        "fixtures/one_compartment_iv_bolus_group_iov.events.json",
+        "--name",
+        "sites",
+    ]);
+    json(&[
+        "project",
+        "new-step",
+        "--project",
+        &p,
+        "staged",
+        "--revision",
+        "base",
+        "--view",
+        "sites",
+        "--command",
+        "fit-pipeline",
+        "--request",
+        "request=crates/mantra-cli/tests/fixtures/structured_short_then_laplace.pipeline.json",
+    ]);
+    let run = submit(&project, "staged");
+    assert_eq!(run["authoritative_stage"], "laplace", "{run:#}");
+    let stages = run["stages"].as_array().unwrap();
+    assert_eq!(stages[0]["converged"], false, "{run:#}");
+    assert_eq!(stages[1]["converged"], true, "{run:#}");
+    let first = stages[0]["attempt_id"].as_str().unwrap();
+    assert_eq!(stages[1]["initialized_from"], first);
+    let revision = json(&[
+        "project",
+        "show",
+        "--project",
+        &p,
+        stages[1]["revision_id"].as_str().unwrap(),
+    ]);
+    let status = &revision["derivation"]["transfer"]["source_status"];
+    assert_eq!(status["objective"], "LaplaceContinuous", "{revision:#}");
+    assert_eq!(status["accepted_unconverged"], true, "{revision:#}");
+}
+
 /// Issue #307: an iterative two-stage stage's latent seed travels to the Laplace stage's attempt
 /// as a recorded request file, and the run record says it seeded the stage.
 #[test]

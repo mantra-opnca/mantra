@@ -36,12 +36,26 @@
     },
     "FirstOrderBlock": {
       "description": "A coordinate block of the objective's layout.",
-      "enum": [
-        "fixed",
-        "residual",
-        "omega"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "fixed",
+            "residual",
+            "omega"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "pi",
+          "description": "The occasion block's Pi (issue #315).",
+          "type": "string"
+        },
+        {
+          "const": "rho",
+          "description": "The period block's Rho (issue #315).",
+          "type": "string"
+        }
+      ]
     },
     "FirstOrderBlockSpan": {
       "additionalProperties": false,

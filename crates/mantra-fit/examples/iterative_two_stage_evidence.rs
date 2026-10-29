@@ -292,6 +292,7 @@ fn stage(
         continuation: ContinuationPolicy::AllowFiniteSeed,
         transfer: Default::default(),
         latent_seed: LatentSeedPolicy::Use,
+        latent_structure: Default::default(),
     }
 }
 

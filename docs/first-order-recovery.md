@@ -36,6 +36,32 @@ and the metric is the full Fisher information of the same law,
 `F_ab = d_a mu^T V^-1 d_b mu + 1/2 tr(V^-1 d_a V V^-1 d_b V)`. These coordinates are the
 population closures' `[free fixed; free residual (log chart); omega_log_cholesky]`.
 
+### Occasion-level plans (issue #315)
+
+On a plan with an occasion-level block (and a period-level block under it) the law at zero
+linearizes every occasion's `kappa` too. A subject with `K` occasion groups and `M` period groups
+has the latent vector `[eta; kappa_0; ...; kappa_{K-1}; rho_0; ...; rho_{M-1}]`, and
+
+```text
+V_i = J_i blockdiag(Omega, Pi x K, Rho x M) J_i^T + R_i
+```
+
+with `J_i` the records' Jacobian at every latent zero, taken by the occasion-aware second-order
+pass (`mantra_engine::occasion_execution::simulate_subject_occasion_aware_with_joint_second_order_sensitivities`),
+so drug carried from one occasion into the next puts that occasion's `kappa` into later records'
+rows. The prior is read block by block (`linearization::linearized_covariance_blocks`), never as a
+dense matrix of the whole latent width, and `d V / d pi_c = sum_g J_g (d Pi / d pi_c) J_g^T`. The
+Pi (and Rho) log-Cholesky coordinates follow Omega's, in the closures' theta order. With no
+occasion block every sum is the single-level law's arithmetic, bit for bit. A conditional or
+prior-moment law, a group level, `iov_lumped` and an occasion-level residual binding stay refused
+by name.
+
+Evidence: the occasion law reduces exactly to the single-level law with `omega + pi` when each
+subject has one occasion, and its score is the gradient of its value on every block, Pi's included
+(`crates/mantra-information/tests/first_order_occasion.rs`); the independent 50-digit oracle
+(`validation/first_order_gaussian`) carries two occasion fixtures with carry-over and a
+correlated two-effect Pi; `validation/occasion_first_order` holds the recovery-stage evidence.
+
 Value, score and Fisher come from one differentiated-law assembly:
 `mantra-information/src/first_order_gaussian.rs` over `first_order_marginal.rs`'s `subject_law`.
 The Fisher is `first_order_fisher_rao_information`'s (issue #49), bit for bit, and nothing
@@ -56,7 +82,9 @@ evaluation (`mantra.first-order-evaluation/v1alpha1`). It contains:
 Before any subject is evaluated, the objective refuses by name every plan whose density has a
 term the first-order law does not:
 
-- **Hierarchy:** occasion- and group-level random effects, `iov_lumped`, a population mixture.
+- **Hierarchy:** group-level random effects, `iov_lumped`, a population mixture. Occasion- and
+  period-level effects are linearized with `eta` (above); the conditional and prior-moment laws
+  refuse them.
 - **Likelihoods:** custom likelihoods, which include transform-both-sides, sample-size-scaled,
   mixed, hidden-Markov, library-distribution and aggregate likelihoods (all desugar to custom).
 - **Plan features:** residual-effect bindings, observed lags, FREM covariate densities, free

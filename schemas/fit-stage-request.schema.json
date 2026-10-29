@@ -1,5 +1,100 @@
 {
   "$defs": {
+    "LatentStructureSettings": {
+      "additionalProperties": false,
+      "description": "What a structured fit is asked beyond the shared [`FitConfig`]: the occasion fitter's inner\ntreatment and metric density, and every structured fitter's log-determinant step. `None` is the fitter's default;\na value given for a structure that does not read it is refused by name, never dropped.",
+      "properties": {
+        "logdet_step": {
+          "description": "The central finite-difference step of the Laplace log-determinant's gradient; default\n[`DEFAULT_LOGDET_STEP`]. The occasion fitter differences along the mode's linearized path\n(`LinearizedModeCentralFiniteDifference`, issue #257).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "occasion_inner": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OccasionInnerTreatment"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The occasion fitter's inner treatment of each subject's mode search; default\n[`OccasionInnerTreatment::WarmStartWithPredictor`]."
+        },
+        "occasion_metric": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OccasionMetricDensity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The occasion fitter's metric density; default [`OccasionMetricDensity::BlockDiagonal`]."
+        }
+      },
+      "type": "object"
+    },
+    "OccasionInnerTreatment": {
+      "description": "How each subject's `[eta; kappa]` mode search is treated inside the outer loop — issue #21's\narms, on one outer loop.",
+      "oneOf": [
+        {
+          "const": "cold_start",
+          "description": "Every mode search starts from zero (nested profiling as every Stage 2 evaluation ran it).",
+          "type": "string"
+        },
+        {
+          "const": "warm_start",
+          "description": "Every mode search starts from the subject's last accepted mode.",
+          "type": "string"
+        },
+        {
+          "const": "warm_start_with_predictor",
+          "description": "Warm start, and each trial's seed is the first-order implicit-function-theorem prediction\n`x_hat + d(x_hat)/d(theta) · delta_theta` from the last accepted point: the latent row of\nthe joint Newton step, used as a seed.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The joint (`theta`, `x`) Newton step with the inner search capped at\n`max_inner_iterations` when the closure is evaluated: the population gradient carries the\narrow correction `-Q_thetax H_xx^-1 g_x` for the unconverged latent residual, and the seed is\nthe predicted latent row. Acceptance still re-converges every mode against the exact\nobjective (the marginal objective is only defined at converged modes), so this is a\nsimultaneous *direction*, not a simultaneous estimator.",
+          "properties": {
+            "inexact_inner": {
+              "properties": {
+                "max_inner_iterations": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "max_inner_iterations"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "inexact_inner"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "OccasionMetricDensity": {
+      "description": "The occasion fit's metric: its diagonal blocks alone, or with the cross blocks among the\ncovariance and residual coordinates that the expected information already computes (issue\n#185). Neither has a block between the fixed effects and a covariance: the expected\ninformation at `latent = 0` has none.",
+      "oneOf": [
+        {
+          "const": "block_diagonal",
+          "description": "`[fixed; omega; pi; rho; residual]`, every cross block dropped.",
+          "type": "string"
+        },
+        {
+          "const": "dense",
+          "description": "The fixed block, and one dense block over `[omega; pi; rho; residual]` with the six cross\nblocks among them. Refused on a plan whose metric is a Monte Carlo score outer product,\nwhich keeps only its diagonal blocks.",
+          "type": "string"
+        }
+      ]
+    },
     "OptimizerKind": {
       "description": "Supported population optimizer algorithms for fitting NLME models.",
       "oneOf": [
@@ -63,6 +158,10 @@
         "objective_tolerance": 0.0001,
         "plateau_gradient_multiplier": 100.0
       }
+    },
+    "latent_structure": {
+      "$ref": "#/$defs/LatentStructureSettings",
+      "description": "The structured fitter's own settings (issue #315), as [`StageRequest::latent_structure`]."
     },
     "optimizer": {
       "$ref": "#/$defs/OptimizerKind"

@@ -341,6 +341,13 @@ likelihood is taken as written. Missing, excluded, dose and aggregate records ke
 per prior block, so occasion and group blocks are a later provider and M-step extension, not a
 rewrite.
 
+Issue #315 decided that the stage stays single-level: its E-step reads each subject's conditional
+covariance from the single-level Laplace term's own factor, which the occasion and group evaluators
+do not expose (they report modes, and a diagonal posterior variance at most), and its M-step has
+no Pi or group-covariance update. A fit pipeline on an occasion- or group-level plan refuses an
+`iterative-two-stage` stage by name before any stage runs; on an occasion-level plan the
+first-order law at zero is the recovery stage (`docs/fit-pipeline.md`).
+
 ## Hand-off
 
 The stage result is #305's `mantra.stage-result/v1alpha1` with a new `StagePayload` variant and

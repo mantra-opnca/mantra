@@ -1,4 +1,4 @@
-# Fit pipelines (issues #180, #305, #307)
+# Fit pipelines (issues #180, #305, #307, #315)
 
 A fit pipeline runs ordered heterogeneous stages, each from the one before. The first supported
 chain is
@@ -10,8 +10,48 @@ FirstOrderGaussianContinuous / full-fisher-rao-trust-region  ->  LaplaceContinuo
 A pipeline is an analysis request, never model grammar. Its order, budgets, thread counts and
 policies live in the request and in runtime policy, never in the model package.
 
-Every stage is a single-level fit. A plan with an occasion-, group-, group-chain or group- and
-occasion-level block is refused by name before any stage runs; `mantra fit` fits it (issue #185).
+## Stages by latent structure (issue #315)
+
+Every stage runs on the package's own latent structure (`mantra_engine::latent_structure`), which a
+transfer never changes. A stage not defined for it is refused by name, with the structure and why,
+before any stage runs (`PipelineRequest::validate_for`):
+
+| stage | single-level | occasion-level | group, group-chain, group- and occasion-level |
+|---|---|---|---|
+| marginal (`rtr`) | the catalogued optimizer | `rtr[occasion; ...]` | the structure's `rtr[...]` fitter |
+| marginal (any other optimizer) | yes | refused | refused |
+| `FirstOrderGaussianContinuous` / `full-fisher-rao-trust-region` | yes | yes: every kappa linearized at zero (`docs/first-order-recovery.md`) | refused: the law couples a group's subjects |
+| `FirstOrderConditionalGaussianContinuous`, `PriorMomentGaussianContinuous` | yes | refused | refused |
+| `IterativeTwoStageGaussian` / `iterative-two-stage` | yes | refused | refused |
+
+The decisions, taken under issue #315:
+
+- The first-order law at zero is extended to occasion- and period-level effects because its
+  covariance is block-diagonal in the subject (`V = J blockdiag(Omega, Pi x K, Rho x M) J^T + R`).
+  A group level would make the group the unit of the law, with a covariance over every record of
+  the group; that is not built.
+- The iterative two-stage stage stays single-level (`docs/iterative-two-stage.md`): its E-step reads
+  the single-level Laplace term's conditional covariance, which the structured evaluators do not
+  expose, and its M-step has no Pi or group-covariance update.
+- The conditional and prior-moment laws are single-level research objectives (issue #222).
+
+A marginal stage on a structured plan is that structure's trust-region fitter (`mantra_fit::fit_any`);
+its result is a `structured_fit` payload (`StagePayload::StructuredFit`), the `AnyFitResult` tagged by
+`latent_structure` exactly as `mantra fit` writes it, and its header states the same fields as a
+single-level marginal stage's, with `standing.groups` the units a group-level objective is summed
+over. A stage may declare the structured fitter's own settings (`latent_structure`: the occasion
+inner treatment and metric density, the log-determinant step), so a cheap stage can start an
+expensive one; settings given where nothing reads them are refused by name. A latent seed into a
+structured destination is discarded: the structured fitters start every mode search from their own
+warm start.
+
+The no-leak property holds for a structured stage too: its `AnyFitResult` equals, byte for byte,
+`fit_any` from the transferred package (`a_structured_stage_is_an_ordinary_structured_fit_from_the_transferred_package`).
+
+A first-order stage can take an occasion variance to its boundary, and the Laplace stage cannot
+leave `pi^2 = 0` on its log-Cholesky chart (the gradient vanishes with the variance). The transfer
+request's `only` keeps Pi at its declaration while carrying everything else;
+`validation/occasion_first_order` measures both hand-overs.
 
 ## The request
 
@@ -81,7 +121,8 @@ was discarded.
 `mantra.fit-pipeline-result/v1alpha1` holds every declared stage:
 
 - `ran`, with its `StageResult` (`mantra.stage-result/v1alpha1`: a common header over the stage's
-  own payload, either a marginal `FitResult` or a `FirstOrderFitResult`);
+  own payload: a single-level marginal `FitResult`, a structured marginal fit, a
+  `FirstOrderFitResult` or an iterative two-stage result);
 - `failed`, with the error and the time it took;
 - `not_run`, with the reason.
 
@@ -90,8 +131,8 @@ and the total wall time.
 
 - One trace per objective. A first-order value and a Laplace value are never compared as one
   decreasing trace.
-- `authoritative_stage` names the final stage only when it is a marginal-integral fit that met its
-  own convergence rule. A first-order stage is never authoritative.
+- `authoritative_stage` names the final stage only when it is a marginal-integral fit, single-level
+  or structured, that met its own convergence rule. A first-order stage is never authoritative.
 - A failed Laplace stage is a pipeline failure that stays in the result. It is never reported as a
   successful initialization.
 
@@ -108,16 +149,21 @@ A stage header holds:
 mantra fit-pipeline MODEL EVENTS REQUEST.json [--held-request H.json] [--no-uncertainty] [--bundle DIR]
 ```
 
-The default uncertainty is computed for the authoritative stage alone. The bundle holds the
-request, the result and each stage's result (`stage-<id>.json`, kind `fit_stage_result`). A reader
-of a marginal fit reads a marginal stage result as its fit, and refuses a first-order one by name.
+The default uncertainty is computed for the authoritative stage alone, by its structure's own
+provider. The bundle holds the request, the result and each stage's result (`stage-<id>.json`, kind
+`fit_stage_result`). A reader of a marginal fit reads a marginal stage result as its fit (a
+structured one through `mantra uncertainty`, which reads any structure), and refuses a first-order
+one by name.
 
 ## In a project
 
 A `fit-pipeline` step submitted with `mantra project submit` runs each stage as an attempt of its
 own, under a detached driver job (`project drive-pipeline`; `docs/project-contract.md`):
 
-- Each stage is a `fit --stage-request` step (`mantra.fit-stage-request/v1alpha1`).
+- Each stage is a `fit --stage-request` step (`mantra.fit-stage-request/v1alpha1`, carrying the
+  stage's `latent_structure` settings; the flags that set them are refused beside it). A marginal
+  stage on a structured plan writes its `AnyFitResult` as `fit_estimates`, which the next stage's
+  transfer, the run table and a comparison read by its tag.
 - A stage with a source runs on the revision `initialized_from` that source's attempt.
 - An unconverged source is accepted only under the stage's continuation policy, and the transfer
   record says so.

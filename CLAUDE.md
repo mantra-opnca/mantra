@@ -28,7 +28,10 @@ curvature, exact gradient and Hessian through `mantra-information`'s
 never a `MarginalApproximation`): the first-order Gaussian law at `eta = 0` with the observation
 variance `Var(y | mu)`, its exact score and full same-law Fisher from one assembly
 (`mantra-information`'s `first_order_gaussian.rs`), optimized only by `full-fisher-rao-trust-region`,
-whose result is a `mantra.stage-result` (`mantra-fit`'s `stage.rs`). Issue #222 (`docs/lower-laplace.md`)
+whose result is a `mantra.stage-result` (`mantra-fit`'s `stage.rs`); on an occasion-level plan
+(issue #315) every kappa is linearized at zero with `eta`, `V = J blockdiag(Omega, Pi x K, Rho x M) J^T
++ R` read block by block (`linearization::linearized_covariance_blocks`), Pi's and Rho's log-Cholesky
+coordinates after Omega's, the jets from the occasion-aware pass, and a group level stays refused. Issue #222 (`docs/lower-laplace.md`)
 added `FirstOrderConditionalGaussianContinuous`, the same law linearized at each subject's exact
 conditional mode and differentiated through it (residual variance at the population prediction),
 through the one linearized-law builder (`mantra-information`'s `linearization.rs`, the caller
@@ -38,7 +41,13 @@ conditional law's also with its modes and audit, and never an estimate of a marg
 `pipeline.rs`, `docs/fit-pipeline.md`) runs ordered stages, each starting from exactly what the shared
 estimate transfer (`mantra_model::estimate_transfer`, also behind `project transfer`) writes into the
 package; a project runs each stage as an attempt linked by `initialized_from`. Only a final
-marginal-integral stage meeting its own convergence rule is authoritative.
+marginal-integral stage meeting its own convergence rule is authoritative. Issue #315 runs stages on
+every latent structure: a marginal stage on a structured plan is its structure's `rtr` fitter
+(`StagePayload::StructuredFit`, the tagged `AnyFitResult`, with the stage's own `latent_structure`
+settings), the first-order law runs on single-level and occasion-level plans, the iterative
+two-stage, conditional and prior-moment stages on single-level plans only, and a stage not defined
+for the plan's structure is refused by name before any stage runs (`PipelineRequest::validate_for`).
+`validation/occasion_first_order` is the evidence.
 `IterativeTwoStageGaussian` (issue #307, `docs/iterative-two-stage.md`; optimizer
 `iterative-two-stage`) is a second recovery stage, an EM iteration over the shared run context:
 each E-step is a complete production `LaplaceContinuous` evaluation read as a Gaussian at each
@@ -588,9 +597,11 @@ crates/
                        the local store (`store.rs`: objects by fsync+rename made read-only, manifests written once,
                        refs under a compare-and-swap on `lock`), registration, bundle ingestion/materialization and
                        the registrar (`register.rs`), the copy harness (`steps.rs`), and (#290) comparisons and
-                       decisions over exact attempts (`comparison.rs`: eight eligibility checks recorded as the values
+                       decisions over exact attempts (`comparison.rs`: nine eligibility checks recorded as the values
                        they compared, a ranking and an uncertainty verdict, failed and indeterminate candidates kept
-                       in the counts, subject terms with failed subjects in the denominator; `decision.rs`: a frozen
+                       in the counts, subject terms with failed subjects in the denominator; #316: a group-level
+                       fit's units as terms, the factor partition holding where one fit's partition refines the
+                       other's, group differences over the join of the partitions; `decision.rs`: a frozen
                        universe, exclusions, rationale, nothing removed), the run table (`run_table.rs`) and the
                        archive with `withheld` and `external` as the fourth and fifth payload states (`archive.rs`);
                        `validation/project/fixtures/store` is a committed project with one comparison and decision;

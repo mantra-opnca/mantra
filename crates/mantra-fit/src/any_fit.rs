@@ -44,7 +44,8 @@ pub const DEFAULT_LOGDET_STEP: f64 = 1e-4;
 /// What a structured fit is asked beyond the shared [`FitConfig`]: the occasion fitter's inner
 /// treatment and metric density, and every structured fitter's log-determinant step. `None` is the fitter's default;
 /// a value given for a structure that does not read it is refused by name, never dropped.
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct LatentStructureSettings {
     /// The occasion fitter's inner treatment of each subject's mode search; default
     /// [`OccasionInnerTreatment::WarmStartWithPredictor`].
@@ -61,7 +62,7 @@ pub struct LatentStructureSettings {
 }
 
 impl LatentStructureSettings {
-    fn is_default(&self) -> bool {
+    pub fn is_default(&self) -> bool {
         *self == Self::default()
     }
 }
@@ -456,14 +457,15 @@ impl AnyFitResult {
     }
 
     pub fn stopped_at_noise_floor(&self) -> bool {
-        match self {
-            Self::SingleLevel(r) => r.stopped_at_noise_floor,
-            _ => false,
-        }
+        each!(self, r => r.stopped_at_noise_floor)
     }
 
     pub fn optimizer(&self) -> &str {
         each!(self, r => &r.optimizer)
+    }
+
+    pub fn metric(&self) -> &str {
+        each!(self, r => &r.metric)
     }
 
     pub fn model(&self) -> &ScientificModel {

@@ -66,7 +66,7 @@ def compare(evaluation, reference):
 def main():
     cases = {}
     for case, entry in oracle["cases"].items():
-        events = "lmm.events.json" if case == "lmm" else "oral.events.json"
+        events = entry.get("events") or ("lmm.events.json" if case == "lmm" else "oral.events.json")
         evaluation = evaluate(f"{case}.model.json", events)
         row = compare(evaluation, entry)
         sd = np.sqrt(np.diag(np.array(entry["fisher"])))

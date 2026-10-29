@@ -76,25 +76,42 @@ pub enum ResidualTerm {
 /// `V = J P J^T + diag(residual)`, symmetric by construction: each lower entry is summed over
 /// `(a, b)` in that order, skipping a Jacobian entry that is exactly zero (its terms are zeros, so
 /// the skip changes no bit), and mirrored into the upper triangle.
-#[allow(clippy::needless_range_loop)]
 pub(crate) fn linearized_covariance<S: Real>(
     jacobian: &[Vec<S>],
     prior: &[Vec<f64>],
     residual: &[S],
 ) -> Vec<Vec<S>> {
+    linearized_covariance_blocks(jacobian, &[(0, prior)], residual)
+}
+
+/// [`linearized_covariance`] with a block-diagonal `P`, each `(offset, block)` the prior of the
+/// latent coordinates from `offset` (issue #315: `blockdiag(Omega, Pi x K, Rho x M)` of an
+/// occasion-level plan), summed block by block in order; one block at offset zero is
+/// `linearized_covariance`'s arithmetic, bit for bit.
+#[allow(clippy::needless_range_loop)]
+pub(crate) fn linearized_covariance_blocks<S: Real>(
+    jacobian: &[Vec<S>],
+    blocks: &[(usize, &[Vec<f64>])],
+    residual: &[S],
+) -> Vec<Vec<S>> {
     let n = residual.len();
-    let q = prior.len();
     let zero = S::constant(0.0);
     let mut covariance = vec![vec![zero; n]; n];
     for i in 0..n {
         for j in 0..=i {
             let mut value = zero;
-            for a in 0..q {
-                if jacobian[i][a].is_exact_zero() {
-                    continue;
-                }
-                for b in 0..q {
-                    value = value + jacobian[i][a] * S::constant(prior[a][b]) * jacobian[j][b];
+            for (offset, prior) in blocks {
+                let q = prior.len();
+                for a in 0..q {
+                    if jacobian[i][offset + a].is_exact_zero() {
+                        continue;
+                    }
+                    for b in 0..q {
+                        value = value
+                            + jacobian[i][offset + a]
+                                * S::constant(prior[a][b])
+                                * jacobian[j][offset + b];
+                    }
                 }
             }
             covariance[i][j] = value;

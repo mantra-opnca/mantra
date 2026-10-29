@@ -55,14 +55,16 @@ this evaluator, set here, not the ablation's tolerances (issue #305's preregistr
 <!-- oracle:start -->
 | fixture | subjects | records per subject | coordinates | scaled Fisher condition | value: rel. difference | score: difference / sd | Fisher: difference / sd | oracle FD vs closed-form score / sd |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `oral_additive` | 8 | 1-12 | 10 | 4.4 | 4.7e-15 | 1.9e-13 | 2.0e-15 | 0 |
-| `oral_proportional` | 8 | 1-12 | 10 | 17.9 | 3.8e-16 | 2.8e-15 | 1.1e-15 | 0 |
-| `oral_combined` | 8 | 1-12 | 11 | 7.5 | 1.2e-16 | 1.5e-15 | 4.1e-16 | 0 |
-| `oral_power` | 8 | 1-12 | 11 | 24.6 | 1.7e-16 | 1.9e-15 | 8.0e-16 | 0 |
-| `oral_combined_sd` | 8 | 1-12 | 11 | 9.7 | 2.0e-16 | 9.7e-16 | 3.7e-16 | 0 |
-| `oral_lognormal` | 8 | 1-12 | 10 | 5.2 | 1.1e-16 | 1.9e-15 | 4.9e-16 | 1.7e-16 |
-| `oral_ill` | 8 | 1-12 | 11 | 160.8 | 9.0e-16 | 2.4e-13 | 5.3e-14 | 0 |
-| `lmm` | 10 | 2-7 | 6 | 1.4 | 1.6e-16 | 8.5e-15 | 8.6e-16 | 0 |
+| `oral_additive` | 8 | 1-12 | 10 | 4.4 | 5.3e-15 | 2.3e-13 | 3.8e-15 | 0 |
+| `oral_proportional` | 8 | 1-12 | 10 | 17.9 | 1.7e-15 | 7.7e-15 | 8.7e-16 | 0 |
+| `oral_combined` | 8 | 1-12 | 11 | 7.5 | 4.7e-16 | 1.1e-15 | 5.9e-16 | 0 |
+| `oral_power` | 8 | 1-12 | 11 | 24.6 | 8.6e-16 | 5.1e-15 | 1.3e-15 | 0 |
+| `oral_combined_sd` | 8 | 1-12 | 11 | 9.7 | 6.0e-16 | 1.8e-15 | 6.2e-16 | 0 |
+| `oral_lognormal` | 8 | 1-12 | 10 | 5.2 | 5.6e-16 | 1.4e-15 | 3.9e-16 | 1.7e-16 |
+| `oral_ill` | 8 | 1-12 | 11 | 160.8 | 5.6e-16 | 2.3e-13 | 5.2e-14 | 0 |
+| `lmm` | 10 | 2-7 | 6 | 1.4 | 3.2e-16 | 7.9e-15 | 1.1e-15 | 0 |
+| `oral_occasion_cl` | 8 | 3-8 | 12 | 12.9 | 2.7e-16 | 8.0e-15 | 7.6e-16 | 0 |
+| `oral_occasion_ka_v` | 8 | 3-8 | 13 | 29.4 | 1.1e-16 | 7.1e-15 | 1.1e-15 | 0 |
 <!-- oracle:end -->
 
 ### The linear mixed model's optimum
@@ -72,8 +74,8 @@ At the oracle's maximum-likelihood point (`fixtures/lmm_optimum.model.json`), ma
 <!-- optimum:start -->
 | quantity | value |
 |---|---:|
-| value: rel. difference to the oracle | 3.8e-16 |
-| score: difference to the oracle / sd | 4.2e-15 |
+| value: rel. difference to the oracle | 5.7e-16 |
+| score: difference to the oracle / sd | 7.8e-15 |
 | mantra's score at the optimum / sd (largest) | 1.4e-11 |
 <!-- optimum:end -->
 

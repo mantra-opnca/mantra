@@ -64,8 +64,6 @@ impl FirstOrderChartMap {
         let template = read_coordinates(plan)?;
         for (kind, name) in [
             (ParameterBlockKind::Frem, "FREM"),
-            (ParameterBlockKind::Pi, "Pi"),
-            (ParameterBlockKind::Rho, "Rho"),
             (ParameterBlockKind::GroupSigma { tier: 0 }, "Sigma_group"),
             (ParameterBlockKind::MixtureWeights, "mixture weight"),
         ] {
@@ -109,6 +107,21 @@ impl FirstOrderChartMap {
                 )));
             }
         }
+        // The occasion and period tiers (issue #315), after Omega's in both.
+        for (block, kind) in [
+            (FirstOrderBlock::Pi, ParameterBlockKind::Pi),
+            (FirstOrderBlock::Rho, ParameterBlockKind::Rho),
+        ] {
+            let (chart, law) = (theta.theta_range(kind), layout.span(block));
+            if !(chart.is_empty() && law.is_empty()) && chart != law {
+                return Err(MantraError::Validation(format!(
+                    "{ENTRY_POINT}: the first-order layout's {block:?} block {:?} is not the \
+                     chart's {:?}",
+                    layout.span(block),
+                    theta.theta_range(kind)
+                )));
+            }
+        }
         if theta.theta_dimension() != layout.parameters.len() {
             return Err(MantraError::Validation(format!(
                 "{ENTRY_POINT}: {} first-order coordinates for a {}-coordinate chart",
@@ -145,6 +158,17 @@ fn theta_units(plan: &ExecutableModelPlan, layout: &FirstOrderParameterLayout) -
         layout.span(FirstOrderBlock::Residual).len()
     ]);
     units.extend(omega_chart_units(plan));
+    // An occasion-level plan's Pi and Rho (issue #315), in units of their own variances.
+    if !layout.span(FirstOrderBlock::Pi).is_empty() {
+        units.extend(crate::chart_units::covariance_chart_units(
+            &plan.free_pi_matrix(),
+        ));
+    }
+    if !layout.span(FirstOrderBlock::Rho).is_empty() {
+        units.extend(crate::chart_units::covariance_chart_units(
+            &plan.free_rho_matrix(),
+        ));
+    }
     units
 }
 
@@ -429,7 +453,22 @@ pub fn fit_first_order_gaussian(
     policy.generic_ode_solver.tolerances.validate()?;
     let bound = crate::dispatch::bind_for_fit(initial, population)?;
     let initial = bound.as_ref();
-    crate::catalog::validate_plan_structure(initial, ENTRY_POINT)?;
+    // Single-level and occasion-level plans (issue #315): the first-order law at zero linearizes
+    // every occasion's kappa too; the conditional and prior-moment laws are single-level.
+    let structure = mantra_engine::latent_structure(initial, ENTRY_POINT)?;
+    if !OptimizerKind::FullFisherRaoTrustRegion
+        .spec()
+        .latent_structures
+        .contains(&structure)
+    {
+        crate::catalog::validate_plan_structure(initial, ENTRY_POINT)?;
+    }
+    crate::first_order::validate_population_objective_for(
+        OptimizerKind::FullFisherRaoTrustRegion,
+        config,
+        structure,
+    )?;
+    mantra_engine::reject_non_subject_residual_effect_bindings(initial, ENTRY_POINT)?;
     let (law, variant) = config
         .population_objective
         .first_order_law()

@@ -16,6 +16,7 @@ use mantra_types::{MantraError, Result, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::any_fit::{AnyFitResult, LatentStructureSettings};
 use crate::{
     FirstOrderFitResult, FitConfig, FitResult, IterativeTwoStageFitResult, ObjectiveSupport,
     OptimizerKind, PopulationObjective,
@@ -33,6 +34,10 @@ pub struct StageStanding {
     pub objective: f64,
     pub total_subjects: usize,
     pub failed_subjects: usize,
+    /// The groups (a group chain's root units) a group-level fit's objective is summed over
+    /// (issue #315); omitted for a fit summed over subjects.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub groups: Option<usize>,
 }
 
 /// What the stage cost. `wall_seconds` is a measurement, not a result.
@@ -40,11 +45,13 @@ pub struct StageStanding {
 #[serde(deny_unknown_fields)]
 pub struct StageCost {
     pub iterations: usize,
-    /// Objective evaluations: the first-order episode's own count, or a marginal fit's
-    /// population-objective evaluations (`EvalCounts::objective` over its trace).
+    /// Objective evaluations: the first-order episode's own count, a marginal fit's
+    /// population-objective evaluations (`EvalCounts::objective` over its trace), an occasion
+    /// fit's population-objective evaluations, or a group-level fit's closure evaluations.
     pub objective_evaluations: u64,
-    /// Gradient evaluations of a marginal fit (a first-order evaluation is value, score and
-    /// Fisher at once, counted under `objective_evaluations`).
+    /// Gradient evaluations of a marginal fit, or an occasion fit's gradient and Hessian closures
+    /// (a first-order evaluation is value, score and Fisher at once, and so is a group-level
+    /// closure, each counted under `objective_evaluations`).
     pub gradient_evaluations: u64,
     pub wall_seconds: f64,
 }
@@ -108,6 +115,10 @@ pub enum StagePayload {
     FirstOrderGaussian(Box<FirstOrderFitResult>),
     /// An iterative two-stage recovery stage (issue #307).
     IterativeTwoStage(Box<IterativeTwoStageFitResult>),
+    /// A marginal-integral fit of an occasion-, group-, group-chain or group- and occasion-level
+    /// plan by its structure's trust-region fitter (issue #315), tagged by `latent_structure` as
+    /// `mantra fit` writes it. A single-level fit is never this payload: it is `marginal_fit`.
+    StructuredFit(#[schemars(with = "serde_json::Value")] Box<AnyFitResult>),
 }
 
 /// One stage's result: its header and its payload.
@@ -206,11 +217,39 @@ impl StageResult {
         Ok(self)
     }
 
-    /// The marginal fit this stage is, if it is one.
+    /// The single-level marginal fit this stage is, if it is one.
     pub fn marginal_fit(&self) -> Option<&FitResult> {
         match &self.payload {
             StagePayload::MarginalFit(fit) => Some(fit),
-            StagePayload::FirstOrderGaussian(_) | StagePayload::IterativeTwoStage(_) => None,
+            StagePayload::FirstOrderGaussian(_)
+            | StagePayload::IterativeTwoStage(_)
+            | StagePayload::StructuredFit(_) => None,
+        }
+    }
+
+    /// The structured marginal fit this stage is, if it is one (issue #315).
+    pub fn structured_fit(&self) -> Option<&AnyFitResult> {
+        match &self.payload {
+            StagePayload::StructuredFit(fit) => Some(fit),
+            _ => None,
+        }
+    }
+
+    /// Whether this stage is a fit of the marginal integral, single-level or structured: the only
+    /// kind of stage that can be authoritative.
+    pub fn is_marginal_integral(&self) -> bool {
+        matches!(
+            self.payload,
+            StagePayload::MarginalFit(_) | StagePayload::StructuredFit(_)
+        )
+    }
+
+    /// The marginal fit this stage is, whatever its structure, as `mantra fit` writes it.
+    pub fn any_fit(&self) -> Option<AnyFitResult> {
+        match &self.payload {
+            StagePayload::MarginalFit(fit) => Some(AnyFitResult::SingleLevel(fit.clone())),
+            StagePayload::StructuredFit(fit) => Some(fit.as_ref().clone()),
+            _ => None,
         }
     }
 
@@ -218,7 +257,7 @@ impl StageResult {
     pub fn first_order(&self) -> Option<&FirstOrderFitResult> {
         match &self.payload {
             StagePayload::FirstOrderGaussian(fit) => Some(fit),
-            StagePayload::MarginalFit(_) | StagePayload::IterativeTwoStage(_) => None,
+            _ => None,
         }
     }
 
@@ -280,6 +319,7 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
                     objective: fit.objective,
                     total_subjects: evaluation.total_subjects,
                     failed_subjects: evaluation.failed_subjects,
+                    groups: None,
                 },
                 boundary_diagnostics: fit.boundary_diagnostics.clone(),
                 execution: fit.execution,
@@ -326,6 +366,7 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
                     objective: fit.objective,
                     total_subjects: fit.evaluation.total_subjects,
                     failed_subjects: fit.evaluation.failures.len(),
+                    groups: None,
                 },
                 boundary_diagnostics: fit.boundary_diagnostics.clone(),
                 execution: fit.execution,
@@ -360,6 +401,7 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
                     objective: fit.objective,
                     total_subjects: fit.total_subjects,
                     failed_subjects: fit.failures.len(),
+                    groups: None,
                 },
                 boundary_diagnostics: fit.boundary_diagnostics.clone(),
                 execution: fit.execution,
@@ -377,6 +419,100 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
                 }),
             }
         }
+        StagePayload::StructuredFit(fit) => structured_header(stage_id, fit, wall_seconds),
+    }
+}
+
+/// The header of a structured marginal fit (issue #315): what `header_of` states of a
+/// single-level one, read from the structured fitter's own result.
+fn structured_header(stage_id: &str, fit: &AnyFitResult, wall_seconds: f64) -> StageHeader {
+    let (active, held) = identities(fit.model(), None);
+    let (total_subjects, failed_subjects, groups, objective_evaluations, gradient_evaluations) =
+        match fit {
+            AnyFitResult::SingleLevel(r) => (
+                r.population_evaluation.total_subjects,
+                r.population_evaluation.failed_subjects,
+                None,
+                r.iterations.iter().map(|i| i.evaluations.objective).sum(),
+                r.iterations.iter().map(|i| i.evaluations.gradient).sum(),
+            ),
+            AnyFitResult::Occasion(r) => (
+                r.occasion_population_evaluation.total_subjects,
+                r.occasion_population_evaluation.failed_subjects,
+                None,
+                r.counters.objective_evaluations as u64,
+                r.counters.closure_evaluations as u64,
+            ),
+            AnyFitResult::Group(r) => (
+                r.group_closures
+                    .iter()
+                    .map(|g| g.member_subjects.len())
+                    .sum(),
+                0,
+                Some(r.group_closures.len()),
+                r.closure_evaluations as u64,
+                0,
+            ),
+            AnyFitResult::GroupChain(r) => (
+                r.unit_closures
+                    .iter()
+                    .map(|u| u.member_subjects.len())
+                    .sum(),
+                0,
+                Some(r.unit_closures.len()),
+                r.closure_evaluations as u64,
+                0,
+            ),
+            AnyFitResult::GroupOccasion(r) => (
+                r.group_closures
+                    .iter()
+                    .map(|g| g.member_subjects.len())
+                    .sum(),
+                0,
+                Some(r.group_closures.len()),
+                r.closure_evaluations as u64,
+                0,
+            ),
+        };
+    StageHeader {
+        stage_id: stage_id.into(),
+        objective_name: map_name(fit.population_prior(), &fit.objective_name()),
+        population_objective: PopulationObjective::MarginalIntegral,
+        optimizer: fit.optimizer().to_string(),
+        metric: fit.metric().to_string(),
+        model: fit.model().clone(),
+        active,
+        held,
+        source_chart: format!(
+            "the {} trust-region fitter's joint chart (log/identity/square fixed effects, log \
+             residual scales, log-Cholesky covariances of every level)",
+            fit.latent_structure().name()
+        ),
+        converged: fit.converged(),
+        terminal_reason: if fit.stopped_at_noise_floor() {
+            "noise_floor"
+        } else if fit.converged() {
+            "converged"
+        } else {
+            "not_converged"
+        }
+        .into(),
+        finite_accepted_point: fit.objective().is_finite(),
+        standing: StageStanding {
+            objective: fit.objective(),
+            total_subjects,
+            failed_subjects,
+            groups,
+        },
+        boundary_diagnostics: fit.boundary_diagnostics().to_vec(),
+        execution: None,
+        cost: StageCost {
+            iterations: fit.iterations().len(),
+            objective_evaluations,
+            gradient_evaluations,
+            wall_seconds,
+        },
+        latent_seed: None,
     }
 }
 
@@ -391,11 +527,39 @@ pub fn fit_stage(
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<StageResult> {
+    fit_stage_with(
+        stage_id,
+        optimizer,
+        initial,
+        population,
+        policy,
+        config,
+        &LatentStructureSettings::default(),
+    )
+}
+
+/// [`fit_stage`] with the structured fitters' own settings (issue #315): a marginal stage on an
+/// occasion- or group-level plan runs that structure's trust-region fitter
+/// (`any_fit::fit_any`), and its result is a [`StagePayload::StructuredFit`]. Settings given for
+/// a single-level plan, or for a structure that does not read them, are refused by name.
+pub fn fit_stage_with(
+    stage_id: &str,
+    optimizer: OptimizerKind,
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+    settings: &LatentStructureSettings,
+) -> Result<StageResult> {
     let started = std::time::Instant::now();
     let payload = match optimizer.spec().objective {
-        ObjectiveSupport::MarginalIntegral => StagePayload::MarginalFit(Box::new(
-            crate::fit_with_optimizer(optimizer, initial, population, policy, config)?,
-        )),
+        ObjectiveSupport::MarginalIntegral => {
+            match crate::any_fit::fit_any(optimizer, initial, population, policy, config, settings)?
+            {
+                AnyFitResult::SingleLevel(fit) => StagePayload::MarginalFit(fit),
+                structured => StagePayload::StructuredFit(Box::new(structured)),
+            }
+        }
         ObjectiveSupport::FirstOrderGaussian => StagePayload::FirstOrderGaussian(Box::new(
             crate::fit_first_order_gaussian(initial, population, policy, config)?,
         )),

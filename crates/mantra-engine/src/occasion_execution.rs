@@ -807,6 +807,47 @@ pub fn simulate_subject_occasion_aware_with_joint_sensitivities_and_period(
     .collect())
 }
 
+/// Exact gradient and Hessian of every prediction in the joint `[fixed_log; eta; kappa per
+/// occasion group; period kappa per period group]` coordinate at `latent` (issue #315): the
+/// occasion-aware analogue of [`crate::simulate_subject_with_joint_second_order_sensitivities`],
+/// in the same fixed-effect coordinates (every declared fixed effect through its domain chart),
+/// which the first-order Gaussian law of an occasion-level plan reads at `latent = 0`. The same
+/// full pass [`simulate_subject_occasion_aware_with_joint_sensitivities_and_period`] reads the
+/// gradient of, with its curvature kept.
+pub fn simulate_subject_occasion_aware_with_joint_second_order_sensitivities(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    latent: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<Vec<crate::PredictionJointSecondOrderSensitivity>> {
+    let p = model.fixed_parameter_ids.len();
+    Ok(occasion_aware_second_order_pass_with_fixed(
+        model,
+        subject,
+        schedule,
+        period_schedule,
+        latent,
+        generic_ode_solver,
+        DerivativeScope::Full,
+        p,
+    )?
+    .records
+    .into_iter()
+    .map(|record| {
+        let width = record.dual.gradient.len();
+        crate::PredictionJointSecondOrderSensitivity {
+            prediction: record.prediction,
+            hessian: (0..width)
+                .map(|i| (0..width).map(|j| record.dual.hessian[i][j]).collect())
+                .collect(),
+            gradient: record.dual.gradient,
+        }
+    })
+    .collect())
+}
+
 /// [`JointOccasionSensitivity`], with an additional trailing group-dimensional gradient block
 /// (issue #81 axis 1 item C: group + occasion/period combination) — the occasion-aware analogue
 /// of `simulate_subject_with_joint_second_order_sensitivities_with_group`'s eta-only

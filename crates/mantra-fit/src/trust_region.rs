@@ -532,6 +532,9 @@ pub(crate) struct IdentityMetricProblem<'a, S: LatentClosure> {
     /// objective, gradient and Hessian are the closure's plus the prior's.
     pub(crate) prior: Option<crate::population_prior::BoundPopulationPrior>,
     prior_value: f64,
+    /// Closure evaluations the fit asked for: the start and every trial, refused, failed or
+    /// adopted (issue #315: a stage's cost).
+    pub(crate) closure_evaluations: usize,
 }
 
 impl<'a, S: LatentClosure> IdentityMetricProblem<'a, S> {
@@ -570,6 +573,7 @@ impl<'a, S: LatentClosure> IdentityMetricProblem<'a, S> {
             evaluations,
             prior,
             prior_value,
+            closure_evaluations: 1,
         })
     }
 
@@ -641,6 +645,7 @@ impl<S: LatentClosure> TrustRegionProblem for IdentityMetricProblem<'_, S> {
     fn evaluate(&mut self, candidate_point: Vec<f64>) -> Result<Self::Candidate> {
         let model = self.structure.model_at(&self.model, &candidate_point)?;
         crate::chart::require_covariance_pivots_above_floor(&model, self.covariance_pivot_floor)?;
+        self.closure_evaluations += 1;
         let closure = self.structure.evaluate(&model, &self.cache)?;
         // Counted whether or not the trial is then adopted: its objective is what decides.
         self.evaluations.record(S::blocks(&closure));

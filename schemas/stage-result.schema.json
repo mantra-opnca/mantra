@@ -347,12 +347,26 @@
     },
     "FirstOrderBlock": {
       "description": "A coordinate block of the objective's layout.",
-      "enum": [
-        "fixed",
-        "residual",
-        "omega"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "fixed",
+            "residual",
+            "omega"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "pi",
+          "description": "The occasion block's Pi (issue #315).",
+          "type": "string"
+        },
+        {
+          "const": "rho",
+          "description": "The period block's Rho (issue #315).",
+          "type": "string"
+        }
+      ]
     },
     "FirstOrderBlockSpan": {
       "additionalProperties": false,
@@ -4368,7 +4382,7 @@
       "description": "What the stage cost. `wall_seconds` is a measurement, not a result.",
       "properties": {
         "gradient_evaluations": {
-          "description": "Gradient evaluations of a marginal fit (a first-order evaluation is value, score and\nFisher at once, counted under `objective_evaluations`).",
+          "description": "Gradient evaluations of a marginal fit, or an occasion fit's gradient and Hessian closures\n(a first-order evaluation is value, score and Fisher at once, and so is a group-level\nclosure, each counted under `objective_evaluations`).",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -4379,7 +4393,7 @@
           "type": "integer"
         },
         "objective_evaluations": {
-          "description": "Objective evaluations: the first-order episode's own count, or a marginal fit's\npopulation-objective evaluations (`EvalCounts::objective` over its trace).",
+          "description": "Objective evaluations: the first-order episode's own count, a marginal fit's\npopulation-objective evaluations (`EvalCounts::objective` over its trace), an occasion\nfit's population-objective evaluations, or a group-level fit's closure evaluations.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -4548,6 +4562,21 @@
             "result"
           ],
           "type": "object"
+        },
+        {
+          "description": "A marginal-integral fit of an occasion-, group-, group-chain or group- and occasion-level\nplan by its structure's trust-region fitter (issue #315), tagged by `latent_structure` as\n`mantra fit` writes it. A single-level fit is never this payload: it is `marginal_fit`.",
+          "properties": {
+            "kind": {
+              "const": "structured_fit",
+              "type": "string"
+            },
+            "result": true
+          },
+          "required": [
+            "kind",
+            "result"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -4559,6 +4588,15 @@
           "format": "uint",
           "minimum": 0,
           "type": "integer"
+        },
+        "groups": {
+          "description": "The groups (a group chain's root units) a group-level fit's objective is summed over\n(issue #315); omitted for a fit summed over subjects.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "objective": {
           "description": "The stage's objective at its reported point, under that objective only: never compared\nwith another stage's.",

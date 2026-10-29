@@ -2,11 +2,11 @@
   "oracle_digits": 50,
   "cases": {
     "oral_additive": {
-      "value": 67.23052517338132,
-      "value_relative_difference": 4.650250803904609e-15,
-      "score_difference_in_fisher_sd": 1.916254621035173e-13,
-      "fisher_difference_in_fisher_sd": 2.0020371726838596e-15,
-      "score_norm_in_fisher_sd": 20.885621650954604,
+      "value": 67.23052517338066,
+      "value_relative_difference": 5.284375913527964e-15,
+      "score_difference_in_fisher_sd": 2.2646645521324771e-13,
+      "fisher_difference_in_fisher_sd": 3.837237914310731e-15,
+      "score_norm_in_fisher_sd": 20.885621650954185,
       "fisher_condition_number": 4.366921229500923,
       "coordinates": 10,
       "oracle_finite_difference_vs_closed_form_score_in_fisher_sd": 0.0,
@@ -31,11 +31,11 @@
       }
     },
     "oral_proportional": {
-      "value": 9.274327899938106,
-      "value_relative_difference": 3.83069664684188e-16,
-      "score_difference_in_fisher_sd": 2.817246669353742e-15,
-      "fisher_difference_in_fisher_sd": 1.085982296491165e-15,
-      "score_norm_in_fisher_sd": 1.6262704828107617,
+      "value": 9.274327899938093,
+      "value_relative_difference": 1.723813491078846e-15,
+      "score_difference_in_fisher_sd": 7.719825758583134e-15,
+      "fisher_difference_in_fisher_sd": 8.695184530257614e-16,
+      "score_norm_in_fisher_sd": 1.6262704828107641,
       "fisher_condition_number": 17.860573947637302,
       "coordinates": 10,
       "oracle_finite_difference_vs_closed_form_score_in_fisher_sd": 0.0,
@@ -60,11 +60,11 @@
       }
     },
     "oral_combined": {
-      "value": 15.196333364642005,
-      "value_relative_difference": 1.1689377935952496e-16,
-      "score_difference_in_fisher_sd": 1.4577978868252278e-15,
-      "fisher_difference_in_fisher_sd": 4.1054087049590977e-16,
-      "score_norm_in_fisher_sd": 1.7651688324255292,
+      "value": 15.196333364642,
+      "value_relative_difference": 4.675751174380998e-16,
+      "score_difference_in_fisher_sd": 1.1338428008640662e-15,
+      "fisher_difference_in_fisher_sd": 5.907985118324357e-16,
+      "score_norm_in_fisher_sd": 1.7651688324255304,
       "fisher_condition_number": 7.513933751155982,
       "coordinates": 11,
       "oracle_finite_difference_vs_closed_form_score_in_fisher_sd": 0.0,
@@ -89,10 +89,10 @@
       }
     },
     "oral_power": {
-      "value": 10.308139703557764,
-      "value_relative_difference": 1.7232564657492533e-16,
-      "score_difference_in_fisher_sd": 1.899958358689239e-15,
-      "fisher_difference_in_fisher_sd": 7.958682212142532e-16,
+      "value": 10.308139703557753,
+      "value_relative_difference": 8.616282328746267e-16,
+      "score_difference_in_fisher_sd": 5.092931352812942e-15,
+      "fisher_difference_in_fisher_sd": 1.284979625069679e-15,
       "score_norm_in_fisher_sd": 1.741188514084317,
       "fisher_condition_number": 24.628729145667535,
       "coordinates": 11,
@@ -118,11 +118,11 @@
       }
     },
     "oral_combined_sd": {
-      "value": 17.654666729336718,
-      "value_relative_difference": 2.0123368700565523e-16,
-      "score_difference_in_fisher_sd": 9.704568739851955e-16,
-      "fisher_difference_in_fisher_sd": 3.654643856127085e-16,
-      "score_norm_in_fisher_sd": 2.3099227152032777,
+      "value": 17.65466672933671,
+      "value_relative_difference": 6.037010610169657e-16,
+      "score_difference_in_fisher_sd": 1.8499139018570774e-15,
+      "fisher_difference_in_fisher_sd": 6.164854030908797e-16,
+      "score_norm_in_fisher_sd": 2.3099227152032786,
       "fisher_condition_number": 9.66644042396889,
       "coordinates": 11,
       "oracle_finite_difference_vs_closed_form_score_in_fisher_sd": 0.0,
@@ -147,11 +147,11 @@
       }
     },
     "oral_lognormal": {
-      "value": 7.863138962088719,
-      "value_relative_difference": 1.1295468946719396e-16,
-      "score_difference_in_fisher_sd": 1.859498791283031e-15,
-      "fisher_difference_in_fisher_sd": 4.938662173325466e-16,
-      "score_norm_in_fisher_sd": 1.4808085752295779,
+      "value": 7.8631389620887155,
+      "value_relative_difference": 5.647734473359699e-16,
+      "score_difference_in_fisher_sd": 1.433921605554752e-15,
+      "fisher_difference_in_fisher_sd": 3.85341468289078e-16,
+      "score_norm_in_fisher_sd": 1.4808085752295803,
       "fisher_condition_number": 5.2201072146934875,
       "coordinates": 10,
       "oracle_finite_difference_vs_closed_form_score_in_fisher_sd": 1.7153782867822122e-16,
@@ -176,11 +176,11 @@
       }
     },
     "oral_ill": {
-      "value": 31.63736568478699,
-      "value_relative_difference": 8.983589124827396e-16,
-      "score_difference_in_fisher_sd": 2.376396858102993e-13,
-      "fisher_difference_in_fisher_sd": 5.2597403365083576e-14,
-      "score_norm_in_fisher_sd": 13.18513046401174,
+      "value": 31.637365684787,
+      "value_relative_difference": 5.614743203017122e-16,
+      "score_difference_in_fisher_sd": 2.2984822070176487e-13,
+      "fisher_difference_in_fisher_sd": 5.1929923626947994e-14,
+      "score_norm_in_fisher_sd": 13.185130464011754,
       "fisher_condition_number": 160.77309485679046,
       "coordinates": 11,
       "oracle_finite_difference_vs_closed_form_score_in_fisher_sd": 0.0,
@@ -205,11 +205,11 @@
       }
     },
     "lmm": {
-      "value": 44.205218004117285,
-      "value_relative_difference": 1.6073729931473699e-16,
-      "score_difference_in_fisher_sd": 8.498379086217993e-15,
-      "fisher_difference_in_fisher_sd": 8.571656302063401e-16,
-      "score_norm_in_fisher_sd": 3.1067094432176714,
+      "value": 44.20521800411728,
+      "value_relative_difference": 3.2147459862947397e-16,
+      "score_difference_in_fisher_sd": 7.86516652685273e-15,
+      "fisher_difference_in_fisher_sd": 1.069247847989352e-15,
+      "score_norm_in_fisher_sd": 3.10670944321767,
       "fisher_condition_number": 1.3799151640672462,
       "coordinates": 6,
       "oracle_finite_difference_vs_closed_form_score_in_fisher_sd": 0.0,
@@ -234,14 +234,72 @@
         "censored": 0,
         "aggregate": 0
       }
+    },
+    "oral_occasion_cl": {
+      "value": 52.531844204078524,
+      "value_relative_difference": 2.705188620447993e-16,
+      "score_difference_in_fisher_sd": 7.97719354499651e-15,
+      "fisher_difference_in_fisher_sd": 7.572713445704063e-16,
+      "score_norm_in_fisher_sd": 3.952896307334592,
+      "fisher_condition_number": 12.868234662202312,
+      "coordinates": 12,
+      "oracle_finite_difference_vs_closed_form_score_in_fisher_sd": 0.0,
+      "subjects": 8,
+      "records_per_subject": [
+        3,
+        3,
+        4,
+        5,
+        5,
+        6,
+        7,
+        8
+      ],
+      "records": {
+        "observed": 41,
+        "dose": 20,
+        "missing": 0,
+        "excluded": 0,
+        "censored": 0,
+        "aggregate": 0
+      }
+    },
+    "oral_occasion_ka_v": {
+      "value": 62.65657336279314,
+      "value_relative_difference": 1.1340274413762246e-16,
+      "score_difference_in_fisher_sd": 7.119400902883113e-15,
+      "fisher_difference_in_fisher_sd": 1.078775338913068e-15,
+      "score_norm_in_fisher_sd": 8.563549608818919,
+      "fisher_condition_number": 29.40662909863976,
+      "coordinates": 13,
+      "oracle_finite_difference_vs_closed_form_score_in_fisher_sd": 0.0,
+      "subjects": 8,
+      "records_per_subject": [
+        3,
+        3,
+        4,
+        5,
+        5,
+        6,
+        7,
+        8
+      ],
+      "records": {
+        "observed": 41,
+        "dose": 20,
+        "missing": 0,
+        "excluded": 0,
+        "censored": 0,
+        "aggregate": 0
+      }
     }
   },
   "lmm_optimum": {
-    "value": 37.304776062937165,
-    "value_relative_difference": 3.809392848579702e-16,
-    "score_difference_in_fisher_sd": 4.203423186159994e-15,
-    "fisher_difference_in_fisher_sd": 1.865353527373086e-15,
-    "score_norm_in_fisher_sd": 1.4087306903075071e-11,
+    "value": 37.30477606293717,
+    "value_relative_difference": 5.714089272869553e-16,
+    "score_difference_in_fisher_sd": 7.818682725802962e-15,
+    "fisher_difference_in_fisher_sd": 1.672984096268836e-15,
+    "score_norm_in_fisher_sd": 1.4076783047515935e-11,
     "fisher_condition_number": 8.100692307772421,
     "coordinates": 6
   }

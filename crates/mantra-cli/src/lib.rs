@@ -1886,6 +1886,7 @@ pub(crate) fn read_any_fit_result(path: &Path) -> Result<fit::AnyFitResult> {
         let stage = stage.verified().map_err(anyhow::Error::msg)?;
         return match stage.payload {
             fit::stage::StagePayload::MarginalFit(fit) => Ok(fit::AnyFitResult::SingleLevel(fit)),
+            fit::stage::StagePayload::StructuredFit(fit) => Ok(*fit),
             fit::stage::StagePayload::FirstOrderGaussian(fit) => anyhow::bail!(
                 "{} is a {} stage result: an estimate of that first-order law, not of a marginal \
                  objective, so a reader of a marginal fit has no marginal objective, Laplace \
@@ -5957,7 +5958,11 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 && marginal.agq_nodes.is_none()
                 && marginal.agq_grid_factor.is_none()
                 && stopping.policy()?.is_default()
-                && saddle.request()?.is_default();
+                && saddle.request()?.is_default()
+                && inner_treatment.is_none()
+                && inexact_inner_max_iterations.is_none()
+                && occasion_metric.is_none()
+                && logdet_finite_difference_step.is_none();
             let stage_request: Option<fit::pipeline::StageFitRequest> =
                 stage_request.as_deref().map(read_json).transpose()?;
             if let Some(stage) = &stage_request {
@@ -5991,16 +5996,21 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             // reads none of the single-level fit's requests below.
             let structure =
                 engine::latent_structure(&plan, "mantra fit").map_err(anyhow::Error::msg)?;
-            let latent_settings = fit::LatentStructureSettings {
-                occasion_inner: occasion_inner_treatment(
-                    inner_treatment.as_deref(),
-                    inexact_inner_max_iterations,
-                )?,
-                occasion_metric: occasion_metric.as_deref().map(|name| match name {
-                    "dense" => fit::occasion_fit::OccasionMetricDensity::Dense,
-                    _ => fit::occasion_fit::OccasionMetricDensity::BlockDiagonal,
-                }),
-                logdet_step: logdet_finite_difference_step,
+            // A stage request carries the structured settings too (issue #315); the flags that
+            // set them are refused beside one above.
+            let latent_settings = match &stage_request {
+                Some(stage) => stage.latent_structure,
+                None => fit::LatentStructureSettings {
+                    occasion_inner: occasion_inner_treatment(
+                        inner_treatment.as_deref(),
+                        inexact_inner_max_iterations,
+                    )?,
+                    occasion_metric: occasion_metric.as_deref().map(|name| match name {
+                        "dense" => fit::occasion_fit::OccasionMetricDensity::Dense,
+                        _ => fit::occasion_fit::OccasionMetricDensity::BlockDiagonal,
+                    }),
+                    logdet_step: logdet_finite_difference_step,
+                },
             };
             if structure != engine::LatentStructure::SingleLevel {
                 for (given, flag) in [
@@ -6008,7 +6018,6 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     (output_trace_request.is_some(), "--output-trace-request"),
                     (search_request.is_some(), "--search-request"),
                     (latent_seed.is_some(), "--latent-seed"),
-                    (stage_request.is_some(), "--stage-request"),
                 ] {
                     anyhow::ensure!(
                         !given,
@@ -6084,7 +6093,26 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             }
             let policy = runtime.policy(generic_ode_solver, marginal.max_points())?;
             let threads = runtime.threads;
-            if structure != engine::LatentStructure::SingleLevel {
+            if structure != engine::LatentStructure::SingleLevel
+                && (stage_request.is_some() || !opt_kind.fits_marginal_objective())
+            {
+                // Refused by name where a stage is not defined for this structure (issue
+                // #315): a recovery stage runs below, on the first-order path; a plain marginal
+                // fit is checked by its structure's fitter (`AnyFitConfig::resolve`).
+                fit::pipeline::validate_stage_for(
+                    stage_request
+                        .as_ref()
+                        .map_or("fit", |stage| stage.stage_id.as_str()),
+                    opt_kind,
+                    &config,
+                    &latent_settings,
+                    structure,
+                )
+                .map_err(anyhow::Error::msg)?;
+            }
+            if structure != engine::LatentStructure::SingleLevel
+                && opt_kind.fits_marginal_objective()
+            {
                 let resolved =
                     fit::AnyFitConfig::resolve(opt_kind, &plan, &policy, &config, &latent_settings)
                         .map_err(anyhow::Error::msg)?;
@@ -6592,6 +6620,27 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                             .map_err(anyhow::Error::msg)?;
                             uncertainty_qualified = uncertainty.qualification.qualified;
                             fit_result.uncertainty = Some(uncertainty);
+                        } else if let fit::stage::StagePayload::StructuredFit(fit_result) =
+                            &mut stage_result.payload
+                        {
+                            // A structured stage's uncertainty by its structure's own provider
+                            // (issue #315), under every default as for a single-level one.
+                            let request = fit::AnyUncertaintyRequest::parse(
+                                fit_result.latent_structure(),
+                                None,
+                                None,
+                                false,
+                            )
+                            .map_err(anyhow::Error::msg)?;
+                            fit::estimate_uncertainty_for(
+                                &package,
+                                fit_result,
+                                &population,
+                                &policy,
+                                &request,
+                            )
+                            .map_err(anyhow::Error::msg)?;
+                            uncertainty_qualified = fit_result.uncertainty_qualified();
                         }
                     }
                 }

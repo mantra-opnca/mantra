@@ -268,6 +268,31 @@ impl FisherRaoTrustRegionPolicy {
 /// Refuses, by name, an optimizer and objective that do not belong together, and every request
 /// the first-order fitter would ignore. Called by every marginal fitter's dispatcher and by the
 /// first-order fitter.
+/// [`validate_population_objective`] on a plan of `structure` (issue #315): on an occasion-level
+/// plan only the first-order law at `eta = 0` is a recovery objective; the conditional law's
+/// mode differentiation and the prior-moment rule are single-level.
+pub(crate) fn validate_population_objective_for(
+    optimizer: OptimizerKind,
+    config: &FitConfig,
+    structure: mantra_engine::LatentStructure,
+) -> Result<()> {
+    validate_population_objective(optimizer, config)?;
+    if structure != mantra_engine::LatentStructure::SingleLevel
+        && !matches!(
+            config.population_objective,
+            PopulationObjective::MarginalIntegral
+                | PopulationObjective::FirstOrderGaussianContinuous { .. }
+        )
+    {
+        return Err(MantraError::Unsupported(format!(
+            "{} is defined for single-level plans; this plan is {} (issue #315)",
+            config.population_objective.name(config),
+            structure.name()
+        )));
+    }
+    Ok(())
+}
+
 pub(crate) fn validate_population_objective(
     optimizer: OptimizerKind,
     config: &FitConfig,

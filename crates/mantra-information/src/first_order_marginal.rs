@@ -467,8 +467,22 @@ pub(crate) fn require_first_order_information(
     model: &ExecutableModelPlan,
     entry_point: &str,
 ) -> Result<()> {
+    require_first_order_law(model, entry_point, false)
+}
+
+/// [`require_first_order_information`], admitting an occasion-level (and period-level) block
+/// where `occasions` (issue #315): the first-order Gaussian law at `eta = 0` linearizes every
+/// occasion's kappa at zero too. A group level stays refused: its law couples the subjects of a
+/// group.
+pub(crate) fn require_first_order_law(
+    model: &ExecutableModelPlan,
+    entry_point: &str,
+    occasions: bool,
+) -> Result<()> {
     mantra_engine::reject_population_mixture_for_information(model, entry_point)?;
-    mantra_engine::reject_occasion_level_random_effects(model, entry_point)?;
+    if !occasions {
+        mantra_engine::reject_occasion_level_random_effects(model, entry_point)?;
+    }
     mantra_engine::reject_group_level_random_effects(model, entry_point)?;
     mantra_engine::reject_residual_effect_bindings(model, entry_point)?;
     mantra_engine::reject_iov_lumped(model, entry_point)?;
@@ -544,7 +558,23 @@ pub(crate) struct Layout {
     chart: Vec<(f64, f64, f64, f64)>,
     omega: Vec<Vec<f64>>,
     omega_derivatives: Vec<Vec<Vec<f64>>>,
+    /// The occasion tier (issue #315): Pi, and `d Pi / d c` per Pi log-Cholesky coordinate,
+    /// after Omega's in the layout; empty on a plan without an occasion block.
+    pi: Vec<Vec<f64>>,
+    pi_derivatives: Vec<Vec<Vec<f64>>>,
+    /// The period tier: Rho and its derivatives, after Pi's; empty without a period block.
+    rho: Vec<Vec<f64>>,
+    rho_derivatives: Vec<Vec<Vec<f64>>>,
     pub(crate) dimension: usize,
+}
+
+/// How many occasion and period groups a subject's latent vector holds after its `eta`
+/// (issue #315): `[eta; kappa_0; ...; kappa_{K-1}; rho_0; ...; rho_{M-1}]`. Zero for a subject of a
+/// single-level plan.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct LatentTiers {
+    pub(crate) occasions: usize,
+    pub(crate) periods: usize,
 }
 
 impl Layout {
@@ -552,7 +582,25 @@ impl Layout {
         let free_fixed = plan.free_fixed_indices();
         let free_residual = plan.free_residual_indices();
         let omega_derivatives = crate::omega_log_cholesky_natural_derivatives(plan)?;
-        let dimension = free_fixed.len() + free_residual.len() + omega_derivatives.len();
+        let (pi, pi_derivatives) = match &plan.occasion_block {
+            Some(block) => (
+                block.pi.clone(),
+                crate::pi_log_cholesky_natural_derivatives(plan)?,
+            ),
+            None => (Vec::new(), Vec::new()),
+        };
+        let (rho, rho_derivatives) = match &plan.period_block {
+            Some(block) => (
+                block.rho.clone(),
+                crate::rho_log_cholesky_natural_derivatives(plan)?,
+            ),
+            None => (Vec::new(), Vec::new()),
+        };
+        let dimension = free_fixed.len()
+            + free_residual.len()
+            + omega_derivatives.len()
+            + pi_derivatives.len()
+            + rho_derivatives.len();
         Ok(Self {
             p_full: plan.fixed_parameter_ids.len(),
             q: plan.eta_dimension(),
@@ -561,6 +609,10 @@ impl Layout {
             chart: plan.residual_chart_derivatives(),
             omega: plan.omega.clone(),
             omega_derivatives,
+            pi,
+            pi_derivatives,
+            rho,
+            rho_derivatives,
             dimension,
         })
     }
@@ -633,7 +685,10 @@ pub(crate) fn record_terms_at<S: Real>(
     jets: &RecordJets<S>,
     mode: Option<&ModeLinearization<'_, S>>,
 ) -> std::result::Result<RecordTerms<S>, RecordTermFailure> {
-    let (p, q, p_full) = (layout.p(), layout.q, layout.p_full);
+    let (p, p_full) = (layout.p(), layout.p_full);
+    // The record's latent width: `eta` alone on a single-level plan, every occasion's and
+    // period's kappa after it on an occasion-level one (issue #315).
+    let q = jets.gradient.len() - p_full;
     let endpoint = &plan.endpoints[jets.endpoint];
     let residual = &endpoint.residual;
     let scale = law_scale(residual).expect("checked by require_first_order_information");
@@ -842,8 +897,33 @@ pub(crate) fn subject_law<S: Real>(
     subject: &SubjectId,
     derivatives: bool,
 ) -> Result<SubjectLaw<S>> {
+    subject_law_tiered(layout, terms, subject, derivatives, LatentTiers::default())
+}
+
+/// [`subject_law`] over a latent vector `[eta; kappa_0..kappa_{K-1}; rho_0..rho_{M-1}]`
+/// (issue #315): `V = J blockdiag(Omega, Pi x K, Rho x M) J^T + diag(Var)`, every block read in
+/// place, so a dense prior of the whole latent width is never formed. With no occasion or period
+/// group it is `subject_law`'s arithmetic, bit for bit.
+#[allow(clippy::needless_range_loop)]
+pub(crate) fn subject_law_tiered<S: Real>(
+    layout: &Layout,
+    terms: &[RecordTerms<S>],
+    subject: &SubjectId,
+    derivatives: bool,
+    tiers: LatentTiers,
+) -> Result<SubjectLaw<S>> {
     let (p, q, d) = (layout.p(), layout.q, layout.dimension);
-    let r = layout.free_residual.len();
+    let (r, s) = (layout.pi.len(), layout.rho.len());
+    let width = q + r * tiers.occasions + s * tiers.periods;
+    // The prior's diagonal blocks, each at its offset in the latent vector.
+    let mut blocks: Vec<(usize, &[Vec<f64>])> = vec![(0, &layout.omega)];
+    for g in 0..tiers.occasions {
+        blocks.push((q + g * r, &layout.pi));
+    }
+    for m in 0..tiers.periods {
+        blocks.push((q + r * tiers.occasions + m * s, &layout.rho));
+    }
+    let residual_count = layout.free_residual.len();
     let n = terms.len();
     let zero = S::constant(0.0);
     if n == 0 {
@@ -856,12 +936,17 @@ pub(crate) fn subject_law<S: Real>(
             solved_dmu: Vec::new(),
         });
     }
-    let omega = |a: usize, b: usize| S::constant(layout.omega[a][b]);
-    // V = J Omega J^T + diag(Var), from the one linearized-law builder.
+    // V = J P J^T + diag(Var), from the one linearized-law builder.
     let jacobian: Vec<Vec<S>> = terms.iter().map(|t| t.j.clone()).collect();
+    if jacobian.iter().any(|row| row.len() != width) {
+        return Err(MantraError::Validation(format!(
+            "first-order law of {}: a record's latent Jacobian is not {width} wide",
+            subject.0
+        )));
+    }
     let variances: Vec<S> = terms.iter().map(|t| t.var).collect();
     let covariance =
-        crate::linearization::linearized_covariance(&jacobian, &layout.omega, &variances);
+        crate::linearization::linearized_covariance_blocks(&jacobian, &blocks, &variances);
     let lower = cholesky_of(&covariance).ok_or_else(|| {
         MantraError::Numerical(format!(
             "{FIRST_ORDER_COVARIANCE_NOT_POSITIVE_DEFINITE}: {}",
@@ -878,12 +963,19 @@ pub(crate) fn subject_law<S: Real>(
             solved_dmu: Vec::new(),
         });
     }
-    // J Omega, which every d V / d theta_a of a fixed coordinate reads.
+    // J P, which every d V / d theta_a of a fixed coordinate reads, block by block.
     let j_omega: Vec<Vec<S>> = (0..n)
         .map(|i| {
-            (0..q)
-                .map(|b| (0..q).fold(zero, |acc, a| acc + terms[i].j[a] * omega(a, b)))
-                .collect()
+            let mut row = vec![zero; width];
+            for (offset, prior) in &blocks {
+                let size = prior.len();
+                for b in 0..size {
+                    row[offset + b] = (0..size).fold(zero, |acc, a| {
+                        acc + terms[i].j[offset + a] * S::constant(prior[a][b])
+                    });
+                }
+            }
+            row
         })
         .collect();
     // d V / d theta_a.
@@ -895,23 +987,45 @@ pub(crate) fn subject_law<S: Real>(
             let dj = |i: usize, b: usize| terms[i].dj[a].as_ref().expect("checked")[b];
             for i in 0..n {
                 for k in 0..n {
-                    dv[i][k] = (0..q).fold(zero, |acc, b| {
+                    dv[i][k] = (0..width).fold(zero, |acc, b| {
                         acc + dj(i, b) * j_omega[k][b] + j_omega[i][b] * dj(k, b)
                     });
                 }
             }
         }
-        // `J dOmega_a J^T`.
-        if a >= p + r {
-            let domega = &layout.omega_derivatives[a - p - r];
+        // `J dP_a J^T`: `dOmega_a` on the eta block, or `dPi_a` (`dRho_a`) on every occasion's
+        // (period's) block.
+        if a >= p + residual_count {
+            let c = a - p - residual_count;
+            let (n_omega, n_pi) = (layout.omega_derivatives.len(), layout.pi_derivatives.len());
+            let (derivative, tier): (&[Vec<f64>], Vec<usize>) = if c < n_omega {
+                (&layout.omega_derivatives[c], vec![0])
+            } else if c < n_omega + n_pi {
+                (
+                    &layout.pi_derivatives[c - n_omega],
+                    (0..tiers.occasions).map(|g| q + g * r).collect(),
+                )
+            } else {
+                (
+                    &layout.rho_derivatives[c - n_omega - n_pi],
+                    (0..tiers.periods)
+                        .map(|m| q + r * tiers.occasions + m * s)
+                        .collect(),
+                )
+            };
+            let size = derivative.len();
             for i in 0..n {
                 for k in 0..n {
                     let mut value = zero;
-                    for x in 0..q {
-                        for y in 0..q {
-                            if domega[x][y] != 0.0 {
-                                value = value
-                                    + terms[i].j[x] * S::constant(domega[x][y]) * terms[k].j[y];
+                    for &offset in &tier {
+                        for x in 0..size {
+                            for y in 0..size {
+                                if derivative[x][y] != 0.0 {
+                                    value = value
+                                        + terms[i].j[offset + x]
+                                            * S::constant(derivative[x][y])
+                                            * terms[k].j[offset + y];
+                                }
                             }
                         }
                     }
@@ -1060,6 +1174,53 @@ pub(crate) fn subject_records_at(
     let passes = mantra_engine::simulate_subject_with_joint_second_order_sensitivities(
         plan, subject, eta, solver,
     )?;
+    Ok(classified_records(subject, passes))
+}
+
+/// The records of `subject` of any plan the first-order law at `eta = 0` reads, with its latent
+/// tiers (issue #315): a single-level plan's [`subject_records`], or an occasion-level plan's at
+/// every latent zero, `[eta; kappa per occasion group; period kappa per period group]`, from the
+/// occasion-aware pass and its occasion schedule.
+pub(crate) fn subject_records_tiered(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    solver: GenericOdeSolverPolicy,
+) -> Result<(SubjectRecords, LatentTiers)> {
+    if plan.occasion_block.is_none() {
+        return Ok((
+            subject_records(plan, subject, solver)?,
+            LatentTiers::default(),
+        ));
+    }
+    let (schedule, period_schedule) =
+        mantra_engine::occasions::build_subject_schedules_with_period(plan, subject)?;
+    let tiers = LatentTiers {
+        occasions: schedule.group_count(),
+        periods: period_schedule.as_ref().map_or(
+            0,
+            mantra_engine::occasions::SubjectPeriodSchedule::group_count,
+        ),
+    };
+    let width = plan.eta_dimension()
+        + plan.kappa_dimension() * tiers.occasions
+        + plan.period_dimension() * tiers.periods;
+    let passes =
+        mantra_engine::occasion_execution::simulate_subject_occasion_aware_with_joint_second_order_sensitivities(
+            plan,
+            subject,
+            &schedule,
+            period_schedule.as_ref(),
+            &vec![0.0; width],
+            solver,
+        )?;
+    Ok((classified_records(subject, passes), tiers))
+}
+
+/// Every pass's record classified by its state and counted; the observed ones' jets kept.
+fn classified_records(
+    subject: &SubjectEvents,
+    passes: Vec<mantra_engine::PredictionJointSecondOrderSensitivity>,
+) -> SubjectRecords {
     let mut counts = FirstOrderRecordCounts {
         dose: subject
             .events
@@ -1108,11 +1269,11 @@ pub(crate) fn subject_records_at(
             hessian: pass.hessian,
         });
     }
-    Ok(SubjectRecords {
+    SubjectRecords {
         jets,
         counts,
         unsupported,
-    })
+    }
 }
 
 /// The refusal of the first unsupported record, worded as the information has always worded it.

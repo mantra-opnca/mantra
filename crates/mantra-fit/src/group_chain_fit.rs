@@ -97,6 +97,12 @@ pub struct GroupChainFitResult {
     /// the closure's likelihood plus the prior. Omitted for every fit without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub population_prior: Option<Box<crate::population_prior::PopulationPriorRecord>>,
+    /// The closure evaluations the fit asked for: the start and every trial (issue #315).
+    #[serde(default)]
+    pub closure_evaluations: usize,
+    /// The fit ended at the objective's resolution (issue #34); omitted when it did not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stopped_at_noise_floor: bool,
 }
 
 struct GroupChainStructure<'a> {
@@ -223,6 +229,7 @@ fn fit_trust_region_group_chain_in_region(
     let outcome = run_trust_region(&mut problem, &config.fit)?;
     let converged = outcome.converged;
     let population_prior = problem.population_prior_record()?;
+    let closure_evaluations = problem.closure_evaluations;
     let (model, current_closure, trace, evaluations) = (
         problem.model,
         problem.closure,
@@ -344,5 +351,7 @@ symmetric-rank-one secant estimate of the Laplace log-determinant curvature"
         conditional_hessian_audit,
         block_evaluations,
         population_prior,
+        closure_evaluations,
+        stopped_at_noise_floor: outcome.stopped_at_noise_floor,
     })
 }
