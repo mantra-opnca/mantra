@@ -1620,6 +1620,72 @@
    "recipe": "population-screening-screen",
    "working_tree_dirty": false
   },
+  "validation/random_effect_transforms/kappa/reports/diagnostics_declared_shash.json": {
+   "finished": "2026-10-29T18:03:30Z",
+   "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
+   "recipe": "validation-kappa-transforms",
+   "working_tree_dirty": false
+  },
+  "validation/random_effect_transforms/kappa/reports/diagnostics_declared_tukey_g_h.json": {
+   "finished": "2026-10-29T18:03:30Z",
+   "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
+   "recipe": "validation-kappa-transforms",
+   "working_tree_dirty": false
+  },
+  "validation/random_effect_transforms/kappa/reports/diagnostics_identity.json": {
+   "finished": "2026-10-29T18:03:30Z",
+   "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
+   "recipe": "validation-kappa-transforms",
+   "working_tree_dirty": false
+  },
+  "validation/random_effect_transforms/kappa/reports/fit_lumped_declared_shash.json": {
+   "finished": "2026-10-29T18:03:30Z",
+   "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
+   "recipe": "validation-kappa-transforms",
+   "working_tree_dirty": false
+  },
+  "validation/random_effect_transforms/kappa/reports/fit_occasion_declared_shash.json": {
+   "finished": "2026-10-29T18:03:30Z",
+   "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
+   "recipe": "validation-kappa-transforms",
+   "working_tree_dirty": false
+  },
+  "validation/random_effect_transforms/kappa/reports/fit_occasion_declared_tukey_g_h.json": {
+   "finished": "2026-10-29T18:03:30Z",
+   "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
+   "recipe": "validation-kappa-transforms",
+   "working_tree_dirty": false
+  },
+  "validation/random_effect_transforms/kappa/reports/fit_occasion_identity.json": {
+   "finished": "2026-10-29T18:03:30Z",
+   "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
+   "recipe": "validation-kappa-transforms",
+   "working_tree_dirty": false
+  },
+  "validation/random_effect_transforms/kappa/reports/fitted_declared_shash.model.json": {
+   "finished": "2026-10-29T18:03:30Z",
+   "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
+   "recipe": "validation-kappa-transforms",
+   "working_tree_dirty": false
+  },
+  "validation/random_effect_transforms/kappa/reports/fitted_declared_tukey_g_h.model.json": {
+   "finished": "2026-10-29T18:03:30Z",
+   "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
+   "recipe": "validation-kappa-transforms",
+   "working_tree_dirty": false
+  },
+  "validation/random_effect_transforms/kappa/reports/fitted_identity.model.json": {
+   "finished": "2026-10-29T18:03:30Z",
+   "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
+   "recipe": "validation-kappa-transforms",
+   "working_tree_dirty": false
+  },
+  "validation/random_effect_transforms/kappa/reports/truth_recovery_summary.json": {
+   "finished": "2026-10-29T18:03:30Z",
+   "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
+   "recipe": "validation-kappa-transforms",
+   "working_tree_dirty": false
+  },
   "validation/tui/reports/terminal_rows.json": {
    "finished": "2026-10-17T23:45:44Z",
    "head": "249ebbd5b6f3bfb97c867351e4f89413e3d3cc90",

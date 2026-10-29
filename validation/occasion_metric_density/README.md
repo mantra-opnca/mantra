@@ -94,9 +94,9 @@ subject's conditional Hessian flagged as nearly singular against its prior, so n
 converged, and the rule leaves it out. Dense stopped there at a lower objective than
 block-diagonal's 300 iterations reached; with three subjects that is not evidence either way.
 
-The declared SHASH fit converges under the block-diagonal metric in this run. The kappa study's
-section 4 records it not converging in 500 iterations at an earlier revision; that study's own
-rerun (`just validation-kappa-transforms`) is what updates its page.
+The declared SHASH fit converges under the block-diagonal metric in this run. An earlier,
+unstamped run of the kappa study recorded it not converging in 500 iterations; that study's rerun
+at the same revision (`just validation-kappa-transforms`) converges in 39 too.
 
 ## Reproduce
 

@@ -1323,6 +1323,23 @@
    ],
    "seconds": 881.8
   },
+  "validation-kappa-transforms": {
+   "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
+   "reports": [
+    "validation/random_effect_transforms/kappa/reports/diagnostics_declared_shash.json",
+    "validation/random_effect_transforms/kappa/reports/diagnostics_declared_tukey_g_h.json",
+    "validation/random_effect_transforms/kappa/reports/diagnostics_identity.json",
+    "validation/random_effect_transforms/kappa/reports/fit_lumped_declared_shash.json",
+    "validation/random_effect_transforms/kappa/reports/fit_occasion_declared_shash.json",
+    "validation/random_effect_transforms/kappa/reports/fit_occasion_declared_tukey_g_h.json",
+    "validation/random_effect_transforms/kappa/reports/fit_occasion_identity.json",
+    "validation/random_effect_transforms/kappa/reports/fitted_declared_shash.model.json",
+    "validation/random_effect_transforms/kappa/reports/fitted_declared_tukey_g_h.model.json",
+    "validation/random_effect_transforms/kappa/reports/fitted_identity.model.json",
+    "validation/random_effect_transforms/kappa/reports/truth_recovery_summary.json"
+   ],
+   "seconds": 9.6
+  },
   "validation-large-scale": {
    "head": "3e5747429d14c68a9441ad9d3b057344f4a1d230",
    "reports": [

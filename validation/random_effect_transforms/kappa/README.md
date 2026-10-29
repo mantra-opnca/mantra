@@ -92,22 +92,22 @@ much), so it could not show absorption; it was strengthened rather than tuned pe
 <!-- arms:start -->
 | Arm | Objective | Converged | kappa-EBE SHASH score `p` | Median CL (truth 12.71) |
 |---|---:|---|---|---|
-| identity, `fit` (occasion fitter) | `-930.84` | yes (16 it) | **`2.62e-18`** (rejects; skew, `epsilon = 0.49`) | 14.35 (`CL`; `+12.9%`) |
-| shash, `fit` (occasion fitter) | `-975.53` | **no** (500 it, gradient `0.015`) | `0.52` | 12.93 (`+1.7%`) |
-| tukey_g_h, `fit` (occasion fitter) | `-975.57` | yes (42 it) | `0.28` | 12.95 (`+1.9%`) |
-| shash on `iov_lumped` group etas, `fit --optimizer rtr` | `-975.78` | yes (45 it) | (not an occasion report) | 12.88 (`+1.3%`) |
+| identity, `fit` (occasion fitter) | `-930.84` | yes (17 it) | **`2.62e-18`** (rejects; skew, `epsilon = 0.49`) | 14.35 (`CL`; `+12.9%`) |
+| shash, `fit` (occasion fitter) | `-975.68` | yes (39 it) | `0.41` | 12.88 (`+1.3%`) |
+| tukey_g_h, `fit` (occasion fitter) | `-975.57` | yes (23 it) | `0.28` | 12.95 (`+1.9%`) |
+| shash on `iov_lumped` group etas, `fit --optimizer rtr` | `-975.78` | yes (35 it) | (not an occasion report) | 12.88 (`+1.3%`) |
 <!-- arms:end -->
 
 <!-- findings:start -->
 - **Absorption.** The identity fit leaves skew and heavy tails in the raw kappa EBEs; both declared
   transforms return them to Gaussian, including the cross-family `tukey_g_h`. Objective improves by
-  `44.7` nats (`shash`) and `44.7` nats (`tukey_g_h`) with two extra parameters.
+  `44.8` nats (`shash`) and `44.7` nats (`tukey_g_h`) with two extra parameters.
 - **Independent check.** `mantra diagnostics --enable-shash` on each fitted model gives the same
-  side of the threshold (`3.03e-18`, `0.524`, `0.279`); it is a separate CLI evaluation, not the fit's
+  side of the threshold (`3.03e-18`, `0.403`, `0.279`); it is a separate CLI evaluation, not the fit's
   embedded report.
 - **Cross-representation.** The `iov_lumped` fit recovers `epsilon = 0.537`, `delta = 0.608`
-  (truth `0.5`, `0.6`). The occasion shash fit lies within `0.25` nat of it in objective and within
-  `0.4%` in median CL.
+  (truth `0.5`, `0.6`). The occasion shash fit lies within `0.10` nat of it in objective and within
+  `0.0%` in median CL.
 <!-- findings:end -->
 - **Median CL, not `CL`.** For `shash` the identifiable combination is `CL exp(sinh(epsilon/delta))`
   (`../README.md` section 3.2); `tukey_g_h` has `T(0) = 0`, so its fitted `CL` is its median.
@@ -120,18 +120,18 @@ that shape SDs are sane, and that the provenance names the block used):
 <!-- uncertainty-sd:start -->
 | Parameter | identity | shash (occasion) | tukey_g_h (occasion) |
 |---|---:|---:|---:|
-| `CL` | 0.064 | 0.400 | 0.067 |
+| `CL` | 0.064 | 0.486 | 0.067 |
 | `V` | 0.155 | 0.147 | 0.146 |
-| shape 1 (`epsilon` / `g`) |  | 0.058 | 0.015 |
-| shape 2 (`delta` / `h`) |  | 0.023 | 0.009 |
-| `Pi` | 0.027 | 0.008 | 0.023 |
+| shape 1 (`epsilon` / `g`) |  | 0.067 | 0.015 |
+| shape 2 (`delta` / `h`) |  | 0.027 | 0.009 |
+| `Pi` | 0.027 | 0.004 | 0.023 |
 <!-- uncertainty-sd:end -->
 
 Read with care: (i) shash's `CL` SD is large because `CL` trades off with `epsilon`/`delta` along
 the ridge, the same reason its median `CL exp(sinh(eps/delta))` is the quantity to report; the
 <!-- pi-prose:start -->
 `Pi` SDs are conditional on a raw-latent `Pi` that itself changes with the transform (`0.52`
-identity, `0.15` shash, `0.45` tukey), so they are not comparable across arms.
+identity, `0.08` shash, `0.45` tukey), so they are not comparable across arms.
 <!-- pi-prose:end -->
 (ii) The metric is
 an expected-information *block product*, not an observed Hessian, and its fixed block at the
@@ -143,25 +143,26 @@ disqualifying. The eta path (`uncertainty.rs`) behaves identically. That is stri
 deserves (it records a better metric, not a boundary), but changing the qualification rule for
 both paths is outside this issue; the verifier asserts the current behavior so a change is noticed.
 
-### Open finding: SHASH on a kappa converges slowly under the occasion fitter
+### SHASH on a kappa under the occasion fitter
 
 <!-- open-finding:start -->
-The occasion shash fit did **not** reach the gradient tolerance in 500 iterations (gradient `0.015`). It is not a stall:
-steps are accepted (455 of 500), over the last 100 iterations the trust region stays between `0.031` and `0.500`,
-and the objective keeps falling (`-975.46` to `-975.53`).
+The occasion shash fit converges in 39 iterations (gradient `6.8e-6`), `0.10` nat above the `iov_lumped` fit
+of the same model, which converges in 35.
 <!-- open-finding:end -->
-The slow progress points to a ridge in `(CL, epsilon, delta, Pi)`; no committed run is longer than the
-500 iterations above, so whether more iterations reach the `iov_lumped` optimum is not established.
 <!-- open-tail:start -->
-`tukey_g_h` (no `T(0)` shift) converges in 42 iterations, and the `iov_lumped` fit of the same model
-converges in 45.
+`tukey_g_h` (no `T(0)` shift) converges in 23 iterations.
 <!-- open-tail:end -->
-The occasion fitter's default metric drops every
-cross block, and its model carries the Laplace log-determinant curvature only as a secant estimate
-(issue #246); the fixed x `Pi` cross information, which no metric density has
-(`validation/occasion_metric_density/README.md`), is the untested suspect for this ridge. The verify script therefore asserts the objective
-is within `1.0` of the `iov_lumped` optimum, not convergence, and records `converged` and the
-gradient norm in `reports/truth_recovery_summary.json`. Uncertainty for a kappa-transformed fit
+An earlier, unstamped run of this study (before issue #279's revision stamps) recorded this fit not
+reaching the gradient tolerance in 500 iterations (gradient `0.015`, objective `-975.53`), with
+steps accepted and the objective still falling: slow progress along a ridge in
+`(CL, epsilon, delta, Pi)`. The rerun at `b72fdaa6` (`validation/provenance.json`) converges;
+which change since then removed the slow progress was not isolated. The occasion fitter's
+default metric drops every cross block, and its model carries the Laplace log-determinant curvature
+only as a secant estimate (issue #246); no metric density has a fixed x `Pi` block
+(`validation/occasion_metric_density/README.md`, where this fit converges in the same 39 iterations
+under the block-diagonal metric). The verify script asserts the objective is within `1.0` of the
+`iov_lumped` optimum, and records `converged` and the gradient norm in
+`reports/truth_recovery_summary.json`. Uncertainty for a kappa-transformed fit
 (`mantra fit --uncertainty-request` on an occasion-level plan) was not exercised here.
 
 ## 5. Dashboard
@@ -172,9 +173,7 @@ Regenerate with `python3 validation/scripts/plot_kappa_transforms.py .` (part of
 it exits without plotting until the on-demand study has produced `reports/`).
 
 <!-- plateau:start -->
-Note the `tukey_g_h` occasion fit is reported `converged` at gradient norm `~1e-3`: it stops on the
-objective-plateau rule (`plateau_gradient_multiplier`), not the primary `1e-5` gradient certificate;
-only the `iov_lumped` and identity fits meet the latter.
+Every occasion arm meets the primary `1e-5` gradient certificate.
 <!-- plateau:end -->
 
 ## 6. Not done

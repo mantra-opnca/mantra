@@ -1,7 +1,7 @@
 {
-  "schema_version": "mantra.diagnostics-report/v1alpha1",
+  "schema_version": "mantra.diagnostics-report/v1alpha2",
   "model_id": "kappa-declared-shash",
-  "model_hash": "6d30c753635bf25bf802168f874efa5a52275791cdd61068d88f93e00eaa7aac",
+  "model_hash": "f17a9f7d16ad8c251692b92e352f0bdc7a1609d6d5180e4e36c42bfa26be4f42",
   "eta_shrinkage": [],
   "epsilon_shrinkage": {
     "sd_shrinkage_fraction": null,
@@ -20,7 +20,7 @@
     "geometry_metric": "not computed for an occasion-level model (issue #52 Stage 4)"
   },
   "kappa_shrinkage": {
-    "model_hash": "6d30c753635bf25bf802168f874efa5a52275791cdd61068d88f93e00eaa7aac",
+    "model_hash": "f17a9f7d16ad8c251692b92e352f0bdc7a1609d6d5180e4e36c42bfa26be4f42",
     "candidates": [
       "posterior_variance",
       "pooled",
@@ -31,9 +31,9 @@
       {
         "candidate": "posterior_variance",
         "name": "KAPPA_CL",
-        "population_variance": 0.1535576011973292,
+        "population_variance": 0.08353037749736272,
         "estimated_count": 800,
-        "mean_individual_shrinkage_percent": 96.36909816063518,
+        "mean_individual_shrinkage_percent": 96.34368220219633,
         "pinned_count": 0,
         "pinned_mean_shrinkage_percent": null,
         "marginalized_count": 0
@@ -41,29 +41,29 @@
       {
         "candidate": "pooled",
         "name": "KAPPA_CL",
-        "population_variance": 0.1535576011973292,
-        "population_sd": 0.39186426374106786,
+        "population_variance": 0.08353037749736272,
+        "population_sd": 0.2890162235885085,
         "estimated_count": 800,
-        "empirical_mean": 0.004142483491045738,
-        "empirical_sd": 0.3828905377056051,
-        "sd_shrinkage_percent": 2.290008777476149,
-        "var_shrinkage_percent": 4.527576152943125,
+        "empirical_mean": 0.003532198666809608,
+        "empirical_sd": 0.28257120486749043,
+        "sd_shrinkage_percent": 2.2299850994504156,
+        "var_shrinkage_percent": 4.410241863463127,
         "pinned_count": 0,
         "marginalized_count": 0
       },
       {
         "candidate": "per_index",
         "name": "KAPPA_CL",
-        "population_variance": 0.1535576011973292,
-        "population_sd": 0.39186426374106786,
+        "population_variance": 0.08353037749736272,
+        "population_sd": 0.2890162235885085,
         "buckets": [
           {
             "index": 0,
             "estimated_count": 200,
-            "empirical_mean": 0.02137010407653499,
-            "empirical_sd": 0.36712886746035056,
-            "sd_shrinkage_percent": 6.3122357840371235,
-            "var_shrinkage_percent": 12.226028362141461,
+            "empirical_mean": 0.016415314638942743,
+            "empirical_sd": 0.2712415533572148,
+            "sd_shrinkage_percent": 6.150059678518483,
+            "var_shrinkage_percent": 11.921887016543575,
             "pinned_count": 0,
             "marginalized_count": 0,
             "low_n": false
@@ -71,10 +71,10 @@
           {
             "index": 1,
             "estimated_count": 200,
-            "empirical_mean": 0.019471895673754333,
-            "empirical_sd": 0.37998963210434394,
-            "sd_shrinkage_percent": 3.0302920514768683,
-            "var_shrinkage_percent": 5.9687574037813,
+            "empirical_mean": 0.014973003802610286,
+            "empirical_sd": 0.2804468177430761,
+            "sd_shrinkage_percent": 2.9650258864475365,
+            "var_shrinkage_percent": 5.842137987822027,
             "pinned_count": 0,
             "marginalized_count": 0,
             "low_n": false
@@ -82,10 +82,10 @@
           {
             "index": 2,
             "estimated_count": 200,
-            "empirical_mean": -0.015410924654891776,
-            "empirical_sd": 0.38770979584358817,
-            "sd_shrinkage_percent": 1.060180343524475,
-            "var_shrinkage_percent": 2.109120863440994,
+            "empirical_mean": -0.010831088457651303,
+            "empirical_sd": 0.28656294780738956,
+            "sd_shrinkage_percent": 0.8488367021955878,
+            "var_shrinkage_percent": 1.6904681669212218,
             "pinned_count": 0,
             "marginalized_count": 0,
             "low_n": false
@@ -93,10 +93,10 @@
           {
             "index": 3,
             "estimated_count": 200,
-            "empirical_mean": -0.008861141131214625,
-            "empirical_sd": 0.3975519045936477,
-            "sd_shrinkage_percent": -1.451431370209888,
-            "var_shrinkage_percent": -2.9239292706440434,
+            "empirical_mean": -0.006428435316663264,
+            "empirical_sd": 0.29264915211918324,
+            "sd_shrinkage_percent": -1.256998131650633,
+            "var_shrinkage_percent": -2.529796706331,
             "pinned_count": 0,
             "marginalized_count": 0,
             "low_n": false
@@ -106,17 +106,17 @@
       {
         "candidate": "stratified",
         "name": "KAPPA_CL",
-        "population_variance": 0.1535576011973292,
-        "population_sd": 0.39186426374106786,
+        "population_variance": 0.08353037749736272,
+        "population_sd": 0.2890162235885085,
         "cells": [
           {
             "provenance": "estimated",
             "informativeness": "directly_observed",
             "estimated_count": 800,
-            "empirical_mean": 0.004142483491045738,
-            "empirical_sd": 0.3828905377056051,
-            "sd_shrinkage_percent": 2.290008777476149,
-            "var_shrinkage_percent": 4.527576152943125
+            "empirical_mean": 0.003532198666809608,
+            "empirical_sd": 0.28257120486749043,
+            "sd_shrinkage_percent": 2.2299850994504156,
+            "var_shrinkage_percent": 4.410241863463127
           }
         ]
       }
@@ -134,16 +134,16 @@
         "shash": {
           "eta_id": "KAPPA_CL",
           "subject_count": 800,
-          "sample_mean": 0.004142483491045738,
-          "sample_sd": 0.3828905377056051,
-          "sample_skewness": 0.061009889109121015,
-          "sample_excess_kurtosis": -0.12986335986774478,
+          "sample_mean": 0.003532198666809608,
+          "sample_sd": 0.28257120486749043,
+          "sample_skewness": 0.028111978010696776,
+          "sample_excess_kurtosis": -0.18893455883440913,
           "shash_epsilon": 0.0,
           "shash_delta": 1.0,
-          "gaussian_nll": 366.64560741427977,
-          "shash_nll": 366.64560741427977,
-          "score_statistic": 1.2936423429321762,
-          "score_p_value": 0.5237079111927229,
+          "gaussian_nll": 123.59074778125012,
+          "shash_nll": 123.59074778125012,
+          "score_statistic": 1.8188331652773024,
+          "score_p_value": 0.4027591321723808,
           "score_rejects_gaussian": false,
           "deviance": 0.0,
           "p_value": 1.0,

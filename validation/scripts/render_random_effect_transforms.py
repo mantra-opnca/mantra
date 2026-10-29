@@ -311,7 +311,7 @@ def kappa_blocks(layer):
     for arm in (shash, tukey):
         require(arm["kappa_shash_score_p_value"] > 0.05, "a declared kappa fit still rejects Gaussianity")
     require(identity["converged"] and tukey["converged"] and lumped["converged"], "an arm that converged no longer does")
-    require(not shash["converged"], "the occasion shash fit now converges")
+    require(shash["converged"], "the occasion shash fit no longer converges")
 
     def median_cell(arm, label=""):
         return f"{num(arm['median_cl'] if 'median_cl' in arm else arm['parameters']['CL'])} (`{label}{pct((arm['median_cl'] if 'median_cl' in arm else arm['parameters']['CL']) / median - 1)}`)"
@@ -327,7 +327,7 @@ def kappa_blocks(layer):
         [
             "shash, `fit` (occasion fitter)",
             f"`{num(shash['objective'])}`",
-            f"**no** ({shash['iterations']} it, gradient `{num(shash['final_gradient_norm'], 3)}`)",
+            f"yes ({shash['iterations']} it)",
             f"`{p_text(shash)}`",
             median_cell(shash),
         ],
@@ -407,26 +407,22 @@ def kappa_blocks(layer):
         f", so they are not comparable across arms."
     )
 
-    accepted = sum(1 for step in trace if not step.get("rejection_reason"))
-    tail = trace[-100:]
-    radii = [step["trust_region_radius"] for step in tail]
+    certified = [name for name, arm in (("identity", identity), ("shash", shash), ("tukey_g_h", tukey))
+                 if arm["final_gradient_norm"] < 1e-5]
     open_finding = (
-        f"The occasion shash fit did **not** reach the gradient tolerance in {shash['iterations']} iterations "
-        f"(gradient `{num(shash['final_gradient_norm'], 3)}`). It is not a stall:\n"
-        f"steps are accepted ({accepted} of {len(trace)}), over the last {len(tail)} iterations the trust region stays between "
-        f"`{radii and num(min(radii), 3)}` and `{num(max(radii), 3)}`,\n"
-        f"and the objective keeps falling (`{num(tail[0]['objective'], 2)}` to `{num(tail[-1]['objective'], 2)}`)."
+        f"The occasion shash fit converges in {shash['iterations']} iterations (gradient "
+        f"`{sci(shash['final_gradient_norm'], 1)}`), `{num(shash['objective'] - lumped['objective'], 2)}` nat above the "
+        f"`iov_lumped` fit\nof the same model, which converges in {lumped['iterations']}."
     )
-    require(accepted > 0.8 * len(trace), "the occasion shash fit rejects most steps: it is a stall, not slow progress")
-    require(tail[-1]["objective"] < tail[0]["objective"], "the occasion shash objective no longer falls")
+    require(trace[-1]["gradient_norm"] == shash["final_gradient_norm"], "the summary's shash gradient is not its fit's")
     open_tail = (
-        f"`tukey_g_h` (no `T(0)` shift) converges in {tukey['iterations']} iterations, and the `iov_lumped` fit of the same model\n"
-        f"converges in {lumped['iterations']}."
+        f"`tukey_g_h` (no `T(0)` shift) converges in {tukey['iterations']} iterations."
     )
     plateau = (
-        f"Note the `tukey_g_h` occasion fit is reported `converged` at gradient norm `~{sci(tukey['final_gradient_norm'], 0)}`: it stops on the\n"
-        f"objective-plateau rule (`plateau_gradient_multiplier`), not the primary `1e-5` gradient certificate;\n"
-        f"only the `iov_lumped` and identity fits meet the latter."
+        "Every occasion arm meets the primary `1e-5` gradient certificate."
+        if len(certified) == 3 else
+        f"Only {', '.join(f'`{c}`' for c in certified) or 'no occasion arm'} meet the primary `1e-5` gradient certificate; "
+        f"the others stop on the objective-plateau rule (`plateau_gradient_multiplier`)."
     )
     return {
         "design": design,
