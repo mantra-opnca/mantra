@@ -84,7 +84,7 @@ two path keys.
 | `mantra` CLI version | 0.1.0 |
 | R package version | 0.1.0 |
 | R | R version 4.6.1 (2026-06-24) |
-| MANTRA revision | `87527c9ccfa1c540670a6108084b648d2817f624` |
+| MANTRA revision | `75a477079f4b58946fe9d665291e33048639e2a1` |
 | `bindings/r` revision | `bd469accd001b8a7704f5aa83f6c198ea6f42377` |
 <!-- summary:end -->
 
