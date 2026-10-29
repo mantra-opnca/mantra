@@ -1272,7 +1272,7 @@ fn an_occasion_level_fit_with_a_refused_uncertainty_request_keeps_its_fit_and_na
     let fitted = fitted.unwrap();
     assert!(matches!(
         fitted.result,
-        mantra_project::comparison::FitRecord::Occasion(_)
+        mantra_fit::AnyFitResult::Occasion(_)
     ));
     let output = record.output.as_ref().unwrap();
     assert_eq!(output.uncertainty.status, StageStatus::Failed);

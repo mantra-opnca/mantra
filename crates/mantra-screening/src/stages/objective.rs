@@ -11,21 +11,22 @@ use mantra_engine::diagnostics::{
     compute_population_diagnostics, DiagnosticsConfig, PopulationDiagnostics,
 };
 use mantra_engine::rng::KeyedRng;
-use mantra_fit::occasion_fit::{fit_trust_region_occasion_experimental, OccasionFitConfig};
+use mantra_fit::occasion_fit::OccasionFitConfig;
 use mantra_fit::occasion_uncertainty::{
     OccasionParameterUncertaintyRequest, OccasionUncertaintyQualification,
 };
 use mantra_fit::uncertainty::{compile_fitted_plan, UncertaintyQualification};
 use mantra_fit::{
-    estimate_parameter_uncertainty, fit_with_optimizer, ConditionalHessianAudit, FitConfig,
-    FitResult, MetricSpectrum, OptimizerKind, ParameterUncertaintyRequest,
+    estimate_parameter_uncertainty, ConditionalHessianAudit, FitConfig, FitResult, MetricSpectrum,
+    OptimizerKind, ParameterUncertaintyRequest,
 };
+use mantra_fit::{AnyFitConfig, AnyFitResult};
 use mantra_information::BlockEvaluationReport;
 use mantra_model::{ExecutableModelPlan, MarginalApproximation, ModelPackage, RuntimePolicy};
 use mantra_project::comparison::{
     audit, check_values, event_counts, objective_declaration, parameter_estimates,
     settings as comparison_settings, spectrum, subject_terms, CandidateResult, CheckValues,
-    FitRecord, LoadedFit,
+    LoadedFit,
 };
 use mantra_types::Result;
 use schemars::JsonSchema;
@@ -256,14 +257,14 @@ pub struct ObjectiveOutput {
 /// What the orchestrator keeps of a fitted candidate beyond the ledger: the full result, the
 /// fitted package and plan, the comparison's check values and the diagnostics.
 pub struct Fitted {
-    pub result: FitRecord,
+    pub result: AnyFitResult,
     pub fitted_package: ModelPackage,
     pub fitted_model_hash: String,
     pub fitted_plan: ExecutableModelPlan,
     pub loaded: LoadedFit,
     pub check_values: CheckValues,
     pub diagnostics: Option<PopulationDiagnostics>,
-    pub fold_results: Vec<FitRecord>,
+    pub fold_results: Vec<AnyFitResult>,
 }
 
 pub const OPERATOR_FIT: &str = "population_fit";
@@ -292,39 +293,35 @@ pub fn fit_candidate(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     settings: &FitSettings<'_>,
-) -> Result<FitRecord> {
-    if plan.occasion_block.is_some() {
+) -> Result<AnyFitResult> {
+    let resolved = if plan.occasion_block.is_some() {
         let config = settings.occasion.ok_or_else(|| {
             refuse("an occasion-level candidate needs the request's objective.occasion")
         })?;
-        fit_trust_region_occasion_experimental(plan, population, policy, config)
-            .map(FitRecord::from)
+        AnyFitConfig::Occasion(config.clone())
     } else {
-        fit_with_optimizer(
-            settings.optimizer,
-            plan,
-            population,
-            policy,
-            settings.config,
-        )
-        .map(FitRecord::from)
-    }
+        AnyFitConfig::SingleLevel {
+            optimizer: settings.optimizer,
+            config: settings.config.clone(),
+        }
+    };
+    mantra_fit::fit_resolved(plan, population, policy, &resolved)
 }
 
 /// The fitted plan of a candidate: its package with the fitted model, compiled and bound to the
 /// data as the CLI binds it, and the fitted package's hash.
 pub fn compile_fitted(
     package: &ModelPackage,
-    fit: &FitRecord,
+    fit: &AnyFitResult,
     population: &SegmentedPopulation,
 ) -> Result<(String, ExecutableModelPlan)> {
     match fit {
-        FitRecord::Population(result) => {
+        AnyFitResult::SingleLevel(result) => {
             compile_fitted_plan(package, result, population).map(|(_, hash, plan)| (hash, plan))
         }
-        FitRecord::Occasion(result) => {
+        structured => {
             let mut fitted = package.clone();
-            fitted.scientific_model = result.model.clone();
+            fitted.scientific_model = structured.model().clone();
             let hash = fitted.semantic_hash()?;
             let plan = mantra_fit::uncertainty::compile_with_held(&fitted, None, population)?;
             Ok((hash, plan))
@@ -332,18 +329,12 @@ pub fn compile_fitted(
     }
 }
 
-fn iterations_of(fit: &FitRecord) -> &[mantra_fit::FitIteration] {
-    match fit {
-        FitRecord::Population(r) => &r.iterations,
-        FitRecord::Occasion(r) => &r.iterations,
-    }
+fn iterations_of(fit: &AnyFitResult) -> &[mantra_fit::FitIteration] {
+    fit.iterations()
 }
 
-fn boundary_diagnostics_of(fit: &FitRecord) -> Vec<String> {
-    match fit {
-        FitRecord::Population(r) => r.boundary_diagnostics.clone(),
-        FitRecord::Occasion(r) => r.boundary_diagnostics.clone(),
-    }
+fn boundary_diagnostics_of(fit: &AnyFitResult) -> Vec<String> {
+    fit.boundary_diagnostics().to_vec()
 }
 
 /// Leave-subjects-out fold assignment: the sorted subject ids shuffled by a keyed draw and dealt
@@ -383,7 +374,7 @@ pub fn fold_assignment(
 
 /// Why an unconverged fit stopped: the iteration budget, or the last iteration's rejection by
 /// its name where the optimizer stopped itself short of the budget.
-fn unconverged_stop(result: &FitRecord, max_iterations: usize) -> Option<String> {
+fn unconverged_stop(result: &AnyFitResult, max_iterations: usize) -> Option<String> {
     if result.converged() {
         return None;
     }
@@ -444,7 +435,7 @@ pub fn run(
         )
     };
     let uncertainty = match &mut result {
-        FitRecord::Population(fit) => {
+        AnyFitResult::SingleLevel(fit) => {
             match estimate_parameter_uncertainty(
                 package,
                 fit,
@@ -471,7 +462,7 @@ pub fn run(
                 Err(error) => uncertainty_failed(error),
             }
         }
-        FitRecord::Occasion(fit) => {
+        AnyFitResult::Occasion(fit) => {
             let request = settings.occasion_uncertainty.cloned().unwrap_or_default();
             match mantra_fit::estimate_occasion_parameter_uncertainty(
                 package, fit, population, policy, &request,
@@ -495,6 +486,9 @@ pub fn run(
                 Err(error) => uncertainty_failed(error),
             }
         }
+        _ => unreachable!(
+            "a screening candidate is fitted single-level or occasion-level (fit_candidate)"
+        ),
     };
 
     let (fitted_model_hash, fitted_plan) = match compile_fitted(package, &result, population) {
@@ -536,7 +530,7 @@ pub fn run(
         quadrature,
         converged: result.converged(),
         stopped_at_noise_floor: result.stopped_at_noise_floor(),
-        optimizer: result.optimizer(),
+        optimizer: result.optimizer().to_string(),
         settings: comparison_settings(&loaded, &marginal),
         parameters: estimates,
         spectrum: spectrum(&loaded),
@@ -555,7 +549,7 @@ pub fn run(
         &objective_name,
     );
     let (npde, diagnostics) = match &result {
-        FitRecord::Population(fit) => in_sample_npde(
+        AnyFitResult::SingleLevel(fit) => in_sample_npde(
             candidate,
             &fitted_plan,
             &fitted_model_hash,
@@ -566,7 +560,7 @@ pub fn run(
         ),
         // The population diagnostics' simulated NPDE is defined for subject-level plans; the
         // occasion-aware diagnostics carry kappa shrinkage and empirical Bayes estimates only.
-        FitRecord::Occasion(_) => (
+        AnyFitResult::Occasion(_) => (
             StageRecord::unsupported(
                 candidate,
                 Stage::Objective,
@@ -577,6 +571,9 @@ pub fn run(
             ),
             None,
         ),
+        _ => unreachable!(
+            "a screening candidate is fitted single-level or occasion-level (fit_candidate)"
+        ),
     };
 
     let output = ObjectiveOutput {
@@ -586,15 +583,17 @@ pub fn run(
             converged: result.converged(),
             stopped_at_noise_floor: result.stopped_at_noise_floor(),
             unconverged_stop: unconverged_stop(&result, settings.config.max_iterations),
-            optimizer: result.optimizer(),
+            optimizer: result.optimizer().to_string(),
             iterations: iterations_of(&result).len() as u64,
             evaluated_subjects: match &result {
-                FitRecord::Population(r) => r.population_evaluation.evaluated_subjects,
-                FitRecord::Occasion(r) => r.occasion_population_evaluation.evaluated_subjects,
+                AnyFitResult::SingleLevel(r) => r.population_evaluation.evaluated_subjects,
+                AnyFitResult::Occasion(r) => r.occasion_population_evaluation.evaluated_subjects,
+                _ => unreachable!("a screening candidate is fitted single-level or occasion-level (fit_candidate)"),
             } as u64,
             failed_subjects: match &result {
-                FitRecord::Population(r) => r.population_evaluation.failed_subjects,
-                FitRecord::Occasion(r) => r.occasion_population_evaluation.failed_subjects,
+                AnyFitResult::SingleLevel(r) => r.population_evaluation.failed_subjects,
+                AnyFitResult::Occasion(r) => r.occasion_population_evaluation.failed_subjects,
+                _ => unreachable!("a screening candidate is fitted single-level or occasion-level (fit_candidate)"),
             } as u64,
             boundary_diagnostics: boundary_diagnostics_of(&result),
             conditional_hessian_audit: result.conditional_hessian_audit().cloned(),
@@ -634,7 +633,7 @@ fn held_out_folds(
     settings: &FitSettings<'_>,
     assignment: &BTreeMap<String, usize>,
     objective_name: &str,
-) -> (StageRecord<HeldOut>, Vec<FitRecord>) {
+) -> (StageRecord<HeldOut>, Vec<AnyFitResult>) {
     let folds = settings.held_out.folds;
     let mut outcomes = Vec::with_capacity(folds);
     let mut fold_results = Vec::new();
@@ -688,7 +687,7 @@ fn held_out_folds(
         let evaluation = compile_fitted(package, &training_fit, &held).and_then(
             |(_, fold_plan)| -> Result<(Option<f64>, usize, usize)> {
                 match &training_fit {
-                    FitRecord::Population(_) => {
+                    AnyFitResult::SingleLevel(_) => {
                         mantra_engine::agq::evaluate_population_with_approximation(
                             &fold_plan,
                             &held,
@@ -699,7 +698,7 @@ fn held_out_folds(
                         )
                         .map(|e| (e.objective, e.failed_subjects, e.total_subjects))
                     }
-                    FitRecord::Occasion(_) => {
+                    AnyFitResult::Occasion(_) => {
                         mantra_engine::occasion_population::evaluate_population_occasion_aware(
                             &fold_plan,
                             &held,
@@ -707,6 +706,7 @@ fn held_out_folds(
                         )
                         .map(|e| (e.objective, e.failed_subjects, e.total_subjects))
                     }
+                    _ => unreachable!("a screening candidate is fitted single-level or occasion-level (fit_candidate)"),
                 }
             },
         );

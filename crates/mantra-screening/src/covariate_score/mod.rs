@@ -29,8 +29,8 @@ use mantra_data::SegmentedPopulation;
 use mantra_exec::Axis;
 use mantra_fit::chart_units::{laplace_closure_chart_units, ChartUnit};
 use mantra_fit::uncertainty::{compile_with_held, validate_fit_structure};
-use mantra_fit::{fit_with_optimizer, spectrum_without_ridge, MetricOutcome};
-use mantra_information::score_shapes::{score_inputs, NullShape, GROUP_LOGDET_STEP};
+use mantra_fit::{spectrum_without_ridge, MetricOutcome};
+use mantra_information::score_shapes::{score_inputs, NullShape};
 use mantra_information::score_test::{
     ScoreInformationForm, ScoreInputs, ScoreTestPartition, SCORE_TEST_REFERENCE_DISTRIBUTION,
 };
@@ -197,67 +197,24 @@ fn confirm_fit(
     policy: &RuntimePolicy,
     config: &mantra_fit::FitConfig,
 ) -> Result<ConfirmedFit> {
-    macro_rules! confirmed {
-        ($result:expr) => {{
-            let result = $result;
-            ConfirmedFit {
-                objective: result.objective,
-                converged: result.converged,
-                model: result.model,
-                conditional_hessian_audit: result.conditional_hessian_audit,
-            }
-        }};
-    }
-    Ok(match shape {
-        NullShape::SingleLevel | NullShape::Mixture => {
-            confirmed!(fit_with_optimizer(
-                optimizer, plan, population, policy, config
-            )?)
-        }
-        NullShape::Occasion => confirmed!(
-            mantra_fit::occasion_fit::fit_trust_region_occasion_experimental(
-                plan,
-                population,
-                policy,
-                &mantra_fit::occasion_fit::OccasionFitConfig {
-                    fit: config.clone(),
-                    inner: mantra_fit::occasion_fit::OccasionInnerTreatment::WarmStartWithPredictor,
-                    logdet_gradient: mantra_information::OccasionClosureSettings::default()
-                        .logdet_gradient,
-                },
-            )?
-        ),
-        NullShape::Group => confirmed!(mantra_fit::group_fit::fit_trust_region_group_experimental(
-            plan,
-            population,
-            policy,
-            &mantra_fit::group_fit::GroupFitConfig {
-                fit: config.clone(),
-                logdet_step: GROUP_LOGDET_STEP,
-            },
-        )?),
-        NullShape::GroupOccasion => confirmed!(
-            mantra_fit::group_occasion_fit::fit_trust_region_group_occasion_experimental(
-                plan,
-                population,
-                policy,
-                &mantra_fit::group_occasion_fit::GroupOccasionFitConfig {
-                    fit: config.clone(),
-                    logdet_step: GROUP_LOGDET_STEP,
-                },
-            )?
-        ),
-        NullShape::GroupChain => confirmed!(
-            mantra_fit::group_chain_fit::fit_trust_region_group_chain_experimental(
-                plan,
-                population,
-                policy,
-                &mantra_fit::group_chain_fit::GroupChainFitConfig {
-                    fit: config.clone(),
-                    logdet_step: GROUP_LOGDET_STEP,
-                },
-            )?
-        ),
+    // A structured null is fitted by its structure's trust-region fitter, which `rtr` names.
+    let optimizer = match shape {
+        NullShape::SingleLevel | NullShape::Mixture => optimizer,
+        _ => mantra_fit::OptimizerKind::Rtr,
+    };
+    let fit = mantra_fit::fit_any(
+        optimizer,
+        plan,
+        population,
+        policy,
+        config,
+        &Default::default(),
+    )?;
+    Ok(ConfirmedFit {
+        objective: fit.objective(),
+        converged: fit.converged(),
+        model: fit.model().clone(),
+        conditional_hessian_audit: fit.conditional_hessian_audit().cloned(),
     })
 }
 

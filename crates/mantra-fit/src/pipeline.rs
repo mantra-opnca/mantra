@@ -416,6 +416,16 @@ pub fn run_pipeline(
     compile: &dyn Fn(&ModelPackage) -> Result<ExecutableModelPlan>,
 ) -> Result<PipelineResult> {
     request.validate()?;
+    // Every stage is a single-level stage: an occasion- or group-level plan has no recovery
+    // stage to hand over from and is fitted by `mantra fit` (issue #185).
+    let structure = mantra_engine::latent_structure(&compile(package)?, "the fit pipeline")?;
+    if structure != mantra_engine::LatentStructure::SingleLevel {
+        return Err(mantra_types::MantraError::Unsupported(format!(
+            "the fit pipeline runs single-level stages; this plan is {}, which `mantra fit` fits \
+             with rtr's trust-region fitter of its structure (issue #185)",
+            structure.name()
+        )));
+    }
     let started = std::time::Instant::now();
     let mut stages: Vec<PipelineStage> = Vec::with_capacity(request.stages.len());
     let mut skip_until: Option<String> = None;

@@ -460,6 +460,10 @@ impl AnyFitResult {
         each!(self, r => &r.iterations)
     }
 
+    pub fn boundary_diagnostics(&self) -> &[String] {
+        each!(self, r => &r.boundary_diagnostics)
+    }
+
     pub fn conditional_hessian_audit(&self) -> Option<&ConditionalHessianAudit> {
         each!(self, r => r.conditional_hessian_audit.as_ref())
     }

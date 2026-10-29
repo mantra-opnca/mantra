@@ -531,11 +531,23 @@ fn under_record_run_an_occasion_level_candidate_enters_the_project_as_an_occasio
         .into_iter()
         .map(|id| store.analysis(&id).unwrap())
         .collect();
-    assert!(
-        analyses.iter().any(|a| a.command == "fit-occasion"),
-        "{analyses:?}"
-    );
-    assert!(analyses.iter().any(|a| a.command == "fit"));
+    // Every candidate is a `fit` analysis; the occasion-level one's estimates are an occasion
+    // fit by their tag (issue #185).
+    assert!(analyses.iter().all(|a| a.command == "fit"), "{analyses:?}");
+    let tags: Vec<String> = store
+        .list_ids(layout::RUNS_DIR)
+        .unwrap()
+        .into_iter()
+        .filter_map(|id| {
+            let run = store.run(&id).unwrap();
+            let estimates = run.artifacts.iter().find(|a| a.kind == "fit_estimates")?;
+            let value: serde_json::Value =
+                serde_json::from_slice(&store.read_object(&estimates.digest).unwrap()).unwrap();
+            Some(value["latent_structure"].as_str().unwrap().to_string())
+        })
+        .collect();
+    assert!(tags.iter().any(|t| t == "occasion"), "{tags:?}");
+    assert!(tags.iter().any(|t| t == "single_level"), "{tags:?}");
     let comparisons = store.list_ids(layout::COMPARISONS_DIR).unwrap();
     let comparison = store.comparison(&comparisons[0]).unwrap();
     assert_eq!(comparison.counts.compared, 2, "{:?}", comparison.candidates);

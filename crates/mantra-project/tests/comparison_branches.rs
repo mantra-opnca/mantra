@@ -1,6 +1,6 @@
 //! Branches of the comparison and of the store's small helpers that the workflow tests do not
 //! reach: an occasion-aware fit's estimates, intervals, failed subjects and absent uncertainty;
-//! a `fit-occasion` attempt whose result is not an occasion-aware fit; `compare_loaded`'s
+//! a result tagged as another structure's fit, a group-level fit; `compare_loaded`'s
 //! refusals; the body's lookups; and the import, normalization, digest, path, descriptor and
 //! fingerprint helpers on inputs the workflows never give them.
 
@@ -13,7 +13,8 @@ use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
-/// A committed occasion-aware fit result (`mantra fit-occasion`), with its uncertainty report.
+/// A committed occasion-aware fit result (`mantra fit` on an occasion-level plan), with its
+/// uncertainty report.
 const OCCASION_FIT: &str = "validation/iov_lumped_eta/reports/fit_occasion.json";
 const OCCASION_EVENTS: &str = "validation/iov_lumped_eta/fixtures/population.events.json";
 
@@ -226,45 +227,96 @@ fn an_occasion_aware_fit_without_a_report_says_so_and_takes_no_interval() {
     assert!(estimates.iter().all(|e| e.standard_deviation.is_none()));
 }
 
-/// Wrong implementation: a `fit-occasion` attempt's estimates parsed as a population fit (and
-/// compared), or the failure worded as the population parser's.
+/// Wrong implementation: a result tagged as another structure's fit read as the single-level fit
+/// its body is (and compared), or a group-level fit compared on subject terms it does not have.
+/// A fit is read by its `latent_structure` tag, never by the command that wrote it (issue #185).
 #[test]
-fn a_fit_occasion_attempt_whose_result_is_a_population_fit_is_failed_by_name() {
-    let dir = scratch("fit-occasion");
+fn a_fit_is_read_by_its_tag_and_a_group_level_fit_is_not_compared() {
+    let dir = scratch("tagged");
     let store = init(&dir);
     let reference = "import-20261022-120000-0001";
     ingest(&store, &root().join(GOLDEN_BUNDLE), reference);
-    let bundle = dir.join("occasion");
-    let edits: &[BundleEdit<'_>] = &[];
-    mantra_project::fixtures::rewrite_bundle(
-        &root().join(GOLDEN_BUNDLE),
-        &bundle,
-        "run-occasion",
-        edits,
+    let rewrite = |estimates: Value, id: &str| {
+        let bundle = dir.join(id);
+        let edit = move |value: &mut Value| *value = estimates.clone();
+        let edits: &[BundleEdit<'_>] = &[("estimates.json", &edit)];
+        mantra_project::fixtures::rewrite_bundle(
+            &root().join(GOLDEN_BUNDLE),
+            &bundle,
+            &format!("run-{id}"),
+            edits,
+        )
+        .unwrap();
+        bundle
+    };
+    // The golden single-level fit under the occasion tag.
+    let mut mistagged: Value = serde_json::from_slice(
+        &fs::read(root().join(GOLDEN_BUNDLE).join("estimates.json")).unwrap(),
     )
     .unwrap();
-    let manifest_path = bundle.join("manifest.json");
-    let mut manifest: Value = serde_json::from_slice(&fs::read(&manifest_path).unwrap()).unwrap();
-    manifest["command"] = json!("fit-occasion");
-    fs::write(
-        &manifest_path,
-        serde_json::to_vec_pretty(&manifest).unwrap(),
-    )
-    .unwrap();
+    mistagged["latent_structure"] = json!("occasion");
     let occasion = "import-20261022-120000-0002";
-    ingest(&store, &bundle, occasion);
+    ingest(&store, &rewrite(mistagged, "occasion"), occasion);
+    // A group-level fit, as `mantra fit` writes one.
+    let group_plan = mantra_model::load_model_package(
+        &fs::read(root().join("fixtures/one_compartment_iv_bolus_group_only.model.json")).unwrap(),
+    )
+    .unwrap()
+    .package
+    .compile()
+    .unwrap();
+    let group_population = mantra_data::compile_event_document(
+        &mantra_data::load_event_document(
+            &fs::read(root().join("fixtures/one_compartment_iv_bolus_group_iov.events.json"))
+                .unwrap(),
+        )
+        .unwrap()
+        .document,
+    )
+    .unwrap();
+    let group_fit = mantra_fit::fit_any(
+        mantra_fit::OptimizerKind::Rtr,
+        &group_plan,
+        &group_population,
+        &mantra_model::RuntimePolicy::default(),
+        &mantra_fit::FitConfig {
+            max_iterations: 1,
+            ..Default::default()
+        },
+        &Default::default(),
+    )
+    .unwrap();
+    let group = "import-20261022-120000-0003";
+    ingest(
+        &store,
+        &rewrite(serde_json::to_value(&group_fit).unwrap(), "group"),
+        group,
+    );
 
-    let comparison = compare(&store, reference, &[occasion.into()], None, &recorder()).unwrap();
+    let comparison = compare(
+        &store,
+        reference,
+        &[occasion.into(), group.into()],
+        None,
+        &recorder(),
+    )
+    .unwrap();
     assert!(comparison.validate().is_ok());
     let Standing::Failed { reason } = comparison.candidate(occasion).unwrap().standing.clone()
     else {
         panic!("{:?}", comparison.candidate(occasion));
     };
     assert!(
-        reason.starts_with("estimates.json does not parse as an occasion-aware fit result"),
+        reason.starts_with("estimates.json does not parse as a fit result")
+            && reason.contains("occasion-level fit"),
         "{reason}"
     );
     assert_eq!(comparison.counts.failed, 1);
+    let Standing::Indeterminate { reason } = comparison.candidate(group).unwrap().standing.clone()
+    else {
+        panic!("{:?}", comparison.candidate(group));
+    };
+    assert!(reason.contains("group-level plans"), "{reason}");
     assert_eq!(comparison.compared(), vec![reference]);
     let _ = fs::remove_dir_all(&dir);
 }

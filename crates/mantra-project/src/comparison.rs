@@ -14,9 +14,8 @@ use crate::manifests::*;
 use crate::store::{PayloadState, Store, StoreError};
 use crate::Recorder;
 use mantra_data::EventKind;
-use mantra_fit::occasion_fit::{OccasionFitConfig, OccasionFitResult};
 use mantra_fit::uncertainty::ParameterUncertaintyReport;
-use mantra_fit::{FitConfig, FitResult};
+use mantra_fit::{AnyFitResult, FitConfig};
 use mantra_interop::bundle::RunBundleStatus;
 use mantra_jobs::JobState;
 use mantra_model::{ParameterDomain, ParameterRole, RuntimePolicy};
@@ -617,118 +616,13 @@ impl Comparison {
 
 type StoreResult<T> = std::result::Result<T, StoreError>;
 
-/// A fit as a comparison reads it: a population fit (`mantra fit`) or an occasion-aware one
-/// (`mantra fit-occasion`, issue #50), each through its own result type, never one forged into
-/// the other's.
-#[derive(Debug, Clone)]
-pub enum FitRecord {
-    Population(Box<FitResult>),
-    Occasion(Box<OccasionFitResult>),
-}
-
-impl From<FitResult> for FitRecord {
-    fn from(result: FitResult) -> Self {
-        Self::Population(Box::new(result))
-    }
-}
-
-impl From<OccasionFitResult> for FitRecord {
-    fn from(result: OccasionFitResult) -> Self {
-        Self::Occasion(Box::new(result))
-    }
-}
-
-impl FitRecord {
-    pub fn objective(&self) -> f64 {
-        match self {
-            Self::Population(r) => r.objective,
-            Self::Occasion(r) => r.objective,
-        }
-    }
-
-    /// The objective by its name: an occasion-aware fit minimizes the exact Laplace objective of
-    /// the joint subject and occasion effects, `LaplaceContinuous`, with its latent treatment
-    /// stated in the settings.
-    pub fn objective_name(&self) -> String {
-        match self {
-            Self::Population(r) => r.population_evaluation.objective_name.clone(),
-            Self::Occasion(_) => mantra_model::LAPLACE_CONTINUOUS_NAME.to_string(),
-        }
-    }
-
-    pub fn converged(&self) -> bool {
-        match self {
-            Self::Population(r) => r.converged,
-            Self::Occasion(r) => r.converged,
-        }
-    }
-
-    pub fn stopped_at_noise_floor(&self) -> bool {
-        match self {
-            Self::Population(r) => r.stopped_at_noise_floor,
-            Self::Occasion(_) => false,
-        }
-    }
-
-    pub fn optimizer(&self) -> String {
-        match self {
-            Self::Population(r) => r.optimizer.clone(),
-            Self::Occasion(r) => r.optimizer.clone(),
-        }
-    }
-
-    pub fn model(&self) -> &mantra_model::ScientificModel {
-        match self {
-            Self::Population(r) => &r.model,
-            Self::Occasion(r) => &r.model,
-        }
-    }
-
-    pub fn conditional_hessian_audit(&self) -> Option<&mantra_fit::ConditionalHessianAudit> {
-        match self {
-            Self::Population(r) => r.conditional_hessian_audit.as_ref(),
-            Self::Occasion(r) => r.conditional_hessian_audit.as_ref(),
-        }
-    }
-
-    /// The digest of the population prior the fit maximized the posterior under, if any.
-    pub fn population_prior(&self) -> Option<&str> {
-        match self {
-            Self::Population(r) => r.population_prior.as_ref(),
-            Self::Occasion(r) => r.population_prior.as_ref(),
-        }
-        .map(|record| record.digest.as_str())
-    }
-
-    pub fn has_uncertainty(&self) -> bool {
-        match self {
-            Self::Population(r) => r.uncertainty.is_some(),
-            Self::Occasion(r) => r.uncertainty.is_some(),
-        }
-    }
-
-    /// The population fit, where this is one.
-    pub fn population(&self) -> Option<&FitResult> {
-        match self {
-            Self::Population(r) => Some(r),
-            Self::Occasion(_) => None,
-        }
-    }
-
-    /// The occasion-aware fit, where this is one.
-    pub fn occasion(&self) -> Option<&OccasionFitResult> {
-        match self {
-            Self::Population(_) => None,
-            Self::Occasion(r) => Some(r),
-        }
-    }
-}
-
 /// Everything a compared fit result holds: read from the store's objects by `compare`, or
 /// supplied in memory to `compare_loaded`.
 #[derive(Debug, Clone)]
 pub struct LoadedFit {
-    pub result: FitRecord,
+    /// The fit, whichever fitter wrote it, by its own result type behind the `latent_structure`
+    /// tag (issues #50, #185), never one forged into another's.
+    pub result: AnyFitResult,
     pub config: Option<FitConfig>,
     pub policy: RuntimePolicy,
     pub events: mantra_data::CanonicalEventDocument,
@@ -777,12 +671,11 @@ fn load(store: &Store, attempt_id: &str) -> StoreResult<Loaded> {
                 reason: "the result's status is failed".into(),
             });
         }
-        if analysis.command != "fit" && analysis.command != "fit-occasion" {
+        if analysis.command != "fit" {
             return Err(Standing::Indeterminate {
                 reason: format!("command `{}` is not a fit", analysis.command),
             });
         }
-        let occasion = analysis.command == "fit-occasion";
         let run_id = attempt
             .run_id
             .clone()
@@ -811,22 +704,23 @@ fn load(store: &Store, attempt_id: &str) -> StoreResult<Loaded> {
                 reason: "the run has no fit_estimates artifact".into(),
             })?;
         let estimates_bytes = read(&estimates.digest, &estimates.path)?;
-        let result: FitRecord = if occasion {
-            serde_json::from_slice::<OccasionFitResult>(&estimates_bytes)
-                .map(FitRecord::from)
-                .map_err(|e| Standing::Failed {
-                    reason: format!(
-                        "{} does not parse as an occasion-aware fit result: {e}",
-                        estimates.path
-                    ),
-                })?
-        } else {
-            serde_json::from_slice::<FitResult>(&estimates_bytes)
-                .map(FitRecord::from)
-                .map_err(|e| Standing::Failed {
-                    reason: format!("{} does not parse as a fit result: {e}", estimates.path),
-                })?
-        };
+        let result = AnyFitResult::from_json(&estimates_bytes).map_err(|e| Standing::Failed {
+            reason: format!("{} does not parse as a fit result: {e}", estimates.path),
+        })?;
+        // A group-level fit's objective sums over groups, not subjects: it has no subject terms
+        // for the comparison's per-subject rules to read (issue #185).
+        if matches!(
+            result,
+            AnyFitResult::Group(_) | AnyFitResult::GroupChain(_) | AnyFitResult::GroupOccasion(_)
+        ) {
+            return Err(Standing::Indeterminate {
+                reason: format!(
+                    "the fit of {} plans has an objective summed over groups, not subjects, and no \
+                     subject terms to compare (issue #185)",
+                    result.latent_structure().name()
+                ),
+            });
+        }
         // A fitted block states its covariance, as the matrix or its factor; a result whose
         // block states neither (or a ragged one) has no estimate to report for its cells, and
         // nothing is made up for them.
@@ -845,10 +739,13 @@ fn load(store: &Store, attempt_id: &str) -> StoreResult<Loaded> {
         let config = match run.artifacts.iter().find(|a| a.kind == "fit_configuration") {
             Some(entry) => {
                 let bytes = read(&entry.digest, &entry.path)?;
-                let parsed = if occasion {
-                    serde_json::from_slice::<OccasionFitConfig>(&bytes).map(|c| c.fit)
-                } else {
-                    serde_json::from_slice::<FitConfig>(&bytes)
+                // The configuration of the fitter the result's tag names.
+                let parsed = match &result {
+                    AnyFitResult::Occasion(_) => serde_json::from_slice::<
+                        mantra_fit::occasion_fit::OccasionFitConfig,
+                    >(&bytes)
+                    .map(|c| c.fit),
+                    _ => serde_json::from_slice::<FitConfig>(&bytes),
                 };
                 Some(parsed.map_err(|e| Standing::Failed {
                     reason: format!("{} does not parse as a fit configuration: {e}", entry.path),
@@ -954,7 +851,7 @@ fn enum_word<T: Serialize>(value: &T) -> String {
 /// The objective by its name with its quadrature declaration.
 pub fn objective_declaration(fit: &LoadedFit) -> (String, Option<Quadrature>) {
     let mut name = fit.result.objective_name();
-    let Some(population) = fit.result.population() else {
+    let Some(population) = fit.result.single_level() else {
         return (name, None);
     };
     // Issue #212: a FREM fit's objective is the joint density of the responses and the observed
@@ -1081,79 +978,55 @@ fn residual_chart(domain: &ParameterDomain) -> &'static str {
 /// descriptor, with the standard deviation, RSE and the declared interval), else from the fitted
 /// model with the chart its domain declares and no uncertainty.
 pub fn parameter_estimates(fit: &LoadedFit) -> Vec<ParameterEstimate> {
-    if let Some(report) = fit.result.occasion().and_then(|r| r.uncertainty.as_ref()) {
-        return report
-            .parameter_summaries
-            .iter()
-            .map(|summary| {
-                let quantiles = &summary.natural.quantiles;
-                let interval = match (quantiles.first(), quantiles.last()) {
-                    (Some(low), Some(high)) if quantiles.len() >= 2 => Some(Interval {
-                        definition: format!(
-                            "draw quantiles {} and {} of {} successful {} draws",
-                            low.probability,
-                            high.probability,
-                            report.counts.successful,
-                            report
-                                .provenance
-                                .draw_construction
-                                .as_ref()
-                                .map(enum_word)
-                                .unwrap_or_else(|| "undeclared".into())
-                        ),
-                        lower: low.value,
-                        upper: high.value,
-                    }),
-                    _ => None,
-                };
-                ParameterEstimate {
-                    id: summary.descriptor.parameter.clone(),
-                    kind: enum_word(&summary.descriptor.kind),
-                    chart: summary.descriptor.chart.clone(),
-                    estimate: summary.natural.estimate,
-                    standard_deviation: summary.natural.standard_deviation,
-                    rse_percent: summary.relative_standard_error_percent,
-                    interval,
-                }
-            })
-            .collect();
+    macro_rules! from_report {
+        ($report:expr) => {{
+            let report = $report;
+            report
+                .parameter_summaries
+                .iter()
+                .map(|summary| {
+                    let quantiles = &summary.natural.quantiles;
+                    let interval = match (quantiles.first(), quantiles.last()) {
+                        (Some(low), Some(high)) if quantiles.len() >= 2 => Some(Interval {
+                            definition: format!(
+                                "draw quantiles {} and {} of {} successful {} draws",
+                                low.probability,
+                                high.probability,
+                                report.counts.successful,
+                                report
+                                    .provenance
+                                    .draw_construction
+                                    .as_ref()
+                                    .map(enum_word)
+                                    .unwrap_or_else(|| "undeclared".into())
+                            ),
+                            lower: low.value,
+                            upper: high.value,
+                        }),
+                        _ => None,
+                    };
+                    ParameterEstimate {
+                        id: summary.descriptor.parameter.clone(),
+                        kind: enum_word(&summary.descriptor.kind),
+                        chart: summary.descriptor.chart.clone(),
+                        estimate: summary.natural.estimate,
+                        standard_deviation: summary.natural.standard_deviation,
+                        rse_percent: summary.relative_standard_error_percent,
+                        interval,
+                    }
+                })
+                .collect()
+        }};
     }
-    if let Some(report) = fit.result.population().and_then(|r| r.uncertainty.as_ref()) {
-        return report
-            .parameter_summaries
-            .iter()
-            .map(|summary| {
-                let quantiles = &summary.natural.quantiles;
-                let interval = match (quantiles.first(), quantiles.last()) {
-                    (Some(low), Some(high)) if quantiles.len() >= 2 => Some(Interval {
-                        definition: format!(
-                            "draw quantiles {} and {} of {} successful {} draws",
-                            low.probability,
-                            high.probability,
-                            report.counts.successful,
-                            report
-                                .provenance
-                                .draw_construction
-                                .as_ref()
-                                .map(enum_word)
-                                .unwrap_or_else(|| "undeclared".into())
-                        ),
-                        lower: low.value,
-                        upper: high.value,
-                    }),
-                    _ => None,
-                };
-                ParameterEstimate {
-                    id: summary.descriptor.parameter.clone(),
-                    kind: enum_word(&summary.descriptor.kind),
-                    chart: summary.descriptor.chart.clone(),
-                    estimate: summary.natural.estimate,
-                    standard_deviation: summary.natural.standard_deviation,
-                    rse_percent: summary.relative_standard_error_percent,
-                    interval,
-                }
-            })
-            .collect();
+    let reported: Option<Vec<ParameterEstimate>> = match &fit.result {
+        AnyFitResult::SingleLevel(r) => r.uncertainty.as_ref().map(|u| from_report!(u)),
+        AnyFitResult::Occasion(r) => r.uncertainty.as_ref().map(|u| from_report!(u)),
+        AnyFitResult::Group(r) => r.uncertainty.as_ref().map(|u| from_report!(u)),
+        AnyFitResult::GroupChain(r) => r.uncertainty.as_ref().map(|u| from_report!(u)),
+        AnyFitResult::GroupOccasion(r) => r.uncertainty.as_ref().map(|u| from_report!(u)),
+    };
+    if let Some(estimates) = reported {
+        return estimates;
     }
     let model = fit.result.model();
     let mut estimates: Vec<ParameterEstimate> = model
@@ -1217,23 +1090,22 @@ pub fn parameter_estimates(fit: &LoadedFit) -> Vec<ParameterEstimate> {
 
 /// The metric spectrum of the uncertainty report, where there is one.
 pub fn spectrum(fit: &LoadedFit) -> Option<Spectrum> {
+    macro_rules! of_report {
+        ($r:expr) => {{
+            let report = $r.uncertainty.as_ref()?;
+            (
+                &report.metric_spectrum,
+                report.provenance.chart.clone(),
+                report.qualification.qualified,
+            )
+        }};
+    }
     let (spectrum, chart, qualified) = match &fit.result {
-        FitRecord::Population(r) => {
-            let report = r.uncertainty.as_ref()?;
-            (
-                &report.metric_spectrum,
-                report.provenance.chart.clone(),
-                report.qualification.qualified,
-            )
-        }
-        FitRecord::Occasion(r) => {
-            let report = r.uncertainty.as_ref()?;
-            (
-                &report.metric_spectrum,
-                report.provenance.chart.clone(),
-                report.qualification.qualified,
-            )
-        }
+        AnyFitResult::SingleLevel(r) => of_report!(r),
+        AnyFitResult::Occasion(r) => of_report!(r),
+        AnyFitResult::Group(r) => of_report!(r),
+        AnyFitResult::GroupChain(r) => of_report!(r),
+        AnyFitResult::GroupOccasion(r) => of_report!(r),
     };
     Some(Spectrum {
         operator: spectrum.operator.clone(),
@@ -1280,19 +1152,28 @@ pub fn audit(fit: &LoadedFit) -> Option<Audit> {
 }
 
 /// The uncertainty definition of a fit's report, whichever fitter wrote it.
-pub fn fit_uncertainty_definition(result: &FitRecord) -> String {
+pub fn fit_uncertainty_definition(result: &AnyFitResult) -> String {
+    macro_rules! structured_definition {
+        ($name:expr, $r:expr) => {
+            match $r.uncertainty.as_ref() {
+                Some(report) => format!(
+                    "{} provider {}; request chart {}; {}; spectrum of {}",
+                    $name,
+                    enum_word(&report.request.provider),
+                    enum_word(&report.request.chart),
+                    report.provenance.chart,
+                    report.metric_spectrum.operator
+                ),
+                None => "no uncertainty report".into(),
+            }
+        };
+    }
     match result {
-        FitRecord::Population(r) => uncertainty_definition(r.uncertainty.as_ref()),
-        FitRecord::Occasion(r) => match r.uncertainty.as_ref() {
-            Some(report) => format!(
-                "occasion-aware provider {}; request chart {}; {}; spectrum of {}",
-                enum_word(&report.request.provider),
-                enum_word(&report.request.chart),
-                report.provenance.chart,
-                report.metric_spectrum.operator
-            ),
-            None => "no uncertainty report".into(),
-        },
+        AnyFitResult::SingleLevel(r) => uncertainty_definition(r.uncertainty.as_ref()),
+        AnyFitResult::Occasion(r) => structured_definition!("occasion-aware", r),
+        AnyFitResult::Group(r) => structured_definition!("group-level", r),
+        AnyFitResult::GroupChain(r) => structured_definition!("group-chain", r),
+        AnyFitResult::GroupOccasion(r) => structured_definition!("group- and occasion-level", r),
     }
 }
 
@@ -1314,7 +1195,7 @@ pub fn uncertainty_definition(report: Option<&ParameterUncertaintyReport>) -> St
 pub fn subject_terms(fit: &LoadedFit, counts: &EventCounts) -> Vec<SubjectTerm> {
     let (evaluated, failed): (BTreeMap<String, f64>, BTreeMap<String, (String, String)>) =
         match &fit.result {
-            FitRecord::Population(r) => {
+            AnyFitResult::SingleLevel(r) => {
                 let evaluation = &r.population_evaluation;
                 (
                     evaluation
@@ -1334,7 +1215,7 @@ pub fn subject_terms(fit: &LoadedFit, counts: &EventCounts) -> Vec<SubjectTerm> 
                         .collect(),
                 )
             }
-            FitRecord::Occasion(r) => {
+            AnyFitResult::Occasion(r) => {
                 use mantra_engine::occasion_population::OccasionSubjectOutcome;
                 let mut evaluated = BTreeMap::new();
                 let mut failed = BTreeMap::new();
@@ -1356,6 +1237,11 @@ pub fn subject_terms(fit: &LoadedFit, counts: &EventCounts) -> Vec<SubjectTerm> 
                 }
                 (evaluated, failed)
             }
+            // A group-level fit has no subject terms: every subject is not evaluated (`load`
+            // keeps such a fit out of a stored comparison).
+            AnyFitResult::Group(_)
+            | AnyFitResult::GroupChain(_)
+            | AnyFitResult::GroupOccasion(_) => (BTreeMap::new(), BTreeMap::new()),
         };
     let mut subjects: BTreeSet<String> = counts.subjects.clone();
     subjects.extend(evaluated.keys().map(|s| s.to_string()));
@@ -1400,7 +1286,7 @@ pub fn settings(fit: &LoadedFit, marginal: &str) -> Settings {
         max_iterations: config.map(|c| c.max_iterations as u64),
         held: fit
             .result
-            .population()
+            .single_level()
             .and_then(|r| r.held.as_ref())
             .is_some_and(|h| !h.held.is_empty()),
         numerical_mode: enum_word(&fit.policy.execution.numerical_mode),
@@ -1517,9 +1403,10 @@ pub fn check_values(
     );
     values.insert(
         CheckRule::PopulationPrior,
-        fit.result
-            .population_prior()
-            .map_or_else(|| "none".to_string(), |digest| format!("sha256:{digest}")),
+        fit.result.population_prior().map_or_else(
+            || "none".to_string(),
+            |record| format!("sha256:{}", record.digest),
+        ),
     );
     CheckValues {
         values,
@@ -1611,7 +1498,7 @@ pub fn compare_loaded(reference: &str, loaded: &[Loaded]) -> Result<ComparisonBo
             quadrature,
             converged: fit.result.converged(),
             stopped_at_noise_floor: fit.result.stopped_at_noise_floor(),
-            optimizer: fit.result.optimizer(),
+            optimizer: fit.result.optimizer().to_string(),
             settings: settings(fit, &marginal),
             parameters: estimates,
             spectrum: spectrum(fit),

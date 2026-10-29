@@ -491,7 +491,8 @@ fn plausible_alternatives_and_unretained_candidates_are_indeterminate_with_their
 #[test]
 fn an_occasion_level_candidate_is_not_recorded_without_the_occasion_fitters_configuration() {
     // An occasion-level package and the occasion-aware fitter's own result in place of the
-    // reference's artifacts: the candidate is a `fit-occasion` analysis, whose configuration the
+    // reference's artifacts: the candidate is a `fit` analysis of an occasion-level plan, whose
+    // configuration the
     // recording must be given.
     let model =
         std::fs::read(root().join("fixtures/one_compartment_oral_iov_formulation.model.json"))
@@ -516,13 +517,15 @@ fn an_occasion_level_candidate_is_not_recorded_without_the_occasion_fitters_conf
                 step: 1e-4,
             },
     };
-    let fit = mantra_fit::occasion_fit::fit_trust_region_occasion_experimental(
-        &plan,
-        &population,
-        &RuntimePolicy::default(),
-        &config,
-    )
-    .unwrap();
+    let fit = mantra_fit::AnyFitResult::from(
+        mantra_fit::occasion_fit::fit_trust_region_occasion_experimental(
+            &plan,
+            &population,
+            &RuntimePolicy::default(),
+            &config,
+        )
+        .unwrap(),
+    );
 
     let (report, artifacts) = screened();
     let (reference, _) = reference_and_other(report);
@@ -541,7 +544,7 @@ fn an_occasion_level_candidate_is_not_recorded_without_the_occasion_fitters_conf
              no occasion-aware fit configuration"
         )
     );
-    // The analysis it would have recorded is a `fit-occasion` one.
+    // The analysis it would have recorded is a `fit` one, whatever the plan's structure.
     let analyses: Vec<String> = p
         .store
         .list_ids(layout::ANALYSES_DIR)
@@ -549,7 +552,7 @@ fn an_occasion_level_candidate_is_not_recorded_without_the_occasion_fitters_conf
         .into_iter()
         .map(|id| p.store.analysis(&id).unwrap().command)
         .collect();
-    assert!(analyses.iter().any(|c| c == "fit-occasion"), "{analyses:?}");
+    assert!(analyses.iter().all(|c| c == "fit"), "{analyses:?}");
 }
 
 #[test]

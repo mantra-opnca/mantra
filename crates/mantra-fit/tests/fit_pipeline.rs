@@ -335,6 +335,32 @@ fn an_ill_declared_request_is_refused_before_any_stage_runs() {
     refuse(vec![back], "not a later stage");
 }
 
+/// An occasion-level plan has no single-level stage to run: the pipeline refuses it by name and
+/// points at `mantra fit` (issue #185).
+#[test]
+fn an_occasion_level_plan_is_refused_by_name() {
+    let package = load_model_package(
+        &std::fs::read(root().join("fixtures/one_compartment_oral_iov_formulation.model.json"))
+            .unwrap(),
+    )
+    .unwrap()
+    .package;
+    let population = population("fixtures/one_compartment_oral_iov.events.json");
+    let error = run_pipeline(
+        &package,
+        &population,
+        &RuntimePolicy::default(),
+        &request(vec![laplace_stage("laplace", None)]),
+        &compile,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("single-level stages") && error.contains("occasion-level"),
+        "{error}"
+    );
+}
+
 /// A stage request is read from a document that states only what it changes.
 #[test]
 fn a_stage_request_states_only_what_it_changes() {

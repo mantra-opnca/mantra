@@ -244,10 +244,13 @@ fn the_screen_takes_an_occasion_fit_as_its_null_and_confirms_with_its_fitter() {
     let package = load_model_package(&std::fs::read(root(model)).unwrap())
         .unwrap()
         .package;
-    let null = NullFit::from_json(
+    // Written by `fit-occasion` before results carried their `latent_structure` tag (issue
+    // #185): read as the occasion fit it is.
+    let committed: mantra_fit::occasion_fit::OccasionFitResult = serde_json::from_slice(
         &std::fs::read(root("validation/iov_lumped_eta/reports/fit_occasion.json")).unwrap(),
     )
     .unwrap();
+    let null = NullFit::from(&mantra_fit::AnyFitResult::from(committed));
     assert!(null.converged);
     let request = CovariateScreeningRequest {
         schema_version: COVARIATE_SCREENING_REQUEST_SCHEMA.into(),

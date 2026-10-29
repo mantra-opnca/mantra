@@ -70,7 +70,6 @@ use std::collections::BTreeMap;
 use mantra_data::{CanonicalEventDocument, SegmentedPopulation};
 use mantra_engine::diagnostics::PopulationDiagnostics;
 use mantra_exec::{map_outer, Axis as ExecAxis};
-use mantra_fit::FitResult;
 use mantra_jobs::JobState;
 use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
 use mantra_project::comparison::{
@@ -123,11 +122,11 @@ pub struct Screened {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CandidateEvaluation {
     pub record: CandidateRecord,
+    /// The candidate's fit, by its own result type behind the `latent_structure` tag (issue
+    /// #185): a single-level fit, or the occasion-aware fit of a candidate with an occasion-level
+    /// block.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub fit: Option<FitResult>,
-    /// The occasion-aware fit of a candidate with an occasion-level block, in place of `fit`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub occasion_fit: Option<mantra_fit::occasion_fit::OccasionFitResult>,
+    pub fit: Option<mantra_fit::AnyFitResult>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fitted_package: Option<ModelPackage>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -138,15 +137,12 @@ pub struct CandidateEvaluation {
 
 impl CandidateEvaluation {
     /// The candidate's fit, whichever fitter wrote it.
-    pub fn fit_record(&self) -> Option<mantra_project::comparison::FitRecord> {
-        self.fit
-            .clone()
-            .map(Into::into)
-            .or_else(|| self.occasion_fit.clone().map(Into::into))
+    pub fn fit_record(&self) -> Option<mantra_fit::AnyFitResult> {
+        self.fit.clone()
     }
 
     pub fn is_fitted(&self) -> bool {
-        self.fit.is_some() || self.occasion_fit.is_some()
+        self.fit.is_some()
     }
 }
 
@@ -588,9 +584,6 @@ pub fn screen(
         if let Some(fit) = &evaluation.fit {
             artifacts.insert(format!("candidates/{id}.fit.json"), pretty(fit)?);
         }
-        if let Some(fit) = &evaluation.occasion_fit {
-            artifacts.insert(format!("candidates/{id}.fit.json"), pretty(fit)?);
-        }
         if let Some(package) = &evaluation.fitted_package {
             artifacts.insert(
                 format!("candidates/{id}.fitted.model.json"),
@@ -922,8 +915,7 @@ fn evaluate_candidate(
     match fitted {
         Some(fitted) => CandidateEvaluation {
             record,
-            fit: fitted.result.population().cloned(),
-            occasion_fit: fitted.result.occasion().cloned(),
+            fit: Some(fitted.result),
             fitted_package: Some(fitted.fitted_package),
             fitted_model_hash: Some(fitted.fitted_model_hash),
             diagnostics: fitted.diagnostics,
@@ -931,7 +923,6 @@ fn evaluate_candidate(
         None => CandidateEvaluation {
             record,
             fit: None,
-            occasion_fit: None,
             fitted_package: None,
             fitted_model_hash: None,
             diagnostics: None,

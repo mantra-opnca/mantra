@@ -79,6 +79,8 @@ fn fitted_null(
                 },
             )
             .unwrap();
+            // As `mantra fit` writes it: the fitter's result under its structure's tag.
+            let result = mantra_fit::AnyFitResult::from(result);
             (serde_json::to_vec(&result).unwrap(), NullFit::from(&result))
         }
         Shape::GroupOccasion => {
@@ -93,6 +95,8 @@ fn fitted_null(
                     },
                 )
                 .unwrap();
+            // As `mantra fit` writes it: the fitter's result under its structure's tag.
+            let result = mantra_fit::AnyFitResult::from(result);
             (serde_json::to_vec(&result).unwrap(), NullFit::from(&result))
         }
         Shape::GroupChain => {
@@ -106,6 +110,8 @@ fn fitted_null(
                 },
             )
             .unwrap();
+            // As `mantra fit` writes it: the fitter's result under its structure's tag.
+            let result = mantra_fit::AnyFitResult::from(result);
             (serde_json::to_vec(&result).unwrap(), NullFit::from(&result))
         }
     };

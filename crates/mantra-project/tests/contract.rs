@@ -321,7 +321,7 @@ fn the_analysis_fingerprint_moves_with_each_effective_input() {
     a.engine_version = "0.2.0".into();
     moved.push(("engine version", a));
     let mut a = base_resolved();
-    a.command = "fit-occasion".into();
+    a.command = "fit-pipeline".into();
     moved.push(("command", a));
     for (what, analysis) in moved {
         assert_ne!(

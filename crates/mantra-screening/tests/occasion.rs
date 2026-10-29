@@ -202,10 +202,14 @@ fn an_occasion_level_candidate_is_screened_through_every_stage() {
         report.population_separations[0].status,
         StageStatus::Completed
     );
-    // The fit artifact is the occasion-aware fitter's own result.
+    // The fit artifact is the occasion-aware fitter's own result, tagged by its structure.
     let bytes = &screened.artifacts[&format!("candidates/{}.fit.json", occasion.candidate_id)];
-    let fit: mantra_fit::occasion_fit::OccasionFitResult = serde_json::from_slice(bytes).unwrap();
-    assert_eq!(fit.objective, objective.fit.objective);
+    let fit = mantra_fit::AnyFitResult::from_json(bytes).unwrap();
+    assert_eq!(
+        fit.latent_structure(),
+        mantra_fit::LatentStructure::Occasion
+    );
+    assert_eq!(fit.objective(), objective.fit.objective);
 }
 
 #[test]

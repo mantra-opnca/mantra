@@ -9,7 +9,7 @@ use mantra_fit::occasion_fit::OccasionFitResult;
 use mantra_fit::{ConditionalHessianAudit, FitResult};
 use mantra_model::held::HeldParameterRequest;
 use mantra_model::{AgqSpec, MarginalApproximation, ScientificModel};
-use mantra_types::{MantraError, Result};
+use mantra_types::Result;
 
 /// What a screen needs of a fit: the fitted model, its objective under its own name, whether it
 /// converged, what it held and its conditional-Hessian audit.
@@ -78,29 +78,23 @@ structured_null!(GroupFitResult);
 structured_null!(GroupOccasionFitResult);
 structured_null!(GroupChainFitResult);
 
+impl From<&mantra_fit::AnyFitResult> for NullFit {
+    fn from(fit: &mantra_fit::AnyFitResult) -> Self {
+        match fit {
+            mantra_fit::AnyFitResult::SingleLevel(r) => Self::from(r.as_ref()),
+            mantra_fit::AnyFitResult::Occasion(r) => Self::from(r.as_ref()),
+            mantra_fit::AnyFitResult::Group(r) => Self::from(r.as_ref()),
+            mantra_fit::AnyFitResult::GroupChain(r) => Self::from(r.as_ref()),
+            mantra_fit::AnyFitResult::GroupOccasion(r) => Self::from(r.as_ref()),
+        }
+    }
+}
+
 impl NullFit {
-    /// A fit result written by any of the five fitters, read as the one it is.
+    /// A fit result written by any of the five fitters, read by its `latent_structure` tag
+    /// (issue #185).
     pub fn from_json(bytes: &[u8]) -> Result<Self> {
-        if let Ok(fit) = serde_json::from_slice::<FitResult>(bytes) {
-            return Ok(Self::from(&fit));
-        }
-        if let Ok(fit) = serde_json::from_slice::<OccasionFitResult>(bytes) {
-            return Ok(Self::from(&fit));
-        }
-        if let Ok(fit) = serde_json::from_slice::<GroupOccasionFitResult>(bytes) {
-            return Ok(Self::from(&fit));
-        }
-        if let Ok(fit) = serde_json::from_slice::<GroupFitResult>(bytes) {
-            return Ok(Self::from(&fit));
-        }
-        if let Ok(fit) = serde_json::from_slice::<GroupChainFitResult>(bytes) {
-            return Ok(Self::from(&fit));
-        }
-        Err(MantraError::Validation(
-            "the fit result is none of a population, occasion, group, group-occasion or \
-             group-chain fit"
-                .into(),
-        ))
+        Ok(Self::from(&mantra_fit::AnyFitResult::from_json(bytes)?))
     }
 
     /// The objective's name as every report carries it.

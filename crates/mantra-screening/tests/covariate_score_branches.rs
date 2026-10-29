@@ -471,10 +471,7 @@ fn the_report_names_an_agq_null_by_its_node_count() {
     let error = NullFit::from_json(br#"{"objective": 1.0}"#)
         .unwrap_err()
         .to_string();
-    assert!(
-        error.contains("none of a population, occasion, group, group-occasion or group-chain fit"),
-        "{error}"
-    );
+    assert!(error.contains("is not a single-level fit"), "{error}");
 }
 
 /// A term on an individual parameter nothing reads has a zero score and a zero efficient
