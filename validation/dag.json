@@ -1616,14 +1616,14 @@
    ]
   },
   {
-   "command": "./target/release/mantra fit-occasion validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json --max-iterations 300 --no-uncertainty --output validation/nested_random_effects/reports/period_recovery_fit.json",
+   "command": "./target/release/mantra fit validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json --max-iterations 300 --no-uncertainty --output validation/nested_random_effects/reports/period_recovery_fit.json",
    "seconds": 0.1,
    "after": [
     247
    ]
   },
   {
-   "command": "./target/release/mantra fit-occasion validation/nested_random_effects/fixtures/one_compartment_period_recovery.naive.model.json validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json --max-iterations 300 --no-uncertainty --output validation/nested_random_effects/reports/period_recovery_naive_fit.json",
+   "command": "./target/release/mantra fit validation/nested_random_effects/fixtures/one_compartment_period_recovery.naive.model.json validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json --max-iterations 300 --no-uncertainty --output validation/nested_random_effects/reports/period_recovery_naive_fit.json",
    "seconds": 0.1,
    "after": [
     248

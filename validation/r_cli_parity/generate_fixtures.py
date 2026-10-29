@@ -2,7 +2,7 @@
 """Fixtures the R/CLI parity study needs and no other study commits (issue #43).
 
 - `group_chain.model.json` / `group_chain.events.json`: a two-tier group chain (SITE nested in
-  STUDY) for `fit-group`'s chain path, which no committed model reaches. It has the structure of
+  STUDY) for the group-chain fit's path, which no committed model reaches. It has the structure of
   `crates/mantra-fit/tests/support/group_chain.rs`, at 3 studies x 2 sites x 3 subjects, with
   observations from a fixed-seed generator so the file is reproducible.
 - `simultaneous.stage-request.json`: a `compose-stage` request for the one mode that needs no

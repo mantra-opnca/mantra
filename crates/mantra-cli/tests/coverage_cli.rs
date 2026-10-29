@@ -180,7 +180,7 @@ fn every_occasion_inner_treatment_runs_by_name() {
         ),
     ] {
         let mut args = vec![
-            "fit-occasion",
+            "fit",
             "fixtures/one_compartment_oral_iov_formulation.model.json",
             "fixtures/one_compartment_oral_iov.events.json",
             "--max-iterations",

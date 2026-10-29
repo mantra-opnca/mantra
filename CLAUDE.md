@@ -569,7 +569,12 @@ crates/
   mantra-fit           Euclidean, Fisher, natural-gradient and Riemannian optimizers;
                        uncertainty simulation. One catalog, run context, line search,
                        trust-region controller, coordinate layout and uncertainty pipeline
-                       (docs/extending-optimizers.md, docs/extending-parameter-blocks.md)
+                       (docs/extending-optimizers.md, docs/extending-parameter-blocks.md).
+                       One fit for every latent structure (#185, `any_fit.rs`): `mantra fit` routes
+                       a plan by `mantra_engine::latent_structure` to its structure's trust-region
+                       fitter (occasion, group, group chain, group+occasion), which `rtr` names
+                       and every other optimizer refuses by name; each result keeps its own type
+                       behind a `latent_structure` tag (`AnyFitResult`) that every reader routes by
   mantra-interop       rebinding plus atomic, hash-verified run bundles
   mantra-jobs          the job contract (#189, docs/job-contract.md): the three records of a job directory, the
                        state as a function of the files present, the bounded progress tail, the jobs root rule,

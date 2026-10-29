@@ -155,6 +155,12 @@ in `capabilities.rs` that the dispatcher calls. Generate any list of optimizer n
 text from the catalog (see `catalog::fisher_metric_optimizer_names`). A hand-written list of
 optimizers anywhere else is the thing the catalog replaced.
 
+`OptimizerSpec::latent_structures` (issue #185) states which latent structures an optimizer fits.
+Only `rtr` lists the structured ones (occasion, group, group chain, group and occasion): it names
+each structure's trust-region fitter (`mantra_fit::any_fit`). Every other optimizer lists
+`SingleLevel` alone, and `AnyFitConfig::resolve` refuses it on a structured plan by name. A new
+optimizer lists `SingleLevel` unless it fits a structure itself.
+
 ## Marginal approximation
 
 `FitConfig::marginal_approximation` (issue #252, [`agq.md`](agq.md)) selects the objective an optimizer

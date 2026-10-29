@@ -68,7 +68,7 @@ two path keys.
 
 `validation/r_cli_parity/fixtures/` holds what no other study commits, written by
 `generate_fixtures.py`:
-- a two-tier group chain (SITE nested in STUDY) for `fit-group`'s chain path;
+- a two-tier group chain (SITE nested in STUDY) for `mantra fit`'s group-chain path;
 - a `compose-stage` request.
 
 ## Result

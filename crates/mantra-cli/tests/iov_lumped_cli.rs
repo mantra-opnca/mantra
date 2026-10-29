@@ -1,7 +1,6 @@
 //! `iov_lumped` (issue #183): the masked-eta lumped IOV representation is reachable through
-//! ordinary `mantra fit`/`uncertainty`/`diagnostics` — no dedicated subcommand, unlike
-//! `fit-occasion` (`OccasionFitResult` isn't `FitResult`-shaped; `iov_lumped`'s own design premise
-//! is the opposite: it needs no new CLI surface at all). These tests are the CLI-level regression
+//! ordinary `mantra fit`/`uncertainty`/`diagnostics` as a single-level plan — no occasion-level
+//! fitter (`iov_lumped`'s own design premise: it needs no new CLI surface at all). These tests are the CLI-level regression
 //! coverage that never existed through rounds 1-3 (all prior evidence was manual `cargo run`
 //! commands recorded in `validation/iov_lumped_eta/README.md`).
 

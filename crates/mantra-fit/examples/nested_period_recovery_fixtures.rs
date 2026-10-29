@@ -1,12 +1,12 @@
 //! Checked-in model/events fixtures for issue #81 Stage 2a phase 6, so the 3-tier and naive
 //! 2-tier-collapsed models can be run directly through the CLI (`mantra inspect-model`,
-//! `simulate`, `inspect-occasions`, `fit-occasion`), not just through the Rust evidence generator.
+//! `simulate`, `inspect-occasions`, `fit`), not just through the Rust evidence generator.
 //!
 //! Writes, under `validation/nested_random_effects/fixtures/`:
 //!
 //! - `one_compartment_period_recovery.model.json` — the true 3-tier model, shipped at the same
 //!   perturbed `START` point `tests/support/nested_period_recovery.rs`'s own regression test fits
-//!   from, so `mantra fit-occasion` against the events fixture below demonstrates real convergence.
+//!   from, so `mantra fit` against the events fixture below demonstrates real convergence.
 //! - `one_compartment_period_recovery.naive.model.json` — the naive 2-tier-collapsed sibling
 //!   (Omega+Pi only), also at `START`, for the same demonstration with the period tier absent.
 //! - `one_compartment_period_recovery.events.json` — one cohort (8 subjects, 2 occasions of 2

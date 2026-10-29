@@ -898,8 +898,8 @@ pub fn reject_occasion_level_random_effects(
 /// shared group draw breaks. Real support for a single, unparented group tier now exists at a
 /// small set of entry points, which perform their own narrower checks instead of calling this
 /// blanket guard: `mantra_engine::simulate_subject_with_group`/stochastic simulation (phase 4b-i),
-/// `mantra_information::group_population_closure`/`mantra fit-group` (phase 4b-ii onward),
-/// `mantra_information::group_occasion_population_closure`/`mantra fit-group-occasion` (issue #81
+/// `mantra_information::group_population_closure`/`mantra fit` (phase 4b-ii onward),
+/// `mantra_information::group_occasion_population_closure`/`mantra fit` (issue #81
 /// axis 1 item C), and — issue #81 axis 1 item C, phase C-xv — `mantra_engine::
 /// group_occasion_population::{evaluate_population_group_aware, evaluate_population_group_occasion_
 /// aware}`/`mantra diagnostics`, the first entry point to give group-only diagnostics real support

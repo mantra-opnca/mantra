@@ -101,9 +101,10 @@ statistic is never summed over the rest). An evaluated candidate is **qualified*
   full rank by the same rule (`withheld` says why not); for a gate on the robust statistic, `V`
   factors.
 
-**The null's shape and objective (issue #300).** The fit result may come from `mantra fit`
-(under `LaplaceContinuous` or `AdaptiveGaussHermiteContinuous`), `fit-occasion`, `fit-group` or
-`fit-group-occasion`, and every candidate is scored under the null's own objective, named in the
+**The null's shape and objective (issue #300).** The fit result is a `mantra fit` result of any
+latent structure (a single-level fit under `LaplaceContinuous` or `AdaptiveGaussHermiteContinuous`,
+or the fit of an occasion-, group- or group- and occasion-level plan, read by its `latent_structure`
+tag; issue #185), and every candidate is scored under the null's own objective, named in the
 report. Each shape uses its own score and only the information it has:
 
 | null | score | observed Hessian | score outer product (default) | Laplace expected Hessian, first-order |

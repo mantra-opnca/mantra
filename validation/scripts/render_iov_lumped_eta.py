@@ -78,7 +78,7 @@ def rq_a_table(layer):
          "tied Omega = " + cell(lum["omega_variance[ETA_CL_OCC1]"], 5, 5)],
     ]
     return table(
-        ["Parameter (truth)", "Occasion arm (`fit-occasion`)", "`iov_lumped` arm (`fit --optimizer joint-simultaneous`)"],
+        ["Parameter (truth)", "Occasion arm (`fit`, occasion fitter)", "`iov_lumped` arm (`fit --optimizer joint-simultaneous`)"],
         ["---", "---", "---"],
         rows,
     )

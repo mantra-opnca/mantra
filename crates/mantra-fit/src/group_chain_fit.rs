@@ -70,7 +70,7 @@ pub struct GroupChainFitResult {
     /// posterior variance at the final accepted point.
     pub unit_closures: Vec<mantra_information::GroupChainLaplaceClosure>,
     /// Populated by an uncertainty orchestration layer, mirroring
-    /// [`crate::group_fit::GroupFitResult::uncertainty`] — `mantra fit-group` adds this by calling
+    /// [`crate::group_fit::GroupFitResult::uncertainty`] — `mantra fit` adds this by calling
     /// [`crate::group_chain_uncertainty::estimate_group_chain_parameter_uncertainty`] unless
     /// `--no-uncertainty` is passed. `None` on a fit result that has not yet had uncertainty
     /// estimated against it.

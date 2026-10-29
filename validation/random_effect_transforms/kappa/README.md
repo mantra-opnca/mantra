@@ -1,8 +1,9 @@
 # Transforms on an occasion-level kappa (issue #191)
 
 Issue #110 added `random_effect_transforms` for subject-level etas (`../README.md`). Until #191,
-`compile()` rejected a declaration on an occasion-level effect (a *kappa*), so `mantra fit-occasion`
-could not use one. This directory documents lifting that rejection and the evidence for it.
+`compile()` rejected a declaration on an occasion-level effect (a *kappa*), so the occasion fitter
+(`mantra fit-occasion` then, `mantra fit` on an occasion-level plan since issue #185) could not use
+one. This directory documents lifting that rejection and the evidence for it.
 
 ## 1. What changed
 
@@ -16,7 +17,7 @@ could not use one. This directory documents lifting that rejection and the evide
 - `ExecutableModelPlan::random_effect_transforms` carries a `level` (subject eta or occasion
   kappa); `effect_index` indexes `eta_ids` or `kappa_ids` accordingly. The `iov_lumped` masking and
   the eta diagnostics filter on the subject level.
-- **Diagnostics.** `mantra diagnostics` / `fit-occasion` report `kappa_shape`: the SHASH
+- **Diagnostics.** `mantra diagnostics` and the occasion fitter report `kappa_shape`: the SHASH
   Gaussianity diagnostic on the `Estimated` raw kappa EBEs, pooled over subjects and occasions
   (pinned and marginalized coordinates are excluded), with the eta path's gate (>= 10 values) and
   `--enable-shash`/`--disable-shash` switches. Per occasion group, `transformed_kappa` gives the raw
@@ -44,14 +45,14 @@ The forward map `T` itself is level-agnostic; it is covered by the existing orac
 ## 3. The occasion fitter stalled without the fixed-effect metric fix
 
 Measured before any metric change, on the first, weaker design (History; shash declared on
-`KAPPA_CL`): `mantra fit-occasion` did not converge in 300 iterations. The trust region collapsed,
+`KAPPA_CL`): the occasion fitter did not converge in 300 iterations. The trust region collapsed,
 `Pi` never left its initial value, and the objective ended *worse than the identity model*; a
 `tukey_g_h` fit was stuck at its start values. Cause: the same one issue #190 found
-for etas. `fit-occasion`'s fixed block is evaluated at `latent = 0`, where a `T(0) = 0` shape
+for etas. The occasion fitter's fixed block is evaluated at `latent = 0`, where a `T(0) = 0` shape
 parameter has an exactly-zero row (`box_cox`, `tukey_g_h`, `heavy_tail_t_dist`) and a `shash` shape
 is collinear with `CL`.
 
-`--fixed-effect-metric auto` (already the default) now applies to `fit-occasion`. When the
+`--fixed-effect-metric auto` (already the default) now applies to the occasion fitter. When the
 `latent = 0` block is numerically rank-deficient (`fixed_effect_metric_is_degenerate`, shared with
 the eta path), the whole fixed block is replaced by conditional Gauss-Newton at each subject's joint
 `[eta; kappa]` mode (`occasion_fixed_information_at_conditional_modes`). The switch count is
@@ -59,7 +60,7 @@ reported in `boundary_diagnostics`. On any model where the `latent = 0` block ha
 metric is bit-for-bit unchanged (asserted by a test). After the change the `tukey_g_h` fit converges
 and the shash fit reaches within a fraction of a nat of the `iov_lumped` optimum (section 4).
 
-The same blindness affected parameter uncertainty (`fit-occasion`'s default report), found by
+The same blindness affected parameter uncertainty (the occasion fitter's default report), found by
 running it on the study below: `OccasionMetricField` built its fixed block at `latent = 0`, so a
 `tukey_g_h` shape parameter's metric row was the ridge alone and its coordinate variance came out as
 the ridge's inverse; the declared shash's `CL` had an implausibly large natural SD. The field
@@ -91,9 +92,9 @@ much), so it could not show absorption; it was strengthened rather than tuned pe
 <!-- arms:start -->
 | Arm | Objective | Converged | kappa-EBE SHASH score `p` | Median CL (truth 12.71) |
 |---|---:|---|---|---|
-| identity, `fit-occasion` | `-930.84` | yes (16 it) | **`2.62e-18`** (rejects; skew, `epsilon = 0.49`) | 14.35 (`CL`; `+12.9%`) |
-| shash, `fit-occasion` | `-975.53` | **no** (500 it, gradient `0.015`) | `0.52` | 12.93 (`+1.7%`) |
-| tukey_g_h, `fit-occasion` | `-975.57` | yes (42 it) | `0.28` | 12.95 (`+1.9%`) |
+| identity, `fit` (occasion fitter) | `-930.84` | yes (16 it) | **`2.62e-18`** (rejects; skew, `epsilon = 0.49`) | 14.35 (`CL`; `+12.9%`) |
+| shash, `fit` (occasion fitter) | `-975.53` | **no** (500 it, gradient `0.015`) | `0.52` | 12.93 (`+1.7%`) |
+| tukey_g_h, `fit` (occasion fitter) | `-975.57` | yes (42 it) | `0.28` | 12.95 (`+1.9%`) |
 | shash on `iov_lumped` group etas, `fit --optimizer rtr` | `-975.78` | yes (45 it) | (not an occasion report) | 12.88 (`+1.3%`) |
 <!-- arms:end -->
 
@@ -111,7 +112,7 @@ much), so it could not show absorption; it was strengthened rather than tuned pe
 - **Median CL, not `CL`.** For `shash` the identifiable combination is `CL exp(sinh(epsilon/delta))`
   (`../README.md` section 3.2); `tukey_g_h` has `T(0) = 0`, so its fitted `CL` is its median.
 
-### Parameter uncertainty (`fit-occasion`'s default `geometry` report)
+### Parameter uncertainty (the occasion fitter's default `geometry` report)
 
 Natural-scale standard deviations after the fix (the verifier asserts each is finite and positive,
 that shape SDs are sane, and that the provenance names the block used):
@@ -142,7 +143,7 @@ disqualifying. The eta path (`uncertainty.rs`) behaves identically. That is stri
 deserves (it records a better metric, not a boundary), but changing the qualification rule for
 both paths is outside this issue; the verifier asserts the current behavior so a change is noticed.
 
-### Open finding: SHASH on a kappa converges slowly under `fit-occasion`
+### Open finding: SHASH on a kappa converges slowly under the occasion fitter
 
 <!-- open-finding:start -->
 The occasion shash fit did **not** reach the gradient tolerance in 500 iterations (gradient `0.015`). It is not a stall:
@@ -160,7 +161,7 @@ cross block and excludes the Laplace log-determinant curvature; the fixed x `Pi`
 the untested suspect for this ridge. The verify script therefore asserts the objective
 is within `1.0` of the `iov_lumped` optimum, not convergence, and records `converged` and the
 gradient norm in `reports/truth_recovery_summary.json`. Uncertainty for a kappa-transformed fit
-(`fit-occasion --uncertainty-request`) was not exercised here.
+(`mantra fit --uncertainty-request` on an occasion-level plan) was not exercised here.
 
 ## 5. Dashboard
 

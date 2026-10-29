@@ -416,8 +416,8 @@ carry no information on is not refused when a prior informs it: the MAP is defin
 | saddle audit | `K` includes the prior's exact Hessian; the escape step's decrease is in `J` |
 | `joint-simultaneous` (centered and non-centered) | merit, the theta gradient and the theta hub block of the arrow system |
 | `gage`, `cma-es`, `multistart` | candidates are ranked by `J`; a polish fit reads the same prior |
-| occasion fitter | value, gradient, Hessian and metric over `[fixed; Omega; Pi; Rho; residual]` |
-| group, group-occasion, group-chain | value, gradient and Hessian of the trust region |
+| `rtr` on an occasion-level plan (the occasion fitter) | value, gradient, Hessian and metric over `[fixed; Omega; Pi; Rho; residual]` |
+| `rtr` on a group-, group-chain or group- and occasion-level plan | value, gradient and Hessian of the trust region |
 | `FirstOrderGaussianContinuous`, the conditional and prior-moment laws | the law's score and Fisher information gain the prior's gradient and metric |
 | `iterative-two-stage` | a MAP-EM: the M-step is the conjugate update of each covered Omega group, `(N S + Psi)/(N + nu + q + 1)`, a penalized GLS for the mu-referenced coefficients (Newton on the GLS quadratic plus the prior, one exact step for a Gaussian on their charts), and the prior in the surrogate `Q`; acceptance compares `LaplaceContinuous` plus the prior. An inverse-Wishart on an Omega with `same` replicas has no conjugate update and is refused by name there |
 

@@ -5929,7 +5929,7 @@
               "type": "null"
             }
           ],
-          "description": "How a candidate with an occasion-level random-effect block (catalog v2's\n`occasion_kappa`) is fitted: the occasion-aware trust-region fitter (`mantra\nfit-occasion`) under `LaplaceContinuous` with the joint subject and occasion effects, the\nfit request's budget, stopping and audit, and its own uncertainty request. Absent, such a\ncandidate is `unsupported` by name (`occasion_fitter_not_declared`)."
+          "description": "How a candidate with an occasion-level random-effect block (catalog v2's\n`occasion_kappa`) is fitted: the occasion-aware trust-region fitter (`mantra fit` on an\noccasion-level plan) under `LaplaceContinuous` with the joint subject and occasion effects, the\nfit request's budget, stopping and audit, and its own uncertainty request. Absent, such a\ncandidate is `unsupported` by name (`occasion_fitter_not_declared`)."
         },
         "optimizer": {
           "$ref": "#/$defs/OptimizerKind"
@@ -6531,7 +6531,7 @@
     },
     "OccasionObjectiveSpec": {
       "additionalProperties": false,
-      "description": "The occasion-aware fitter's declared settings (`mantra fit-occasion`'s own).",
+      "description": "The occasion-aware fitter's declared settings (`mantra fit`'s on an occasion-level plan).",
       "properties": {
         "inner": {
           "$ref": "#/$defs/OccasionInner",

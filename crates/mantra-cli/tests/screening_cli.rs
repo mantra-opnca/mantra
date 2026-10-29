@@ -417,8 +417,8 @@ fn under_record_run_the_candidates_comparison_and_decision_enter_the_project() {
 }
 
 /// Under `--record-run` an occasion-level candidate (issue #50, catalog v2's `occasion_kappa`)
-/// enters the project as a `fit-occasion` attempt whose estimates are the occasion-aware fitter's
-/// own result, and the project's comparison, reading it back from the store, compares it with the
+/// enters the project as a `fit` attempt whose estimates are the occasion-aware fitter's own
+/// result, tagged by its structure, and the project's comparison, reading it back from the store, compares it with the
 /// subject-level base under one objective.
 #[test]
 fn under_record_run_an_occasion_level_candidate_enters_the_project_as_an_occasion_fit() {

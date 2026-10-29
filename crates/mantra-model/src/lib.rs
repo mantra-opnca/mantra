@@ -25077,7 +25077,7 @@ pub enum UnidentifiableEtaPolicy {
 /// preset, not the raw policy struct: `mantra_engine::composed_latent_treatment`'s own module doc
 /// states its policy has no default by design ("the constructor names one policy, it does not
 /// impose it"), which would conflict with `RuntimePolicy: Default`. This field is consulted only
-/// by forward-evaluation paths — `mantra fit-occasion`'s fitter is fixed to `JointLaplace`
+/// by forward-evaluation paths — the occasion-level fitter is fixed to `JointLaplace`
 /// regardless of this setting, since its gradient/Hessian closure is mathematically defined only
 /// under that exact treatment (the composed policy's screening/carry-over switches make the
 /// population objective piecewise in theta, non-differentiable at switch boundaries).
@@ -25515,7 +25515,7 @@ pub struct RuntimePolicy {
     pub generic_ode_solver: GenericOdeSolverPolicy,
     /// Which latent treatment a pure forward evaluation uses for an occasion-block model (issue
     /// #52 Stage 4). See [`OccasionLatentTreatmentMode`]'s own doc comment for why this does not
-    /// apply to `mantra fit-occasion`.
+    /// apply to the occasion-level fit.
     #[serde(default)]
     pub occasion_latent_treatment: OccasionLatentTreatmentMode,
     /// The curvature `rtr` builds its trust-region model from (issue #256). See [`RtrCurvature`].

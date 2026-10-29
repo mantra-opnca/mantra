@@ -432,7 +432,7 @@ Plain single-level subject random effects only. These are explicit errors, never
 effects; held-zero random-effect variances; `unidentifiable_eta_policy = shrink_to_prior_mean`;
 a grid over the declared guard (the error reports the requested and permitted sizes); a non-positive-definite or damped anchor Hessian; a non-finite node (a typed
 `quadrature_node` subject failure carrying the node's ordinal and coordinates, kept in the denominators); the implicit-adjoint gradient backend and
-`rtr_curvature = adaptive`; and `joint-simultaneous`. The `fit-occasion`, `fit-group`, `fit-group-occasion` and group-chain fitters reject a multi-node request by name.
+`rtr_curvature = adaptive`; and `joint-simultaneous`. The occasion, group, group-occasion and group-chain fitters (`mantra fit` on such a plan) reject a multi-node request by name.
 `iov_lumped`, a `sigma` leaf, a free `omega` cell read and `unidentifiable_eta_policy = strict_error` are integrated (`crates/mantra-information/tests/agq_scope_lifts.rs`), and so is
 `population_mixture` (quadrature inside each class marginal; `crates/mantra-information/tests/agq_mixture.rs`, `crates/mantra-fit/tests/agq_mixture_fit.rs`).
 `mantra explore` and `mantra identifiability` consume the objective their request declares (a fit result of the adaptive objective may anchor only a request that

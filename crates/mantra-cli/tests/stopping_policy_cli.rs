@@ -26,17 +26,17 @@ const CASES: [Case; 4] = [
         events: "validation/basic/fixtures/simple_population.events.json",
     },
     Case {
-        command: "fit-occasion",
+        command: "fit",
         model: "fixtures/one_compartment_oral_iov_formulation.model.json",
         events: "fixtures/one_compartment_oral_iov.events.json",
     },
     Case {
-        command: "fit-group",
+        command: "fit",
         model: "fixtures/one_compartment_iv_bolus_group_only.model.json",
         events: "fixtures/one_compartment_iv_bolus_group_iov.events.json",
     },
     Case {
-        command: "fit-group-occasion",
+        command: "fit",
         model: "fixtures/one_compartment_iv_bolus_group_iov.model.json",
         events: "fixtures/one_compartment_iv_bolus_group_iov.events.json",
     },

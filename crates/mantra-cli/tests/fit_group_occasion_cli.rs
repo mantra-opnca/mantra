@@ -1,6 +1,6 @@
-//! `mantra fit-group-occasion` (issue #81 axis 1 item C, phase C-xi): the experimental group +
-//! occasion/period trust-region fitter's CLI wiring, including the uncertainty and run-bundle
-//! flags mirrored from `fit-group`.
+//! `mantra fit` on a group- and occasion-level plan (issue #81 axis 1 item C, phase C-xi; the
+//! separate `fit-group-occasion` command until issue #185): the group + occasion/period
+//! trust-region fitter's CLI wiring, including its uncertainty and run-bundle flags.
 
 use serde_json::Value;
 use std::fs;
@@ -22,26 +22,16 @@ fn temporary_dir(label: &str) -> PathBuf {
 
 const MODEL: &str = "fixtures/one_compartment_iv_bolus_group_iov.model.json";
 const EVENTS: &str = "fixtures/one_compartment_iv_bolus_group_iov.events.json";
-const IOV_MODEL: &str = "fixtures/one_compartment_oral_iov_formulation.model.json";
-const IOV_EVENTS: &str = "fixtures/one_compartment_oral_iov.events.json";
-const ETA_ONLY_MODEL: &str = "fixtures/one_compartment_oral.model.json";
-const ETA_ONLY_EVENTS: &str = "fixtures/one_compartment_oral.events.json";
 
-/// Fails under: `mantra fit-group-occasion` no longer requires `--acknowledge-no-uncertainty`
-/// but the subcommand doesn't actually estimate uncertainty by default the way `fit-group`/
-/// `fit-occasion` do — an `estimate_group_occasion_parameter_uncertainty` call that's wired up
+/// Fails under: the group- and occasion-level fit no longer requires `--acknowledge-no-uncertainty`
+/// but doesn't actually estimate uncertainty by default the way the group and occasion fits
+/// do — an `estimate_group_occasion_parameter_uncertainty` call that's wired up
 /// but never invoked would be indistinguishable from one that is.
 #[test]
 fn fit_group_occasion_estimates_uncertainty_by_default() {
     let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
         .current_dir(root())
-        .args([
-            "fit-group-occasion",
-            MODEL,
-            EVENTS,
-            "--max-iterations",
-            "50",
-        ])
+        .args(["fit", MODEL, EVENTS, "--max-iterations", "50"])
         .output()
         .unwrap();
     assert!(
@@ -67,7 +57,7 @@ fn fit_group_occasion_no_uncertainty_skips_the_report() {
     let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
         .current_dir(root())
         .args([
-            "fit-group-occasion",
+            "fit",
             MODEL,
             EVENTS,
             "--max-iterations",
@@ -85,39 +75,6 @@ fn fit_group_occasion_no_uncertainty_skips_the_report() {
     assert!(result["uncertainty"].is_null(), "{result}");
 }
 
-/// Fails under: `fit-group-occasion` accepts an occasion-only model with no group block, or a
-/// group-only model with no occasion block — the combination this subcommand exists specifically
-/// for, silently narrowed to one axis, would be indistinguishable from a real check.
-#[test]
-fn fit_group_occasion_refuses_an_occasion_only_model() {
-    let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
-        .current_dir(root())
-        .args(["fit-group-occasion", IOV_MODEL, IOV_EVENTS])
-        .output()
-        .unwrap();
-    assert!(!output.status.success());
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(
-        stderr.contains("group-level random-effect block"),
-        "{stderr}"
-    );
-}
-
-#[test]
-fn fit_group_occasion_refuses_an_eta_only_model() {
-    let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
-        .current_dir(root())
-        .args(["fit-group-occasion", ETA_ONLY_MODEL, ETA_ONLY_EVENTS])
-        .output()
-        .unwrap();
-    assert!(!output.status.success());
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(
-        stderr.contains("group-level random-effect block"),
-        "{stderr}"
-    );
-}
-
 /// Fails under: the subcommand is wired up but the bundle capture silently drops the group-
 /// occasion-specific artifacts (`group-occasion-closures.json`) or the uncertainty artifacts
 /// `estimate_group_occasion_parameter_uncertainty` now produces by default — mirroring
@@ -128,14 +85,7 @@ fn fit_group_occasion_runs_end_to_end_and_bundles_every_artifact() {
 
     let status = Command::new(env!("CARGO_BIN_EXE_mantra"))
         .current_dir(root())
-        .args([
-            "fit-group-occasion",
-            MODEL,
-            EVENTS,
-            "--max-iterations",
-            "50",
-            "--bundle",
-        ])
+        .args(["fit", MODEL, EVENTS, "--max-iterations", "50", "--bundle"])
         .arg(&bundle_dir)
         .status()
         .unwrap();

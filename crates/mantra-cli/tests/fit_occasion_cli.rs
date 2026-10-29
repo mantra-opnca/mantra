@@ -1,6 +1,6 @@
-//! `mantra fit-occasion` (issue #52 Stage 4): the experimental occasion-aware trust-region fitter,
-//! reachable from the CLI as its own subcommand (not `mantra fit`'s `--optimizer` surface, since
-//! `OccasionFitResult` is not `FitResult`-shaped and its closure is fixed to `joint_laplace`).
+//! `mantra fit` on an occasion-level plan (issue #52 Stage 4; the separate `fit-occasion` command
+//! until issue #185): `rtr`'s occasion-aware trust-region fitter, whose closure is fixed to
+//! `joint_laplace`, and its uncertainty and run-bundle wiring.
 
 use serde_json::Value;
 use std::fs;
@@ -22,10 +22,8 @@ fn temporary_dir(label: &str) -> PathBuf {
 
 const IOV_MODEL: &str = "fixtures/one_compartment_oral_iov_formulation.model.json";
 const IOV_EVENTS: &str = "fixtures/one_compartment_oral_iov.events.json";
-const ETA_ONLY_MODEL: &str = "fixtures/one_compartment_oral.model.json";
-const ETA_ONLY_EVENTS: &str = "fixtures/one_compartment_oral.events.json";
 
-/// Fails under: `mantra fit-occasion` no longer requires `--acknowledge-no-uncertainty` (issue #52
+/// Fails under: `mantra fit` on an occasion-level plan no longer requires `--acknowledge-no-uncertainty` (issue #52
 /// Stage 4's occasion-aware uncertainty round) but the subcommand doesn't actually estimate
 /// uncertainty by default the way `mantra fit` does — an `estimate_occasion_parameter_uncertainty`
 /// call that's wired up but never invoked would be indistinguishable from one that is.
@@ -33,13 +31,7 @@ const ETA_ONLY_EVENTS: &str = "fixtures/one_compartment_oral.events.json";
 fn fit_occasion_estimates_uncertainty_by_default() {
     let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
         .current_dir(root())
-        .args([
-            "fit-occasion",
-            IOV_MODEL,
-            IOV_EVENTS,
-            "--max-iterations",
-            "5",
-        ])
+        .args(["fit", IOV_MODEL, IOV_EVENTS, "--max-iterations", "5"])
         .output()
         .unwrap();
     assert!(
@@ -65,7 +57,7 @@ fn fit_occasion_no_uncertainty_skips_the_report() {
     let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
         .current_dir(root())
         .args([
-            "fit-occasion",
+            "fit",
             IOV_MODEL,
             IOV_EVENTS,
             "--max-iterations",
@@ -83,29 +75,12 @@ fn fit_occasion_no_uncertainty_skips_the_report() {
     assert!(result["uncertainty"].is_null(), "{result}");
 }
 
-/// Fails under: `fit-occasion` accepts an eta-only model (an occasion-aware fitter silently
-/// running on a model with no occasion block would be indistinguishable from a real IOV fit).
-#[test]
-fn fit_occasion_refuses_an_eta_only_model() {
-    let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
-        .current_dir(root())
-        .args(["fit-occasion", ETA_ONLY_MODEL, ETA_ONLY_EVENTS])
-        .output()
-        .unwrap();
-    assert!(!output.status.success());
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(
-        stderr.contains("occasion-level random-effect block"),
-        "{stderr}"
-    );
-}
-
 /// Fails under: the subcommand is wired up but no-ops (never calls the fitter), or the bundle
 /// capture silently drops the occasion-specific artifacts `mantra fit`'s own bundle has no
 /// equivalent for — including the uncertainty-request/parameter-uncertainty artifacts now
 /// estimated by default (issue #52 Stage 4's occasion-aware uncertainty round). Convergence itself
 /// is not asserted here — this fixture (3 subjects) is not one of the calibration fixtures
-/// `validation/iov_fitting/README.md`'s evidence was measured on, and `fit-occasion` inherits that
+/// `validation/iov_fitting/README.md`'s evidence was measured on, and the occasion fit inherits that
 /// spike's open item (a scalable log-determinant backend) — but the command must run, produce a
 /// well-formed occasion population evaluation, and capture it in the bundle.
 #[test]
@@ -115,7 +90,7 @@ fn fit_occasion_runs_end_to_end_and_bundles_the_occasion_population_evaluation()
     let status = Command::new(env!("CARGO_BIN_EXE_mantra"))
         .current_dir(root())
         .args([
-            "fit-occasion",
+            "fit",
             IOV_MODEL,
             IOV_EVENTS,
             "--max-iterations",
@@ -161,7 +136,7 @@ fn fit_occasion_runs_end_to_end_and_bundles_the_occasion_population_evaluation()
     let _ = fs::remove_dir_all(&bundle_dir);
 }
 
-/// Fails under: `fit-occasion` accepts an occasion rule whose trigger references a dose tag the
+/// Fails under: the occasion fit accepts an occasion rule whose trigger references a dose tag the
 /// event document never declares (issue #211) — `validate_rule_against_declarations` previously
 /// only ran from `inspect-occasions`'s internal call, so every other command reaching a compiled
 /// occasion-block plan, including this one, never caught it.
@@ -181,7 +156,7 @@ fn fit_occasion_rejects_a_rule_reading_an_undeclared_dose_tag() {
     let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
         .current_dir(root())
         .args([
-            "fit-occasion",
+            "fit",
             model_path.to_str().unwrap(),
             IOV_EVENTS,
             "--max-iterations",

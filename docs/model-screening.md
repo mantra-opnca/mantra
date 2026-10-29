@@ -489,8 +489,8 @@ candidate with one occasion-level random-effect block (`occasion_kappa`, the aut
 subject-level one:
 
 - the fit, its held-out folds, multistart and thinning refits are the occasion-aware
-  trust-region fitter's (`mantra fit-occasion`), under `LaplaceContinuous` with the joint subject
-  and occasion effects; the fit artifact is its own result (`OccasionFitResult`);
+  trust-region fitter's (`mantra fit` on an occasion-level plan), under `LaplaceContinuous` with
+  the joint subject and occasion effects; the fit artifact is its own result (`OccasionFitResult`);
 - its uncertainty is the occasion-aware report, whose qualification the policy reads as it reads
   a population fit's (the subjects whose joint mode did not converge count as subject failures);
 - local and population geometry evaluate the fixed-effect expected information at the zero latent
@@ -499,10 +499,11 @@ subject-level one:
   is absent, with its reason;
 - both separations read the latent vector, the predicted laws at `[eta; kappa] = 0` and the
   marginal laws with prior covariance `Omega` and `Pi` once per occasion group;
-- the comparison reads its result through `comparison::FitRecord` and ranks it with the
+- the comparison reads its result by its tag (`mantra_fit::AnyFitResult`) and ranks it with the
   subject-level candidates under one objective: with the occasion variance vanishing, the joint
   Laplace objective is the subject-level one (a test holds the limit), and `settings.latent_treatment`
-  names the treatment. Under `--record-run` it is a `fit-occasion` attempt.
+  names the treatment. Under `--record-run` it is a `fit` attempt whose result is tagged
+  `latent_structure: occasion` (issue #185).
 
 ## The intended use
 

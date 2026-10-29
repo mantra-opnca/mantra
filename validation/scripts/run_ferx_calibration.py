@@ -61,7 +61,7 @@ SCENARIOS = {
     "warfarin_bloq_f25": {"case": "warfarin_bloq_f25", "se": True, "lloq": 3.7865},
     "mm_oral_ode": {"case": "mm_oral_ode", "se": False, "ode_tol": ["1e-8", "1e-10"],
                     "mantra_flags": ["--rtr-curvature", "adaptive", "--eta-predictor", "accepted-step"]},
-    "warfarin_iov": {"case": "warfarin_iov", "se": True, "mantra_command": "fit-occasion", "ferx_keep_options": True},
+    "warfarin_iov": {"case": "warfarin_iov", "se": True, "ferx_keep_options": True},
 }
 BASE_SCENARIOS = list(SCENARIOS)
 

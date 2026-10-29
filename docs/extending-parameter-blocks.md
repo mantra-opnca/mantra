@@ -47,13 +47,16 @@ skip the block.
 ## Latent structures
 
 A structure with its own closure has four parts. Each has one shared implementation behind it.
+There is one fit for every structure (issue #185, `mantra_fit::any_fit`): `mantra fit` reads the
+plan's structure and runs that structure's fitter, so a new structure joins that dispatch rather
+than adding a command.
 
 | Part | Supply | Shared |
 |---|---|---|
 | Fit | a `LatentClosure` (evaluate, record modes, objective, model at a point, and its derivatives in chart order with the log-determinant gradient separate), or a full `TrustRegionProblem` when it has its own metric | `trust_region::run_trust_region`, `IdentityMetricProblem` |
 | Metric field | coordinates, the metric at a point, the connection, the objective at a point, the parameter point (natural values and Jacobian), descriptors, provenance | `impl_metric_field_adapter!`, `impl_descriptor_view!` |
 | Uncertainty report | the request, report, qualification and provenance types with their own schema ids; request validation; structure guards; the fit qualification | `uncertainty_pipeline`: `compile_unheld_fit`, `escalate_ridge`, `run_uncertainty`, `square_summaries`, `matrix_summaries`, the provenance strings |
-| CLI | the subcommand and its bundle block | — |
+| Dispatch | a `LatentStructure` variant and its classification (`mantra_engine::latent_structure`, which refuses by name a combination no fitter fits); a variant of `AnyFitConfig` with its request checks in `AnyFitConfig::resolve`, of `AnyFitResult` (serialized as the fitter's own result plus the `latent_structure` tag) and of `AnyUncertaintyRequest`; the structure in `rtr`'s `OptimizerSpec::latent_structures`; the structure's artifacts in the `fit` bundle | `mantra fit` and `mantra uncertainty --fit-result`, which route by the plan's structure and the result's tag; a project comparison, which reads a fit by its tag |
 
 The report types are deliberately not merged: each structure's descriptor kinds, fit
 qualification and provenance are different serialized contracts. What is shared is the

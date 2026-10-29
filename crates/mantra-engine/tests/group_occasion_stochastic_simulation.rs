@@ -23,7 +23,7 @@
 //! - **Determinism.** The same seed/run_id reproduces bit-identical predictions.
 //!
 //! A third check reuses the real fixture already checked into the repo for this exact combination
-//! (`fixtures/one_compartment_iv_bolus_group_iov.*`, also used by the CLI's `fit-group-occasion`
+//! (`fixtures/one_compartment_iv_bolus_group_iov.*`, also used by the CLI's `fit` on a group- and occasion-level plan
 //! tests) to confirm the capability runs end to end on a genuine, non-synthetic model.
 
 use std::collections::BTreeMap;

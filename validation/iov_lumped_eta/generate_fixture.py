@@ -12,7 +12,7 @@ occasion instance, exactly analogous to `iov_lumped`'s own "same"-tied single sh
 across occasion groups — the two representations encode the same generative assumption:
 occasion-to-occasion clearance shifts are i.i.d. draws from one shared variance). Two initial
 models are then fit against the *same* simulated population: `initial_occasion.model.json` (kappa/
-Pi) via `mantra fit-occasion`, and `initial_iov_lumped.model.json` (`iov_lumped`, "same"-tied) via
+Pi) via `mantra fit` (the occasion fitter), and `initial_iov_lumped.model.json` (`iov_lumped`, "same"-tied) via
 the real `mantra fit --optimizer rtr` (reachable now that issue #183 round 2 wired masked-eta
 sensitivities into the shared dispatch points `mantra fit` uses).
 """

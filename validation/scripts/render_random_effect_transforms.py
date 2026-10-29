@@ -318,21 +318,21 @@ def kappa_blocks(layer):
 
     arm_rows = [
         [
-            "identity, `fit-occasion`",
+            "identity, `fit` (occasion fitter)",
             f"`{num(identity['objective'])}`",
             f"yes ({identity['iterations']} it)",
             f"**`{p_text(identity)}`** (rejects; skew, `epsilon = {identity_epsilon}`)",
             f"{num(identity['parameters']['CL'])} (`CL`; `{pct(identity['parameters']['CL'] / median - 1)}`)",
         ],
         [
-            "shash, `fit-occasion`",
+            "shash, `fit` (occasion fitter)",
             f"`{num(shash['objective'])}`",
             f"**no** ({shash['iterations']} it, gradient `{num(shash['final_gradient_norm'], 3)}`)",
             f"`{p_text(shash)}`",
             median_cell(shash),
         ],
         [
-            "tukey_g_h, `fit-occasion`",
+            "tukey_g_h, `fit` (occasion fitter)",
             f"`{num(tukey['objective'])}`",
             f"yes ({tukey['iterations']} it)",
             f"`{p_text(tukey)}`",

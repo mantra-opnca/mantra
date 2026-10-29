@@ -1,8 +1,7 @@
 //! Group+occasion/period trust-region Newton fitter (issue #81 axis 1 item C, phase C-vi).
 //!
-//! **Not part of the production optimizer surface** — reachable only from `mantra
-//! fit-group-occasion`, a dedicated CLI subcommand, mirroring `group_fit.rs`/`occasion_fit.rs`'s
-//! own precedent of one CLI verb per structurally distinct latent treatment.
+//! **Reached through [`crate::any_fit::fit_any`]** (issue #185): `rtr` on a plan with one group
+//! tier and an occasion-level block (`mantra fit`).
 //!
 //! **Method, declared.** A Riemannian trust-region Newton method on the product chart
 //! `[fixed_log; omega_log_cholesky; pi_log_cholesky; rho_log_cholesky?; sigma_group_log_cholesky;
@@ -71,7 +70,7 @@ pub struct GroupOccasionFitResult {
     pub group_closures: Vec<mantra_information::GroupOccasionLaplaceClosure>,
     /// Populated by an uncertainty orchestration layer, mirroring
     /// `GroupFitResult::uncertainty` (issue #81 axis 1 item C, phase C-xi) — `mantra
-    /// fit-group-occasion` adds this by calling
+    /// fit` adds this (`crate::any_fit::estimate_uncertainty_for`) by calling
     /// [`crate::group_occasion_uncertainty::estimate_group_occasion_parameter_uncertainty`]
     /// unless `--no-uncertainty` is passed. `None` on a fit result that has not yet had
     /// uncertainty estimated against it (`#[serde(default)]` keeps older bundled
@@ -211,7 +210,7 @@ one, unparented group-level random-effect block (issue #81 axis 1 item C scope)"
     if initial.occasion_block.is_none() {
         return Err(MantraError::Validation(
             "fit_trust_region_group_occasion_experimental needs an occasion-level random-effect \
-block; use mantra fit-group for a group-only plan"
+block; a group-only plan is fitted by fit_trust_region_group_experimental"
                 .into(),
         ));
     }

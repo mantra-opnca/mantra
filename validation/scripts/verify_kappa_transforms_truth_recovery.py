@@ -10,7 +10,7 @@ iterations; ~2 minutes in total). Run via `just validation-kappa-transforms`, or
     python3 validation/scripts/verify_kappa_transforms_truth_recovery.py .
 
 Arms (same simulated data throughout):
-- identity, declared shash, declared tukey_g_h: `mantra fit-occasion` (occasion-level kappa).
+- identity, declared shash, declared tukey_g_h: `mantra fit` on the occasion-level plan (occasion-level kappa).
 - lumped_declared_shash: the same model as `iov_lumped` with the same shash on every group eta,
   `mantra fit --optimizer rtr`. A different representation of one scientific model.
 
@@ -28,7 +28,7 @@ Checks, each of which fails under a plausible wrong implementation:
    latent=0 metric block is blind to a kappa transform's shape parameters.
 7. `mantra diagnostics --enable-shash` (an independent CLI evaluation) agrees with the fit's own
    embedded diagnostic about which side of the Gaussianity threshold each fit falls on.
-8. `fit-occasion`'s default parameter uncertainty (expected-block-product geometry metric) is
+8. The occasion fit's default parameter uncertainty (expected-block-product geometry metric) is
    finite and sensible for every parameter, shape parameters included, and its provenance says which
    fixed-effect block it used. Before the uncertainty metric used the same conditional fallback, a
    `tukey_g_h` shape parameter's metric row was the ridge alone (`1e-6`), giving a coordinate
@@ -65,7 +65,7 @@ def run_cli(args):
 def fit_occasion(name):
     output = REPORTS / f"fit_occasion_{name}.json"
     run_cli([
-        "fit-occasion", str(FIXTURES / f"{name}.model.json"), str(FIXTURES / "events.json"),
+        "fit", str(FIXTURES / f"{name}.model.json"), str(FIXTURES / "events.json"),
         "--max-iterations", str(OCCASION_MAX_ITERATIONS), "--output", str(output),
     ])
     return json.loads(output.read_text())

@@ -297,7 +297,7 @@ pub struct OccasionFitResult {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diagnostics: Option<mantra_engine::PopulationDiagnostics>,
     /// Populated by an uncertainty orchestration layer, mirroring [`crate::FitResult::uncertainty`]
-    /// — `mantra fit-occasion` adds this by calling
+    /// — `mantra fit` adds this by calling
     /// [`crate::occasion_uncertainty::estimate_occasion_parameter_uncertainty`] unless
     /// `--no-uncertainty` is passed. `None` on a fit result that has not yet had uncertainty
     /// estimated against it, including every result produced before issue #52 Stage 4's Gate B

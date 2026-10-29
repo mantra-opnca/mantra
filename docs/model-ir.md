@@ -1032,10 +1032,14 @@ group draw against the real population. Production execution is narrower than th
 single, unparented group tier (`mantra_engine::group_membership::require_single_group_tier`) has
 real support in stochastic simulation (`simulate_population_stochastic`, value-only — no
 sensitivities), the population objective and fit (`mantra_information::group_population_closure`,
-`mantra fit-group` via `mantra_fit::group_fit::fit_trust_region_group_experimental`), and
-expected-information/uncertainty reporting (`mantra_information::group_information`,
-`estimate_group_parameter_uncertainty`). A chain deeper than one unparented tier compiles but is
-rejected by every one of those entry points; every *other* entry point — deterministic
+`mantra fit` on a group-level plan, via
+`mantra_fit::group_fit::fit_trust_region_group_experimental`), and expected-information/uncertainty
+reporting (`mantra_information::group_information`,
+`estimate_group_parameter_uncertainty`). A chain deeper than one unparented tier (a single tree)
+is fitted by the group-chain fitter (`mantra fit`, via
+`mantra_fit::group_chain_fit::fit_trust_region_group_chain_experimental`, with
+`estimate_group_chain_parameter_uncertainty`); a forest of unrelated root tiers is refused by name.
+Every *other* entry point — deterministic
 `simulate`, `diagnostics`, `information`, `geometry`, and every eta-only optimizer — rejects any
 group-bearing plan outright regardless of chain depth
 (`mantra_engine::reject_group_level_random_effects`), mirroring exactly how `occasion_block()`
@@ -1306,8 +1310,9 @@ elapsed time, and stage reads (`absorption`, `absorption_zero`, ...) are preserv
 oracle is a fine-step RK4 of the disposition driven by every dose's own frozen input. A transit
 stage chain is the one place this document uses compartmental semantics instead, because the
 transit rate is a single per-subject parameter rather than a per-dose value. `mantra inspect-occasions` resolves the occasion schedule; `mantra diagnostics` and
-`mantra fit-occasion` surface occasion-aware population evaluation, kappa shrinkage diagnostics,
-and fitting (issue #52 Stage 4) — see `validation/iov/README.md` for the full staged history.
+`mantra fit` on an occasion-level plan (issue #185; `mantra fit-occasion` until then) surface
+occasion-aware population evaluation, kappa shrinkage diagnostics, and fitting (issue #52 Stage 4)
+— see `validation/iov/README.md` for the full staged history.
 
 **Covariance replication ("same"; issues #98, #186).** A random-effect block may declare `"same"`:
 a list of groups, each naming a free `source` sub-block (an ordered list of this block's own
@@ -1604,7 +1609,7 @@ coordinate) maps to `T(0)`, which is `sinh(epsilon/delta)` for `shash`. Conseque
 - `T(0) != 0` for `shash` makes `CL`, `epsilon`, `delta` (and `Pi`) trade off along a ridge, as
   for an eta; compare the population *median* `CL * exp(T(0))`, not `CL` alone. A `shash` on both
   an eta and a kappa of the same parameter is collinear in the median.
-- `fit-occasion`'s fixed-effect metric block is evaluated at `latent = 0`, where a `T(0) = 0`
+- The occasion fitter's fixed-effect metric block is evaluated at `latent = 0`, where a `T(0) = 0`
   shape parameter has an exactly-zero row. `FitConfig::fixed_effect_metric = auto` (the default)
   therefore applies to the occasion fitter too: when that block is numerically rank-deficient it is
   replaced by conditional Gauss-Newton at each subject's joint `[eta; kappa]` mode, and the switch
@@ -1615,7 +1620,7 @@ coordinate) maps to `T(0)`, which is `sinh(epsilon/delta)` for `shash`. Conseque
   block is now refused by name where it carries exactly no information on a `real`-domain
   parameter, for an eta or a kappa (issue #278: such a coordinate has no unit a metric ridge
   could lift it in).
-- `mantra diagnostics` / `fit-occasion` report `kappa_shape` (the SHASH Gaussianity diagnostic on
+- `mantra diagnostics` and `mantra fit` on an occasion-level plan report `kappa_shape` (the SHASH Gaussianity diagnostic on
   the `Estimated` raw kappa EBEs, pooled over subjects and occasions, gated like the eta path at
   10 values and switched by `--enable-shash`/`--disable-shash`) and, per occasion group,
   `transformed_kappa` (raw and transformed value).

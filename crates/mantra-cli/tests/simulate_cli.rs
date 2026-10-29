@@ -171,13 +171,7 @@ fn a_group_model_template_is_the_closed_form_at_a_zero_group_effect() {
 /// A fitted occasion model's parameter uncertainty report with `draws` draws, written to `dir`.
 fn occasion_uncertainty_report(dir: &Path, draws: Option<&str>) -> PathBuf {
     let fit = dir.join("fit.json");
-    let mut args = vec![
-        "fit-occasion",
-        IOV_MODEL,
-        IOV_EVENTS,
-        "--max-iterations",
-        "40",
-    ];
+    let mut args = vec!["fit", IOV_MODEL, IOV_EVENTS, "--max-iterations", "40"];
     if let Some(draws) = draws {
         args.extend_from_slice(&["--uncertainty-draws", draws]);
     }

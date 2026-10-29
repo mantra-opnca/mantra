@@ -7,7 +7,7 @@ dose), then:
 
 1. scans `log CL` with `mantra explore` held at the anchor and profiled over every other coordinate (the occasion
    covariance among them), on the occasion-aware Laplace objective;
-2. fits the same data with `mantra fit-occasion` (a different route: its own optimizer and its own gradient) and
+2. fits the same data with `mantra fit` (the occasion fitter: a different route, its own optimizer and its own gradient) and
    compares the fitted clearance and objective with the profile's minimum;
 3. checks the held slice's minimum recovers the generating clearance, that the profile is never above the held slice,
    and that the 95% Wilks set from the profile contains the generating clearance.
@@ -101,7 +101,7 @@ hi = np.interp(set_["threshold"], excess[i0:], cl[i0:])
 inside = np.array([lo, hi])
 
 fit_path = TMP / "fit.json"
-mantra("fit-occasion", model, events_path, "--no-uncertainty", "--output", fit_path)
+mantra("fit", model, events_path, "--no-uncertainty", "--output", fit_path)
 fit = json.loads(fit_path.read_text())
 fitted = {p["id"]: p["value"] for p in fit["model"]["parameters"]}
 
@@ -123,7 +123,7 @@ fig, ax = plt.subplots(figsize=(7, 4), constrained_layout=True)
 ax.plot(cl, hv - hv.min(), marker="o", ms=3, label="held at anchor")
 ax.plot(cl, pv - pv.min(), marker="s", ms=3, label="profiled (all other coordinates)")
 ax.axvline(TRUE_CL, color=style.TEXT_LIGHT, ls="--", lw=1, label=f"generating CL = {TRUE_CL}")
-ax.axvline(fitted["CL"], color=style.TEXT_MUTED, ls=":", lw=1.2, label=f"fit-occasion CL = {fitted['CL']:.2f}")
+ax.axvline(fitted["CL"], color=style.TEXT_MUTED, ls=":", lw=1.2, label=f"mantra fit CL = {fitted['CL']:.2f}")
 ax.axhline(set_["threshold"], color=style.PINK, lw=0.8, ls="-.", label="95% Wilks threshold")
 ax.set_xlabel("CL (L/h)")
 ax.set_ylabel("NLL - minimum")
@@ -142,7 +142,7 @@ lines = [
     "| route | CL at minimum | objective at minimum |", "|---|---|---|",
     f"| held slice (grid) | {best_held:.3f} | {hv.min():.3f} |",
     f"| profile (grid) | {best_profile:.3f} | {pv.min():.3f} |",
-    f"| `mantra fit-occasion` | {fitted['CL']:.3f} | {fit['objective']:.3f} |",
+    f"| `mantra fit` (occasion fitter) | {fitted['CL']:.3f} | {fit['objective']:.3f} |",
     f"| generating value | {TRUE_CL:.3f} | |\n",
     f"95% Wilks set from the profile (1 df, threshold {set_['threshold']:.3f}): "
     f"{set_['points_in_set']} of {set_['points_evaluated']} grid points; interpolated crossings give CL in "

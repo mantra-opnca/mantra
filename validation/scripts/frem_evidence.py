@@ -429,7 +429,6 @@ def support_matrix():
         ["evaluate-population", m, e], ["fit", m, e], ["information", m, e, "--kind", "population_observed_hessian"],
         ["information", m, e], ["simulate", m, e], ["diagnostics", m, e], ["geometry", m, e],
         ["laplace-adequacy", m, e], ["decode", m, e], ["classify", m, e], ["inspect-occasions", m, e],
-        ["fit-occasion", m, e], ["fit-group", m, e], ["fit-group-occasion", m, e],
         ["metrics", m, e, q], ["outputs", m, e, q], ["design", m, e, q], ["design-sampling", m, e, q],
         ["explore-sensitivity", m, e, q], ["identifiability", "--request", q, m, e],
         ["screen-models", "--request", q, m, e], ["inspect-model", m],

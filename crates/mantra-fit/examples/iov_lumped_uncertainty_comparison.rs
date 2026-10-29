@@ -295,7 +295,7 @@ fn run_occasion_arm(
     truth_values: &BTreeMap<String, f64>,
 ) -> serde_json::Value {
     // Matches the reproduction commands `validation/iov_lumped_eta/README.md` already recorded
-    // (`mantra fit-occasion ... --max-iterations 60`). A 20-replicate smoke run of this harness
+    // (`mantra fit ... --max-iterations 60` on the occasion-level model). A 20-replicate smoke run of this harness
     // found V's empirical (across-replicate) coverage undershoots nominal at this scale; a
     // side-check confirmed this is not `calibration_ladder.rs`'s documented premature-stopping
     // mechanism (tightening `objective_tolerance` to 1e-9 with `max_iterations: 200` reproduced

@@ -20,8 +20,8 @@ three and sequenced them axis 2, then axis 1, then axis 3.
 
 | Axis | Grammar | Shipped |
 |---|---|---|
-| 2: period within occasion | `RandomEffectLevel::Period(OccasionRule)`, at most three tiers (subject, occasion, period) | Kernel execution (analytical and `generic_ode`, value, second order, Gate B), the `Ω ⊕ (I_K ⊗ Π) ⊕ (I_M ⊗ Ρ)` latent prior, expected information, the occasion Laplace closure and `mantra fit-occasion`, `DerivativeScope::Truncated` and the default block-elimination fast path, the composed treatment behind `mantra diagnostics`, held-Rho, the period carry-over lookahead, deterministic and stochastic `mantra simulate` |
-| 1: group above subject | `RandomEffectLevel::Group { covariate, parent }`, membership from a declared categorical covariate (issues #219/#220), a single tree of any depth | Stochastic and deterministic simulation; cross-subject group-hub mode search; population closures, `mantra fit-group` (single tier and chain) and `mantra fit-group-occasion`; expected information, parameter uncertainty and run bundles; Monte Carlo score information (item A) and a conditional-mode fixed-effect fallback (item B); `ConnectionAware` draws; the generic `mantra information` command; `mantra geometry` (fixed-effect kinds); `mantra diagnostics`; the group+occasion(+period) combination |
+| 2: period within occasion | `RandomEffectLevel::Period(OccasionRule)`, at most three tiers (subject, occasion, period) | Kernel execution (analytical and `generic_ode`, value, second order, Gate B), the `Ω ⊕ (I_K ⊗ Π) ⊕ (I_M ⊗ Ρ)` latent prior, expected information, the occasion Laplace closure and `mantra fit` on an occasion-level plan, `DerivativeScope::Truncated` and the default block-elimination fast path, the composed treatment behind `mantra diagnostics`, held-Rho, the period carry-over lookahead, deterministic and stochastic `mantra simulate` |
+| 1: group above subject | `RandomEffectLevel::Group { covariate, parent }`, membership from a declared categorical covariate (issues #219/#220), a single tree of any depth | Stochastic and deterministic simulation; cross-subject group-hub mode search; population closures, `mantra fit` on group-level plans (single tier and chain) and on group- and occasion-level ones; expected information, parameter uncertainty and run bundles; Monte Carlo score information (item A) and a conditional-mode fixed-effect fallback (item B); `ConnectionAware` draws; the generic `mantra information` command; `mantra geometry` (fixed-effect kinds); `mantra diagnostics`; the group+occasion(+period) combination |
 | 3: residual-effect bindings | `ScientificModel.residual_effects: Vec<ResidualEffectBinding>`, binding a closed-form endpoint's residual scale to a declared effect at any level: `scale_i = scale * exp(effect)` | `Subject`/`Occasion`/`Period`/`Group`-level bindings, alone or in the `Group`+`Occasion` combination, through conditional-NLL derivatives to fourth order, every `OptimizerKind`, the occasion, group, group-chain and group+occasion fitters and their uncertainty, `mantra-information` and `mantra-geometry`; stochastic simulation for `Subject`/`Group`-level bindings |
 
 **Decisions.**
@@ -61,9 +61,10 @@ three and sequenced them axis 2, then axis 1, then axis 3.
   occasion-only `GeometryFirst` uses; both modules document that they are not equivalent.
 - A `hidden_markov_likelihood` endpoint combined with a group block is rejected (its chain-rule
   contribution is not group-aware).
-- `mantra fit` (`fit_with_optimizer`) rejects every occasion-level model, period or not; period models
-  fit through `mantra fit-occasion`. Occasion-aware parameter uncertainty for a period block is not
-  supported (`fit-occasion --no-uncertainty` in the fixture runs). Execution-time dose resolution
+- `fit_with_optimizer` (the single-level fit every catalog optimizer runs) rejects every
+  occasion-level model, period or not; `mantra fit` fits period models through the occasion fitter
+  (issue #185; `mantra fit-occasion` before it). Occasion-aware parameter uncertainty for a period
+  block is not supported (`mantra fit --no-uncertainty` in the fixture runs). Execution-time dose resolution
   together with a period block is rejected.
 - `LogdetGradientCandidate::OccasionBlockDirectionalContraction` (non-default, not a validated
   production replacement) rejects a period block and residual-effect bindings by name.
@@ -282,7 +283,7 @@ Both variants' binding-aware fits recover `CL`/`V`/`SIGMA_PROP` within a few per
 - **Warm starts**: `GroupModeCache` records only on accepted trust-region steps. The logdet gradient's
   per-group re-solves use `LineSearchMerit::ObjectiveValueWithRoundoffSlack`; the plain
   `ObjectiveValue` merit cannot represent an exact decrease from a point already at the optimum and
-  burns the full iteration budget. On the real MBMA trial-nested fixture `mantra fit-group` then
+  burns the full iteration budget. On the real MBMA trial-nested fixture the group fit then
   finishes in minutes with the gradient norm falling by orders of magnitude (a hand run, not recorded in a
   report; see History for the run without warm starts). `GroupLaplaceClosure` diagnostics carry `posterior_variance`, `termination` and the inner search's
   `gradient_norm`.
@@ -307,7 +308,7 @@ Both variants' binding-aware fits recover `CL`/`V`/`SIGMA_PROP` within a few per
   `GroupInformativeness`; `GeometryFirst` at the group tier reads the `[kappa_g, kappa_g]` block of the
   data-only joint Hessian at the reported mode. `PerGroup` reports each group's own EBE shrinkage.
 - **Uncertainty**: `GroupMetricField`, `GroupChainMetricField` and `GroupOccasionMetricField`, with
-  `mantra fit-group`/`fit-group-occasion` `--uncertainty-request`/`--bundle` (bundles accepted by
+  `mantra fit`'s `--uncertainty-request`/`--bundle` on a group-level plan (bundles accepted by
   `mantra verify-bundle`).
 
 **Tests** (`just check` unless marked): group-hub assembly against finite differences including the
@@ -447,7 +448,7 @@ as the Rust regression fixtures, with `.events.json` (the first `--mode smoke` r
 8 subjects x 2 occasions, reproducible from `cargo run -p mantra-fit --example
 nested_period_recovery_fixtures`) and `.truth.json` (generator, seed, truth and start provenance).
 `just validation` runs `inspect-model`, `simulate`, `inspect-occasions`, `diagnostics` and
-`fit-occasion` (both models, `--no-uncertainty`) on them, writing `reports/period_recovery_*.json`.
+`fit` (both models, `--no-uncertainty`; the occasion fitter) on them, writing `reports/period_recovery_*.json`.
 
 ## Axis 1 evidence: group-hub fits
 

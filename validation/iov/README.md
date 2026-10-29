@@ -36,8 +36,8 @@ Issue #52 is closed (2026-09-17).
   `{PosteriorVariance, Pooled, PerIndex, Stratified}`, and `GeometryFirst` (orders of magnitude costlier
   than the others at K = 181) is opt-in (§9).
 - **Runtime policy**: `RuntimePolicy.occasion_latent_treatment` defaults to `Production`; it is
-  consulted only by forward evaluation (`mantra diagnostics`). `mantra fit-occasion` is fixed to
-  `joint_laplace`, the treatment under which its closure is differentiable (§10).
+  consulted only by forward evaluation (`mantra diagnostics`). The occasion fitter (`mantra fit` on
+  an occasion-level plan) is fixed to `joint_laplace`, the treatment under which its closure is differentiable (§10).
 - **Lighter alternatives are separate and do not compose with an occasion block.** Lumped etas
   (`iov_lumped`, issue #183, [`validation/iov_lumped_eta/`](../iov_lumped_eta/README.md)) and
   subject-level covariance replication (`same`, issue #186,
@@ -1362,31 +1362,31 @@ A named preset (`OccasionLatentTreatmentMode::{Production, JointLaplace}`, mirro
 `UnidentifiableEtaPolicy`), not the raw `ComposedLatentTreatmentPolicy` struct — that struct
 deliberately has no default. `Production` is `ComposedLatentTreatmentPolicy::production()` (§7's
 decision), the default. **Consulted only by forward-evaluation paths** (`mantra diagnostics`'s
-occasion-block branch): `mantra fit-occasion`'s closure is mathematically defined only under the
+occasion-block branch): the occasion fitter's closure is mathematically defined only under the
 exact `joint_laplace` treatment (§5's composed policy makes the population objective piecewise in
 θ, non-differentiable at switch boundaries), so the fitter is fixed to `joint_laplace` regardless of
 this setting and never exposes the choice.
 
-### `mantra diagnostics` and `mantra fit-occasion`
+### `mantra diagnostics` and `mantra fit` on an occasion-level plan
 
 `mantra diagnostics` detects an occasion-level block and branches to
 `evaluate_population_occasion_aware` + `compute_population_diagnostics_for_occasion_block`, with an
 `--occasion-diagnostics-request <path>` flag, and `--bundle`/`--overwrite` capture
 `diagnostics.json` always and, for an occasion-block model, `occasion-diagnostics-request.json` and
 `occasion-population-evaluation.json` as their own artifacts (a genuinely different type from the
-eta-only `PopulationEvaluation` `mantra fit` already captures under `subject-results`).
+eta-only `PopulationEvaluation` a single-level `mantra fit` captures under `subject-results`).
 
-`mantra fit-occasion` is a separate subcommand wrapping
-`fit_trust_region_occasion_experimental` — not a new `mantra fit --optimizer` value, because
-`OccasionFitResult` is not `FitResult`-shaped and forcing it into that shape would need an invasive
-breaking change. It estimates uncertainty by default, the same as `mantra fit`
+`mantra fit` on an occasion-level plan runs `fit_trust_region_occasion_experimental`, the fitter
+`rtr` names for that structure (issue #185; until then it was the separate subcommand
+`mantra fit-occasion`). Its result is the fitter's own `OccasionFitResult`, never forced into the
+`FitResult` shape, tagged `latent_structure: occasion`. It estimates uncertainty by default
 (`OccasionMetricField`/`estimate_occasion_parameter_uncertainty`,
 `validation/iov_uncertainty/README.md`). It defaults `--inner-treatment` to
 `warm-start-with-predictor`, matching `validation/iov_fitting/README.md` §4's own decided
 recommendation ("Gate B" there) rather than plain `warm-start`. `OccasionFitResult` also carries the
 fit's own final
 `occasion_population_evaluation` and a `diagnostics: Option<PopulationDiagnostics>` (computed the
-same way `fit_with_optimizer` auto-populates its own `diagnostics` field). Its bundle captures `estimates.json`,
+same way `fit_with_optimizer` auto-populates its own `diagnostics` field). Its bundle (command `fit`) captures `estimates.json`,
 `configuration.json`, `occasion-population-evaluation.json`, and `diagnostics.json` (reusing the
 `population_diagnostics` artifact kind unchanged, since the payload type is identical regardless of
 which fitter produced it).
@@ -1420,7 +1420,7 @@ On demand:
 | `just iov-variance-components-cohort` | the K = 181 profiles, `reports/variance_components_cohort.json` |
 | `just iov-shrinkage-full` | §9's full shrinkage comparison, `reports/shrinkage_full.json` |
 | `just iov-shrinkage-cohort` | §9's K = 181 shrinkage cost, `reports/shrinkage_cohort.json` |
-| `just iov-fit-occasion-spike` | `reports/fit_occasion_spike.json`, a reachability check of `mantra fit-occasion` on the checked-in IOV fixture |
+| `just iov-fit-occasion-spike` | `reports/fit_occasion_spike.json`, a reachability check of the occasion fitter (`mantra fit-occasion` then, `mantra fit` since issue #185) on the checked-in IOV fixture |
 
 Tests (§8): `just check`. `python3 validation/scripts/render_iov.py .` renders every report-backed number of this page from the
 reports above (`--check` fails when the page is out of date); a claim the page makes about the shape of a table is asserted there.

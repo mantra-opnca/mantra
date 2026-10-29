@@ -56,7 +56,7 @@ REPORT = ROOT / "validation/laplace_curvature/reports/study.json"
 FIXTURE = ROOT / "validation/laplace_curvature/fixtures/stiff_binding_64x_seed11.events.json"
 # A threshold above every eigenvalue lists every block (JSON has no infinity).
 LIST_ALL = "1e300"
-FIT_COMMANDS = ("fit", "fit-occasion", "fit-group", "fit-group-occasion")
+FIT_COMMANDS = ("fit",)
 SEED_11 = "64x, seed 11"
 
 
@@ -454,13 +454,13 @@ def structured_cases():
     oral = "fixtures/one_compartment_oral.events.json"
     mixture = "validation/population_mixture/fixtures"
     listed = [
-        ("fit-occasion", "occasion (oral, formulation IOV)",
+        ("fit", "occasion (oral, formulation IOV)",
          ["fixtures/one_compartment_oral_iov_formulation.model.json",
           "fixtures/one_compartment_oral_iov.events.json", "--max-iterations", "100"]),
-        ("fit-group-occasion", "group over occasions (IV bolus)",
+        ("fit", "group over occasions (IV bolus)",
          ["fixtures/one_compartment_iv_bolus_group_iov.model.json",
           "fixtures/one_compartment_iv_bolus_group_iov.events.json", "--max-iterations", "50"]),
-        ("fit-group", "group only (IV bolus)",
+        ("fit", "group only (IV bolus)",
          ["fixtures/one_compartment_iv_bolus_group_only.model.json",
           "fixtures/one_compartment_iv_bolus_group_iov.events.json", "--max-iterations", "50"]),
         ("fit", "mixture, two classes, fitted weights",

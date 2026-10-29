@@ -177,14 +177,14 @@ CL=5.0, V=50.0, SIGMA_ADD=0.3, Omega_V=0.04, shared occasion variance 0.05; the 
 because `simulate_population_stochastic` rejects a model with an occasion block, while an
 `iov_lumped` model reaches stochastic simulation through `simulate_subject`. Two initial models are
 fit to the one simulated population: `initial_occasion.model.json` (the occasion-level representation
-of the same generative structure) via `mantra fit-occasion`, and `initial_iov_lumped.model.json` via
-`mantra fit`.
+of the same generative structure) via `mantra fit` (the occasion fitter), and
+`initial_iov_lumped.model.json` via `mantra fit` on its single-level plan.
 
 Results (`reports/fit_occasion.json`, `uncertainty_iov_lumped.json`; truth in parentheses, from
 `fixtures/truth.model.json`):
 
 <!-- rq-a-table:start -->
-| Parameter (truth) | Occasion arm (`fit-occasion`) | `iov_lumped` arm (`fit --optimizer joint-simultaneous`) |
+| Parameter (truth) | Occasion arm (`fit`, occasion fitter) | `iov_lumped` arm (`fit --optimizer joint-simultaneous`) |
 |---|---|---|
 | CL (5) | 4.9633 (SE 0.0730) | 4.9611 (SE 0.1279) |
 | V (50) | 49.549 (SE 0.680) | 49.568 (SE 1.416) |
@@ -293,7 +293,7 @@ the reports.
 
 ```sh
 python3 validation/iov_lumped_eta/generate_fixture.py .
-cargo run -q --release -p mantra-cli -- fit-occasion validation/iov_lumped_eta/fixtures/initial_occasion.model.json validation/iov_lumped_eta/fixtures/population.events.json --max-iterations 60 --output validation/iov_lumped_eta/reports/fit_occasion.json
+cargo run -q --release -p mantra-cli -- fit validation/iov_lumped_eta/fixtures/initial_occasion.model.json validation/iov_lumped_eta/fixtures/population.events.json --max-iterations 60 --output validation/iov_lumped_eta/reports/fit_occasion.json
 cargo run -q --release -p mantra-cli -- fit validation/iov_lumped_eta/fixtures/initial_iov_lumped.model.json validation/iov_lumped_eta/fixtures/population.events.json --optimizer joint-simultaneous --max-iterations 100 --no-uncertainty --output validation/iov_lumped_eta/reports/fit_iov_lumped.json
 cargo run -q --release -p mantra-cli -- uncertainty validation/iov_lumped_eta/fixtures/initial_iov_lumped.model.json validation/iov_lumped_eta/fixtures/population.events.json --fit-result validation/iov_lumped_eta/reports/fit_iov_lumped.json --request validation/iov_lumped_eta/fixtures/full_observed_laplace_hessian.uncertainty-request.json --output validation/iov_lumped_eta/reports/uncertainty_iov_lumped.json
 cargo run -q --release -p mantra-cli -- fit validation/iov_lumped_eta/fixtures/initial_iov_lumped.model.json validation/iov_lumped_eta/fixtures/population.events.json --max-iterations 100 --no-uncertainty --output validation/iov_lumped_eta/reports/fit_iov_lumped_rtr.json

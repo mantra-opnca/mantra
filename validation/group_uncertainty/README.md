@@ -1,8 +1,8 @@
 # Group-hub (issue #81 axis 1) parameter uncertainty
 
 Parameter uncertainty reporting for a model with a group-level random-effect block (the gap phase
-4b-ii-G's completion note named): `mantra fit-group` estimates uncertainty from a dedicated
-expected-information module for the group hub (RQ3's module-design question).
+4b-ii-G's completion note named): `mantra fit` on a group-level plan estimates uncertainty from a
+dedicated expected-information module for the group hub (RQ3's module-design question).
 
 ## What was built
 
@@ -21,9 +21,9 @@ expected-information module for the group hub (RQ3's module-design question).
   `estimate_occasion_parameter_uncertainty`, on the chart `[fixed_log; omega_log_cholesky;
   sigma_group_log_cholesky; residual_log]` — already exactly what the general `JointCoordinates`
   flattening produces for a group-only plan, so no new coordinate plumbing was needed.
-- `mantra fit-group` now estimates uncertainty by default (the same `--uncertainty-request`/
-  `--uncertainty-draws`/`--uncertainty-d-ofv`/`--no-uncertainty` flags `mantra fit`/
-  `mantra fit-occasion` have), and gained `--bundle`/`--overwrite` run-bundle writing.
+- `mantra fit-group` (since issue #185, `mantra fit` on a group-level plan) estimates uncertainty
+  by default (the same `--uncertainty-request`/`--uncertainty-draws`/`--uncertainty-d-ofv`/
+  `--no-uncertainty` flags as every fit), and writes a run bundle with `--bundle`/`--overwrite`.
 
 ## Evidence
 

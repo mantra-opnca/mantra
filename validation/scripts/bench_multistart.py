@@ -4,7 +4,7 @@
 
 `K` starting points are drawn once per case and handed, identically, to every arm: each fixed effect and residual SD is the
 case's declared (init) value times a log-uniform factor in [1/3, 3], each Omega / Omega_iov diagonal a factor in [1/5, 5]
-(off-diagonals start at zero). Arms: MANTRA `rtr` and `lbfgs` (the occasion case uses `fit-occasion`, its only fitter) and
+(off-diagonals start at zero). Arms: MANTRA `rtr` and `lbfgs` (the occasion case uses the occasion fitter, the only one `mantra fit` has for that structure) and
 FeRx `nlopt_lbfgs`, plus one FeRx run with its own native multi-start (`n_starts = K`, from the file's init). The case's real
 data are fitted, so the question is robustness to the start, not recovery.
 
@@ -44,11 +44,11 @@ FERX_POINT = rc.ferx / "harness/target/release/ferx-fixed-point"
 BEST_NATS, WORSE_NATS = 0.01, 0.1
 CASE_CFG = {
     "warfarin_laplace": {"case": "warfarin_laplace", "se": False},
-    "warfarin_iov": {"case": "warfarin_iov", "se": False, "mantra_command": "fit-occasion", "ferx_keep_options": True},
+    "warfarin_iov": {"case": "warfarin_iov", "se": False, "ferx_keep_options": True},
     "mm_oral_ode": {"case": "mm_oral_ode", "se": False, "ode_tol": ["1e-8", "1e-10"]},
 }
 ARMS = {"warfarin_laplace": [("mantra", "rtr"), ("mantra", "lbfgs"), ("ferx", "nlopt_lbfgs")],
-        "warfarin_iov": [("mantra", "fit-occasion"), ("ferx", "nlopt_lbfgs")],
+        "warfarin_iov": [("mantra", "rtr"), ("ferx", "nlopt_lbfgs")],
         "mm_oral_ode": [("mantra", "rtr"), ("mantra", "lbfgs"), ("ferx", "nlopt_lbfgs")]}
 
 

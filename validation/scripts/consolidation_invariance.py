@@ -36,9 +36,6 @@ BASIC = "validation/basic/fixtures"
 CLI_CASES = {
     "cli/help/root": ["--help"],
     "cli/help/fit": ["fit", "--help"],
-    "cli/help/fit-occasion": ["fit-occasion", "--help"],
-    "cli/help/fit-group": ["fit-group", "--help"],
-    "cli/help/fit-group-occasion": ["fit-group-occasion", "--help"],
     "cli/help/uncertainty": ["uncertainty", "--help"],
     "cli/help/sir": ["sir", "--help"],
     "cli/fit/default": [
@@ -66,15 +63,15 @@ CLI_CASES = {
         "fit", "fixtures/one_compartment_oral_iov_formulation.model.json",
         "fixtures/one_compartment_oral_iov.events.json", "--threads", "1"],
     "cli/fit-occasion": [
-        "fit-occasion", "fixtures/one_compartment_oral_iov_formulation.model.json",
+        "fit", "fixtures/one_compartment_oral_iov_formulation.model.json",
         "fixtures/one_compartment_oral_iov.events.json", "--max-iterations", "12", "--threads", "1",
         "--output", "{out}"],
     "cli/fit-group": [
-        "fit-group", "fixtures/one_compartment_iv_bolus_group_only.model.json",
+        "fit", "fixtures/one_compartment_iv_bolus_group_only.model.json",
         "fixtures/one_compartment_iv_bolus_group_iov.events.json", "--max-iterations", "12",
         "--threads", "1", "--output", "{out}"],
     "cli/fit-group-occasion": [
-        "fit-group-occasion", "fixtures/one_compartment_iv_bolus_group_iov.model.json",
+        "fit", "fixtures/one_compartment_iv_bolus_group_iov.model.json",
         "fixtures/one_compartment_iv_bolus_group_iov.events.json", "--max-iterations", "12",
         "--threads", "1", "--output", "{out}"],
 }

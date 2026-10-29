@@ -508,6 +508,10 @@ package or its hash; see [`experimental-design.md`](experimental-design.md).
 
 `mantra-fit` keeps optimizer names and capabilities, run bookkeeping, the line search, the
 trust-region loop, the coordinate layout, metric assembly and the uncertainty pipeline in one
-module each. [`extending-optimizers.md`](extending-optimizers.md) and
+module each. One fit serves every latent structure (issue #185, `mantra_fit::any_fit`): the plan's
+structure (`mantra_engine::latent_structure`: single-level, occasion, group, group chain, group and
+occasion) picks the fitter, a single-level plan the catalogued optimizer asked for and any other
+plan its structure's trust-region fitter, which `rtr` names; the result carries the structure as its
+`latent_structure` tag. [`extending-optimizers.md`](extending-optimizers.md) and
 [`extending-parameter-blocks.md`](extending-parameter-blocks.md) say what a new optimizer,
 capability, parameter block or latent structure has to touch.

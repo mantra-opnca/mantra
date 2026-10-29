@@ -19,7 +19,8 @@ and compares the results **byte for byte**:
   group-chain fitters, and the five uncertainty reports with affine and connection-aware draws.
 - `validation/scripts/consolidation_invariance.py` adds the CLI surface: the `--help` text of every fit
   command and the stdout, stderr, exit status and output file of `fit`, `fit-occasion`, `fit-group` and
-  `fit-group-occasion`, including the rejection paths.
+  `fit-group-occasion` (issue #231; since issue #185 the three structured commands are `mantra fit` on
+  an occasion-, group- or group- and occasion-level plan), including the rejection paths.
 
 Every case also runs at 1 and 4 threads inside one build and the two documents must agree, which
 extends the fit-level thread-count invariance check from two optimizers to every path.

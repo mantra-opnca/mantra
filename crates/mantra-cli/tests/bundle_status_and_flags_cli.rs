@@ -1,5 +1,5 @@
 //! Command arms no other test reaches: a bundle written with no `--output` prints its manifest in
-//! place of the report (`sir`, `fit-group` on a single tier and on a group chain, a stochastic
+//! place of the report (`sir`, `fit` on a single group tier and on a group chain, a stochastic
 //! `simulate`), an exploration's bundle status follows its denominators (`partial` with some failed
 //! points, `failed` with none successful), the SHASH flags toggle the kappa diagnostic on occasion
 //! and group+occasion models, `project verify` exits with failure on an altered payload, an
@@ -124,7 +124,7 @@ fn a_bundle_without_an_output_prints_its_manifest_in_place_of_the_report() {
         let bundle = dir.join(label);
         let manifest = printed_manifest(
             &[
-                "fit-group",
+                "fit",
                 model,
                 events,
                 "--max-iterations",
@@ -134,7 +134,7 @@ fn a_bundle_without_an_output_prints_its_manifest_in_place_of_the_report() {
                 s(&bundle),
             ],
             &bundle,
-            "fit-group",
+            "fit",
         );
         let names: Vec<&str> = manifest["artifacts"]
             .as_array()
@@ -153,7 +153,7 @@ fn a_bundle_without_an_output_prints_its_manifest_in_place_of_the_report() {
     let bundle = dir.join("occasion");
     let manifest = printed_manifest(
         &[
-            "fit-occasion",
+            "fit",
             IOV_MODEL,
             IOV_EVENTS,
             "--max-iterations",
@@ -163,7 +163,7 @@ fn a_bundle_without_an_output_prints_its_manifest_in_place_of_the_report() {
             s(&bundle),
         ],
         &bundle,
-        "fit-occasion",
+        "fit",
     );
     assert!(manifest["artifacts"]
         .as_array()

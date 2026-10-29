@@ -1,5 +1,5 @@
 //! Run bundles of the commands that reach a parameter-uncertainty report (`uncertainty`, `sir`,
-//! `fit-group` on a single tier and on a group chain): which artifacts a bundle carries, that its
+//! `fit` on a single group tier and on a group chain): which artifacts a bundle carries, that its
 //! status says what its fit and its uncertainty report say, that the artifacts agree with the
 //! report written beside them, that `verify-bundle` accepts it, and which option combinations are
 //! refused by name. The reports themselves are the subject of the validation studies; these tests
@@ -299,7 +299,7 @@ fn fit_group_on_a_single_tier_bundles_its_closures_and_uncertainty() {
     let bundle = dir.join("bundle");
     let result_path = dir.join("fit.json");
     let output = succeeded(&[
-        "fit-group",
+        "fit",
         GROUP_MODEL,
         GROUP_EVENTS,
         "--max-iterations",
@@ -311,7 +311,7 @@ fn fit_group_on_a_single_tier_bundles_its_closures_and_uncertainty() {
     ]);
     assert!(output.stdout.is_empty());
     let manifest = read_json(bundle.join("manifest.json"));
-    assert_eq!(manifest["command"], "fit-group");
+    assert_eq!(manifest["command"], "fit");
     let listed = artifacts(&manifest);
     assert_eq!(
         names(&listed),
@@ -368,7 +368,7 @@ fn fit_group_without_uncertainty_bundles_no_uncertainty_artifacts() {
     let dir = scratch("group_no_uncertainty");
     let bundle = dir.join("bundle");
     succeeded(&[
-        "fit-group",
+        "fit",
         GROUP_MODEL,
         GROUP_EVENTS,
         "--max-iterations",
@@ -397,7 +397,7 @@ fn fit_group_chain_bundles_its_unit_closures_and_uncertainty() {
     let bundle = dir.join("bundle");
     let result_path = dir.join("fit.json");
     succeeded(&[
-        "fit-group",
+        "fit",
         CHAIN_MODEL,
         CHAIN_EVENTS,
         "--max-iterations",
@@ -408,7 +408,7 @@ fn fit_group_chain_bundles_its_unit_closures_and_uncertainty() {
         path_str(&result_path),
     ]);
     let manifest = read_json(bundle.join("manifest.json"));
-    assert_eq!(manifest["command"], "fit-group");
+    assert_eq!(manifest["command"], "fit");
     let listed = artifacts(&manifest);
     assert_eq!(
         names(&listed),
@@ -464,7 +464,7 @@ fn fit_group_refuses_uncertainty_options_that_contradict_no_uncertainty() {
     for (model, events) in [(GROUP_MODEL, GROUP_EVENTS), (CHAIN_MODEL, CHAIN_EVENTS)] {
         for option in [["--uncertainty-draws", "3"], ["--uncertainty-d-ofv", ""]] {
             let mut args = vec![
-                "fit-group",
+                "fit",
                 model,
                 events,
                 "--max-iterations",
@@ -499,7 +499,7 @@ fn fit_group_draws_and_dofv_options_reach_the_uncertainty_request() {
     ] {
         let bundle = dir.join(label);
         succeeded(&[
-            "fit-group",
+            "fit",
             model,
             events,
             "--max-iterations",
@@ -519,16 +519,4 @@ fn fit_group_draws_and_dofv_options_reach_the_uncertainty_request() {
         assert_eq!(report["counts"]["requested"], 7, "{label}");
     }
     let _ = fs::remove_dir_all(dir);
-}
-
-#[test]
-fn fit_group_refuses_a_model_with_no_group_level_block() {
-    let stderr = failure_of(&["fit-group", SIMPLE_MODEL, SIMPLE_EVENTS]);
-    assert!(
-        stderr.contains(
-            "mantra fit-group requires a compiled plan with a group-level random-effect block; \
-             use `mantra fit` for an eta-only model"
-        ),
-        "{stderr}"
-    );
 }

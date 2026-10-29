@@ -207,8 +207,9 @@ now uses that merit for seeded searches only; cold starts keep the plain merit, 
   (`crates/mantra-fit/src/geometric_uncertainty_occasion.rs`, `occasion_uncertainty.rs`) build the
   dense `[fixed; omega; pi; residual]` expected-information metric, including the three cross
   blocks above (a reported covariance has no exact-objective correction the way the fitter's own
-  trust-region path does, so they are not dropped here), wired into `mantra fit-occasion` in place
-  of the old `--acknowledge-no-uncertainty` requirement. See
+  trust-region path does, so they are not dropped here), wired into `mantra fit-occasion` (since
+  issue #185, `mantra fit` on an occasion-level plan) in place of the old
+  `--acknowledge-no-uncertainty` requirement. See
   [`../iov_uncertainty`](../iov_uncertainty/README.md) for the round-trip and independent Monte
   Carlo evidence.
 - **Scope limits.** Analytical one-compartment kernel only in §4 (the closure and carrier are

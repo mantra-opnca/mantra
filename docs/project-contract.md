@@ -400,13 +400,16 @@ portability and migration (Stage 2).
   store holds one comparison and one decision over the golden fit, the five-iteration fit
   (`validation/run-bundle/golden_bundle_b`) and the surface exploration
   (`validation/project/README.md`).
-- **Occasion-aware fits** (issue #50): a `fit-occasion` attempt is compared through its own
-  result type (`comparison::FitRecord`): the objective `LaplaceContinuous` of the joint subject
-  and occasion effects, with `settings.latent_treatment` naming it, its occasion-aware
-  uncertainty report's estimates and spectrum, and its subjects' terms; it ranks with `fit`
-  attempts under the eight checks, and its uncertainty definition is its own.
+- **Occasion-aware fits** (issues #50, #185): every fit is a `fit` attempt, and a comparison reads
+  its `fit_estimates` by the result's `latent_structure` tag (`mantra_fit::AnyFitResult`), each
+  fitter's result through its own type. An occasion-level fit is compared through the objective
+  `LaplaceContinuous` of the joint subject and occasion effects, with `settings.latent_treatment`
+  naming it, its occasion-aware uncertainty report's estimates and spectrum, and its subjects'
+  terms; it ranks with single-level fits under the eight checks, and its uncertainty definition
+  is its own. A group-, group-chain or group- and occasion-level fit is `indeterminate`: its
+  objective is summed over groups, and it has no subject terms to compare.
 - **Not built**: exclusions and criteria from `mantra ui` (the CLI takes them); comparisons of
-  group or mixture fits beyond what their `fit_estimates` parse as (a `FitResult`);
+  group-level fits (above) and of mixture fits beyond what their `fit_estimates` parse as;
   a declared interval from a covariance alone (no report declares one, and none is made up); the
   index, garbage collection (since built, section 18), exact-input reuse, the storage benchmark
   (issue #291, since built), Windows (issue #292).

@@ -10,6 +10,9 @@ FirstOrderGaussianContinuous / full-fisher-rao-trust-region  ->  LaplaceContinuo
 A pipeline is an analysis request, never model grammar. Its order, budgets, thread counts and
 policies live in the request and in runtime policy, never in the model package.
 
+Every stage is a single-level fit. A plan with an occasion-, group-, group-chain or group- and
+occasion-level block is refused by name before any stage runs; `mantra fit` fits it (issue #185).
+
 ## The request
 
 `mantra.fit-pipeline-request/v1alpha1` lists stages. Each stage declares:

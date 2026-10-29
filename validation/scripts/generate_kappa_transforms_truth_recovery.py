@@ -4,7 +4,7 @@
 The eta study (`generate_random_effect_transforms_truth_recovery.py`, issue #110) asks whether a
 declared transform absorbs a skewed/heavy-tailed *subject-level* latent so the reported raw EBEs
 look Gaussian again. This is the same question for an *occasion-level* kappa, the object
-`mantra fit-occasion` fits and `mantra diagnostics` reports on.
+the occasion fitter (`mantra fit` on an occasion-level plan) fits and `mantra diagnostics` reports on.
 
 Design: one-compartment IV bolus, K = 3 dose-triggered occasions per subject, 5 samples each,
 `CL_i = CL * exp(T(KAPPA_CL))`, `V_i = V * exp(ETA_V)`. The generating `T` is `shash` (Jones &

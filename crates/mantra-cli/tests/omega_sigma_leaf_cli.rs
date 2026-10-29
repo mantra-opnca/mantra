@@ -462,7 +462,7 @@ fn a_sigma_read_next_to_occasion_effects_is_rejected_by_name() {
     ));
     std::fs::write(&path, serde_json::to_string(&model).unwrap()).unwrap();
     let out = run(&[
-        "fit-occasion",
+        "fit",
         path.to_str().unwrap(),
         "validation/iov_lumped_eta/fixtures/population.events.json",
     ]);
@@ -493,7 +493,7 @@ fn a_solve_over_an_omega_cell_next_to_occasion_effects_is_rejected_by_name() {
     ));
     std::fs::write(&path, serde_json::to_string(&model).unwrap()).unwrap();
     let out = run(&[
-        "fit-occasion",
+        "fit",
         path.to_str().unwrap(),
         "validation/iov_lumped_eta/fixtures/population.events.json",
     ]);

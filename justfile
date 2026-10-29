@@ -1583,8 +1583,8 @@ validation-serial:
     ./target/release/mantra simulate validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json --output validation/nested_random_effects/reports/period_recovery_predictions.json
     ./target/release/mantra inspect-occasions validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json --output validation/nested_random_effects/reports/period_recovery_occasions.json
     ./target/release/mantra diagnostics validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json --output validation/nested_random_effects/reports/period_recovery_diagnostics.json
-    ./target/release/mantra fit-occasion validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json --max-iterations 300 --no-uncertainty --output validation/nested_random_effects/reports/period_recovery_fit.json
-    ./target/release/mantra fit-occasion validation/nested_random_effects/fixtures/one_compartment_period_recovery.naive.model.json validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json --max-iterations 300 --no-uncertainty --output validation/nested_random_effects/reports/period_recovery_naive_fit.json
+    ./target/release/mantra fit validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json --max-iterations 300 --no-uncertainty --output validation/nested_random_effects/reports/period_recovery_fit.json
+    ./target/release/mantra fit validation/nested_random_effects/fixtures/one_compartment_period_recovery.naive.model.json validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json --max-iterations 300 --no-uncertainty --output validation/nested_random_effects/reports/period_recovery_naive_fit.json
     ./target/release/examples/bounded_variability_validation
     python3 validation/scripts/verify_bounded_variability_oracle.py .
     python3 validation/scripts/plot_bounded_variability.py .
@@ -1773,7 +1773,7 @@ validation-random-effect-transforms:
     python3 validation/scripts/verify_random_effect_transforms_truth_recovery.py .
 
 # Issue #191's kappa (occasion-level) transform truth-recovery study: a shash-generated kappa,
-# fit by `mantra fit-occasion` with no transform / shash / tukey_g_h declared, plus the same model as
+# fit by `mantra fit` with no transform / shash / tukey_g_h declared, plus the same model as
 # `iov_lumped`. Deliberately not part of `validation` (~2-3 minutes). See
 # validation/random_effect_transforms/kappa/README.md.
 validation-kappa-transforms:
@@ -2099,12 +2099,12 @@ iov-fitting-spike:
     python3 validation/scripts/verify_iov_fitting.py .
     python3 validation/scripts/plot_iov_fitting.py .
 
-# Issue #52 Stage 4: `mantra fit-occasion` end to end on the checked-in IOV fixture, uncertainty
+# Issue #52 Stage 4: `mantra fit` on an occasion-level plan end to end on the checked-in IOV fixture, uncertainty
 # included. On-demand only, not part of `just validation` — the experimental fitter still inherits
 # the open item from validation/iov_fitting/README.md §4 (a scalable log-determinant backend), so
 # this is a reachability check, not a calibrated result.
 iov-fit-occasion-spike:
-    cargo run --release -p mantra-cli -- fit-occasion fixtures/one_compartment_oral_iov_formulation.model.json fixtures/one_compartment_oral_iov.events.json --uncertainty-draws 200 --output validation/iov/reports/fit_occasion_spike.json
+    cargo run --release -p mantra-cli -- fit fixtures/one_compartment_oral_iov_formulation.model.json fixtures/one_compartment_oral_iov.events.json --uncertainty-draws 200 --output validation/iov/reports/fit_occasion_spike.json
 
 # Issue #52 Stage 4: an independent Monte Carlo cross-check of
 # estimate_occasion_parameter_uncertainty's dense [fixed; omega; pi; residual] covariance against
@@ -2647,7 +2647,7 @@ ift-predictor-spike:
 # recorded.
 iov-lumped-eta:
     python3 validation/iov_lumped_eta/generate_fixture.py .
-    cargo run -q --release -p mantra-cli -- fit-occasion validation/iov_lumped_eta/fixtures/initial_occasion.model.json validation/iov_lumped_eta/fixtures/population.events.json --max-iterations 60 --output validation/iov_lumped_eta/reports/fit_occasion.json
+    cargo run -q --release -p mantra-cli -- fit validation/iov_lumped_eta/fixtures/initial_occasion.model.json validation/iov_lumped_eta/fixtures/population.events.json --max-iterations 60 --output validation/iov_lumped_eta/reports/fit_occasion.json
     cargo run -q --release -p mantra-cli -- fit validation/iov_lumped_eta/fixtures/initial_iov_lumped.model.json validation/iov_lumped_eta/fixtures/population.events.json --optimizer joint-simultaneous --max-iterations 100 --no-uncertainty --output validation/iov_lumped_eta/reports/fit_iov_lumped.json
     cargo run -q --release -p mantra-cli -- uncertainty validation/iov_lumped_eta/fixtures/initial_iov_lumped.model.json validation/iov_lumped_eta/fixtures/population.events.json --fit-result validation/iov_lumped_eta/reports/fit_iov_lumped.json --request validation/iov_lumped_eta/fixtures/full_observed_laplace_hessian.uncertainty-request.json --output validation/iov_lumped_eta/reports/uncertainty_iov_lumped.json
     cargo run -q --release -p mantra-cli -- fit validation/iov_lumped_eta/fixtures/initial_iov_lumped.model.json validation/iov_lumped_eta/fixtures/population.events.json --max-iterations 100 --no-uncertainty --output validation/iov_lumped_eta/reports/fit_iov_lumped_rtr.json

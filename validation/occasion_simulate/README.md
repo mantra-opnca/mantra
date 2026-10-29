@@ -10,14 +10,15 @@ fitting/uncertainty tests) — never from a CLI-facing population simulate entry
 beyond the standalone-model case: issue #34 (model composition) needs to be able to treat one
 component of a composed model as simulation-only, including an IOV component, without forcing the
 whole composition through occasion-aware *fitting*; decoupling occasion-aware simulation from
-`fit-occasion` is a prerequisite for #34 handling that case correctly.
+the occasion fitter is a prerequisite for #34 handling that case correctly.
 
 ## What this round built
 
 `mantra simulate` now branches on `plan.occasion_block.is_some()` inline (mirroring how
 `mantra diagnostics` already detects occasion-block models internally, rather than a new
 `simulate-occasion` subcommand — `simulate`'s existing args all apply unchanged to an occasion
-block, unlike `fit`/`fit-occasion`, which genuinely needed a different arg surface) across all
+block, unlike `fit`/`fit-occasion` at the time, which had different arg surfaces until issue #185
+merged them) across all
 three of its modes:
 
 - **Deterministic default** (no flags): `engine::occasion_execution::simulate_subject_occasion_aware`
@@ -34,13 +35,13 @@ three of its modes:
   `fit::simulate_occasion_population_with_uncertainty_report`
   (`crates/mantra-fit/src/simulate_occasion_uncertainty.rs`), the occasion-aware sibling of
   `simulate_population_with_uncertainty_report`, consuming an `OccasionParameterUncertaintyReport`
-  (issue #52 Stage 4's `fit-occasion` output) instead of the eta-only `ParameterUncertaintyReport`.
+  (issue #52 Stage 4's occasion fit output) instead of the eta-only `ParameterUncertaintyReport`.
   The actual gap this closes: the eta-only function's local `apply_uncertainty_coordinates` helper
   only knows the `[fixed; residual; omega]` split and would silently reject (or worse, on a naive
   reimplementation, silently drop) any draw carrying a nonempty `Pi` block. The occasion-aware
   sibling instead reuses `mantra-fit`'s own pi-aware `JointCoordinates`/`read_coordinates`/
   `apply_coordinates` machinery — the same chart `estimate_occasion_parameter_uncertainty` already
-  reads draws from — so a `fit-occasion --bundle`-produced `parameter-uncertainty.json` round-trips
+  reads draws from — so the `parameter-uncertainty.json` of an occasion-level `mantra fit --bundle` round-trips
   directly into `simulate --parameter-uncertainty-report --bundle <out>` with no reshaping.
 
 This is mostly plumbing: every occasion-aware kernel and every coordinate/chart primitive it wires
@@ -88,7 +89,7 @@ misalignment and dropped-`Pi` risks the new code introduces.
   *not* identical across replicates.
 - `simulated_kappa_variance_recovers_the_fitted_pi` — answers "does the simulated IOV from a fit
   match the fitted IOV?" directly for the plain stochastic path (`mantra simulate
-  --with-variability` on a freshly fit-occasion model, no uncertainty report involved). Fits the
+  --with-variability` on a freshly fitted occasion model, no uncertainty report involved). Fits the
   IOV fixture from a starting Pi (`START.3 = 0.01`) deliberately far from the truth (`TRUTH.3 =
   0.04`), asserts the fit actually moved Pi away from `START.3` (so the test can't pass by
   accident against the unfit value), then draws 4000 stochastic kappa samples from the *fitted*
@@ -116,7 +117,7 @@ no separate `just`-recipe evidence pipeline was added for this round.
 ```sh
 cargo run -p mantra-cli -- simulate validation/iov_lumped_eta/fixtures/initial_occasion.model.json validation/iov_lumped_eta/fixtures/population.events.json
 cargo run -p mantra-cli -- simulate validation/iov_lumped_eta/fixtures/initial_occasion.model.json validation/iov_lumped_eta/fixtures/population.events.json --with-variability --replicates 3 --seed 1
-cargo run -p mantra-cli -- fit-occasion validation/iov_lumped_eta/fixtures/initial_occasion.model.json validation/iov_lumped_eta/fixtures/population.events.json --max-iterations 40 --uncertainty-draws 5 --bundle /tmp/fit-occasion-bundle
+cargo run -p mantra-cli -- fit validation/iov_lumped_eta/fixtures/initial_occasion.model.json validation/iov_lumped_eta/fixtures/population.events.json --max-iterations 40 --uncertainty-draws 5 --bundle /tmp/fit-occasion-bundle
 cargo run -p mantra-cli -- simulate validation/iov_lumped_eta/fixtures/initial_occasion.model.json validation/iov_lumped_eta/fixtures/population.events.json --parameter-uncertainty-report /tmp/fit-occasion-bundle/parameter-uncertainty.json --replicates 5 --bundle /tmp/simulate-occasion-bundle
 cargo run -p mantra-cli -- verify-bundle /tmp/simulate-occasion-bundle
 ```

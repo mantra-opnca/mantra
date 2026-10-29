@@ -4,7 +4,8 @@ Parameter uncertainty reporting for a model with an occasion-level random-effect
 item Gate B named as planned ([`../iov_fitting`](../iov_fitting/README.md) §4).
 `PopulationMetricField`/`estimate_parameter_uncertainty` (the eta-only path's metric/report
 machinery) have no occasion-aware counterpart, so `mantra fit-occasion` once required
-`--acknowledge-no-uncertainty`; it now estimates uncertainty through the siblings below.
+`--acknowledge-no-uncertainty`; the occasion fit (since issue #185, `mantra fit` on an
+occasion-level plan) now estimates uncertainty through the siblings below.
 
 ## What was built
 
@@ -28,9 +29,9 @@ machinery) have no occasion-aware counterpart, so `mantra fit-occasion` once req
   (`crates/mantra-fit/src/occasion_uncertainty.rs`) — the occasion-aware sibling of
   `estimate_parameter_uncertainty`/`ParameterUncertaintyReport`, reusing every purely numeric
   helper (ridge escalation shape aside) from `uncertainty.rs` verbatim.
-- `mantra fit-occasion` now estimates uncertainty by default (the same `--uncertainty-request`/
-  `--uncertainty-draws`/`--uncertainty-d-ofv`/`--no-uncertainty` flags `mantra fit` has), replacing
-  the old `--acknowledge-no-uncertainty` requirement.
+- The occasion fit now estimates uncertainty by default (the same `--uncertainty-request`/
+  `--uncertainty-draws`/`--uncertainty-d-ofv`/`--no-uncertainty` flags as every `mantra fit`),
+  replacing the old `--acknowledge-no-uncertainty` requirement.
 
 ## Evidence
 

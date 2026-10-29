@@ -20,19 +20,19 @@ const CASES: [Case; 4] = [
         block_kind: "subject",
     },
     Case {
-        command: "fit-occasion",
+        command: "fit",
         model: "fixtures/one_compartment_oral_iov_formulation.model.json",
         events: "fixtures/one_compartment_oral_iov.events.json",
         block_kind: "subject_with_occasions",
     },
     Case {
-        command: "fit-group",
+        command: "fit",
         model: "fixtures/one_compartment_iv_bolus_group_only.model.json",
         events: "fixtures/one_compartment_iv_bolus_group_iov.events.json",
         block_kind: "group",
     },
     Case {
-        command: "fit-group-occasion",
+        command: "fit",
         model: "fixtures/one_compartment_iv_bolus_group_iov.model.json",
         events: "fixtures/one_compartment_iv_bolus_group_iov.events.json",
         block_kind: "group_with_occasions",

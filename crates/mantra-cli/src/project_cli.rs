@@ -120,9 +120,8 @@ pub enum ProjectCommand {
         /// A view id or ref name.
         #[arg(long)]
         view: String,
-        /// A bundle-writing subcommand: `fit`, `fit-occasion`, `fit-group`,
-        /// `fit-group-occasion`, `simulate`, `design-sampling`, `explore`, `uncertainty`,
-        /// `sir` or `classify`.
+        /// A bundle-writing subcommand: `fit`, `fit-pipeline`, `screen-models`, `simulate`,
+        /// `design-sampling`, `explore`, `uncertainty`, `sir` or `classify`.
         #[arg(long)]
         command: String,
         #[arg(long = "request", value_name = "ROLE=PATH")]
@@ -493,9 +492,6 @@ pub const BUNDLE_WRITING_COMMANDS: &[&str] = &[
     "fit",
     "fit-pipeline",
     "screen-models",
-    "fit-occasion",
-    "fit-group",
-    "fit-group-occasion",
     "simulate",
     "design-sampling",
     "explore",

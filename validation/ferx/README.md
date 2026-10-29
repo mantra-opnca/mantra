@@ -1189,7 +1189,7 @@ Design: for each scenario, datasets are simulated by MANTRA (`mantra simulate --
 | `mm_oral_ode` | ferx | 250 | 38 | `PROP_ERR` 1.2e-02 | 9.8e-07 | 0.0881 |
 | `mm_oral_ode` | mantra | 250 | 45 | `PROP_ERR` 1.4e-03 | 4.2e-03 | 0.0909 |
 
-**Calibration flags** (generated: a parameter whose Wilson upper bound on coverage is below 0.90, or whose SD/SE ratio is outside [0.7, 1.4], in any cell). Nominal coverage with 10-30 subjects is not expected for a Wald interval, so mild undercoverage appears for both tools; large ratios are what to read. The occasion fixed-effect block is a documented case: `fit-occasion`'s uncertainty uses the fixed-effect information evaluated at latent = 0 and omits the random-effect averaging noise (`validation/iov_uncertainty/README.md`, empirical/analytic SD ratio about 5 for `CL`); FeRx's covariance step has no such convention.
+**Calibration flags** (generated: a parameter whose Wilson upper bound on coverage is below 0.90, or whose SD/SE ratio is outside [0.7, 1.4], in any cell). Nominal coverage with 10-30 subjects is not expected for a Wald interval, so mild undercoverage appears for both tools; large ratios are what to read. The occasion fixed-effect block is a documented case: the occasion fitter's uncertainty uses the fixed-effect information evaluated at latent = 0 and omits the random-effect averaging noise (`validation/iov_uncertainty/README.md`, empirical/analytic SD ratio about 5 for `CL`); FeRx's covariance step has no such convention.
 
 - `warfarin_laplace`, fit mantra / data ferx, `omega[ETA_CL,ETA_CL]`: SD/SE 1.10, coverage 0.78 [0.72, 0.82]
 - `warfarin_laplace`, fit mantra / data ferx, `omega[ETA_V,ETA_V]`: SD/SE 1.07, coverage 0.81 [0.75, 0.85]

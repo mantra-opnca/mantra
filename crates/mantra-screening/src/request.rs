@@ -478,15 +478,15 @@ pub struct ObjectiveSpec {
     pub fit: FitRequest,
     pub uncertainty: ParameterUncertaintyRequest,
     /// How a candidate with an occasion-level random-effect block (catalog v2's
-    /// `occasion_kappa`) is fitted: the occasion-aware trust-region fitter (`mantra
-    /// fit-occasion`) under `LaplaceContinuous` with the joint subject and occasion effects, the
+    /// `occasion_kappa`) is fitted: the occasion-aware trust-region fitter (`mantra fit` on an
+    /// occasion-level plan) under `LaplaceContinuous` with the joint subject and occasion effects, the
     /// fit request's budget, stopping and audit, and its own uncertainty request. Absent, such a
     /// candidate is `unsupported` by name (`occasion_fitter_not_declared`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub occasion: Option<OccasionObjectiveSpec>,
 }
 
-/// The occasion-aware fitter's declared settings (`mantra fit-occasion`'s own).
+/// The occasion-aware fitter's declared settings (`mantra fit`'s on an occasion-level plan).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct OccasionObjectiveSpec {

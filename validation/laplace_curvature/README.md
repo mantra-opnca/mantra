@@ -88,10 +88,10 @@ grid's anchor: the Hessian the nodes are placed and scaled by.
 | Fitter | Block | Prior blocks |
 |---|---|---|
 | `mantra fit` (every optimizer) | a subject's `eta` | `Omega` |
-| `mantra fit-occasion` | a subject's `[eta; kappa; period]` | `Omega`, `Pi` per occasion group, `Rho` per period group |
-| `mantra fit-group` (one tier) | a group's `[kappa_g; eta..]` | the group covariance, `Omega` per member |
-| `mantra fit-group-occasion` | a group's `[kappa_g; latent..]` | the group covariance, each member's `Omega`, `Pi`, `Rho` |
-| `mantra fit-group` (a chain of tiers) | a top-level unit's `[hub; eta..]` | one tier covariance per instance in the hub, `Omega` per member |
+| `mantra fit`, occasion-level plan | a subject's `[eta; kappa; period]` | `Omega`, `Pi` per occasion group, `Rho` per period group |
+| `mantra fit`, group-level plan (one tier) | a group's `[kappa_g; eta..]` | the group covariance, `Omega` per member |
+| `mantra fit`, group- and occasion-level plan | a group's `[kappa_g; latent..]` | the group covariance, each member's `Omega`, `Pi`, `Rho` |
+| `mantra fit`, group-chain plan (a chain of tiers) | a top-level unit's `[hub; eta..]` | one tier covariance per instance in the hub, `Omega` per member |
 
 The eigenvalue is not read off `W` as formed. Where `H` has a Cholesky factor `R`
 (`H = R R^T`), `W^-1 = N N^T` with `N = L^-1 R^-T`, and the smallest eigenvalue of `W` is

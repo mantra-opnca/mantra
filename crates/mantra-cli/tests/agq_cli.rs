@@ -173,16 +173,27 @@ fn unsupported_requests_are_rejected_by_name() {
     );
     assert!(!run.status.success());
     assert!(String::from_utf8_lossy(&run.stderr).contains("AdaptiveGaussHermiteContinuous"));
-    // A command without the flag does not silently ignore it.
-    for command in ["fit-occasion", "fit-group", "fit-group-occasion"] {
-        let run = mantra(&[command, MODEL, EVENTS, "--agq-nodes", "3"]);
+    // The fit of an occasion- or group-level plan, which minimizes LaplaceContinuous, does not
+    // silently ignore an adaptive grid (issue #185).
+    for (model, events) in [
+        (
+            "fixtures/one_compartment_oral_iov_formulation.model.json",
+            "fixtures/one_compartment_oral_iov.events.json",
+        ),
+        (
+            "fixtures/one_compartment_iv_bolus_group_only.model.json",
+            "fixtures/one_compartment_iv_bolus_group_iov.events.json",
+        ),
+        (
+            "fixtures/one_compartment_iv_bolus_group_iov.model.json",
+            "fixtures/one_compartment_iv_bolus_group_iov.events.json",
+        ),
+    ] {
+        let run = mantra(&["fit", model, events, "--agq-nodes", "3"]);
+        assert!(!run.status.success(), "{model} must not accept --agq-nodes");
         assert!(
-            !run.status.success(),
-            "{command} must not accept --agq-nodes"
-        );
-        assert!(
-            String::from_utf8_lossy(&run.stderr).contains("--agq-nodes"),
-            "{command}: {}",
+            String::from_utf8_lossy(&run.stderr).contains("AdaptiveGaussHermiteContinuous"),
+            "{model}: {}",
             String::from_utf8_lossy(&run.stderr)
         );
     }

@@ -1,8 +1,7 @@
 //! Group-hub trust-region Newton fitter (issue #81 axis 1 phase 4b-ii-E).
 //!
-//! **Not part of the production optimizer surface** — reachable only from `mantra fit-group`, a
-//! dedicated CLI subcommand, mirroring `occasion_fit.rs`'s own status (unreachable from
-//! `fit_with_optimizer`/`OptimizerKind`) and the same precedent set for occasion-level fitting.
+//! **Reached through [`crate::any_fit::fit_any`]** (issue #185): `rtr` on a plan with one group
+//! tier (`mantra fit`); [`crate::fit_with_optimizer`] refuses such a plan by name.
 //!
 //! **Method, declared.** A Riemannian trust-region Newton method on the product chart `[fixed_log;
 //! omega_log_cholesky; sigma_group_log_cholesky; residual_log]`, accepting every step against the
@@ -38,7 +37,7 @@
 //!
 //! **What this did and did not fix, verified against the real MBMA trial-nested fixture**
 //! (`biomarker_meta_analysis.trial_nested.model.json`, 4 groups × 5 subjects, nonlinear
-//! `generic_ode` + `aggregate_likelihood`): before this phase, `mantra fit-group` did not finish
+//! `generic_ode` + `aggregate_likelihood`): before this phase, the group fit (`mantra fit-group`, now `mantra fit`) did not finish
 //! in 15+ minutes at 15 iterations (killed, inconclusive — the merit stall above). After, 8
 //! iterations complete in ~9.5 minutes with the gradient norm dropping three orders of magnitude
 //! (1217 → 2109 → 777 → 115 → 15.0 → 23.8 → 8.6 → 0.82) — the pathological "never finishes"
@@ -96,7 +95,7 @@ pub struct GroupFitResult {
     /// loop, so surfacing it here is free.
     pub group_closures: Vec<mantra_information::GroupLaplaceClosure>,
     /// Populated by an uncertainty orchestration layer, mirroring
-    /// [`crate::occasion_fit::OccasionFitResult::uncertainty`] — `mantra fit-group` adds this by
+    /// [`crate::occasion_fit::OccasionFitResult::uncertainty`] — `mantra fit` adds this by
     /// calling [`crate::group_uncertainty::estimate_group_parameter_uncertainty`] unless
     /// `--no-uncertainty` is passed. `None` on a fit result that has not yet had uncertainty
     /// estimated against it (`#[serde(default)]` keeps older bundled `GroupFitResult` JSON

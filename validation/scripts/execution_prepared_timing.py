@@ -62,12 +62,12 @@ CASES = {
         [None, 1, 8], 7),
     "fit-occasion, 50 subjects": (
         "nothing",
-        ["fit-occasion", f"{OCCASION}/initial_occasion.model.json",
+        ["fit", f"{OCCASION}/initial_occasion.model.json",
          f"{OCCASION}/population.events.json", "--no-uncertainty", "--max-iterations", "20"],
         [None, 1, 4, 8], 5),
     "fit-occasion with a period block, 8 subjects": (
         "nothing",
-        ["fit-occasion", f"{NESTED}/one_compartment_period_recovery.model.json",
+        ["fit", f"{NESTED}/one_compartment_period_recovery.model.json",
          f"{NESTED}/one_compartment_period_recovery.events.json", "--no-uncertainty",
          "--max-iterations", "300"],
         [None, 1, 8], 5),

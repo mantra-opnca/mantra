@@ -412,7 +412,7 @@ mod tests {
     }
 
     /// Answers "does the simulated IOV from a fit match the fitted IOV?" directly, for the plain
-    /// stochastic path (`mantra simulate --with-variability` on a freshly fit-occasion model, no
+    /// stochastic path (`mantra simulate --with-variability` on a model freshly fitted at the occasion level, no
     /// uncertainty report involved): simulate at scale from the *fitted* model — not the unfit
     /// starting model, which has a materially different Pi (`START.3 = 0.01` vs the fit's own
     /// value, asserted below to have actually moved away from `START.3`) — and check the empirical

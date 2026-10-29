@@ -9,7 +9,7 @@ Laplace objective (`OccasionMetricField`, `GroupMetricField`, ...), not the subj
 |---|---|---|
 | held slice (grid) | 5.521 | 61.552 |
 | profile (grid) | 5.521 | 59.294 |
-| `mantra fit-occasion` | 5.541 | 59.280 |
+| `mantra fit` (occasion fitter) | 5.541 | 59.280 |
 | generating value | 5.600 | |
 
 95% Wilks set from the profile (1 df, threshold 1.921): 7 of 81 grid points; interpolated crossings give CL in [5.317, 5.770] (generating 5.6).

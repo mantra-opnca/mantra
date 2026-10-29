@@ -475,7 +475,7 @@ fn short_fit() -> FitConfig {
 }
 
 /// `fit_any` classifies each plan by its latent structure and runs that structure's fitter with
-/// the configuration `mantra fit-occasion`, `fit-group` and `fit-group-occasion` ran it with:
+/// the configuration the removed `fit-occasion`, `fit-group` and `fit-group-occasion` ran it with:
 /// the result is that fitter's own, bit for bit.
 #[test]
 fn fit_any_runs_each_structure_with_its_own_fitter() {
@@ -743,4 +743,29 @@ fn a_fit_result_is_tagged_by_its_structure_and_an_untagged_one_is_single_level()
             .unwrap()
             .objective
     );
+}
+
+/// A request is read for the fit's structure, with a draw count and the dOFV check added where
+/// asked, validated, and recorded under that structure's artifact kinds.
+#[test]
+fn an_uncertainty_request_is_read_for_each_structure() {
+    for structure in LatentStructure::ALL {
+        let plain = AnyUncertaintyRequest::parse(structure, None, None, false).unwrap();
+        assert_eq!(plain.latent_structure(), structure);
+        let json: serde_json::Value = serde_json::from_slice(&plain.to_pretty().unwrap()).unwrap();
+        assert!(json["draws"].is_null(), "{structure:?}: {json}");
+        let both = AnyUncertaintyRequest::parse(structure, None, Some(9), true).unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&both.to_pretty().unwrap()).unwrap();
+        assert_eq!(json["draws"]["count"], 9, "{structure:?}");
+        assert!(json["d_ofv"].is_object(), "{structure:?}");
+        assert!(AnyUncertaintyRequest::parse(structure, None, Some(0), false).is_err());
+        assert!(plain
+            .request_kind()
+            .ends_with("parameter_uncertainty_request"));
+        assert!(plain
+            .report_kind()
+            .ends_with("parameter_uncertainty_report"));
+        let unknown = serde_json::json!({"no_such_field": 1});
+        assert!(AnyUncertaintyRequest::parse(structure, Some(unknown), None, false).is_err());
+    }
 }

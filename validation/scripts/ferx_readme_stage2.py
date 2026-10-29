@@ -106,7 +106,7 @@ def calibration_section(ferx: Path, md) -> str:
             md(["scenario", "data from", "datasets", "both successful", "largest median abs estimate difference / truth", "median abs objective difference (nats)", "max abs objective difference (nats)"], pair_rows) + "\n\n"
             "**Calibration flags** (generated: a parameter whose Wilson upper bound on coverage is below 0.90, or whose SD/SE ratio is outside [0.7, 1.4], in any cell). "
             "Nominal coverage with 10-30 subjects is not expected for a Wald interval, so mild undercoverage appears for both tools; large ratios are what to read. "
-            "The occasion fixed-effect block is a documented case: `fit-occasion`'s uncertainty uses the fixed-effect information evaluated at latent = 0 and omits the random-effect "
+            "The occasion fixed-effect block is a documented case: the occasion fitter's uncertainty uses the fixed-effect information evaluated at latent = 0 and omits the random-effect "
             "averaging noise (`validation/iov_uncertainty/README.md`, empirical/analytic SD ratio about 5 for `CL`); FeRx's covariance step has no such convention.\n\n" +
             ("\n".join(f"- {f}" for f in flags) if flags else "None.") + "\n\n"
             + sim_check +

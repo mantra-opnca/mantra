@@ -893,10 +893,6 @@ fn the_runtime_policy_resolves_for_every_bundle_writing_command_from_its_flags_a
     assert_eq!(sir.num_threads, Some(2));
     let classify = resolve(&["classify", MODEL, EVENTS, "--capture-failures"]).unwrap();
     assert!(classify.capture_subject_failures && classify.num_threads.is_none());
-    for command in ["fit-occasion", "fit-group", "fit-group-occasion"] {
-        let policy = resolve(&[command, MODEL, EVENTS, "--threads", "5"]).unwrap();
-        assert_eq!(policy.num_threads, Some(5), "{command}");
-    }
     let design = resolve(&["design-sampling", MODEL, EVENTS, "r.json", "--threads", "4"]).unwrap();
     assert_eq!(design.num_threads, Some(4));
     let explore = resolve(&["explore", MODEL, EVENTS, "r.json"]).unwrap();

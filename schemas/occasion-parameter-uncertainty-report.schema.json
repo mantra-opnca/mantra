@@ -875,7 +875,7 @@
       "type": "object"
     },
     "OccasionLatentTreatmentMode": {
-      "description": "Which occasion-level latent treatment a pure forward evaluation (e.g. `mantra diagnostics`)\nuses for a model with an occasion-level random-effect block (issue #52 Stage 4). A named\npreset, not the raw policy struct: `mantra_engine::composed_latent_treatment`'s own module doc\nstates its policy has no default by design (\"the constructor names one policy, it does not\nimpose it\"), which would conflict with `RuntimePolicy: Default`. This field is consulted only\nby forward-evaluation paths — `mantra fit-occasion`'s fitter is fixed to `JointLaplace`\nregardless of this setting, since its gradient/Hessian closure is mathematically defined only\nunder that exact treatment (the composed policy's screening/carry-over switches make the\npopulation objective piecewise in theta, non-differentiable at switch boundaries).",
+      "description": "Which occasion-level latent treatment a pure forward evaluation (e.g. `mantra diagnostics`)\nuses for a model with an occasion-level random-effect block (issue #52 Stage 4). A named\npreset, not the raw policy struct: `mantra_engine::composed_latent_treatment`'s own module doc\nstates its policy has no default by design (\"the constructor names one policy, it does not\nimpose it\"), which would conflict with `RuntimePolicy: Default`. This field is consulted only\nby forward-evaluation paths — the occasion-level fitter is fixed to `JointLaplace`\nregardless of this setting, since its gradient/Hessian closure is mathematically defined only\nunder that exact treatment (the composed policy's screening/carry-over switches make the\npopulation objective piecewise in theta, non-differentiable at switch boundaries).",
       "oneOf": [
         {
           "const": "production",
@@ -1391,7 +1391,7 @@
         "occasion_latent_treatment": {
           "$ref": "#/$defs/OccasionLatentTreatmentMode",
           "default": "production",
-          "description": "Which latent treatment a pure forward evaluation uses for an occasion-block model (issue\n#52 Stage 4). See [`OccasionLatentTreatmentMode`]'s own doc comment for why this does not\napply to `mantra fit-occasion`."
+          "description": "Which latent treatment a pure forward evaluation uses for an occasion-block model (issue\n#52 Stage 4). See [`OccasionLatentTreatmentMode`]'s own doc comment for why this does not\napply to the occasion-level fit."
         },
         "retry_captured_subjects": {
           "default": true,

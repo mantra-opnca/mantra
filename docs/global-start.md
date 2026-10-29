@@ -267,8 +267,8 @@ candidate (`search-archive.ndjson`, header first, hashed in the report).
   polish, with a budget other than its number of starts, or with more representatives than starts;
 - on an unpolished search, any local-step knob (`stopping`, `saddle_audit`, `latent_coordinates`,
   `fixed_effect_metric`), which it would drop;
-- occasion, group and group-chain plans (as every catalog optimizer refuses them), population
-  mixtures and FREM (v1).
+- occasion, group and group-chain plans (which only `rtr` fits, through each structure's
+  trust-region fitter; issue #185), population mixtures and FREM (v1).
 
 ## Prior art (no methodological novelty is claimed)
 

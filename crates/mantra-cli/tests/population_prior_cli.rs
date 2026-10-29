@@ -211,7 +211,7 @@ fn a_single_tier_group_fit_records_and_bundles_its_population_prior() {
     let bundle = dir.join("bundle");
     let output = dir.join("fit.json");
     let run = mantra(&[
-        "fit-group",
+        "fit",
         "fixtures/one_compartment_iv_bolus_group_only.model.json",
         "fixtures/one_compartment_iv_bolus_group_iov.events.json",
         "--max-iterations",

@@ -15,8 +15,8 @@ do not change.
 
 A rule an optimizer family never reads is an error naming the rule, not ignored: Armijo constants for
 a trust-region fitter, an acceptance ratio or radius bound for a line-search one, and the step gate
-for anything but the shared trust-region controller (which `fit-occasion`, `fit-group`,
-`fit-group-occasion` and the group chain share with `rtr`).
+for anything but the shared trust-region controller (which the occasion, group, group-occasion and
+group-chain fitters share with `rtr`; `mantra fit` runs them through `rtr` on such a plan).
 
 ## What each rule does
 
