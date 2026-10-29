@@ -622,6 +622,9 @@
   "occasion-logdet-backend-spike": {
    "class": "default"
   },
+  "occasion-metric-density": {
+   "class": "default"
+  },
   "omega-conditioning": {
    "class": "core"
   },

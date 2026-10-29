@@ -56,6 +56,42 @@ use crate::{
 };
 use mantra_information::block_evaluations::of_occasion_evaluation;
 
+/// The six cross blocks among Omega, Pi, Rho and the residual, each oriented as
+/// `OccasionExpectedInformationBlocks` gives it (the first-named block's rows).
+struct OccasionCrossBlocks {
+    omega_pi: Vec<Vec<f64>>,
+    omega_rho: Vec<Vec<f64>>,
+    omega_residual: Vec<Vec<f64>>,
+    pi_rho: Vec<Vec<f64>>,
+    pi_residual: Vec<Vec<f64>>,
+    residual_rho: Vec<Vec<f64>>,
+}
+
+impl OccasionCrossBlocks {
+    /// Writes each block and its transpose into `g`, whose diagonal blocks have the lengths
+    /// `[fixed, omega, pi, rho, residual]`.
+    fn place(&self, g: &mut [Vec<f64>], lengths: [usize; 5]) {
+        let omega = lengths[0];
+        let pi = omega + lengths[1];
+        let rho = pi + lengths[2];
+        let residual = rho + lengths[3];
+        let mut set = |rows: usize, columns: usize, block: &[Vec<f64>]| {
+            for (i, row) in block.iter().enumerate() {
+                for (j, value) in row.iter().enumerate() {
+                    g[rows + i][columns + j] = *value;
+                    g[columns + j][rows + i] = *value;
+                }
+            }
+        };
+        set(omega, pi, &self.omega_pi);
+        set(omega, rho, &self.omega_rho);
+        set(omega, residual, &self.omega_residual);
+        set(pi, rho, &self.pi_rho);
+        set(pi, residual, &self.pi_residual);
+        set(residual, rho, &self.residual_rho);
+    }
+}
+
 /// The block-diagonal `[fixed; omega; pi; rho; residual]` expected-information metric for an
 /// occasion-aware model (issue #52 Stage 4 Gate B; the Rho block added by issue #81 Stage 2a
 /// phase 4) — the occasion-fit analogue of `crate::rbfgs::assemble_metric`, using
@@ -84,12 +120,21 @@ fn assemble_occasion_metric(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     config: &FitConfig,
+    density: OccasionMetricDensity,
     cache: Option<&OccasionSubjectModeCache>,
     prior: Option<&crate::population_prior::BoundPopulationPrior>,
 ) -> Result<(Vec<Vec<f64>>, Vec<Vec<f64>>)> {
-    let (fixed_block, omega_block, pi_block, rho_block, residual_block) = if model
+    let (fixed_block, omega_block, pi_block, rho_block, residual_block, crosses) = if model
         .uses_monte_carlo_information()
     {
+        if density == OccasionMetricDensity::Dense {
+            return Err(MantraError::Validation(
+                "the dense occasion metric does not apply to a plan whose likelihood has no usable \
+                 per-record Fisher weight: its metric is the diagonal blocks of a Monte Carlo score \
+                 outer product, which has no cross blocks"
+                    .into(),
+            ));
+        }
         // No usable per-record Fisher weight (a hidden-Markov chain, or a family with no closed
         // form): the block-diagonal metric is the diagonal blocks of the Monte Carlo score outer
         // product of the occasion-aware closure (issue #82, stage 7g). Issue #81 Stage 2a phase 4:
@@ -104,7 +149,7 @@ fn assemble_occasion_metric(
             )));
         }
         let mc = crate::monte_carlo_metric(model, population, policy)?;
-        (mc.fixed, mc.omega, mc.pi, Vec::new(), mc.residual)
+        (mc.fixed, mc.omega, mc.pi, Vec::new(), mc.residual, None)
     } else {
         let mut blocks = occasion_expected_information_blocks_cached(
             model,
@@ -175,9 +220,24 @@ fn assemble_occasion_metric(
             &chart_units_in(model, &[ChartBlock::Residual])?,
             &crate::RESIDUAL_METRIC_ASSEMBLIES,
         );
-        (blocks.fixed, omega, pi, rho, blocks.residual)
+        let crosses = (density == OccasionMetricDensity::Dense).then_some(OccasionCrossBlocks {
+            omega_pi: blocks.omega_pi_cross,
+            omega_rho: blocks.omega_rho_cross,
+            omega_residual: blocks.omega_residual_cross,
+            pi_rho: blocks.pi_rho_cross,
+            pi_residual: blocks.pi_residual_cross,
+            residual_rho: blocks.residual_rho_cross,
+        });
+        (blocks.fixed, omega, pi, rho, blocks.residual, crosses)
     };
-    // Chart order `[fixed; omega; pi; rho; residual]`, cross blocks dropped.
+    // Chart order `[fixed; omega; pi; rho; residual]`.
+    let lengths = [
+        fixed_block.len(),
+        omega_block.len(),
+        pi_block.len(),
+        rho_block.len(),
+        residual_block.len(),
+    ];
     let mut g = place_blocks(&[
         fixed_block,
         omega_block,
@@ -185,6 +245,11 @@ fn assemble_occasion_metric(
         rho_block,
         residual_block,
     ]);
+    // The dense metric's cross blocks, after each diagonal block's uninformed coordinates were
+    // lifted (a larger diagonal keeps the matrix positive semidefinite) and before the prior.
+    if let Some(crosses) = crosses {
+        crosses.place(&mut g, lengths);
+    }
     // A population prior's positive semidefinite metric (issue #202), before an uninformed
     // coordinate is refused: the prior informs it.
     if let Some(prior) = prior {
@@ -258,6 +323,40 @@ pub struct OccasionFitConfig {
     pub fit: FitConfig,
     pub inner: OccasionInnerTreatment,
     pub logdet_gradient: LogdetGradientCandidate,
+    /// Which cross blocks the trust region's metric keeps (issue #185). Absent from a written
+    /// configuration when it is the default.
+    #[serde(default, skip_serializing_if = "OccasionMetricDensity::is_default")]
+    pub metric_density: OccasionMetricDensity,
+}
+
+/// The occasion fit's metric: its diagonal blocks alone, or with the cross blocks among the
+/// covariance and residual coordinates that the expected information already computes (issue
+/// #185). Neither has a block between the fixed effects and a covariance: the expected
+/// information at `latent = 0` has none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OccasionMetricDensity {
+    /// `[fixed; omega; pi; rho; residual]`, every cross block dropped.
+    #[default]
+    BlockDiagonal,
+    /// The fixed block, and one dense block over `[omega; pi; rho; residual]` with the six cross
+    /// blocks among them. Refused on a plan whose metric is a Monte Carlo score outer product,
+    /// which keeps only its diagonal blocks.
+    Dense,
+}
+
+impl OccasionMetricDensity {
+    pub fn is_default(&self) -> bool {
+        *self == Self::BlockDiagonal
+    }
+
+    /// The name a command line and a request use.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::BlockDiagonal => "block-diagonal",
+            Self::Dense => "dense",
+        }
+    }
 }
 
 /// Work counters an outer-loop comparison reads (issue #21's cost metrics).
@@ -683,6 +782,7 @@ impl<'a> OccasionProblem<'a> {
             population,
             policy,
             &config.fit,
+            config.metric_density,
             seeds_for_metric.as_ref(),
             prior.as_ref().map(|prior| &prior.bound),
         )?;
@@ -746,6 +846,7 @@ impl OccasionProblem<'_> {
             self.population,
             self.policy,
             &self.config.fit,
+            self.config.metric_density,
             seeds_for_metric.as_ref(),
             self.prior.as_ref().map(|prior| &prior.bound),
         )?;
@@ -1092,29 +1193,36 @@ default; omega/pi fallback step {fallback_step:e})"
         policy.generic_ode_solver,
     )
     .ok();
+    let metric_shape = {
+        let rho = if model.period_block.is_some() {
+            "; rho"
+        } else {
+            ""
+        };
+        let kind = if monte_carlo_assemblies > 0 {
+            "Monte Carlo score outer product"
+        } else {
+            "expected-information"
+        };
+        match config.metric_density {
+            OccasionMetricDensity::BlockDiagonal => format!(
+                "block-diagonal [fixed; omega; pi{rho}; residual] {kind} metric, cross blocks dropped"
+            ),
+            OccasionMetricDensity::Dense => format!(
+                "[fixed] and dense [omega; pi{rho}; residual] {kind} metric, every cross block among \
+                 the covariance and residual coordinates kept, none with the fixed effects"
+            ),
+        }
+    };
     let mut result = OccasionFitResult {
-        optimizer: format!(
-            "rtr[occasion; {}]",
-            config.inner.label()
-        ),
+        optimizer: format!("rtr[occasion; {}]", config.inner.label()),
         metric: format!(
-            "riemannian trust region (block-diagonal [fixed; omega; pi{}; residual] {} \
-             metric, cross blocks dropped) on log-fixed x log-Cholesky-Omega \
+            "riemannian trust region ({metric_shape}) on log-fixed x log-Cholesky-Omega \
              x log-Cholesky-Pi{} x log-residual; objective: LaplaceContinuous under exact \
              joint_laplace over [eta; kappa{}]; model Hessian: exact conditional-term \
-             implicit-function-theorem curvature plus a symmetric-rank-one secant estimate of the Laplace \
-             log-determinant curvature; \
-             log-determinant gradient: {logdet}; inner treatment: {}{fixed_metric_note}",
-            if model.period_block.is_some() {
-                "; rho"
-            } else {
-                ""
-            },
-            if monte_carlo_assemblies > 0 {
-                "Monte Carlo score outer product"
-            } else {
-                "expected-information"
-            },
+             implicit-function-theorem curvature plus a symmetric-rank-one secant estimate of the \
+             Laplace log-determinant curvature; log-determinant gradient: {logdet}; inner \
+             treatment: {}{fixed_metric_note}",
             if model.period_block.is_some() {
                 " x log-Cholesky-Rho"
             } else {
@@ -1536,6 +1644,7 @@ pub(crate) mod tests {
             logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
                 step: 1e-4,
             },
+            metric_density: Default::default(),
         }
     }
 
@@ -1943,8 +2052,16 @@ pub(crate) mod tests {
             None,
         )
         .unwrap();
-        let (g, lower) =
-            assemble_occasion_metric(&model, &population, &policy, &fit, None, None).unwrap();
+        let (g, lower) = assemble_occasion_metric(
+            &model,
+            &population,
+            &policy,
+            &fit,
+            OccasionMetricDensity::BlockDiagonal,
+            None,
+            None,
+        )
+        .unwrap();
 
         let p = blocks.fixed.len();
         let o = blocks.omega.len();
@@ -2015,6 +2132,89 @@ pub(crate) mod tests {
             for j in p + o + k..d {
                 assert_eq!(g[i][j], 0.0, "pi x residual at ({i},{j})");
                 assert_eq!(g[j][i], 0.0, "residual x pi at ({j},{i})");
+            }
+        }
+    }
+
+    /// The dense metric (issue #185) is the block-diagonal one with the cross blocks among Omega,
+    /// Pi and the residual written into both triangles at their offsets, oriented as the
+    /// expected-information blocks give them, and still nothing between the fixed effects and
+    /// another block: checked against a hand-assembled `[omega; pi; residual]` matrix.
+    #[test]
+    fn dense_metric_writes_every_covariance_and_residual_cross_block_and_none_with_the_fixed_effects(
+    ) {
+        let model = iov_plan(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4);
+        let population = synthetic_cohort(&model, 8);
+        let policy = policy();
+        let fit = FitConfig::default();
+        let blocks = mantra_information::occasion_expected_information_blocks_cached(
+            &model,
+            &population,
+            &policy,
+            fit.finite_difference_step,
+            None,
+        )
+        .unwrap();
+        let assemble = |density| {
+            assemble_occasion_metric(&model, &population, &policy, &fit, density, None, None)
+                .unwrap()
+                .0
+        };
+        let diagonal = assemble(OccasionMetricDensity::BlockDiagonal);
+        let dense = assemble(OccasionMetricDensity::Dense);
+        let (p, o, k, r) = (
+            blocks.fixed.len(),
+            blocks.omega.len(),
+            blocks.pi.len(),
+            blocks.residual.len(),
+        );
+        assert!(blocks.rho.is_empty());
+        let d = p + o + k + r;
+        assert_eq!(dense.len(), d);
+        // `[omega; pi; residual]` by hand, from the blocks' own orientation.
+        let mut expected = vec![vec![0.0; o + k + r]; o + k + r];
+        let mut put = |rows: usize, columns: usize, block: &[Vec<f64>], mirror: bool| {
+            for (i, row) in block.iter().enumerate() {
+                for (j, value) in row.iter().enumerate() {
+                    expected[rows + i][columns + j] = *value;
+                    if mirror {
+                        expected[columns + j][rows + i] = *value;
+                    }
+                }
+            }
+        };
+        put(0, 0, &blocks.omega, false);
+        put(o, o, &blocks.pi, false);
+        put(o + k, o + k, &blocks.residual, false);
+        put(0, o, &blocks.omega_pi_cross, true);
+        put(0, o + k, &blocks.omega_residual_cross, true);
+        put(o, o + k, &blocks.pi_residual_cross, true);
+        assert!(
+            blocks.omega_pi_cross[0][0].abs() > 0.0,
+            "the fixture must have an Omega x Pi cross term for the check to bite"
+        );
+        for i in 0..d {
+            for j in 0..d {
+                if i < p || j < p {
+                    // The fixed block is the block-diagonal metric's, and nothing joins it to
+                    // another block.
+                    assert_eq!(
+                        dense[i][j], diagonal[i][j],
+                        "fixed row or column at ({i},{j})"
+                    );
+                    if (i < p) != (j < p) {
+                        assert_eq!(dense[i][j], 0.0, "fixed x other at ({i},{j})");
+                    }
+                } else if i == j {
+                    // The diagonal is the block-diagonal metric's (lift and ridge included).
+                    assert_eq!(dense[i][j], diagonal[i][j], "diagonal at {i}");
+                } else {
+                    assert_eq!(
+                        dense[i][j],
+                        expected[i - p][j - p],
+                        "covariance and residual block at ({i},{j})"
+                    );
+                }
             }
         }
     }
@@ -2155,8 +2355,16 @@ pub(crate) mod tests {
         assert_eq!(blocks.occasion_groups, 16);
         assert!(blocks.pi[0][0] < 1e-12, "{}", blocks.pi[0][0]);
         crate::clear_closure_cache();
-        let (g, _) =
-            assemble_occasion_metric(&model, &population, &policy, &fit, None, None).unwrap();
+        let (g, _) = assemble_occasion_metric(
+            &model,
+            &population,
+            &policy,
+            &fit,
+            OccasionMetricDensity::BlockDiagonal,
+            None,
+            None,
+        )
+        .unwrap();
         let at = blocks.fixed.len() + blocks.omega.len();
         let expected = 2.0 * blocks.occasion_groups as f64;
         assert!(
@@ -2450,8 +2658,16 @@ pub(crate) mod tests {
             None,
         )
         .unwrap();
-        let (g, lower) =
-            assemble_occasion_metric(&model, &population, &policy, &fit, None, None).unwrap();
+        let (g, lower) = assemble_occasion_metric(
+            &model,
+            &population,
+            &policy,
+            &fit,
+            OccasionMetricDensity::BlockDiagonal,
+            None,
+            None,
+        )
+        .unwrap();
 
         let p = blocks.fixed.len();
         let o = blocks.omega.len();

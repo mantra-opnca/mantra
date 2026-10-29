@@ -1361,6 +1361,7 @@ fn generality_evidence() -> Value {
             mantra_information::LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
                 step: 1e-4,
             },
+        metric_density: Default::default(),
     };
     let value_of = |plan: &ExecutableModelPlan, id: &str| -> f64 {
         plan.fixed_parameter_values()

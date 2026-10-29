@@ -290,6 +290,14 @@
   "write": true
  },
  {
+  "script": "render_occasion_metric_density.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/occasion_metric_density/reports/occasion_metric_density.json"
+  ]
+ },
+ {
   "script": "render_ode.py",
   "args": [],
   "write": true

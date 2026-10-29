@@ -312,6 +312,7 @@ fn run_occasion_arm(
         logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
             step: 1e-4,
         },
+        metric_density: Default::default(),
     };
     let fit_result = match fit_trust_region_occasion(plan, population, policy, &config) {
         Ok(result) => result,

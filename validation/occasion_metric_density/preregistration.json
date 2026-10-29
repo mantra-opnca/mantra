@@ -1,0 +1,20 @@
+{
+  "issue": 185,
+  "question": "Should the occasion fit's trust-region metric keep the cross blocks among Omega, Pi, Rho and the residual that its expected information already computes?",
+  "densities": ["block-diagonal", "dense"],
+  "threads": 4,
+  "fixtures": [
+    {"id": "iov_formulation", "model": "fixtures/one_compartment_oral_iov_formulation.model.json", "events": "fixtures/one_compartment_oral_iov.events.json", "max_iterations": 300},
+    {"id": "iov_lumped_initial_occasion", "model": "validation/iov_lumped_eta/fixtures/initial_occasion.model.json", "events": "validation/iov_lumped_eta/fixtures/population.events.json", "max_iterations": 300},
+    {"id": "period_recovery", "model": "validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json", "events": "validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json", "max_iterations": 300},
+    {"id": "kappa_identity", "model": "validation/random_effect_transforms/kappa/fixtures/identity.model.json", "events": "validation/random_effect_transforms/kappa/fixtures/events.json", "max_iterations": 500},
+    {"id": "kappa_declared_shash", "model": "validation/random_effect_transforms/kappa/fixtures/declared_shash.model.json", "events": "validation/random_effect_transforms/kappa/fixtures/events.json", "max_iterations": 500},
+    {"id": "kappa_declared_tukey_g_h", "model": "validation/random_effect_transforms/kappa/fixtures/declared_tukey_g_h.model.json", "events": "validation/random_effect_transforms/kappa/fixtures/events.json", "max_iterations": 500}
+  ],
+  "rule": {
+    "objective_tolerance": 1e-3,
+    "iteration_ratio_limit": 1.10,
+    "shash_fixture": "kappa_declared_shash",
+    "statement": "Dense becomes the default only if all four hold: (1) on every fixture where both densities converge, their objectives agree within objective_tolerance (absolute); (2) on every such fixture, dense takes at most iteration_ratio_limit times block-diagonal's iterations; (3) dense converges on every fixture where block-diagonal converges; (4) dense either takes less total wall time over the fixtures where both converge, or converges shash_fixture where block-diagonal does not. Otherwise block-diagonal stays the default."
+  }
+}

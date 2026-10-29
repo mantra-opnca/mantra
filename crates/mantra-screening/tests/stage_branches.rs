@@ -1246,6 +1246,7 @@ fn an_occasion_level_fit_with_a_refused_uncertainty_request_keeps_its_fit_and_na
             mantra_information::LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
                 step: 1e-4,
             },
+        metric_density: Default::default(),
     };
     let uncertainty = mantra_fit::occasion_uncertainty::OccasionParameterUncertaintyRequest {
         schema_version: "mantra.occasion-parameter-uncertainty-request/v0".into(),

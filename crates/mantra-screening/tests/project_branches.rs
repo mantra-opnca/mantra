@@ -516,6 +516,7 @@ fn an_occasion_level_candidate_is_not_recorded_without_the_occasion_fitters_conf
             mantra_information::LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
                 step: 1e-4,
             },
+        metric_density: Default::default(),
     };
     let fit = mantra_fit::AnyFitResult::from(
         mantra_fit::occasion_fit::fit_trust_region_occasion(

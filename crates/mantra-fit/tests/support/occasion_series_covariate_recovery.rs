@@ -299,6 +299,7 @@ pub fn fit_from(weights: Weights, start_cl: f64, start_theta: f64) -> FitSummary
             logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
                 step: 1e-4,
             },
+            metric_density: Default::default(),
         },
     )
     .unwrap_or_else(|e| panic!("the occasion fit failed: {e}"));

@@ -1485,6 +1485,7 @@ fn workload_run(
                             LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
                                 step: 1e-4,
                             },
+                        metric_density: Default::default(),
                     },
                 )
                 .expect("occasion fit");

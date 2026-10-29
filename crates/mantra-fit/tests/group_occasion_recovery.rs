@@ -87,6 +87,7 @@ fn naive_occasion_only_control_misattributes_the_group_variance_to_the_subject_t
         logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
             step: 1e-4,
         },
+        metric_density: Default::default(),
     };
     let naive_result = fit_trust_region_occasion(&naive_start, &population, &policy, &naive_config)
         .expect("the naive occasion-only fit runs to completion");
@@ -288,6 +289,7 @@ fn naive_controls_misattribute_the_group_and_period_variance() {
         logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
             step: 1e-4,
         },
+        metric_density: Default::default(),
     };
     let naive_group_result = fit_trust_region_occasion(
         &naive_group_start,

@@ -91,6 +91,7 @@ fn a_chain_with_iov_fits_through_the_occasion_fitter_with_the_monte_carlo_metric
         logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
             step: 1e-4,
         },
+        metric_density: Default::default(),
     };
     let fit = fit_trust_region_occasion(&initial, &population, &policy, &config)
         .expect("the occasion fitter runs on a chain");

@@ -521,6 +521,7 @@ impl OccasionObjectiveSpec {
                 mantra_information::LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
                     step: self.logdet_finite_difference_step,
                 },
+            metric_density: Default::default(),
         }
     }
 }

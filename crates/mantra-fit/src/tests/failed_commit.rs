@@ -275,6 +275,7 @@ fn a_failed_commit_leaves_the_occasion_fit_at_its_point() {
             logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
                 step: 1e-4,
             },
+            metric_density: Default::default(),
         };
         let start = || OccasionProblem::for_fit(&initial, &population, &policy, &config).unwrap();
         for stage in [Stage::Derivatives, Stage::Metric] {

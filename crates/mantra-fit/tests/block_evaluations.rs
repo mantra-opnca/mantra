@@ -56,6 +56,7 @@ fn fit(
                     logdet_gradient: LogdetGradientCandidate::CentralFiniteDifference {
                         step: LOGDET_STEP,
                     },
+                    metric_density: Default::default(),
                 },
             )
             .map(|fit| serde_json::to_value(fit).unwrap()),
@@ -185,6 +186,7 @@ fn a_trial_on_a_block_with_no_laplace_term_is_refused_by_name_and_the_fit_goes_o
                 logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
                     step: LOGDET_STEP,
                 },
+                metric_density: Default::default(),
             },
         )
         .unwrap(),

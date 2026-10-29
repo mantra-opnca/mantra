@@ -504,6 +504,7 @@ fn fit_any_runs_each_structure_with_its_own_fitter() {
                 mantra_information::LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
                     step: 1e-4,
                 },
+            metric_density: Default::default(),
         },
     )
     .unwrap();
@@ -644,6 +645,15 @@ fn a_request_the_structured_fitters_would_not_read_is_refused() {
         error.to_string().contains("an occasion inner treatment"),
         "{error}"
     );
+    let dense = any_fit::LatentStructureSettings {
+        occasion_metric: Some(occasion_fit::OccasionMetricDensity::Dense),
+        ..Default::default()
+    };
+    let error = resolve(&group, &policy, &config, &dense);
+    assert!(
+        error.to_string().contains("an occasion metric density"),
+        "{error}"
+    );
     let error = resolve(
         &group,
         &policy,
@@ -661,6 +671,13 @@ fn a_request_the_structured_fitters_would_not_read_is_refused() {
     let (occasion, _) = occasion_plan();
     // The occasion fitter reads its inner treatment and its metric's fixed-effect block.
     assert!(AnyFitConfig::resolve(OptimizerKind::Rtr, &occasion, &policy, &config, &inner).is_ok());
+    match AnyFitConfig::resolve(OptimizerKind::Rtr, &occasion, &policy, &config, &dense).unwrap() {
+        AnyFitConfig::Occasion(resolved) => assert_eq!(
+            resolved.metric_density,
+            occasion_fit::OccasionMetricDensity::Dense
+        ),
+        other => panic!("an occasion plan resolved to {other:?}"),
+    }
     for (policy, named) in [
         (
             RuntimePolicy {

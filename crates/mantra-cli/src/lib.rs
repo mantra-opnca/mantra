@@ -1330,6 +1330,13 @@ enum Command {
         /// The mode-search cap of `--inner-treatment inexact-inner`; refused without it.
         #[arg(long)]
         inexact_inner_max_iterations: Option<usize>,
+        /// Issue #185: the occasion-level fit's trust-region metric: `block-diagonal` (the
+        /// default; every cross block dropped) or `dense` (the cross blocks among Omega, Pi, Rho
+        /// and the residual kept). Refused for a plan without an occasion-level block, and `dense`
+        /// for one whose metric is a Monte Carlo score outer product. See
+        /// `validation/occasion_metric_density/README.md`.
+        #[arg(long, value_parser = ["block-diagonal", "dense"])]
+        occasion_metric: Option<String>,
         /// Issue #185: the central finite-difference step of the Laplace log-determinant's
         /// gradient in the occasion- and group-level fits (default 1e-4; the occasion fit
         /// differences along the mode's linearized path, issue #257). Refused for a
@@ -5927,6 +5934,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             population_prior,
             inner_treatment,
             inexact_inner_max_iterations,
+            occasion_metric,
             logdet_finite_difference_step,
             output,
             bundle,
@@ -5988,6 +5996,10 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     inner_treatment.as_deref(),
                     inexact_inner_max_iterations,
                 )?,
+                occasion_metric: occasion_metric.as_deref().map(|name| match name {
+                    "dense" => fit::occasion_fit::OccasionMetricDensity::Dense,
+                    _ => fit::occasion_fit::OccasionMetricDensity::BlockDiagonal,
+                }),
                 logdet_step: logdet_finite_difference_step,
             };
             if structure != engine::LatentStructure::SingleLevel {

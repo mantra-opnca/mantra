@@ -429,6 +429,7 @@ fn main() {
         logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
             step: 1e-4,
         },
+        metric_density: Default::default(),
     };
 
     // ---- analytic covariance at truth, on the shared design ----

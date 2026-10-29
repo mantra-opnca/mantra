@@ -518,6 +518,7 @@ pub fn fit_occasion(kernel: Kernel, subjects: usize) -> FitSummary {
             logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
                 step: 1e-4,
             },
+            metric_density: Default::default(),
         },
     )
     .unwrap_or_else(|e| panic!("{}: the occasion fit failed: {e}", kernel.label()));

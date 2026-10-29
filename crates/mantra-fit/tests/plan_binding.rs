@@ -117,6 +117,7 @@ fn binding_covariates_shares_the_plan_and_scans_what_it_reads_once_per_body() {
         logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
             step: 1e-4,
         },
+        metric_density: Default::default(),
     };
     let (_, occasion) = counted(|| {
         fit_trust_region_occasion(

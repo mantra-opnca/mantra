@@ -351,6 +351,7 @@ fn main() {
                     },
                     inner,
                     logdet_gradient: candidate,
+                    metric_density: Default::default(),
                 };
                 let start = Instant::now();
                 match fit_trust_region_occasion(&start_plan, &cohort, &iov_policy, &fit_config) {

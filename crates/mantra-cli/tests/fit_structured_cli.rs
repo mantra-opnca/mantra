@@ -153,13 +153,61 @@ fn a_single_level_fit_is_tagged() {
     );
 }
 
+/// `--occasion-metric dense` keeps the occasion metric's cross blocks, and the result and its
+/// recorded configuration say so; the default writes no density.
+#[test]
+fn the_occasion_metric_density_is_named_in_the_result_and_the_configuration() {
+    for (flags, label, recorded) in [
+        (&[][..], "block-diagonal [fixed; omega; pi; residual]", None),
+        (
+            &["--occasion-metric", "dense"][..],
+            "[fixed] and dense [omega; pi; residual]",
+            Some("dense"),
+        ),
+    ] {
+        let dir = scratch(if recorded.is_some() {
+            "dense"
+        } else {
+            "diagonal"
+        });
+        let bundle = dir.join("bundle");
+        let mut args = vec![
+            "fit",
+            OCCASION_MODEL,
+            OCCASION_EVENTS,
+            "--max-iterations",
+            "1",
+            "--no-uncertainty",
+            "--bundle",
+            bundle.to_str().unwrap(),
+        ];
+        args.extend_from_slice(flags);
+        let output = mantra(&args);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let estimates = read(&bundle.join("estimates.json"));
+        let metric = estimates["metric"].as_str().unwrap();
+        assert!(metric.contains(label), "{metric}");
+        let configuration = read(&bundle.join("configuration.json"));
+        assert_eq!(
+            configuration.get("metric_density").and_then(Value::as_str),
+            recorded,
+            "{configuration}"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+}
+
 /// What the structured fitters would not read is refused by name, before any fit runs.
 #[test]
 fn what_a_structured_fit_would_not_read_is_refused_by_name() {
     let occasion = [OCCASION_MODEL, OCCASION_EVENTS];
     let group = [GROUP_MODEL, GROUP_EVENTS];
     let single = [SINGLE_MODEL, SINGLE_EVENTS];
-    let cases: [(&[&str; 2], &[&str], &str); 7] = [
+    let cases: [(&[&str; 2], &[&str], &str); 9] = [
         (
             &occasion,
             &["--optimizer", "bfgs"],
@@ -187,6 +235,16 @@ fn what_a_structured_fit_would_not_read_is_refused_by_name() {
             "--inexact-inner-max-iterations",
         ),
         (&occasion, &["--lanes", "4"], "a lane count"),
+        (
+            &single,
+            &["--occasion-metric", "dense"],
+            "an occasion metric density",
+        ),
+        (
+            &group,
+            &["--occasion-metric", "block-diagonal"],
+            "an occasion metric density",
+        ),
     ];
     for (plan, flags, named) in cases {
         let mut args = vec!["fit", plan[0], plan[1], "--max-iterations", "1"];

@@ -74,6 +74,7 @@ fn structured_report(layout: Layout, policy: &RuntimePolicy) -> Value {
                     logdet_gradient: LogdetGradientCandidate::CentralFiniteDifference {
                         step: LOGDET_STEP,
                     },
+                    metric_density: Default::default(),
                 },
             )
             .and_then(|fit| {

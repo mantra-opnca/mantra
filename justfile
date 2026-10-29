@@ -997,6 +997,14 @@ lower-laplace:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_lower_laplace.py .
     python3 validation/scripts/render_lower_laplace.py .
 
+# Issue #185: the occasion fit's metric, block-diagonal against dense, on the preregistered fixtures
+# (validation/occasion_metric_density/preregistration.json), one fit at a time; the rule written there decides
+# the default. Raw fits stay under target/occasion_metric_density/. On demand.
+occasion-metric-density:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/occasion_metric_density.py .
+    python3 validation/scripts/render_occasion_metric_density.py .
+
 # Issue #222's research pilot: the preregistered comparison of PriorMomentGaussianContinuous with the FO,
 # conditional FO and Laplace objectives against a resolved adaptive Gauss-Hermite reference
 # (validation/prior_moment_gaussian/preregistration.json). Data are drawn by the script, independently of

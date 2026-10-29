@@ -300,6 +300,7 @@ fn occasion_fit_config() -> OccasionFitConfig {
         logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
             step: 1e-4,
         },
+        metric_density: Default::default(),
     }
 }
 

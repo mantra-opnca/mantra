@@ -160,6 +160,7 @@ fn the_occasion_fitter_audits_each_subjects_joint_block() {
                         LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
                             step: 1e-4,
                         },
+                    metric_density: Default::default(),
                 },
             )
             .unwrap()

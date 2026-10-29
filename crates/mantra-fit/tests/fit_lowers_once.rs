@@ -149,6 +149,7 @@ fn every_fit_family_lowers_each_subjects_stream_once() {
                 logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
                     step: 1e-4,
                 },
+                metric_density: Default::default(),
             },
         )
         .unwrap();

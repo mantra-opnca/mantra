@@ -378,6 +378,7 @@ fn occasion_rows() -> Vec<Value> {
         logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
             step: 1e-4,
         },
+        metric_density: Default::default(),
     };
     let policy = RuntimePolicy {
         eta_tolerance: 1e-7,

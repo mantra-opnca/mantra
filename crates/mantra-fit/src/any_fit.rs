@@ -19,6 +19,7 @@ use crate::group_occasion_fit::{
 };
 use crate::occasion_fit::{
     fit_trust_region_occasion, OccasionFitConfig, OccasionFitResult, OccasionInnerTreatment,
+    OccasionMetricDensity,
 };
 use crate::population_prior::PopulationPriorRecord;
 use crate::{
@@ -41,7 +42,7 @@ use serde::{Deserialize, Serialize};
 pub const DEFAULT_LOGDET_STEP: f64 = 1e-4;
 
 /// What a structured fit is asked beyond the shared [`FitConfig`]: the occasion fitter's inner
-/// treatment and every structured fitter's log-determinant step. `None` is the fitter's default;
+/// treatment and metric density, and every structured fitter's log-determinant step. `None` is the fitter's default;
 /// a value given for a structure that does not read it is refused by name, never dropped.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct LatentStructureSettings {
@@ -49,6 +50,9 @@ pub struct LatentStructureSettings {
     /// [`OccasionInnerTreatment::WarmStartWithPredictor`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub occasion_inner: Option<OccasionInnerTreatment>,
+    /// The occasion fitter's metric density; default [`OccasionMetricDensity::BlockDiagonal`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub occasion_metric: Option<OccasionMetricDensity>,
     /// The central finite-difference step of the Laplace log-determinant's gradient; default
     /// [`DEFAULT_LOGDET_STEP`]. The occasion fitter differences along the mode's linearized path
     /// (`LinearizedModeCentralFiniteDifference`, issue #257).
@@ -129,6 +133,7 @@ impl AnyFitConfig {
                     mantra_information::LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
                         step: logdet_step,
                     },
+                metric_density: settings.occasion_metric.unwrap_or_default(),
             }),
             LatentStructure::Group => Self::Group(GroupFitConfig { fit, logdet_step }),
             LatentStructure::GroupChain => Self::GroupChain(GroupChainFitConfig { fit, logdet_step }),
@@ -178,6 +183,9 @@ fn settings_named(settings: &LatentStructureSettings) -> Vec<&'static str> {
     if settings.occasion_inner.is_some() {
         named.push("an occasion inner treatment");
     }
+    if settings.occasion_metric.is_some() {
+        named.push("an occasion metric density");
+    }
     if settings.logdet_step.is_some() {
         named.push("a log-determinant finite-difference step");
     }
@@ -206,6 +214,13 @@ fn validate_structured_request(
             "an occasion inner treatment",
             "only the occasion fitter searches each subject's [eta; kappa] mode in an outer \
              trust region it can warm-start",
+        );
+    }
+    if settings.occasion_metric.is_some() && structure != LatentStructure::Occasion {
+        return refuse(
+            "an occasion metric density",
+            "only the occasion fitter assembles an expected-information metric; the group-level \
+             fitters' metric is the identity",
         );
     }
     if !config.population_objective.is_default() {

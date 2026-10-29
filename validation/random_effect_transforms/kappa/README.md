@@ -156,9 +156,10 @@ The slow progress points to a ridge in `(CL, epsilon, delta, Pi)`; no committed 
 `tukey_g_h` (no `T(0)` shift) converges in 42 iterations, and the `iov_lumped` fit of the same model
 converges in 45.
 <!-- open-tail:end -->
-The occasion fitter's metric drops every
-cross block and excludes the Laplace log-determinant curvature; the fixed x `Pi` cross information is
-the untested suspect for this ridge. The verify script therefore asserts the objective
+The occasion fitter's default metric drops every
+cross block, and its model carries the Laplace log-determinant curvature only as a secant estimate
+(issue #246); the fixed x `Pi` cross information, which no metric density has
+(`validation/occasion_metric_density/README.md`), is the untested suspect for this ridge. The verify script therefore asserts the objective
 is within `1.0` of the `iov_lumped` optimum, not convergence, and records `converged` and the
 gradient norm in `reports/truth_recovery_summary.json`. Uncertainty for a kappa-transformed fit
 (`mantra fit --uncertainty-request` on an occasion-level plan) was not exercised here.

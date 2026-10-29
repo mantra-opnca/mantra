@@ -138,6 +138,7 @@ fn no_fit_family_enumerates_a_record_report_entry() {
                 logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
                     step: 1e-4,
                 },
+                metric_density: Default::default(),
             },
         )
         .unwrap();

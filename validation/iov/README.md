@@ -1383,7 +1383,9 @@ eta-only `PopulationEvaluation` a single-level `mantra fit` captures under `subj
 (`OccasionMetricField`/`estimate_occasion_parameter_uncertainty`,
 `validation/iov_uncertainty/README.md`). It defaults `--inner-treatment` to
 `warm-start-with-predictor`, matching `validation/iov_fitting/README.md` §4's own decided
-recommendation ("Gate B" there) rather than plain `warm-start`. `OccasionFitResult` also carries the
+recommendation ("Gate B" there) rather than plain `warm-start`. `--occasion-metric` picks its
+trust-region metric, `block-diagonal` or `dense` (`validation/occasion_metric_density/README.md`
+decides the default). `OccasionFitResult` also carries the
 fit's own final
 `occasion_population_evaluation` and a `diagnostics: Option<PopulationDiagnostics>` (computed the
 same way `fit_with_optimizer` auto-populates its own `diagnostics` field). Its bundle (command `fit`) captures `estimates.json`,

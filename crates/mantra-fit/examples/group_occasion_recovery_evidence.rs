@@ -182,6 +182,7 @@ fn fit_naive_summary(
         logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
             step: 1e-4,
         },
+        metric_density: Default::default(),
     };
     let result = fit_trust_region_occasion(&start, population, policy, &config)
         .expect("the naive occasion-only fit runs to completion");
@@ -338,6 +339,7 @@ fn fit_naive_occasion_period_summary(
         logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
             step: 1e-4,
         },
+        metric_density: Default::default(),
     };
     let result = fit_trust_region_occasion(&start, population, policy, &config)
         .expect("the naive occasion+period-only fit runs to completion");

@@ -629,6 +629,7 @@ fn stopping_cases(harness: &mut Harness) {
                         LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
                             step: LOGDET_STEP,
                         },
+                    metric_density: Default::default(),
                 },
             )
         });
@@ -653,6 +654,7 @@ fn stopping_cases(harness: &mut Harness) {
                         LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
                             step: LOGDET_STEP,
                         },
+                    metric_density: Default::default(),
                 },
             )
         });
@@ -726,6 +728,7 @@ fn occasion_cases(harness: &mut Harness) {
         logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
             step: LOGDET_STEP,
         },
+        metric_density: Default::default(),
     };
     for (inner, name) in [
         (OccasionInnerTreatment::ColdStart, "cold-start"),
