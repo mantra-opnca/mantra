@@ -188,7 +188,7 @@ on development seeds and sets the thresholds; the held-out phase runs only under
 ### Pilot
 
 <!-- study-pilot:start -->
-pilot phase, 20 replicates per scenario, protocol not frozen (sha256 91738ffe8378), 20.5 s.
+pilot phase, 20 replicates per scenario, protocol frozen (sha256 5a39ff4fc642), 16.1 s.
 
 | scenario | arm | converged of replicates | log CL: bias / RMSE / coverage | log V: bias / RMSE / coverage | log Ka: bias / RMSE / coverage | Ka variance: bias / RMSE | mean abs difference from pooled (log CL, log V, log Ka, three variances) |
 |---|---|---|---:|---:|---:|---:|---|
@@ -199,9 +199,11 @@ pilot phase, 20 replicates per scenario, protocol not frozen (sha256 91738ffe837
 | S2_conflicting | `mle` | 20/20 (0 failed, 0 unconverged) | +0.018 / 0.063 / 0.85 | -0.011 / 0.039 / 0.90 | +0.006 / 0.084 / 0.95 | -0.0035 / 0.0500 | - |
 | S2_conflicting | `naive_held` | 20/20 (0 failed, 0 unconverged) | +0.450 / 0.450 / 0.00 | +0.000 / 0.000 / 0.00 | +0.000 / 0.000 / 0.00 | +0.0034 / 0.0523 | - |
 | S3_sparse | `map` | 7/20 (8 failed, 5 unconverged) | -0.074 / 0.101 / 0.30 | -0.002 / 0.052 / 0.35 | -0.013 / 0.041 / 0.35 | -0.0756 / 0.0973 | - |
+| S3_sparse | `map_full` | 20/20 (0 failed, 0 unconverged) | +0.000 / 0.088 / 0.90 | +0.007 / 0.061 / 1.00 | +0.001 / 0.044 / 1.00 | -0.0095 / 0.0173 | - |
 | S3_sparse | `mle` | 4/20 (8 failed, 8 unconverged) | -0.045 / 0.084 / 0.15 | -0.261 / 0.441 / 0.10 | -0.490 / 0.683 / 0.10 | -0.0088 / 0.1157 | - |
 | S3_sparse | `naive_held` | 16/20 (0 failed, 4 unconverged) | +0.000 / 0.000 / 0.00 | +0.000 / 0.000 / 0.00 | +0.000 / 0.000 / 0.00 | -0.0669 / 0.1276 | - |
 | S4_prior_dominated | `map` | 19/20 (0 failed, 1 unconverged) | -0.010 / 0.051 / 0.95 | -0.021 / 0.043 / 0.85 | +0.005 / 0.025 / 0.95 | -0.0402 / 0.1183 | - |
+| S4_prior_dominated | `map_full` | 18/20 (0 failed, 2 unconverged) | -0.009 / 0.050 / 0.90 | -0.017 / 0.041 / 0.85 | +0.020 / 0.032 / 0.90 | -0.0054 / 0.0133 | - |
 | S4_prior_dominated | `mle` | 5/20 (0 failed, 15 unconverged) | -0.008 / 0.100 / 0.20 | +0.019 / 0.096 / 0.20 | +3.059 / 7.376 / 0.20 | -0.1600 / 0.1600 | - |
 | S4_prior_dominated | `naive_held` | 19/20 (1 failed, 0 unconverged) | +0.000 / 0.000 / 0.00 | +0.000 / 0.000 / 0.00 | +0.000 / 0.000 / 0.00 | -0.0367 / 0.0988 | - |
 | S5_misspecified | `map` | 20/20 (0 failed, 0 unconverged) | -0.015 / 0.055 / 0.95 | -0.009 / 0.028 / 1.00 | -0.008 / 0.067 / 1.00 | -0.0027 / 0.0488 | - |
@@ -213,6 +215,7 @@ pilot phase, 20 replicates per scenario, protocol not frozen (sha256 91738ffe837
 | S7_sequential | `map_chart` | 7/20 (3 failed, 10 unconverged) | -0.003 / 0.032 / 0.25 | +0.010 / 0.037 / 0.25 | +0.021 / 0.054 / 0.20 | -0.0799 / 0.1056 | 0.011 0.005 0.009 0.042 0.036 0.095 |
 | S7_sequential | `map_chart_omega_karlsson` | 16/20 (0 failed, 4 unconverged) | -0.000 / 0.037 / 0.80 | -0.003 / 0.043 / 0.60 | +0.017 / 0.062 / 0.75 | -0.0269 / 0.0451 | 0.005 0.003 0.009 0.008 0.004 0.013 |
 | S7_sequential | `map_chart_omega_n` | 15/20 (2 failed, 3 unconverged) | +0.002 / 0.037 / 0.70 | -0.002 / 0.044 / 0.55 | +0.024 / 0.060 / 0.70 | -0.0226 / 0.0439 | 0.006 0.003 0.010 0.008 0.004 0.010 |
+| S7_sequential | `map_full` | 20/20 (0 failed, 0 unconverged) | +0.005 / 0.034 / 1.00 | -0.003 / 0.039 / 0.80 | +0.012 / 0.058 / 1.00 | -0.0148 / 0.0423 | 0.002 0.001 0.002 0.004 0.002 0.005 |
 | S7_sequential | `map_natural` | 6/20 (2 failed, 12 unconverged) | -0.004 / 0.033 / 0.30 | -0.012 / 0.039 / 0.20 | +0.004 / 0.056 / 0.25 | -0.1207 / 0.1249 | 0.011 0.003 0.006 0.045 0.051 0.098 |
 | S7_sequential | `mle` | 1/20 (11 failed, 8 unconverged) | -0.000 / 0.000 / 0.05 | -0.002 / 0.002 / 0.05 | +0.005 / 0.005 / 0.05 | -0.1600 / 0.1600 | 0.035 0.023 0.089 0.053 0.059 0.119 |
 | S7_sequential | `pooled` | 20/20 (0 failed, 0 unconverged) | +0.005 / 0.034 / 1.00 | -0.002 / 0.039 / 0.90 | +0.013 / 0.058 / 1.00 | -0.0096 / 0.0426 | - |

@@ -70,15 +70,18 @@ def simulate(rng, subjects, times, theta, omega, sigma, first=0, ka_omega=None):
             "units": {"time": "h", "amount": "mg", "concentration": "mg/L"}, "records": records}
 
 
-def chart_prior(center, sd=PRIOR_SD, omega=None):
+def chart_prior(center, sd=PRIOR_SD, omega=None, sigma=None):
     """A chart-measure Gaussian on log CL, log V, log Ka, and optionally an inverse-Wishart per
-    effect (`omega`: {effect: (mode, df)})."""
+    effect (`omega`: {effect: (mode, df)}) and a lognormal on sigma (`sigma`: (median, gsd))."""
     factors = [{"kind": "multivariate_normal", "parameters": FIXED, "measure": "chart",
                 "charts": ["log_positive"] * 3, "mean": [math.log(center[p]) for p in FIXED],
                 "covariance": [[sd * sd if i == j else 0.0 for j in range(3)] for i in range(3)]}]
     for effect, (mode, df) in (omega or {}).items():
         factors.append({"kind": "inverse_wishart", "effects": [effect],
                         "input": {"convention": "mode", "matrix": [[mode]], "df": df}})
+    if sigma:
+        factors.append({"kind": "scalar", "parameter": "SIGMA_PROP", "measure": "natural",
+                        "family": {"kind": "lognormal", "median": sigma[0], "gsd": sigma[1]}})
     return {"schema_version": "mantra.population-prior/v1alpha1", "factors": factors}
 
 
@@ -122,8 +125,11 @@ class Runner:
 
     def prior_from(self, name, bundle, df_omega):
         out = self.work / f"{name}.prior.json"
-        args = [self.binary, "prior", "from-fit", bundle, "--model", MODEL,
-                "--map", "CL=CL", "--map", "V=V", "--map", "Ka=Ka", "--transport", df_omega["transport"],
+        maps = ["--map", "CL=CL", "--map", "V=V", "--map", "Ka=Ka"]
+        if df_omega.get("sigma"):
+            maps += ["--map", "SIGMA_PROP=SIGMA_PROP"]
+        args = [self.binary, "prior", "from-fit", bundle, "--model", MODEL, *maps,
+                "--transport", df_omega["transport"],
                 "--data-overlap", "disjoint-subjects", "--output", str(out)]
         for effect, df in df_omega.get("omega", {}).items():
             args += ["--omega", f"{effect}={effect}", "--omega-df", str(df)]
@@ -216,6 +222,8 @@ def run_replicate(runner, scenario, replicate, seed):
                 "map_chart": {"transport": "chart"},
                 "map_natural": {"transport": "natural"},
                 "map_chart_omega_n": {"transport": "chart", "omega": {e: n_a for e in EFFECTS}, "center": "nwpri"},
+                "map_full": {"transport": "chart", "omega": {e: n_a for e in EFFECTS}, "center": "nwpri",
+                             "sigma": True},
             }
             if all(karlsson.get(e) for e in EFFECTS):
                 arms["map_chart_omega_karlsson"] = {"transport": "chart", "center": "nwpri",
@@ -225,7 +233,8 @@ def run_replicate(runner, scenario, replicate, seed):
                 rows[arm] = (runner.fit(f"{tag}.{arm}", MODEL, b, prior=prior) if prior
                              else {"status": "failed", "error": [error]})
         else:
-            for arm in ["map_chart", "map_natural", "map_chart_omega_n", "map_chart_omega_karlsson"]:
+            for arm in ["map_chart", "map_natural", "map_chart_omega_n", "map_chart_omega_karlsson",
+                        "map_full"]:
                 rows[arm] = {"status": "failed", "error": ["study A's fit failed"]}
     else:
         events = runner.write(f"{tag}.events.json", simulate(rng, scenario["subjects"], times, theta,
@@ -234,6 +243,11 @@ def run_replicate(runner, scenario, replicate, seed):
         prior = runner.write(f"{tag}.prior.json", chart_prior(center, omega=omega_prior))
         rows["mle"] = runner.fit(f"{tag}.mle", MODEL, events)
         rows["map"] = runner.fit(f"{tag}.map", MODEL, events, prior=prior)
+        if scenario.get("full_prior_arm"):
+            full = runner.write(f"{tag}.full.prior.json", chart_prior(
+                center, omega={e: (TRUTH["omega"][k], 10.0) for k, e in enumerate(EFFECTS)},
+                sigma=(TRUTH["sigma"], 1.2)))
+            rows["map_full"] = runner.fit(f"{tag}.map_full", MODEL, events, prior=full)
         held_model = runner.write(f"{tag}.held.model.json", held(center))
         held_request = runner.write(f"{tag}.held.json", {
             "schema_version": "mantra.held-parameter-request/v1alpha1",

@@ -1,45 +1,115 @@
 {
  "schema": "mantra.population-prior-study-protocol/v1alpha1",
  "issue": 202,
- "frozen": false,
- "frozen_digest": null,
- "note": "Proposed before any held-out run; the thresholds are frozen with the project owner at gate G-P after the development pilot, and amendments are appended, never edited in place.",
- "amendments": [],
+ "frozen": true,
+ "frozen_digest": "5a39ff4fc64220c1836f4fc241165f857a35a73f341ce549a0bf1b738e7ade28",
+ "note": "Thresholds frozen by the project owner at gate G-P (2026-10-29) as proposed, after the development pilot; the held-out phase runs only under this frozen protocol.",
+ "amendments": [
+  {
+   "at": "gate G-P, before freezing (2026-10-29)",
+   "change": "a map_full arm added to S3, S4 and S7, every other arm kept",
+   "reason": "the development pilot showed every arm failing or unconverged in the sparse designs, where a prior on the fixed effects alone leaves Omega and sigma unidentified; the owner chose to separate a fixed-effect prior from a prior on every population parameter"
+  }
+ ],
  "model": "validation/population_prior/fixtures/oral_study.model.json",
- "truth": {"CL": 4.0, "V": 20.0, "Ka": 1.2, "omega_diagonal": [0.09, 0.04, 0.16], "sigma_prop": 0.15},
+ "truth": {
+  "CL": 4.0,
+  "V": 20.0,
+  "Ka": 1.2,
+  "omega_diagonal": [
+   0.09,
+   0.04,
+   0.16
+  ],
+  "sigma_prop": 0.15
+ },
  "prior": "a chart-measure Gaussian on (log CL, log V, log Ka), SD 0.15 each, independent; centred at the truth except where a scenario says otherwise; the naive control holds CL, V and Ka at the prior's centre",
  "scenarios": [
-  {"index": 1, "id": "S1_calibrated", "design": "rich", "subjects": 30,
-   "description": "prior-calibrated: each replicate's fixed effects drawn from the prior itself, so the posterior's intervals should cover at their nominal rate averaged over replicates"},
-  {"index": 2, "id": "S2_conflicting", "design": "rich", "subjects": 30,
-   "description": "conflicting: the prior's centre for CL three prior SDs from the truth"},
-  {"index": 3, "id": "S3_sparse", "design": "sparse", "subjects": 12,
-   "description": "sparse: 12 subjects, 2 samples each (1 and 8 h)"},
-  {"index": 4, "id": "S4_prior_dominated", "design": "late", "subjects": 30,
-   "description": "prior-dominated: samples from 6 h only, Ka weakly identified by the design"},
-  {"index": 5, "id": "S5_misspecified", "design": "rich", "subjects": 30,
-   "description": "misspecified family: each replicate's CL drawn around the prior centre with Student-t(3) tails (scaled to the prior's SD), the prior normal"},
-  {"index": 6, "id": "S6_boundary", "design": "rich", "subjects": 30,
-   "description": "boundary: the Ka variance 0.001 (near zero), an inverse-Wishart (mode reading, 0.05, df 10) on it beside the Gaussian"},
-  {"index": 7, "id": "S7_sequential", "design": "sparse", "subjects": 20, "subjects_a": 40,
-   "description": "sequential: study A (40 subjects, rich) fitted and converted by `prior from-fit`; study B (20 subjects, sparse) fitted under it (chart and natural transport; with Omega at df = 40, the subjects of A, and at Karlsson's df from A's SE) against B alone and the pooled fit"}
+  {
+   "index": 1,
+   "id": "S1_calibrated",
+   "design": "rich",
+   "subjects": 30,
+   "description": "prior-calibrated: each replicate's fixed effects drawn from the prior itself, so the posterior's intervals should cover at their nominal rate averaged over replicates"
+  },
+  {
+   "index": 2,
+   "id": "S2_conflicting",
+   "design": "rich",
+   "subjects": 30,
+   "description": "conflicting: the prior's centre for CL three prior SDs from the truth"
+  },
+  {
+   "index": 3,
+   "id": "S3_sparse",
+   "design": "sparse",
+   "subjects": 12,
+   "description": "sparse: 12 subjects, 2 samples each (1 and 8 h)",
+   "full_prior_arm": true
+  },
+  {
+   "index": 4,
+   "id": "S4_prior_dominated",
+   "design": "late",
+   "subjects": 30,
+   "description": "prior-dominated: samples from 6 h only, Ka weakly identified by the design",
+   "full_prior_arm": true
+  },
+  {
+   "index": 5,
+   "id": "S5_misspecified",
+   "design": "rich",
+   "subjects": 30,
+   "description": "misspecified family: each replicate's CL drawn around the prior centre with Student-t(3) tails (scaled to the prior's SD), the prior normal"
+  },
+  {
+   "index": 6,
+   "id": "S6_boundary",
+   "design": "rich",
+   "subjects": 30,
+   "description": "boundary: the Ka variance 0.001 (near zero), an inverse-Wishart (mode reading, 0.05, df 10) on it beside the Gaussian"
+  },
+  {
+   "index": 7,
+   "id": "S7_sequential",
+   "design": "sparse",
+   "subjects": 20,
+   "subjects_a": 40,
+   "description": "sequential: study A (40 subjects, rich) fitted and converted by `prior from-fit`; study B (20 subjects, sparse) fitted under it (chart and natural transport; with Omega at df = 40, the subjects of A, and at Karlsson's df from A's SE) against B alone and the pooled fit"
+  }
  ],
  "arms": {
   "mle": "no prior",
   "map": "the scenario's prior",
   "naive_held": "CL, V and Ka held at the prior's centre (the control a modeller reaches for)",
-  "pooled, map_chart, map_natural, map_chart_omega_n, map_chart_omega_karlsson": "S7 only"
+  "pooled, map_chart, map_natural, map_chart_omega_n, map_chart_omega_karlsson": "S7 only",
+  "map_full": "S3, S4: the scenario's Gaussian plus an inverse-Wishart on each variance (mode reading at the truth, df 10) and a lognormal on sigma (median 0.15, geometric SD 1.2); S7: study A's converted prior with sigma mapped as well and Omega carried at df = 40 (nwpri)"
  },
- "metrics": ["bias and RMSE of log CL, log V, log Ka, each variance and sigma", "95% Wald coverage of each log fixed effect from the covariance the arm is qualified by (posterior_local under a prior), every replicate in the denominator (a failed or unconverged fit is a miss), and among converged fits", "failures and unconverged fits per arm", "S7: mean absolute difference from the pooled fit", "median wall seconds per fit"],
+ "metrics": [
+  "bias and RMSE of log CL, log V, log Ka, each variance and sigma",
+  "95% Wald coverage of each log fixed effect from the covariance the arm is qualified by (posterior_local under a prior), every replicate in the denominator (a failed or unconverged fit is a miss), and among converged fits",
+  "failures and unconverged fits per arm",
+  "S7: mean absolute difference from the pooled fit",
+  "median wall seconds per fit"
+ ],
  "phases": {
-  "smoke": {"replicates": 2, "seed_base": 1000},
-  "pilot": {"replicates": 20, "seed_base": 2000},
-  "held_out": {"replicates": 200, "seed_base": 902202}
+  "smoke": {
+   "replicates": 2,
+   "seed_base": 1000
+  },
+  "pilot": {
+   "replicates": 20,
+   "seed_base": 2000
+  },
+  "held_out": {
+   "replicates": 200,
+   "seed_base": 902202
+  }
  },
  "thresholds": {
-  "D1_coverage_band": "proposed: S1 MAP coverage (every replicate in the denominator) of log CL, log V and log Ka each within [0.92, 0.975], the central 99% band of Binomial(200, 0.95)",
-  "D2_karlsson_margin": "proposed: Karlsson df offered as an opt-in conversion only if, on S7, its mean absolute difference from the pooled fit is within 10% of the df = N_A arm's for every variance and no worse for log CL, log V, log Ka",
-  "D3_transport_margin": "proposed: the default transport stays chart unless natural's mean absolute difference from the pooled fit is smaller by at least 0.05 pooled-fit units of each log fixed effect"
+  "D1_coverage_band": "S1 MAP coverage (every replicate in the denominator) of log CL, log V and log Ka each within [0.92, 0.975], the central 99% band of Binomial(200, 0.95)",
+  "D2_karlsson_margin": "Karlsson df offered as an opt-in conversion only if, on S7, its mean absolute difference from the pooled fit is within 10% of the df = N_A arm's for every variance and no worse for log CL, log V, log Ka",
+  "D3_transport_margin": "the default transport stays chart unless natural's mean absolute difference from the pooled fit is smaller by at least 0.05 pooled-fit units of each log fixed effect"
  },
  "decision_rule": "D1: if met, posterior_local is reported qualified as now; if not, posterior_local stays reported, and its intervals are named not calibrated in docs/population-priors.md. D2: if met, `prior from-fit --omega-df-from karlsson` is added as a declared, recorded opt-in; otherwise the caller's df stays the only input. D3: the transport default (there is none now; --transport is required) is documented from the result; required stays required.",
  "outcome": null
