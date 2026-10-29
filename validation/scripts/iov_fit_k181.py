@@ -4,7 +4,9 @@
 Fits `validation/iov_fitting/fixtures/large_scale_ka_occasion_initial.model.json` (the #16 cohort's
 starting model with an independent occasion-level `KAPPA_KA` at every dose) to the cohort's committed
 data (300 subjects, 181 doses each, simulated with no IOV) with the default occasion fitter, and writes
-`validation/iov_fitting/reports/k181_fit_summary.json`, stamped with the revision (issue #279). The
+`validation/iov_fitting/reports/k181_fit_summary.json`, stamped with the revision (issue #279) as it
+was when the fit started (the fit runs for most of an hour, and an edit made meanwhile cannot reach
+it), and refuses to write one if the checked-out commit changed during the run. The
 fit's own output, every subject's occasion evaluation included, stays under `target/iov_fit_k181/`.
 
     python3 validation/scripts/iov_fit_k181.py [ROOT] [--max-iterations N]
@@ -18,7 +20,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from evidence_provenance import stamp  # noqa: E402
+from evidence_provenance import provenance  # noqa: E402
 
 MODEL = "validation/iov_fitting/fixtures/large_scale_ka_occasion_initial.model.json"
 EVENTS = "validation/large_scale/fixtures/sparse_multidose_study.events.json"
@@ -35,6 +37,7 @@ def main():
     output = scratch / "fit.json"
     argv = [str(root / "target" / "release" / "mantra"), "fit", MODEL, EVENTS,
             "--max-iterations", str(args.max_iterations), "--no-uncertainty", "--output", str(output)]
+    at_start = provenance(root)
     start = time.perf_counter()
     completed = subprocess.run(argv, cwd=root, capture_output=True, text=True)
     wall = time.perf_counter() - start
@@ -67,7 +70,9 @@ def main():
         "trace": [{"iteration": it["iteration"], "objective": it["objective"], "gradient_norm": it["gradient_norm"],
                    "trust_region_radius": it.get("trust_region_radius")} for it in trace],
     }
-    stamp(summary, root)
+    if provenance(root)["head"] != at_start["head"]:
+        raise SystemExit("the checked-out commit changed during the fit; rerun it")
+    summary.update(at_start)
     path = root / "validation" / "iov_fitting" / "reports" / "k181_fit_summary.json"
     path.write_bytes((json.dumps(summary, indent=1) + "\n").encode())
     print(f"K = 181: converged {fit['converged']} in {len(trace)} iterations, objective {fit['objective']:.4f}, "

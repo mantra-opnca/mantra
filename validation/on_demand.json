@@ -625,6 +625,9 @@
   "occasion-logdet-backend-spike": {
    "class": "default"
   },
+  "occasion-iteration-cost-k181": {
+   "class": "record"
+  },
   "occasion-metric-density": {
    "class": "default"
   },

@@ -255,6 +255,34 @@ to experiment (for example on a cohort where the omega/pi columns dominate `thet
 fixed/residual columns this candidate accelerates are the minority, or to measure it end to end
 including the trace step), and is not recommended for production fitting.
 
+## Issue #193: is there a use for a `generic_ode` contraction?
+
+Issue #193 asks for the occasion-aware directional third-order contraction on `generic_ode`. The
+default fit has no consumer for it: since issue #257 the log-determinant gradient differences
+along the mode's linearized path and re-solves nothing, and neither contraction above beats even
+the re-solving finite difference on the analytical kernel. Its only possible consumer is an
+occasion version of the joint-simultaneous step, which would carry the latent coordinates as
+outer variables and so need the log-determinant's gradient with respect to them too, at points
+that are not modes. That step saves the inner mode searches and nothing else.
+
+**The rule, written before the measurement.** Build the `generic_ode` contraction and the occasion
+joint step only if both hold:
+
+1. the inner mode searches are at least half of an iteration of the K = 181 occasion fit
+   (`validation/iov_fitting/README.md` section 5); and
+2. on `generic_ode`, the finite-difference latent gradient of the log-determinant costs at least
+   three times the exact one, or its relative error at its best step exceeds `1e-4`.
+
+Otherwise #193 is closed with this section as the evidence. Condition 2's cost arm cannot hold by
+construction: along one latent direction the finite difference costs two second-order passes and
+the exact contraction one third-order pass, which does a second-order pass's work and more, so
+the finite difference is never three times dearer. Condition 2 is measured only if condition 1
+holds.
+
+<!-- issue-193:start -->
+Not measured yet (`just on-demand occasion-iteration-cost-k181`).
+<!-- issue-193:end -->
+
 ## Open leads
 
 - The trace-step cost above, which the benchmark does not yet include.
@@ -266,6 +294,7 @@ including the trace step), and is not recommended for production fitting.
 
 ```sh
 just occasion-logdet-backend-spike
+just on-demand occasion-iteration-cost-k181   # the issue #193 section
 ```
 
 (`cargo run -q --release -p mantra-fit --example occasion_logdet_backend_spike`.) The example prints

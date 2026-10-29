@@ -997,6 +997,13 @@ lower-laplace:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_lower_laplace.py .
     python3 validation/scripts/render_lower_laplace.py .
 
+# Issue #193 (via #185): where one iteration of the K = 181 occasion fit spends its time, against the rule in
+# validation/occasion_logdet_backend_spike/README.md ("Issue #193"). On demand (a few minutes).
+occasion-iteration-cost-k181:
+    cargo build --release -p mantra-fit --example occasion_iteration_cost
+    cargo run -q --release -p mantra-fit --example occasion_iteration_cost -- .
+    python3 validation/scripts/render_occasion_logdet_backend_spike.py .
+
 # Issue #185: the occasion fit at K = 181, `mantra fit` on the large-scale cohort's every-dose Ka model
 # (validation/iov_fitting/README.md section 5). On demand, heavy (about an hour: ~80 s per iteration).
 iov-fit-k181:

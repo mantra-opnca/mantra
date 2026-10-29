@@ -197,6 +197,42 @@ def verdict_block(report):
     ])
 
 
+def issue_193_block(layer):
+    """The #193 section from `reports/occasion_iteration_cost_k181.json`, or that it has not run."""
+    path = layer / "reports" / "occasion_iteration_cost_k181.json"
+    if not path.is_file():
+        return "Not measured yet (`just on-demand occasion-iteration-cost-k181`)."
+    r = json.loads(path.read_text())
+    if r.get("working_tree_dirty") is not False or not r.get("head"):
+        raise SystemExit(f"{path} is not stamped at a clean tree")
+    t = r["seconds"]
+    n = r["inner_newton_iterations"]
+    share = r["mode_search_share"]
+    if abs(share - (t["trial"] + 2 * t["at_mode"]) / t["iteration"]) > 1e-12:
+        raise SystemExit(f"{path}: the mode-search share is not the stated formula")
+    rows = [
+        ["cold population evaluation (every mode search from no seed)", f"{t['cold']:.1f}", str(n["cold"])],
+        ["evaluation seeded at its own modes", f"{t['at_mode']:.1f}", str(n["at_mode"])],
+        ["trial: 1% move, seeded at the modes", f"{t['trial']:.1f}", str(n["trial"])],
+        ["closure (gradient, conditional-term Hessian, log-determinant gradient)", f"{t['closure']:.1f}", ""],
+        ["metric (expected-information blocks)", f"{t['metric']:.1f}", ""],
+        ["**one iteration** (trial + closure + metric)", f"**{t['iteration']:.1f}**", ""],
+    ]
+    held = share >= 0.5
+    verdict = (
+        f"**Condition 1 {'holds' if held else 'does not hold'}**: the mode searches are "
+        f"{100 * share:.0f}% of an iteration (`(trial + 2 at_mode) / iteration`). "
+        + ("Condition 2 is measured next." if held else
+           "Issue #193 is closed: an occasion joint step would save at most that share of an iteration, "
+           "and condition 2 is not measured.")
+    )
+    return (f"Measured at `{r['head'][:10]}` (clean tree) on the K = 181 fixture's starting point, "
+            f"{r['subjects']} subjects, {r['threads']} threads "
+            f"(`cargo run --release -p mantra-fit --example occasion_iteration_cost`).\n\n"
+            + table(["step", "seconds", "inner Newton iterations"], ["---", "---:", "---:"], rows)
+            + "\n\n" + verdict)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -213,6 +249,7 @@ def main():
             "correctness-block-sparse": correctness_two_block(report),
             "cost-sweep": cost_two_block(report),
             "cost-verdict": verdict_block(report),
+            "issue-193": issue_193_block(layer),
         },
         args.check,
         "python3 validation/scripts/render_occasion_logdet_backend_spike.py",
