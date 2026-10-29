@@ -2994,8 +2994,8 @@ in issue #193)"
                 .into(),
         )),
         _ => Err(MantraError::Unsupported(
-            "occasion-aware execution is only implemented for the one-compartment analytical and \
-generic_ode kernels (issue #52 Stage 2)"
+            "the occasion-aware directional third-order contraction (issue #52 Stage 4 Gate A) is \
+only implemented for the one-compartment analytical kernel (issue #193)"
                 .into(),
         )),
     }
@@ -3175,8 +3175,7 @@ residual parameters (p + s = {})",
 /// trade-off this candidate was built to check.
 ///
 /// Analytical kernel only; `generic_ode` is rejected explicitly by
-/// [`occasion_aware_directed_third_order_pass`] rather than silently approximated (out of scope,
-/// tracked under issue #129).
+/// [`occasion_aware_directed_third_order_pass`] rather than silently approximated (issue #193).
 pub fn conditional_nll_occasion_aware_directional_third_order_contraction_block_sparse(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,

@@ -111,9 +111,10 @@ def header_block(report):
         + " The warm start needed one engine fix to work at all (§2.1).\n"
         f"- **The Laplace log-determinant gradient cannot be dropped.** With it excluded the fit "
         + ("never converges" if never else "converges")
-        + f" on {never} of {len(s)} cohorts{tail}. The central-finite-difference candidate is exact "
-        "enough (§1) and costs `2·theta_dim` warm re-solves per subject per closure; a scalable "
-        "directional form is Research Question A (§4)."
+        + f" on {never} of {len(s)} cohorts{tail}. The linearized-mode central-finite-difference "
+        "candidate (the default since issue #257) is exact enough (§1) and re-solves no mode: it "
+        "costs `2·theta_dim` second-order passes per subject per closure; a scalable directional "
+        "form is Research Question A (§4)."
     )
 
 

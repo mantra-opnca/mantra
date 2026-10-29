@@ -18,8 +18,12 @@ tolerance on a real carry-over fixture.
 Every figure on this page is rendered from `reports/occasion_logdet_backend_spike.json`, which the
 example binary writes, stamped with the revision it ran at (see [Regenerating](#regenerating)).
 
-- **Production path unchanged.** `LogdetGradientCandidate::CentralFiniteDifference` is the default
-  (`OccasionClosureSettings::default()`).
+- **Production path.** Since issue #257 the default (`OccasionClosureSettings::default()`) is
+  `LogdetGradientCandidate::LinearizedModeCentralFiniteDifference`, which differences the
+  log-determinant along the mode's linearized path and re-solves no mode. The "FD" every
+  measurement below compares against is the re-solving `CentralFiniteDifference`, kept as a
+  comparison arm; the default costs less than it, so neither contraction is closer to clearing the
+  cost bar than the ratios show.
 <!-- status:start -->
 - **Candidate 1, exact directional contraction (issue #52): rejected, measured negative.** Correct
   (9.6e-08 relative against an independent FD oracle) but slower than FD from K = 6 on (1.2× to 27.8×), with the
@@ -284,3 +288,6 @@ Not part of `just validation` (exploratory spike, not a scientific-invariant gat
   as an opt-in `LogdetGradientCandidate`; still slower than FD at K = 181; the `Grading::offset`
   aliasing bug fixed with it.
 - 2026-09-19 (`c6d19a15`): the occasion `generic_ode` third-order rejection points at issue #193.
+- 2026-10-04 (`a8c4e51d`, issue #257): the default candidate became
+  `LinearizedModeCentralFiniteDifference` (no mode re-solve); the measurements here are unchanged
+  and still compare against the re-solving candidate.

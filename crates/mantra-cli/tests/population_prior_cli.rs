@@ -187,3 +187,58 @@ fn a_prior_from_a_bundle_is_checked_recorded_and_refused_on_its_own_data() {
     assert!(!missing.status.success());
     assert!(String::from_utf8_lossy(&missing.stderr).contains("degrees of freedom"));
 }
+
+/// A single-tier group fit reads `--population-prior` as the chain fit does: the result records
+/// it and the bundle carries the document. The single-tier branch once dropped it silently.
+#[test]
+fn a_single_tier_group_fit_records_and_bundles_its_population_prior() {
+    let dir = std::env::temp_dir().join(format!("mantra-group-prior-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let prior = dir.join("prior.json");
+    std::fs::write(
+        &prior,
+        serde_json::to_vec(&serde_json::json!({
+            "schema_version": "mantra.population-prior/v1alpha1",
+            "factors": [
+                {"kind": "scalar", "parameter": "CL", "measure": "chart", "chart": "log_positive",
+                 "family": {"kind": "normal", "mean": 1.0, "dispersion": {"sd": 0.1}}}
+            ]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let bundle = dir.join("bundle");
+    let output = dir.join("fit.json");
+    let run = mantra(&[
+        "fit-group",
+        "fixtures/one_compartment_iv_bolus_group_only.model.json",
+        "fixtures/one_compartment_iv_bolus_group_iov.events.json",
+        "--max-iterations",
+        "4",
+        "--no-uncertainty",
+        "--population-prior",
+        prior.to_str().unwrap(),
+        "--bundle",
+        bundle.to_str().unwrap(),
+        "--output",
+        output.to_str().unwrap(),
+    ]);
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let fit: Value = serde_json::from_slice(&std::fs::read(&output).unwrap()).unwrap();
+    let record = &fit["population_prior"];
+    assert_eq!(record["objective"], "map(LaplaceContinuous)");
+    assert_eq!(record["components"]["total"], fit["objective"]);
+    let manifest: Value =
+        serde_json::from_slice(&std::fs::read(bundle.join("manifest.json")).unwrap()).unwrap();
+    assert!(manifest["artifacts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|a| a["kind"] == "population_prior"));
+    let _ = std::fs::remove_dir_all(&dir);
+}

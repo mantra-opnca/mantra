@@ -7211,6 +7211,9 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     stopping: stopping.policy()?,
                     conditional_hessian_flag_below: audit.conditional_hessian_flag_below,
                     covariance_pivot_floor: audit.covariance_pivot_floor,
+                    population_prior: population_prior
+                        .as_ref()
+                        .map(|(_, document)| document.clone()),
                     ..fit::FitConfig::default()
                 },
                 logdet_step: logdet_finite_difference_step,
@@ -7309,6 +7312,14 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                         .context("serialize group closures")?,
                 )
                 .with_counts(non_converged_groups, 0);
+                if let Some((bytes, _)) = &population_prior {
+                    builder = builder.with_artifact(
+                        "population-prior",
+                        "population-prior.json",
+                        "population_prior",
+                        bytes.clone(),
+                    );
+                }
                 if let (Some(request_document), Some(uncertainty)) =
                     (&uncertainty_request_document, &result.uncertainty)
                 {

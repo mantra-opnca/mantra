@@ -601,11 +601,12 @@ pub fn population_occasion_laplace_nll_closure(
             "population_occasion_laplace_nll_closure needs an occasion-level block".into(),
         )
     })?;
-    // Issue #81 axis 3 phase 8: the default CentralFiniteDifference logdet-gradient candidate
-    // routes entirely through evaluate_subject_occasion_aware_laplace_detailed_and_period and
-    // conditional_nll_occasion_aware_joint_gradient_hessian_and_period, both extended in phase 8b
-    // to resolve a residual-effect binding correctly. OccasionBlockDirectionalContraction (Gate A
-    // round 2, not the default and not CLI-reachable) still routes through
+    // Issue #81 axis 3 phase 8: the finite-difference logdet-gradient candidates (the default
+    // LinearizedModeCentralFiniteDifference, issue #257, and the re-solving CentralFiniteDifference)
+    // route through the occasion-aware evaluation and joint gradient/Hessian passes, extended in
+    // phase 8b to resolve a residual-effect binding correctly (the default is checked against
+    // finite differences of the objective with one below). OccasionBlockDirectionalContraction
+    // (Gate A round 2, not the default and not CLI-reachable) still routes through
     // conditional_nll_occasion_aware_directional_third_order_contraction_block_sparse, which was
     // not extended -- reject that specific combination explicitly rather than silently computing
     // against the unresolved base residual scale.
@@ -617,7 +618,7 @@ pub fn population_occasion_laplace_nll_closure(
         return Err(MantraError::Unsupported(
             "population_occasion_laplace_nll_closure's OccasionBlockDirectionalContraction logdet \
 gradient candidate does not support a residual-effect binding yet (issue #81 axis 3 phase 8); use \
-the default CentralFiniteDifference candidate instead"
+the default LinearizedModeCentralFiniteDifference candidate instead"
                 .into(),
         ));
     }
