@@ -346,7 +346,7 @@ fn prove(expression: &Expression, effect: &SemanticId) -> Option<ProvedForm> {
 
 /// The leaf kinds a data-only expression may not read: parameters, effects, states and every
 /// record-level leaf.
-const NOT_DATA: [&str; 19] = [
+const NOT_DATA: [&str; 20] = [
     "fixed",
     "random_effect",
     "transformed_random_effect",
@@ -366,6 +366,9 @@ const NOT_DATA: [&str; 19] = [
     "mixture_class_equals",
     "omega",
     "sigma",
+    // The event time varies within a subject (issue #303): a term reading it is never a
+    // subject-constant covariate term of the mu.
+    "time",
 ];
 
 fn reads_any_op(value: &Value, ops: &[&str]) -> bool {

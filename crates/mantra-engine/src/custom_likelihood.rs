@@ -34,6 +34,7 @@ fn record_branch<'a>(
         LikelihoodRecord::new(observation, limits)
             .with_lag(prediction.lag)
             .with_summary(prediction.summary.as_ref())
+            .with_time(Some(prediction.time))
     };
     if let Some(observation) = prediction.observation {
         return Ok((&custom.observed_nll, data(Some(observation))));

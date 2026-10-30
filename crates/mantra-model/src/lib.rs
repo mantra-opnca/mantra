@@ -2,6 +2,7 @@
 
 use mantra_types::math;
 mod affine_state;
+pub mod clock_switches;
 pub use affine_state::{
     AffineStateAnalysis, AffineStateForm, AffineStateSummary, NotAffine, NotAffineReason,
 };
@@ -873,6 +874,28 @@ pub struct OmegaCell {
     pub form: OmegaForm,
 }
 
+/// Synthetic `fixed`-map key an `Expression::Time` leaf resolves through (issue #303). Every time
+/// leaf of a plan reads the one event-time axis, so one key serves them all: their declared units
+/// are each checked equal to the events' time unit at binding. The engine inserts it wherever a
+/// time is in scope (a right-hand-side evaluation, a record, a dose, the state start) and nowhere
+/// else, so a subject-level evaluation that reaches a time leaf fails by name.
+pub const TIME_LEAF_SYNTHETIC_ID: &str = "__clock::time";
+
+/// [`TIME_LEAF_SYNTHETIC_ID`] as a [`SemanticId`].
+pub fn time_leaf_synthetic_id() -> SemanticId {
+    SemanticId(TIME_LEAF_SYNTHETIC_ID.to_owned())
+}
+
+/// The error a read of a time leaf gives where no time is in scope (issue #303).
+fn no_time_in_scope() -> MantraError {
+    MantraError::Validation(
+        "`time` has no value here: an event time is in scope only inside generic_ode dynamics, \
+an output or likelihood at a record, a dose value at its dose, and an initial value at the state \
+start, never in a subject-level value (issue #303)"
+            .into(),
+    )
+}
+
 /// Synthetic `fixed`-map key an `Expression::Omega` leaf resolves through (issue #97). The pair is
 /// ordered, because covariance and correlation are symmetric: `(row, col)` and `(col, row)` are one
 /// cell, one derivative coordinate, instead of two that always move together (which matters once a
@@ -1089,6 +1112,18 @@ pub enum Expression {
     /// occurrences (issue #60, Stages 2/3, all shipped).
     Covariate {
         id: SemanticId,
+    },
+    /// The subject's actual event time (issue #303): the same signed number a record's `time`
+    /// field carries, on the event document's time axis, never re-origined by a dose, reset,
+    /// occasion, period, solver segment or adjoint chunk. Inside `generic_ode` derivatives it is
+    /// the absolute independent variable; in an output or likelihood it is the record's time; in a
+    /// dose value it is the dose record's time; in an initial value it is the subject's state
+    /// start. `unit` is mandatory (UCUM, a time) and must equal the events' declared time unit in
+    /// scale, checked at binding — a number is never read in the wrong unit. It resolves through
+    /// the runtime `fixed` map under [`TIME_LEAF_SYNTHETIC_ID`], filled by the engine wherever a
+    /// time is in scope; reading it where none is (a subject-level value) is an explicit error.
+    Time {
+        unit: Unit,
     },
     /// 1.0 from the first declared occurrence of a declared **marker** event series onward, 0.0
     /// before it and for the whole subject if the series never occurs (issue #187 Stage 3's
@@ -4242,7 +4277,8 @@ phase 1 compile-time validation should have already rejected as out of range or 
                     // not an evaluation at the realised one.
                     let weight_record = LikelihoodRecord::new(None, CensoringLimits::NONE)
                         .with_lag(lag)
-                        .with_summary(record.summary);
+                        .with_summary(record.summary)
+                        .with_time(record.time);
                     evaluate_likelihood_expression_for_record(
                         fw_expr,
                         &defs,
@@ -4300,6 +4336,9 @@ pub struct CompiledOdeComponent {
     /// period-level or lumped random effects, whose truncated occasion derivative scopes exist
     /// only on the integrator (issue #139).
     pub kept_on_integrator: Option<String>,
+    /// Where the dynamics switch in time (issue #303): each nonsmooth function of the event time
+    /// in `derivatives`, an instant every solve stops at. Empty for dynamics that read no `time`.
+    pub clock_switches: Vec<clock_switches::ClockSwitch>,
 }
 
 /// How a compiled `generic_ode` component's dynamics are propagated between events (issue #139).
@@ -5277,6 +5316,19 @@ pub struct PlanBody {
     /// `ExecutableModelPlan::evaluate_event_scoped` produces their values. Empty for every model
     /// without one — a provable no-op for every consumer.
     pub event_scoped_parameters: BTreeSet<SemanticId>,
+    /// Individual parameters whose expression reads the event time, directly or through another
+    /// individual parameter (issue #303). They vary within a subject and have no subject-level
+    /// value: `generic_ode` dynamics inline them, and a record, dose or state start supplies the
+    /// time for the others. Every up-front evaluation sweep skips them. Empty for every model that
+    /// reads no `time`.
+    pub time_scoped_parameters: BTreeSet<SemanticId>,
+    /// Whether any expression of the model reads the event time (issue #303): the engine then
+    /// keeps the event time in scope wherever it evaluates the model. False for every model that
+    /// reads no `time`, a provable no-op for every consumer.
+    pub reads_time: bool,
+    /// The distinct units the model's `time` leaves declare (issue #303), each to be checked equal
+    /// to the events' time unit in scale wherever the plan meets an event document.
+    pub time_leaf_units: Vec<Unit>,
     /// Analysis-only decision-coordinate seeds (issue #66 stage 3); `None` for every plan
     /// `compile()` produces. Set only by `with_decision_seeds`.
     pub decision_seeds: Option<DecisionSeedLayout>,
@@ -7477,6 +7529,66 @@ affine in its state ({})",
         )
     }
 
+    /// The instants at which this subject's `generic_ode` dynamics switch in time (issue #303):
+    /// the root of each compiled [`clock_switches::ClockSwitch`], from the model's parameter
+    /// values and this subject's resolved covariates. A switch whose coefficients read a
+    /// covariate that changes within the subject is refused by name, since its instant would move
+    /// with that covariate; a zero slope never switches.
+    pub fn clock_switch_times(&self) -> Result<Vec<f64>> {
+        let CompiledComponent::GenericOde(ode) = &self.kernel else {
+            return Ok(Vec::new());
+        };
+        if ode.clock_switches.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut data: BTreeMap<SemanticId, f64> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| (parameter.id.clone(), parameter.value))
+            .collect();
+        data.extend(
+            self.binding
+                .resolved_covariates
+                .iter()
+                .map(|(id, value)| (id.clone(), *value)),
+        );
+        let mut times = Vec::new();
+        for switch in &ode.clock_switches {
+            for coefficient in [&switch.slope, &switch.offset] {
+                if let Some(id) = expression_leaf_ids(coefficient, "covariate")
+                    .into_iter()
+                    .find(|id| self.series_backed_covariates.contains_key(id))
+                {
+                    return Err(MantraError::Unsupported(format!(
+                        "a generic_ode `{}` switches at an instant that reads covariate {}, which \
+changes within the subject, so the instant would move with it (issue #303)",
+                        switch.operation, id.0
+                    )));
+                }
+            }
+            let evaluate = |expression: &Expression| {
+                evaluate_expression(
+                    expression,
+                    &BTreeMap::new(),
+                    &data,
+                    &BTreeMap::new(),
+                    &mut BTreeMap::new(),
+                    &mut BTreeSet::new(),
+                    None,
+                )
+            };
+            let slope = evaluate(&switch.slope)?;
+            let offset = evaluate(&switch.offset)?;
+            if slope != 0.0 && slope.is_finite() && offset.is_finite() {
+                times.push(-offset / slope);
+            }
+        }
+        times.sort_by(f64::total_cmp);
+        times.dedup();
+        Ok(times)
+    }
+
     /// Evaluates all declared individual parameter expressions in the model graph for a given eta vector.
     pub fn evaluate_all_individual_parameters(&self, eta: &[f64]) -> Result<Vec<(String, f64)>> {
         if eta.len() != self.eta_ids.len() {
@@ -7509,8 +7621,11 @@ affine in its state ({})",
         let mut visiting = BTreeSet::new();
         let mut results = Vec::with_capacity(self.model.individual_parameters.len());
         for parameter in &self.model.individual_parameters {
-            // Event-scoped parameters have no value outside an event (issue #99).
-            if self.event_scoped_parameters.contains(&parameter.id) {
+            // Event-scoped parameters have no value outside an event (issue #99), and a
+            // time-scoped one none outside a time (issue #303).
+            if self.event_scoped_parameters.contains(&parameter.id)
+                || self.time_scoped_parameters.contains(&parameter.id)
+            {
                 continue;
             }
             let value = evaluate_individual(
@@ -10369,9 +10484,35 @@ state"
         random: &BTreeMap<SemanticId, T>,
         dimension: usize,
     ) -> Result<Vec<Option<T>>> {
+        // Every subject's state starts at event time 0 until a declared state start moves it.
+        self.initial_state_forward_at(fixed, random, dimension, 0.0)
+    }
+
+    /// [`Self::initial_state_forward`] at event time `time` (issue #303): an initial value that
+    /// reads `time` is evaluated at the time the declared baseline is applied.
+    pub fn initial_state_forward_at<T: DualNumber>(
+        &self,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+        dimension: usize,
+        time: f64,
+    ) -> Result<Vec<Option<T>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
         }
+        let reads_time = self.initial_state.iter().any(|entry| {
+            matches!(&entry.source, InitialValueSource::Individual { id }
+                if self.time_scoped_parameters.contains(id))
+        });
+        let timed;
+        let fixed = if reads_time {
+            let mut map = fixed.clone();
+            map.insert(time_leaf_synthetic_id(), T::constant(time, dimension));
+            timed = map;
+            &timed
+        } else {
+            fixed
+        };
         let mut amounts: Vec<Option<T>> = vec![None; self.kernel.compartment_names().len()];
         let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
@@ -11951,6 +12092,9 @@ pub struct LikelihoodLeaves<T> {
     pub lag: Option<T>,
     pub dt: Option<T>,
     pub has_lag: Option<T>,
+    /// The record's actual event time (issue #303), which a `time` leaf in a likelihood reads.
+    /// `None` where the caller has no record time; a `time` read there fails by name.
+    pub time: Option<T>,
     /// The declared summary statistics an aggregate record reports (issue #206), by id. A
     /// statistic the record declared missing is absent, so `has_summary` is 0 for it and reading
     /// `summary` on it is an error — exactly the `lag`/`has_lag` contract, per statistic.
@@ -12700,6 +12844,18 @@ parameters they reference"
                 slot
             }
         }
+        // Issue #303: the engine writes the absolute event time into this slot at every
+        // right-hand-side evaluation, as it writes a smooth covariate's value.
+        Expression::Time { .. } => {
+            let synthetic = time_leaf_synthetic_id();
+            if let Some(&slot) = fixed_slot.get(&synthetic) {
+                slot
+            } else {
+                let slot = push!(TapeOp::Fixed(synthetic.clone(), 0));
+                fixed_slot.insert(synthetic, slot);
+                slot
+            }
+        }
         Expression::Sigma { .. } => {
             return Err(MantraError::Validation(
                 "sigma leaf must be desugared before tape lowering".into(),
@@ -13427,6 +13583,15 @@ fn evaluate_expression_forward<T: DualNumber>(
         | Expression::HasCovariateOccurred { id } => fixed.get(id).cloned().ok_or_else(|| {
             MantraError::Validation(format!("unresolved fixed parameter or covariate {}", id.0))
         })?,
+        // A likelihood reads its record's time; every other context the time the engine put in
+        // scope (issue #303).
+        Expression::Time { .. } => match leaves.and_then(|l| l.time.as_ref()) {
+            Some(time) => time.clone(),
+            None => fixed
+                .get(&time_leaf_synthetic_id())
+                .cloned()
+                .ok_or_else(no_time_in_scope)?,
+        },
         Expression::CategoricalCovariateEquals { id, value } => {
             let synthetic = categorical_covariate_equality_synthetic_id(id, value);
             fixed.get(&synthetic).cloned().ok_or_else(|| {
@@ -13885,6 +14050,12 @@ fn evaluate_expression(
         | Expression::HasCovariateOccurred { id } => *fixed.get(id).ok_or_else(|| {
             MantraError::Validation(format!("unresolved fixed parameter or covariate {}", id.0))
         })?,
+        Expression::Time { .. } => match leaves.and_then(|l| l.time) {
+            Some(time) => time,
+            None => *fixed
+                .get(&time_leaf_synthetic_id())
+                .ok_or_else(no_time_in_scope)?,
+        },
         Expression::CategoricalCovariateEquals { id, value } => {
             let synthetic = categorical_covariate_equality_synthetic_id(id, value);
             *fixed.get(&synthetic).ok_or_else(|| {
@@ -14323,6 +14494,8 @@ pub struct LikelihoodRecord<'a> {
     pub censoring: CensoringLimits,
     pub lag: Option<ObservedLag>,
     pub summary: Option<&'a BTreeMap<SemanticId, f64>>,
+    /// The record's actual event time (issue #303), for a `time` leaf in a likelihood.
+    pub time: Option<f64>,
 }
 
 impl<'a> LikelihoodRecord<'a> {
@@ -14332,7 +14505,14 @@ impl<'a> LikelihoodRecord<'a> {
             censoring,
             lag: None,
             summary: None,
+            time: None,
         }
+    }
+
+    /// The record's actual event time (issue #303).
+    pub fn with_time(mut self, time: Option<f64>) -> Self {
+        self.time = time;
+        self
     }
 
     pub fn with_lag(mut self, lag: Option<ObservedLag>) -> Self {
@@ -14355,6 +14535,7 @@ impl<'a> LikelihoodRecord<'a> {
             lag: self.lag.map(|lag| lag.value),
             dt: self.lag.map(|lag| lag.dt),
             has_lag: Some(if self.lag.is_some() { 1.0 } else { 0.0 }),
+            time: self.time,
             summary: self.summary.cloned().unwrap_or_default(),
         }
     }
@@ -14372,6 +14553,7 @@ impl<'a> LikelihoodRecord<'a> {
             lag: self.lag.map(|lag| constant(lag.value)),
             dt: self.lag.map(|lag| constant(lag.dt)),
             has_lag: Some(constant(if self.lag.is_some() { 1.0 } else { 0.0 })),
+            time: self.time.map(constant),
             summary: self
                 .summary
                 .map(|summary| {
@@ -16980,6 +17162,12 @@ declare exactly one"
                     reject_smooth_covariate_conditions(derivatives, &smooth_covariate_ids)?;
                 }
                 let tape = build_generic_ode_tape(derivatives, &definitions)?;
+                let owned_definitions: BTreeMap<SemanticId, Expression> = definitions
+                    .iter()
+                    .map(|(id, expression)| (id.clone(), (*expression).clone()))
+                    .collect();
+                let clock_switches =
+                    clock_switches::derive_clock_switches(derivatives, &owned_definitions)?;
                 let affine_state = affine_state::analyze(
                     compartments,
                     derivatives,
@@ -17003,6 +17191,7 @@ declare exactly one"
                     },
                     affine_state,
                     kept_on_integrator: None,
+                    clock_switches,
                 })
             }
             StructuralComponent::MammillaryLinear {
@@ -17665,6 +17854,13 @@ greater_than with lower >= 0 or bounded with lower >= 0",
             &individual_parameter_definitions,
         )?;
         let mut continuous_reads = self.components[0].continuous_individual_reads();
+        let time_scoped_parameters = time_scoped_parameter_ids(&individual_parameter_definitions);
+        reject_time_in_closed_form_kernel(
+            &kernel,
+            &continuous_reads,
+            &individual_parameter_definitions,
+            &time_scoped_parameters,
+        )?;
         for endpoint in &self.endpoints {
             if let ObservationLikelihood::Custom {
                 observed_nll,
@@ -17781,6 +17977,11 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             chart_scale: None,
             individual_parameter_definitions,
             event_scoped_parameters,
+            time_scoped_parameters,
+            reads_time: serde_json::to_value(self)
+                .map(|value| json_has_op(&value, "time"))
+                .unwrap_or(false),
+            time_leaf_units: time_leaf_units(self),
             decision_seeds: None,
             held_fixed_parameter_ids: BTreeSet::new(),
             held_residual_parameter_ids: BTreeSet::new(),
@@ -18998,6 +19199,7 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         | Expression::State { .. }
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
+        | Expression::Time { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
         | Expression::Omega(_)
@@ -19211,6 +19413,7 @@ fn desugar_condition_expression(expression: &Expression) -> Result<Expression> {
         | Expression::State { .. }
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
+        | Expression::Time { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
         | Expression::Omega(_)
@@ -19652,6 +19855,7 @@ fn resolve_categorical_selects(
         | Expression::State { .. }
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
+        | Expression::Time { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
         | Expression::Omega(_)
@@ -19953,6 +20157,7 @@ fn mask_transformed_random_effects(
         | Expression::State { .. }
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
+        | Expression::Time { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
         | Expression::Omega(_)
@@ -20227,6 +20432,7 @@ fn substitute_random_effect_transforms(
         | Expression::State { .. }
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
+        | Expression::Time { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
         | Expression::Omega(_)
@@ -20386,6 +20592,7 @@ fn substitute_fixed_parameters(
         | Expression::State { .. }
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
+        | Expression::Time { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
         | Expression::Omega(_)
@@ -21562,7 +21769,10 @@ pub(crate) fn expression_reads_only_data(expression: &Expression) -> bool {
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
         | Expression::CategoricalCovariateEquals { .. }
-        | Expression::MixtureClassEquals { .. } => true,
+        | Expression::MixtureClassEquals { .. }
+        // The event time is data too (issue #303). A comparison of it inside dynamics switches at
+        // an instant the solver must stop at, which `clock_switches` derives or refuses by name.
+        | Expression::Time { .. } => true,
         // Omega/sigma cells are parameter-dependent (issue #97): a `select` may not compare them.
         Expression::Omega(_)
         | Expression::Sigma { .. }
@@ -21729,6 +21939,13 @@ fn visit_expression_references(
         // pass), while class names are still available; by the time this leaf exists at all, it
         // has already been validated (issue #175).
         Expression::MixtureClassEquals { .. } => Ok(()),
+        // The event time is data, legal in every context at the grammar level (issue #303). Its
+        // unit is checked to be a UCUM time by `unit_check`, and equal to the events' at binding;
+        // whether a time is in scope where it is read is decided by the context's evaluator.
+        Expression::Time { unit } if unit.symbol.trim().is_empty() => Err(MantraError::Validation(
+            "`time` declares an empty unit; a clock's unit is mandatory (issue #303)".into(),
+        )),
+        Expression::Time { .. } => Ok(()),
         // Block/effect names are checked model-wide before desugaring
         // (`validate_omega_sigma_leaves`); `sigma` no longer exists by this point (issue #97).
         Expression::Omega(_) | Expression::Sigma { .. } => Ok(()),
@@ -22042,8 +22259,8 @@ fn visit_expression_references(
             for condition_operand in [lhs, rhs] {
                 if !expression_reads_only_data(condition_operand) {
                     return Err(MantraError::Validation(
-                        "select compares only data (observation, lloq, uloq, lag, has_lag, dt, summary, has_summary) and \
-a declared covariate, plus constants: a comparison that read a parameter, random effect, prediction \
+                        "select compares only data (observation, lloq, uloq, lag, has_lag, dt, summary, has_summary), \
+a declared covariate and the event time, plus constants: a comparison that read a parameter, random effect, prediction \
 or state would make the branch a discontinuous function of the parameters, which the derivative \
 contract does not cover"
                             .into(),
@@ -22222,6 +22439,8 @@ fn validate_expression_references(
     // Issue #175: same reasoning as `categorical_scoped` immediately above — which class is
     // active is an engine-driven sweep variable, never resolved at compile time.
     let mixture_scoped = mixture_scoped_parameter_ids(definitions);
+    // Issue #303: a parameter that reads the event time has no subject-level value at all.
+    let time_scoped = time_scoped_parameter_ids(definitions);
     // `evaluate_individual` takes owned `Expression` values (issue #136 decision-gate profiling:
     // `ExecutableModelPlan::individual_parameter_definitions` caches this shape so hot-path
     // callers stop rebuilding it per call), but this function's own `definitions` is
@@ -22238,6 +22457,7 @@ fn validate_expression_references(
             || covariate_scoped.contains(id)
             || categorical_scoped.contains(id)
             || mixture_scoped.contains(id)
+            || time_scoped.contains(id)
         {
             continue;
         }
@@ -22302,6 +22522,125 @@ fn event_scoped_parameter_ids(
         }
     }
     Ok(scoped)
+}
+
+/// The individual parameters that read the event time, directly or through another individual
+/// parameter (issue #303). Such a parameter varies within a subject: it has a value only where a
+/// time is in scope (inside `generic_ode` dynamics, which inline it; at a record, a dose or the
+/// state start), so every subject-level evaluation sweep skips it.
+pub(crate) fn time_scoped_parameter_ids<E: std::borrow::Borrow<Expression>>(
+    definitions: &BTreeMap<SemanticId, E>,
+) -> BTreeSet<SemanticId> {
+    let direct: BTreeMap<&SemanticId, (bool, BTreeSet<SemanticId>)> = definitions
+        .iter()
+        .map(|(id, expression)| {
+            let expression = expression.borrow();
+            (
+                id,
+                (
+                    expression_reads_time(expression),
+                    expression_leaf_ids(expression, "individual"),
+                ),
+            )
+        })
+        .collect();
+    let mut scoped: BTreeSet<SemanticId> = direct
+        .iter()
+        .filter(|(_, (reads, _))| *reads)
+        .map(|(id, _)| (*id).clone())
+        .collect();
+    loop {
+        let before = scoped.len();
+        for (id, (_, references)) in &direct {
+            if !scoped.contains(*id) && references.iter().any(|r| scoped.contains(r)) {
+                scoped.insert((*id).clone());
+            }
+        }
+        if scoped.len() == before {
+            break;
+        }
+    }
+    scoped
+}
+
+/// True when `expression` itself contains a `time` leaf (not following `individual` links).
+pub(crate) fn expression_reads_time(expression: &Expression) -> bool {
+    serde_json::to_value(expression)
+        .map(|value| json_has_op(&value, "time"))
+        .unwrap_or(false)
+}
+
+/// The distinct units of every `time` leaf in `model` (issue #303), in first-seen order.
+fn time_leaf_units(model: &ScientificModel) -> Vec<Unit> {
+    fn walk(value: &serde_json::Value, out: &mut Vec<Unit>) {
+        match value {
+            serde_json::Value::Object(map) => {
+                if map.get("op").and_then(serde_json::Value::as_str) == Some("time") {
+                    if let Some(unit) = map
+                        .get("unit")
+                        .and_then(|unit| serde_json::from_value::<Unit>(unit.clone()).ok())
+                    {
+                        if !out.contains(&unit) {
+                            out.push(unit);
+                        }
+                    }
+                }
+                map.values().for_each(|v| walk(v, out));
+            }
+            serde_json::Value::Array(items) => items.iter().for_each(|v| walk(v, out)),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    if let Ok(value) = serde_json::to_value(model) {
+        walk(&value, &mut out);
+    }
+    out
+}
+
+fn json_has_op(value: &serde_json::Value, op: &str) -> bool {
+    match value {
+        serde_json::Value::Object(map) => {
+            map.get("op").and_then(serde_json::Value::as_str) == Some(op)
+                || map.values().any(|v| json_has_op(v, op))
+        }
+        serde_json::Value::Array(items) => items.iter().any(|v| json_has_op(v, op)),
+        _ => false,
+    }
+}
+
+/// Refuses a closed-form kernel whose continuously read parameters reach the event time (issue
+/// #303): its solution has no form for a coefficient that varies with time, and it is never
+/// resampled the way a smooth covariate is. `roots` is the component's own continuous reads.
+fn reject_time_in_closed_form_kernel(
+    kernel: &CompiledComponent,
+    roots: &[(String, SemanticId)],
+    definitions: &BTreeMap<SemanticId, Expression>,
+    time_scoped: &BTreeSet<SemanticId>,
+) -> Result<()> {
+    if time_scoped.is_empty() || matches!(kernel, CompiledComponent::GenericOde(_)) {
+        return Ok(());
+    }
+    for (context, root) in roots {
+        let mut stack = vec![root.clone()];
+        let mut seen = BTreeSet::new();
+        while let Some(id) = stack.pop() {
+            if !seen.insert(id.clone()) {
+                continue;
+            }
+            if time_scoped.contains(&id) {
+                return Err(MantraError::Unsupported(format!(
+                    "individual parameter {} reads `time` and is reached from {context} of a {} component, which has no closed form for a coefficient that varies with time; write the model as a generic_ode (issue #303)",
+                    id.0,
+                    kernel.kind_name()
+                )));
+            }
+            if let Some(expression) = definitions.get(&id) {
+                stack.extend(expression_leaf_ids(expression, "individual"));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The individual parameters that read a declared covariate, directly or through another
@@ -37785,6 +38124,7 @@ but the order-{} entry is {}",
             "mixture_class_equals",
             "omega",
             "sigma",
+            "time",
         ];
         covered.extend(leaves.iter().map(|s| s.to_string()));
         let schema = serde_json::to_value(schemars::schema_for!(Expression)).unwrap();

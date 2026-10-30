@@ -94,6 +94,8 @@ pub struct ObservationLaw<'a> {
     residual: &'a ResidualError,
     prediction: f64,
     lag: Option<ObservedLag>,
+    /// The record's actual event time (issue #303), for a density that reads `time`.
+    time: Option<f64>,
 }
 
 fn is_discrete_family(family: &LikelihoodFamily) -> Option<bool> {
@@ -117,7 +119,14 @@ impl<'a> ObservationLaw<'a> {
             residual,
             prediction,
             lag,
+            time: None,
         }
+    }
+
+    /// The record's actual event time (issue #303).
+    pub fn with_time(mut self, time: Option<f64>) -> Self {
+        self.time = time;
+        self
     }
 
     fn custom(&self) -> Result<&'a CompiledCustomLikelihood, Unavailable> {
@@ -149,7 +158,9 @@ impl<'a> ObservationLaw<'a> {
             .cloned()
             .zip(custom.parameter_values.iter().copied())
             .collect();
-        let record = LikelihoodRecord::new(Some(y), CensoringLimits::NONE).with_lag(self.lag);
+        let record = LikelihoodRecord::new(Some(y), CensoringLimits::NONE)
+            .with_lag(self.lag)
+            .with_time(self.time);
         let nll = evaluate_likelihood_expression_for_record(
             &custom.observed_nll,
             &BTreeMap::new(),

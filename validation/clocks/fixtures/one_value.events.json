@@ -1,0 +1,170 @@
+{
+ "schema_version": "mantra.events/v1alpha5",
+ "units": {
+  "time": "h",
+  "amount": "mg",
+  "concentration": "mg/L"
+ },
+ "records": [
+  {
+   "time": 2.0,
+   "order": 0,
+   "kind": "dose",
+   "administration": "iv",
+   "subject": "1",
+   "source_row": 0
+  },
+  {
+   "time": 1.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 3.0,
+   "subject": "1",
+   "source_row": 1
+  },
+  {
+   "time": 1.0,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "GAP",
+   "value": 0.0,
+   "subject": "1",
+   "source_row": 2
+  },
+  {
+   "time": 3.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 9.0,
+   "subject": "1",
+   "source_row": 3
+  },
+  {
+   "time": 3.0,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "GAP",
+   "value": 0.0,
+   "subject": "1",
+   "source_row": 4
+  },
+  {
+   "time": 5.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 15.0,
+   "subject": "1",
+   "source_row": 5
+  },
+  {
+   "time": 5.0,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "GAP",
+   "value": 0.0,
+   "subject": "1",
+   "source_row": 6
+  },
+  {
+   "time": 7.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 22.5,
+   "subject": "1",
+   "source_row": 7
+  },
+  {
+   "time": 7.5,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "GAP",
+   "value": 0.0,
+   "subject": "1",
+   "source_row": 8
+  },
+  {
+   "time": 10.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 30.0,
+   "subject": "1",
+   "source_row": 9
+  },
+  {
+   "time": 10.0,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "GAP",
+   "value": 0.0,
+   "subject": "1",
+   "source_row": 10
+  },
+  {
+   "time": 13.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 39.0,
+   "subject": "1",
+   "source_row": 11
+  },
+  {
+   "time": 13.0,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "GAP",
+   "value": 0.0,
+   "subject": "1",
+   "source_row": 12
+  },
+  {
+   "time": 16.25,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 48.75,
+   "subject": "1",
+   "source_row": 13
+  },
+  {
+   "time": 16.25,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "GAP",
+   "value": 0.0,
+   "subject": "1",
+   "source_row": 14
+  },
+  {
+   "time": 24.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 72.0,
+   "subject": "1",
+   "source_row": 15
+  },
+  {
+   "time": 24.0,
+   "order": 2,
+   "kind": "observation",
+   "endpoint": "GAP",
+   "value": 0.0,
+   "subject": "1",
+   "source_row": 16
+  },
+  {
+   "time": 12.0,
+   "order": 0,
+   "kind": "dose",
+   "administration": "iv",
+   "subject": "1",
+   "source_row": 17
+  }
+ ]
+}

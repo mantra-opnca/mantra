@@ -2610,7 +2610,12 @@ fn resolve_history_entry<T: DualNumber>(
                 compartment_names,
             )?);
         }
-        context.evaluate(model, id, amounts.as_ref().expect("computed above"))
+        context.evaluate(
+            model,
+            id,
+            amounts.as_ref().expect("computed above"),
+            record.time,
+        )
     };
     let mut cursor = SourceCursor {
         individual: shared,

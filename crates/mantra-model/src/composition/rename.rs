@@ -52,6 +52,8 @@ pub(crate) const EXPRESSION_NODES: &[(&str, &[(&str, IdClass)])] = &[
     ("covariate", &[("id", Data)]),
     ("has_covariate_occurred", &[("id", Data)]),
     ("categorical_covariate_equals", &[("id", Data)]),
+    // One flattened `generic_ode` has one event-time axis (issue #303): every child reads it.
+    ("time", &[]),
     ("mixture_class_equals", &[("mixture", Refused)]),
     (
         "omega",

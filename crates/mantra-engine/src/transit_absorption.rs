@@ -965,7 +965,7 @@ struct DoseEvaluator<'a, T: DualNumber> {
 }
 
 impl<T: DualNumber> DoseEvaluator<'_, T> {
-    fn evaluate(&mut self, id: &mantra_model::SemanticId) -> Result<T> {
+    fn evaluate(&mut self, id: &mantra_model::SemanticId, time: f64) -> Result<T> {
         let context = self.context.ok_or_else(|| {
             MantraError::Unsupported("dose resolution requires a dose context".into())
         })?;
@@ -973,9 +973,14 @@ impl<T: DualNumber> DoseEvaluator<'_, T> {
             if self.cache.is_none() {
                 self.cache = Some((self.amounts)()?);
             }
-            context.evaluate(self.model, id, self.cache.as_ref().expect("computed above"))
+            context.evaluate(
+                self.model,
+                id,
+                self.cache.as_ref().expect("computed above"),
+                time,
+            )
         } else {
-            context.evaluate(self.model, id, &std::collections::BTreeMap::new())
+            context.evaluate(self.model, id, &std::collections::BTreeMap::new(), time)
         }
     }
 
@@ -1009,7 +1014,7 @@ dose_values.{name}; a quantity has exactly one source and there is no override p
             }
             Some(mantra_model::DoseValueSource::Individual { id }) => {
                 reject_recorded()?;
-                Ok(Some(self.evaluate(id)?))
+                Ok(Some(self.evaluate(id, record.time)?))
             }
         }
     }
@@ -1405,7 +1410,7 @@ rate with a data amount): its stop time is a data time (issue #259)"
                     .slot("lag", &sources.lag, *lag, record, dimension)?
                     .unwrap_or_else(|| T::constant(0.0, dimension));
                 let model_bioavailability = match &kernel.event_scoped_bioavailability {
-                    Some(id) => Some(evaluator.evaluate(id)?),
+                    Some(id) => Some(evaluator.evaluate(id, record.time)?),
                     None => bioavailability.clone(),
                 };
                 if !dose_amount.value().is_finite() || dose_amount.value() <= 0.0 {

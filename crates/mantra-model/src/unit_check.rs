@@ -181,6 +181,18 @@ impl Checker<'_> {
             E::Covariate { id } if self.covariates.contains_key(id) => {
                 Ty::Known(self.covariates[id])
             }
+            // A clock is in its declared unit, which must be a time (issue #303); that it equals
+            // the events' time unit is checked at binding.
+            E::Time { unit } => {
+                let signature = parse(unit, "`time` unit")?;
+                if signature.dimension() != time_dimension() {
+                    return Err(self.err(format!(
+                        "`time` declares unit `{}`, which is not a time",
+                        unit.symbol
+                    )));
+                }
+                Ty::Known(signature)
+            }
             E::Dt | E::Summary { .. } | E::Covariate { .. } => {
                 if let E::Covariate { id } = expression {
                     self.notes.insert(format!(

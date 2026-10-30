@@ -511,7 +511,8 @@ pub(crate) trait LinearSystem {
     /// The rate in force after a recorded infusion stop of `rate` where `active` was running.
     fn stopped_rate(&self, active: f64, rate: f64) -> Result<f64>;
 
-    /// What endpoint `endpoint` observes at these amounts.
+    /// What endpoint `endpoint` observes at these amounts, at the record's event `time` (issue
+    /// #303: an output that reads `time` reads the record's own).
     fn read<T: DualNumber>(
         &self,
         model: &ExecutableModelPlan,
@@ -519,6 +520,7 @@ pub(crate) trait LinearSystem {
         amounts: &[T],
         fixed: &BTreeMap<SemanticId, T>,
         random: &BTreeMap<SemanticId, T>,
+        time: f64,
     ) -> Result<T>;
 }
 
@@ -592,6 +594,7 @@ impl LinearSystem for AuthoredRates {
         amounts: &[T],
         _fixed: &BTreeMap<SemanticId, T>,
         _random: &BTreeMap<SemanticId, T>,
+        _time: f64,
     ) -> Result<T> {
         Ok(amounts[self.observed[endpoint]].clone())
     }
@@ -854,7 +857,8 @@ pub(crate) fn simulate_linear_system<T: DualNumber, S: LinearSystem>(
             // Issue #64 stage 1: the exact same readout `EventKind::Observation` uses below.
             EventKind::AnalysisProbe { side } => {
                 let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
-                let observed = system.read(model, endpoint, &amounts, &fixed, &random)?;
+                let observed =
+                    system.read(model, endpoint, &amounts, &fixed, &random, record.time)?;
                 if let Some(sink) = probes.as_mut() {
                     sink.push(crate::derived_metrics::probe::TrajectoryPoint {
                         time: record.time,
@@ -903,7 +907,8 @@ pub(crate) fn simulate_linear_system<T: DualNumber, S: LinearSystem>(
             | EventKind::MissingObservation
             | EventKind::ExcludedObservation { .. } => {
                 let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
-                let pred_dual = system.read(model, endpoint, &amounts, &fixed, &random)?;
+                let pred_dual =
+                    system.read(model, endpoint, &amounts, &fixed, &random, record.time)?;
                 let prediction =
                     crate::observation_class_prediction(model, subject, record, pred_dual.value())?
                         .expect("an observation-class record");

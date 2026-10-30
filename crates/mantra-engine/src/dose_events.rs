@@ -228,18 +228,28 @@ impl<T: DualNumber> DoseContext<T> {
         }
     }
 
-    /// Evaluates an individual parameter with `state` in scope. Used for both event-scoped
-    /// parameters (real amounts) and ordinary ones (an empty map is enough for them).
+    /// Evaluates an individual parameter with `state` in scope, at the dose record's own event
+    /// `time` (issue #303: a dose value that reads `time` reads its dose's nominal record time).
+    /// Used for both event-scoped parameters (real amounts) and ordinary ones (an empty map is
+    /// enough for them).
     pub fn evaluate(
         &self,
         model: &ExecutableModelPlan,
         id: &SemanticId,
         state: &BTreeMap<SemanticId, T>,
+        time: f64,
     ) -> Result<T> {
-        self.plan
-            .as_ref()
-            .unwrap_or(model)
-            .evaluate_individual_with_state(id, &self.fixed, &self.random, state)
+        let plan = self.plan.as_ref().unwrap_or(model);
+        if plan.reads_time {
+            let mut fixed = self.fixed.clone();
+            fixed.insert(
+                mantra_model::time_leaf_synthetic_id(),
+                T::constant(time, self.dimension),
+            );
+            plan.evaluate_individual_with_state(id, &fixed, &self.random, state)
+        } else {
+            plan.evaluate_individual_with_state(id, &self.fixed, &self.random, state)
+        }
     }
 }
 
@@ -665,7 +675,9 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
         for id in &self.model.event_scoped_parameters {
             values.insert(
                 id.0.clone(),
-                context.evaluate(self.model, id, &amounts)?.value(),
+                context
+                    .evaluate(self.model, id, &amounts, record.time)?
+                    .value(),
             );
         }
         TRACE.with(|trace| {
@@ -750,11 +762,15 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
                     reject_recorded(name, recorded, record)?;
                     if self.model.event_scoped_parameters.contains(id) {
                         let state = current_state.get_or_insert_with(&mut *state);
-                        context.evaluate(self.model, id, state)?
+                        context.evaluate(self.model, id, state, record.time)?
+                    } else if self.model.time_scoped_parameters.contains(id) {
+                        // Its value moves with the dose's time (issue #303): never cached.
+                        context.evaluate(self.model, id, &BTreeMap::new(), record.time)?
                     } else if let Some(cached) = self.static_values.get(&(group, id.clone())) {
                         cached.clone()
                     } else {
-                        let value = context.evaluate(self.model, id, &BTreeMap::new())?;
+                        let value =
+                            context.evaluate(self.model, id, &BTreeMap::new(), record.time)?;
                         self.static_values
                             .insert((group, id.clone()), value.clone());
                         value
@@ -777,7 +793,10 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
         let mut extras = BTreeMap::new();
         for id in &self.extra_ids {
             let state = current_state.get_or_insert_with(&mut *state);
-            extras.insert(id.clone(), context.evaluate(self.model, id, state)?);
+            extras.insert(
+                id.clone(),
+                context.evaluate(self.model, id, state, record.time)?,
+            );
         }
 
         let lag_seeded = self.model.decision_seeds.as_ref().is_some_and(|layout| {

@@ -89,6 +89,9 @@ const JET_PIVOT_FLOOR: f64 = 1e-300;
 /// walks the maps, as it always has, and reports the leaf per call.
 struct JetRhsLeaves<T> {
     fixed: Vec<T>,
+    /// The `fixed` slots of inputs that vary continuously in time (the event time and smooth
+    /// covariates, issue #303), rewritten at each evaluation's absolute time.
+    continuous: Vec<(usize, crate::covariates::SeriesInterpolator)>,
     random: Vec<T>,
     /// The compartment each state leaf is the value of; empty when the state leaves are the
     /// compartments in order, and the stepper's own state is handed to the tape as it is.
@@ -101,8 +104,18 @@ impl<T: DualNumber> JetRhsLeaves<T> {
         compartments: &[SemanticId],
         fixed: &BTreeMap<SemanticId, T>,
         random: &BTreeMap<SemanticId, T>,
+        continuous: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
     ) -> Option<Self> {
         let (fixed_ids, random_ids, state_ids) = plan.ode_tape_leaf_ids()?;
+        let continuous = fixed_ids
+            .iter()
+            .enumerate()
+            .filter_map(|(slot, id)| {
+                continuous
+                    .get(id)
+                    .map(|interpolator| (slot, interpolator.clone()))
+            })
+            .collect();
         let slice = |map: &BTreeMap<SemanticId, T>, ids: &[SemanticId]| {
             ids.iter()
                 .map(|id| map.get(id).cloned())
@@ -120,6 +133,7 @@ impl<T: DualNumber> JetRhsLeaves<T> {
             && state_compartment.iter().copied().eq(0..compartments.len());
         Some(Self {
             fixed: slice(fixed, fixed_ids)?,
+            continuous,
             random: slice(random, random_ids)?,
             state_compartment: if in_order {
                 Vec::new()
@@ -131,9 +145,21 @@ impl<T: DualNumber> JetRhsLeaves<T> {
 
     /// Walks the tape at state `y`; the bits of [`ExecutableModelPlan::ode_tape_forward`] on the
     /// maps these leaves were resolved from.
-    fn forward(&self, plan: &ExecutableModelPlan, y: &[T], scratch: &mut Vec<T>) -> bool {
+    fn forward(&self, plan: &ExecutableModelPlan, y: &[T], t: f64, scratch: &mut Vec<T>) -> bool {
+        let timed;
+        let fixed = if self.continuous.is_empty() {
+            &self.fixed
+        } else {
+            let mut values = self.fixed.clone();
+            let dimension = values.first().map_or(0, DualNumber::dimension);
+            for (slot, interpolator) in &self.continuous {
+                values[*slot] = T::constant(interpolator.value_at(t), dimension);
+            }
+            timed = values;
+            &timed
+        };
         let ok = if self.state_compartment.is_empty() {
-            plan.ode_tape_forward_indexed(&self.fixed, &self.random, y, scratch)
+            plan.ode_tape_forward_indexed(fixed, &self.random, y, scratch)
                 .is_ok()
         } else {
             let state: Vec<T> = self
@@ -141,7 +167,7 @@ impl<T: DualNumber> JetRhsLeaves<T> {
                 .iter()
                 .map(|&compartment| y[compartment].clone())
                 .collect();
-            plan.ode_tape_forward_indexed(&self.fixed, &self.random, &state, scratch)
+            plan.ode_tape_forward_indexed(fixed, &self.random, &state, scratch)
                 .is_ok()
         };
         if y.iter().all(DualNumber::is_finite) {
@@ -164,21 +190,27 @@ fn evaluate_jet_rhs<T: DualNumber>(
     compartments: &[SemanticId],
     fixed: &BTreeMap<SemanticId, T>,
     random: &BTreeMap<SemanticId, T>,
+    continuous: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
     leaves: Option<&JetRhsLeaves<T>>,
     scratch: &mut Vec<T>,
     infusion_rates: &[f64],
     dimension: usize,
     y: &[T],
+    t: f64,
 ) -> Vec<T> {
     let ok = match leaves {
-        Some(leaves) => leaves.forward(plan, y, scratch),
+        Some(leaves) => leaves.forward(plan, y, t, scratch),
         None => {
             let state_map: BTreeMap<SemanticId, T> = compartments
                 .iter()
                 .zip(y)
                 .map(|(id, value)| (id.clone(), value.clone()))
                 .collect();
-            crate::ode::tape_forward(plan, fixed, random, &state_map, scratch).is_ok()
+            let mut timed = fixed.clone();
+            for (id, interpolator) in continuous {
+                timed.insert(id.clone(), T::constant(interpolator.value_at(t), dimension));
+            }
+            crate::ode::tape_forward(plan, &timed, random, &state_map, scratch).is_ok()
         }
     };
     let mut out: Vec<T> = (0..compartments.len())
@@ -460,19 +492,38 @@ impl<T: DualNumber> AcceptedJetStep<T> {
 /// `(y_new, stage_vectors, primal_error_norm)`. Jet analogue of `rodas4.rs`'s `rodas4_stages`,
 /// minus the `physical_stride`/`physical_count` split — every entry of `y` is a physical
 /// compartment here, so the RMS error norm always runs over every entry.
-fn rodas4_jet_stages<T: DualNumber + StageLinearSolve, F: FnMut(&[T]) -> Vec<T>>(
+fn rodas4_jet_stages<T: DualNumber + StageLinearSolve, F: FnMut(&[T], f64) -> Vec<T>>(
     rhs: &mut F,
     y: &[T],
+    t: f64,
     dt: f64,
     rtol: f64,
     atol: &[f64],
+    non_autonomous: bool,
 ) -> Result<(Vec<T>, Vec<Vec<T>>, f64)> {
     let n = y.len();
-    let jacobian = build_jet_fd_jacobian(rhs, y, n);
+    let jacobian = build_jet_fd_jacobian(&mut |v: &[T]| rhs(v, t), y, n);
     let w = build_jet_stage_matrix(&jacobian, dt, RODAS4.gamma);
     let factored = T::factor_stage(w)?;
 
-    let f0 = rhs(y);
+    let f0 = rhs(y, t);
+    // `f_t` for a non-autonomous run (issue #303), the one-sided second-order difference of
+    // `rodas4.rs`'s `rodas4_stages`.
+    let f_t: Option<Vec<T>> = non_autonomous.then(|| {
+        let e = (mantra_types::math::cbrt(f64::EPSILON) * t.abs().max(1.0)).min(0.25 * dt);
+        let f1 = rhs(y, t + e);
+        let f2 = rhs(y, t + 2.0 * e);
+        f0.iter()
+            .zip(&f1)
+            .zip(&f2)
+            .map(|((a, b), c)| {
+                b.scale(4.0)
+                    .subtract(&a.scale(3.0))
+                    .subtract(c)
+                    .scale(1.0 / (2.0 * e))
+            })
+            .collect()
+    });
 
     let mut stages: Vec<Vec<T>> = Vec::with_capacity(STAGES);
     let mut u_stage: Vec<T> = y.to_vec();
@@ -488,9 +539,19 @@ fn rodas4_jet_stages<T: DualNumber + StageLinearSolve, F: FnMut(&[T]) -> Vec<T>>
         }
         let mut stage_rhs = if stage == 0 {
             f0.clone()
+        } else if non_autonomous {
+            rhs(&u_stage, t + RODAS4.alpha[stage] * dt)
         } else {
-            rhs(&u_stage)
+            rhs(&u_stage, t)
         };
+        if let Some(f_t) = &f_t {
+            let weight = dt * RODAS4.d[stage];
+            if weight != 0.0 {
+                for (r_i, f_t_i) in stage_rhs.iter_mut().zip(f_t) {
+                    *r_i = r_i.add(&f_t_i.scale(weight));
+                }
+            }
+        }
         for (j, k_j) in stages.iter().enumerate().take(stage) {
             let c_ij = RODAS4.c[stage][j];
             if c_ij != 0.0 {
@@ -526,7 +587,7 @@ fn rodas4_jet_stages<T: DualNumber + StageLinearSolve, F: FnMut(&[T]) -> Vec<T>>
 /// Drives one accept/reject-controlled step, jet analogue of `rodas4.rs`'s `attempt_step`
 /// (identical Hairer & Wanner I-controller, same `MIN_RELATIVE_STEP`/budget conventions).
 #[allow(clippy::too_many_arguments)]
-fn attempt_jet_step<T: DualNumber + StageLinearSolve, F: FnMut(&[T]) -> Vec<T>>(
+fn attempt_jet_step<T: DualNumber + StageLinearSolve, F: FnMut(&[T], f64) -> Vec<T>>(
     rhs: &mut F,
     y: &[T],
     t: f64,
@@ -536,6 +597,7 @@ fn attempt_jet_step<T: DualNumber + StageLinearSolve, F: FnMut(&[T]) -> Vec<T>>(
     atol: &[f64],
     rejects_budget: &mut usize,
     rejected_attempts: &mut u64,
+    non_autonomous: bool,
 ) -> Result<AcceptedJetStep<T>> {
     let min_dt = (t_stop - t) * MIN_RELATIVE_STEP;
     let mut dt = dt_guess.min(t_stop - t);
@@ -549,7 +611,8 @@ fn attempt_jet_step<T: DualNumber + StageLinearSolve, F: FnMut(&[T]) -> Vec<T>>(
                 ),
             });
         }
-        let (y_new, stages, err_norm) = rodas4_jet_stages(rhs, y, dt, rtol, atol)?;
+        let (y_new, stages, err_norm) =
+            rodas4_jet_stages(rhs, y, t, dt, rtol, atol, non_autonomous)?;
         let err_norm = crate::step_trace::error_norm(err_norm);
 
         // A non-finite norm is a rejection at the controller's largest shrink, as in `rodas4.rs`'s
@@ -599,6 +662,7 @@ pub(crate) fn drive_rodas4_jet_run<T: DualNumber + StageLinearSolve>(
     compartments: &[SemanticId],
     fixed: &BTreeMap<SemanticId, T>,
     random: &BTreeMap<SemanticId, T>,
+    continuous: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
     infusion_rates: &[f64],
     y0: Vec<T>,
     base_time: f64,
@@ -610,25 +674,58 @@ pub(crate) fn drive_rodas4_jet_run<T: DualNumber + StageLinearSolve>(
     if targets.is_empty() {
         return Ok(Vec::new());
     }
+    // The jet right-hand side carries no transit input, which a transit-dosed component needs
+    // between doses: an explicit error, never a solve that silently leaves it out.
+    if let mantra_model::CompiledComponent::GenericOde(ode) = &plan.kernel {
+        if matches!(
+            ode.dosing,
+            mantra_model::CompiledGenericOdeDosing::Transit { .. }
+        ) {
+            return Err(MantraError::Unsupported(
+                "GenericOdeSolverMethod::Rodas4Jet does not support transit dosing: its jet \
+right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instead"
+                    .into(),
+            ));
+        }
+    }
     let t_stop = *targets.last().expect("non-empty targets");
     let n = compartments.len();
     let dimension = fixed.values().next().map_or(0, DualNumber::dimension);
+    // A right-hand side that reads the event time or a smooth covariate (issue #303) is evaluated
+    // at each stage's absolute time, with the `f_t` term.
+    let non_autonomous = !continuous.is_empty();
+    let fixed_at_start;
+    let fixed = if continuous.is_empty() {
+        fixed
+    } else {
+        let mut map = fixed.clone();
+        for (id, interpolator) in continuous {
+            map.insert(
+                id.clone(),
+                T::constant(interpolator.value_at(base_time), dimension),
+            );
+        }
+        fixed_at_start = map;
+        &fixed_at_start
+    };
 
-    let leaves = JetRhsLeaves::resolve(plan, compartments, fixed, random);
+    let leaves = JetRhsLeaves::resolve(plan, compartments, fixed, random, continuous);
     let mut scratch: Vec<T> = Vec::new();
     let mut rhs_evaluations: u64 = 0;
-    let mut rhs = |y: &[T]| -> Vec<T> {
+    let mut rhs = |y: &[T], t: f64| -> Vec<T> {
         rhs_evaluations += 1;
         evaluate_jet_rhs(
             plan,
             compartments,
             fixed,
             random,
+            continuous,
             leaves.as_ref(),
             &mut scratch,
             infusion_rates,
             dimension,
             y,
+            t,
         )
     };
 
@@ -639,7 +736,7 @@ pub(crate) fn drive_rodas4_jet_run<T: DualNumber + StageLinearSolve>(
         let mut y = y0;
         let mut t = base_time;
         let mut next_idx = 0usize;
-        let f0 = rhs(&y);
+        let f0 = rhs(&y, t);
         let primal = |v: &[T]| -> Vec<f64> { v.iter().map(DualNumber::value).collect() };
         let (y_primal, f0_primal) = (primal(&y), primal(&f0));
         let mut dt_guess = crate::rodas4::starting_step(
@@ -647,7 +744,7 @@ pub(crate) fn drive_rodas4_jet_run<T: DualNumber + StageLinearSolve>(
             &f0_primal,
             |h| {
                 let y1: Vec<T> = y.iter().zip(&f0).map(|(a, b)| a.add(&b.scale(h))).collect();
-                primal(&rhs(&y1))
+                primal(&rhs(&y1, t + h))
             },
             t_stop - base_time,
             rtol,
@@ -677,6 +774,7 @@ pub(crate) fn drive_rodas4_jet_run<T: DualNumber + StageLinearSolve>(
                 atol,
                 &mut rejects_budget,
                 &mut rejected_attempts,
+                non_autonomous,
             )?;
             dt_guess = step.next_dt;
             t = step.t_start + step.dt;
@@ -832,7 +930,9 @@ mod tests {
             let plan = three_state_plan(reads);
             let (fixed, random) =
                 crate::ode::seed_fixed_and_random_directional(&plan, &[0.21], &directions);
-            let leaves = JetRhsLeaves::resolve(&plan, &compartments, &fixed, &random).unwrap();
+            let leaves =
+                JetRhsLeaves::resolve(&plan, &compartments, &fixed, &random, &BTreeMap::new())
+                    .unwrap();
             assert_eq!(leaves.state_compartment.is_empty(), in_order, "{reads:?}");
             let through = |leaves: Option<&JetRhsLeaves<ForwardValue>>| {
                 evaluate_jet_rhs(
@@ -840,11 +940,13 @@ mod tests {
                     &compartments,
                     &fixed,
                     &random,
+                    &BTreeMap::new(),
                     leaves,
                     &mut Vec::new(),
                     &[0.0, 1.5, 0.0],
                     3,
                     &state,
+                    0.0,
                 )
             };
             let (resolved, by_id) = (through(Some(&leaves)), through(None));
@@ -865,17 +967,22 @@ mod tests {
                 &compartments,
                 &fixed,
                 &random,
+                &BTreeMap::new(),
                 Some(&leaves),
                 &mut Vec::new(),
                 &[0.0, 1.5, 0.0],
                 3,
                 &rotated,
+                0.0,
             );
             assert_ne!(moved[0].value, resolved[0].value, "{reads:?}");
 
             let mut short = fixed.clone();
             short.pop_first();
-            assert!(JetRhsLeaves::resolve(&plan, &compartments, &short, &random).is_none());
+            assert!(
+                JetRhsLeaves::resolve(&plan, &compartments, &short, &random, &BTreeMap::new())
+                    .is_none()
+            );
         }
     }
 
@@ -1025,7 +1132,7 @@ mod tests {
     fn attempt_jet_step_terminates_at_the_minimum_step_on_persistent_non_finite_trials() {
         let dim = 1;
         let y = vec![HigherOrderDual::constant(1.0, dim)];
-        let mut rhs = |_y: &[HigherOrderDual]| -> Vec<HigherOrderDual> {
+        let mut rhs = |_y: &[HigherOrderDual], _t: f64| -> Vec<HigherOrderDual> {
             vec![HigherOrderDual::constant(f64::NAN, dim)]
         };
         let mut rejects_budget = 50usize;
@@ -1040,6 +1147,7 @@ mod tests {
             &[1e-10],
             &mut rejects_budget,
             &mut rejected_attempts,
+            false,
         )
         .expect_err("persistently non-finite trial state should fail, not hang or panic");
         match err {
@@ -1060,7 +1168,7 @@ mod tests {
         let dim = 1;
         let y = vec![HigherOrderDual::constant(1.0, dim)];
         let mut calls = 0usize;
-        let mut rhs = |y: &[HigherOrderDual]| -> Vec<HigherOrderDual> {
+        let mut rhs = |y: &[HigherOrderDual], _t: f64| -> Vec<HigherOrderDual> {
             calls += 1;
             if calls <= 3 {
                 vec![HigherOrderDual::constant(f64::NAN, dim)]
@@ -1080,6 +1188,7 @@ mod tests {
             &[1e-10],
             &mut rejects_budget,
             &mut rejected_attempts,
+            false,
         )
         .expect("a transient non-finite trial is a rejection, not a failure");
         assert!(rejected_attempts >= 1);

@@ -1798,6 +1798,28 @@ fn rodas4_jet_unimplemented_order() -> MantraError {
     )
 }
 
+/// The absolute time a segment's right-hand-side closures add to the solver's own time: diffsol
+/// integrates each segment from 0, so its closures add the segment's start; the Rosenbrock
+/// steppers integrate on the absolute event-time axis, so theirs add nothing (issue #303). A
+/// closure that reads time (the event time, a smooth covariate, a transit input) then reads the
+/// same absolute time whichever stepper calls it.
+fn closure_time_base(method: GenericOdeSolverMethod, segment_start: f64) -> f64 {
+    match method {
+        GenericOdeSolverMethod::Rodas4 | GenericOdeSolverMethod::Rodas4Jet => 0.0,
+        _ => segment_start,
+    }
+}
+
+/// Whether a segment's right-hand side reads time (issue #303): the event time or a smooth
+/// covariate (both in `smooth`), or a transit input. A Rosenbrock stepper then evaluates each
+/// stage at its own time with the `f_t` term.
+fn rhs_reads_time(
+    ode: &CompiledOdeComponent,
+    smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+) -> bool {
+    !smooth.is_empty() || matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. })
+}
+
 /// One diffsol solve advancing `state` by `target - state.time`, always computing first-order
 /// forward sensitivities (dimension is always `fixed_parameter_ids.len() + eta_ids.len() >= 2`,
 /// since `compile()` requires at least one structural fixed parameter and a non-empty
@@ -1909,7 +1931,8 @@ fn solve_ode_segment(
     let infusion_rates = state.infusion_rates.clone();
     let transit_history = state.transit_history.clone();
     let dt_cutoff = generic_ode_transit_dt_cutoff(ode, plan, &fixed_values, &random_values)?;
-    let segment_start = state.time;
+    // Absolute time in the closures below is `segment_start + t` (`closure_time_base`).
+    let segment_start = closure_time_base(method, state.time);
 
     let rhs_plan = plan.clone();
     let rhs_compartments = compartment_ids.clone();
@@ -2345,7 +2368,10 @@ forcing cannot be evaluated; select Bdf, Esdirk34, or Tsit45 instead"
             let aug_random = random.clone();
             let rhs_aug_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
             let rhs_infusion_rates = infusion_rates.clone();
-            let rhs_aug = move |x: &V, _p: &V, _t: f64, y: &mut V| {
+            // The stepper hands this closure absolute time (issue #303): the event time and any
+            // smooth covariate are read there, as every other method's closures read them.
+            let aug_smooth = smooth.clone();
+            let rhs_aug = move |x: &V, _p: &V, t: f64, y: &mut V| {
                 let state_map: BTreeMap<SemanticId, ForwardValue> = aug_compartments
                     .iter()
                     .enumerate()
@@ -2361,8 +2387,15 @@ forcing cannot be evaluated; select Bdf, Esdirk34, or Tsit45 instead"
                     })
                     .collect();
                 let mut scratch = rhs_aug_scratch.borrow_mut();
-                let ok = tape_forward(&aug_plan, &aug_fixed, &aug_random, &state_map, &mut scratch)
-                    .is_ok();
+                let ok = if aug_smooth.is_empty() {
+                    tape_forward(&aug_plan, &aug_fixed, &aug_random, &state_map, &mut scratch)
+                        .is_ok()
+                } else {
+                    let fixed_at =
+                        smooth_covariate_fixed_map(&aug_fixed, &aug_smooth, t, dimension);
+                    tape_forward(&aug_plan, &fixed_at, &aug_random, &state_map, &mut scratch)
+                        .is_ok()
+                };
                 for i in 0..n {
                     let base = i * chunk_len;
                     let result = if ok {
@@ -2422,6 +2455,7 @@ forcing cannot be evaluated; select Bdf, Esdirk34, or Tsit45 instead"
                 chunk_len,
                 n,
                 telemetry::SolveOrder::First,
+                rhs_reads_time(ode, smooth),
             )?;
             (0..n)
                 .map(|i| {
@@ -2439,6 +2473,7 @@ forcing cannot be evaluated; select Bdf, Esdirk34, or Tsit45 instead"
                 &compartment_ids,
                 fixed,
                 random,
+                smooth,
                 &infusion_rates,
                 state.compartments.clone(),
                 state.time,
@@ -2964,6 +2999,7 @@ fn solve_ode_run(
                 chunk_len,
                 n,
                 telemetry::SolveOrder::First,
+                false,
             )?;
             raw.iter()
                 .zip(&dts)
@@ -2992,6 +3028,7 @@ fn solve_ode_run(
                 &compartment_ids,
                 fixed,
                 random,
+                &BTreeMap::new(),
                 &infusion_rates,
                 state.compartments.clone(),
                 base_time,
@@ -3028,6 +3065,8 @@ fn value_only_segment_system(
     fixed: &BTreeMap<SemanticId, ForwardValue>,
     random: &BTreeMap<SemanticId, ForwardValue>,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+    // What the closures add to the solver's time to read absolute time (`closure_time_base`).
+    time_base: f64,
 ) -> Result<(
     impl Fn(&V, &V, f64, &mut V),
     impl Fn(&V, &V, f64, &V, &mut V),
@@ -3049,7 +3088,7 @@ fn value_only_segment_system(
     let infusion_rates = state.infusion_rates.clone();
     let transit_history = state.transit_history.clone();
     let dt_cutoff = generic_ode_transit_dt_cutoff(ode, plan, &fixed_values, &random_values)?;
-    let segment_start = state.time;
+    let segment_start = time_base;
 
     let rhs_plan = plan.clone();
     let rhs_compartments = compartment_ids.clone();
@@ -3227,7 +3266,15 @@ fn solve_ode_segment_value_only(
         }
     }
 
-    let (rhs, jac, y0) = value_only_segment_system(ode, plan, state, fixed, random, smooth)?;
+    let (rhs, jac, y0) = value_only_segment_system(
+        ode,
+        plan,
+        state,
+        fixed,
+        random,
+        smooth,
+        closure_time_base(method, state.time),
+    )?;
 
     let y0_for_init = y0.clone();
     let init = move |_p: &V, _t: f64, y: &mut V| {
@@ -3327,6 +3374,7 @@ fn solve_ode_segment_value_only(
                 1,
                 n,
                 telemetry::SolveOrder::Value,
+                rhs_reads_time(ode, smooth),
             )?;
             extract(&results[0])
         }
@@ -3398,7 +3446,8 @@ fn solve_ode_segment_output_integral(
             "non-finite state passed to the generic_ode solver".into(),
         ));
     }
-    let (rhs, jac, y0) = value_only_segment_system(ode, plan, state, fixed, random, smooth)?;
+    let (rhs, jac, y0) =
+        value_only_segment_system(ode, plan, state, fixed, random, smooth, state.time)?;
     let init = move |_p: &V, _t: f64, y: &mut V| {
         for (i, value) in y0.iter().enumerate() {
             y[i] = *value;
@@ -3732,6 +3781,7 @@ fn solve_ode_run_value_only(
                 1,
                 n,
                 telemetry::SolveOrder::Value,
+                false,
             )?;
             results.extend(
                 raw.iter()
@@ -5738,6 +5788,7 @@ fn solve_ode_segment_directional(
                 chunk_len,
                 n,
                 telemetry::SolveOrder::Directional,
+                false,
             )?;
             extract(&results[0])
         }
@@ -6018,6 +6069,7 @@ fn solve_ode_run_directional(
                 chunk_len,
                 n,
                 telemetry::SolveOrder::Directional,
+                false,
             )?;
             results.extend(
                 raw.iter()
@@ -6186,15 +6238,7 @@ pub(crate) fn simulate_subject_ode_decision_probes(
 ) -> Result<()> {
     let ode = generic_ode_kernel(model)?;
     require_bound_covariates(model, fixed)?;
-    if !model.series_backed_covariates.is_empty()
-        || !model.series_backed_categorical_covariates.is_empty()
-    {
-        return Err(MantraError::Unsupported(
-            "decision sensitivities on a generic_ode component do not support series-backed \
-covariates"
-                .into(),
-        ));
-    }
+    crate::reject_time_varying_inputs(model, "decision sensitivities on a generic_ode component")?;
     let dimension = fixed
         .values()
         .next()
@@ -8018,7 +8062,8 @@ fn solve_ode_segment_second_order(
     let compartment_ids = ode.compartments.clone();
     let infusion_rates = state.infusion_rates.clone();
     let transit_history = state.transit_history.clone();
-    let segment_start = state.time;
+    // Absolute time in the closures below is `segment_start + t` (`closure_time_base`).
+    let segment_start = closure_time_base(method, state.time);
     // Issue #93: resolved once at full `SecondOrderDual` order (gradient + Hessian already
     // seeded in `fixed`/`random`, unlike `solve_ode_segment`'s per-direction `sens` probing), and
     // packed the same way `derivatives[i]`'s own tape output is below — `None` for `Direct`
@@ -8374,6 +8419,7 @@ fn solve_ode_segment_second_order(
                 chunk_len,
                 n,
                 order,
+                rhs_reads_time(ode, smooth),
             )?;
             extract(&results[0])
         }
@@ -8383,6 +8429,7 @@ fn solve_ode_segment_second_order(
                 &compartment_ids,
                 fixed,
                 random,
+                smooth,
                 &infusion_rates,
                 state.compartments.clone(),
                 state.time,
@@ -8735,6 +8782,7 @@ fn solve_ode_run_second_order(
                 chunk_len,
                 n,
                 order,
+                false,
             )?;
             results.extend(
                 raw.iter()
@@ -8748,6 +8796,7 @@ fn solve_ode_run_second_order(
                 &compartment_ids,
                 fixed,
                 random,
+                &BTreeMap::new(),
                 &infusion_rates,
                 state.compartments.clone(),
                 base_time,
@@ -10664,7 +10713,8 @@ fn solve_ode_segment_higher_order(
     let compartment_ids = ode.compartments.clone();
     let infusion_rates = state.infusion_rates.clone();
     let transit_history = state.transit_history.clone();
-    let segment_start = state.time;
+    // Absolute time in the closures below is `segment_start + t` (`closure_time_base`).
+    let segment_start = closure_time_base(method, state.time);
     // Issue #93: resolved once at full `HigherOrderDual` order, mirroring
     // `solve_ode_segment_second_order`'s identical resolve-once-outside-the-closure treatment.
     let rhs_fixed_values: BTreeMap<SemanticId, f64> = fixed
@@ -10960,6 +11010,7 @@ fn solve_ode_segment_higher_order(
                 chunk_len,
                 n,
                 telemetry::SolveOrder::Higher,
+                rhs_reads_time(ode, smooth),
             )?;
             extract(&results[0])
         }
@@ -10969,6 +11020,7 @@ fn solve_ode_segment_higher_order(
                 &compartment_ids,
                 fixed,
                 random,
+                smooth,
                 &infusion_rates,
                 state.compartments.clone(),
                 state.time,
@@ -11310,6 +11362,7 @@ fn solve_ode_run_higher_order(
                 chunk_len,
                 n,
                 telemetry::SolveOrder::Higher,
+                false,
             )?;
             results.extend(
                 raw.iter()
@@ -11323,6 +11376,7 @@ fn solve_ode_run_higher_order(
                 &compartment_ids,
                 fixed,
                 random,
+                &BTreeMap::new(),
                 &infusion_rates,
                 state.compartments.clone(),
                 base_time,
@@ -14436,6 +14490,116 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         );
     }
 
+    /// `Rodas4Jet`'s jet right-hand side carries no transit input, so a transit-dosed component is
+    /// refused by name there. It used to be solved without its input: an objective of 2375 where
+    /// `Bdf` gives 433 on this fixture.
+    #[test]
+    fn rodas4_jet_refuses_a_transit_dosed_component() {
+        let plan = mantra_model::load_model_package(include_bytes!(
+            "../../../fixtures/generic_ode_transit_fixed_n.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let document = mantra_data::load_event_document(include_bytes!(
+            "../../../fixtures/generic_ode_transit_nonlinear.events.json"
+        ))
+        .unwrap()
+        .document;
+        let subject = mantra_data::compile_event_document(&document)
+            .unwrap()
+            .subjects
+            .remove(0);
+        let policy = GenericOdeSolverPolicy {
+            first_order: GenericOdeSolverMethod::Rodas4Jet,
+            ..GenericOdeSolverPolicy::default()
+        };
+        let eta = vec![0.0; plan.eta_ids.len()];
+        let refused = crate::simulate_subject_with_sensitivities(&plan, &subject, &eta, policy)
+            .unwrap_err()
+            .to_string();
+        assert!(refused.contains("transit dosing"), "{refused}");
+    }
+
+    /// Issue #303: the Rosenbrock steppers integrate on the absolute time axis and read a smooth
+    /// covariate there, each stage at its own time with the `h d_i f_t` term. Before, `Rodas4`'s
+    /// value-only and second-order closures added the segment start to an already-absolute time
+    /// (the covariate read at twice the time after the first record), and its first-order and
+    /// `Rodas4Jet`'s right-hand sides read the covariate frozen at its starting value. Each record is
+    /// its own segment here (a smooth covariate disables run batching), so every one of those
+    /// faults moves the predictions past the tolerance.
+    #[test]
+    fn rosenbrock_steppers_read_a_smooth_covariate_at_absolute_time() {
+        let (cl, v, dose, wt1, wt2, t_break) = (4.0, 20.0, 100.0, 50.0, 100.0, 12.0);
+        let plan = one_compartment_generic_ode_model_series_covariate(cl, v)
+            .with_series_backed_covariates(&BTreeMap::from([(
+                SemanticId("WT".into()),
+                mantra_model::SeriesBackedCovariate {
+                    series: "WT_SERIES".into(),
+                    imputation: mantra_model::SeriesImputation::Smooth {
+                        curve: mantra_model::SmoothCurve::Linear,
+                    },
+                },
+            )]))
+            .unwrap();
+        let times = [1.0, 3.0, 6.0, 9.0, 11.0];
+        let subject = bolus_with_series_covariate_and_observations(dose, wt1, wt2, t_break, &times);
+        // The closed form of dA/dt = -(CL (WT(t)/70) / V) A with WT linear on [0, 12].
+        let expected = |t: f64| {
+            let integral = (cl / (70.0 * v)) * (wt1 * t + 0.5 * (wt2 - wt1) * t * t / t_break);
+            dose * math::exp(-integral)
+        };
+        let check = |label: &str, values: Vec<f64>| {
+            assert_eq!(values.len(), times.len(), "{label}");
+            for (value, &t) in values.iter().zip(&times) {
+                let rel = (value - expected(t)).abs() / expected(t);
+                assert!(rel < 1e-5, "{label} t={t}: {value} against {}", expected(t));
+            }
+        };
+        let with = |method| GenericOdeSolverPolicy {
+            value_only: method,
+            first_order: method,
+            second_order: method,
+            ..GenericOdeSolverPolicy::default()
+        };
+        let rodas4 = with(GenericOdeSolverMethod::Rodas4);
+        let jet = with(GenericOdeSolverMethod::Rodas4Jet);
+        check(
+            "rodas4 value",
+            simulate_subject(&plan, &subject, &[0.0], rodas4)
+                .unwrap()
+                .iter()
+                .map(|p| p.prediction)
+                .collect(),
+        );
+        for (label, policy) in [("rodas4 first", rodas4), ("rodas4_jet first", jet)] {
+            check(
+                label,
+                crate::simulate_subject_with_sensitivities(&plan, &subject, &[0.0], policy)
+                    .unwrap()
+                    .iter()
+                    .map(|p| p.prediction.prediction)
+                    .collect(),
+            );
+        }
+        for (label, policy) in [("rodas4 second", rodas4), ("rodas4_jet second", jet)] {
+            check(
+                label,
+                crate::simulate_subject_with_second_order_sensitivities(
+                    &plan,
+                    &subject,
+                    &[0.0],
+                    policy,
+                )
+                .unwrap()
+                .iter()
+                .map(|p| p.prediction.prediction)
+                .collect(),
+            );
+        }
+    }
+
     /// Issue #217: the first-order (`simulate_subject_with_sensitivities`) sibling of
     /// `generic_ode_smooth_series_covariate_matches_independent_rk4_reference` — the path
     /// `mantra fit --eta-optimizer fisher-scoring` and `mantra-information`'s own expected-
@@ -16531,6 +16695,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 &ode.compartments,
                 &fixed,
                 &random,
+                &BTreeMap::new(),
                 &[0.0; 1],
                 y0,
                 0.0,
@@ -16645,6 +16810,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             &ode.compartments,
             &fixed,
             &random,
+            &BTreeMap::new(),
             &[0.0; 1],
             y0,
             0.0,

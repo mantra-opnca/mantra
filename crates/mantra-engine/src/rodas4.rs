@@ -39,12 +39,13 @@
 //!
 //! # Autonomy
 //!
-//! mantra's compiled `generic_ode` right-hand side never reads its own `_t` parameter — dosing
-//! and infusion boundaries are applied *outside* the solve (`ode.rs`'s `apply_ode_boundary_effect`),
-//! never encoded as a time-varying term inside `f` itself (every `rhs`/`jac` closure in `ode.rs`
-//! takes `_t: f64` and ignores it). Every `generic_ode` system is therefore autonomous, so the
-//! `h·γᵢ·f_t` term in Hairer & Wanner's general (non-autonomous) RODAS formulation is identically
-//! zero here and is elided rather than carried as dead code.
+//! Dosing and infusion boundaries are applied *outside* the solve (`ode.rs`'s
+//! `apply_ode_boundary_effect`), so most `generic_ode` systems are autonomous. A right-hand side
+//! that reads the event time (issue #303), a smooth-imputed covariate or a transit input is not:
+//! the caller then declares the run non-autonomous, and each stage is evaluated at its own time
+//! `t + alpha_i h` with Hairer & Wanner's `h d_i f_t` term (`d_i` the row sums of the `gamma`
+//! matrix), `f_t` from a one-sided second-order difference in time that stays inside the step.
+//! An autonomous run takes exactly the arithmetic it always did.
 //!
 //! # Tableau provenance
 //!
@@ -86,6 +87,11 @@ pub(crate) struct Tableau {
     pub(crate) c: [[f64; STAGES]; STAGES],
     pub(crate) gamma: f64,
     pub(crate) err_exp: f64,
+    /// Stage times as fractions of the step (issue #303): stage `i` reads the right-hand side at
+    /// `t + alpha_i h`.
+    pub(crate) alpha: [f64; STAGES],
+    /// Row sums of the `gamma` matrix (`gamma_i`), the weights of the `h f_t` term (issue #303).
+    pub(crate) d: [f64; STAGES],
     /// Dense-output (continuous extension) rows: `kappa_row = sum_i h[row][i] * k_i`. Rodas4 uses
     /// 2 rows (quadratic in the interpolation parameter theta); see [`interpolate_stage_vectors`].
     pub(crate) h: [[f64; STAGES]; 2],
@@ -169,6 +175,8 @@ pub(crate) const RODAS4: Tableau = Tableau {
     ],
     gamma: 0.25,
     err_exp: 0.25,
+    alpha: [0.0, 0.386, 0.21, 0.63, 1.0, 1.0],
+    d: [0.25, -0.1043, 0.1035, -0.036_200_000_000_000_23, 0.0, 0.0],
     h: [
         [
             10.126_235_083_445_86,
@@ -408,6 +416,7 @@ fn rodas4_stages<Rhs, LS>(
     atol: &[f64],
     physical_stride: usize,
     physical_count: usize,
+    non_autonomous: bool,
 ) -> Result<(Rhs::V, Vec<Rhs::V>, f64)>
 where
     Rhs: NonLinearOpJacobian<T = f64>,
@@ -443,6 +452,20 @@ where
         rhs_op.call_inplace(y, t, &mut out);
         out
     };
+    // `f_t` at `(y, t)` for a non-autonomous run (issue #303): `(-3 f(t) + 4 f(t + e) - f(t + 2e))
+    // / 2e`, second order and one-sided, so it never reads the right-hand side before the step
+    // starts (a segment starts at a breakpoint, where it may change).
+    let f_t = non_autonomous.then(|| {
+        let e = (mantra_types::math::cbrt(f64::EPSILON) * t.abs().max(1.0)).min(0.25 * dt);
+        let mut f1 = Rhs::V::zeros(n, ctx.clone());
+        rhs_op.call_inplace(y, t + e, &mut f1);
+        let mut f2 = Rhs::V::zeros(n, ctx.clone());
+        rhs_op.call_inplace(y, t + 2.0 * e, &mut f2);
+        let mut out = f0.clone();
+        out.axpy(4.0 / (2.0 * e), &f1, -3.0 / (2.0 * e));
+        out.axpy(-1.0 / (2.0 * e), &f2, 1.0);
+        out
+    });
 
     let mut stages: Vec<Rhs::V> = Vec::with_capacity(STAGES);
     let mut u_stage = Rhs::V::zeros(n, ctx.clone());
@@ -458,12 +481,24 @@ where
         let f_stage = if stage == 0 {
             f0.clone()
         } else {
+            let stage_time = if non_autonomous {
+                t + RODAS4.alpha[stage] * dt
+            } else {
+                t
+            };
             let mut out = Rhs::V::zeros(n, ctx.clone());
-            rhs_op.call_inplace(&u_stage, t, &mut out);
+            rhs_op.call_inplace(&u_stage, stage_time, &mut out);
             out
         };
-        // rhs_i = f_i + (1/dt) * sum_{j<i} c_ij * k_j  (autonomous: no h*gamma_i*f_t term)
+        // rhs_i = f_i + h d_i f_t + (1/dt) * sum_{j<i} c_ij * k_j, the `f_t` term only for a
+        // non-autonomous run.
         let mut stage_rhs = f_stage;
+        if let Some(f_t) = &f_t {
+            let weight = dt * RODAS4.d[stage];
+            if weight != 0.0 {
+                stage_rhs.axpy(weight, f_t, 1.0);
+            }
+        }
         for (j, k_j) in stages.iter().enumerate().take(stage) {
             let c_ij = RODAS4.c[stage][j];
             if c_ij != 0.0 {
@@ -515,6 +550,7 @@ fn attempt_step<Rhs, LS>(
     physical_count: usize,
     rejects_budget: &mut usize,
     rejected_attempts: &mut u64,
+    non_autonomous: bool,
 ) -> Result<AcceptedStep<Rhs::V>>
 where
     Rhs: NonLinearOpJacobian<T = f64>,
@@ -543,6 +579,7 @@ where
             atol,
             physical_stride,
             physical_count,
+            non_autonomous,
         )?;
         let err_norm = crate::step_trace::error_norm(err_norm);
 
@@ -665,6 +702,7 @@ pub(crate) fn drive_rodas4_run<Rhs, LS>(
     physical_stride: usize,
     physical_count: usize,
     solve_order: telemetry::SolveOrder,
+    non_autonomous: bool,
 ) -> Result<Vec<Rhs::V>>
 where
     Rhs: NonLinearOpJacobian<T = f64>,
@@ -690,6 +728,7 @@ where
         solve_order,
         &mut accepted_steps,
         &mut rejected_attempts,
+        non_autonomous,
     );
 
     // Recorded whether the run finished or failed (issue #14). Every attempt, accepted or
@@ -746,6 +785,7 @@ fn rodas4_steps<Rhs, LS>(
     solve_order: telemetry::SolveOrder,
     accepted_steps: &mut u64,
     rejected_attempts: &mut u64,
+    non_autonomous: bool,
 ) -> Result<Vec<Rhs::V>>
 where
     Rhs: NonLinearOpJacobian<T = f64>,
@@ -810,6 +850,7 @@ where
             physical_count,
             &mut rejects_budget,
             rejected_attempts,
+            non_autonomous,
         )?;
         dt_guess = step.next_dt;
         t = step.t_start + step.dt;

@@ -442,12 +442,26 @@ for a categorical covariate (a label has no interpolation between declared occur
 /// issue #60, Stage 3) — an explicit nonsmooth-at-the-declared-points convention, not an
 /// approximation of some hidden underlying smoother curve, matching `abs`/`min`/`max`'s existing
 /// documented kink convention.
+///
+/// It also carries the event time itself (issue #303): a `time` leaf is a continuous input of the
+/// same kind, whose value at absolute time `t` is `t`, so every path that evaluates a smooth
+/// covariate at the solver's absolute time evaluates the event time the same way, in the same
+/// `fixed` slot discipline (`mantra_model::TIME_LEAF_SYNTHETIC_ID`).
 #[derive(Debug, Clone)]
 pub struct SeriesInterpolator {
+    shape: InterpolatorShape,
+}
+
+#[derive(Debug, Clone)]
+enum InterpolatorShape {
     /// Ascending by time, always nonempty (built only from `resolve_subject_series_covariate`'s
     /// own already-nonempty output).
-    points: Vec<(f64, f64)>,
-    curve: SmoothCurve,
+    Points {
+        points: Vec<(f64, f64)>,
+        curve: SmoothCurve,
+    },
+    /// The absolute event time (issue #303).
+    EventTime,
 }
 
 impl SeriesInterpolator {
@@ -473,35 +487,53 @@ strictly positive; `smooth` imputation's `log` curve requires every declared poi
             }
         }
         Ok(Self {
-            points: points
-                .iter()
-                .map(|point| (point.time, point.value))
-                .collect(),
-            curve,
+            shape: InterpolatorShape::Points {
+                points: points
+                    .iter()
+                    .map(|point| (point.time, point.value))
+                    .collect(),
+                curve,
+            },
         })
+    }
+
+    /// The event time itself (issue #303): `value_at(t) = t`.
+    pub fn event_time() -> Self {
+        Self {
+            shape: InterpolatorShape::EventTime,
+        }
+    }
+
+    /// True for the event time (issue #303), false for a smooth covariate.
+    pub fn is_event_time(&self) -> bool {
+        matches!(self.shape, InterpolatorShape::EventTime)
     }
 
     /// The interpolated value at `t`. Fails under: reading only the nearest declared point (a
     /// step, not a true interpolation), extrapolating past the first/last point instead of
     /// holding flat, or interpolating linearly regardless of the declared `curve`.
     pub fn value_at(&self, t: f64) -> f64 {
-        let first = self.points[0];
+        let (points, curve) = match &self.shape {
+            InterpolatorShape::EventTime => return t,
+            InterpolatorShape::Points { points, curve } => (points, *curve),
+        };
+        let first = points[0];
         if t <= first.0 {
             return first.1;
         }
-        let last = self.points[self.points.len() - 1];
+        let last = points[points.len() - 1];
         if t >= last.0 {
             return last.1;
         }
         // `first.0 < t < last.0` here, so `idx` lands strictly inside `[1, len - 1]`.
-        let idx = self.points.partition_point(|&(time, _)| time <= t);
-        let (t0, v0) = self.points[idx - 1];
-        let (t1, v1) = self.points[idx];
+        let idx = points.partition_point(|&(time, _)| time <= t);
+        let (t0, v0) = points[idx - 1];
+        let (t1, v1) = points[idx];
         if t1 <= t0 {
             return v0;
         }
         let frac = (t - t0) / (t1 - t0);
-        match self.curve {
+        match curve {
             SmoothCurve::Linear => v0 + (v1 - v0) * frac,
             SmoothCurve::Log => {
                 // Small-difference cancellation on *both* ends of this formula, guarded the same
@@ -611,6 +643,21 @@ pub fn generic_ode_breakpoints(
 ) -> Result<Vec<SeriesCovariateBreakpoint>> {
     let mut breakpoints = merged_series_breakpoints(plan, subject)?;
     let before = breakpoints.len();
+    // Issue #303: every instant the dynamics switch in time is a stop too, inside the subject's
+    // span (a switch before the state starts or after the last record changes nothing solved).
+    let last = subject.events.last().map(|record| record.time);
+    for time in plan.clock_switch_times()? {
+        if time > 0.0 && last.is_some_and(|last| time < last) {
+            breakpoints.push(SeriesCovariateBreakpoint {
+                time,
+                order: None,
+                source_row: usize::MAX,
+                id: mantra_model::time_leaf_synthetic_id(),
+                value: time,
+                stop_only: true,
+            });
+        }
+    }
     for (id, binding) in &plan.series_backed_covariates {
         if !matches!(binding.imputation, SeriesImputation::Smooth { .. }) {
             continue;
@@ -783,6 +830,13 @@ pub fn resolve_subject_smooth_covariates(
             );
         }
     }
+    // Issue #303: the event time is a continuous input of the same kind.
+    if plan.reads_time {
+        interpolators.insert(
+            mantra_model::time_leaf_synthetic_id(),
+            SeriesInterpolator::event_time(),
+        );
+    }
     Ok(interpolators)
 }
 
@@ -802,6 +856,11 @@ pub fn merged_series_breakpoints_with_smooth_resampling(
 ) -> Result<Vec<SeriesCovariateBreakpoint>> {
     let mut breakpoints = merged_series_breakpoints(plan, subject)?;
     for (id, interpolator) in resolve_subject_smooth_covariates(plan, subject)? {
+        // A closed-form kernel never resamples the event time (issue #303): compilation refuses
+        // one whose kinetics read it, and a pointwise read takes the record's own time.
+        if interpolator.is_event_time() {
+            continue;
+        }
         breakpoints.extend(
             subject
                 .events

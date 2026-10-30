@@ -54,6 +54,12 @@
     "runs": "`just cli-progress` (about 3 min; revision-stamped report); `just check` checks the README against the report (`just check-renders`) and `just validation` runs `verify_cli_progress.py`"
   },
   {
+    "dir": "clocks",
+    "evidence": "The literal event time (issue #303): closed-form time-dependent systems (sine-modulated elimination, a delayed exponential input) at every stepper and derivative orders 1-4, one time read by the dynamics, an output, a dose value and a likelihood, derived solver stops at switches in time, the unit rule and the named refusals.",
+    "tier": "tests",
+    "runs": "`just check` (`crates/mantra-engine/tests/clocks_literal_time.rs` and the Rosenbrock tests in `ode.rs`)"
+  },
+  {
     "dir": "commutability",
     "evidence": "MANTRA-PharmPy bidirectional model-object adapter (issue #7, G0 commutability exit criterion 6): the G0 model catalog (analytical PK library, `generic_ode`, residual registry, Omega structures) translated to PharmPy model objects and back, with the commutability report.",
     "tier": "every commit",

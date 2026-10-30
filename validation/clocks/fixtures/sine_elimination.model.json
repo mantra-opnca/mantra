@@ -1,0 +1,174 @@
+{
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": {
+  "id": "clocks-sine-elimination",
+  "parameters": [
+   {
+    "id": "K",
+    "value": 0.2,
+    "unit": {
+     "symbol": "1/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "AMP",
+    "value": 0.5,
+    "unit": {
+     "symbol": "1"
+    },
+    "domain": "real",
+    "role": "structural"
+   },
+   {
+    "id": "W",
+    "value": 0.2617993877991494,
+    "unit": {
+     "symbol": "1/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "SIGMA_PROP",
+    "value": 0.1,
+    "unit": {
+     "symbol": "1"
+    },
+    "domain": "nonnegative",
+    "role": "residual"
+   }
+  ],
+  "random_effects": [
+   {
+    "id": "IIV",
+    "effects": [
+     "ETA_K"
+    ],
+    "covariance": [
+     [
+      0.09
+     ]
+    ]
+   }
+  ],
+  "individual_parameters": [
+   {
+    "id": "K_i",
+    "unit": {
+     "symbol": "1/h"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "K"
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "ETA_K"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "components": [
+   {
+    "kind": "generic_ode",
+    "id": "PK",
+    "compartments": [
+     "A"
+    ],
+    "derivatives": [
+     {
+      "op": "negate",
+      "arg": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "K_i"
+        },
+        {
+         "op": "add",
+         "args": [
+          {
+           "op": "constant",
+           "value": 1.0
+          },
+          {
+           "op": "multiply",
+           "args": [
+            {
+             "op": "fixed",
+             "id": "AMP"
+            },
+            {
+             "op": "sin",
+             "arg": {
+              "op": "multiply",
+              "args": [
+               {
+                "op": "fixed",
+                "id": "W"
+               },
+               {
+                "op": "time",
+                "unit": {
+                 "symbol": "h"
+                }
+               }
+              ]
+             }
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "op": "state",
+         "id": "A"
+        }
+       ]
+      }
+     }
+    ],
+    "dosing": {
+     "mode": "direct",
+     "dose_compartment": "A"
+    },
+    "state_units": {
+     "A": {
+      "symbol": "mg"
+     }
+    }
+   }
+  ],
+  "endpoints": [
+   {
+    "id": "DV",
+    "component": "PK",
+    "prediction": {
+     "compartment": {
+      "id": "A"
+     }
+    },
+    "likelihood": {
+     "kind": "proportional_normal",
+     "sigma_prop": "SIGMA_PROP"
+    }
+   }
+  ]
+ },
+ "data_bindings": [],
+ "capability_requirements": [
+  "pk.generic_ode",
+  "iiv.lognormal"
+ ],
+ "extensions": {}
+}

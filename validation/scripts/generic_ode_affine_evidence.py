@@ -47,6 +47,7 @@ REASONS = {
     "state_reading_parameter": "state-reading individual parameter",
     "smooth_covariate_coefficient": "coefficient reads a smooth covariate",
     "transit_input": "transit input",
+    "time_coefficient": "term reads the event time",
 }
 
 
@@ -78,6 +79,8 @@ def reason_text(reason):
     elif kind == "smooth_covariate_coefficient":
         source = reason["reason"].get("covariate") or reason["reason"].get("through")
         text = f"{text} (`{source}`)"
+    elif kind == "time_coefficient" and reason["reason"].get("through"):
+        text = f"{text} (`{reason['reason']['through']}`)"
     compartment = reason.get("compartment")
     return f"{text} in d{compartment}/dt" if compartment else text
 

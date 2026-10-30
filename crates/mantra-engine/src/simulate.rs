@@ -283,7 +283,7 @@ pub fn sample_aggregate_summary(
             return Ok(prediction + variance.sqrt() * rng.sample_standard_normal());
         }
     }
-    sample_observation_noise_with_lag(value_residual, prediction, record.lag, rng)
+    sample_observation_noise_at(value_residual, prediction, record.lag, record.time, rng)
 }
 
 /// [`sample_observation_noise`] for a record that may carry an observed lag (issue #82, stage 6):
@@ -292,6 +292,18 @@ pub fn sample_observation_noise_with_lag(
     residual: &ResidualError,
     prediction: f64,
     lag: Option<ObservedLag>,
+    rng: &mut KeyedRng,
+) -> Result<f64> {
+    sample_observation_noise_at(residual, prediction, lag, None, rng)
+}
+
+/// [`sample_observation_noise_with_lag`] for a record whose actual event time is known (issue
+/// #303): a user-authored density that reads `time` is drawn at the record's own time.
+pub fn sample_observation_noise_at(
+    residual: &ResidualError,
+    prediction: f64,
+    lag: Option<ObservedLag>,
+    time: Option<f64>,
     rng: &mut KeyedRng,
 ) -> Result<f64> {
     match residual {
@@ -382,6 +394,7 @@ record at a time"
             LikelihoodFamily::UserDefined => {
                 let u = rng.sample_uniform().clamp(1e-12, 1.0 - 1e-12);
                 crate::observation_law::ObservationLaw::new(residual, prediction, lag)
+                    .with_time(time)
                     .quantile(u)
                     .map_err(|reason| {
                         MantraError::Unsupported(format!(
@@ -725,10 +738,11 @@ fn add_residual_noise(
                     }
                 } else if let Some(rng) = residual_rng.as_mut() {
                     let residual = model.resolved_endpoint_residual(pred.endpoint, eta, group)?;
-                    let noisy = sample_observation_noise_with_lag(
+                    let noisy = sample_observation_noise_at(
                         &residual,
                         pred.prediction,
                         pred.lag,
+                        Some(pred.time),
                         rng,
                     )?;
                     if is_censored(pred.censoring(), noisy) {

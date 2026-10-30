@@ -217,6 +217,7 @@ impl Prediction {
         mantra_model::LikelihoodRecord::new(self.observation, self.censoring())
             .with_lag(self.lag)
             .with_summary(self.summary.as_ref())
+            .with_time(Some(self.time))
     }
 
     /// This record's Fisher (expected) weight under `residual`. Goes through
@@ -787,6 +788,30 @@ pub fn reject_leaf_reads_without_derivative_support(
     // A read of a held `sigma`, or of a cell inside a held covariance group, is a genuine constant
     // and passes; `free_omega_sigma_reads` lists only the free ones.
     reject_unsupported_omega_sigma_reads(model, entry_point, false)
+}
+
+/// Refuses a plan whose inputs vary within a subject (a series-backed numeric or categorical
+/// covariate, a marker series, or the event time, issue #303) at an entry point whose solver never
+/// re-evaluates them: the directional and checkpointed-adjoint research primitives and the
+/// decision probes solve every segment with the subject's initial `fixed` map, so such a plan would
+/// silently read its first values throughout. An explicit, path-named error instead.
+pub fn reject_time_varying_inputs(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
+    let what = if model.reads_time {
+        Some("the event time (`time`, issue #303)")
+    } else if !model.series_backed_covariates.is_empty()
+        || !model.series_backed_categorical_covariates.is_empty()
+        || !model.has_covariate_occurred_series.is_empty()
+    {
+        Some("a series-backed covariate or marker")
+    } else {
+        None
+    };
+    match what {
+        Some(what) => Err(MantraError::Unsupported(format!(
+            "{entry_point} does not evaluate inputs that vary within a subject, and this model reads {what}; its segments would hold the subject's first value"
+        ))),
+        None => Ok(()),
+    }
 }
 
 /// Rejects a plan that declares an occasion-level random-effect block on an eta-only path, as
@@ -2931,6 +2956,7 @@ pub fn simulate_subject_with_directional_sensitivities(
         "simulate_subject_with_directional_sensitivities",
     )?;
     reject_iov_lumped(model, "simulate_subject_with_directional_sensitivities")?;
+    reject_time_varying_inputs(model, "simulate_subject_with_directional_sensitivities")?;
     match &model.kernel {
         CompiledComponent::GenericOde(_) => {
             let (fixed, random) = ode::seed_fixed_and_random_directional(model, eta, directions);
@@ -2996,6 +3022,7 @@ pub fn conditional_nll_directional_derivative(
     reject_residual_effect_bindings(model, "conditional_nll_directional_derivative")?;
     reject_leaf_reads_without_derivative_support(model, "conditional_nll_directional_derivative")?;
     reject_iov_lumped(model, "conditional_nll_directional_derivative")?;
+    reject_time_varying_inputs(model, "conditional_nll_directional_derivative")?;
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     // `d(residual)/d(coordinate)` per residual coordinate: `sigma` on the log chart, but the
@@ -3102,6 +3129,7 @@ pub fn conditional_nll_adjoint_gradient(
     reject_residual_effect_bindings(model, "conditional_nll_adjoint_gradient")?;
     reject_leaf_reads_without_derivative_support(model, "conditional_nll_adjoint_gradient")?;
     reject_iov_lumped(model, "conditional_nll_adjoint_gradient")?;
+    reject_time_varying_inputs(model, "conditional_nll_adjoint_gradient")?;
     match &model.kernel {
         CompiledComponent::GenericOde(_) => {}
         CompiledComponent::OneCompartmentLinear(_)

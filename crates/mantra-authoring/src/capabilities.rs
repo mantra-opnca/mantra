@@ -51,6 +51,9 @@ pub fn derived_capability_requirements(package: &ModelPackage) -> Vec<String> {
     if reads_covariate(&value) {
         out.insert("covariate.time_invariant".to_string());
     }
+    if reads_op(&value, "time") {
+        out.insert("clock.event_time".to_string());
+    }
     out.into_iter().collect()
 }
 
@@ -69,6 +72,17 @@ fn reads_covariate(value: &Value) -> bool {
             ) || map.values().any(reads_covariate)
         }
         Value::Array(items) => items.iter().any(reads_covariate),
+        _ => false,
+    }
+}
+
+fn reads_op(value: &Value, op: &str) -> bool {
+    match value {
+        Value::Object(map) => {
+            map.get("op").and_then(Value::as_str) == Some(op)
+                || map.values().any(|child| reads_op(child, op))
+        }
+        Value::Array(items) => items.iter().any(|child| reads_op(child, op)),
         _ => false,
     }
 }

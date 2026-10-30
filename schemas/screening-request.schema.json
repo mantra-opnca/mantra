@@ -1981,6 +1981,24 @@
         },
         {
           "additionalProperties": false,
+          "description": "The subject's actual event time (issue #303): the same signed number a record's `time`\nfield carries, on the event document's time axis, never re-origined by a dose, reset,\noccasion, period, solver segment or adjoint chunk. Inside `generic_ode` derivatives it is\nthe absolute independent variable; in an output or likelihood it is the record's time; in a\ndose value it is the dose record's time; in an initial value it is the subject's state\nstart. `unit` is mandatory (UCUM, a time) and must equal the events' declared time unit in\nscale, checked at binding — a number is never read in the wrong unit. It resolves through\nthe runtime `fixed` map under [`TIME_LEAF_SYNTHETIC_ID`], filled by the engine wherever a\ntime is in scope; reading it where none is (a subject-level value) is an explicit error.",
+          "properties": {
+            "op": {
+              "const": "time",
+              "type": "string"
+            },
+            "unit": {
+              "$ref": "#/$defs/Unit"
+            }
+          },
+          "required": [
+            "op",
+            "unit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "1.0 from the first declared occurrence of a declared **marker** event series onward, 0.0\nbefore it and for the whole subject if the series never occurs (issue #187 Stage 3's\nmarker item): unlike `categorical_select`, this is a genuine numeric leaf — it resolves\nthrough the exact same runtime `fixed` map as `Covariate`/`Fixed` (see `Covariate`'s own\ndoc comment for why that distinction is grammar-level only), evaluated, tape-lowered, and\nlegal everywhere `Covariate` is legal, with zero new evaluator machinery of its own. `id`\nis resolved against the bound event document's declared **marker** series, never checked by\n`compile()` alone, exactly like `Covariate`'s own id. A `Marker` covariate declaration\nitself stays rejected (`mantra_data::CovariateDeclaration`'s own doc comment: a\ntime-invariant marker is a contradiction) — only a marker *series* has occurrence semantics\nmeaningful enough to read.",
           "properties": {
             "id": {

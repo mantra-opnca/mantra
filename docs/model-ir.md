@@ -195,8 +195,9 @@ narrower-but-exact implementation, not an approximation.
 branch, so a domain error in the branch that does not apply (for instance the `log` of a
 quantity that is only meaningful when the condition fails) never surfaces. The comparison is
 decided on plain values and is not differentiated. That is exact rather than a subgradient
-convention only because `lhs` and `rhs` may read nothing but constants, a declared covariate, and
-the record's data (`observation`, `lloq`, `uloq`, `lag`, `has_lag`, `dt`, `summary`,
+convention only because `lhs` and `rhs` may read nothing but constants, a declared covariate, the
+event time (`time`, issue #303; inside dynamics the switch instant is stopped at, see "The event
+time"), and the record's data (`observation`, `lloq`, `uloq`, `lag`, `has_lag`, `dt`, `summary`,
 `has_summary`), which the compiler enforces: a condition that read a parameter, random
 effect, prediction, or state would make the branch a discontinuous function of the
 parameters, which the derivative contract does not cover, so such a model is rejected. `eq` is
@@ -1839,6 +1840,55 @@ entry gives:
 A covariate measurement names its covariate, and `ExecutableModelPlan::endpoint_index` resolves
 that id to the trajectory's endpoint. Compilation refuses an undeclared pathway, feedback into the
 trajectory, a dose into it, and a model reading the measured covariate as data.
+
+## The event time (issue #303)
+
+A model gets a clock only by naming it. `{"op": "time", "unit": {"symbol": "h"}}` reads the
+subject's **actual event time**: the same signed number a record's `time` field carries, on the
+event document's time axis. It has one meaning wherever it is read:
+
+- inside `generic_ode` `derivatives` (and the individual parameters they reach, which the
+  derivative tape inlines) it is the absolute independent variable;
+- in an output port or a likelihood expression it is the record's time;
+- in a dose value (an individual parameter a `dose_values` source names) it is the dose record's
+  nominal time;
+- in an initial value it is the time the declared baseline is applied.
+
+It is never time after dose, time since an occasion, period or reset, subject age, nominal time,
+or time since a solver segment, adjoint chunk or integration episode began: no evaluator re-origins
+it. An individual parameter that reads it varies within the subject (`time_scoped_parameters`) and
+has no subject-level value, so every up-front evaluation skips it.
+
+**Units.** `unit` is mandatory and must be a UCUM time. Where the model meets an event document,
+every `time` unit must equal the events' `units.time` in scale, or the binding is refused naming
+the data binding's `units.time` conversion; a clock is never converted at run time. A model that
+reads `time` against events that declare no units is refused, not left unverified.
+
+**Kernels.** The closed-form kernels (`one_compartment_linear`, `mammillary_linear`,
+`transit_absorption_linear`, Michaelis-Menten, zero-order, `matrix_exponential`) have no form for
+a coefficient that varies with time: a structural parameter of one that reads `time` is refused by
+name, never resampled the way a smooth covariate is. A pointwise read (an output, a likelihood, a
+dose value) is legal on every kernel. A `generic_ode` whose derivatives read `time` is never proved
+affine (`NotAffineReason::TimeCoefficient`) and stays on the integrator; one that reads `time` only
+pointwise may still run on the matrix exponential. Every stepper evaluates the derivatives at the
+absolute time: the Rosenbrock steppers (`rodas4`, `rodas4_jet`) take each stage at its own time
+with the `h d_i f_t` term whenever the right-hand side reads time (the event time, a smooth
+covariate or a transit input).
+
+**Switches.** A nonsmooth function of `time` inside the dynamics (`select` comparing it, `max`,
+`min`, `abs` or `relu` of something that reads it) switches the right-hand side at an instant every
+solve stops at. Compilation derives each instant as the root of `slope * time + offset`
+(`clock_switches`), with both coefficients reading only constants and covariates, and the engine
+stops there (a covariate that changes within the subject is refused there by name). A switch whose
+instant is not affine in `time`, depends on a parameter, random effect or state, or tests `time`
+for equality is refused by name.
+
+**Paths that refuse it.** The directional and checkpointed-adjoint research primitives and the
+decision probes solve every segment with the subject's first input values, so they refuse a model
+that reads `time`, a series-backed covariate or a marker by name. A likelihood expression reads the
+record's time wherever the engine scores a whole record (the objective, its derivatives, the Fisher
+weight of a record, simulation of a user-defined density); a library likelihood family's bindings
+and the diagnostics' laws do not yet carry it and fail with the named "no value here" error.
 
 ## Linear algebra (issue #68)
 

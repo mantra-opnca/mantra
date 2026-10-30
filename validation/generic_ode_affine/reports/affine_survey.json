@@ -190,6 +190,45 @@
       "constant_terms": 0
     },
     {
+      "path": "validation/clocks/fixtures/delayed_input.model.json",
+      "model": "clocks-delayed-input",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "A",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/clocks/fixtures/one_value.model.json",
+      "model": "clocks-one-value",
+      "compartments": 2,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/clocks/fixtures/sine_elimination.model.json",
+      "model": "clocks-sine-elimination",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "A",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        }
+      ]
+    },
+    {
       "path": "validation/covariates_time_varying/fixtures/initial_covariate_generic_ode_smooth.model.json",
       "model": "tv-initial-generic-ode-smooth",
       "compartments": 1,

@@ -54,6 +54,12 @@ pub enum NotAffineReason {
     },
     /// A transit input, whose forcing is a continuous function of time since each dose.
     TransitInput,
+    /// A derivative that reads the event time (issue #303), directly or through the individual
+    /// parameter `through`: its coefficients change continuously between events.
+    TimeCoefficient {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        through: Option<SemanticId>,
+    },
 }
 
 /// One reason a component is not affine, with the compartment whose derivative it is in where it
@@ -98,6 +104,13 @@ impl NotAffine {
             NotAffineReason::TransitInput => {
                 "a transit input, a continuous function of time since each dose".to_string()
             }
+            NotAffineReason::TimeCoefficient { through } => match through {
+                Some(parameter) => format!(
+                    "a term reading the event time through `{}`, which changes between events",
+                    parameter.0
+                ),
+                None => "a term reading the event time, which changes between events".to_string(),
+            },
         };
         match &self.compartment {
             Some(compartment) => format!("{what} in the derivative of `{}`", compartment.0),
@@ -208,6 +221,32 @@ pub(crate) fn analyze(
         event_scoped,
     };
     let mut reasons = Vec::new();
+    // Issue #303: a derivative that reads the event time is not constant between events, whatever
+    // its shape in the state. Checked first and by itself, since the rewriter below would take a
+    // state-free `time` term for a constant coefficient.
+    let time_parameters = crate::time_scoped_parameter_ids(definitions);
+    for (compartment, derivative) in compartments.iter().zip(derivatives) {
+        if crate::expression_reads_time(derivative) {
+            reasons.push(NotAffine {
+                compartment: Some(compartment.clone()),
+                reason: NotAffineReason::TimeCoefficient { through: None },
+            });
+        }
+        for parameter in expression_leaf_ids(derivative, "individual")
+            .into_iter()
+            .filter(|id| time_parameters.contains(id))
+        {
+            reasons.push(NotAffine {
+                compartment: Some(compartment.clone()),
+                reason: NotAffineReason::TimeCoefficient {
+                    through: Some(parameter),
+                },
+            });
+        }
+    }
+    if !reasons.is_empty() {
+        return Ok(AffineStateAnalysis::NotAffine(reasons));
+    }
     let mut forms = Vec::with_capacity(derivatives.len());
     for (compartment, derivative) in compartments.iter().zip(derivatives) {
         match rewriter.rewrite(derivative) {

@@ -1,0 +1,287 @@
+{
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": {
+  "id": "clocks-one-value",
+  "parameters": [
+   {
+    "id": "K",
+    "value": 0.2,
+    "unit": {
+     "symbol": "1/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "DRATE",
+    "value": 10.0,
+    "unit": {
+     "symbol": "mg/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "SLOPE",
+    "value": 2.0,
+    "unit": {
+     "symbol": "mg/h"
+    },
+    "domain": "real",
+    "role": "residual"
+   },
+   {
+    "id": "SIG",
+    "value": 1.5,
+    "unit": {
+     "symbol": "mg"
+    },
+    "domain": "positive",
+    "role": "residual"
+   },
+   {
+    "id": "SIGMA_GAP",
+    "value": 0.1,
+    "unit": {
+     "symbol": "h"
+    },
+    "domain": "positive",
+    "role": "residual"
+   }
+  ],
+  "random_effects": [
+   {
+    "id": "IIV",
+    "effects": [
+     "ETA_K"
+    ],
+    "covariance": [
+     [
+      0.09
+     ]
+    ]
+   }
+  ],
+  "individual_parameters": [
+   {
+    "id": "K_i",
+    "unit": {
+     "symbol": "1/h"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "K"
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "ETA_K"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "DOSE_i",
+    "unit": {
+     "symbol": "mg"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "DRATE"
+      },
+      {
+       "op": "time",
+       "unit": {
+        "symbol": "h"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "components": [
+   {
+    "kind": "generic_ode",
+    "id": "PK",
+    "compartments": [
+     "A",
+     "T"
+    ],
+    "derivatives": [
+     {
+      "op": "negate",
+      "arg": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "K_i"
+        },
+        {
+         "op": "state",
+         "id": "A"
+        }
+       ]
+      }
+     },
+     {
+      "op": "constant",
+      "value": 1.0
+     }
+    ],
+    "dosing": {
+     "mode": "routes",
+     "iv": {
+      "compartment": "A",
+      "dose_values": {
+       "amount": {
+        "source": "individual",
+        "id": "DOSE_i"
+       }
+      }
+     }
+    },
+    "state_units": {
+     "A": {
+      "symbol": "mg"
+     },
+     "T": {
+      "symbol": "h"
+     }
+    }
+   }
+  ],
+  "interface": {
+   "outputs": [
+    {
+     "id": "TIME_GAP",
+     "unit": {
+      "symbol": "h"
+     },
+     "expression": {
+      "op": "subtract",
+      "left": {
+       "op": "time",
+       "unit": {
+        "symbol": "h"
+       }
+      },
+      "right": {
+       "op": "state",
+       "id": "T"
+      }
+     }
+    }
+   ]
+  },
+  "endpoints": [
+   {
+    "id": "DV",
+    "component": "PK",
+    "prediction": {
+     "compartment": {
+      "id": "A"
+     }
+    },
+    "likelihood": {
+     "kind": "custom",
+     "parameters": [
+      "SLOPE",
+      "SIG"
+     ],
+     "observed_nll": {
+      "op": "add",
+      "args": [
+       {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "constant",
+          "value": 0.5
+         },
+         {
+          "op": "pow",
+          "base": {
+           "op": "divide",
+           "numerator": {
+            "op": "subtract",
+            "left": {
+             "op": "observation"
+            },
+            "right": {
+             "op": "multiply",
+             "args": [
+              {
+               "op": "fixed",
+               "id": "SLOPE"
+              },
+              {
+               "op": "time",
+               "unit": {
+                "symbol": "h"
+               }
+              }
+             ]
+            }
+           },
+           "denominator": {
+            "op": "fixed",
+            "id": "SIG"
+           }
+          },
+          "exponent": {
+           "op": "constant",
+           "value": 2.0
+          }
+         }
+        ]
+       },
+       {
+        "op": "log",
+        "arg": {
+         "op": "divide",
+         "numerator": {
+          "op": "fixed",
+          "id": "SIG"
+         },
+         "denominator": {
+          "op": "constant",
+          "value": 1.0
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "GAP",
+    "component": "PK",
+    "prediction": {
+     "output": {
+      "id": "TIME_GAP"
+     }
+    },
+    "likelihood": {
+     "kind": "additive_normal",
+     "sigma_add": "SIGMA_GAP"
+    }
+   }
+  ]
+ },
+ "data_bindings": [],
+ "capability_requirements": [
+  "pk.generic_ode",
+  "iiv.lognormal",
+  "clock.event_time"
+ ],
+ "extensions": {}
+}

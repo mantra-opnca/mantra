@@ -3550,6 +3550,8 @@ impl Ctx<'_> {
         self.warn_compilation_notices(&plan);
         engine::unit_boundary::validate_input_ports_against_declarations(&plan, document)
             .map_err(anyhow::Error::msg)?;
+        engine::unit_boundary::validate_clock_units(&plan, document.units.as_ref())
+            .map_err(anyhow::Error::msg)?;
         let Some(units) = document.units.as_ref() else {
             return Ok(());
         };

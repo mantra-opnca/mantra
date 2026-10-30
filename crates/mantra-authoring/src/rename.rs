@@ -331,6 +331,8 @@ fn expression_position(op: &str, field: &str) -> Position {
             Position::Id(IdClass::Covariate)
         }
         ("summary" | "has_summary", "id") => Position::Known,
+        // A clock's unit (issue #303) is a UCUM symbol, never a model id.
+        (_, "symbol") => Position::Known,
         (
             _,
             "op" | "form" | "cmp" | "function" | "value" | "mixture" | "class" | "equal_to"

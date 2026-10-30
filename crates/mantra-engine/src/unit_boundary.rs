@@ -332,6 +332,50 @@ events' amount unit is `{}`",
     }
 }
 
+/// The clock unit rule (issue #303): every `time` leaf's declared unit must equal the events'
+/// time unit in scale, so a number is never read in the wrong unit, and a plan that reads `time`
+/// against events that declare no units is refused rather than left unverified. Called wherever a
+/// plan meets an event document, whether or not the document declares units.
+pub fn validate_clock_units(
+    plan: &ExecutableModelPlan,
+    units: Option<&CanonicalEventUnits>,
+) -> Result<UnitBoundaryReport> {
+    let mut report = UnitBoundaryReport::default();
+    if plan.time_leaf_units.is_empty() {
+        return Ok(report);
+    }
+    let Some(units) = units else {
+        return Err(MantraError::Validation(
+            "the model reads `time`, but the event document declares no units, so the clock's \
+unit cannot be checked against the events' time unit; declare `units` in the events (the data \
+binding's `units.time`) (issue #303)"
+                .into(),
+        ));
+    };
+    let events = signature(&units.time, "time")?;
+    for unit in &plan.time_leaf_units {
+        let declared = unit
+            .signature()
+            .map_err(|e| MantraError::Validation(format!("`time` unit: {e}")))?;
+        if !same(&declared, &events) {
+            return Err(MantraError::Validation(format!(
+                "`time` is declared in `{}` (scale {:e} s) but the events use `{}` (scale {:e} \
+s); a clock is never converted at run time, so convert the events (the data binding's `units.time`) \
+or re-declare the model (issue #303)",
+                unit.symbol,
+                declared.scale(),
+                units.time,
+                events.scale()
+            )));
+        }
+        report.verified.push(format!(
+            "`time` in `{}` agrees with the events' `{}`",
+            unit.symbol, units.time
+        ));
+    }
+    Ok(report)
+}
+
 /// Compare the unit contract of `plan` with the canonical units of an event document.
 ///
 /// Errors are definite scale or dimension conflicts; the report lists what the model does not
@@ -361,6 +405,8 @@ pub fn validate_plan_against_units(
         boundary.check_component(component)?;
     }
     boundary.check_endpoints()?;
+    let clocks = validate_clock_units(plan, Some(units))?;
+    boundary.report.verified.extend(clocks.verified);
     Ok(boundary.report)
 }
 

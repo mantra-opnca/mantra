@@ -12,6 +12,7 @@
 //! args    := (arg ("," arg)*)? ; arg := expr | ident "=" value
 //! value   := expr | string | "[" (value ("," value)*)? "]"
 //! keyword := prediction | observation | lloq | uloq | lag | has_lag | dt
+//! ; the event time is a call with its unit, `time(h)` (issue #303)
 //! ```
 //!
 //! A bare identifier is resolved against the model's declarations ([`Declarations`]): a population
@@ -43,6 +44,9 @@ pub enum FieldKind {
     Expressions,
     /// A number, a string, or a list of those.
     Scalar,
+    /// A UCUM unit (issue #303): written as its symbol (`time(h)`, `time("1/h")`), held as
+    /// `{"symbol": ...}`.
+    Unit,
 }
 
 /// One expression node: its `op`, the fields a call may give positionally (in order), and every
@@ -54,7 +58,7 @@ pub struct Node {
     pub fields: &'static [(&'static str, FieldKind)],
 }
 
-use FieldKind::{Expression as E, Expressions as Es, Scalar as S};
+use FieldKind::{Expression as E, Expressions as Es, Scalar as S, Unit as U};
 
 macro_rules! unary {
     ($op:literal) => {
@@ -125,6 +129,11 @@ pub const NODES: &[Node] = &[
     leaf!("summary"),
     leaf!("has_summary"),
     leaf!("covariate"),
+    Node {
+        op: "time",
+        positional: &["unit"],
+        fields: &[("unit", U)],
+    },
     leaf!("has_covariate_occurred"),
     Node {
         op: "categorical_covariate_equals",
@@ -936,6 +945,11 @@ impl<'a> Parser<'a> {
                 Ok(Value::Array(items))
             }
             FieldKind::Scalar => self.scalar(),
+            FieldKind::Unit => match self.scalar()? {
+                Value::String(symbol) => Ok(json!({ "symbol": symbol })),
+                Value::Number(n) => Ok(json!({ "symbol": n.to_string() })),
+                _ => Err(self.error("expected a unit symbol, such as h or \"1/h\"".into())),
+            },
         }
     }
 
@@ -1214,6 +1228,7 @@ fn write_field_value(field: &str, node: &Node, v: &Value, d: &Declarations, out:
             out.push(']');
         }
         FieldKind::Scalar => write_scalar(v, out),
+        FieldKind::Unit => write_scalar(v.get("symbol").unwrap_or(v), out),
     }
 }
 
@@ -1306,6 +1321,12 @@ mod tests {
             };
             if is_expr(property) {
                 FieldKind::Expression
+            } else if property
+                .get("$ref")
+                .and_then(Value::as_str)
+                .is_some_and(|r| r.ends_with("/Unit"))
+            {
+                FieldKind::Unit
             } else if property.get("type") == Some(&json!("array"))
                 && property.get("items").is_some_and(is_expr)
             {
