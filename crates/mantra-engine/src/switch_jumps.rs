@@ -1,0 +1,503 @@
+//! Carrying a `generic_ode` state's derivatives across a switch whose instant moves with the
+//! parameters (issue #303, Stage 5).
+//!
+//! Between stops a solve integrates the state as a function of the parameters at fixed time, so
+//! its derivatives are partials at fixed time. At a switch of the dynamics at `tau(p)` the
+//! right-hand side changes from `f-` to `f+`; the solve stops at `tau`'s value `tau0`, and the
+//! state just after, as a function of the parameters at the fixed time `tau0`, is
+//!
+//! ```text
+//! x+(tau0) = Phi+_{-delta}( Phi-_{delta}( x-(tau0) ) ),     delta = tau(p) - tau0,
+//! ```
+//!
+//! with `Phi-_s` the flow of `f-` for a time `s` from `tau0`, and `Phi+_s` the flow of `f+` from
+//! `tau`: whichever side of `tau0` the instant lies on, the state at `tau` is the pre-switch flow
+//! from `tau0`, and the state at `tau0` the post-switch flow back from `tau`. `delta` has value
+//! zero and carries `tau`'s derivatives, so in the truncated algebra of a derivative carrier of
+//! order `K`, `delta^(K+1) = 0` and each flow is a polynomial of degree `K` in its time. This
+//! module computes each flow exactly in that algebra by Picard iteration on `K + 1` equispaced
+//! nodes of the flow's time, integrating the interpolant of the right-hand side at the nodes in
+//! closed form: every iteration fixes one more order, so `K` iterations are exact. To first order
+//! the result is `x+ = x- + (f-(x-) - f+(x-)) delta`, the familiar sensitivity jump.
+//!
+//! The compiled dynamics decide each moving switch's node by a data slot holding its side
+//! (`mantra_model::switch_side_id`), never by comparing values at the switch, where the comparison
+//! is rounding: [`Jumps::resolve`] sets the slot at the state start and queues a change at every
+//! instant and at every start of an anchored clock's piece, and each flow here holds its side by
+//! setting the slot.
+
+use std::collections::BTreeMap;
+
+use mantra_data::{EventKind, SubjectEvents};
+use mantra_model::clock_switches::MovingSwitchInstant;
+use mantra_model::{DualNumber, ExecutableModelPlan, SemanticId};
+use mantra_types::{MantraError, Result};
+
+use crate::covariates::SeriesCovariateBreakpoint;
+
+const SWITCH_STOP: &str = "__switch::";
+const DOSE_STOP: &str = "__dose::";
+
+/// A dose applied at its shifted time (nominal plus lag), which carries the lag's derivatives
+/// when the lag is a model parameter: `amount` into compartment `index`.
+#[derive(Debug, Clone)]
+struct DelayedDose<T> {
+    time: T,
+    index: usize,
+    amount: T,
+}
+
+/// The instants of one subject's solve at which the state jumps or its dynamics switch at a time
+/// that may move with the parameters: the dynamics' moving switches, and the doses applied at a
+/// shifted time. Each has a stop in the solve's breakpoint queue; [`Self::cross_due`] carries the
+/// state across it.
+#[derive(Debug, Clone)]
+pub(crate) struct Jumps<T> {
+    switches: Vec<MovingSwitchInstant<T>>,
+    doses: Vec<DelayedDose<T>>,
+    /// The subject's last record time: nothing later is observed.
+    last: f64,
+    /// Dose and reset record times, where a moving instant would have a one-sided derivative.
+    fixed_jumps: Vec<(f64, usize)>,
+    subject: String,
+}
+
+impl<T: DualNumber> Jumps<T> {
+    /// This subject's moving switch instants inside its span (after its state start, before its
+    /// last record), from the seeded maps, each added as a stop to `breakpoints`. A moving
+    /// instant at a dose or reset time, or two at one time, is refused by name: the derivative
+    /// there is one-sided.
+    pub(crate) fn resolve(
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        fixed: &mut BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+        breakpoints: &mut Vec<SeriesCovariateBreakpoint>,
+    ) -> Result<Self> {
+        let last = subject.events.last().map_or(f64::NEG_INFINITY, |r| r.time);
+        let fixed_jumps = subject
+            .events
+            .iter()
+            .filter(|record| {
+                matches!(
+                    record.event,
+                    EventKind::Dose { .. }
+                        | EventKind::BolusDose { .. }
+                        | EventKind::ExtravascularDose { .. }
+                        | EventKind::InfusionStart { .. }
+                        | EventKind::InfusionStop { .. }
+                        | EventKind::Reset { .. }
+                )
+            })
+            .map(|record| (record.time, record.source_row))
+            .collect();
+        let mut jumps = Self {
+            switches: Vec::new(),
+            doses: Vec::new(),
+            last,
+            fixed_jumps,
+            subject: subject.subject.0.clone(),
+        };
+        if !model.has_moving_switches() {
+            return Ok(jumps);
+        }
+        let clocks = crate::clocks::SubjectClocks::resolve(model, subject)?;
+        let start = subject.state_start();
+        let dimension = fixed
+            .values()
+            .chain(random.values())
+            .next()
+            .map_or(0, DualNumber::dimension);
+        let side = |positive: bool| if positive { 1.0 } else { 0.0 };
+        for change in model.moving_switch_schedule(fixed, random, &clocks.pieces())? {
+            let id = mantra_model::switch_side_id(change.switch);
+            if change.time <= start {
+                // In force at the state start.
+                fixed.insert(id, T::constant(side(change.positive), dimension));
+                continue;
+            }
+            if change.time >= last {
+                continue;
+            }
+            breakpoints.push(SeriesCovariateBreakpoint {
+                time: change.time,
+                order: None,
+                source_row: usize::MAX,
+                id,
+                value: side(change.positive),
+                stop_only: false,
+            });
+            if let Some(instant) = change.instant {
+                let at = instant.time.value();
+                jumps.check_alone(at, "a switch")?;
+                if jumps.switches.iter().any(|other| other.time.value() == at) {
+                    return Err(jumps.one_sided(at, "a switch", "another switch"));
+                }
+                push_stop(breakpoints, at, SWITCH_STOP, jumps.switches.len());
+                jumps.switches.push(instant);
+            }
+        }
+        crate::covariates::sort_breakpoints(breakpoints);
+        Ok(jumps)
+    }
+
+    /// Queues a dose resolved at its nominal record to be applied at its shifted `time`: a stop
+    /// in `breakpoints` there, unless it falls after the subject's last record.
+    pub(crate) fn defer_dose(
+        &mut self,
+        breakpoints: &mut Vec<SeriesCovariateBreakpoint>,
+        time: &crate::dose_events::EventTime<T>,
+        index: usize,
+        amount: T,
+    ) -> Result<()> {
+        if time.value > self.last {
+            return Ok(());
+        }
+        let dimension = amount.dimension();
+        let time = time
+            .dual
+            .clone()
+            .unwrap_or_else(|| T::constant(time.value, dimension));
+        if time.has_derivatives() {
+            self.check_alone(time.value(), "a dose whose lag is a model parameter")?;
+            if self.switches.iter().any(|s| s.time.value() == time.value())
+                || self
+                    .doses
+                    .iter()
+                    .any(|d| d.time.has_derivatives() && d.time.value() == time.value())
+            {
+                return Err(self.one_sided(
+                    time.value(),
+                    "a dose whose lag is a model parameter",
+                    "another moving instant",
+                ));
+            }
+        }
+        push_stop(breakpoints, time.value(), DOSE_STOP, self.doses.len());
+        self.doses.push(DelayedDose {
+            time,
+            index,
+            amount,
+        });
+        Ok(())
+    }
+
+    fn check_alone(&self, at: f64, what: &str) -> Result<()> {
+        match self.fixed_jumps.iter().find(|(time, _)| *time == at) {
+            Some((_, row)) => {
+                Err(self.one_sided(at, what, &format!("the dose or reset at source row {row}")))
+            }
+            None => Ok(()),
+        }
+    }
+
+    fn one_sided(&self, at: f64, what: &str, other: &str) -> MantraError {
+        MantraError::Unsupported(format!(
+            "subject {}: {what} of a generic_ode at a time that moves with the parameters falls \
+at {at}, together with {other}; its derivative there is one-sided (issue #303)",
+            self.subject
+        ))
+    }
+
+    /// Carries `compartments` across every jump whose stop in `breakpoints` is due at `at_time`
+    /// (the time the solve has just reached). Called before the due breakpoints are drained.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn cross_due(
+        &self,
+        model: &ExecutableModelPlan,
+        compartment_ids: &[SemanticId],
+        breakpoints: &[SeriesCovariateBreakpoint],
+        at_time: f64,
+        compartments: &mut Vec<T>,
+        infusion_rates: &[f64],
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+    ) -> Result<()> {
+        if self.switches.is_empty() && self.doses.is_empty() {
+            return Ok(());
+        }
+        let sides = Sides {
+            model,
+            compartment_ids,
+            infusion_rates,
+            fixed,
+            random,
+        };
+        for breakpoint in breakpoints.iter().take_while(|bp| bp.time <= at_time) {
+            let index = breakpoint.value as usize;
+            if breakpoint.id.0.starts_with(SWITCH_STOP) {
+                let instant = &self.switches[index];
+                *compartments = sides.cross(
+                    &instant.time,
+                    compartments,
+                    Some((instant.switch, instant.before_positive)),
+                    |x| x.to_vec(),
+                )?;
+            } else if breakpoint.id.0.starts_with(DOSE_STOP) {
+                let dose = &self.doses[index];
+                *compartments = sides.cross(&dose.time, compartments, None, |x| {
+                    let mut out = x.to_vec();
+                    out[dose.index] = out[dose.index].add(&dose.amount);
+                    out
+                })?;
+            }
+        }
+        Ok(())
+    }
+}
+
+fn push_stop(
+    breakpoints: &mut Vec<SeriesCovariateBreakpoint>,
+    time: f64,
+    prefix: &str,
+    index: usize,
+) {
+    breakpoints.push(SeriesCovariateBreakpoint {
+        time,
+        order: None,
+        source_row: usize::MAX,
+        id: SemanticId(format!("{prefix}{index}")),
+        value: index as f64,
+        stop_only: true,
+    });
+    crate::covariates::sort_breakpoints(breakpoints);
+}
+
+/// Refuses a plan with a moving switch at an execution path that does not carry one (the
+/// occasion-aware loops, where an occasion's random effects would move the instant per occasion).
+pub(crate) fn reject(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
+    if model.has_moving_switches() {
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point} does not carry a generic_ode switch whose instant moves with the \
+parameters (issue #303)"
+        )));
+    }
+    Ok(())
+}
+
+/// What the right-hand side reads at a jump.
+struct Sides<'a, T> {
+    model: &'a ExecutableModelPlan,
+    compartment_ids: &'a [SemanticId],
+    infusion_rates: &'a [f64],
+    fixed: &'a BTreeMap<SemanticId, T>,
+    random: &'a BTreeMap<SemanticId, T>,
+}
+
+impl<T: DualNumber> Sides<'_, T> {
+    /// The right-hand side at `state` and `time`: with moving switch `switch.0` held on side
+    /// `switch.1` (positive where its `slope * time + offset` is), or the dynamics as compiled.
+    fn rhs(&self, state: &[T], time: &T, switch: Option<(usize, bool)>) -> Result<Vec<T>> {
+        let dimension = time.dimension();
+        let mut at = self.fixed.clone();
+        at.insert(mantra_model::time_leaf_synthetic_id(), time.clone());
+        if let Some((index, positive)) = switch {
+            at.insert(
+                mantra_model::switch_side_id(index),
+                T::constant(if positive { 1.0 } else { 0.0 }, dimension),
+            );
+        }
+        let named: BTreeMap<SemanticId, T> = self
+            .compartment_ids
+            .iter()
+            .cloned()
+            .zip(state.iter().cloned())
+            .collect();
+        let mut scratch = Vec::new();
+        self.model
+            .ode_tape_forward(&at, self.random, &named, &mut scratch)?;
+        let mut values = (0..state.len())
+            .map(|index| self.model.ode_tape_compartment(&scratch, index).cloned())
+            .collect::<Result<Vec<_>>>()?;
+        for (value, rate) in values.iter_mut().zip(self.infusion_rates) {
+            if *rate != 0.0 {
+                *value = value.add(&T::constant(*rate, dimension));
+            }
+        }
+        Ok(values)
+    }
+
+    /// `Phi+_{-delta}(J(Phi-_{delta}(x)))` at the instant `tau` (module docs), where `switch`
+    /// names the moving switch and the side that holds before it (`None` for a dose, whose
+    /// dynamics are the same on both sides) and `jump` is the state's jump `J` there.
+    fn cross(
+        &self,
+        tau: &T,
+        x: &[T],
+        switch: Option<(usize, bool)>,
+        jump: impl Fn(&[T]) -> Vec<T>,
+    ) -> Result<Vec<T>> {
+        if !tau.has_derivatives() {
+            return Ok(jump(x));
+        }
+        let order = tau.derivative_order();
+        let tau0 = T::constant(tau.value(), tau.dimension());
+        let delta = tau.subtract(&tau0);
+        let before = switch;
+        let after = switch.map(|(index, before_positive)| (index, !before_positive));
+        let reached = flow(x, &tau0, &delta, order, &mut |y: &[T], t: &T| {
+            self.rhs(y, t, before)
+        })?;
+        flow(
+            &jump(&reached),
+            tau,
+            &delta.scale(-1.0),
+            order,
+            &mut |y: &[T], t: &T| self.rhs(y, t, after),
+        )
+    }
+}
+
+/// A right-hand side `rhs(state, time)`.
+type Rhs<'a, T> = dyn FnMut(&[T], &T) -> Result<Vec<T>> + 'a;
+
+/// The flow of `y' = rhs(y, t)` from `x` at time `start` for the time `duration`, exact in the
+/// algebra of a carrier of order `order` when `duration` has value zero (module docs).
+fn flow<T: DualNumber>(
+    x: &[T],
+    start: &T,
+    duration: &T,
+    order: usize,
+    rhs: &mut Rhs<'_, T>,
+) -> Result<Vec<T>> {
+    let k = order.max(1);
+    let nodes: Vec<f64> = (0..=k).map(|j| j as f64 / k as f64).collect();
+    let weights = integration_weights(&nodes);
+    let times: Vec<T> = nodes
+        .iter()
+        .map(|node| start.add(&duration.scale(*node)))
+        .collect();
+    let mut points: Vec<Vec<T>> = vec![x.to_vec(); k + 1];
+    for _ in 0..k {
+        let slopes = points
+            .iter()
+            .zip(&times)
+            .map(|(point, time)| rhs(point, time))
+            .collect::<Result<Vec<_>>>()?;
+        points = weights
+            .iter()
+            .map(|row| {
+                (0..x.len())
+                    .map(|c| {
+                        let mut integral = slopes[0][c].scale(row[0]);
+                        for (slope, weight) in slopes.iter().zip(row).skip(1) {
+                            integral = integral.add(&slope[c].scale(*weight));
+                        }
+                        x[c].add(&duration.multiply(&integral))
+                    })
+                    .collect()
+            })
+            .collect();
+    }
+    Ok(points.pop().expect("at least two nodes"))
+}
+
+/// `W[j][i] = integral from 0 to nodes[j] of the i-th Lagrange basis polynomial on `nodes``,
+/// by three-point Gauss-Legendre quadrature, exact for the basis's degree (at most five).
+fn integration_weights(nodes: &[f64]) -> Vec<Vec<f64>> {
+    assert!(
+        nodes.len() <= 6,
+        "a derivative carrier of order at most five"
+    );
+    let half_width = 15f64.sqrt() / 10.0;
+    let rule = [
+        (0.5 - half_width, 5.0 / 18.0),
+        (0.5, 8.0 / 18.0),
+        (0.5 + half_width, 5.0 / 18.0),
+    ];
+    let basis = |i: usize, r: f64| -> f64 {
+        nodes
+            .iter()
+            .enumerate()
+            .filter(|(m, _)| *m != i)
+            .map(|(_, node)| (r - node) / (nodes[i] - node))
+            .product()
+    };
+    nodes
+        .iter()
+        .map(|upper| {
+            (0..nodes.len())
+                .map(|i| {
+                    upper
+                        * rule
+                            .iter()
+                            .map(|(point, weight)| weight * basis(i, upper * point))
+                            .sum::<f64>()
+                })
+                .collect()
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mantra_model::{ForwardValue, SecondOrderDual};
+
+    #[test]
+    fn the_integration_weights_integrate_each_basis_polynomial_exactly() {
+        let nodes = [0.0, 0.25, 0.5, 0.75, 1.0];
+        let weights = integration_weights(&nodes);
+        // Row j integrates every polynomial of degree at most four exactly: r^3 from 0 to node_j.
+        for (j, row) in weights.iter().enumerate() {
+            let quadrature: f64 = row
+                .iter()
+                .zip(&nodes)
+                .map(|(weight, node)| weight * node.powi(3))
+                .sum();
+            assert!((quadrature - nodes[j].powi(4) / 4.0).abs() < 1e-15);
+        }
+    }
+
+    /// `y' = a y` from `y0` for a time `delta` with value zero: the exact flow is
+    /// `y0 exp(a delta)`, whose derivatives in `delta`'s coordinate are `a^n y0` per order.
+    #[test]
+    fn the_flow_is_exact_to_the_carriers_order() {
+        let a = -0.7;
+        let y0 = 3.0;
+        let first = flow(
+            &[ForwardValue::constant(y0, 1)],
+            &ForwardValue::constant(2.0, 1),
+            &ForwardValue {
+                value: 0.0,
+                derivatives: vec![1.0],
+            },
+            1,
+            &mut |y: &[ForwardValue], _t: &ForwardValue| Ok(vec![y[0].scale(a)]),
+        )
+        .unwrap();
+        assert_eq!(first[0].value, y0);
+        assert!((first[0].derivatives[0] - a * y0).abs() < 1e-15);
+
+        let mut delta = SecondOrderDual::constant(0.0, 1);
+        delta.gradient[0] = 1.0;
+        let second = flow(
+            &[SecondOrderDual::constant(y0, 1)],
+            &SecondOrderDual::constant(2.0, 1),
+            &delta,
+            2,
+            &mut |y: &[SecondOrderDual], _t: &SecondOrderDual| Ok(vec![y[0].scale(a)]),
+        )
+        .unwrap();
+        assert!((second[0].gradient[0] - a * y0).abs() < 1e-14);
+        assert!((second[0].hessian[0][0] - a * a * y0).abs() < 1e-14);
+    }
+
+    /// A non-autonomous right-hand side `y' = t` from time 2: the flow is `y0 + 2 delta +
+    /// delta^2 / 2`, so its second derivative in `delta` is one.
+    #[test]
+    fn the_flow_reads_the_time_along_it() {
+        let mut delta = SecondOrderDual::constant(0.0, 1);
+        delta.gradient[0] = 1.0;
+        let out = flow(
+            &[SecondOrderDual::constant(1.0, 1)],
+            &SecondOrderDual::constant(2.0, 1),
+            &delta,
+            2,
+            &mut |_y: &[SecondOrderDual], t: &SecondOrderDual| Ok(vec![t.clone()]),
+        )
+        .unwrap();
+        assert!((out[0].gradient[0] - 2.0).abs() < 1e-14);
+        assert!((out[0].hessian[0][0] - 1.0).abs() < 1e-14);
+    }
+}

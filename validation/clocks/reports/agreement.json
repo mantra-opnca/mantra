@@ -264,6 +264,128 @@
     "later": true,
     "reject": true
   },
+  "switch": {
+    "jump": {
+      "scale": 43.45403525857546,
+      "steppers": {
+        "bdf": {
+          "value": 9.83860890009523e-11,
+          "d1": 1.4341359562697903e-10
+        },
+        "rodas4": {
+          "value": 3.28449478460395e-10,
+          "d1": 8.341339848754367e-10
+        },
+        "rodas4_jet": {
+          "value": 3.280426508053679e-10,
+          "d1": 8.333447445389522e-10
+        },
+        "tsit45": {
+          "value": 1.7774182516658385e-13,
+          "d1": 5.549117768453985e-13
+        }
+      },
+      "higher": {
+        "d2": 4.844015784502208e-10,
+        "d3": 6.553110536418639e-10,
+        "d4": 3.2058097703786177e-09
+      },
+      "control_separation": {
+        "d1": 1.0218337363493397,
+        "d2": 3.607150994030652
+      }
+    },
+    "kink": {
+      "scale": 36.1024077902446,
+      "steppers": {
+        "bdf": {
+          "value": 1.5034435812267152e-10,
+          "d1": 2.8748167053004376e-10
+        },
+        "rodas4": {
+          "value": 9.607004169137724e-11,
+          "d1": 1.6748474110715307e-08
+        },
+        "rodas4_jet": {
+          "value": 9.588498815944109e-11,
+          "d1": 1.7739258141171013e-10
+        },
+        "tsit45": {
+          "value": 8.983288644840368e-14,
+          "d1": 1.1818627591349618e-13
+        }
+      },
+      "higher": {
+        "d2": 1.7764656873738267e-10,
+        "d3": 3.897698749987399e-10,
+        "d4": 1.7566286966401096e-09
+      },
+      "control_separation": {
+        "d1": 0.46019313212979585,
+        "d2": 0.9578361776744426
+      }
+    },
+    "lagged_dose": {
+      "scale": 9.613217251404985,
+      "steppers": {
+        "bdf": {
+          "value": 5.5095422748909076e-09,
+          "d1": 1.2126037883685026e-08
+        },
+        "rodas4": {
+          "value": 1.9380261883051243e-09,
+          "d1": 4.263016676781565e-09
+        },
+        "rodas4_jet": {
+          "value": 1.9380261883051243e-09,
+          "d1": 4.260799653198122e-09
+        },
+        "tsit45": {
+          "value": 1.4114049241289539e-10,
+          "d1": 3.103010733527204e-10
+        }
+      },
+      "higher": {
+        "d2": 3.4411435925328166e-08,
+        "d3": 4.012984589435376e-08,
+        "d4": 1.8086328054471017e-07
+      },
+      "control_separation": {
+        "d1": 2.198524964688306,
+        "d2": 7.032036985046023
+      }
+    },
+    "lagged_dose_exponential": {
+      "scale": 9.613217251404985,
+      "steppers": {
+        "bdf": {
+          "value": 1.8478276241397056e-16,
+          "d1": 3.6956552482794113e-16
+        },
+        "rodas4": {
+          "value": 1.8478276241397056e-16,
+          "d1": 3.6956552482794113e-16
+        },
+        "rodas4_jet": {
+          "value": 1.8478276241397056e-16,
+          "d1": 3.6956552482794113e-16
+        },
+        "tsit45": {
+          "value": 1.8478276241397056e-16,
+          "d1": 3.6956552482794113e-16
+        }
+      },
+      "higher": {
+        "d2": 2.956524198623529e-15,
+        "d3": 1.1826096794494116e-14,
+        "d4": 4.7304387177976465e-14
+      },
+      "control_separation": {
+        "d1": 2.198524964688306,
+        "d2": 7.032036985046023
+      }
+    }
+  },
   "refusals": {
     "time since the next anchor": true,
     "time until the last anchor": true,
@@ -283,6 +405,10 @@
     "a regimen occurrence without a period": true,
     "a calendar clock of a subject without a calendar origin": true,
     "a calendar origin in a zone the bundled tz database does not have": true,
-    "an occasion start without an occasion-level block": true
+    "an occasion start without an occasion-level block": true,
+    "a switch whose instant reads the state": true,
+    "a switch that moves with a parameter in an output": true,
+    "a model-sourced infusion duration on a directly dosed generic_ode": true,
+    "a moving switch at a dose time": true
   }
 }

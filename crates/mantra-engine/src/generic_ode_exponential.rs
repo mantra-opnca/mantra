@@ -53,10 +53,10 @@ backend because compilation proved it affine in its state (issue #139); request 
 }
 
 /// The doses a `generic_ode` resolves against its state (model `dose_values`, issue #99) are
-/// instantaneous, at their own time, on either backend: the integrator resolves each one as it
-/// reaches it and refuses a lagged or finite-duration one, and the shared loop, which would carry
-/// them, is held to the same set. A `generic_ode` cannot source a lag, rate or duration from the
-/// model, so only the record (or a decision-seeded lag, issue #66) can make a dose non-immediate.
+/// instantaneous on either backend, at their own time or after a lag (the integrator applies a
+/// lagged one at its shifted time, carrying a model lag's derivatives across it, issue #303 Stage
+/// 5); a finite-duration one is refused on the integrator, and the shared loop, which would carry
+/// it, is held to the same set.
 fn require_immediate_resolved_doses(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -73,25 +73,13 @@ fn require_immediate_resolved_doses(
     }
     let events = crate::dose_events::events_for_execution(model, subject)?;
     for record in &events.events {
-        let mantra_data::EventKind::Dose {
-            rate,
-            duration,
-            lag,
-            ..
-        } = &record.event
-        else {
+        let mantra_data::EventKind::Dose { rate, duration, .. } = &record.event else {
             continue;
         };
-        let lag_seeded = model.decision_seeds.as_ref().is_some_and(|layout| {
-            layout
-                .fields
-                .contains_key(&(record.source_row, mantra_model::DoseSeedField::Lag))
-        });
-        let shifted = lag.is_some_and(|lag| lag != 0.0) || (lag.is_some() && lag_seeded);
-        if rate.is_some() || duration.is_some() || shifted {
+        if rate.is_some() || duration.is_some() {
             return Err(MantraError::Unsupported(format!(
-                "model dose_values on a {} model support instantaneous doses without a lag or \
-infusion only (issue #99)",
+                "model dose_values on a {} model support instantaneous doses, with or without a \
+lag, not infusions (issue #99)",
                 model.kernel.route_table().kernel
             )));
         }

@@ -200,7 +200,10 @@ event time (`time`, issue #303; inside dynamics the switch instant is stopped at
 time"), and the record's data (`observation`, `lloq`, `uloq`, `lag`, `has_lag`, `dt`, `summary`,
 `has_summary`), which the compiler enforces: a condition that read a parameter, random
 effect, prediction, or state would make the branch a discontinuous function of the
-parameters, which the derivative contract does not cover, so such a model is rejected. `eq` is
+parameters, which the derivative contract does not cover, so such a model is rejected. The one
+exception is a comparison of a clock with a parameter inside `generic_ode` dynamics, a switch at an
+instant that moves with the parameters, whose derivatives the engine carries across it ("Switch
+instants that move with the parameters"); the same comparison anywhere else is refused by name. `eq` is
 exact floating-point equality, intended for integer-valued data (zero inflation). `select` is
 legal inside likelihood expressions, individual-parameter definitions, and a `generic_ode`
 component's `derivatives` alike (issue #187, Stages 1–2), where its tape lowering
@@ -1975,10 +1978,40 @@ covariate or a transit input).
 **Switches.** A nonsmooth function of `time` inside the dynamics (`select` comparing it, `max`,
 `min`, `abs` or `relu` of something that reads it) switches the right-hand side at an instant every
 solve stops at. Compilation derives each instant as the root of `slope * time + offset`
-(`clock_switches`), with both coefficients reading only constants and covariates, and the engine
-stops there (a covariate that changes within the subject is refused there by name). A switch whose
-instant is not affine in `time`, depends on a parameter, random effect or state, or tests `time`
-for equality is refused by name.
+(`clock_switches`), and the engine stops there (a covariate that changes within the subject is
+refused there by name). A switch whose instant is not affine in `time`, depends on the state, a
+covariance cell or a marker, or tests `time` for equality is refused by name.
+
+**Switch instants that move with the parameters (Stage 5).** A switch whose coefficients read a
+fixed parameter or a random effect (directly or through an individual parameter), such as
+`select(time_since(birth) >= TLAG exp(ETA_T), kin, 0)`, sits at an instant `T(theta, eta)`. Each
+solve stops at `T`'s current value `tau0`; the state just after it, as a function of the parameters
+at that fixed time, is `Phi+(-delta)(Phi-(delta)(x-))` with `delta = T - tau0` (value zero,
+carrying `T`'s derivatives) and `Phi-`, `Phi+` the flows of the dynamics with the switching node held
+on its side before and after the instant. Compilation builds those two right-hand sides (the node
+replaced by the branch a `select` takes, the argument a `max`/`min` keeps, `relu`'s argument or zero,
+`abs`'s argument or its negation), so they are never chosen by comparing values at the instant. In a
+derivative carrier of order `K`, `delta^(K+1) = 0` and each flow is a polynomial of degree `K` in
+its time, which the engine computes exactly by `K` Picard iterations on `K + 1` nodes
+(`mantra-engine`'s `switch_jumps.rs`); to first order it is `x+ = x- + (f- - f+) dT`. A dose whose
+model-sourced `lag` is a parameter is the same construction with the dose's jump `J` between the two
+flows, `Phi(-delta)(J(Phi(delta)(x-)))` (issue #197 item 2): a directly dosed `generic_ode` may
+source an instantaneous dose's `lag` from the model, on either backend. The value, first-, second-
+and higher-order passes carry it; the occasion-aware loops refuse a moving switch by name, as does
+a transit input or a smooth-imputed covariate beside one. A moving instant that falls exactly at a
+dose, a reset or another moving instant is refused for that subject, its derivative there being
+one-sided. In an output, a likelihood, a dose value or an initial state a parameter-dependent
+`select` on time is refused by name: the value itself would jump in the parameters where the
+instant crosses a record. The derivatives are exact between record times, but what a switch does to
+the likelihood depends on its kind: where the right-hand side *jumps* at `T` (a `select` whose
+branches differ there), a sample's prediction has a kink in `T` where `T` crosses its time, so a
+subject's conditional likelihood can have a local minimum at a sample time and a mode there has a
+one-sided Laplace curvature (the fit then fails by name on that subject); where it has a *kink*
+(`max`, `min`, `relu`, `abs`, or a `select` whose branches agree at `T`) every prediction stays
+continuously differentiable in `T`; and a dose whose lag moves makes the prediction jump where the
+lag crosses the sample, as for any estimated absorption lag. `validation/clocks/README.md`
+("Switch instants that move with the parameters") is the evidence, with a recovery of the kink and
+the jump's mode measured at a sample time.
 
 **Paths that refuse it.** The directional and checkpointed-adjoint research primitives and the
 decision probes solve every segment with the subject's first input values, so they refuse a model

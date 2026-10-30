@@ -4581,6 +4581,8 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
         state.time,
         dimension,
     );
+    let mut jumps =
+        crate::switch_jumps::Jumps::resolve(model, subject, &mut fixed, random, &mut breakpoints)?;
     // Issue #60, Stage 3: every `Smooth`-imputed covariate the model reads, resolved once per
     // subject — a provable no-op (`resolve_subject_smooth_covariates` returns an empty map) unless
     // the model actually declares one. Threaded into every segment solve below so its RHS/
@@ -4667,6 +4669,16 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                     &smooth,
                     integral.as_deref_mut(),
                 )?;
+                jumps.cross_due(
+                    model,
+                    &ode.compartments,
+                    &breakpoints,
+                    state.time,
+                    &mut state.compartments,
+                    &state.infusion_rates,
+                    &fixed,
+                    random,
+                )?;
                 crate::covariates::apply_due_series_breakpoints(
                     &mut breakpoints,
                     &mut fixed,
@@ -4698,6 +4710,7 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                 &mut state,
                 record,
                 Some(crate::dose_events::DoseSite::subject(&mut scheduler)),
+                Some((&mut jumps, &mut breakpoints)),
             )?;
             push_value_prediction_or_probe(
                 &mut predictions,
@@ -4789,6 +4802,16 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                 solver.tolerances,
                 &smooth,
             )?;
+            jumps.cross_due(
+                model,
+                &ode.compartments,
+                &breakpoints,
+                state.time,
+                &mut state.compartments,
+                &state.infusion_rates,
+                &fixed,
+                random,
+            )?;
             crate::covariates::apply_due_series_breakpoints(
                 &mut breakpoints,
                 &mut fixed,
@@ -4819,6 +4842,7 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
             &mut state,
             record,
             Some(crate::dose_events::DoseSite::subject(&mut scheduler)),
+            Some((&mut jumps, &mut breakpoints)),
         )?;
         // Issue #217: this single-record fallback (reached for every record once a `Smooth`-
         // imputed covariate disables the run-batching optimization above, via `smooth.is_empty()`
@@ -4950,6 +4974,7 @@ per occasion group, not per (occasion, period) pair"
     // are read inside the segment solve instead.
     model.extend_fixed_with_covariates(&mut fixed);
     require_bound_covariates(model, &fixed)?;
+    crate::switch_jumps::reject(model, "occasion-aware generic_ode execution")?;
     let mut breakpoints = crate::covariates::generic_ode_breakpoints(model, subject)?;
     crate::covariates::apply_due_series_breakpoints(
         &mut breakpoints,
@@ -5163,6 +5188,7 @@ per occasion group, not per (occasion, period) pair"
                     group: active_group,
                     context: contexts.get(active_group).and_then(Option::as_ref),
                 }),
+                None,
             )?;
             push_value_prediction_or_probe(
                 &mut predictions,
@@ -5194,6 +5220,40 @@ per occasion group, not per (occasion, period) pair"
         .collect())
 }
 
+/// Queues a dose that a `generic_ode` resolved at its nominal record with a positive lag to be
+/// applied at its shifted time (issue #303, Stage 5): its stop and its jump join `jumps`. A loop
+/// that carries no jumps refuses it by name, as does a transit input.
+fn defer_lagged_dose<T: DualNumber>(
+    ode: &CompiledOdeComponent,
+    jumps: Option<(
+        &mut crate::switch_jumps::Jumps<T>,
+        &mut Vec<crate::covariates::SeriesCovariateBreakpoint>,
+    )>,
+    time: &crate::dose_events::EventTime<T>,
+    action: crate::dose_events::Action<T>,
+) -> Result<()> {
+    let Some((jumps, breakpoints)) = jumps else {
+        return Err(MantraError::Unsupported(
+            "this generic_ode execution path applies model dose_values without a lag only (issue \
+#99)"
+                .into(),
+        ));
+    };
+    match action_dose_effect(ode, action)? {
+        OdeDoseEffect::Jump { index, amount } => {
+            jumps.defer_dose(breakpoints, time, index, amount)
+        }
+        OdeDoseEffect::Transit { .. } => Err(MantraError::Unsupported(
+            "a lagged model dose into a transit-dosed generic_ode is not supported: its absorption \
+history starts at the dose time (issue #99)"
+                .into(),
+        )),
+        OdeDoseEffect::InflowStart { .. } | OdeDoseEffect::InflowStop { .. } => {
+            unreachable!("a lagged instantaneous dose resolves to a bolus or extravascular")
+        }
+    }
+}
+
 /// Applies a dose/infusion event's boundary effect to `state` in place — shared by both of
 /// `simulate_subject_ode_forward`'s branches' dose/infusion-fallback cases (both call
 /// `solve_ode_segment*` per record there and then need the same mutation applied). A no-op for
@@ -5203,6 +5263,7 @@ per occasion group, not per (occasion, period) pair"
 /// fires for dose/infusion records, alongside `push_forward_value_prediction`'s no-op handling of
 /// the same case. `EventKind::Dose` is unreachable because unified doses are lowered before
 /// execution.
+#[allow(clippy::too_many_arguments)]
 fn apply_ode_boundary_effect<'a>(
     ode: &CompiledOdeComponent,
     model: &ExecutableModelPlan,
@@ -5211,6 +5272,10 @@ fn apply_ode_boundary_effect<'a>(
     state: &mut OdeState,
     record: &'a mantra_data::EventRecord,
     scheduler: Option<crate::dose_events::DoseSite<'_, 'a, ForwardValue>>,
+    jumps: Option<(
+        &mut crate::switch_jumps::Jumps<ForwardValue>,
+        &mut Vec<crate::covariates::SeriesCovariateBreakpoint>,
+    )>,
 ) -> Result<()> {
     let table = model.kernel.route_table();
     match record.event {
@@ -5226,12 +5291,18 @@ fn apply_ode_boundary_effect<'a>(
                         .into(),
                 )
             })?;
-            let action = crate::dose_events::resolve_immediate_in(
+            let resolved = crate::dose_events::resolve_now_or_later_in(
                 scheduler,
                 record,
                 &mut || crate::dose_events::amounts_by_name(&ode.compartments, &state.compartments),
                 &table,
             )?;
+            let action = match resolved {
+                crate::dose_events::Resolved::Now(action) => action,
+                crate::dose_events::Resolved::Later { time, action } => {
+                    return defer_lagged_dose(ode, jumps, &time, action);
+                }
+            };
             match action_dose_effect(ode, action)? {
                 OdeDoseEffect::Jump { index, amount } => {
                     state.compartments[index] = state.compartments[index].add(&amount);
@@ -6214,7 +6285,9 @@ pub(crate) fn simulate_subject_ode_forward_directional(
             &[],
             None,
         )?;
-        apply_ode_boundary_effect(ode, model, &initial, dimension, &mut state, record, None)?;
+        apply_ode_boundary_effect(
+            ode, model, &initial, dimension, &mut state, record, None, None,
+        )?;
         i += 1;
     }
     crate::record_data::attach_record_data(
@@ -9003,6 +9076,8 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
         }
     };
     apply_due(&mut breakpoints, &mut fixed, state.time);
+    let mut jumps =
+        crate::switch_jumps::Jumps::resolve(model, subject, &mut fixed, random, &mut breakpoints)?;
     // Issue #60, Stage 3 / issue #215: every `Smooth`-imputed covariate the model reads, resolved
     // once per subject — a provable no-op unless the model actually declares one. Threaded into
     // every segment solve below (`solve_ode_segment_second_order`) so its RHS/Jacobian closures
@@ -9083,6 +9158,16 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
                 order,
                 &smooth,
             )?;
+            jumps.cross_due(
+                model,
+                &ode.compartments,
+                &breakpoints,
+                state.time,
+                &mut state.compartments,
+                &state.infusion_rates,
+                &fixed,
+                random,
+            )?;
             apply_due(&mut breakpoints, &mut fixed, state.time);
             continue;
         }
@@ -9104,14 +9189,27 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
             // A state start (issue #303) carries no action: the state already begins at its time.
             EventKind::StateStart => {}
             EventKind::Dose { .. } => {
-                let action = crate::dose_events::resolve_immediate(
-                    &mut scheduler,
+                let resolved = crate::dose_events::resolve_now_or_later_in(
+                    crate::dose_events::DoseSite::subject(&mut scheduler),
                     record,
                     &mut || {
                         crate::dose_events::amounts_by_name(&ode.compartments, &state.compartments)
                     },
                     &table,
                 )?;
+                let action = match resolved {
+                    crate::dose_events::Resolved::Now(action) => action,
+                    crate::dose_events::Resolved::Later { time, action } => {
+                        defer_lagged_dose(
+                            ode,
+                            Some((&mut jumps, &mut breakpoints)),
+                            &time,
+                            action,
+                        )?;
+                        i += 1;
+                        continue;
+                    }
+                };
                 match action_dose_effect(ode, action)? {
                     OdeDoseEffect::Jump { index, amount } => {
                         state.compartments[index] = state.compartments[index].add(&amount);
@@ -9670,6 +9768,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
     // covariate value is data, so it adds no derivative slot at any scope.
     model.extend_fixed_with_covariates(&mut fixed);
     require_bound_covariates(model, &fixed)?;
+    crate::switch_jumps::reject(model, "occasion-aware generic_ode execution")?;
     let mut breakpoints = crate::covariates::generic_ode_breakpoints(model, subject)?;
     crate::covariates::apply_due_series_breakpoints(
         &mut breakpoints,
@@ -11571,6 +11670,8 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
         }
     };
     apply_due(&mut breakpoints, &mut fixed, state.time);
+    let mut jumps =
+        crate::switch_jumps::Jumps::resolve(model, subject, &mut fixed, random, &mut breakpoints)?;
     // Issue #60, Stage 3 / issue #215: every `Smooth`-imputed covariate the model reads, resolved
     // once per subject — a provable no-op unless the model actually declares one. Threaded into
     // every segment solve below (`solve_ode_segment_higher_order`) so its RHS/Jacobian closures
@@ -11646,6 +11747,16 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                 solver.tolerances,
                 &smooth,
             )?;
+            jumps.cross_due(
+                model,
+                &ode.compartments,
+                &breakpoints,
+                state.time,
+                &mut state.compartments,
+                &state.infusion_rates,
+                &fixed,
+                random,
+            )?;
             apply_due(&mut breakpoints, &mut fixed, state.time);
             continue;
         }
@@ -11666,14 +11777,27 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
             // A state start (issue #303) carries no action: the state already begins at its time.
             EventKind::StateStart => {}
             EventKind::Dose { .. } => {
-                let action = crate::dose_events::resolve_immediate(
-                    &mut scheduler,
+                let resolved = crate::dose_events::resolve_now_or_later_in(
+                    crate::dose_events::DoseSite::subject(&mut scheduler),
                     record,
                     &mut || {
                         crate::dose_events::amounts_by_name(&ode.compartments, &state.compartments)
                     },
                     &table,
                 )?;
+                let action = match resolved {
+                    crate::dose_events::Resolved::Now(action) => action,
+                    crate::dose_events::Resolved::Later { time, action } => {
+                        defer_lagged_dose(
+                            ode,
+                            Some((&mut jumps, &mut breakpoints)),
+                            &time,
+                            action,
+                        )?;
+                        i += 1;
+                        continue;
+                    }
+                };
                 match action_dose_effect(ode, action)? {
                     OdeDoseEffect::Jump { index, amount } => {
                         state.compartments[index] = state.compartments[index].add(&amount);

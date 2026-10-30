@@ -24,6 +24,7 @@ pub mod frem;
 pub mod prepared;
 #[cfg(test)]
 mod step_test_support;
+mod switch_jumps;
 pub use dose_events::EventScopedValues;
 mod bolus_only_lanes;
 mod generic_ode_exponential;

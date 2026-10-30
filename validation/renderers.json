@@ -767,5 +767,10 @@
   "script": "clocks_evidence.py",
   "args": [],
   "write": false
+ },
+ {
+  "script": "clocks_switch_recovery.py",
+  "args": [],
+  "write": false
  }
 ]

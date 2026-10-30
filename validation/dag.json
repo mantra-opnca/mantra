@@ -2044,6 +2044,13 @@
    ],
    "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/clocks_evidence.py .",
    "seconds": 3.0
+  },
+  {
+   "after": [
+    315
+   ],
+   "command": "python3 validation/scripts/clocks_switch_recovery.py .",
+   "seconds": 60.0
   }
  ],
  "epilogue": [

@@ -7647,7 +7647,7 @@ affine in its state ({})",
                 .map(|(id, value)| (id.clone(), *value)),
         );
         let mut times = Vec::new();
-        for switch in &ode.clock_switches {
+        for switch in ode.clock_switches.iter().filter(|switch| !switch.moving) {
             for coefficient in [&switch.slope, &switch.offset] {
                 if let Some(id) = expression_leaf_ids(coefficient, "covariate")
                     .into_iter()
@@ -7700,6 +7700,134 @@ changes within the subject, so the instant would move with it (issue #303)",
         times.sort_by(f64::total_cmp);
         times.dedup();
         Ok(times)
+    }
+
+    /// Where this subject's `generic_ode` dynamics are on each side of every switch whose instant
+    /// moves with the parameters (issue #303, Stage 5), from the seeded `fixed` and `random` maps
+    /// (which also hold the subject's covariates): for each moving switch and each piece of
+    /// `pieces` it reads (the whole time axis for a switch on no anchored clock), the side at the
+    /// piece's start and, where `slope * time + offset` has its root inside the piece, the instant
+    /// with its derivatives and the side after it. A zero slope has no root; its side is the sign
+    /// of the offset. Sorted by time.
+    pub fn moving_switch_schedule<T: DualNumber>(
+        &self,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+        pieces: &[clocks::ClockPiece],
+    ) -> Result<Vec<clock_switches::SideChange<T>>> {
+        let CompiledComponent::GenericOde(ode) = &self.kernel else {
+            return Ok(Vec::new());
+        };
+        let dimension = fixed
+            .values()
+            .chain(random.values())
+            .next()
+            .map_or(0, DualNumber::dimension);
+        let mut changes = Vec::new();
+        for (index, switch) in ode.clock_switches.iter().enumerate() {
+            if !switch.moving {
+                continue;
+            }
+            for coefficient in [&switch.slope, &switch.offset] {
+                if let Some(id) = expression_leaf_ids(coefficient, "covariate")
+                    .into_iter()
+                    .find(|id| self.series_backed_covariates.contains_key(id))
+                {
+                    return Err(MantraError::Unsupported(format!(
+                        "a generic_ode `{}` switches at an instant that reads covariate {}, which \
+changes within the subject, so the instant would move with it (issue #303)",
+                        switch.operation, id.0
+                    )));
+                }
+            }
+            let reads_clock = [&switch.slope, &switch.offset].iter().any(|coefficient| {
+                expression_leaf_ids(coefficient, "covariate")
+                    .iter()
+                    .any(|id| id.0.starts_with("__clock::"))
+            });
+            let whole = [clocks::ClockPiece {
+                start: f64::NEG_INFINITY,
+                end: f64::INFINITY,
+                slots: BTreeMap::new(),
+            }];
+            let spans = if reads_clock && !pieces.is_empty() {
+                pieces
+            } else {
+                &whole[..]
+            };
+            for piece in spans {
+                let mut data = fixed.clone();
+                data.extend(
+                    piece
+                        .slots
+                        .iter()
+                        .map(|(id, value)| (id.clone(), T::constant(*value, dimension))),
+                );
+                let evaluate = |expression: &Expression| {
+                    evaluate_expression_forward(
+                        expression,
+                        &BTreeMap::new(),
+                        &data,
+                        random,
+                        &BTreeMap::new(),
+                        &mut BTreeMap::new(),
+                        &mut BTreeSet::new(),
+                        None,
+                    )
+                };
+                let slope = evaluate(&switch.slope)?;
+                let offset = evaluate(&switch.offset)?;
+                if !slope.is_finite() || !offset.is_finite() {
+                    return Err(MantraError::Numerical(format!(
+                        "a generic_ode `{}` switch's instant is not finite (issue #303)",
+                        switch.operation
+                    )));
+                }
+                let root = (slope.value() != 0.0)
+                    .then(|| offset.divide(&slope).scale(-1.0))
+                    .filter(|time| piece.start < time.value() && time.value() < piece.end);
+                let before_positive = match &root {
+                    // Before the root `slope * time + offset` has the sign of `-slope`.
+                    Some(_) => slope.value() < 0.0,
+                    None => {
+                        let at = match (piece.start.is_finite(), piece.end.is_finite()) {
+                            (true, true) => 0.5 * (piece.start + piece.end),
+                            (true, false) => piece.start + 1.0,
+                            (false, true) => piece.end - 1.0,
+                            (false, false) => 0.0,
+                        };
+                        slope.value() * at + offset.value() > 0.0
+                    }
+                };
+                changes.push(clock_switches::SideChange {
+                    time: piece.start,
+                    switch: index,
+                    positive: before_positive,
+                    instant: None,
+                });
+                if let Some(time) = root {
+                    changes.push(clock_switches::SideChange {
+                        time: time.value(),
+                        switch: index,
+                        positive: !before_positive,
+                        instant: Some(clock_switches::MovingSwitchInstant {
+                            switch: index,
+                            time,
+                            before_positive,
+                        }),
+                    });
+                }
+            }
+        }
+        changes.sort_by(|a, b| a.time.total_cmp(&b.time));
+        Ok(changes)
+    }
+
+    /// Whether this plan's `generic_ode` dynamics switch at an instant that moves with the
+    /// parameters (issue #303, Stage 5).
+    pub fn has_moving_switches(&self) -> bool {
+        matches!(&self.kernel, CompiledComponent::GenericOde(ode)
+            if ode.clock_switches.iter().any(|switch| switch.moving))
     }
 
     /// Evaluates all declared individual parameter expressions in the model graph for a given eta vector.
@@ -12844,6 +12972,72 @@ pub(crate) struct GenericOdeTape {
 /// #136 item 3): if compartment 2's derivative references an `Individual{id}` compartment 1
 /// already lowered, `individual_slot` hits immediately and no new ops are emitted; both
 /// compartments' output slots end up depending on the same underlying slot.
+/// The id of the data slot that holds which side of moving switch `index` a solve is on (issue
+/// #303, Stage 5): 1 where its `slope * time + offset` is positive, 0 where it is negative.
+pub fn switch_side_id(index: usize) -> SemanticId {
+    SemanticId(format!("__switch_side::{index}"))
+}
+
+/// The dynamics' tape, with each moving switch's node decided by its side slot rather than by
+/// comparing values (issue #303, Stage 5): the engine sets the slot per segment and flips it at
+/// the instant, so no evaluation, at a segment's ends included, ever takes the side a rounded
+/// comparison at the instant would give, and the flows across the instant hold each side by
+/// setting the slot. Refused by name on a transit input (its absorption history is a
+/// superposition with no right-hand side to flow) and beside a smooth-imputed covariate (whose
+/// expansion in time across the switch is not carried).
+fn build_switched_ode_tape(
+    switches: &[clock_switches::ClockSwitch],
+    derivatives: &[Expression],
+    definitions: &BTreeMap<SemanticId, Expression>,
+    transit: bool,
+    smooth: bool,
+) -> Result<GenericOdeTape> {
+    let mut derivatives = derivatives.to_vec();
+    let mut definitions = definitions.clone();
+    for (index, switch) in switches.iter().enumerate() {
+        if !switch.moving {
+            continue;
+        }
+        let refuse = |why: &str| {
+            MantraError::Unsupported(format!(
+                "a generic_ode `{}` switches at an instant that moves with the parameters, {why} \
+(issue #303)",
+                switch.operation
+            ))
+        };
+        if transit {
+            return Err(refuse(
+                "which a transit-dosed component cannot carry across: its absorption history \
+has no right-hand side to flow",
+            ));
+        }
+        if smooth {
+            return Err(refuse(
+                "beside a smooth-imputed covariate, whose expansion in time across the switch is \
+not carried",
+            ));
+        }
+        let decided = Expression::Select {
+            cmp: SelectComparison::Ge,
+            lhs: Box::new(Expression::Fixed {
+                id: switch_side_id(index),
+            }),
+            rhs: Box::new(Expression::Constant { value: 0.5 }),
+            then: Box::new(switch.side(true)),
+            otherwise: Box::new(switch.side(false)),
+        };
+        for derivative in &mut derivatives {
+            *derivative = clock_switches::replace_node(derivative, &switch.node, &decided);
+        }
+        for definition in definitions.values_mut() {
+            *definition = clock_switches::replace_node(definition, &switch.node, &decided);
+        }
+    }
+    let borrowed: BTreeMap<SemanticId, &Expression> =
+        definitions.iter().map(|(id, d)| (id.clone(), d)).collect();
+    build_generic_ode_tape(&derivatives, &borrowed)
+}
+
 fn build_generic_ode_tape(
     derivatives: &[Expression],
     definitions: &BTreeMap<SemanticId, &Expression>,
@@ -16291,13 +16485,13 @@ coverage)",
         if matches!(kernel, CompiledComponent::GenericOde(_)) && !is_transit_dosed_generic_ode {
             if let Some((name, _)) = declared
                 .iter()
-                .find(|(name, _)| matches!(*name, "lag" | "rate" | "duration"))
+                .find(|(name, _)| matches!(*name, "rate" | "duration"))
             {
                 return Err(MantraError::Unsupported(format!(
                     "{label}.{name} is not supported for a directly-dosed generic_ode: its \
-dose jumps are instantaneous boluses (a model-sourced amount or bioavailability is supported; \
-lag, rate and duration would change event timing or the infusion terms inside the right-hand \
-side)"
+dose jumps are instantaneous boluses (a model-sourced amount, bioavailability or lag is \
+supported, the lag's instant carried across with its derivatives, issue #303; rate and duration \
+would change the infusion terms inside the right-hand side)"
                 )));
             }
         }
@@ -17449,13 +17643,19 @@ declare exactly one"
                 if !smooth_covariate_ids.is_empty() {
                     reject_smooth_covariate_conditions(derivatives, &smooth_covariate_ids)?;
                 }
-                let tape = build_generic_ode_tape(derivatives, &definitions)?;
                 let owned_definitions: BTreeMap<SemanticId, Expression> = definitions
                     .iter()
                     .map(|(id, expression)| (id.clone(), (*expression).clone()))
                     .collect();
                 let clock_switches =
                     clock_switches::derive_clock_switches(derivatives, &owned_definitions)?;
+                let tape = build_switched_ode_tape(
+                    &clock_switches,
+                    derivatives,
+                    &owned_definitions,
+                    matches!(compiled_dosing, CompiledGenericOdeDosing::Transit { .. }),
+                    !smooth_covariate_ids.is_empty(),
+                )?;
                 let affine_state = affine_state::analyze(
                     compartments,
                     derivatives,
@@ -22621,8 +22821,13 @@ fn visit_expression_references(
             // and still correctly fails there. A `generic_ode` component's `derivatives` fully
             // lowers a `select` to the tape (issue #187, Stage 2), including one comparing a
             // `categorical_covariate_equals` leaf (issue #187, Stage 3's remaining item).
+            // A comparison of the event time (or a clock) with a parameter is a switch in time
+            // (issue #303, Stage 5): legal here, then validated where its instant is decided
+            // (`clock_switches` inside dynamics; refused in a pointwise context by the clocks'
+            // guard walk, where the value would jump in the parameters).
+            let time_switch = clock_switches::is_time_comparison(lhs, rhs);
             for condition_operand in [lhs, rhs] {
-                if !expression_reads_only_data(condition_operand) {
+                if !time_switch && !expression_reads_only_data(condition_operand) {
                     return Err(MantraError::Validation(
                         "select compares only data (observation, lloq, uloq, lag, has_lag, dt, summary, has_summary), \
 a declared covariate and the event time, plus constants: a comparison that read a parameter, random effect, prediction \

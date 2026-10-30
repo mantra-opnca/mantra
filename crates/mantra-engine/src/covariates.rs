@@ -581,7 +581,7 @@ pub struct SeriesCovariateBreakpoint {
     pub stop_only: bool,
 }
 
-fn sort_breakpoints(breakpoints: &mut [SeriesCovariateBreakpoint]) {
+pub(crate) fn sort_breakpoints(breakpoints: &mut [SeriesCovariateBreakpoint]) {
     breakpoints.sort_by(|a, b| {
         a.time
             .partial_cmp(&b.time)

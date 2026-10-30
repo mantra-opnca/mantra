@@ -1695,6 +1695,8 @@ validation-serial:
     # are rendered from the engine's report by the script, which computes every expected value.
     ./target/release/examples/clocks_evidence .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/clocks_evidence.py .
+    # Issue #303, Stage 5: recovery of a switch instant that moves with the parameters.
+    python3 validation/scripts/clocks_switch_recovery.py .
     python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/evidence_age.py . --record-validation

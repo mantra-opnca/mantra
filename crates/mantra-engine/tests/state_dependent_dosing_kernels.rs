@@ -1145,11 +1145,12 @@ fn generic_ode_bolus_magnitude_reads_the_pre_dose_state_at_every_order() {
 #[test]
 fn generic_ode_rejects_timing_and_infusion_sources() {
     let mut document = ode_document();
+    // A lag is supported since issue #303, Stage 5; a model-sourced infusion term is not.
     document["scientific_model"]["dose_values"] =
-        json!({"lag": {"source": "literal", "value": 0.5}});
+        json!({"duration": {"source": "literal", "value": 0.5}});
     let error = compile(&document).unwrap_err();
     assert!(
-        error.contains("generic_ode") && error.contains("lag"),
+        error.contains("generic_ode") && error.contains("duration"),
         "{error}"
     );
 }

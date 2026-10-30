@@ -375,18 +375,20 @@ fn a_switch_that_is_not_a_data_instant_is_refused_by_name() {
                "then": elimination.clone(), "otherwise": off.clone()}),
     );
     assert_refused(compile_value(&document), "not affine in `time`");
-    // A switch at an instant that moves with a parameter: `relu(time - 1/W)`.
+    // A switch at an instant that moves with the state: `relu(time - time A / A)`, whose instant the
+    // solver would have to search for (a parameter-dependent instant is Stage 5's, and compiles).
     let mut document = sine_document();
     set_derivative(
         &mut document,
         json!({"op": "negate", "arg": {"op": "multiply", "args": [
             {"op": "fixed", "id": "K"}, {"op": "fixed", "id": "K"},
             {"op": "relu", "arg": {"op": "subtract", "left": time_h(),
-                "right": {"op": "divide", "numerator": {"op": "constant", "value": 1.0},
-                          "denominator": {"op": "fixed", "id": "W"}}}},
+                "right": {"op": "multiply", "args": [time_h(), {"op": "divide",
+                    "numerator": {"op": "state", "id": "A"},
+                    "denominator": {"op": "state", "id": "A"}}]}}},
             {"op": "state", "id": "A"}]}}),
     );
-    assert_refused(compile_value(&document), "depends on `W`");
+    assert_refused(compile_value(&document), "depends on `A`");
     // An equality on the event time holds at one instant only.
     let mut document = sine_document();
     set_derivative(

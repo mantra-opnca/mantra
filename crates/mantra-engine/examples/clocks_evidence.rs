@@ -1028,12 +1028,155 @@ fn refusals(root: &Path) -> Result<Value> {
     ];
     let mut cases = cases;
     cases.extend(declared_refusals(root)?);
+    cases.extend(switch_refusals(root)?);
     Ok(Value::Array(
         cases
             .into_iter()
             .map(|(case, message)| json!({"case": case, "message": message}))
             .collect(),
     ))
+}
+
+/// Stage 5: the instants that move with the parameters. `T = TLAG exp(ETA_T)` and
+/// `k = K exp(ETA_K)` at `SWITCH_ETA`; derivatives are taken along `ETA_T`.
+const SWITCH_ETA: [f64; 2] = [0.1, 0.1];
+
+fn switch_models(root: &Path) -> [(&'static str, Value, &'static str); 4] {
+    let jump = fixture(root, "moving_switch.model.json");
+    let mut kink = jump.clone();
+    kink["scientific_model"]["components"][0]["derivatives"][0]["left"] = json!({
+        "op": "divide",
+        "numerator": {"op": "multiply", "args": [{"op": "fixed", "id": "R"},
+            {"op": "relu", "arg": {"op": "subtract", "left": time(),
+                "right": {"op": "individual", "id": "TLAG_i"}}}]},
+        "denominator": {"op": "fixed", "id": "TLAG"}});
+    let mut lagged = jump.clone();
+    lagged["scientific_model"]["components"][0]["derivatives"][0] = json!({"op": "negate",
+        "arg": {"op": "multiply", "args": [{"op": "individual", "id": "K_i"},
+            {"op": "state", "id": "A"}]}});
+    lagged["scientific_model"]["components"][0]["dosing"] = json!({"mode": "routes",
+        "iv": {"compartment": "A",
+               "dose_values": {"lag": {"source": "individual", "id": "TLAG_i"}}}});
+    [
+        ("jump", jump, "integrator"),
+        ("kink", kink, "integrator"),
+        ("lagged_dose", lagged.clone(), "integrator"),
+        ("lagged_dose_exponential", lagged, "auto"),
+    ]
+}
+
+/// [`curves`] for a plan with two random effects, along `ETA_T`, on the solver `backend`.
+fn switch_curves(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    backend: &str,
+) -> Result<Value> {
+    let backend: mantra_model::GenericOdeBackendChoice =
+        serde_json::from_value(json!(backend)).expect("a backend request");
+    let solver = |method| GenericOdeSolverPolicy {
+        backend,
+        ..policy(method)
+    };
+    let mut steppers = serde_json::Map::new();
+    let mut times = Vec::new();
+    for (name, method) in STEPPERS {
+        let rows = simulate_subject_with_sensitivities(plan, subject, &SWITCH_ETA, solver(method))?;
+        times = rows.iter().map(|row| row.prediction.time).collect();
+        steppers.insert(
+            name.into(),
+            json!({
+                "value": rows.iter().map(|r| r.prediction.prediction).collect::<Vec<_>>(),
+                "d1": rows.iter().map(|r| r.eta_derivatives[1]).collect::<Vec<_>>(),
+            }),
+        );
+    }
+    let second = simulate_subject_with_second_order_sensitivities(
+        plan,
+        subject,
+        &SWITCH_ETA,
+        solver(GenericOdeSolverMethod::Bdf),
+    )?;
+    let e = plan.fixed_parameter_ids.len() + 1;
+    let higher = simulate_subject_with_joint_higher_order_sensitivities(
+        plan,
+        subject,
+        &SWITCH_ETA,
+        GradingPolicy::Dense,
+        GenericOdeSolverPolicy {
+            backend,
+            ..GenericOdeSolverPolicy::default()
+        },
+    )?;
+    Ok(json!({
+        "eta": SWITCH_ETA,
+        "time": times,
+        "steppers": steppers,
+        "d2": second.iter().map(|r| r.eta_hessian[1][1]).collect::<Vec<_>>(),
+        "d3": higher.iter().map(|r| r.dual.d3[[e, e, e]]).collect::<Vec<_>>(),
+        "d4": higher.iter().map(|r| r.dual.d4[[e, e, e, e]]).collect::<Vec<_>>(),
+    }))
+}
+
+fn switch_section(root: &Path) -> Result<Value> {
+    let subject = subject(&grid_events(&[0.0], 10.0, 0.0))?;
+    let mut out = serde_json::Map::new();
+    for (name, document, backend) in switch_models(root) {
+        out.insert(
+            name.into(),
+            switch_curves(&compile(&document)?, &subject, backend)?,
+        );
+    }
+    Ok(Value::Object(out))
+}
+
+fn switch_refusals(root: &Path) -> Result<Vec<(&'static str, String)>> {
+    let jump = fixture(root, "moving_switch.model.json");
+    let mut on_state = jump.clone();
+    on_state["scientific_model"]["components"][0]["derivatives"][0]["left"]["rhs"] = json!({
+        "op": "multiply", "args": [{"op": "individual", "id": "TLAG_i"},
+            {"op": "divide", "numerator": {"op": "state", "id": "A"},
+             "denominator": {"op": "state", "id": "A"}}]});
+    let mut output = fixture(root, "one_value.model.json");
+    let gap = output["scientific_model"]["interface"]["outputs"][0]["expression"].clone();
+    output["scientific_model"]["interface"]["outputs"][0]["expression"] = json!({
+        "op": "select", "cmp": "ge", "lhs": time(),
+        "rhs": {"op": "divide", "numerator": constant(1.0),
+                "denominator": {"op": "fixed", "id": "K"}},
+        "then": gap, "otherwise": constant(0.0)});
+    let mut duration = jump.clone();
+    duration["scientific_model"]["components"][0]["dosing"] = json!({"mode": "routes",
+        "iv": {"compartment": "A",
+               "dose_values": {"duration": {"source": "individual", "id": "TLAG_i"}}}});
+    // A second dose at 6 h, where `T = 6 exp(0)` falls: the derivative there is one-sided.
+    let plan = compile(&jump)?;
+    let coincident = events(vec![
+        json!({"time": 0.0, "order": 0, "kind": "dose", "administration": "iv", "amount": 10.0}),
+        json!({"time": 6.0, "order": 0, "kind": "dose", "administration": "iv", "amount": 10.0}),
+        json!({"time": 12.0, "order": 1, "kind": "observation", "value": 1.0}),
+    ]);
+    Ok(vec![
+        (
+            "a switch whose instant reads the state",
+            message(compile(&on_state)),
+        ),
+        (
+            "a switch that moves with a parameter in an output",
+            message(compile(&output)),
+        ),
+        (
+            "a model-sourced infusion duration on a directly dosed generic_ode",
+            message(compile(&duration)),
+        ),
+        (
+            "a moving switch at a dose time",
+            message(simulate_subject_with_sensitivities(
+                &plan,
+                &subject(&coincident)?,
+                &[0.0, 0.0],
+                GenericOdeSolverPolicy::default(),
+            )),
+        ),
+    ])
 }
 
 fn main() -> Result<()> {
@@ -1079,6 +1222,7 @@ fn main() -> Result<()> {
         "occasion_records": occasion_section(&root)?,
         "calendar_records": calendar_record_section(&root)?,
         "calendar_binding": calendar_binding_section(&root)?,
+        "switch": switch_section(&root)?,
         "refusals": refusals(&root)?,
     });
     let path = root.join("validation/clocks/reports/engine.json");

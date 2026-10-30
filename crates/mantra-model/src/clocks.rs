@@ -671,6 +671,10 @@ pub(crate) fn clock_roots(model: &serde_json::Value) -> Vec<(ClockContext, Expre
     if let Some(endpoints) = model.get("endpoints") {
         push(ClockContext::Record, endpoints);
     }
+    // A declared output is evaluated at a record, like an endpoint that reads it.
+    if let Some(interface) = model.get("interface") {
+        push(ClockContext::Record, interface);
+    }
     if let Some(dose_values) = model.get("dose_values") {
         push(ClockContext::Dose, dose_values);
     }
@@ -846,6 +850,21 @@ phase directly (issue #303)"
                 then,
                 otherwise,
             } => {
+                if context != ClockContext::Dynamics
+                    && crate::clock_switches::is_moving_time_comparison(lhs, rhs, self.definitions)
+                {
+                    return Err(MantraError::Unsupported(format!(
+                        "a `select` in {} compares the event time with a parameter: the value \
+would jump in the parameters where the instant crosses it; a switch at an instant that moves with \
+the parameters is supported inside generic_ode dynamics only (issue #303)",
+                        match context {
+                            ClockContext::Record => "an output or likelihood",
+                            ClockContext::Dose => "a dose value",
+                            ClockContext::InitialState => "an initial state",
+                            ClockContext::Dynamics => unreachable!(),
+                        }
+                    )));
+                }
                 self.walk(lhs, context, guards)?;
                 self.walk(rhs, context, guards)?;
                 let (then_guards, otherwise_guards) = match guard_of(*cmp, lhs, rhs) {

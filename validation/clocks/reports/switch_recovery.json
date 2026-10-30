@@ -1,0 +1,253 @@
+{
+ "subjects": 40,
+ "seed": 303,
+ "times": [
+  0.5,
+  1.0,
+  2.0,
+  3.0,
+  4.0,
+  5.0,
+  5.5,
+  6.0,
+  6.5,
+  7.0,
+  7.5,
+  8.0,
+  9.0,
+  10.0,
+  12.0,
+  16.0,
+  20.0,
+  24.0
+ ],
+ "fit": {
+  "converged": true,
+  "objective": 586.2469729500383,
+  "iterations": [
+   {
+    "iteration": 0,
+    "objective": 710.3694799910749,
+    "gradient_norm": 11.480448591285137,
+    "step": 0.9999999999999999,
+    "trust_region_radius": 1.0,
+    "used_curvature_fallback": false,
+    "evaluations": {
+     "objective": 2,
+     "trial": 1,
+     "gradient": 2,
+     "metric": 2
+    }
+   },
+   {
+    "iteration": 1,
+    "objective": 688.2642857555246,
+    "gradient_norm": 10.449653048924553,
+    "step": 1.9999999999999998,
+    "trust_region_radius": 2.0,
+    "used_curvature_fallback": false,
+    "evaluations": {
+     "objective": 1,
+     "trial": 1,
+     "gradient": 1,
+     "metric": 1
+    }
+   },
+   {
+    "iteration": 2,
+    "objective": 650.3525445844239,
+    "gradient_norm": 8.20832685905224,
+    "step": 4.000000000000001,
+    "trust_region_radius": 4.0,
+    "used_curvature_fallback": false,
+    "evaluations": {
+     "objective": 1,
+     "trial": 1,
+     "gradient": 1,
+     "metric": 1
+    }
+   },
+   {
+    "iteration": 3,
+    "objective": 606.171329383087,
+    "gradient_norm": 2.4826784560322177,
+    "step": 8.0,
+    "trust_region_radius": 8.0,
+    "used_curvature_fallback": false,
+    "evaluations": {
+     "objective": 1,
+     "trial": 1,
+     "gradient": 1,
+     "metric": 1
+    }
+   },
+   {
+    "iteration": 4,
+    "objective": 599.2802965587191,
+    "gradient_norm": 0.5146034524856732,
+    "step": 16.000000000000004,
+    "trust_region_radius": 16.0,
+    "used_curvature_fallback": false,
+    "evaluations": {
+     "objective": 1,
+     "trial": 1,
+     "gradient": 1,
+     "metric": 1
+    }
+   },
+   {
+    "iteration": 5,
+    "objective": 593.4986892326872,
+    "gradient_norm": 1.242219569750708,
+    "step": 31.999999999999996,
+    "trust_region_radius": 32.0,
+    "used_curvature_fallback": false,
+    "evaluations": {
+     "objective": 1,
+     "trial": 1,
+     "gradient": 1,
+     "metric": 1
+    }
+   },
+   {
+    "iteration": 6,
+    "objective": 588.8811545472868,
+    "gradient_norm": 2.34536706331518,
+    "step": 64.0,
+    "trust_region_radius": 64.0,
+    "used_curvature_fallback": false,
+    "evaluations": {
+     "objective": 1,
+     "trial": 1,
+     "gradient": 1,
+     "metric": 1
+    }
+   },
+   {
+    "iteration": 7,
+    "objective": 586.6602428233018,
+    "gradient_norm": 0.47488661667910465,
+    "step": 1.8445941798239436,
+    "trust_region_radius": 64.0,
+    "used_curvature_fallback": false,
+    "evaluations": {
+     "objective": 1,
+     "trial": 1,
+     "gradient": 1,
+     "metric": 1
+    }
+   },
+   {
+    "iteration": 8,
+    "objective": 586.2520463119929,
+    "gradient_norm": 0.075371709046646,
+    "step": 7.509990534619496,
+    "trust_region_radius": 64.0,
+    "used_curvature_fallback": false,
+    "evaluations": {
+     "objective": 1,
+     "trial": 1,
+     "gradient": 1,
+     "metric": 1
+    }
+   },
+   {
+    "iteration": 9,
+    "objective": 586.2469732337637,
+    "gradient_norm": 0.0008409331763514265,
+    "step": 1.2591250413485735,
+    "trust_region_radius": 64.0,
+    "used_curvature_fallback": false,
+    "evaluations": {
+     "objective": 1,
+     "trial": 1,
+     "gradient": 1,
+     "metric": 1
+    }
+   },
+   {
+    "iteration": 10,
+    "objective": 586.2469729500383,
+    "gradient_norm": 4.363599587031515e-07,
+    "step": 0.008467850608372686,
+    "trust_region_radius": 64.0,
+    "used_curvature_fallback": false,
+    "evaluations": {
+     "objective": 1,
+     "trial": 1,
+     "gradient": 1,
+     "metric": 1
+    }
+   }
+  ],
+  "qualified": true
+ },
+ "control": {
+  "converged": true,
+  "objective": 1105.546514322529,
+  "omega_ETA_K": 0.09984432748947604
+ },
+ "rows": [
+  {
+   "parameter": "K",
+   "truth": 0.3,
+   "start": 0.24,
+   "estimate": 0.330722535398473,
+   "standard_error": 0.01599868810415679,
+   "z": 1.920315915808789
+  },
+  {
+   "parameter": "R",
+   "truth": 5.0,
+   "start": 4.0,
+   "estimate": 4.94988504278938,
+   "standard_error": 0.1536661810465502,
+   "z": -0.32612873482837784
+  },
+  {
+   "parameter": "TLAG",
+   "truth": 6.0,
+   "start": 5.2,
+   "estimate": 5.867491972285455,
+   "standard_error": 0.17193865453403184,
+   "z": -0.7706703770228562
+  },
+  {
+   "parameter": "SIGMA_PROP",
+   "truth": 0.1,
+   "start": 0.15,
+   "estimate": 0.09703252556317452,
+   "standard_error": 0.0027266412936087104,
+   "z": -1.0883259355681645
+  },
+  {
+   "parameter": "omega_ETA_K",
+   "truth": 0.09,
+   "start": 0.15,
+   "estimate": 0.09277184215503663,
+   "standard_error": 0.020929425869704525,
+   "z": 0.13243756289793365
+  },
+  {
+   "parameter": "omega_ETA_T",
+   "truth": 0.04,
+   "start": 0.08,
+   "estimate": 0.03379369503423486,
+   "standard_error": 0.0076566966449689595,
+   "z": -0.8105721375083034
+  }
+ ],
+ "jump": {
+  "subjects": 40,
+  "failed_subjects": 0,
+  "modes_at_a_sample_time": [
+   {
+    "subject": "1",
+    "T": 5.500000167495372,
+    "gradient_norm": 54.67972217908308
+   }
+  ],
+  "fit_exit_code": 1,
+  "fit_message": "Error: numerical failure: subject 35 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)"
+ }
+}

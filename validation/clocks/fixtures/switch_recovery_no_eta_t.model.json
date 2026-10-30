@@ -1,0 +1,180 @@
+{
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": {
+  "id": "clocks-moving-switch-no-eta-t",
+  "parameters": [
+   {
+    "id": "K",
+    "value": 0.24,
+    "unit": {
+     "symbol": "1/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "R",
+    "value": 4.0,
+    "unit": {
+     "symbol": "mg/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "TLAG",
+    "value": 5.2,
+    "unit": {
+     "symbol": "h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "SIGMA_PROP",
+    "value": 0.15,
+    "unit": {
+     "symbol": "1"
+    },
+    "domain": "nonnegative",
+    "role": "residual"
+   }
+  ],
+  "random_effects": [
+   {
+    "id": "IIV",
+    "effects": [
+     "ETA_K"
+    ],
+    "covariance": [
+     [
+      0.15
+     ]
+    ]
+   }
+  ],
+  "individual_parameters": [
+   {
+    "id": "K_i",
+    "unit": {
+     "symbol": "1/h"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "K"
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "ETA_K"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "TLAG_i",
+    "unit": {
+     "symbol": "h"
+    },
+    "expression": {
+     "op": "fixed",
+     "id": "TLAG"
+    }
+   }
+  ],
+  "components": [
+   {
+    "kind": "generic_ode",
+    "id": "PK",
+    "compartments": [
+     "A"
+    ],
+    "derivatives": [
+     {
+      "op": "subtract",
+      "left": {
+       "op": "divide",
+       "numerator": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "fixed",
+          "id": "R"
+         },
+         {
+          "op": "relu",
+          "arg": {
+           "op": "subtract",
+           "left": {
+            "op": "time",
+            "unit": {
+             "symbol": "h"
+            }
+           },
+           "right": {
+            "op": "individual",
+            "id": "TLAG_i"
+           }
+          }
+         }
+        ]
+       },
+       "denominator": {
+        "op": "fixed",
+        "id": "TLAG"
+       }
+      },
+      "right": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "K_i"
+        },
+        {
+         "op": "state",
+         "id": "A"
+        }
+       ]
+      }
+     }
+    ],
+    "dosing": {
+     "mode": "direct",
+     "dose_compartment": "A"
+    },
+    "state_units": {
+     "A": {
+      "symbol": "mg"
+     }
+    }
+   }
+  ],
+  "endpoints": [
+   {
+    "id": "DV",
+    "component": "PK",
+    "prediction": {
+     "compartment": {
+      "id": "A"
+     }
+    },
+    "likelihood": {
+     "kind": "proportional_normal",
+     "sigma_prop": "SIGMA_PROP"
+    }
+   }
+  ]
+ },
+ "data_bindings": [],
+ "capability_requirements": [
+  "pk.generic_ode",
+  "iiv.lognormal"
+ ],
+ "extensions": {}
+}

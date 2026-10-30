@@ -32,6 +32,7 @@ AGREEMENT = LAYER / "reports" / "agreement.json"
 CURVES_FIGURE = LAYER / "assets" / "clocks_curves.svg"
 DECLARED_FIGURE = LAYER / "assets" / "clocks_declared.svg"
 ERRORS_FIGURE = LAYER / "assets" / "clocks_errors.svg"
+SWITCH_FIGURE = LAYER / "assets" / "clocks_switch.svg"
 
 ORDER = 4
 # Tolerances, relative to the largest |amount| on the grid (the README states them).
@@ -300,6 +301,52 @@ def calendar_naive(t, eta):
     return with_input(t, eta, C * piecewise_integral(t, [4.0, 28.0], lambda x: (20.0 + x) % 24.0)).c[0]
 
 
+# --- Stage 5: instants that move with the parameters ---------------------------------------
+# `T = TLAG exp(ETA_T)`, `k = K exp(ETA_K)` at ETA_K = 0.1; the Jet's variable is ETA_T.
+
+K_SWITCH, TLAG, ETA_K_SWITCH = 0.3, 6.0, 0.1
+
+
+def switch_rates(eta_t):
+    return K_SWITCH * math.exp(ETA_K_SWITCH), TLAG * Jet.variable(eta_t).exp()
+
+
+def jump(t, eta_t):
+    """`dA/dt = H(time - T) R exp(c time) - k A`, 10 at 0."""
+    k, tau = switch_rates(eta_t)
+    amount = Jet.constant(10.0 * math.exp(-k * t))
+    if t >= tau.c[0]:
+        amount = amount + R / (k + C) * (math.exp(C * t) - ((k + C) * tau - k * t).exp())
+    return amount
+
+
+def kink(t, eta_t):
+    """`dA/dt = (R / TLAG) relu(time - T) - k A`, 10 at 0."""
+    k, tau = switch_rates(eta_t)
+    amount = Jet.constant(10.0 * math.exp(-k * t))
+    if t > tau.c[0]:
+        u = t - tau
+        amount = amount + (R / TLAG) * (u * (1.0 / k) - (1.0 - (-k * u).exp()) * (1.0 / k ** 2))
+    return amount
+
+
+def lagged_dose(t, eta_t):
+    """`dA/dt = -k A`, 10 at 0 applied after the lag `T`."""
+    k, tau = switch_rates(eta_t)
+    if t < tau.c[0]:
+        return Jet.constant(0.0)
+    return 10.0 * (-k * (t - tau)).exp()
+
+
+SWITCHES = {
+    # name: (oracle, what it shows)
+    "jump": (jump, "`dA/dt = H(time - T) R exp(c time) - k A`"),
+    "kink": (kink, "`dA/dt = (R / TLAG) relu(time - T) - k A`"),
+    "lagged_dose": (lagged_dose, "`dA/dt = -k A`, the dose's lag `T` (integrator)"),
+    "lagged_dose_exponential": (lagged_dose, "the same on the matrix exponential"),
+}
+
+
 SYSTEMS = {
     # name: (engine section, oracle, wrong-clock control, control's name, what it shows)
     "sine": ("literal_time", sine_literal, sine_reorigined, "time re-origined at each dose",
@@ -437,6 +484,13 @@ REFUSALS = {
         "declares no occasion-level random-effect block",
     "a calendar clock of a subject without a calendar origin":
         "or declare the subject's calendar_origin",
+    "a switch whose instant reads the state":
+        "a comparison that read a parameter, random effect, prediction or state",
+    "a switch that moves with a parameter in an output":
+        "a `select` in an output or likelihood compares the event time with a parameter",
+    "a model-sourced infusion duration on a directly dosed generic_ode":
+        "routes.iv.dose_values.duration is not supported for a directly-dosed generic_ode",
+    "a moving switch at a dose time": "its derivative there is one-sided",
     "a calendar origin in a zone the bundled tz database does not have":
         "not in the bundled tz database",
 }
@@ -503,6 +557,28 @@ def compare(engine):
             got["dose"] == [expected["dose"]] and got["observations"] == expected["observations"]
             and got["birth"] == [expected["birth"]] and got["nominal"] == expected["nominal"])
     out["calendar_binding"] = binding
+    switch = {}
+    for name, (oracle, _) in SWITCHES.items():
+        data = engine["switch"][name]
+        eta_t, times = data["eta"][1], data["time"]
+        exact = [oracle(t, eta_t).derivatives() for t in times]
+        scale = max(abs(row[0]) for row in exact)
+
+        def worst(values, order):
+            return max(abs(v - row[order]) for v, row in zip(values, exact)) / scale
+
+        switch[name] = {
+            "scale": scale,
+            "steppers": {
+                stepper: {"value": worst(curves["value"], 0), "d1": worst(curves["d1"], 1)}
+                for stepper, curves in data["steppers"].items()
+            },
+            "higher": {f"d{n}": worst(data[f"d{n}"], n) for n in (2, 3, 4)},
+            # The instant held as data: every derivative in ETA_T would be zero.
+            "control_separation": {f"d{n}": max(abs(row[n]) for row in exact) / scale
+                                   for n in (1, 2)},
+        }
+    out["switch"] = switch
     out["refusals"] = {row["case"]: REFUSALS[row["case"]] in row["message"]
                        for row in engine["refusals"]}
     return out
@@ -521,6 +597,17 @@ def verify(engine, agreement):
                 failures.append(f"{name} {key}: {error:.2e}")
         if result["control_separation"] is not None and result["control_separation"] < SEPARATION:
             failures.append(f"{name}: the wrong-clock control does not separate")
+    for name in SWITCHES:
+        result = agreement["switch"][name]
+        for stepper, errors in result["steppers"].items():
+            for key, error in errors.items():
+                if error > TOLERANCE[key]:
+                    failures.append(f"switch {name} {stepper} {key}: {error:.2e}")
+        for key, error in result["higher"].items():
+            if error > TOLERANCE[key]:
+                failures.append(f"switch {name} {key}: {error:.2e}")
+        if min(result["control_separation"].values()) < SEPARATION:
+            failures.append(f"switch {name}: holding the instant as data does not separate")
     if agreement["origin_shift"]["redosed"] > 1e-10:
         failures.append("an anchored clock moved with the origin")
     if agreement["origin_shift"]["sine"] < SEPARATION:
@@ -576,6 +663,26 @@ def agreement_block(engine, agreement):
         ["System", "Dynamics", "Value (bdf / tsit45 / rodas4 / rodas4_jet)",
          "d/d eta (same)", "d2, d3, d4", "Wrong-clock control, distance"],
         ["---", "---", "---:", "---:", "---:", "---"],
+        rows,
+    )
+
+
+def switch_block(engine, agreement):
+    rows = []
+    for name, (_, system) in SWITCHES.items():
+        result = agreement["switch"][name]
+        steppers = result["steppers"]
+        rows.append([
+            f"`{name}`", system,
+            " / ".join(sci(steppers[s]["value"]) for s in ("bdf", "tsit45", "rodas4", "rodas4_jet")),
+            " / ".join(sci(steppers[s]["d1"]) for s in ("bdf", "tsit45", "rodas4", "rodas4_jet")),
+            " / ".join(sci(result["higher"][f"d{n}"]) for n in (2, 3, 4)),
+            " / ".join(sci(result["control_separation"][f"d{n}"]) for n in (1, 2)),
+        ])
+    return table(
+        ["System", "Dynamics", "Value (bdf / tsit45 / rodas4 / rodas4_jet)",
+         "d/d ETA_T (same)", "d2, d3, d4", "Instant held as data: d1 / d2 distance"],
+        ["---", "---", "---:", "---:", "---:", "---:"],
         rows,
     )
 
@@ -670,6 +777,7 @@ BLOCKS = {
     "clocks-records-occasions": lambda e, a: occasion_records_block(e),
     "clocks-calendar-records": lambda e, a: calendar_records_block(e),
     "clocks-calendar-binding": lambda e, a: calendar_binding_block(e),
+    "clocks-switch": lambda e, a: switch_block(e, a),
     "clocks-refusals": lambda e, a: refusals_block(e),
 }
 
@@ -734,6 +842,43 @@ def plot_errors(root, agreement):
     plt.close(figure)
 
 
+def plot_switch(root, engine):
+    import matplotlib.pyplot as plt
+    import dashboard_style
+
+    dashboard_style.use()
+    names = ["jump", "kink", "lagged_dose"]
+    figure, axes = plt.subplots(2, 3, figsize=(13, 6.5))
+    for column, name in enumerate(names):
+        oracle, system = SWITCHES[name]
+        data = engine["switch"][name]
+        eta_t, times = data["eta"][1], data["time"]
+        fine = [i * 0.02 for i in range(1, 1201)]
+        exact = [oracle(t, eta_t).derivatives() for t in fine]
+        tau = switch_rates(eta_t)[1].c[0]
+        for row, (order, label, values) in enumerate([
+            (1, "dA / d ETA_T", data["steppers"]["bdf"]["d1"]),
+            (2, "d2A / d ETA_T2", data["d2"]),
+        ]):
+            axis = axes[row][column]
+            axis.plot(fine, [e[order] for e in exact], color=dashboard_style.TEAL,
+                      linewidth=1.6, label="closed form")
+            axis.plot(times[::2], values[::2], "o", color=dashboard_style.PURPLE, markersize=3,
+                      label="MANTRA (bdf)")
+            axis.axhline(0.0, color=dashboard_style.ORANGE, linestyle="--", linewidth=1.2,
+                         label="instant held as data")
+            axis.axvline(tau, color=dashboard_style.TEXT_MUTED, linewidth=0.8, linestyle=":")
+            axis.set_title(f"{name}: {label}", fontsize=9)
+            axis.set_xlabel("event time (h)")
+            axis.legend(fontsize=7)
+            axis.grid(True)
+    figure.suptitle("Derivatives along ETA_T across the instant T = 6 exp(ETA_T) (dotted)",
+                    fontsize=10)
+    figure.tight_layout()
+    figure.savefig(root / SWITCH_FIGURE)
+    plt.close(figure)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("root", nargs="?", default=".")
@@ -760,6 +905,7 @@ def main():
     plot(root, engine, FIRST_FIGURE, (2, 2), (11, 7), CURVES_FIGURE)
     plot(root, engine, DECLARED, (2, 2), (11, 7), DECLARED_FIGURE)
     plot_errors(root, agreement)
+    plot_switch(root, engine)
 
 
 if __name__ == "__main__":

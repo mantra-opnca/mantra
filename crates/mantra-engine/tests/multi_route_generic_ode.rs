@@ -507,7 +507,7 @@ fn route_scoped_sources_apply_to_their_route_only() {
     .unwrap_err()
     .to_string();
     assert!(
-        error.contains("instantaneous doses without a lag or infusion only"),
+        error.contains("instantaneous doses, with or without a lag, not infusions"),
         "{error}"
     );
 }
@@ -531,11 +531,12 @@ fn compile_errors_forms_and_schema_version() {
     assert!(compile(json!({"mode": "routes", "extravascular":
         {"kind": "direct", "compartment": "Nowhere"}}))
     .contains("is not a declared compartment"));
-    // An unsupported shape on a declared direct route: lag is rejected as for any direct dosing.
+    // An unsupported shape on a declared direct route: a duration is rejected as for any direct
+    // dosing (a lag is supported since issue #303, Stage 5).
     assert!(
         compile(json!({"mode": "routes", "iv": {"compartment": "Central",
-        "dose_values": {"lag": {"source": "literal", "value": 0.5}}}}))
-        .contains("routes.iv.dose_values.lag")
+        "dose_values": {"duration": {"source": "literal", "value": 0.5}}}}))
+        .contains("routes.iv.dose_values.duration")
     );
     let mut document = fixture("generic_ode_multi_route.model.json");
     document["schema_version"] = json!("mantra.model-package/v1alpha4");

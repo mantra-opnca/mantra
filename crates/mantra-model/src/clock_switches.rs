@@ -6,8 +6,15 @@
 //! steps over a kink with an error it cannot see, and the step counts then move with the
 //! parameters, the issue #34 precedent). Compilation derives each such instant here, as the root
 //! of `slope * time + offset`, and the engine stops every solve there. A switch whose instant is
-//! not affine in `time`, or whose coefficients are not data, is refused by name: the solver would
-//! otherwise have to search for it.
+//! not affine in `time`, or whose coefficients read the state, a covariance cell or a marker, is
+//! refused by name: the solver would otherwise have to search for it.
+//!
+//! A switch whose coefficients read a fixed parameter or a random effect *moves* with them
+//! (Stage 5): its instant is a function of the parameters, the solve stops at its current value,
+//! and the engine carries the state's derivatives across it by composing the flows of the two
+//! sides (`mantra_engine`'s `switch_jumps`). For that, each such switch keeps the node that
+//! switches, and compilation decides that node in the dynamics by a data slot holding the side
+//! ([`ClockSwitch::side`], `switch_side_id`), which the engine sets per segment.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -24,6 +31,119 @@ pub struct ClockSwitch {
     pub offset: Expression,
     /// The operation that switches, for messages and introspection (`select`, `max`, ...).
     pub operation: &'static str,
+    /// The node that switches, as written (a `select`, `max`, `min`, `abs` or `relu`).
+    pub node: Expression,
+    /// Whether the instant reads a fixed parameter or a random effect (Stage 5): it is then
+    /// computed per evaluation, with its derivatives, rather than once from the data.
+    pub moving: bool,
+}
+
+/// One instant of a moving switch for one subject (Stage 5): which switch, its time with the
+/// derivatives the parameters give it, and which side holds before it.
+#[derive(Debug, Clone)]
+pub struct MovingSwitchInstant<T> {
+    pub switch: usize,
+    pub time: T,
+    /// Whether `slope * time + offset` is positive before the instant.
+    pub before_positive: bool,
+}
+
+/// A change of the side of a moving switch for one subject (Stage 5): from `time` on, switch
+/// `switch` is on its positive side when `positive`. A change at a root of the switch carries the
+/// instant; one at the start of a piece of an anchored clock (or at minus infinity) does not.
+#[derive(Debug, Clone)]
+pub struct SideChange<T> {
+    pub time: f64,
+    pub switch: usize,
+    pub positive: bool,
+    pub instant: Option<MovingSwitchInstant<T>>,
+}
+
+impl ClockSwitch {
+    /// The node held on one side of its switch: where `slope * time + offset` is positive
+    /// (`positive`) or negative. A `select` takes the branch its comparison picks there (`gt` and
+    /// `ge` hold on the positive side), `max(l, r)` is `l` where `l - r` is positive, `min(l, r)`
+    /// is `r` there, `relu(x)` is `x` or zero and `abs(x)` is `x` or `-x`.
+    pub fn side(&self, positive: bool) -> Expression {
+        use Expression as E;
+        match &self.node {
+            E::Select {
+                then, otherwise, ..
+            } => {
+                if positive {
+                    (**then).clone()
+                } else {
+                    (**otherwise).clone()
+                }
+            }
+            E::Max { left, right } => {
+                if positive {
+                    (**left).clone()
+                } else {
+                    (**right).clone()
+                }
+            }
+            E::Min { left, right } => {
+                if positive {
+                    (**right).clone()
+                } else {
+                    (**left).clone()
+                }
+            }
+            E::Relu { arg } => {
+                if positive {
+                    (**arg).clone()
+                } else {
+                    E::Constant { value: 0.0 }
+                }
+            }
+            E::Abs { arg } => {
+                if positive {
+                    (**arg).clone()
+                } else {
+                    E::Negate { arg: arg.clone() }
+                }
+            }
+            other => other.clone(),
+        }
+    }
+}
+
+/// `expression` with every occurrence of `node` replaced by `replacement` (structural equality).
+pub(crate) fn replace_node(
+    expression: &Expression,
+    node: &Expression,
+    replacement: &Expression,
+) -> Expression {
+    let mut value = serde_json::to_value(expression).expect("expressions serialize");
+    let node = serde_json::to_value(node).expect("expressions serialize");
+    let replacement = serde_json::to_value(replacement).expect("expressions serialize");
+    replace_value(&mut value, &node, &replacement);
+    serde_json::from_value(value).expect("a rewritten expression deserializes")
+}
+
+fn replace_value(
+    value: &mut serde_json::Value,
+    node: &serde_json::Value,
+    replacement: &serde_json::Value,
+) {
+    if value == node {
+        *value = replacement.clone();
+        return;
+    }
+    match value {
+        serde_json::Value::Object(map) => {
+            for child in map.values_mut() {
+                replace_value(child, node, replacement);
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for item in items {
+                replace_value(item, node, replacement);
+            }
+        }
+        _ => {}
+    }
 }
 
 /// Every switch in `derivatives`, following individual parameters into their definitions.
@@ -72,7 +192,7 @@ fn walk(
                     "compares the event time for equality, which holds at a single instant",
                 ));
             }
-            push_switch("select", &difference, definitions, out)?;
+            push_switch("select", expression, &difference, definitions, out)?;
         }
         E::Max { left, right } | E::Min { left, right } => {
             let operation = if matches!(expression, E::Max { .. }) {
@@ -84,10 +204,10 @@ fn walk(
                 left: left.clone(),
                 right: right.clone(),
             };
-            push_switch(operation, &difference, definitions, out)?;
+            push_switch(operation, expression, &difference, definitions, out)?;
         }
-        E::Abs { arg } => push_switch("abs", arg, definitions, out)?,
-        E::Relu { arg } => push_switch("relu", arg, definitions, out)?,
+        E::Abs { arg } => push_switch("abs", expression, arg, definitions, out)?,
+        E::Relu { arg } => push_switch("relu", expression, arg, definitions, out)?,
         _ => {}
     }
     for child in direct_children(expression) {
@@ -100,6 +220,7 @@ fn walk(
 /// event time; refuses one whose root is not a data-determined instant.
 fn push_switch(
     operation: &'static str,
+    node: &Expression,
     switching: &Expression,
     definitions: &BTreeMap<SemanticId, Expression>,
     out: &mut Vec<ClockSwitch>,
@@ -117,23 +238,86 @@ fn push_switch(
 solver would have to search for",
         ));
     };
+    let mut moving = false;
     for coefficient in [&slope, &offset] {
-        if let Some(leaf) = first_non_data_leaf(coefficient) {
-            return Err(refusal(
-                operation,
-                &format!(
-                    "switches at an instant that depends on `{leaf}`, not on the subject's data \
-alone; a switch instant that moves with the parameters is not yet supported"
-                ),
-            ));
+        match first_non_data_leaf(coefficient) {
+            None => {}
+            Some(Leaf::Parameter) => moving = true,
+            Some(Leaf::Other(leaf)) => {
+                return Err(refusal(
+                    operation,
+                    &format!(
+                        "switches at an instant that depends on `{leaf}`; a switch instant may \
+read the subject's data, fixed parameters and random effects, never the state, a covariance cell or \
+a marker, whose instant the solver would have to search for"
+                    ),
+                ));
+            }
         }
     }
     out.push(ClockSwitch {
         slope,
         offset,
         operation,
+        node: node.clone(),
+        moving,
     });
     Ok(())
+}
+
+/// Whether `lhs` against `rhs` compares the event time (or a clock) with something that reads a
+/// fixed parameter or random effect, individual parameters followed: a switch at an instant that
+/// moves with the parameters (Stage 5).
+pub(crate) fn is_moving_time_comparison(
+    lhs: &Expression,
+    rhs: &Expression,
+    definitions: &BTreeMap<SemanticId, Expression>,
+) -> bool {
+    let difference = Expression::Subtract {
+        left: Box::new(lhs.clone()),
+        right: Box::new(rhs.clone()),
+    };
+    let inlined = crate::clocks::clocks_as_data(&inline(&difference, definitions));
+    expression_reads_time(&inlined)
+        && matches!(first_non_data_leaf(&inlined), Some(Leaf::Parameter))
+}
+
+/// Whether `lhs` against `rhs` compares the event time (or a clock) with data, fixed parameters,
+/// random effects and individual parameters only: a switch in time, which `select` may make
+/// wherever the instant is then validated (inside dynamics, by [`derive_clock_switches`]; in a
+/// pointwise context, refused when it moves with the parameters).
+pub(crate) fn is_time_comparison(lhs: &Expression, rhs: &Expression) -> bool {
+    let difference = Expression::Subtract {
+        left: Box::new(lhs.clone()),
+        right: Box::new(rhs.clone()),
+    };
+    if !expression_reads_time(&crate::clocks::clocks_as_data(&difference)) {
+        return false;
+    }
+    let mut value = serde_json::to_value(&difference).expect("expressions serialize");
+    strip_parameters(&mut value);
+    serde_json::from_value::<Expression>(value)
+        .map(|stripped| crate::expression_reads_only_data(&stripped))
+        .unwrap_or(false)
+}
+
+fn strip_parameters(value: &mut serde_json::Value) {
+    match value {
+        serde_json::Value::Object(map) => {
+            if matches!(
+                map.get("op").and_then(serde_json::Value::as_str),
+                Some("fixed" | "random_effect" | "individual")
+            ) {
+                *value = serde_json::json!({"op": "constant", "value": 1.0});
+                return;
+            }
+            for child in map.values_mut() {
+                strip_parameters(child);
+            }
+        }
+        serde_json::Value::Array(items) => items.iter_mut().for_each(strip_parameters),
+        _ => {}
+    }
 }
 
 fn refusal(operation: &str, why: &str) -> MantraError {
@@ -275,33 +459,61 @@ fn affine_in_time(expression: &Expression) -> Option<(Expression, Expression)> {
     }
 }
 
-/// The first leaf of `expression` that is not data (a constant or a covariate), named for a
-/// message, or `None` where every leaf is data.
-fn first_non_data_leaf(expression: &Expression) -> Option<String> {
-    let value = serde_json::to_value(expression).ok()?;
-    first_non_data(&value)
+/// A leaf of a switch coefficient that is not data.
+enum Leaf {
+    /// A fixed parameter or random effect (an individual parameter is inlined before this):
+    /// the switch moves with it.
+    Parameter,
+    /// Anything else the instant may not read, named for a message.
+    Other(String),
 }
 
-fn first_non_data(value: &serde_json::Value) -> Option<String> {
+/// The first leaf of `expression` that is not data (a constant or a covariate), preferring one
+/// the instant may not read at all, or `None` where every leaf is data.
+fn first_non_data_leaf(expression: &Expression) -> Option<Leaf> {
+    let value = serde_json::to_value(expression).ok()?;
+    let mut leaves = Vec::new();
+    non_data_leaves(&value, &mut leaves);
+    let other = leaves
+        .iter()
+        .position(|leaf| matches!(leaf, Leaf::Other(_)));
+    match other {
+        Some(index) => Some(leaves.swap_remove(index)),
+        None => leaves.into_iter().next(),
+    }
+}
+
+fn non_data_leaves(value: &serde_json::Value, out: &mut Vec<Leaf>) {
     match value {
         serde_json::Value::Object(map) => {
+            let id = || {
+                map.get("id")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or("?")
+                    .to_owned()
+            };
             match map.get("op").and_then(serde_json::Value::as_str) {
-                Some("fixed" | "random_effect" | "individual" | "state" | "omega" | "sigma") => {
-                    let id = map
-                        .get("id")
-                        .and_then(serde_json::Value::as_str)
-                        .unwrap_or("?");
-                    return Some(id.to_owned());
+                Some("fixed" | "random_effect") => return out.push(Leaf::Parameter),
+                Some("individual" | "state" | "omega" | "sigma") => {
+                    return out.push(Leaf::Other(id()))
                 }
                 Some("has_covariate_occurred") => {
-                    return Some("a marker series, which changes in time".to_owned())
+                    return out.push(Leaf::Other(
+                        "a marker series, which changes in time".to_owned(),
+                    ))
                 }
                 _ => {}
             }
-            map.values().find_map(first_non_data)
+            for child in map.values() {
+                non_data_leaves(child, out);
+            }
         }
-        serde_json::Value::Array(items) => items.iter().find_map(first_non_data),
-        _ => None,
+        serde_json::Value::Array(items) => {
+            for item in items {
+                non_data_leaves(item, out);
+            }
+        }
+        _ => {}
     }
 }
 

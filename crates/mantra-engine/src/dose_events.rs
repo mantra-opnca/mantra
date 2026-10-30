@@ -1334,18 +1334,8 @@ impl<'s, 'a, T: DualNumber> DoseSite<'s, 'a, T> {
 }
 
 /// Resolves one nominal `Dose` record of a kernel that applies it at its own time (no lag, no
-/// finite duration): returns the resolved bolus or extravascular action to apply, evaluated
+/// finite duration) at `site`: the resolved bolus or extravascular action to apply, evaluated
 /// against the pre-dose `amounts`.
-pub(crate) fn resolve_immediate<'a, T: DualNumber>(
-    scheduler: &mut EventScheduler<'a, T>,
-    record: &'a EventRecord,
-    amounts: &mut dyn FnMut() -> BTreeMap<SemanticId, T>,
-    table: &mantra_model::RouteTable,
-) -> Result<Action<T>> {
-    resolve_immediate_in(DoseSite::subject(scheduler), record, amounts, table)
-}
-
-/// [`resolve_immediate`] at `site`.
 pub(crate) fn resolve_immediate_in<'a, T: DualNumber>(
     site: DoseSite<'_, 'a, T>,
     record: &'a EventRecord,
@@ -1363,6 +1353,60 @@ pub(crate) fn resolve_immediate_in<'a, T: DualNumber>(
             "model dose_values on a {kernel} model support instantaneous doses without a lag or \
 infusion only (issue #99)"
         ))),
+    }
+}
+
+/// A resolved instantaneous dose of a kernel that applies a lagged dose at its shifted time
+/// itself (a `generic_ode`, issue #303 Stage 5): now, or at `time`, which carries the lag's
+/// derivatives when the lag is a model parameter.
+pub(crate) enum Resolved<T: DualNumber> {
+    Now(Action<T>),
+    Later {
+        time: EventTime<T>,
+        action: Action<T>,
+    },
+}
+
+/// [`resolve_immediate_in`] that also resolves a lagged instantaneous dose, returning it with its
+/// shifted time instead of queueing it: the caller stops at that time and applies it there. An
+/// infusion is still refused by name.
+pub(crate) fn resolve_now_or_later_in<'a, T: DualNumber>(
+    site: DoseSite<'_, 'a, T>,
+    record: &'a EventRecord,
+    amounts: &mut dyn FnMut() -> BTreeMap<SemanticId, T>,
+    table: &mantra_model::RouteTable,
+) -> Result<Resolved<T>> {
+    let kernel = table.kernel;
+    let refuse = || {
+        MantraError::Unsupported(format!(
+            "model dose_values on a {kernel} model support instantaneous doses, with or without a \
+lag, not infusions (issue #99)"
+        ))
+    };
+    let time = EventTime::fixed(record.time);
+    let queued_before = site.scheduler.heap.len();
+    match site
+        .scheduler
+        .resolve_in(site.group, site.context, record, &time, amounts)?
+    {
+        Some(action @ (Action::Bolus { .. } | Action::Extravascular { .. })) => {
+            Ok(Resolved::Now(action))
+        }
+        None if site.scheduler.heap.len() == queued_before + 1 => {
+            let Some(Reverse(entry)) = site.scheduler.heap.pop() else {
+                unreachable!("one action was just queued")
+            };
+            match entry.slot {
+                Slot::Action(action @ (Action::Bolus { .. } | Action::Extravascular { .. })) => {
+                    Ok(Resolved::Later {
+                        time: entry.time,
+                        action,
+                    })
+                }
+                _ => Err(refuse()),
+            }
+        }
+        _ => Err(refuse()),
     }
 }
 

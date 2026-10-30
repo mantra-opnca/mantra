@@ -5,8 +5,9 @@ as it lands: the literal event time `{"op": "time", "unit": ...}` (`docs/model-i
 time"), the signed timeline it is read on, the anchored clocks `time_since`/`time_until` with
 `has_time_anchor` ("Anchored clocks"), and the declared and periodic clocks: a domain origin such as
 birth, a dose clock filtered by a declared tag, `nominal_time`, `regimen_cycle_time`, `phase`, and
-the starts of the model's occasions and periods ("Nominal time, regimen cycles and phases"), and the
-calendar clocks a subject's declared calendar origin gives ("Calendar clocks").
+the starts of the model's occasions and periods ("Nominal time, regimen cycles and phases"), the
+calendar clocks a subject's declared calendar origin gives ("Calendar clocks"), and the switches
+whose instants move with the parameters ("Switch instants that move with the parameters").
 
 ## Engine against independent closed forms
 
@@ -168,6 +169,10 @@ Refused, each by name (the messages as the engine gives them):
 | a calendar clock of a subject without a calendar origin | validation error: subject 1 reads `calendar {"projection":"time_of_day"}` without a value at event time 1.1 (at an observation record); read it inside a `select` on its `has_time_anchor`, or declare the subject's calendar_origin (issue #303) |
 | a calendar origin in a zone the bundled tz database does not have | validation error: time zone `Mars/Olympus_Mons` is not in the bundled tz database: failed to find time zone `Mars/Olympus_Mons` in time zone database (issue #303) |
 | an occasion start without an occasion-level block | validation error: `time_since {"anchor":{"kind":"occasion_start"},"select":"last","side":"after","unit":{"symbol":"h"}}` anchors on the start of an occasion, but the model declares no occasion-level random-effect block, whose rule is what defines it (issue #303) |
+| a switch whose instant reads the state | validation error: select compares only data (observation, lloq, uloq, lag, has_lag, dt, summary, has_summary), a declared covariate and the event time, plus constants: a comparison that read a parameter, random effect, prediction or state would make the branch a discontinuous function of the parameters, which the derivative contract does not cover |
+| a switch that moves with a parameter in an output | unsupported feature: a `select` in an output or likelihood compares the event time with a parameter: the value would jump in the parameters where the instant crosses it; a switch at an instant that moves with the parameters is supported inside generic_ode dynamics only (issue #303) |
+| a model-sourced infusion duration on a directly dosed generic_ode | unsupported feature: routes.iv.dose_values.duration is not supported for a directly-dosed generic_ode: its dose jumps are instantaneous boluses (a model-sourced amount, bioavailability or lag is supported, the lag's instant carried across with its derivatives, issue #303; rate and duration would change the infusion terms inside the right-hand side) |
+| a moving switch at a dose time | unsupported feature: subject 1: a switch of a generic_ode at a time that moves with the parameters falls at 6, together with the dose or reset at source row 1; its derivative there is one-sided (issue #303) |
 <!-- generated:clocks-refusals:end -->
 
 ## Declared and periodic clocks
@@ -257,6 +262,92 @@ The refusals of these sections are in the table above. The tests are
 clocks, the refusals), `crates/mantra-data/tests/calendar_binding.rs` and the calendar module's own
 tests (folds, gaps, the epoch day count), and the text forms in
 `crates/mantra-authoring/src/expression_text.rs`.
+
+## Switch instants that move with the parameters
+
+A switch of a `generic_ode`'s dynamics in time (a `select` on a clock, or `max`, `min`, `abs`,
+`relu` of one) may sit at an instant that depends on a fixed parameter or a random effect, such as
+an estimated lag `T = TLAG exp(ETA_T)`; so may a dose whose model-sourced `lag` is one
+(`docs/model-ir.md`, "Switch instants that move with the parameters"). Each solve stops at the
+instant's current value `tau0`; the state just after it, as a function of the parameters at that
+fixed time, is `Phi+(-delta)(J(Phi-(delta)(x-)))`, with `delta = T - tau0` carrying `T`'s
+derivatives, `Phi-` and `Phi+` the flows of the dynamics held on each side of the switch, and `J`
+the dose's jump (none at a switch). In a derivative carrier of order `K` `delta^(K+1)` is zero, so
+the engine computes each flow exactly in that algebra by `K` Picard iterations on `K + 1` nodes
+(`crates/mantra-engine/src/switch_jumps.rs`); to first order it is the familiar
+`x+ = x- + (f- - f+) dT`. The dynamics on each side are compiled with the switching node held on
+that side, never chosen by comparing values at the instant, where the comparison is rounding.
+
+Three systems with `T = 6 exp(ETA_T)` and `k = 0.3 exp(0.1)`, derivatives along `ETA_T` at
+`ETA_T = 0.1` (`T = 6.63`) against their closed forms, differentiated by the script's own Taylor
+series: a jump (an input that turns on at `T`), a kink (an input `relu(time - T)`, continuous at `T`,
+so its first-order jump is zero and only the second and higher orders carry the switch), and a dose
+whose lag is `T` (`issue #197` item 2, lifted here), on the integrator and on the matrix exponential
+its affine dynamics would otherwise run on. The control holds the instant as data, as a solver
+that stepped over the switch would: every derivative in `ETA_T` is then zero.
+
+![Derivatives along ETA_T across the moving instant](assets/clocks_switch.svg)
+
+<!-- generated:clocks-switch:begin -->
+| System | Dynamics | Value (bdf / tsit45 / rodas4 / rodas4_jet) | d/d ETA_T (same) | d2, d3, d4 | Instant held as data: d1 / d2 distance |
+|---|---|---:|---:|---:|---:|
+| `jump` | `dA/dt = H(time - T) R exp(c time) - k A` | 9.8e-11 / 1.8e-13 / 3.3e-10 / 3.3e-10 | 1.4e-10 / 5.5e-13 / 8.3e-10 / 8.3e-10 | 4.8e-10 / 6.6e-10 / 3.2e-09 | 1.0e+00 / 3.6e+00 |
+| `kink` | `dA/dt = (R / TLAG) relu(time - T) - k A` | 1.5e-10 / 9.0e-14 / 9.6e-11 / 9.6e-11 | 2.9e-10 / 1.2e-13 / 1.7e-08 / 1.8e-10 | 1.8e-10 / 3.9e-10 / 1.8e-09 | 4.6e-01 / 9.6e-01 |
+| `lagged_dose` | `dA/dt = -k A`, the dose's lag `T` (integrator) | 5.5e-09 / 1.4e-10 / 1.9e-09 / 1.9e-09 | 1.2e-08 / 3.1e-10 / 4.3e-09 / 4.3e-09 | 3.4e-08 / 4.0e-08 / 1.8e-07 | 2.2e+00 / 7.0e+00 |
+| `lagged_dose_exponential` | the same on the matrix exponential | 1.8e-16 / 1.8e-16 / 1.8e-16 / 1.8e-16 | 3.7e-16 / 3.7e-16 / 3.7e-16 / 3.7e-16 | 3.0e-15 / 1.2e-14 / 4.7e-14 | 2.2e+00 / 7.0e+00 |
+<!-- generated:clocks-switch:end -->
+
+**Recovery.** `validation/scripts/clocks_switch_recovery.py` simulates 40 subjects of the kink
+system from its closed form with NumPy (seed 303; `ETA_K` and `ETA_T` drawn with variances 0.09 and
+0.04, proportional error 10%, 18 samples from 0.5 to 24 h), fits them with `mantra fit` from a
+perturbed start, and fits a control whose lag has no random effect. It fails unless the fit
+converges with a qualified uncertainty report, every estimate lies within three standard errors of
+the truth, and the control's objective is worse by more than 10.
+
+<!-- generated:clocks-switch-recovery:begin -->
+| Parameter | Truth | Start | Estimate | Standard error | (estimate - truth) / SE |
+|---|---:|---:|---:|---:|---:|
+| `K` | 0.3 | 0.24 | 0.3307 | 0.016 | +1.92 |
+| `R` | 5 | 4 | 4.95 | 0.15 | -0.33 |
+| `TLAG` | 6 | 5.2 | 5.867 | 0.17 | -0.77 |
+| `SIGMA_PROP` | 0.1 | 0.15 | 0.09703 | 0.0027 | -1.09 |
+| `omega_ETA_K` | 0.09 | 0.15 | 0.09277 | 0.021 | +0.13 |
+| `omega_ETA_T` | 0.04 | 0.08 | 0.03379 | 0.0077 | -0.81 |
+| objective |  |  | 586.25 |  |  |
+| control without `ETA_T`: objective (`omega_ETA_K` 0.0998) |  |  | 1105.55 |  |  |
+<!-- generated:clocks-switch-recovery:end -->
+
+**A jump at a moving instant.** Where the right-hand side jumps at `T` (the `jump` system), a
+sample's prediction is continuous in `T` but its slope is not: for `T` before the sample time `t`
+the input has run for `t - T` and `dA(t)/dT = (f- - f+)` carried to `t`, for `T` after it nothing
+has, so `A(t)` has a kink at `T = t`. The conditional likelihood of a subject is then kinked at every
+sample time `T` crosses, with a local minimum wherever the residual there makes the kink a V, and a
+subject's mode can sit on one, where the Laplace curvature is one-sided. The derivatives above are
+exact between sample times; what the kink costs a fit is measured on the same design simulated from
+the jump:
+
+<!-- generated:clocks-switch-jump:begin -->
+| Jump, on its own data | Result |
+|---|---|
+| subjects whose conditional mode at the truth puts `T` on a sample time | 1 of 40: 1 (T = 5.5, gradient 55) |
+| subjects that failed at the truth | 0 |
+| fit from the perturbed start | refused: Error: numerical failure: subject 35 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it) |
+<!-- generated:clocks-switch-jump:end -->
+
+A dose whose lag moves with the parameters is one step further: a sample's prediction jumps where
+the lag crosses its time (the dose has or has not arrived), as for any estimated absorption lag. A
+kink in the right-hand side, as in the `kink` system, keeps every sample's prediction continuously
+differentiable in `T`.
+
+A switch whose instant reads the state, a covariance cell or a marker is refused by name (its
+instant would have to be searched for), as is a parameter-dependent `select` on time in an output,
+a likelihood, a dose value or an initial state, where the value itself would jump in the
+parameters. A moving instant that falls exactly at a dose or reset, or at another moving instant,
+is refused for that subject: its derivative there is one-sided. The occasion-aware loops refuse a
+moving switch by name (an occasion's random effects would move it per occasion); the directional
+and checkpointed-adjoint research primitives already refuse any model that reads time. The
+refusals are in the table above. The tests are `crates/mantra-engine/tests/clocks_switch_jumps.rs`
+and the module's own tests of the flow.
 
 ## Tests of the anchored clocks
 
