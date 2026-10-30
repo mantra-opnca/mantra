@@ -762,5 +762,10 @@
   "script": "render_population_prior.py",
   "args": [],
   "write": true
+ },
+ {
+  "script": "clocks_evidence.py",
+  "args": [],
+  "write": false
  }
 ]

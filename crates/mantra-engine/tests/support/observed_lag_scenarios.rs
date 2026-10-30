@@ -251,6 +251,7 @@ pub const PREDICTIONS: [f64; 4] = [-0.8, 0.0, 0.45, 1.3];
 
 pub fn row(prediction: f64, y: Option<f64>, lag: Option<ObservedLag>) -> Prediction {
     Prediction {
+        clocks: None,
         subject: SubjectId("s1".into()),
         time: 1.0,
         source_row: 1,

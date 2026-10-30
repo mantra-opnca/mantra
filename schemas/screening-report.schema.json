@@ -460,6 +460,51 @@
       ],
       "type": "object"
     },
+    "AnchorAdministration": {
+      "description": "A dose's route, as an anchor filter.",
+      "enum": [
+        "iv",
+        "extravascular"
+      ],
+      "type": "string"
+    },
+    "AnchorSelect": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AnchorSelectName"
+        },
+        {
+          "properties": {
+            "index": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "index"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "Which matching anchor a clock selects. `last` (since) is the most recent anchor at or before\nthe evaluation and `next` (until) the soonest at or after it; `first` and `{index: n}` (from\n1, in canonical order) are fixed anchors of the subject."
+    },
+    "AnchorSelectName": {
+      "enum": [
+        "first",
+        "last",
+        "next"
+      ],
+      "type": "string"
+    },
+    "AnchorSide": {
+      "description": "Which side of an anchor at the evaluation's own instant the evaluation sits on: `after` counts\nthat anchor as passed (a dose's own clock reads 0 at it), `before` as still to come. Between\nanchor instants (every dynamics evaluation) the side changes nothing.",
+      "enum": [
+        "before",
+        "after"
+      ],
+      "type": "string"
+    },
     "ArmDeclaration": {
       "oneOf": [
         {
@@ -3411,6 +3456,21 @@
       ],
       "type": "string"
     },
+    "DoseAnchorBasis": {
+      "description": "Which instant of a dose is its anchor.",
+      "oneOf": [
+        {
+          "const": "record",
+          "description": "The dose record's own time.",
+          "type": "string"
+        },
+        {
+          "const": "administration",
+          "description": "The record's time plus the dose's lag from its own data.",
+          "type": "string"
+        }
+      ]
+    },
     "DoseSlot": {
       "description": "A slot of `dose_values`.",
       "enum": [
@@ -3866,6 +3926,12 @@
         }
       ]
     },
+    "EveryCompartment": {
+      "enum": [
+        "all"
+      ],
+      "type": "string"
+    },
     "ExecutionBackend": {
       "description": "The algorithm a compiled component's state is propagated by, where its kind has more than one\n(issues #92, #139): what `inspect-model` and a [`CompilationNotice`] report.",
       "oneOf": [
@@ -4170,6 +4236,86 @@
           "required": [
             "op",
             "unit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Elapsed event time since a selected anchor (issue #303, `clocks.rs`): `time - anchor`,\nnever negative, undefined before the selected anchor. The anchor, the selection, the side\nof an anchor at the evaluation's own instant and the unit are all mandatory.",
+          "properties": {
+            "anchor": {
+              "$ref": "#/$defs/TimeAnchor"
+            },
+            "op": {
+              "const": "time_since",
+              "type": "string"
+            },
+            "select": {
+              "$ref": "#/$defs/AnchorSelect"
+            },
+            "side": {
+              "$ref": "#/$defs/AnchorSide"
+            },
+            "unit": {
+              "$ref": "#/$defs/Unit",
+              "description": "UCUM, a time; must equal the events' declared time unit in scale (checked at binding)."
+            }
+          },
+          "required": [
+            "op",
+            "anchor",
+            "select",
+            "side",
+            "unit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Event time remaining until a selected anchor (issue #303): `anchor - time`, never negative,\nundefined after the selected anchor.",
+          "properties": {
+            "anchor": {
+              "$ref": "#/$defs/TimeAnchor"
+            },
+            "op": {
+              "const": "time_until",
+              "type": "string"
+            },
+            "select": {
+              "$ref": "#/$defs/AnchorSelect"
+            },
+            "side": {
+              "$ref": "#/$defs/AnchorSide"
+            },
+            "unit": {
+              "$ref": "#/$defs/Unit",
+              "description": "UCUM, a time; must equal the events' declared time unit in scale (checked at binding)."
+            }
+          },
+          "required": [
+            "op",
+            "anchor",
+            "select",
+            "side",
+            "unit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "1.0 where `clock` (a `time_since` or `time_until`) has a selected anchor and 0.0 where it\nhas none (issue #303); always defined. A clock read inside the branch of a `select` that\ncompares this leaf with a constant, on the side where it is 1, is guarded: it is never\nread where it has no value. Any other read is checked per subject before execution.",
+          "properties": {
+            "clock": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "has_time_anchor",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "clock"
           ],
           "type": "object"
         },
@@ -12446,6 +12592,20 @@
         }
       ]
     },
+    "ResetCompartments": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EveryCompartment"
+        },
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      ],
+      "description": "The compartments a `reset` anchor matches."
+    },
     "ResolvedThresholds": {
       "additionalProperties": false,
       "properties": {
@@ -15480,6 +15640,171 @@
         }
       },
       "type": "object"
+    },
+    "TimeAnchor": {
+      "description": "Which records start (`time_since`) or end (`time_until`) a clock. Every anchor is a record the\nevent document carries, or an instant computed from one record's own data; none is inferred.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A `dose` record, optionally of one route. `basis: record` is the record's own time;\n`administration` adds the dose's lag from its own data (a model-sourced lag moves with the\nparameters and is refused until parameter-dependent switches are supported).",
+          "properties": {
+            "administration": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/AnchorAdministration"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "basis": {
+              "$ref": "#/$defs/DoseAnchorBasis"
+            },
+            "kind": {
+              "const": "dose",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "basis"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The start of a dose given over a duration (`rate` or `duration` in its own data), at its\nadministration instant (record time plus the dose's own data lag).",
+          "properties": {
+            "administration": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/AnchorAdministration"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "infusion_start",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The end of such a dose: its start plus its duration, both from its own data.",
+          "properties": {
+            "administration": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/AnchorAdministration"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "infusion_end",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A `reset` record. `all` matches a reset of every compartment only (a partial reset never\nrestarts this clock); a list matches a reset whose compartments include every one named.",
+          "properties": {
+            "compartments": {
+              "$ref": "#/$defs/ResetCompartments"
+            },
+            "kind": {
+              "const": "reset",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "compartments"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An occurrence of a declared marker series.",
+          "properties": {
+            "kind": {
+              "const": "marker",
+              "type": "string"
+            },
+            "series": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "series"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The subject's `state_start` (event time 0 for a subject that declares none).",
+          "properties": {
+            "kind": {
+              "const": "state_start",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The record before the evaluated record, in canonical order. Records only: it has no value\nbetween records, so a dynamics read is refused.",
+          "properties": {
+            "kind": {
+              "const": "previous_record",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The observation before the evaluated record, in canonical order, optionally on one\nendpoint. Records only, as `previous_record`.",
+          "properties": {
+            "endpoint": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "previous_observation",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "TransformOperation": {
       "description": "One transformation of a model package.",

@@ -119,7 +119,7 @@ fn iov_lumped_forward<T: DualNumber>(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     seed: impl FnMut(usize, &ExecutableModelPlan) -> Result<(T, T, Option<T>)>,
-    baseline: impl FnMut(usize, f64) -> Result<Vec<Option<T>>>,
+    baseline: impl FnMut(usize, mantra_model::clocks::ClockInstant) -> Result<Vec<Option<T>>>,
     dose_context: impl FnMut(usize) -> Result<Option<DoseContext<T>>>,
 ) -> Result<Vec<(Prediction, T)>> {
     iov_lumped_forward_probing(model, subject, seed, baseline, dose_context, None)
@@ -132,7 +132,7 @@ fn iov_lumped_forward_probing<T: DualNumber>(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     mut seed: impl FnMut(usize, &ExecutableModelPlan) -> Result<(T, T, Option<T>)>,
-    mut baseline: impl FnMut(usize, f64) -> Result<Vec<Option<T>>>,
+    mut baseline: impl FnMut(usize, mantra_model::clocks::ClockInstant) -> Result<Vec<Option<T>>>,
     dose_context: impl FnMut(usize) -> Result<Option<DoseContext<T>>>,
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<Vec<(Prediction, T)>> {
@@ -168,7 +168,8 @@ crate::simulate_subject_forward for a model without one"
     let mut covariates = crate::occasion_execution::CovariateTrack::new(model, subject)?;
     let mut rates = crate::OneCompartmentRates::new(seed(active_group, &*covariates.plan(model)?)?);
     let dimension = rates.v.dimension();
-    let initial = baseline(active_group, subject.state_start())?;
+    let initial_clocks = crate::clocks::SubjectClocks::for_initial_state(model, subject)?;
+    let initial = baseline(active_group, initial_clocks.instant(subject.state_start()))?;
     let mut state = State {
         gut: initial_state::amount_or_zero(&initial, 1, dimension),
         central: initial_state::amount_or_zero(&initial, 0, dimension),
@@ -244,7 +245,7 @@ crate::simulate_subject_forward for a model without one"
                 }
             }
             mantra_data::EventKind::Reset { compartments } => {
-                let reset_baseline = baseline(active_group, record.time)?;
+                let reset_baseline = baseline(active_group, initial_clocks.instant(record.time))?;
                 for index in initial_state::reset_indices(model, compartments)? {
                     let amount = initial_state::amount_or_zero(&reset_baseline, index, dimension);
                     match index {
@@ -268,6 +269,7 @@ crate::simulate_subject_forward for a model without one"
                 let ratio = state.central.divide(&rates.v);
                 predictions.push((
                     Prediction {
+                        clocks: None,
                         subject: subject.subject.clone(),
                         time: record.time,
                         source_row: record.source_row,
@@ -288,6 +290,7 @@ crate::simulate_subject_forward for a model without one"
                 let ratio = state.central.divide(&rates.v);
                 predictions.push((
                     Prediction {
+                        clocks: None,
                         subject: subject.subject.clone(),
                         time: record.time,
                         source_row: record.source_row,
@@ -310,6 +313,7 @@ crate::simulate_subject_forward for a model without one"
                 let ratio = state.central.divide(&rates.v);
                 predictions.push((
                     Prediction {
+                        clocks: None,
                         subject: subject.subject.clone(),
                         time: record.time,
                         source_row: record.source_row,
@@ -330,6 +334,7 @@ crate::simulate_subject_forward for a model without one"
                 let ratio = state.central.divide(&rates.v);
                 predictions.push((
                     Prediction {
+                        clocks: None,
                         subject: subject.subject.clone(),
                         time: record.time,
                         source_row: record.source_row,
@@ -350,6 +355,7 @@ crate::simulate_subject_forward for a model without one"
                 let ratio = state.central.divide(&rates.v);
                 predictions.push((
                     Prediction {
+                        clocks: None,
                         subject: subject.subject.clone(),
                         time: record.time,
                         source_row: record.source_row,

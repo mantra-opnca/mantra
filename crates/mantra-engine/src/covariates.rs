@@ -647,7 +647,13 @@ pub fn generic_ode_breakpoints(
     // span (a switch before the state starts or after the last record changes nothing solved).
     let start = subject.state_start();
     let last = subject.events.last().map(|record| record.time);
-    for time in plan.clock_switch_times()? {
+    // Issue #303: each anchored clock's slots, piece by piece between its anchor instants; a
+    // switch on a clock has one instant per piece.
+    let clocks = crate::clocks::SubjectClocks::resolve(plan, subject)?;
+    if !clocks.is_empty() {
+        breakpoints.extend(clocks.dynamics_breakpoints());
+    }
+    for time in plan.clock_switch_times(&clocks.pieces())? {
         if time > start && last.is_some_and(|last| time < last) {
             breakpoints.push(SeriesCovariateBreakpoint {
                 time,

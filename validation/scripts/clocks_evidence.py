@@ -1,0 +1,449 @@
+#!/usr/bin/env python3
+"""The evidence of validation/clocks (issue #303): named clocks against independent closed forms.
+
+`crates/mantra-engine/examples/clocks_evidence.rs` writes what the engine computes
+(`reports/engine.json`): predictions and their `eta` derivatives on dense grids, the clocks a
+likelihood reads at each record, and refusal messages. This script computes every expected value
+itself, with no MANTRA code: the closed forms of the page's systems, differentiated to fourth order
+in `eta` by truncated Taylor series (`Jet`), the wrong-clock controls, and the clock values at each
+record from the definitions in `docs/model-ir.md`. It writes the comparison (`reports/agreement.json`),
+the figures and the README's generated blocks.
+
+`--check` writes nothing: it fails if the README is not what the reports render to, or if a report
+breaks a tolerance the README states.
+
+Usage: clocks_evidence.py [ROOT] [--check]
+"""
+
+import argparse
+import json
+import math
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from render_parallel_readmes import replace_block, table  # noqa: E402
+
+LAYER = Path("validation/clocks")
+ENGINE = LAYER / "reports" / "engine.json"
+AGREEMENT = LAYER / "reports" / "agreement.json"
+CURVES_FIGURE = LAYER / "assets" / "clocks_curves.svg"
+ERRORS_FIGURE = LAYER / "assets" / "clocks_errors.svg"
+
+ORDER = 4
+# Tolerances, relative to the largest |amount| on the grid (the README states them).
+TOLERANCE = {"value": 2e-6, "d1": 2e-5, "d2": 5e-5, "d3": 1e-4, "d4": 2e-4}
+# A wrong-clock control must differ from the closed form by at least this, relative.
+SEPARATION = 1e-2
+
+
+class Jet:
+    """A truncated Taylor series in eta: `c[n]` is the n-th coefficient, so the n-th derivative
+    is `n! c[n]`."""
+
+    def __init__(self, coefficients):
+        self.c = list(coefficients) + [0.0] * (ORDER + 1 - len(coefficients))
+
+    @staticmethod
+    def constant(value):
+        return Jet([value])
+
+    @staticmethod
+    def variable(value):
+        return Jet([value, 1.0])
+
+    def __add__(self, other):
+        other = other if isinstance(other, Jet) else Jet.constant(other)
+        return Jet([a + b for a, b in zip(self.c, other.c)])
+
+    __radd__ = __add__
+
+    def __neg__(self):
+        return Jet([-a for a in self.c])
+
+    def __sub__(self, other):
+        return self + (-(other if isinstance(other, Jet) else Jet.constant(other)))
+
+    def __rsub__(self, other):
+        return Jet.constant(other) - self
+
+    def __mul__(self, other):
+        if not isinstance(other, Jet):
+            return Jet([a * other for a in self.c])
+        return Jet([sum(self.c[i] * other.c[n - i] for i in range(n + 1)) for n in range(ORDER + 1)])
+
+    __rmul__ = __mul__
+
+    def exp(self):
+        # f' = f g' term by term: n f_n = sum_k k g_k f_{n-k}.
+        out = [math.exp(self.c[0])] + [0.0] * ORDER
+        for n in range(1, ORDER + 1):
+            out[n] = sum(k * self.c[k] * out[n - k] for k in range(1, n + 1)) / n
+        return Jet(out)
+
+    def reciprocal(self):
+        out = [1.0 / self.c[0]] + [0.0] * ORDER
+        for n in range(1, ORDER + 1):
+            out[n] = -sum(self.c[k] * out[n - k] for k in range(1, n + 1)) / self.c[0]
+        return Jet(out)
+
+    def derivatives(self):
+        return [self.c[n] * math.factorial(n) for n in range(ORDER + 1)]
+
+
+# --- The systems (docs and fixtures under validation/clocks) ------------------------------
+
+K_SINE, AMP, W = 0.2, 0.5, math.pi / 12.0
+K_DELAYED, R, C, T_SWITCH = 0.3, 5.0, 0.05, 6.0
+
+
+def sine_integral(x):
+    """`int_0^x (1 + a sin(w s)) ds`."""
+    return x + AMP / W * (1.0 - math.cos(W * x))
+
+
+def sine_literal(t, eta):
+    """`dA/dt = -k (1 + a sin(w time)) A`, 100 at 0 and 12: the literal event time."""
+    k = K_SINE * Jet.variable(eta).exp()
+    total = Jet.constant(0.0)
+    for dose in (0.0, 12.0):
+        if dose <= t:
+            total = total + 100.0 * (-(k * (sine_integral(t) - sine_integral(dose)))).exp()
+    return total
+
+
+def sine_reorigined(t, eta):
+    """The wrong clock for the literal sine: each dose's own clock."""
+    k = K_SINE * math.exp(eta)
+    return sum(100.0 * math.exp(-k * sine_integral(t - d)) for d in (0.0, 12.0) if d <= t)
+
+
+def redosed(t, eta):
+    """`dA/dt = -k (1 + a sin(w time_since(last dose))) A`: the clock restarts at 12."""
+    k = K_SINE * Jet.variable(eta).exp()
+    total = Jet.constant(0.0)
+    if t >= 0.0:
+        j = sine_integral(12.0) + sine_integral(t - 12.0) if t > 12.0 else sine_integral(t)
+        total = total + 100.0 * (-(k * j)).exp()
+    if t >= 12.0:
+        total = total + 100.0 * (-(k * sine_integral(t - 12.0))).exp()
+    return total
+
+
+def redosed_literal(t, eta):
+    """The wrong clock for the redosed system: the literal `time` in place of the dose clock."""
+    return sine_literal(t, eta).c[0]
+
+
+def delayed(t, eta):
+    """`dA/dt = H(time - 6) R exp(c time) - k A`, 10 at 0."""
+    k = K_DELAYED * Jet.variable(eta).exp()
+    amount = 10.0 * (-(k * t)).exp()
+    if t > T_SWITCH:
+        amount = amount + R * (k + C).reciprocal() * (
+            math.exp(C * t) - (C * T_SWITCH - k * (t - T_SWITCH)).exp())
+    return amount
+
+
+def windowed(t, eta, windows):
+    """10 at 0 and 12 and an input R on each window, eliminated at k."""
+    k = K_DELAYED * Jet.variable(eta).exp()
+    amount = Jet.constant(0.0)
+    for dose in (0.0, 12.0):
+        if dose <= t:
+            amount = amount + 10.0 * (-(k * (t - dose))).exp()
+    for a, b in windows:
+        if t > a:
+            end = min(t, b)
+            amount = amount + R * k.reciprocal() * ((-(k * (t - end))).exp() - (-(k * (t - a))).exp())
+    return amount
+
+
+def after_dose(t, eta):
+    """The input is on from 2 h after each dose until the next."""
+    return windowed(t, eta, [(2.0, 12.0), (14.0, math.inf)])
+
+
+def after_dose_literal(t, eta):
+    """The wrong clock: the literal time, on from 2 h for good."""
+    return windowed(t, eta, [(2.0, math.inf)]).c[0]
+
+
+SYSTEMS = {
+    # name: (engine section, oracle, wrong-clock control, control's name, what it shows)
+    "sine": ("literal_time", sine_literal, sine_reorigined, "time re-origined at each dose",
+             "`dA/dt = -k (1 + a sin(w time)) A`"),
+    "delayed": ("literal_time", delayed, None, None, "`dA/dt = H(time - 6) R exp(c time) - k A`"),
+    "after_dose": ("anchored", after_dose, after_dose_literal, "the literal `time` in its place",
+                   "`dA/dt = R H(time_since(last dose) - 2) - k A`"),
+    "redosed": ("anchored", redosed, redosed_literal, "the literal `time` in its place",
+                "`dA/dt = -k (1 + a sin(w time_since(last dose))) A`"),
+}
+
+# The clocks at each record, from their definitions (docs/model-ir.md, "Anchored clocks");
+# -1 where the clock has no anchor (the likelihood reads it through its `has_time_anchor`).
+SELECTION_TIMES = [1.0, 2.0, 5.0, 12.0, 15.0]
+ANCHOR_TIMES = [2.0, 5.0, 8.0, 10.0]
+EXPECTED_RECORDS = {
+    "since_last_dose_after": [-1, 0, 3, 0, 3],
+    "since_last_dose_before": [-1, -1, 3, 10, 3],
+    "until_next_dose_before": [1, 0, 7, 0, -1],
+    "until_next_dose_after": [1, 10, 7, -1, -1],
+    "since_first_dose": [-1, 0, 3, 10, 13],
+    "since_second_dose": [-1, -1, -1, 0, 3],
+    "until_second_dose": [11, 10, 7, 0, -1],
+    "since_previous_record": [-1, 0, 3, 7, 3],
+    "since_previous_observation": [-1, 1, 3, 7, 3],
+    "since_state_start": [1, 2, 5, 12, 15],
+    "dose_record": [1, 4, 7, 9],
+    "dose_administration": [0.5, 3.5, 6.5, 8.5],
+    "infusion_start": [0.5, 3.5, 6.5, 8.5],
+    "infusion_end": [-1, 0.5, 3.5, 5.5],
+    "reset_of_a": [-1, -1, 2, 1],
+    "reset_of_all": [-1, -1, -1, 1],
+    "marker_last": [-1, 2, 1, 3],
+    "marker_first": [-1, 2, 5, 7],
+    "extravascular_dose": [-1, -1, -1, -1],
+}
+
+REFUSALS = {
+    # case: what the message must name
+    "time since the next anchor": "selects `next`",
+    "time until the last anchor": "selects `last`",
+    "anchor index 0": "index 0",
+    "a previous record in the dynamics": "inside generic_ode dynamics, where it has no value",
+    "a clock unit that is not a time": "which is not a time",
+    "an anchored clock in a dose value": "in a dose value",
+    "an unguarded read at a record before any anchor": "at event time 1 (at an observation record)",
+    "an unguarded read in the dynamics after the last anchor":
+        "at event time 12 (inside generic_ode dynamics)",
+    "a reset of an undeclared compartment": "compartment GUT, which the model does not declare",
+}
+
+
+def compare(engine):
+    out = {}
+    for name, (section, oracle, control, _, _) in SYSTEMS.items():
+        data = engine[section][name]
+        eta, times = data["eta"], data["time"]
+        exact = [oracle(t, eta).derivatives() for t in times]
+        scale = max(abs(row[0]) for row in exact)
+
+        def worst(values, order):
+            return max(abs(v - row[order]) for v, row in zip(values, exact)) / scale
+
+        steppers = {
+            stepper: {"value": worst(curves["value"], 0), "d1": worst(curves["d1"], 1)}
+            for stepper, curves in data["steppers"].items()
+        }
+        higher = {f"d{n}": worst(data[f"d{n}"], n) for n in (2, 3, 4)}
+        separation = None
+        if control is not None:
+            separation = max(abs(control(t, eta) - row[0]) for t, row in zip(times, exact)) / scale
+        out[name] = {"scale": scale, "steppers": steppers, "higher": higher,
+                     "control_separation": separation}
+    shift = engine["origin_shift"]
+    out["origin_shift"] = {
+        model: max(abs(a - b) for a, b in zip(shift[model]["at_origin"], shift[model]["shifted"]))
+        / max(abs(a) for a in shift[model]["at_origin"])
+        for model in ("redosed", "sine")
+    }
+    out["records"] = {
+        row["name"]: max(abs(v - e) for v, e in zip(row["values"], EXPECTED_RECORDS[row["name"]]))
+        for row in engine["records"]
+    }
+    out["refusals"] = {row["case"]: REFUSALS[row["case"]] in row["message"]
+                       for row in engine["refusals"]}
+    return out
+
+
+def verify(engine, agreement):
+    failures = []
+    for name in SYSTEMS:
+        result = agreement[name]
+        for stepper, errors in result["steppers"].items():
+            for key, error in errors.items():
+                if error > TOLERANCE[key]:
+                    failures.append(f"{name} {stepper} {key}: {error:.2e}")
+        for key, error in result["higher"].items():
+            if error > TOLERANCE[key]:
+                failures.append(f"{name} {key}: {error:.2e}")
+        if result["control_separation"] is not None and result["control_separation"] < SEPARATION:
+            failures.append(f"{name}: the wrong-clock control does not separate")
+    if agreement["origin_shift"]["redosed"] > 1e-10:
+        failures.append("an anchored clock moved with the origin")
+    if agreement["origin_shift"]["sine"] < SEPARATION:
+        failures.append("the literal time did not move with the origin")
+    for name, error in agreement["records"].items():
+        if error > 1e-12:
+            failures.append(f"record clock {name}: {error}")
+    if set(agreement["records"]) != set(EXPECTED_RECORDS):
+        failures.append("the record clocks are not the expected set")
+    for case, named in agreement["refusals"].items():
+        if not named:
+            failures.append(f"refusal `{case}` does not name its reason")
+    if set(agreement["refusals"]) != set(REFUSALS):
+        failures.append("the refusals are not the expected set")
+    if failures:
+        raise SystemExit("validation/clocks:\n  " + "\n  ".join(failures))
+
+
+def sci(value):
+    return "—" if value is None else f"{value:.1e}"
+
+
+def agreement_block(engine, agreement):
+    rows = []
+    for name, (_, _, _, control_name, system) in SYSTEMS.items():
+        result = agreement[name]
+        steppers = result["steppers"]
+        rows.append([
+            f"`{name}`", system,
+            " / ".join(sci(steppers[s]["value"]) for s in ("bdf", "tsit45", "rodas4", "rodas4_jet")),
+            " / ".join(sci(steppers[s]["d1"]) for s in ("bdf", "tsit45", "rodas4", "rodas4_jet")),
+            " / ".join(sci(result["higher"][f"d{n}"]) for n in (2, 3, 4)),
+            "—" if control_name is None else f"{control_name}: {sci(result['control_separation'])}",
+        ])
+    return table(
+        ["System", "Dynamics", "Value (bdf / tsit45 / rodas4 / rodas4_jet)",
+         "d/d eta (same)", "d2, d3, d4", "Wrong-clock control, distance"],
+        ["---", "---", "---:", "---:", "---:", "---"],
+        rows,
+    )
+
+
+def shift_block(engine, agreement):
+    shift = engine["origin_shift"]["shift"]
+    return table(
+        ["Model", f"Largest change, every record and the state start moved {shift:g} h"],
+        ["---", "---:"],
+        [["`redosed` (reads only `time_since`)", sci(agreement["origin_shift"]["redosed"])],
+         ["`sine` (reads the literal `time`)", sci(agreement["origin_shift"]["sine"])]],
+    )
+
+
+def fmt(value):
+    return "—" if value < 0 else f"{value:g}"
+
+
+def records_block(engine, which, times):
+    rows = []
+    for row in engine["records"]:
+        if row["table"] != which:
+            continue
+        clock = row["clock"]
+        anchor = ", ".join(f"{k}={json.dumps(v) if not isinstance(v, str) else v}"
+                           for k, v in clock["anchor"].items() if k != "kind")
+        anchor = clock["anchor"]["kind"] + (f"({anchor})" if anchor else "")
+        select = clock["select"] if isinstance(clock["select"], str) else f"#{clock['select']['index']}"
+        rows.append([f"`{clock['op']}`", f"`{anchor}`", select, clock["side"],
+                     *[fmt(v) for v in row["values"]]])
+    return table(["Clock", "Anchor", "Select", "Side", *[f"t = {t:g}" for t in times]],
+                 ["---", "---", "---", "---", *["---:" for _ in times]], rows)
+
+
+def refusals_block(engine):
+    return table(
+        ["Case", "Message"],
+        ["---", "---"],
+        [[row["case"], row["message"].replace("|", "\\|")] for row in engine["refusals"]],
+    )
+
+
+BLOCKS = {
+    "clocks-agreement": lambda e, a: agreement_block(e, a),
+    "clocks-origin-shift": lambda e, a: shift_block(e, a),
+    "clocks-records-selection": lambda e, a: records_block(e, "selection", SELECTION_TIMES),
+    "clocks-records-anchors": lambda e, a: records_block(e, "anchors", ANCHOR_TIMES),
+    "clocks-refusals": lambda e, a: refusals_block(e),
+}
+
+
+def plot(root, engine):
+    import matplotlib.pyplot as plt
+    import dashboard_style
+
+    dashboard_style.use()
+    figure, axes = plt.subplots(2, 2, figsize=(11, 7))
+    for axis, name in zip(axes.flat, SYSTEMS):
+        section, oracle, control, control_name, system = SYSTEMS[name]
+        data = engine[section][name]
+        eta, times = data["eta"], data["time"]
+        fine = [i * 0.02 for i in range(1, 1201)]
+        axis.plot(fine, [oracle(t, eta).c[0] for t in fine], color=dashboard_style.TEAL,
+                  linewidth=1.6, label="closed form")
+        if control is not None:
+            axis.plot(fine, [control(t, eta) for t in fine], color=dashboard_style.ORANGE,
+                      linewidth=1.2, linestyle="--", label=f"wrong clock: {control_name}")
+        axis.plot(times[::2], data["steppers"]["bdf"]["value"][::2], "o",
+                  color=dashboard_style.PURPLE, markersize=3, label="MANTRA (bdf)")
+        axis.set_title(f"{name}: {system.strip('`')}", fontsize=9)
+        axis.set_xlabel("event time (h)")
+        axis.set_ylabel("amount (mg)")
+        axis.legend(fontsize=7)
+        axis.grid(True)
+    figure.tight_layout()
+    (root / CURVES_FIGURE).parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(root / CURVES_FIGURE)
+    plt.close(figure)
+
+
+def plot_errors(root, agreement):
+    import matplotlib.pyplot as plt
+    import dashboard_style
+
+    dashboard_style.use()
+    figure, axis = plt.subplots(figsize=(11, 4.4))
+    names = list(SYSTEMS)
+    keys = [("value", "bdf"), ("d1", "bdf"), ("value", "rodas4"), ("d1", "rodas4"),
+            ("d2", None), ("d3", None), ("d4", None)]
+    width = 0.8 / len(keys)
+    colors = dashboard_style.SERIES + [dashboard_style.TEXT_MUTED, dashboard_style.TEXT_LIGHT]
+    for index, ((order, stepper), color) in enumerate(zip(keys, colors)):
+        values = [agreement[n]["steppers"][stepper][order] if stepper else agreement[n]["higher"][order]
+                  for n in names]
+        label = f"{order} ({stepper})" if stepper else f"{order} (default integrator)"
+        axis.bar([i + index * width for i in range(len(names))], [max(v, 1e-16) for v in values],
+                 width, color=color, label=label)
+        axis.plot([i + index * width for i in range(len(names))],
+                  [TOLERANCE[order]] * len(names), "_", color=color, markersize=12)
+    axis.set_yscale("log")
+    axis.set_xticks([i + width * (len(keys) - 1) / 2 for i in range(len(names))], names)
+    axis.set_ylabel("largest error / largest |amount|")
+    axis.set_title("Engine against the closed forms (ticks: the stated tolerance)")
+    axis.legend(fontsize=7, ncol=len(keys), loc="upper center", bbox_to_anchor=(0.5, -0.12))
+    axis.grid(axis="y")
+    figure.tight_layout()
+    figure.savefig(root / ERRORS_FIGURE)
+    plt.close(figure)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("root", nargs="?", default=".")
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    root = Path(args.root)
+    engine = json.loads((root / ENGINE).read_text())
+    agreement = compare(engine)
+    verify(engine, agreement)
+    readme = root / LAYER / "README.md"
+    text = readme.read_text()
+    rendered = text
+    for name, block in BLOCKS.items():
+        rendered = replace_block(rendered, name, block(engine, agreement), readme)
+    if args.check:
+        committed = json.loads((root / AGREEMENT).read_text())
+        if committed != json.loads(json.dumps(agreement)):
+            raise SystemExit(f"{AGREEMENT} is not what {ENGINE} compares to; run clocks_evidence.py")
+        if rendered != text:
+            raise SystemExit(f"{readme} is not what its reports render to; run clocks_evidence.py")
+        return
+    (root / AGREEMENT).write_bytes((json.dumps(agreement, indent=2) + "\n").encode())
+    readme.write_bytes(rendered.encode())
+    plot(root, engine)
+    plot_errors(root, agreement)
+
+
+if __name__ == "__main__":
+    main()

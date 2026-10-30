@@ -66,7 +66,7 @@ fn walk(
                 left: lhs.clone(),
                 right: rhs.clone(),
             };
-            if reads_time(&difference, definitions) && *cmp == SelectComparison::Eq {
+            if reads_literal_time(&difference, definitions) && *cmp == SelectComparison::Eq {
                 return Err(refusal(
                     "select",
                     "compares the event time for equality, which holds at a single instant",
@@ -90,7 +90,7 @@ fn walk(
         E::Relu { arg } => push_switch("relu", arg, definitions, out)?,
         _ => {}
     }
-    for child in children(expression) {
+    for child in direct_children(expression) {
         walk(&child, definitions, visited, out)?;
     }
     Ok(())
@@ -104,10 +104,12 @@ fn push_switch(
     definitions: &BTreeMap<SemanticId, Expression>,
     out: &mut Vec<ClockSwitch>,
 ) -> Result<()> {
-    if !reads_time(switching, definitions) {
+    // A clock is the event time plus a per-subject constant between its anchor instants, where
+    // every solve stops already (issue #303); `has_time_anchor` changes only there.
+    let inlined = crate::clocks::clocks_as_data(&inline(switching, definitions));
+    if !expression_reads_time(&inlined) {
         return Ok(());
     }
-    let inlined = inline(switching, definitions);
     let Some((slope, offset)) = affine_in_time(&inlined) else {
         return Err(refusal(
             operation,
@@ -140,8 +142,16 @@ fn refusal(operation: &str, why: &str) -> MantraError {
     ))
 }
 
-fn reads_time(expression: &Expression, definitions: &BTreeMap<SemanticId, Expression>) -> bool {
-    expression_reads_time(&inline(expression, definitions))
+/// Whether `expression` reads the event time between anchor instants: a literal `time` or an
+/// anchored clock's value, not only a clock's definedness.
+fn reads_literal_time(
+    expression: &Expression,
+    definitions: &BTreeMap<SemanticId, Expression>,
+) -> bool {
+    expression_reads_time(&crate::clocks::clocks_as_data(&inline(
+        expression,
+        definitions,
+    )))
 }
 
 /// `expression` with every individual parameter replaced by its definition.
@@ -296,7 +306,7 @@ fn first_non_data(value: &serde_json::Value) -> Option<String> {
 }
 
 /// The direct sub-expressions of `expression`, through its serialized form.
-fn children(expression: &Expression) -> Vec<Expression> {
+pub(crate) fn direct_children(expression: &Expression) -> Vec<Expression> {
     let Ok(serde_json::Value::Object(map)) = serde_json::to_value(expression) else {
         return Vec::new();
     };

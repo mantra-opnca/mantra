@@ -53,7 +53,12 @@ pub(crate) trait LatentSeeder<T: DualNumber> {
     /// The seeded `fixed` and `random` maps, at the subject's width.
     fn maps(&self, group: usize, period: usize) -> Result<Maps<T>>;
     /// The declared baseline under the pair's seeds, evaluated at event time `time` (issue #303).
-    fn baseline(&self, group: usize, period: usize, time: f64) -> Result<Vec<Option<T>>>;
+    fn baseline(
+        &self,
+        group: usize,
+        period: usize,
+        time: mantra_model::clocks::ClockInstant,
+    ) -> Result<Vec<Option<T>>>;
     /// The dose-resolution context of an occasion group (`None` without `dose_values`).
     fn context(&self, group: usize) -> Result<Option<DoseContext<T>>>;
     /// A zero at the subject's width: the placeholder a loop's own parameters start from before the
@@ -71,7 +76,12 @@ impl<T: DualNumber, S: LatentSeeder<T> + ?Sized> LatentSeeder<T> for &S {
         (**self).maps(group, period)
     }
 
-    fn baseline(&self, group: usize, period: usize, time: f64) -> Result<Vec<Option<T>>> {
+    fn baseline(
+        &self,
+        group: usize,
+        period: usize,
+        time: mantra_model::clocks::ClockInstant,
+    ) -> Result<Vec<Option<T>>> {
         (**self).baseline(group, period, time)
     }
 
@@ -111,7 +121,12 @@ impl<S: LatentSeeder<SecondOrderDual>, C: SecondOrderCarrier> LatentSeeder<C> fo
         Ok((lower_map(fixed), lower_map(random)))
     }
 
-    fn baseline(&self, group: usize, period: usize, time: f64) -> Result<Vec<Option<C>>> {
+    fn baseline(
+        &self,
+        group: usize,
+        period: usize,
+        time: mantra_model::clocks::ClockInstant,
+    ) -> Result<Vec<Option<C>>> {
         Ok(lower_initial(self.seeder.baseline(group, period, time)?))
     }
 
@@ -165,7 +180,7 @@ impl LatentSeeder<ForwardValue> for ValueSeeder<'_> {
         &self,
         group: usize,
         period: usize,
-        time: f64,
+        time: mantra_model::clocks::ClockInstant,
     ) -> Result<Vec<Option<ForwardValue>>> {
         let l = &self.latents;
         self.model
@@ -253,7 +268,7 @@ impl LatentSeeder<SecondOrderDual> for SecondOrderSeeder<'_> {
         &self,
         group: usize,
         period: usize,
-        time: f64,
+        time: mantra_model::clocks::ClockInstant,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
         let l = &self.latents;
         let local = if self.fixed_dim > 0 {
@@ -625,7 +640,8 @@ pub(crate) fn covers(model: &ExecutableModelPlan) -> bool {
 /// seeds do not depend on a period group, and the subject's latent width is the eta width alone,
 /// so no embedding is needed: the same global coordinates serve every group.
 /// A lumped group's baseline at an event time (issue #303).
-pub(crate) type LumpedBaselineFn<'a, T> = dyn Fn(usize, f64) -> Result<Vec<Option<T>>> + 'a;
+pub(crate) type LumpedBaselineFn<'a, T> =
+    dyn Fn(usize, mantra_model::clocks::ClockInstant) -> Result<Vec<Option<T>>> + 'a;
 
 pub(crate) struct LumpedSeeder<'a, T: DualNumber> {
     /// The transform-masked plan of each group, evaluated once.
@@ -641,7 +657,12 @@ impl<T: DualNumber> LatentSeeder<T> for LumpedSeeder<'_, T> {
         (self.maps)(group)
     }
 
-    fn baseline(&self, group: usize, _period: usize, time: f64) -> Result<Vec<Option<T>>> {
+    fn baseline(
+        &self,
+        group: usize,
+        _period: usize,
+        time: mantra_model::clocks::ClockInstant,
+    ) -> Result<Vec<Option<T>>> {
         (self.baseline)(group, time)
     }
 

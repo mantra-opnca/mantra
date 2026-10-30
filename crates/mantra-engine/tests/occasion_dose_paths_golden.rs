@@ -287,6 +287,7 @@ fn fingerprint<T: std::fmt::Debug, E: std::fmt::Debug>(result: Result<T, E>) -> 
             &format!("{value:?}")
                 .replace("endpoint: 0, ", "")
                 .replace("uloq: None, ", "")
+                .replace(", clocks: None }", " }")
                 .replace(", summary: None }", " }")
                 .replace(", lag: None }", " }"),
         ),

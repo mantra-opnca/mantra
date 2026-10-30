@@ -3,6 +3,7 @@
 use mantra_types::math;
 mod affine_state;
 pub mod clock_switches;
+pub mod clocks;
 pub use affine_state::{
     AffineStateAnalysis, AffineStateForm, AffineStateSummary, NotAffine, NotAffineReason,
 };
@@ -886,6 +887,49 @@ pub fn time_leaf_synthetic_id() -> SemanticId {
     SemanticId(TIME_LEAF_SYNTHETIC_ID.to_owned())
 }
 
+/// What a clock leaf reads (issue #303): its definedness slot, or its anchor slot with the
+/// event time.
+enum ClockRead {
+    Defined(SemanticId),
+    Value {
+        direction: clocks::ClockDirection,
+        anchor: SemanticId,
+    },
+}
+
+fn clock_slots(expression: &Expression) -> Result<ClockRead> {
+    if let Expression::HasTimeAnchor { clock } = expression {
+        let (direction, clock) = clocks::as_anchored_clock(clock).ok_or_else(|| {
+            MantraError::Validation(
+                "`has_time_anchor` takes a `time_since` or `time_until` clock (issue #303)".into(),
+            )
+        })?;
+        return Ok(ClockRead::Defined(clocks::clock_defined_synthetic_id(
+            direction, clock,
+        )));
+    }
+    let (direction, clock) = clocks::as_anchored_clock(expression)
+        .ok_or_else(|| MantraError::Validation("not a clock leaf".into()))?;
+    Ok(ClockRead::Value {
+        direction,
+        anchor: clocks::clock_anchor_synthetic_id(direction, clock),
+    })
+}
+
+/// The error a read of an anchored clock gives where the engine put none in scope (issue #303).
+fn no_clock_in_scope(expression: &Expression) -> MantraError {
+    let op = match expression {
+        Expression::TimeSince(_) => "time_since",
+        Expression::TimeUntil(_) => "time_until",
+        _ => "has_time_anchor",
+    };
+    MantraError::Validation(format!(
+        "`{op}` has no value here: a clock is in scope only inside generic_ode dynamics, an output \
+or likelihood at a record, a dose value at its dose, and an initial value at the state start, \
+never in a subject-level value (issue #303)"
+    ))
+}
+
 /// The error a read of a time leaf gives where no time is in scope (issue #303).
 fn no_time_in_scope() -> MantraError {
     MantraError::Validation(
@@ -1124,6 +1168,20 @@ pub enum Expression {
     /// time is in scope; reading it where none is (a subject-level value) is an explicit error.
     Time {
         unit: Unit,
+    },
+    /// Elapsed event time since a selected anchor (issue #303, `clocks.rs`): `time - anchor`,
+    /// never negative, undefined before the selected anchor. The anchor, the selection, the side
+    /// of an anchor at the evaluation's own instant and the unit are all mandatory.
+    TimeSince(Box<clocks::AnchoredClock>),
+    /// Event time remaining until a selected anchor (issue #303): `anchor - time`, never negative,
+    /// undefined after the selected anchor.
+    TimeUntil(Box<clocks::AnchoredClock>),
+    /// 1.0 where `clock` (a `time_since` or `time_until`) has a selected anchor and 0.0 where it
+    /// has none (issue #303); always defined. A clock read inside the branch of a `select` that
+    /// compares this leaf with a constant, on the side where it is 1, is guarded: it is never
+    /// read where it has no value. Any other read is checked per subject before execution.
+    HasTimeAnchor {
+        clock: Box<Expression>,
     },
     /// 1.0 from the first declared occurrence of a declared **marker** event series onward, 0.0
     /// before it and for the whole subject if the series never occurs (issue #187 Stage 3's
@@ -5329,6 +5387,10 @@ pub struct PlanBody {
     /// The distinct units the model's `time` leaves declare (issue #303), each to be checked equal
     /// to the events' time unit in scale wherever the plan meets an event document.
     pub time_leaf_units: Vec<Unit>,
+    /// Every distinct anchored clock the model reads (issue #303, `clocks.rs`), with its slots and
+    /// the contexts in which a read of it is not guarded by its own `has_time_anchor`. Empty for
+    /// every model that reads none.
+    pub anchored_clocks: Vec<clocks::CompiledAnchoredClock>,
     /// Analysis-only decision-coordinate seeds (issue #66 stage 3); `None` for every plan
     /// `compile()` produces. Set only by `with_decision_seeds`.
     pub decision_seeds: Option<DecisionSeedLayout>,
@@ -7533,8 +7595,10 @@ affine in its state ({})",
     /// the root of each compiled [`clock_switches::ClockSwitch`], from the model's parameter
     /// values and this subject's resolved covariates. A switch whose coefficients read a
     /// covariate that changes within the subject is refused by name, since its instant would move
-    /// with that covariate; a zero slope never switches.
-    pub fn clock_switch_times(&self) -> Result<Vec<f64>> {
+    /// with that covariate; a zero slope never switches. A switch on an anchored clock is
+    /// evaluated once per piece of `pieces` (the subject's spans between anchor instants, each
+    /// with its clocks' slot values) and kept only inside its piece.
+    pub fn clock_switch_times(&self, pieces: &[clocks::ClockPiece]) -> Result<Vec<f64>> {
         let CompiledComponent::GenericOde(ode) = &self.kernel else {
             return Ok(Vec::new());
         };
@@ -7567,21 +7631,41 @@ changes within the subject, so the instant would move with it (issue #303)",
                     )));
                 }
             }
-            let evaluate = |expression: &Expression| {
+            let evaluate = |expression: &Expression, data: &BTreeMap<SemanticId, f64>| {
                 evaluate_expression(
                     expression,
                     &BTreeMap::new(),
-                    &data,
+                    data,
                     &BTreeMap::new(),
                     &mut BTreeMap::new(),
                     &mut BTreeSet::new(),
                     None,
                 )
             };
-            let slope = evaluate(&switch.slope)?;
-            let offset = evaluate(&switch.offset)?;
-            if slope != 0.0 && slope.is_finite() && offset.is_finite() {
-                times.push(-offset / slope);
+            let reads_clock = [&switch.slope, &switch.offset].iter().any(|coefficient| {
+                expression_leaf_ids(coefficient, "covariate")
+                    .iter()
+                    .any(|id| id.0.starts_with("__clock::"))
+            });
+            if !reads_clock {
+                let slope = evaluate(&switch.slope, &data)?;
+                let offset = evaluate(&switch.offset, &data)?;
+                if slope != 0.0 && slope.is_finite() && offset.is_finite() {
+                    times.push(-offset / slope);
+                }
+                continue;
+            }
+            for piece in pieces {
+                let mut data = data.clone();
+                data.extend(piece.slots.iter().map(|(id, value)| (id.clone(), *value)));
+                let slope = evaluate(&switch.slope, &data)?;
+                let offset = evaluate(&switch.offset, &data)?;
+                if slope != 0.0 && slope.is_finite() && offset.is_finite() {
+                    let time = -offset / slope;
+                    if piece.start < time && time < piece.end {
+                        times.push(time);
+                    }
+                }
             }
         }
         times.sort_by(f64::total_cmp);
@@ -8516,7 +8600,7 @@ changes within the subject, so the instant would move with it (issue #303)",
         &self,
         eta: &[f64],
         kappa: &[f64],
-        time: f64,
+        time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<ForwardValue>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
@@ -8555,7 +8639,7 @@ changes within the subject, so the instant would move with it (issue #303)",
         eta: &[f64],
         kappa: &[f64],
         period: &[f64],
-        time: f64,
+        time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<ForwardValue>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
@@ -8596,7 +8680,7 @@ changes within the subject, so the instant would move with it (issue #303)",
         kappa: &[f64],
         period: &[f64],
         group: &[f64],
-        time: f64,
+        time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<ForwardValue>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
@@ -8637,7 +8721,7 @@ changes within the subject, so the instant would move with it (issue #303)",
         &self,
         eta: &[f64],
         group: &[f64],
-        time: f64,
+        time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<ForwardValue>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
@@ -8678,7 +8762,7 @@ changes within the subject, so the instant would move with it (issue #303)",
         &self,
         eta: &[f64],
         kappa: &[f64],
-        time: f64,
+        time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
@@ -8714,7 +8798,7 @@ changes within the subject, so the instant would move with it (issue #303)",
         eta: &[f64],
         kappa: &[f64],
         period: &[f64],
-        time: f64,
+        time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
@@ -8753,7 +8837,7 @@ changes within the subject, so the instant would move with it (issue #303)",
         kappa: &[f64],
         period: &[f64],
         group: &[f64],
-        time: f64,
+        time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
@@ -8792,7 +8876,7 @@ changes within the subject, so the instant would move with it (issue #303)",
         &self,
         eta: &[f64],
         kappa: &[f64],
-        time: f64,
+        time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
@@ -8828,7 +8912,7 @@ changes within the subject, so the instant would move with it (issue #303)",
         eta: &[f64],
         kappa: &[f64],
         period: &[f64],
-        time: f64,
+        time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
@@ -8870,7 +8954,7 @@ changes within the subject, so the instant would move with it (issue #303)",
         kappa: &[f64],
         period: &[f64],
         group: &[f64],
-        time: f64,
+        time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
@@ -8915,7 +8999,7 @@ changes within the subject, so the instant would move with it (issue #303)",
         &self,
         eta: &[f64],
         masked_indices: &[usize],
-        time: f64,
+        time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<ForwardValue>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
@@ -8949,7 +9033,7 @@ changes within the subject, so the instant would move with it (issue #303)",
         &self,
         eta: &[f64],
         masked_indices: &[usize],
-        time: f64,
+        time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
@@ -8982,7 +9066,7 @@ changes within the subject, so the instant would move with it (issue #303)",
         &self,
         eta: &[f64],
         masked_indices: &[usize],
-        time: f64,
+        time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<ForwardValue>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
@@ -9016,7 +9100,7 @@ changes within the subject, so the instant would move with it (issue #303)",
         &self,
         eta: &[f64],
         masked_indices: &[usize],
-        time: f64,
+        time: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
@@ -10494,6 +10578,17 @@ state"
     /// model declares no `initial_state`. `dimension` is the derivative dimension of `T`. `time`
     /// is the signed event time the baseline is applied at (issue #303): the subject's state start,
     /// or a reset's time; an initial value that reads `time` is evaluated there.
+    /// Whether an endpoint (its output or its likelihood) reads an anchored clock (issue #303):
+    /// each prediction then carries its record's clock slots.
+    pub fn endpoints_read_clocks(&self) -> bool {
+        !self.anchored_clocks.is_empty()
+            && serde_json::to_value(&self.model.endpoints).is_ok_and(|value| {
+                ["time_since", "time_until", "has_time_anchor"]
+                    .iter()
+                    .any(|op| json_has_op(&value, op))
+            })
+    }
+
     /// Whether a declared initial value reads the event time (issue #303), so that the baseline
     /// a reset restores differs from the one the state started at.
     pub fn initial_state_reads_time(&self) -> bool {
@@ -10508,16 +10603,20 @@ state"
         fixed: &BTreeMap<SemanticId, T>,
         random: &BTreeMap<SemanticId, T>,
         dimension: usize,
-        time: f64,
+        at: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<T>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
         }
+        let at = at.into();
         let reads_time = self.initial_state_reads_time();
         let timed;
         let fixed = if reads_time {
             let mut map = fixed.clone();
-            map.insert(time_leaf_synthetic_id(), T::constant(time, dimension));
+            map.insert(time_leaf_synthetic_id(), T::constant(at.time, dimension));
+            for (id, value) in &at.slots {
+                map.insert(id.clone(), T::constant(*value, dimension));
+            }
             timed = map;
             &timed
         } else {
@@ -12105,6 +12204,9 @@ pub struct LikelihoodLeaves<T> {
     /// The record's actual event time (issue #303), which a `time` leaf in a likelihood reads.
     /// `None` where the caller has no record time; a `time` read there fails by name.
     pub time: Option<T>,
+    /// The record's anchored-clock slots (issue #303): each clock's selected anchor time and
+    /// definedness at this record, by synthetic id. Empty where the plan reads no clock.
+    pub clocks: BTreeMap<SemanticId, T>,
     /// The declared summary statistics an aggregate record reports (issue #206), by id. A
     /// statistic the record declared missing is absent, so `has_summary` is 0 for it and reading
     /// `summary` on it is an error — exactly the `lag`/`has_lag` contract, per statistic.
@@ -12866,6 +12968,38 @@ parameters they reference"
                 slot
             }
         }
+        // Issue #303: a clock is the event time less its selected anchor's time (or the reverse),
+        // the anchor's time a slot the engine fills per subject, constant between anchors.
+        Expression::TimeSince(_) | Expression::TimeUntil(_) | Expression::HasTimeAnchor { .. } => {
+            let (direction, clock) = match expression {
+                Expression::HasTimeAnchor { clock } => clocks::as_anchored_clock(clock)
+                    .ok_or_else(|| {
+                        MantraError::Validation(
+                            "`has_time_anchor` takes a `time_since` or `time_until` clock".into(),
+                        )
+                    })?,
+                other => clocks::as_anchored_clock(other).expect("a clock"),
+            };
+            let mut slot_of = |synthetic: SemanticId| {
+                if let Some(&slot) = fixed_slot.get(&synthetic) {
+                    slot
+                } else {
+                    let slot = push!(TapeOp::Fixed(synthetic.clone(), 0));
+                    fixed_slot.insert(synthetic, slot);
+                    slot
+                }
+            };
+            if matches!(expression, Expression::HasTimeAnchor { .. }) {
+                slot_of(clocks::clock_defined_synthetic_id(direction, clock))
+            } else {
+                let time = slot_of(time_leaf_synthetic_id());
+                let anchor = slot_of(clocks::clock_anchor_synthetic_id(direction, clock));
+                match direction {
+                    clocks::ClockDirection::Since => push!(TapeOp::Subtract(time, anchor)),
+                    clocks::ClockDirection::Until => push!(TapeOp::Subtract(anchor, time)),
+                }
+            }
+        }
         Expression::Sigma { .. } => {
             return Err(MantraError::Validation(
                 "sigma leaf must be desugared before tape lowering".into(),
@@ -13602,6 +13736,32 @@ fn evaluate_expression_forward<T: DualNumber>(
                 .cloned()
                 .ok_or_else(no_time_in_scope)?,
         },
+        Expression::TimeSince(_) | Expression::TimeUntil(_) | Expression::HasTimeAnchor { .. } => {
+            let slot = |id: &SemanticId| -> Result<T> {
+                leaves
+                    .and_then(|l| l.clocks.get(id))
+                    .or_else(|| fixed.get(id))
+                    .cloned()
+                    .ok_or_else(|| no_clock_in_scope(expression))
+            };
+            match clock_slots(expression)? {
+                ClockRead::Defined(id) => slot(&id)?,
+                ClockRead::Value { direction, anchor } => {
+                    let time = match leaves.and_then(|l| l.time.as_ref()) {
+                        Some(time) => time.clone(),
+                        None => fixed
+                            .get(&time_leaf_synthetic_id())
+                            .cloned()
+                            .ok_or_else(no_time_in_scope)?,
+                    };
+                    let anchor = slot(&anchor)?;
+                    match direction {
+                        clocks::ClockDirection::Since => time.subtract_owned(&anchor),
+                        clocks::ClockDirection::Until => anchor.subtract_owned(&time),
+                    }
+                }
+            }
+        }
         Expression::CategoricalCovariateEquals { id, value } => {
             let synthetic = categorical_covariate_equality_synthetic_id(id, value);
             fixed.get(&synthetic).cloned().ok_or_else(|| {
@@ -14066,6 +14226,31 @@ fn evaluate_expression(
                 .get(&time_leaf_synthetic_id())
                 .ok_or_else(no_time_in_scope)?,
         },
+        Expression::TimeSince(_) | Expression::TimeUntil(_) | Expression::HasTimeAnchor { .. } => {
+            let slot = |id: &SemanticId| -> Result<f64> {
+                leaves
+                    .and_then(|l| l.clocks.get(id))
+                    .or_else(|| fixed.get(id))
+                    .copied()
+                    .ok_or_else(|| no_clock_in_scope(expression))
+            };
+            match clock_slots(expression)? {
+                ClockRead::Defined(id) => slot(&id)?,
+                ClockRead::Value { direction, anchor } => {
+                    let time = match leaves.and_then(|l| l.time) {
+                        Some(time) => time,
+                        None => *fixed
+                            .get(&time_leaf_synthetic_id())
+                            .ok_or_else(no_time_in_scope)?,
+                    };
+                    let anchor = slot(&anchor)?;
+                    match direction {
+                        clocks::ClockDirection::Since => time - anchor,
+                        clocks::ClockDirection::Until => anchor - time,
+                    }
+                }
+            }
+        }
         Expression::CategoricalCovariateEquals { id, value } => {
             let synthetic = categorical_covariate_equality_synthetic_id(id, value);
             *fixed.get(&synthetic).ok_or_else(|| {
@@ -14506,6 +14691,8 @@ pub struct LikelihoodRecord<'a> {
     pub summary: Option<&'a BTreeMap<SemanticId, f64>>,
     /// The record's actual event time (issue #303), for a `time` leaf in a likelihood.
     pub time: Option<f64>,
+    /// The record's anchored-clock slots (issue #303), for a clock leaf in a likelihood.
+    pub clocks: Option<&'a BTreeMap<SemanticId, f64>>,
 }
 
 impl<'a> LikelihoodRecord<'a> {
@@ -14516,7 +14703,14 @@ impl<'a> LikelihoodRecord<'a> {
             lag: None,
             summary: None,
             time: None,
+            clocks: None,
         }
+    }
+
+    /// The record's anchored-clock slots (issue #303).
+    pub fn with_clocks(mut self, clocks: Option<&'a BTreeMap<SemanticId, f64>>) -> Self {
+        self.clocks = clocks;
+        self
     }
 
     /// The record's actual event time (issue #303).
@@ -14546,6 +14740,7 @@ impl<'a> LikelihoodRecord<'a> {
             dt: self.lag.map(|lag| lag.dt),
             has_lag: Some(if self.lag.is_some() { 1.0 } else { 0.0 }),
             time: self.time,
+            clocks: self.clocks.cloned().unwrap_or_default(),
             summary: self.summary.cloned().unwrap_or_default(),
         }
     }
@@ -14564,6 +14759,15 @@ impl<'a> LikelihoodRecord<'a> {
             dt: self.lag.map(|lag| constant(lag.dt)),
             has_lag: Some(constant(if self.lag.is_some() { 1.0 } else { 0.0 })),
             time: self.time.map(constant),
+            clocks: self
+                .clocks
+                .map(|clocks| {
+                    clocks
+                        .iter()
+                        .map(|(id, value)| (id.clone(), constant(*value)))
+                        .collect()
+                })
+                .unwrap_or_default(),
             summary: self
                 .summary
                 .map(|summary| {
@@ -17962,6 +18166,12 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
                 )));
             }
         }
+        let anchored_clocks = clocks::compile_anchored_clocks(
+            &clocks::clock_roots(&serde_json::to_value(self).map_err(|error| {
+                MantraError::Validation(format!("model does not serialize: {error}"))
+            })?),
+            &individual_parameter_definitions,
+        )?;
         let plan = ExecutableModelPlan::from_body(PlanBody {
             model: self.clone(),
             unit_report,
@@ -17989,9 +18199,10 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             event_scoped_parameters,
             time_scoped_parameters,
             reads_time: serde_json::to_value(self)
-                .map(|value| json_has_op(&value, "time"))
+                .map(|value| CLOCK_OPS.iter().any(|op| json_has_op(&value, op)))
                 .unwrap_or(false),
             time_leaf_units: time_leaf_units(self),
+            anchored_clocks,
             decision_seeds: None,
             held_fixed_parameter_ids: BTreeSet::new(),
             held_residual_parameter_ids: BTreeSet::new(),
@@ -19210,6 +19421,9 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
         | Expression::Time { .. }
+        | Expression::TimeSince(_)
+        | Expression::TimeUntil(_)
+        | Expression::HasTimeAnchor { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
         | Expression::Omega(_)
@@ -19424,6 +19638,9 @@ fn desugar_condition_expression(expression: &Expression) -> Result<Expression> {
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
         | Expression::Time { .. }
+        | Expression::TimeSince(_)
+        | Expression::TimeUntil(_)
+        | Expression::HasTimeAnchor { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
         | Expression::Omega(_)
@@ -19866,6 +20083,9 @@ fn resolve_categorical_selects(
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
         | Expression::Time { .. }
+        | Expression::TimeSince(_)
+        | Expression::TimeUntil(_)
+        | Expression::HasTimeAnchor { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
         | Expression::Omega(_)
@@ -20168,6 +20388,9 @@ fn mask_transformed_random_effects(
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
         | Expression::Time { .. }
+        | Expression::TimeSince(_)
+        | Expression::TimeUntil(_)
+        | Expression::HasTimeAnchor { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
         | Expression::Omega(_)
@@ -20443,6 +20666,9 @@ fn substitute_random_effect_transforms(
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
         | Expression::Time { .. }
+        | Expression::TimeSince(_)
+        | Expression::TimeUntil(_)
+        | Expression::HasTimeAnchor { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
         | Expression::Omega(_)
@@ -20603,6 +20829,9 @@ fn substitute_fixed_parameters(
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
         | Expression::Time { .. }
+        | Expression::TimeSince(_)
+        | Expression::TimeUntil(_)
+        | Expression::HasTimeAnchor { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
         | Expression::Omega(_)
@@ -21782,7 +22011,10 @@ pub(crate) fn expression_reads_only_data(expression: &Expression) -> bool {
         | Expression::MixtureClassEquals { .. }
         // The event time is data too (issue #303). A comparison of it inside dynamics switches at
         // an instant the solver must stop at, which `clock_switches` derives or refuses by name.
-        | Expression::Time { .. } => true,
+        | Expression::Time { .. }
+        | Expression::TimeSince(_)
+        | Expression::TimeUntil(_)
+        | Expression::HasTimeAnchor { .. } => true,
         // Omega/sigma cells are parameter-dependent (issue #97): a `select` may not compare them.
         Expression::Omega(_)
         | Expression::Sigma { .. }
@@ -21956,6 +22188,18 @@ fn visit_expression_references(
             "`time` declares an empty unit; a clock's unit is mandatory (issue #303)".into(),
         )),
         Expression::Time { .. } => Ok(()),
+        Expression::TimeSince(clock) => {
+            clocks::validate_anchored_clock(clocks::ClockDirection::Since, clock)
+        }
+        Expression::TimeUntil(clock) => {
+            clocks::validate_anchored_clock(clocks::ClockDirection::Until, clock)
+        }
+        Expression::HasTimeAnchor { clock } => match clocks::as_anchored_clock(clock) {
+            Some((direction, clock)) => clocks::validate_anchored_clock(direction, clock),
+            None => Err(MantraError::Validation(
+                "`has_time_anchor` takes a `time_since` or `time_until` clock (issue #303)".into(),
+            )),
+        },
         // Block/effect names are checked model-wide before desugaring
         // (`validate_omega_sigma_leaves`); `sigma` no longer exists by this point (issue #97).
         Expression::Omega(_) | Expression::Sigma { .. } => Ok(()),
@@ -22576,16 +22820,23 @@ pub(crate) fn time_scoped_parameter_ids<E: std::borrow::Borrow<Expression>>(
 /// True when `expression` itself contains a `time` leaf (not following `individual` links).
 pub(crate) fn expression_reads_time(expression: &Expression) -> bool {
     serde_json::to_value(expression)
-        .map(|value| json_has_op(&value, "time"))
+        .map(|value| CLOCK_OPS.iter().any(|op| json_has_op(&value, op)))
         .unwrap_or(false)
 }
+
+/// Every operation that reads the event time (issue #303): the literal time and the anchored
+/// clocks, whose value or definedness changes within a subject.
+const CLOCK_OPS: [&str; 4] = ["time", "time_since", "time_until", "has_time_anchor"];
 
 /// The distinct units of every `time` leaf in `model` (issue #303), in first-seen order.
 fn time_leaf_units(model: &ScientificModel) -> Vec<Unit> {
     fn walk(value: &serde_json::Value, out: &mut Vec<Unit>) {
         match value {
             serde_json::Value::Object(map) => {
-                if map.get("op").and_then(serde_json::Value::as_str) == Some("time") {
+                if matches!(
+                    map.get("op").and_then(serde_json::Value::as_str),
+                    Some("time" | "time_since" | "time_until")
+                ) {
                     if let Some(unit) = map
                         .get("unit")
                         .and_then(|unit| serde_json::from_value::<Unit>(unit.clone()).ok())
@@ -38140,6 +38391,9 @@ but the order-{} entry is {}",
             "omega",
             "sigma",
             "time",
+            "time_since",
+            "time_until",
+            "has_time_anchor",
         ];
         covered.extend(leaves.iter().map(|s| s.to_string()));
         let schema = serde_json::to_value(schemars::schema_for!(Expression)).unwrap();

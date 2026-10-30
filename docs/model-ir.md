@@ -1874,8 +1874,46 @@ record and the state start together moves its predictions and leaves their value
 from zero, refuses a state start elsewhere by name. A FREM trajectory's `time_origin` is either
 `{"anchor": "state_start"}` or an event time that every subject's state start must equal.
 
+**Anchored clocks.** `{"op": "time_since", "anchor": A, "select": S, "side": D, "unit": U}`
+is the event time elapsed since a selected anchor and `time_until` the event time remaining to one
+(`crates/mantra-model/src/clocks.rs`); neither is ever negative. Every field is mandatory, so a clock
+is named in full where it is read:
+
+- `anchor` (`kind`-tagged) says which records start or end the clock: `dose` (optionally of one
+  `administration`, with `basis: record` for the record's own time or `administration` for its time
+  plus the dose's own data lag), `infusion_start` and `infusion_end` (a dose given over a duration,
+  from its own data), `reset` (`compartments: "all"` matches only a reset of every compartment, so a
+  partial reset never restarts it; a list matches a reset that includes every compartment named),
+  `marker` (an occurrence of a declared event series), `state_start`, and the records-only
+  `previous_record` (an action or observation) and `previous_observation` (optionally on one
+  `endpoint`);
+- `select` is `last` (since: the most recent anchor at or before the evaluation), `next` (until:
+  the soonest at or after it), `first`, or `{"index": n}` (from 1, in canonical order); since with
+  `next` and until with `last` are refused by name;
+- `side` says which side of an anchor at the evaluation's own instant the evaluation sits on:
+  `after` counts it as passed (a dose's own clock reads 0 at it), `before` as still to come. Between
+  anchor instants, which is every dynamics evaluation, it changes nothing.
+
+Each clock resolves through two synthetic slots (its selected anchor's time and whether one is
+selected), filled per subject from the canonical source records, never from a kernel's lowered
+stream, a solver segment or an adjoint chunk (`crates/mantra-engine/src/clocks.rs`). In the
+dynamics a clock is `time - anchor` between consecutive anchor instants, where every solve stops,
+so it is as smooth as `time` there and every derivative order reads it; a `select` on a clock
+(`time_since(dose) >= 2`) stops the solve at each anchor plus 2. At a record (an output, a
+likelihood), and for an initial value at the state start or a reset, the record's own side applies.
+`{"op": "has_time_anchor", "clock": C}` is 1 where `C` has a selected anchor and 0 where it has
+none. A clock read outside the branch of a `select` on its own `has_time_anchor` (on the side where
+it is 1) is checked per subject before anything executes, in each context it is read in (dynamics,
+a record, an initial value), and a subject that would read it without an anchor is refused naming
+the subject, the clock and the first such time; a guarded clock is never read where it has no
+value. A records-only anchor in the dynamics is refused by name, as is any anchored clock in a dose
+value (the literal `time` is accepted there) and a dose anchor whose instant the model's own dose
+`lag`, `rate` or `duration` would move with the parameters. Closed-form kernels refuse a clock in
+their kinetics as they refuse `time`. In authoring text an anchor is a call on its kind:
+`time_since(dose(basis=record), select=last, side=after, unit=h)`.
+
 **Units.** `unit` is mandatory and must be a UCUM time. Where the model meets an event document,
-every `time` unit must equal the events' `units.time` in scale, or the binding is refused naming
+every `time`, `time_since` and `time_until` unit must equal the events' `units.time` in scale, or the binding is refused naming
 the data binding's `units.time` conversion; a clock is never converted at run time. A model that
 reads `time` against events that declare no units is refused, not left unverified.
 

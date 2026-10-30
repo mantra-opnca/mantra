@@ -54,6 +54,13 @@ pub fn derived_capability_requirements(package: &ModelPackage) -> Vec<String> {
     if reads_op(&value, "time") {
         out.insert("clock.event_time".to_string());
     }
+    // Issue #303: a clock measured from a typed anchor.
+    if ["time_since", "time_until", "has_time_anchor"]
+        .iter()
+        .any(|op| reads_op(&value, op))
+    {
+        out.insert("clock.anchored".to_string());
+    }
     out.into_iter().collect()
 }
 

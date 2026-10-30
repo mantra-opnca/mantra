@@ -484,6 +484,7 @@ per occasion group, not per (occasion, period) pair"
                     }
                     EventKind::Observation { value } => {
                         predictions.push(Prediction {
+                            clocks: None,
                             subject: subject.subject.clone(),
                             time: record.time,
                             source_row: record.source_row,
@@ -500,6 +501,7 @@ per occasion group, not per (occasion, period) pair"
                     }
                     EventKind::CensoredObservation { lloq, uloq, .. } => {
                         predictions.push(Prediction {
+                            clocks: None,
                             subject: subject.subject.clone(),
                             time: record.time,
                             source_row: record.source_row,
@@ -518,6 +520,7 @@ per occasion group, not per (occasion, period) pair"
                         value, lloq, uloq, ..
                     } => {
                         predictions.push(Prediction {
+                            clocks: None,
                             subject: subject.subject.clone(),
                             time: record.time,
                             source_row: record.source_row,
@@ -534,6 +537,7 @@ per occasion group, not per (occasion, period) pair"
                     }
                     EventKind::MissingObservation => {
                         predictions.push(Prediction {
+                            clocks: None,
                             subject: subject.subject.clone(),
                             time: record.time,
                             source_row: record.source_row,
@@ -550,6 +554,7 @@ per occasion group, not per (occasion, period) pair"
                     }
                     EventKind::ExcludedObservation { value, reason } => {
                         predictions.push(Prediction {
+                            clocks: None,
                             subject: subject.subject.clone(),
                             time: record.time,
                             source_row: record.source_row,
@@ -1533,6 +1538,7 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
          -> Result<()> {
             sensitivities.push((
                 Prediction {
+                    clocks: None,
                     subject: subject.subject.clone(),
                     time: record.time,
                     source_row: record.source_row,
@@ -2930,6 +2936,7 @@ fn occasion_aware_directed_third_order_pass(
                         let ratio = state.central.divide(&rates.v);
                         sensitivities.push(PredictionJointHigherOrderSensitivity {
                             prediction: Prediction {
+                                clocks: None,
                                 subject: subject.subject.clone(),
                                 time: record.time,
                                 source_row: record.source_row,
@@ -2950,6 +2957,7 @@ fn occasion_aware_directed_third_order_pass(
                         let ratio = state.central.divide(&rates.v);
                         sensitivities.push(PredictionJointHigherOrderSensitivity {
                             prediction: Prediction {
+                                clocks: None,
                                 subject: subject.subject.clone(),
                                 time: record.time,
                                 source_row: record.source_row,
@@ -2972,6 +2980,7 @@ fn occasion_aware_directed_third_order_pass(
                         let ratio = state.central.divide(&rates.v);
                         sensitivities.push(PredictionJointHigherOrderSensitivity {
                             prediction: Prediction {
+                                clocks: None,
                                 subject: subject.subject.clone(),
                                 time: record.time,
                                 source_row: record.source_row,
@@ -2992,6 +3001,7 @@ fn occasion_aware_directed_third_order_pass(
                         let ratio = state.central.divide(&rates.v);
                         sensitivities.push(PredictionJointHigherOrderSensitivity {
                             prediction: Prediction {
+                                clocks: None,
                                 subject: subject.subject.clone(),
                                 time: record.time,
                                 source_row: record.source_row,
@@ -3012,6 +3022,7 @@ fn occasion_aware_directed_third_order_pass(
                         let ratio = state.central.divide(&rates.v);
                         sensitivities.push(PredictionJointHigherOrderSensitivity {
                             prediction: Prediction {
+                                clocks: None,
                                 subject: subject.subject.clone(),
                                 time: record.time,
                                 source_row: record.source_row,

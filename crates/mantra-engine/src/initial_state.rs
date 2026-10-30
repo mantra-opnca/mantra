@@ -14,6 +14,7 @@
 
 use crate::ode;
 use mantra_data::{EventKind, SubjectEvents};
+use mantra_model::clocks::ClockInstant;
 use mantra_model::{
     DualNumber, ExecutableModelPlan, ForwardValue, GradingPolicy, HigherOrderDual, SecondOrderDual,
 };
@@ -37,16 +38,19 @@ impl<T> InitialState<T> {
     pub(crate) fn evaluate(
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
-        mut evaluate: impl FnMut(f64) -> Result<InitialAmounts<T>>,
+        mut evaluate: impl FnMut(ClockInstant) -> Result<InitialAmounts<T>>,
     ) -> Result<Self> {
-        let start = evaluate(subject.state_start())?;
+        // Issue #303: an initial value that reads an anchored clock reads it at the instant it is
+        // applied, outside any record.
+        let clocks = crate::clocks::SubjectClocks::for_initial_state(model, subject)?;
+        let start = evaluate(clocks.instant(subject.state_start()))?;
         let mut resets = Vec::new();
         if model.initial_state_reads_time() {
             for record in &subject.events {
                 if matches!(record.event, EventKind::Reset { .. })
                     && !resets.iter().any(|(time, _)| *time == record.time)
                 {
-                    resets.push((record.time, evaluate(record.time)?));
+                    resets.push((record.time, evaluate(clocks.instant(record.time))?));
                 }
             }
         }

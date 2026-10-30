@@ -14,6 +14,8 @@ validation/basic/reports/simple_population_fit.json
 validation/bounded_variability/reports/bounded_variability_report.json
 validation/bounded_variability/reports/declared_recovery.json
 validation/bounded_variability/reports/scipy_oracle_comparison.json
+validation/clocks/reports/agreement.json
+validation/clocks/reports/engine.json
 validation/commutability/reports/commutability_report.json
 validation/conditional_mode_resolution/reports/evidence.json
 validation/covariate_score_screening/reports/study_smoke.json

@@ -193,6 +193,22 @@ impl Checker<'_> {
                 }
                 Ty::Known(signature)
             }
+            E::TimeSince(clock) | E::TimeUntil(clock) => {
+                let op = if matches!(expression, E::TimeSince(_)) {
+                    "time_since"
+                } else {
+                    "time_until"
+                };
+                let signature = parse(&clock.unit, &format!("`{op}` unit"))?;
+                if signature.dimension() != time_dimension() {
+                    return Err(self.err(format!(
+                        "`{op}` declares unit `{}`, which is not a time",
+                        clock.unit.symbol
+                    )));
+                }
+                Ty::Known(signature)
+            }
+            E::HasTimeAnchor { .. } => dimensionless,
             E::Dt | E::Summary { .. } | E::Covariate { .. } => {
                 if let E::Covariate { id } = expression {
                     self.notes.insert(format!(

@@ -4408,14 +4408,20 @@ fn smooth_covariate_fixed_map<T: DualNumber>(
 fn fixed_at_record<'a, T: DualNumber>(
     fixed: &'a BTreeMap<SemanticId, T>,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+    clocks: &BTreeMap<SemanticId, f64>,
     t: f64,
     dimension: usize,
 ) -> std::borrow::Cow<'a, BTreeMap<SemanticId, T>> {
-    if smooth.is_empty() {
-        std::borrow::Cow::Borrowed(fixed)
-    } else {
-        std::borrow::Cow::Owned(smooth_covariate_fixed_map(fixed, smooth, t, dimension))
+    if smooth.is_empty() && clocks.is_empty() {
+        return std::borrow::Cow::Borrowed(fixed);
     }
+    let mut map = smooth_covariate_fixed_map(fixed, smooth, t, dimension);
+    // Issue #303: a record reads each anchored clock with its own side of an anchor at its
+    // instant, which the dynamics' piecewise slots do not encode.
+    for (id, value) in clocks {
+        map.insert(id.clone(), T::constant(*value, dimension));
+    }
+    std::borrow::Cow::Owned(map)
 }
 
 /// One value-only segment; when `integral` is `Some` and the segment lies inside its window, the
@@ -4585,6 +4591,7 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
     // record boundary a genuine value change, not just a state-continuous waypoint, so a run must
     // never span more than one record while it varies.
     let smooth = crate::covariates::resolve_subject_smooth_covariates(model, subject)?;
+    let subject_clocks = crate::clocks::SubjectClocks::resolve(model, subject)?;
     let mut predictions = Vec::new();
     // A model with `dose_values` keeps nominal doses and resolves each bolus against the pre-dose
     // amounts (issue #99); every other model is lowered statically as before.
@@ -4699,7 +4706,13 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                 record,
                 &state,
                 model,
-                &fixed_at_record(&fixed, &smooth, record.time, dimension),
+                &fixed_at_record(
+                    &fixed,
+                    &smooth,
+                    &subject_clocks.at(subject, record.time, Some(record.source_row)),
+                    record.time,
+                    dimension,
+                ),
                 random,
             )?;
             i += 1;
@@ -4821,7 +4834,13 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
             record,
             &state,
             model,
-            &fixed_at_record(&fixed, &smooth, record.time, dimension),
+            &fixed_at_record(
+                &fixed,
+                &smooth,
+                &subject_clocks.at(subject, record.time, Some(record.source_row)),
+                record.time,
+                dimension,
+            ),
             random,
         )?;
         i += 1;
@@ -4939,6 +4958,7 @@ per occasion group, not per (occasion, period) pair"
         0,
     );
     let smooth = crate::covariates::resolve_subject_smooth_covariates(model, subject)?;
+    let subject_clocks = crate::clocks::SubjectClocks::resolve(model, subject)?;
     let empty_kappa: [f64; 0] = [];
     let group_kappa = |group: usize| -> &[f64] {
         if r == 0 || group >= k {
@@ -5151,7 +5171,13 @@ per occasion group, not per (occasion, period) pair"
                 record,
                 &state,
                 model,
-                &fixed_at_record(&fixed, &smooth, record.time, 0),
+                &fixed_at_record(
+                    &fixed,
+                    &smooth,
+                    &subject_clocks.at(subject, record.time, Some(record.source_row)),
+                    record.time,
+                    0,
+                ),
                 &random,
             )?;
         }
@@ -5390,6 +5416,7 @@ fn push_forward_value_prediction(
     let dual = endpoint_prediction(model, endpoint, &state.compartments, fixed, random)?;
     predictions.push((
         Prediction {
+            clocks: None,
             subject: subject.subject.clone(),
             time: record.time,
             source_row: record.source_row,
@@ -6480,6 +6507,7 @@ fn value_only_prediction(
         }
     };
     Some(Prediction {
+        clocks: None,
         subject: subject.subject.clone(),
         time: record.time,
         source_row: record.source_row,
@@ -8977,6 +9005,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
     // `simulate_subject_ode_forward`'s identical precedent — only `solve_ode_segment_second_order`
     // gets the interpolator threaded in, not the batched `solve_ode_run_second_order`.
     let smooth = crate::covariates::resolve_subject_smooth_covariates(model, subject)?;
+    let subject_clocks = crate::clocks::SubjectClocks::resolve(model, subject)?;
     let mut predictions = Vec::new();
     let lowered = crate::dose_events::events_for_execution(model, subject)?;
     let dose_context = crate::dose_events::styles::seeded(model, &fixed, random);
@@ -9164,7 +9193,13 @@ compartment (no compartment names): absorption-history state cannot be partially
                     record,
                     &state,
                     model,
-                    &fixed_at_record(&fixed, &smooth, record.time, dimension),
+                    &fixed_at_record(
+                        &fixed,
+                        &smooth,
+                        &subject_clocks.at(subject, record.time, Some(record.source_row)),
+                        record.time,
+                        dimension,
+                    ),
                     random,
                 )?;
             }
@@ -9637,6 +9672,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
         width,
     );
     let smooth = crate::covariates::resolve_subject_smooth_covariates(model, subject)?;
+    let subject_clocks = crate::clocks::SubjectClocks::resolve(model, subject)?;
     let empty_kappa: [f64; 0] = [];
     let group_kappa = |group: usize| -> &[f64] {
         if r == 0 || group >= k {
@@ -10037,7 +10073,13 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
                     record,
                     &state,
                     model,
-                    &fixed_at_record(&fixed, &smooth, record.time, width),
+                    &fixed_at_record(
+                        &fixed,
+                        &smooth,
+                        &subject_clocks.at(subject, record.time, Some(record.source_row)),
+                        record.time,
+                        width,
+                    ),
                     &random,
                 )? {
                     prediction_live_groups.push(
@@ -10223,6 +10265,7 @@ fn push_second_order_prediction(
     let dual = endpoint_prediction(model, endpoint, &state.compartments, fixed, random)?;
     predictions.push((
         Prediction {
+            clocks: None,
             subject: subject.subject.clone(),
             time: record.time,
             source_row: record.source_row,
@@ -11530,6 +11573,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
     // only `solve_ode_segment_higher_order` gets the interpolator threaded in, not the batched
     // `solve_ode_run_higher_order`.
     let smooth = crate::covariates::resolve_subject_smooth_covariates(model, subject)?;
+    let subject_clocks = crate::clocks::SubjectClocks::resolve(model, subject)?;
     let mut predictions = Vec::new();
     let lowered = crate::dose_events::events_for_execution(model, subject)?;
     let dose_context = crate::dose_events::styles::seeded(model, &fixed, random);
@@ -11711,7 +11755,13 @@ compartment (no compartment names): absorption-history state cannot be partially
                     record,
                     model,
                     &state.compartments,
-                    &fixed_at_record(&fixed, &smooth, record.time, dimension),
+                    &fixed_at_record(
+                        &fixed,
+                        &smooth,
+                        &subject_clocks.at(subject, record.time, Some(record.source_row)),
+                        record.time,
+                        dimension,
+                    ),
                     random,
                 )?;
             }
@@ -11784,6 +11834,7 @@ fn push_observation_prediction(
     let dual = &endpoint_prediction(model, endpoint, compartments, fixed, random)?;
     predictions.push((
         Prediction {
+            clocks: None,
             subject: subject.subject.clone(),
             time: record.time,
             source_row: record.source_row,

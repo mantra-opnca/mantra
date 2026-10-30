@@ -297,12 +297,13 @@ fn fingerprint<T: std::fmt::Debug, E: std::fmt::Debug>(result: Result<T, E>) -> 
         // and `Prediction.summary` (issue #206) always `None`, for these cases; none of them
         // existed when the goldens were recorded. Stripping their Debug text keeps every recorded
         // digest valid, so agreement still proves every other field is bit-for-bit unchanged.
-        // `summary` is stripped before `lag` because it is the later field: removing it first
-        // restores the exact suffix the `lag` strip expects.
+        // `Prediction.clocks` (issue #303) is `None` too. The later fields are stripped first:
+        // removing `clocks`, then `summary`, restores the exact suffix the next strip expects.
         Ok(value) => digest(
             &format!("{value:?}")
                 .replace("endpoint: 0, ", "")
                 .replace("uloq: None, ", "")
+                .replace(", clocks: None }", " }")
                 .replace(", summary: None }", " }")
                 .replace(", lag: None }", " }"),
         ),

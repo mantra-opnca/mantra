@@ -26,7 +26,8 @@ pub(crate) fn attach_record_data<'a>(
 ) -> Result<()> {
     let uses_lag = model.uses_observed_lag();
     let uses_summary = model.reads_summary_statistics();
-    if !uses_lag && !uses_summary {
+    let uses_clocks = model.endpoints_read_clocks();
+    if !uses_lag && !uses_summary && !uses_clocks {
         return Ok(());
     }
     // Both derivations walk the subject's records once, before any kernel or adjoint chunk has
@@ -41,7 +42,17 @@ pub(crate) fn attach_record_data<'a>(
     } else {
         Default::default()
     };
+    // Issue #303: each record's clocks, from the subject's canonical records.
+    let clocks = if uses_clocks {
+        crate::clocks::SubjectClocks::resolve(model, subject)?
+    } else {
+        Default::default()
+    };
     for prediction in predictions {
+        if uses_clocks {
+            prediction.clocks =
+                Some(clocks.at(subject, prediction.time, Some(prediction.source_row)));
+        }
         if uses_lag {
             prediction.lag = lags
                 .get(&(prediction.source_row, prediction.endpoint))

@@ -50,6 +50,7 @@ fn main() {
     let lambda = 3.5;
     let y_obs = 4.0;
     let pred_record = Prediction {
+        clocks: None,
         subject: SubjectId("subject-1".to_string()),
         time: 1.0,
         source_row: 1,

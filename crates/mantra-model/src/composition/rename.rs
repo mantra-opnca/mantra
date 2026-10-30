@@ -54,6 +54,11 @@ pub(crate) const EXPRESSION_NODES: &[(&str, &[(&str, IdClass)])] = &[
     ("categorical_covariate_equals", &[("id", Data)]),
     // One flattened `generic_ode` has one event-time axis (issue #303): every child reads it.
     ("time", &[]),
+    // Anchored clocks (issue #303) carry no model id at their top level; a reset anchor's named
+    // compartments are checked against the flattened model when a subject resolves its clocks.
+    ("time_since", &[]),
+    ("time_until", &[]),
+    ("has_time_anchor", &[]),
     ("mixture_class_equals", &[("mixture", Refused)]),
     (
         "omega",

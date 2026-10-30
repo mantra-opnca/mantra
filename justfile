@@ -1691,6 +1691,10 @@ validation-serial:
     # Categorical FREM (issue #302): validation/frem/categorical/.
     just frem-categorical-exactness
     just frem-categorical-recovery-smoke
+    # Issue #303: named clocks against independent closed forms; the README's tables and figures
+    # are rendered from the engine's report by the script, which computes every expected value.
+    ./target/release/examples/clocks_evidence .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/clocks_evidence.py .
     python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/evidence_age.py . --record-validation

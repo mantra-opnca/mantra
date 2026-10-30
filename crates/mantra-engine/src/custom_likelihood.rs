@@ -35,6 +35,7 @@ fn record_branch<'a>(
             .with_lag(prediction.lag)
             .with_summary(prediction.summary.as_ref())
             .with_time(Some(prediction.time))
+            .with_clocks(prediction.clocks.as_ref())
     };
     if let Some(observation) = prediction.observation {
         return Ok((&custom.observed_nll, data(Some(observation))));

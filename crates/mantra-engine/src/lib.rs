@@ -8,6 +8,7 @@ pub use agq::{
 };
 pub mod block_elimination;
 mod carrier;
+pub mod clocks;
 pub mod composed_latent_treatment;
 pub mod covariates;
 pub mod derived_metrics;
@@ -203,6 +204,12 @@ pub struct Prediction {
     /// what it was.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub summary: Option<BTreeMap<SemanticId, f64>>,
+    /// The record's anchored-clock slots (issue #303): each clock's selected anchor time and
+    /// definedness at this record, by synthetic id; see [`clocks::SubjectClocks::at_record`].
+    /// Populated only for a plan whose endpoints read a clock, so every other report is
+    /// byte-for-byte what it was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clocks: Option<BTreeMap<SemanticId, f64>>,
 }
 
 impl Prediction {
@@ -218,6 +225,7 @@ impl Prediction {
             .with_lag(self.lag)
             .with_summary(self.summary.as_ref())
             .with_time(Some(self.time))
+            .with_clocks(self.clocks.as_ref())
     }
 
     /// This record's Fisher (expected) weight under `residual`. Goes through
@@ -4232,6 +4240,7 @@ pub(crate) fn observation_class_prediction(
         _ => return Ok(None),
     };
     Ok(Some(Prediction {
+        clocks: None,
         subject: subject.subject.clone(),
         time: record.time,
         source_row: record.source_row,
@@ -13631,6 +13640,7 @@ mod tests {
             ),
         ] {
             let prediction = |value| Prediction {
+                clocks: None,
                 subject: SubjectId("s1".into()),
                 time: 1.0,
                 source_row: 0,
@@ -13665,6 +13675,7 @@ mod tests {
             (-100.0, 5_005.524_208_694_205),
         ] {
             let row = Prediction {
+                clocks: None,
                 subject: SubjectId("s1".into()),
                 time: 1.0,
                 source_row: 0,

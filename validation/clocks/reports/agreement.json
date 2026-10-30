@@ -1,0 +1,146 @@
+{
+  "sine": {
+    "scale": 101.39695222252568,
+    "steppers": {
+      "bdf": {
+        "value": 1.5271408102328853e-10,
+        "d1": 2.2578860798909758e-10
+      },
+      "rodas4": {
+        "value": 2.7328351083553657e-10,
+        "d1": 4.1354381503649126e-08
+      },
+      "rodas4_jet": {
+        "value": 2.748474525940514e-10,
+        "d1": 5.515364154252213e-10
+      },
+      "tsit45": {
+        "value": 3.9554033766183593e-13,
+        "d1": 1.8133399446674336e-12
+      }
+    },
+    "higher": {
+      "d2": 9.789190992194063e-10,
+      "d3": 2.7561954284834463e-10,
+      "d4": 5.210586116305672e-10
+    },
+    "control_separation": 0.21070279813820217
+  },
+  "delayed": {
+    "scale": 43.466360628903644,
+    "steppers": {
+      "bdf": {
+        "value": 1.846258037275236e-10,
+        "d1": 5.003048392540963e-09
+      },
+      "rodas4": {
+        "value": 3.1001383098289995e-10,
+        "d1": 1.2739763984823404e-08
+      },
+      "rodas4_jet": {
+        "value": 3.138575727582777e-10,
+        "d1": 5.101467669606956e-10
+      },
+      "tsit45": {
+        "value": 5.955860594040594e-13,
+        "d1": 8.466906468866396e-13
+      }
+    },
+    "higher": {
+      "d2": 1.273562560702443e-09,
+      "d3": 1.4601711072994362e-10,
+      "d4": 9.431118660276588e-10
+    },
+    "control_separation": null
+  },
+  "after_dose": {
+    "scale": 24.720079720527615,
+    "steppers": {
+      "bdf": {
+        "value": 5.034014347417118e-09,
+        "d1": 1.7964097939881793e-09
+      },
+      "rodas4": {
+        "value": 1.0144184287435018e-09,
+        "d1": 2.2400865286515085e-08
+      },
+      "rodas4_jet": {
+        "value": 1.0115948065530997e-09,
+        "d1": 1.0809598802515393e-09
+      },
+      "tsit45": {
+        "value": 1.0377727175369444e-08,
+        "d1": 3.817732944968519e-09
+      }
+    },
+    "higher": {
+      "d2": 5.829822160103975e-09,
+      "d3": 2.6898741078495392e-08,
+      "d4": 7.086765920975595e-08
+    },
+    "control_separation": 0.2957243034424366
+  },
+  "redosed": {
+    "scale": 101.72045023955661,
+    "steppers": {
+      "bdf": {
+        "value": 1.6546358919638065e-10,
+        "d1": 2.093486294531034e-10
+      },
+      "rodas4": {
+        "value": 3.09994341169839e-10,
+        "d1": 3.839894226529762e-08
+      },
+      "rodas4_jet": {
+        "value": 3.102845084387998e-10,
+        "d1": 6.441787763838031e-10
+      },
+      "tsit45": {
+        "value": 3.572955177502323e-13,
+        "d1": 1.5661628159292199e-12
+      }
+    },
+    "higher": {
+      "d2": 2.2880366726771212e-10,
+      "d3": 1.8426047679236914e-10,
+      "d4": 7.673075966965187e-10
+    },
+    "control_separation": 0.21978953717820612
+  },
+  "origin_shift": {
+    "redosed": 2.3749848686462055e-15,
+    "sine": 0.3045151344367373
+  },
+  "records": {
+    "since_last_dose_after": 0.0,
+    "since_last_dose_before": 1.7763568394002505e-15,
+    "until_next_dose_before": 8.881784197001252e-16,
+    "until_next_dose_after": 1.7763568394002505e-15,
+    "since_first_dose": 1.7763568394002505e-15,
+    "since_second_dose": 0.0,
+    "until_second_dose": 1.7763568394002505e-15,
+    "since_previous_record": 8.881784197001252e-16,
+    "since_previous_observation": 8.881784197001252e-16,
+    "since_state_start": 8.881784197001252e-16,
+    "dose_record": 8.881784197001252e-16,
+    "dose_administration": 1.7763568394002505e-15,
+    "infusion_start": 1.7763568394002505e-15,
+    "infusion_end": 4.440892098500626e-16,
+    "reset_of_a": 0.0,
+    "reset_of_all": 0.0,
+    "marker_last": 0.0,
+    "marker_first": 8.881784197001252e-16,
+    "extravascular_dose": 0.0
+  },
+  "refusals": {
+    "time since the next anchor": true,
+    "time until the last anchor": true,
+    "anchor index 0": true,
+    "a previous record in the dynamics": true,
+    "a clock unit that is not a time": true,
+    "an anchored clock in a dose value": true,
+    "an unguarded read at a record before any anchor": true,
+    "an unguarded read in the dynamics after the last anchor": true,
+    "a reset of an undeclared compartment": true
+  }
+}

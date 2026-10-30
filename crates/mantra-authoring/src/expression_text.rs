@@ -47,6 +47,13 @@ pub enum FieldKind {
     /// A UCUM unit (issue #303): written as its symbol (`time(h)`, `time("1/h")`), held as
     /// `{"symbol": ...}`.
     Unit,
+    /// A clock's anchor (issue #303): written as a call on its kind with keyed scalar fields
+    /// (`dose(basis=record, administration=iv)`, `reset(compartments=all)`, `state_start`), held
+    /// as `{"kind": ..., ...}`.
+    Anchor,
+    /// A clock's selection (issue #303): a word (`last`, `first`, `next`) or an anchor's position
+    /// from 1 (`2`), held as the word or `{"index": n}`.
+    Select,
 }
 
 /// One expression node: its `op`, the fields a call may give positionally (in order), and every
@@ -58,7 +65,9 @@ pub struct Node {
     pub fields: &'static [(&'static str, FieldKind)],
 }
 
-use FieldKind::{Expression as E, Expressions as Es, Scalar as S, Unit as U};
+use FieldKind::{
+    Anchor as A, Expression as E, Expressions as Es, Scalar as S, Select as Sel, Unit as U,
+};
 
 macro_rules! unary {
     ($op:literal) => {
@@ -133,6 +142,21 @@ pub const NODES: &[Node] = &[
         op: "time",
         positional: &["unit"],
         fields: &[("unit", U)],
+    },
+    Node {
+        op: "time_since",
+        positional: &["anchor"],
+        fields: &[("anchor", A), ("select", Sel), ("side", S), ("unit", U)],
+    },
+    Node {
+        op: "time_until",
+        positional: &["anchor"],
+        fields: &[("anchor", A), ("select", Sel), ("side", S), ("unit", U)],
+    },
+    Node {
+        op: "has_time_anchor",
+        positional: &["clock"],
+        fields: &[("clock", E)],
     },
     leaf!("has_covariate_occurred"),
     Node {
@@ -950,6 +974,49 @@ impl<'a> Parser<'a> {
                 Value::Number(n) => Ok(json!({ "symbol": n.to_string() })),
                 _ => Err(self.error("expected a unit symbol, such as h or \"1/h\"".into())),
             },
+            FieldKind::Select => match self.scalar()? {
+                Value::Number(n) => Ok(json!({ "index": n })),
+                word @ Value::String(_) => Ok(word),
+                _ => Err(self.error(
+                    "expected a selection: last, first, next, or an anchor's position such as 2"
+                        .into(),
+                )),
+            },
+            FieldKind::Anchor => {
+                let Tok::Ident(kind) = self.peek().clone() else {
+                    return Err(self.error(format!(
+                        "expected an anchor such as dose(basis=record), found {}",
+                        self.describe()
+                    )));
+                };
+                self.next();
+                let mut object = Map::new();
+                object.insert("kind".into(), Value::String(kind));
+                if self.is_punct('(') {
+                    self.next();
+                    if !self.is_punct(')') {
+                        loop {
+                            let Tok::Ident(key) = self.peek().clone() else {
+                                return Err(self.error(format!(
+                                    "an anchor's fields are keyed (`basis=record`), found {}",
+                                    self.describe()
+                                )));
+                            };
+                            self.next();
+                            self.expect('=')?;
+                            let value = self.scalar()?;
+                            object.insert(key, value);
+                            if self.is_punct(',') {
+                                self.next();
+                                continue;
+                            }
+                            break;
+                        }
+                    }
+                    self.expect(')')?;
+                }
+                Ok(Value::Object(object))
+            }
         }
     }
 
@@ -1229,6 +1296,29 @@ fn write_field_value(field: &str, node: &Node, v: &Value, d: &Declarations, out:
         }
         FieldKind::Scalar => write_scalar(v, out),
         FieldKind::Unit => write_scalar(v.get("symbol").unwrap_or(v), out),
+        FieldKind::Select => write_scalar(v.get("index").unwrap_or(v), out),
+        FieldKind::Anchor => {
+            let kind = v.get("kind").and_then(Value::as_str).unwrap_or_default();
+            out.push_str(kind);
+            let fields: Vec<(&String, &Value)> = v
+                .as_object()
+                .into_iter()
+                .flatten()
+                .filter(|(key, _)| *key != "kind")
+                .collect();
+            if !fields.is_empty() {
+                out.push('(');
+                for (i, (key, value)) in fields.into_iter().enumerate() {
+                    if i > 0 {
+                        out.push_str(", ");
+                    }
+                    out.push_str(key);
+                    out.push('=');
+                    write_scalar(value, out);
+                }
+                out.push(')');
+            }
+        }
     }
 }
 
@@ -1310,6 +1400,31 @@ mod tests {
     }
 
     #[test]
+    fn an_anchored_clock_is_written_with_its_anchor_as_a_call() {
+        // Issue #303: the anchor is a call on its kind, the selection a word or a position.
+        let h = json!({"symbol": "h"});
+        reads(
+            "time_since(dose(basis=record), select=last, side=after, unit=h)",
+            json!({"op": "time_since", "anchor": {"kind": "dose", "basis": "record"},
+                   "select": "last", "side": "after", "unit": h}),
+            None,
+        );
+        reads(
+            "time_until(reset(compartments=[Central]), select=2, side=before, unit=h)",
+            json!({"op": "time_until", "anchor": {"kind": "reset", "compartments": ["Central"]},
+                   "select": {"index": 2}, "side": "before", "unit": h}),
+            None,
+        );
+        reads(
+            "has_time_anchor(time_since(state_start, select=first, side=after, unit=h))",
+            json!({"op": "has_time_anchor", "clock": {"op": "time_since",
+                   "anchor": {"kind": "state_start"}, "select": "first", "side": "after",
+                   "unit": h}}),
+            None,
+        );
+    }
+
+    #[test]
     fn the_node_table_is_the_schema_s() {
         let schema = schemars::schema_for!(Expression);
         let value = serde_json::to_value(&schema).unwrap();
@@ -1327,6 +1442,18 @@ mod tests {
                 .is_some_and(|r| r.ends_with("/Unit"))
             {
                 FieldKind::Unit
+            } else if property
+                .get("$ref")
+                .and_then(Value::as_str)
+                .is_some_and(|r| r.ends_with("/TimeAnchor"))
+            {
+                FieldKind::Anchor
+            } else if property
+                .get("$ref")
+                .and_then(Value::as_str)
+                .is_some_and(|r| r.ends_with("/AnchorSelect"))
+            {
+                FieldKind::Select
             } else if property.get("type") == Some(&json!("array"))
                 && property.get("items").is_some_and(is_expr)
             {

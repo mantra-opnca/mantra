@@ -2032,6 +2032,18 @@
    "after": [],
    "command": "just population-prior-study-smoke",
    "seconds": 5.0
+  },
+  {
+   "after": [],
+   "command": "./target/release/examples/clocks_evidence .",
+   "seconds": 5.0
+  },
+  {
+   "after": [
+    314
+   ],
+   "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/clocks_evidence.py .",
+   "seconds": 3.0
   }
  ],
  "epilogue": [

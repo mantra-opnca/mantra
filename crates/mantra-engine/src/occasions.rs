@@ -1203,7 +1203,8 @@ pub(crate) type ParamsFn<'s, P> =
 
 /// Seeds the baseline state for one (occasion group, period group) pair.
 /// `time` is the event time the baseline is applied at (issue #303).
-pub(crate) type BaselineFn<'s, T> = dyn FnMut(usize, usize, f64) -> Result<Vec<Option<T>>> + 's;
+pub(crate) type BaselineFn<'s, T> =
+    dyn FnMut(usize, usize, mantra_model::clocks::ClockInstant) -> Result<Vec<Option<T>>> + 's;
 
 /// Everything a closed-form kernel's forward loop needs to run under occasion and period draws
 /// (issue #100): the schedules, one dose context per occasion group, and the two per-(occasion
