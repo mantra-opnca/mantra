@@ -301,6 +301,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
             EventKind::Dose { .. }
             | EventKind::SeriesEvent { .. }
             | EventKind::CovariateValue { .. }
+            | EventKind::CalendarOrigin { .. }
             | EventKind::CovariateMeasurement { .. }
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
@@ -1540,6 +1541,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
             | EventKind::ExtravascularDose { .. }
             | EventKind::SeriesEvent { .. }
             | EventKind::CovariateValue { .. }
+            | EventKind::CalendarOrigin { .. }
             | EventKind::CovariateMeasurement { .. }
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("doses are deferred; series events and occasion switches are removed")

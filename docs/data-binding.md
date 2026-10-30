@@ -37,6 +37,29 @@ subject's state begins (at most one per subject, before or at every dose and obs
 the subject); without one the state begins at zero. A negative TIME under no timeline, two
 state-start rows, or a dose or observation row before the state start fails the binding by name.
 
+**Scheduled times and anchors (issue #303, Stage 4).** `columns.nominal_time` (a `NOMTIME`
+column, otherwise refused as an unsupported semantic column) is read like TIME, in TIME's unit and
+conversion, and written as each observation or dose record's `nominal_time`; a blank cell declares
+none, and it is never filled from TIME. `anchor_columns` (`[{"column": "BIRTH", "series":
+"BIRTH"}]`) each hold one subject's anchor time, read like TIME: the binding declares the marker
+series and emits one occurrence per subject that fills the column, so a model reads an age as
+`time_since` that marker. A subject whose rows give an anchor column two different values fails the
+binding by name; a subject that leaves it blank has no such anchor.
+
+**Calendar timestamps (issue #303, Stage 4).** A `calendar` block (`{"format": "%Y-%m-%d %H:%M",
+"time_zone": "America/New_York", "ambiguous": "earlier" | "later" | "reject", "origin_column":
+"ORIGIN"}`) says TIME, the nominal time and every anchor column hold local readings in `format`
+(a `strftime` pattern without an offset). Each reading is made an instant through `time_zone`, from
+the tz database bundled with the build (never the machine's): a reading inside a fall-back fold,
+which occurs twice, is the first occurrence under `earlier`, the second under `later`, and fails the
+binding under `reject`; a reading inside a spring-forward gap, which never occurs, always fails it.
+TIME is then the reading's elapsed time from the subject's `origin_column` reading (the same on each
+of its rows, else the binding fails by name), as integer nanoseconds converted once to the canonical
+time unit, so no large epoch numbers are subtracted in floating point; the profile's TIME conversion
+is not applied. Each subject gets a `calendar_origin` record at TIME zero carrying the origin's UTC
+instant and the zone, which calendar clocks read, and each row's lineage records how a fold was
+resolved. DUR stays a number in TIME's source unit.
+
 `mantra bind-data SOURCE.csv --binding PROFILE.json` writes canonical events to stdout, or
 atomically to `--output`. `--report-output` atomically writes a
 `mantra.data-binding-report/v1alpha1` report with hashes, state and conversion counts,

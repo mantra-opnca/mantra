@@ -712,6 +712,7 @@ fn oracle_depot_state_trajectory(
             EventKind::Dose { .. }
             | EventKind::SeriesEvent { .. }
             | EventKind::CovariateValue { .. }
+            | EventKind::CalendarOrigin { .. }
             | EventKind::CovariateMeasurement { .. }
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!(

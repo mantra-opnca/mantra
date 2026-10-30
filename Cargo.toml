@@ -39,6 +39,9 @@ anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 crossterm = "0.29"
 csv = "1"
+# Calendar clocks (issue #303): the bundled tz database, never the machine's, so a projection is
+# the same wherever it runs.
+jiff = { version = "=0.2.35", default-features = false, features = ["std", "tzdb-bundle-always"] }
 diffsol = "0.16"
 libm = "=0.2.16"
 diffsol-la = { version = "0.1", default-features = false, features = ["nalgebra", "faer"] }

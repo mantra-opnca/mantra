@@ -17,11 +17,12 @@
 
 use std::collections::BTreeMap;
 
+use mantra_data::calendar::{Calendar, Projection};
 use mantra_data::{DoseTagValue, EventKind, EventRecord, SeriesValue, SubjectEvents};
 use mantra_model::clocks::{
-    AnchorAdministration, AnchorSelect, AnchorSelectName, AnchorSide, ClockContext, ClockDirection,
-    ClockInstant, ClockLeaf, ClockPiece, CompiledClock, DoseAnchorBasis, ResetCompartments,
-    TimeAnchor,
+    AnchorAdministration, AnchorSelect, AnchorSelectName, AnchorSide, CalendarProjection,
+    ClockContext, ClockDirection, ClockInstant, ClockLeaf, ClockPiece, CompiledClock,
+    DoseAnchorBasis, ResetCompartments, TimeAnchor,
 };
 use mantra_model::ExecutableModelPlan;
 use mantra_types::{MantraError, Result, SemanticId};
@@ -65,6 +66,11 @@ enum Source {
     Nominal,
     /// A regimen's occurrences, `(start, period)` in time order.
     Regimen(Vec<(f64, f64)>),
+    /// The subject's declared calendar, if it declares one.
+    Calendar {
+        calendar: Option<Calendar>,
+        projection: Projection,
+    },
     /// A phase of `inner`, whose formula is `a * time + b * offset`.
     Phase {
         inner: Box<Source>,
@@ -136,6 +142,19 @@ impl Source {
                 let &(start, period) = cycles.iter().rev().find(|(start, _)| *start <= time)?;
                 Some(start + ((time - start) / period).floor() * period)
             }
+            Self::Calendar {
+                calendar,
+                projection,
+            } => {
+                let calendar = calendar.as_ref()?;
+                let time = at.time();
+                let value = calendar.project(time, *projection);
+                Some(if *projection == Projection::TimeOfDay {
+                    time - value
+                } else {
+                    value
+                })
+            }
             Self::Phase {
                 inner,
                 a,
@@ -162,6 +181,13 @@ impl Source {
             Self::Anchors { instants, .. } => {
                 instants.iter().copied().filter(|&t| inside(t)).collect()
             }
+            Self::Calendar {
+                calendar,
+                projection,
+            } => match calendar {
+                Some(calendar) => calendar.changes(start, end, *projection, MAX_CLOCK_STOPS)?,
+                None => Vec::new(),
+            },
             Self::Regimen(cycles) => {
                 let mut cuts = Vec::new();
                 for (index, &(begin, period)) in cycles.iter().enumerate() {
@@ -437,6 +463,7 @@ impl SubjectClocks {
                 if let Some(time) = missing {
                     let remedy = match clock.compiled.leaf {
                         ClockLeaf::Nominal { .. } => "or declare the record's nominal_time",
+                        ClockLeaf::Calendar { .. } => "or declare the subject's calendar_origin",
                         _ => "or supply the anchor",
                     };
                     return Err(MantraError::Validation(format!(
@@ -539,6 +566,34 @@ fn source(
             },
         },
         ClockLeaf::Nominal { .. } => Source::Nominal,
+        ClockLeaf::Calendar { projection, unit } => {
+            let calendar = match subject.calendar_origin() {
+                None => None,
+                Some((origin_time, instant, zone)) => {
+                    let seconds_per_unit = unit
+                        .signature()
+                        .map_err(|error| {
+                            MantraError::Validation(format!("`calendar` unit: {error}"))
+                        })?
+                        .scale();
+                    Some(Calendar {
+                        origin_time,
+                        origin: mantra_data::calendar::parse_instant(instant)?,
+                        zone: mantra_data::calendar::time_zone(zone)?,
+                        seconds_per_unit,
+                    })
+                }
+            };
+            Source::Calendar {
+                calendar,
+                projection: match projection {
+                    CalendarProjection::TimeOfDay => Projection::TimeOfDay,
+                    CalendarProjection::DayOfWeek => Projection::DayOfWeek,
+                    CalendarProjection::DayOfYear => Projection::DayOfYear,
+                    CalendarProjection::DateOrdinal => Projection::DateOrdinal,
+                },
+            }
+        }
         ClockLeaf::RegimenCycle { series, .. } => {
             let mut cycles = Vec::new();
             for record in &subject.events {

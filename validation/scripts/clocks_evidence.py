@@ -19,7 +19,9 @@ import argparse
 import json
 import math
 import sys
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from render_parallel_readmes import replace_block, table  # noqa: E402
@@ -235,6 +237,69 @@ def age_literal(t, eta):
     return with_input(t, eta, C * (t * t - BIRTH * BIRTH) / 2.0).c[0]
 
 
+# Calendar clocks: event time 0 is 2024-11-03T00:00:00Z in America/New_York, read with Python's
+# zoneinfo (the machine's tz database, an implementation independent of the engine's bundled one;
+# New York's 2024 rules are settled in both).
+CALENDAR_ORIGIN = datetime(2024, 11, 3, tzinfo=timezone.utc)
+CALENDAR_ZONE = ZoneInfo("America/New_York")
+
+
+def local(t):
+    return (CALENDAR_ORIGIN + timedelta(hours=t)).astimezone(CALENDAR_ZONE)
+
+
+def time_of_day(t):
+    clock = local(t)
+    return clock.hour + clock.minute / 60.0 + clock.second / 3600.0
+
+
+def calendar_changes(t0, t1):
+    """Event times in `(t0, t1)` of every local midnight and every offset transition, found by
+    scanning each hour and bisecting to the second."""
+    out = set()
+    day = local(t0).date()
+    while True:
+        day = day + timedelta(days=1)
+        midnight = datetime(day.year, day.month, day.day, tzinfo=CALENDAR_ZONE)
+        t = (midnight.astimezone(timezone.utc) - CALENDAR_ORIGIN).total_seconds() / 3600.0
+        if t >= t1:
+            break
+        out.add(t)
+    t = t0
+    while t < t1:
+        a, b = t, min(t + 1.0, t1)
+        if local(a).utcoffset() != local(b).utcoffset():
+            while b - a > 1.0 / 3600.0:
+                mid = (a + b) / 2.0
+                a, b = (mid, b) if local(mid).utcoffset() == local(a).utcoffset() else (a, mid)
+            out.add(round(b * 3600.0) / 3600.0)
+        t += 1.0
+    return sorted(x for x in out if t0 < x < t1)
+
+
+def piecewise_integral(t, cuts, value_at):
+    """`int_0^t v(s) ds` for `v` affine with slope 1 between `cuts`, read at each piece's middle."""
+    total = 0.0
+    bounds = [0.0] + [c for c in cuts if c < t] + [t]
+    for a, b in zip(bounds, bounds[1:]):
+        if b <= a:
+            continue
+        mid = (a + b) / 2.0
+        offset = mid - value_at(mid)
+        total += (b * b - a * a) / 2.0 - offset * (b - a)
+    return total
+
+
+def calendar_input(t, eta):
+    """`input = c calendar(time_of_day)`: civil hours, an hour repeated at the fall-back."""
+    return with_input(t, eta, C * piecewise_integral(t, calendar_changes(0.0, 48.0), time_of_day))
+
+
+def calendar_naive(t, eta):
+    """The wrong clock: `(20 + time) mod 24`, blind to the zone's transition."""
+    return with_input(t, eta, C * piecewise_integral(t, [4.0, 28.0], lambda x: (20.0 + x) % 24.0)).c[0]
+
+
 SYSTEMS = {
     # name: (engine section, oracle, wrong-clock control, control's name, what it shows)
     "sine": ("literal_time", sine_literal, sine_reorigined, "time re-origined at each dose",
@@ -251,9 +316,12 @@ SYSTEMS = {
                       "`dA/dt = R e^eta c regimen_cycle_time(MAINT)`"),
     "age_input": ("declared", age_input, age_literal, "the literal `time` in its place",
                   "`dA/dt = R e^eta c time_since(first BIRTH)`"),
+    "calendar_input": ("declared", calendar_input, calendar_naive,
+                       "`(20 + time) mod 24`, no zone",
+                       "`dA/dt = R e^eta c calendar(time_of_day)`"),
 }
 FIRST_FIGURE = ["sine", "delayed", "after_dose", "redosed"]
-DECLARED = ["phase_input", "regimen_input", "age_input"]
+DECLARED = ["phase_input", "regimen_input", "age_input", "calendar_input"]
 
 # The clocks at each record, from their definitions (docs/model-ir.md, "Anchored clocks");
 # -1 where the clock has no anchor (the likelihood reads it through its `has_time_anchor`).
@@ -305,6 +373,46 @@ EXPECTED_OCCASIONS = {
     "period_start": [5.0, 5.0, 5.0, 5.0],
 }
 
+def calendar_expected(projection, t):
+    clock = local(t)
+    if projection == "time_of_day":
+        return time_of_day(t)
+    if projection == "day_of_week":
+        return clock.isoweekday()
+    if projection == "day_of_year":
+        return clock.timetuple().tm_yday
+    return (clock.date() - date(1970, 1, 1)).days
+
+
+def binding_expected(ambiguous):
+    """The TIMEs the calendar CSV binds to: each reading through zoneinfo, `fold` 0 for the first
+    occurrence of a repeated hour and 1 for the second; `None` for a refusal."""
+    def instant(text):
+        naive = datetime.strptime(text, "%Y-%m-%d %H:%M")
+        first = naive.replace(tzinfo=CALENDAR_ZONE, fold=0)
+        second = naive.replace(tzinfo=CALENDAR_ZONE, fold=1)
+        if first.utcoffset() != second.utcoffset():
+            if ambiguous == "reject":
+                return None
+            return first if ambiguous == "earlier" else second
+        return first
+
+    def hours(text):
+        at = instant(text)
+        if at is None:
+            return None
+        return (at.astimezone(timezone.utc) - ORIGIN_READING).total_seconds() / 3600.0
+
+    readings = ["2024-11-02 20:00", "2024-11-03 00:30", "2024-11-03 01:30", "2024-11-03 20:00"]
+    times = [hours(r) for r in readings]
+    if any(t is None for t in times):
+        return None
+    return {"dose": times[0], "observations": times[1:], "birth": hours("2024-11-01 08:00"),
+            "nominal": [hours("2024-11-03 00:00"), None, hours("2024-11-03 20:00")]}
+
+
+ORIGIN_READING = datetime(2024, 11, 2, 20, 0, tzinfo=CALENDAR_ZONE).astimezone(timezone.utc)
+
 REFUSALS = {
     # case: what the message must name
     "time since the next anchor": "selects `next`",
@@ -327,6 +435,10 @@ REFUSALS = {
     "a regimen occurrence without a period": "carries no positive numeric period",
     "an occasion start without an occasion-level block":
         "declares no occasion-level random-effect block",
+    "a calendar clock of a subject without a calendar origin":
+        "or declare the subject's calendar_origin",
+    "a calendar origin in a zone the bundled tz database does not have":
+        "not in the bundled tz database",
 }
 
 
@@ -369,6 +481,28 @@ def compare(engine):
         row["name"]: max(abs(v - e) for v, e in zip(row["values"], EXPECTED_OCCASIONS[row["name"]]))
         for row in engine["occasion_records"]
     }
+    out["calendar_records"] = {
+        row["projection"]: max(abs(v - calendar_expected(row["projection"], t)) / max(1.0, abs(v))
+                               for v, t in zip(row["values"], row["times"]))
+        for row in engine["calendar_records"]["records"]
+    }
+    binding = {}
+    for entry in engine["calendar_binding"]["bindings"]:
+        expected = binding_expected(entry["ambiguous"])
+        if expected is None:
+            binding[entry["ambiguous"]] = "refusal" in entry and "occurs twice" in entry["refusal"]
+            continue
+        records = entry.get("records", [])
+        got = {
+            "dose": [r["time"] for r in records if r["kind"] == "dose"],
+            "observations": [r["time"] for r in records if r["kind"] == "observation"],
+            "birth": [r["time"] for r in records if r["kind"] == "series_event"],
+            "nominal": [r["nominal_time"] for r in records if r["kind"] == "observation"],
+        }
+        binding[entry["ambiguous"]] = (
+            got["dose"] == [expected["dose"]] and got["observations"] == expected["observations"]
+            and got["birth"] == [expected["birth"]] and got["nominal"] == expected["nominal"])
+    out["calendar_binding"] = binding
     out["refusals"] = {row["case"]: REFUSALS[row["case"]] in row["message"]
                        for row in engine["refusals"]}
     return out
@@ -402,6 +536,17 @@ def verify(engine, agreement):
     if (set(agreement["declared_records"]) != set(EXPECTED_DECLARED)
             or set(agreement["occasion_records"]) != set(EXPECTED_OCCASIONS)):
         failures.append("the declared record clocks are not the expected set")
+    for projection, error in agreement["calendar_records"].items():
+        if error > 1e-12:
+            failures.append(f"calendar {projection}: {error}")
+    if set(agreement["calendar_records"]) != {"time_of_day", "day_of_week", "day_of_year",
+                                              "date_ordinal"}:
+        failures.append("the calendar projections are not the expected set")
+    for rule, agrees in agreement["calendar_binding"].items():
+        if not agrees:
+            failures.append(f"the calendar binding under `ambiguous: {rule}` disagrees with zoneinfo")
+    if set(agreement["calendar_binding"]) != {"earlier", "later", "reject"}:
+        failures.append("the calendar bindings are not the expected set")
     for case, named in agreement["refusals"].items():
         if not named:
             failures.append(f"refusal `{case}` does not name its reason")
@@ -479,6 +624,35 @@ def occasion_records_block(engine):
                  ["---", *["---:" for _ in OCCASION_TIMES]], rows)
 
 
+def calendar_records_block(engine):
+    section = engine["calendar_records"]
+    times = section["records"][0]["times"]
+    readings = [local(t).strftime("%a %H:%M %Z") for t in times]
+    rows = [["Local time (zoneinfo)", *readings]]
+    for row in section["records"]:
+        rows.append([f"`calendar({row['projection']})`",
+                     *[f"{v:.12g}" for v in row["values"]]])
+    return table(["Clock", *[f"t = {t:g}" for t in times]],
+                 ["---", *["---:" for _ in times]], rows)
+
+
+def calendar_binding_block(engine):
+    readings = ["2024-11-02 20:00 (dose)", "2024-11-03 00:30", "2024-11-03 01:30",
+                "2024-11-03 20:00", "BIRTH 2024-11-01 08:00"]
+    rows = []
+    for entry in engine["calendar_binding"]["bindings"]:
+        if "refusal" in entry:
+            cells = ["refused: " + entry["refusal"].replace("|", "\\|")] + [""] * 4
+        else:
+            records = entry["records"]
+            times = ([r["time"] for r in records if r["kind"] == "dose"]
+                     + [r["time"] for r in records if r["kind"] == "observation"]
+                     + [r["time"] for r in records if r["kind"] == "series_event"])
+            cells = [f"{t:g}" for t in times]
+        rows.append([f"`{entry['ambiguous']}`", *cells])
+    return table(["`ambiguous`", *readings], ["---", *["---:" for _ in readings]], rows)
+
+
 def refusals_block(engine):
     return table(
         ["Case", "Message"],
@@ -494,6 +668,8 @@ BLOCKS = {
     "clocks-records-anchors": lambda e, a: records_block(e, "anchors", ANCHOR_TIMES),
     "clocks-records-declared": lambda e, a: declared_records_block(e),
     "clocks-records-occasions": lambda e, a: occasion_records_block(e),
+    "clocks-calendar-records": lambda e, a: calendar_records_block(e),
+    "clocks-calendar-binding": lambda e, a: calendar_binding_block(e),
     "clocks-refusals": lambda e, a: refusals_block(e),
 }
 
@@ -508,8 +684,8 @@ def plot(root, engine, names, shape, size, path):
         section, oracle, control, control_name, system = SYSTEMS[name]
         data = engine[section][name]
         eta, times = data["eta"], data["time"]
-        start = math.floor(times[0])
-        fine = [start + i * 0.02 for i in range(1, int((24 - start) / 0.02) + 1)]
+        start, stop = math.floor(times[0]), math.ceil(times[-1])
+        fine = [start + i * 0.02 for i in range(1, int((stop - start) / 0.02) + 1)]
         axis.plot(fine, [oracle(t, eta).c[0] for t in fine], color=dashboard_style.TEAL,
                   linewidth=1.6, label="closed form")
         if control is not None:
@@ -582,7 +758,7 @@ def main():
     (root / AGREEMENT).write_bytes((json.dumps(agreement, indent=2) + "\n").encode())
     readme.write_bytes(rendered.encode())
     plot(root, engine, FIRST_FIGURE, (2, 2), (11, 7), CURVES_FIGURE)
-    plot(root, engine, DECLARED, (1, 3), (14, 4.2), DECLARED_FIGURE)
+    plot(root, engine, DECLARED, (2, 2), (11, 7), DECLARED_FIGURE)
     plot_errors(root, agreement)
 
 

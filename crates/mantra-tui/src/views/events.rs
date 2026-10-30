@@ -33,6 +33,9 @@ pub fn record_state(record: &EventRecord) -> (&'static str, SeriesRole, StateKin
         }
         EventKind::Reset { .. } => ("reset", SeriesRole::Reset, StateKind::Neutral),
         EventKind::StateStart => ("state start", SeriesRole::Event, StateKind::Neutral),
+        EventKind::CalendarOrigin { .. } => {
+            ("calendar origin", SeriesRole::Event, StateKind::Neutral)
+        }
         EventKind::SeriesEvent { .. } => ("series", SeriesRole::Event, StateKind::Neutral),
         EventKind::CovariateValue { .. } => ("covariate", SeriesRole::Event, StateKind::Neutral),
         EventKind::CovariateMeasurement { value: Some(_), .. } => (
@@ -106,6 +109,7 @@ fn value_text(record: &EventRecord) -> String {
                 .to_string()
         }
         EventKind::StateStart => String::new(),
+        EventKind::CalendarOrigin { instant, time_zone } => format!("{instant} ({time_zone})"),
         EventKind::Reset { compartments } => {
             if compartments.is_empty() {
                 "all compartments".into()

@@ -395,6 +395,31 @@
         }
       ]
     },
+    "CalendarProjection": {
+      "description": "What a calendar clock projects the subject's declared calendar origin to.",
+      "oneOf": [
+        {
+          "const": "time_of_day",
+          "description": "Civil time elapsed since local midnight, in the clock's unit: it restarts at each local\nmidnight and steps at each daylight-saving transition.",
+          "type": "string"
+        },
+        {
+          "const": "day_of_week",
+          "description": "ISO weekday, Monday 1 to Sunday 7.",
+          "type": "string"
+        },
+        {
+          "const": "day_of_year",
+          "description": "Day of the civil year, 1 to 366.",
+          "type": "string"
+        },
+        {
+          "const": "date_ordinal",
+          "description": "The civil date as days since 1970-01-01.",
+          "type": "string"
+        }
+      ]
+    },
     "CategoricalComparison": {
       "description": "The comparison [`Expression::CategoricalSelect`] applies between a categorical covariate's\nresolved label and a literal (issue #187, Stage 3). Only equality/inequality — a declared\nlabel set has no ordering, unlike [`SelectComparison`]'s numeric `gt`/`ge`.",
       "enum": [
@@ -1240,6 +1265,28 @@
           "required": [
             "op",
             "series",
+            "unit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A calendar projection of the subject's declared `calendar_origin` (issue #303): the civil\ntime of day (in `unit`, the events' time unit), the ISO weekday, the day of the year or\nthe date as days since 1970-01-01, in the zone the origin declares, from the bundled tz\ndatabase. Never derived from the bare event time; it has no value for a subject without a\ncalendar origin. Every local midnight (and, for the time of day, every daylight-saving\ntransition) is an instant the solve stops at.",
+          "properties": {
+            "op": {
+              "const": "calendar",
+              "type": "string"
+            },
+            "projection": {
+              "$ref": "#/$defs/CalendarProjection"
+            },
+            "unit": {
+              "$ref": "#/$defs/Unit"
+            }
+          },
+          "required": [
+            "op",
+            "projection",
             "unit"
           ],
           "type": "object"

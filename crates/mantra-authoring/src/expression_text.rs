@@ -169,6 +169,11 @@ pub const NODES: &[Node] = &[
         fields: &[("series", S), ("unit", U)],
     },
     Node {
+        op: "calendar",
+        positional: &["projection"],
+        fields: &[("projection", S), ("unit", U)],
+    },
+    Node {
         op: "phase",
         positional: &["clock"],
         fields: &[("clock", E), ("period", S), ("origin", S), ("range", S)],
@@ -1454,6 +1459,11 @@ side=after, unit=h)",
         reads(
             "regimen_cycle_time(MAINT, unit=h)",
             json!({"op": "regimen_cycle_time", "series": "MAINT", "unit": h}),
+            None,
+        );
+        reads(
+            "calendar(time_of_day, unit=h)",
+            json!({"op": "calendar", "projection": "time_of_day", "unit": h}),
             None,
         );
         reads(

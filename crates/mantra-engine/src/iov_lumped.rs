@@ -223,6 +223,7 @@ crate::simulate_subject_forward for a model without one"
             mantra_data::EventKind::Dose { .. }
             | mantra_data::EventKind::SeriesEvent { .. }
             | mantra_data::EventKind::CovariateValue { .. }
+            | mantra_data::EventKind::CalendarOrigin { .. }
             | mantra_data::EventKind::CovariateMeasurement { .. } => {
                 unreachable!("unified doses and series events are lowered before this point")
             }

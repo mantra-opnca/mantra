@@ -67,6 +67,9 @@ pub fn derived_capability_requirements(package: &ModelPackage) -> Vec<String> {
     if reads_op(&value, "regimen_cycle_time") {
         out.insert("clock.regimen_cycle".to_string());
     }
+    if reads_op(&value, "calendar") {
+        out.insert("clock.calendar".to_string());
+    }
     if reads_op(&value, "phase") {
         out.insert("clock.phase".to_string());
     }

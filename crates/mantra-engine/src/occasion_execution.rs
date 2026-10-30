@@ -434,6 +434,7 @@ per occasion group, not per (occasion, period) pair"
                     EventKind::Dose { .. }
                     | EventKind::SeriesEvent { .. }
                     | EventKind::CovariateValue { .. }
+                    | EventKind::CalendarOrigin { .. }
                     | EventKind::CovariateMeasurement { .. } => {
                         unreachable!("lowered before this point")
                     }
@@ -1668,6 +1669,7 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
                 EventKind::Dose { .. }
                 | EventKind::SeriesEvent { .. }
                 | EventKind::CovariateValue { .. }
+                | EventKind::CalendarOrigin { .. }
                 | EventKind::CovariateMeasurement { .. } => {
                     unreachable!("lowered before this point")
                 }
@@ -2900,6 +2902,7 @@ fn occasion_aware_directed_third_order_pass(
                     EventKind::Dose { .. }
                     | EventKind::SeriesEvent { .. }
                     | EventKind::CovariateValue { .. }
+                    | EventKind::CalendarOrigin { .. }
                     | EventKind::CovariateMeasurement { .. } => {
                         unreachable!("lowered before this point")
                     }

@@ -266,6 +266,7 @@ one_compartment_michaelis_menten component"
             EventKind::Dose { .. }
             | EventKind::SeriesEvent { .. }
             | EventKind::CovariateValue { .. }
+            | EventKind::CalendarOrigin { .. }
             | EventKind::CovariateMeasurement { .. }
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")

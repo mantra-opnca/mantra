@@ -5249,6 +5249,7 @@ fn apply_ode_boundary_effect<'a>(
         }
         EventKind::SeriesEvent { .. }
         | EventKind::CovariateValue { .. }
+        | EventKind::CalendarOrigin { .. }
         | EventKind::CovariateMeasurement { .. }
         | EventKind::OccasionSwitch { .. } => {
             unreachable!(
@@ -5401,6 +5402,7 @@ fn push_forward_value_prediction(
         | EventKind::StateStart => return Ok(()),
         EventKind::SeriesEvent { .. }
         | EventKind::CovariateValue { .. }
+        | EventKind::CalendarOrigin { .. }
         | EventKind::CovariateMeasurement { .. }
         | EventKind::OccasionSwitch { .. } => {
             unreachable!("series events and occasion switches are lowered before execution")
@@ -6495,6 +6497,7 @@ fn value_only_prediction(
         | EventKind::StateStart => return None,
         EventKind::SeriesEvent { .. }
         | EventKind::CovariateValue { .. }
+        | EventKind::CalendarOrigin { .. }
         | EventKind::CovariateMeasurement { .. }
         | EventKind::OccasionSwitch { .. } => {
             unreachable!("series events and occasion switches are lowered before execution")
@@ -7018,6 +7021,7 @@ unsplit (issues #129, #261)"
             EventKind::Dose { .. }
             | EventKind::SeriesEvent { .. }
             | EventKind::CovariateValue { .. }
+            | EventKind::CalendarOrigin { .. }
             | EventKind::CovariateMeasurement { .. }
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
@@ -9124,6 +9128,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
             }
             EventKind::SeriesEvent { .. }
             | EventKind::CovariateValue { .. }
+            | EventKind::CalendarOrigin { .. }
             | EventKind::CovariateMeasurement { .. }
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
@@ -10023,6 +10028,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
             }
             EventKind::SeriesEvent { .. }
             | EventKind::CovariateValue { .. }
+            | EventKind::CalendarOrigin { .. }
             | EventKind::CovariateMeasurement { .. } => {
                 unreachable!(
                     "unified doses, series events, and occasion switches are lowered before execution"
@@ -11684,6 +11690,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
             }
             EventKind::SeriesEvent { .. }
             | EventKind::CovariateValue { .. }
+            | EventKind::CalendarOrigin { .. }
             | EventKind::CovariateMeasurement { .. }
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")

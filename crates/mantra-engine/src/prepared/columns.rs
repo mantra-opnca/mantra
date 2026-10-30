@@ -56,7 +56,9 @@ impl RecordKind {
         match event {
             EventKind::Dose { .. } => Self::Dose,
             EventKind::SeriesEvent { .. } => Self::SeriesEvent,
-            EventKind::CovariateValue { .. } => Self::CovariateValue,
+            EventKind::CovariateValue { .. } | EventKind::CalendarOrigin { .. } => {
+                Self::CovariateValue
+            }
             EventKind::Reset { .. } => Self::Reset,
             EventKind::StateStart => Self::StateStart,
             EventKind::BolusDose { .. } => Self::BolusDose,
@@ -132,6 +134,7 @@ fn numbers(event: &EventKind) -> (f64, f64, f64) {
         EventKind::Dose { amount, .. } => (or_nan(amount), f64::NAN, f64::NAN),
         EventKind::SeriesEvent { .. }
         | EventKind::CovariateValue { .. }
+        | EventKind::CalendarOrigin { .. }
         | EventKind::Reset { .. }
         | EventKind::StateStart
         | EventKind::OccasionSwitch { .. }

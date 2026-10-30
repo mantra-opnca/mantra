@@ -1,5 +1,43 @@
 {
   "$defs": {
+    "AmbiguousLocalTime": {
+      "description": "How a local reading inside a fall-back fold (one that occurs twice) is resolved.",
+      "oneOf": [
+        {
+          "const": "earlier",
+          "description": "The first occurrence (the offset before the transition).",
+          "type": "string"
+        },
+        {
+          "const": "later",
+          "description": "The second occurrence (the offset after it).",
+          "type": "string"
+        },
+        {
+          "const": "reject",
+          "description": "Refused by name.",
+          "type": "string"
+        }
+      ]
+    },
+    "AnchorColumnBinding": {
+      "additionalProperties": false,
+      "description": "A column holding one subject's anchor time (issue #303).",
+      "properties": {
+        "column": {
+          "type": "string"
+        },
+        "series": {
+          "description": "The marker series the anchor is an occurrence of, declared by this binding.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "column",
+        "series"
+      ],
+      "type": "object"
+    },
     "BindingColumns": {
       "additionalProperties": false,
       "properties": {
@@ -74,6 +112,13 @@
         },
         "mdv": {
           "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "nominal_time": {
+          "description": "Scheduled (nominal) time column (`NOMTIME`-style, issue #303): read like TIME, written as\neach observation or dose record's `nominal_time`; a blank cell declares none.",
           "type": [
             "string",
             "null"
@@ -202,6 +247,35 @@
       "required": [
         "true_values",
         "false_values"
+      ],
+      "type": "object"
+    },
+    "CalendarBinding": {
+      "additionalProperties": false,
+      "description": "How a binding reads local calendar timestamps (issue #303).",
+      "properties": {
+        "ambiguous": {
+          "$ref": "#/$defs/AmbiguousLocalTime",
+          "description": "How a reading inside a fall-back fold is resolved; one inside a spring-forward gap is\nalways refused."
+        },
+        "format": {
+          "description": "A `strftime` format for a local reading without an offset (`%Y-%m-%d %H:%M`).",
+          "type": "string"
+        },
+        "origin_column": {
+          "description": "The column holding each subject's origin reading, the instant its TIME zero is.",
+          "type": "string"
+        },
+        "time_zone": {
+          "description": "The IANA zone the readings are local to, from the bundled tz database.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "format",
+        "time_zone",
+        "ambiguous",
+        "origin_column"
       ],
       "type": "object"
     },
@@ -680,6 +754,24 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "anchor_columns": {
+      "description": "Columns holding a subject's anchor time (issue #303): each names a declared marker series\n(birth, enrollment, diagnosis) and holds the event time of its one occurrence, read like\nTIME and the same on every row of the subject that fills it.",
+      "items": {
+        "$ref": "#/$defs/AnchorColumnBinding"
+      },
+      "type": "array"
+    },
+    "calendar": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CalendarBinding"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Calendar timestamps (issue #303): TIME, the nominal time and every anchor column hold local\nreadings in `format`, made instants through `time_zone` and the `ambiguous` rule, and TIME\nis their elapsed time from each subject's `origin_column` reading, in the canonical time\nunit. Each subject gets a `calendar_origin` record at TIME zero."
+    },
     "cens_direction_mapping": {
       "additionalProperties": {
         "$ref": "#/$defs/CensoringDirection"

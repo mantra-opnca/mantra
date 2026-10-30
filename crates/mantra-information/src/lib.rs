@@ -674,6 +674,7 @@ pub fn classify_record_state(event: &EventKind) -> (&'static str, bool) {
         EventKind::CovariateMeasurement { value, .. } => ("covariate_measurement", value.is_some()),
         EventKind::Reset { .. } => ("reset", false),
         EventKind::StateStart => ("state_start", false),
+        EventKind::CalendarOrigin { .. } => ("calendar_origin", false),
         EventKind::OccasionSwitch { .. } => ("occasion_switch", false),
         EventKind::AnalysisProbe { .. } => ("analysis_probe", false),
     }

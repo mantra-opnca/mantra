@@ -1938,9 +1938,26 @@ wrap. Every solve stops at each of those instants inside the subject's window (a
 would stop one subject more than a million times is refused by name), so a switch on any clock is
 found as it is on `time`.
 
+**Calendar clocks** (Stage 4). `{"op": "calendar", "projection": P, "unit": U}` reads the subject's
+declared calendar: its `calendar_origin` record (`mantra.events/v1alpha5`, at most one per subject,
+`{"kind": "calendar_origin", "instant": "2024-11-03T00:00:00Z", "time_zone": "America/New_York"}`)
+says which UTC instant that record's event time is and the IANA zone civil time is read in. `P` is
+`time_of_day` (civil time since local midnight, in `U`, which restarts at each midnight and steps at
+each daylight-saving transition), `day_of_week` (ISO, Monday 1 to Sunday 7), `day_of_year` (1 to 366)
+or `date_ordinal` (the civil date as days since 1970-01-01); the day counts are dimensionless and `U`
+is the event time's unit they are read on. Zone rules come from the tz database bundled with the
+build (`jiff`), never the machine's, and instants are compared as integer nanoseconds, so a
+projection is the same wherever it runs. A bare `time` is never taken to be a time of day; a subject
+without a calendar origin has no calendar, and an unguarded read is refused per subject. Every local
+midnight (and for the time of day every transition) inside the subject's window is a solve stop. A
+calendar origin in a zone the bundled database does not have is refused when the events load; the
+data binding writes one per subject from local timestamps (`docs/data-binding.md`, "Calendar
+timestamps"). A circadian phase on the civil clock is `phase(calendar(time_of_day, unit=h),
+period=24.0, origin=0.0, range=radians)`.
+
 **Units.** `unit` is mandatory and must be a UCUM time. Where the model meets an event document,
-every `time`, `time_since`, `time_until`, `nominal_time` and `regimen_cycle_time` unit (and a
-phase's clock's) must equal the events' `units.time` in scale, or the binding is refused naming
+every `time`, `time_since`, `time_until`, `nominal_time`, `regimen_cycle_time` and `calendar`
+unit (and a phase's clock's) must equal the events' `units.time` in scale, or the binding is refused naming
 the data binding's `units.time` conversion; a clock is never converted at run time. A model that
 reads `time` against events that declare no units is refused, not left unverified.
 

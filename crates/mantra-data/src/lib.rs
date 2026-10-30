@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 
+pub mod calendar;
 pub mod declared_values;
 pub use declared_values::{
     CovariateDeclaration, DeclaredValueType, DoseTagDeclaration, DoseTagValue, EventDeclarations,
@@ -110,6 +111,14 @@ pub enum EventKind {
     /// it is kept in the lowered execution stream (sorted ahead of every record sharing its time)
     /// only for a kernel to read [`SubjectEvents::state_start`] from.
     StateStart,
+    /// What this record's event time is in civil terms (issue #303, Stage 4): the UTC `instant`
+    /// (RFC 3339 with an offset) and the IANA `time_zone` calendar clocks are read in. At most one
+    /// per subject; a calendar clock of a subject without one has no value. It carries no state
+    /// action and never appears in the lowered execution stream.
+    CalendarOrigin {
+        instant: String,
+        time_zone: String,
+    },
     /// Legacy migration input only. Current documents serialize `Dose`.
     #[schemars(skip)]
     BolusDose {
@@ -264,6 +273,10 @@ impl EventKind {
     }
 
     fn validate(&self) -> Result<()> {
+        if let Self::CalendarOrigin { instant, time_zone } = self {
+            calendar::parse_instant(instant)?;
+            calendar::time_zone(time_zone)?;
+        }
         match self {
             Self::Dose {
                 amount,
@@ -495,7 +508,12 @@ value or a declared missing state; a blank is never read as missing"
     /// True for a record that carries no state action and is dropped from the lowered execution
     /// stream: a series event or a covariate value.
     fn is_declared_value_only(&self) -> bool {
-        self.is_series_event() || self.is_covariate_value()
+        self.is_series_event() || self.is_covariate_value() || self.is_calendar_origin()
+    }
+
+    /// A subject's declared calendar origin (issue #303), a declared value.
+    pub fn is_calendar_origin(&self) -> bool {
+        matches!(self, Self::CalendarOrigin { .. })
     }
 
     /// The subject's declared state start (issue #303), which is neither an action nor an
@@ -629,6 +647,7 @@ impl<'de> Deserialize<'de> for EventRecord {
             "covariate_measurement" => None,
             "reset" => None,
             "state_start" => None,
+            "calendar_origin" => None,
             _ => {
                 return Err(serde::de::Error::custom(format!(
                     "unknown event kind {kind}"
@@ -666,6 +685,7 @@ impl<'de> Deserialize<'de> for EventRecord {
                 || (matches!(kind, "covariate_value" | "covariate_measurement")
                     && matches!(key.as_str(), "covariate" | "value" | "missing"))
                 || (kind == "reset" && key.as_str() == "compartments")
+                || (kind == "calendar_origin" && matches!(key.as_str(), "instant" | "time_zone"))
                 || (kind == "excluded_observation" && matches!(key.as_str(), "value" | "reason"))
                 || (kind == "censored_observation"
                     && matches!(key.as_str(), "direction" | "lloq" | "uloq"))
@@ -1079,6 +1099,16 @@ impl SubjectEvents {
             .find(|record| record.event.is_state_start())
             .map_or(0.0, |record| record.time)
     }
+
+    /// The subject's declared calendar origin (issue #303): `(event time, instant, time zone)`.
+    pub fn calendar_origin(&self) -> Option<(f64, &str, &str)> {
+        self.events.iter().find_map(|record| match &record.event {
+            EventKind::CalendarOrigin { instant, time_zone } => {
+                Some((record.time, instant.as_str(), time_zone.as_str()))
+            }
+            _ => None,
+        })
+    }
 }
 
 /// The total execution order of lowered records: time, then explicit `order`, then source row,
@@ -1476,6 +1506,7 @@ every such record an explicit order",
         }
         declarations.validate_covariates_resolved_once(&subject.0, &covariate_counts)?;
         validate_state_start(&subject, &events)?;
+        validate_calendar_origin(&subject, &events)?;
         subjects.push(SubjectEvents { subject, events });
     }
     Ok(SegmentedPopulation {
@@ -1515,6 +1546,23 @@ state begins once (issue #303)",
             "subject {} has a record at time {} (source row {}) before {declared}; the state \
 does not exist before it begins (issue #303)",
             subject.0, early.time, early.source_row
+        )));
+    }
+    Ok(())
+}
+
+/// A subject declares at most one calendar origin (issue #303): its event time has one civil
+/// meaning.
+fn validate_calendar_origin(subject: &SubjectId, events: &[EventRecord]) -> Result<()> {
+    let origins: Vec<&EventRecord> = events
+        .iter()
+        .filter(|record| record.event.is_calendar_origin())
+        .collect();
+    if let [first, second, ..] = origins.as_slice() {
+        return Err(MantraError::Validation(format!(
+            "subject {} declares more than one calendar_origin (source rows {} and {}); its event \
+time has one civil meaning (issue #303)",
+            subject.0, first.source_row, second.source_row
         )));
     }
     Ok(())
@@ -1622,6 +1670,10 @@ pub struct BindingColumns {
     /// Observation endpoint column (`DVID`-style, issue #46); requires `endpoint_mappings`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub endpoint: Option<String>,
+    /// Scheduled (nominal) time column (`NOMTIME`-style, issue #303): read like TIME, written as
+    /// each observation or dose record's `nominal_time`; a blank cell declares none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nominal_time: Option<String>,
 }
 
 impl BindingColumns {
@@ -1643,6 +1695,7 @@ impl BindingColumns {
                 &self.compartment,
                 &self.order,
                 &self.endpoint,
+                &self.nominal_time,
             ]
             .into_iter()
             .filter_map(|name| name.as_deref()),
@@ -1834,6 +1887,8 @@ impl EventPriorities {
             EventKind::Reset { .. } => None,
             // A state start sorts ahead of every record at its time by kind, never by order.
             EventKind::StateStart => None,
+            // Written by the binding itself, once per subject, never from a row's EVID.
+            EventKind::CalendarOrigin { .. } => None,
             // Never produced by CSV binding: OccasionSwitch is inserted by execution-time
             // lowering, well after any binding-derived event priority would apply.
             EventKind::OccasionSwitch { .. } => None,
@@ -2361,6 +2416,41 @@ pub struct DataBindingProfile {
     /// TIME is refused.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timeline: Option<Timeline>,
+    /// Columns holding a subject's anchor time (issue #303): each names a declared marker series
+    /// (birth, enrollment, diagnosis) and holds the event time of its one occurrence, read like
+    /// TIME and the same on every row of the subject that fills it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub anchor_columns: Vec<AnchorColumnBinding>,
+    /// Calendar timestamps (issue #303): TIME, the nominal time and every anchor column hold local
+    /// readings in `format`, made instants through `time_zone` and the `ambiguous` rule, and TIME
+    /// is their elapsed time from each subject's `origin_column` reading, in the canonical time
+    /// unit. Each subject gets a `calendar_origin` record at TIME zero.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calendar: Option<CalendarBinding>,
+}
+
+/// A column holding one subject's anchor time (issue #303).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AnchorColumnBinding {
+    pub column: String,
+    /// The marker series the anchor is an occurrence of, declared by this binding.
+    pub series: String,
+}
+
+/// How a binding reads local calendar timestamps (issue #303).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CalendarBinding {
+    /// A `strftime` format for a local reading without an offset (`%Y-%m-%d %H:%M`).
+    pub format: String,
+    /// The IANA zone the readings are local to, from the bundled tz database.
+    pub time_zone: String,
+    /// How a reading inside a fall-back fold is resolved; one inside a spring-forward gap is
+    /// always refused.
+    pub ambiguous: calendar::AmbiguousLocalTime,
+    /// The column holding each subject's origin reading, the instant its TIME zero is.
+    pub origin_column: String,
 }
 
 impl DataBindingProfile {
@@ -2413,6 +2503,11 @@ impl DataBindingProfile {
                 .series_columns
                 .iter()
                 .map(|binding| binding.declaration.clone())
+                .chain(self.anchor_columns.iter().map(|binding| SeriesDeclaration {
+                    id: binding.series.clone(),
+                    value: DeclaredValueType::Marker,
+                    missingness: MissingnessDeclaration::Forbidden,
+                }))
                 .collect(),
             dose_tags: self
                 .dose_tag_columns
@@ -2460,6 +2555,21 @@ mantra.data-binding/v1alpha2"
             }
         }
         self.declarations().validate()?;
+        if let Some(calendar) = &self.calendar {
+            calendar::time_zone(&calendar.time_zone)?;
+            if calendar.format.trim().is_empty() {
+                return Err(MantraError::Validation(
+                    "a calendar binding needs a timestamp format (issue #303)".into(),
+                ));
+            }
+        }
+        for binding in &self.anchor_columns {
+            if binding.column.trim().is_empty() || binding.series.trim().is_empty() {
+                return Err(MantraError::Validation(
+                    "an anchor column binding names its column and its series (issue #303)".into(),
+                ));
+            }
+        }
         for binding in &self.series_columns {
             binding.validate()?;
         }
@@ -2903,6 +3013,7 @@ pub fn event_state(event: &EventKind) -> &'static str {
         EventKind::CovariateMeasurement { value: None, .. } => "covariate_measurement_missing",
         EventKind::Reset { .. } => "reset",
         EventKind::StateStart => "state_start",
+        EventKind::CalendarOrigin { .. } => "calendar_origin",
         EventKind::OccasionSwitch { .. } => "occasion_switch",
         EventKind::AnalysisProbe { .. } => "analysis_probe",
     }
@@ -2954,6 +3065,15 @@ pub fn semantic_fingerprint(document: &CanonicalEventDocument) -> Result<String>
 
 /// Compiles CSV bytes with a pre-validated, standalone binding artifact. All row-level
 /// failures are returned as a failed report with no partial event document.
+/// What one CSV row says of time beyond its TIME (issue #303): its nominal time, its anchor
+/// columns' `(index, time)`, its calendar origin instant and the notes on how readings resolved.
+type RowTimes = (
+    Option<f64>,
+    Vec<(usize, f64)>,
+    Option<jiff::Timestamp>,
+    Vec<String>,
+);
+
 pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutcome {
     let source_hash = sha256(source);
     let profile_hash = match profile_hash(profile) {
@@ -2996,8 +3116,10 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
             .iter()
             .any(|binding| binding.column == *header);
         let bound_as_endpoint = profile.columns.endpoint.as_deref() == Some(header);
+        let bound_as_nominal = profile.columns.nominal_time.as_deref() == Some(header);
         !bound_as_series
             && !bound_as_endpoint
+            && !bound_as_nominal
             && UNSUPPORTED_SEMANTIC_COLUMNS
                 .iter()
                 .any(|unsupported| header.eq_ignore_ascii_case(unsupported))
@@ -3034,7 +3156,19 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
         .chain(profile.measurement_columns.iter().flat_map(|binding| {
             std::iter::once(binding.column.as_str())
                 .chain(binding.scheduled.as_ref().map(|s| s.column.as_str()))
-        }));
+        }))
+        .chain(
+            profile
+                .anchor_columns
+                .iter()
+                .map(|binding| binding.column.as_str()),
+        )
+        .chain(
+            profile
+                .calendar
+                .iter()
+                .map(|calendar| calendar.origin_column.as_str()),
+        );
     for name in bound_columns {
         if !indices.contains_key(name) {
             return failed_outcome(
@@ -3065,6 +3199,24 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
     type LoweredCovariateCell = (SubjectId, f64, usize, usize, SeriesCell);
     let mut covariate_cells: Vec<LoweredCovariateCell> = Vec::new();
     let mut derivations: BTreeMap<usize, Vec<String>> = BTreeMap::new();
+    // Calendar timestamps (issue #303): the zone, and seconds per canonical time unit.
+    let calendar_reader = match profile.calendar.as_ref().map(|calendar| {
+        Ok::<_, MantraError>((
+            calendar,
+            calendar::time_zone(&calendar.time_zone)?,
+            mantra_types::units::engine()
+                .signature(&profile.units.time.canonical_unit)
+                .map_err(|e| MantraError::Validation(format!("canonical time unit: {e}")))?
+                .scale(),
+        ))
+    }) {
+        Some(Ok(reader)) => Some(reader),
+        Some(Err(error)) => return failed_outcome(profile_hash, source_hash, 0, error),
+        None => None,
+    };
+    // Each subject's calendar origin instant and first row, and its anchor times.
+    let mut calendar_origins: BTreeMap<SubjectId, (jiff::Timestamp, usize)> = BTreeMap::new();
+    let mut anchor_cells: BTreeMap<(SubjectId, usize), (f64, usize)> = BTreeMap::new();
     let mut source_count = 0usize;
     let mut conversion_counts = [0usize; 4];
     for (source_row, result) in reader.records().enumerate() {
@@ -3083,12 +3235,54 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
         let mut row_series: Vec<(f64, usize, Option<SeriesCell>)> = Vec::new();
         let mut row_covariates: Vec<(f64, usize, SeriesCell)> = Vec::new();
         let mut row_measurements: Vec<(f64, usize, MeasurementCell)> = Vec::new();
+        let mut row_extra: RowTimes = (None, Vec::new(), None, Vec::new());
         let compiled = (|| -> Result<Vec<CompiledRowEvent>> {
             let subject = value_at(&record, &indices, &profile.columns.id)?.trim();
             if subject.is_empty() {
                 return Err(MantraError::Validation("ID cannot be empty".into()));
             }
-            let time = parse_number(
+            // A time column: a number in TIME's source unit, or under a calendar binding a local
+            // reading, made an instant through the declared zone and its elapsed time from the
+            // subject's origin reading.
+            let mut notes: Vec<String> = Vec::new();
+            let mut read_time = |raw: &str, label: &str, required: bool| -> Result<Option<f64>> {
+                let Some((calendar, zone, seconds_per_unit)) = &calendar_reader else {
+                    return parse_number(raw, label, required)?
+                        .map(|value| profile.units.time.apply(value, label))
+                        .transpose();
+                };
+                if raw.trim().is_empty() {
+                    if required {
+                        return Err(MantraError::Validation(format!("{label} is required")));
+                    }
+                    return Ok(None);
+                }
+                let instant = |text: &str,
+                               what: &str|
+                 -> Result<(jiff::Timestamp, Option<String>)> {
+                    let named = |error: MantraError| match error {
+                        MantraError::Validation(message) => {
+                            MantraError::Validation(format!("{what}: {message}"))
+                        }
+                        other => other,
+                    };
+                    let reading = calendar::parse_local(text, &calendar.format).map_err(named)?;
+                    calendar::local_instant(reading, zone, calendar.ambiguous).map_err(named)
+                };
+                let origin_text = value_at(&record, &indices, &calendar.origin_column)?;
+                let (origin, origin_note) = instant(origin_text, "the calendar origin")?;
+                let (at, note) = instant(raw, label)?;
+                notes.extend(
+                    origin_note
+                        .into_iter()
+                        .chain(note)
+                        .map(|n| format!("{label}: {n}")),
+                );
+                Ok(Some(
+                    calendar::seconds_between(origin, at) / seconds_per_unit,
+                ))
+            };
+            let time = read_time(
                 value_at(&record, &indices, &profile.columns.time)?,
                 "TIME",
                 true,
@@ -3101,8 +3295,31 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
                         .into(),
                 ));
             }
-            let time = profile.units.time.apply(time, "TIME")?;
             conversion_counts[0] += 1;
+            let nominal_time = match &profile.columns.nominal_time {
+                Some(column) => {
+                    read_time(value_at(&record, &indices, column)?, "NOMINAL_TIME", false)?
+                }
+                None => None,
+            };
+            let mut row_anchors: Vec<(usize, f64)> = Vec::new();
+            for (index, binding) in profile.anchor_columns.iter().enumerate() {
+                if let Some(anchor) = read_time(
+                    value_at(&record, &indices, &binding.column)?,
+                    &binding.column,
+                    false,
+                )? {
+                    row_anchors.push((index, anchor));
+                }
+            }
+            let row_origin = match &calendar_reader {
+                Some((calendar, zone, _)) => {
+                    let text = value_at(&record, &indices, &calendar.origin_column)?;
+                    let reading = calendar::parse_local(text, &calendar.format)?;
+                    Some(calendar::local_instant(reading, zone, calendar.ambiguous)?.0)
+                }
+                None => None,
+            };
             for (index, binding) in profile.series_columns.iter().enumerate() {
                 let cell = binding.parse(value_at(&record, &indices, &binding.column)?)?;
                 row_series.push((time, index, cell));
@@ -3423,6 +3640,7 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
                         .push(derivation.clone());
                 }
             }
+            row_extra = (nominal_time, row_anchors, row_origin, notes);
             Ok(output)
         })();
         let compiled = match compiled {
@@ -3487,9 +3705,53 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
                 },
             });
         }
+        let (nominal_time, row_anchors, row_origin, notes) = std::mem::take(&mut row_extra);
+        derivations.entry(source_row).or_default().extend(notes);
+        if let Some(origin) = row_origin {
+            match calendar_origins.get(&subject) {
+                Some((first, _)) if *first != origin => {
+                    return failed_outcome(
+                        profile_hash,
+                        source_hash,
+                        source_count,
+                        format!(
+                            "data row {source_row}: subject {} has differing calendar origins \
+({first} and {origin}); a subject's TIME zero is one instant (issue #303)",
+                            subject.0
+                        ),
+                    )
+                }
+                Some(_) => {}
+                None => {
+                    calendar_origins.insert(subject.clone(), (origin, source_row));
+                }
+            }
+        }
+        for (index, anchor) in row_anchors {
+            match anchor_cells.get(&(subject.clone(), index)) {
+                Some((first, _)) if *first != anchor => {
+                    return failed_outcome(
+                        profile_hash,
+                        source_hash,
+                        source_count,
+                        format!(
+                            "data row {source_row}: subject {} has differing values in anchor \
+column '{}' ({first} and {anchor}); an anchor occurs once (issue #303)",
+                            subject.0, profile.anchor_columns[index].column
+                        ),
+                    )
+                }
+                Some(_) => {}
+                None => {
+                    anchor_cells.insert((subject.clone(), index), (anchor, source_row));
+                }
+            }
+        }
         for (event, time, order, _) in compiled {
+            let carries_schedule =
+                event.is_observation() || matches!(event, EventKind::Dose { .. });
             records.push(EventRecord {
-                nominal_time: None,
+                nominal_time: if carries_schedule { nominal_time } else { None },
                 endpoint: if event.is_observation() {
                     row_endpoint.clone()
                 } else {
@@ -3642,6 +3904,46 @@ time-invariant (column '{}'); bind it as a series column instead if it genuinely
         previous = Some((subject, index, cell));
     }
 
+    for ((subject, index), (time, source_row)) in anchor_cells {
+        let binding = &profile.anchor_columns[index];
+        derivations.entry(source_row).or_default().push(format!(
+            "marker '{}' occurrence emitted from anchor column '{}'",
+            binding.series, binding.column
+        ));
+        records.push(EventRecord {
+            nominal_time: None,
+            endpoint: None,
+            subject,
+            time,
+            order: None,
+            source_row,
+            event: EventKind::SeriesEvent {
+                series: binding.series.clone(),
+                value: None,
+                missing: None,
+            },
+        });
+    }
+    if let Some(calendar) = &profile.calendar {
+        for (subject, (origin, source_row)) in calendar_origins {
+            derivations.entry(source_row).or_default().push(format!(
+                "calendar origin {origin} in {} emitted from column '{}'",
+                calendar.time_zone, calendar.origin_column
+            ));
+            records.push(EventRecord {
+                nominal_time: None,
+                endpoint: None,
+                subject,
+                time: 0.0,
+                order: None,
+                source_row,
+                event: EventKind::CalendarOrigin {
+                    instant: origin.to_string(),
+                    time_zone: calendar.time_zone.clone(),
+                },
+            });
+        }
+    }
     let declarations = profile.declarations();
     for record in &records {
         if let Err(error) = validate_declared_values(&declarations, &record.event) {

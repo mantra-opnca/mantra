@@ -343,6 +343,27 @@
           "type": "object"
         },
         {
+          "description": "What this record's event time is in civil terms (issue #303, Stage 4): the UTC `instant`\n(RFC 3339 with an offset) and the IANA `time_zone` calendar clocks are read in. At most one\nper subject; a calendar clock of a subject without one has no value. It carries no state\naction and never appears in the lowered execution stream.",
+          "properties": {
+            "instant": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "calendar_origin",
+              "type": "string"
+            },
+            "time_zone": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "instant",
+            "time_zone"
+          ],
+          "type": "object"
+        },
+        {
           "properties": {
             "kind": {
               "const": "observation",

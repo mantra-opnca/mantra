@@ -660,3 +660,115 @@ fn replace_kappas(expression: &Value) -> Value {
         other => other.clone(),
     }
 }
+
+// --- 4. Calendar clocks --------------------------------------------------------------------
+
+/// Event time 0 is 20:00 EDT on Saturday 2 November 2024 in New York, which falls back from
+/// 02:00 EDT to 01:00 EST at event time 6; local midnights are at 4 and 29 (Sunday has 25 hours).
+fn calendar_origin() -> Value {
+    json!({"time": 0.0, "order": 0, "kind": "calendar_origin",
+           "instant": "2024-11-03T00:00:00Z", "time_zone": "America/New_York"})
+}
+
+fn calendar(projection: &str) -> Value {
+    json!({"op": "calendar", "projection": projection, "unit": h()})
+}
+
+#[test]
+fn a_calendar_clock_reads_civil_time_in_the_declared_zone() {
+    let times = [1.0, 4.5, 5.5, 6.5, 28.0, 30.0];
+    let mut records = vec![
+        calendar_origin(),
+        json!({"time": 0.0, "order": 1, "kind": "dose", "administration": "iv", "amount": 1.0}),
+    ];
+    records.extend(times.iter().map(|&t| dv(t, None)));
+    let document = events(records);
+    let hours = |nll: Value| record_values(guarded(nll, -1.0), &document);
+    // 21:00 EDT, 00:30, 01:30 EDT, 01:30 EST (the fold), 23:00 EST, 01:00 EST on Monday.
+    assert_close(
+        &hours(calendar("time_of_day")),
+        &[21.0, 0.5, 1.5, 1.5, 23.0, 1.0],
+    );
+    // The wrong clock, `(20 + time) mod 24`, is an hour off from the fold on.
+    let naive: Vec<f64> = times.iter().map(|t| (20.0 + t) % 24.0).collect();
+    assert_close(&naive, &[21.0, 0.5, 1.5, 2.5, 0.0, 2.0]);
+    // The day counts are dimensionless: read times the record's own time, divided out.
+    let counted = |projection: &str| -> Vec<f64> {
+        record_values(
+            json!({"op": "multiply", "args": [guarded(calendar(projection), -1.0), time()]}),
+            &document,
+        )
+        .iter()
+        .zip(times)
+        .map(|(value, t)| value / t)
+        .collect()
+    };
+    assert_close(&counted("day_of_week"), &[6.0, 7.0, 7.0, 7.0, 7.0, 1.0]);
+    assert_close(
+        &counted("day_of_year"),
+        &[307.0, 308.0, 308.0, 308.0, 308.0, 309.0],
+    );
+    assert_close(
+        &counted("date_ordinal"),
+        &[20029.0, 20030.0, 20030.0, 20030.0, 20030.0, 20031.0],
+    );
+    // A subject without a calendar origin has no calendar: an unguarded read is refused.
+    let plan = compile_value(&record_model(calendar("time_of_day"))).unwrap();
+    let mut bare = document.clone();
+    bare["records"].as_array_mut().unwrap().remove(0);
+    assert_err(
+        simulate_subject(
+            &plan,
+            &subject_of(&bare),
+            &[0.0],
+            GenericOdeSolverPolicy::default(),
+        ),
+        "or declare the subject's calendar_origin",
+    );
+}
+
+/// The integral from 0 of the time of day in hours: 20 + t to the first midnight at 4, t - 4 to
+/// the transition at 6, t - 5 (an hour repeated) to the next midnight at 29, t - 29 after.
+fn time_of_day_integral(t: f64) -> f64 {
+    let pieces = [
+        (0.0, 4.0, -20.0),
+        (4.0, 6.0, 4.0),
+        (6.0, 29.0, 5.0),
+        (29.0, 48.0, 29.0),
+    ];
+    pieces
+        .iter()
+        .map(|&(from, to, offset)| {
+            let end = t.min(to);
+            if end <= from {
+                0.0
+            } else {
+                let antiderivative = |x: f64| x * x / 2.0 - offset * x;
+                antiderivative(end) - antiderivative(from)
+            }
+        })
+        .sum()
+}
+
+#[test]
+fn a_time_of_day_input_stops_at_every_midnight_and_transition() {
+    let input = json!({"op": "multiply", "args": [{"op": "fixed", "id": "C"},
+        guarded(calendar("time_of_day"), 0.0)]});
+    let plan = compile_value(&input_model(input)).unwrap();
+    let mut document = input_events(&[2.0, 5.0, 7.0, 20.0, 30.0, 36.0]);
+    document["records"].as_array_mut().unwrap().insert(
+        0,
+        json!({"subject": "1", "source_row": 99, "time": 0.0, "order": -1,
+                          "kind": "calendar_origin", "instant": "2024-11-03T00:00:00Z",
+                          "time_zone": "America/New_York"}),
+    );
+    let subject = subject_of(&document);
+    check_input(&plan, &subject, |t| C * time_of_day_integral(t));
+    let starts: Vec<f64> = SubjectClocks::resolve(&plan, &subject)
+        .unwrap()
+        .pieces()
+        .iter()
+        .map(|piece| piece.start)
+        .collect();
+    assert_close(&starts, &[0.0, 4.0, 6.0, 29.0]);
+}

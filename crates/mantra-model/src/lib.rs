@@ -1192,6 +1192,16 @@ pub enum Expression {
         series: String,
         unit: Unit,
     },
+    /// A calendar projection of the subject's declared `calendar_origin` (issue #303): the civil
+    /// time of day (in `unit`, the events' time unit), the ISO weekday, the day of the year or
+    /// the date as days since 1970-01-01, in the zone the origin declares, from the bundled tz
+    /// database. Never derived from the bare event time; it has no value for a subject without a
+    /// calendar origin. Every local midnight (and, for the time of day, every daylight-saving
+    /// transition) is an instant the solve stops at.
+    Calendar {
+        projection: clocks::CalendarProjection,
+        unit: Unit,
+    },
     /// The phase of a clock (issue #303): `turn * frac((clock - origin) / period)`, with `period`
     /// and `origin` in the clock's own unit and `range` `unit` (`turn = 1`) or `radians`
     /// (`turn = 2 pi`). `clock` is the literal `time` or one of the clocks above; the phase has a
@@ -10607,6 +10617,7 @@ state"
                     "time_until",
                     "nominal_time",
                     "regimen_cycle_time",
+                    "calendar",
                     "phase",
                     "has_time_anchor",
                 ]
@@ -13000,6 +13011,7 @@ parameters they reference"
         | Expression::TimeUntil(_)
         | Expression::NominalTime { .. }
         | Expression::RegimenCycleTime { .. }
+        | Expression::Calendar { .. }
         | Expression::Phase { .. }
         | Expression::HasTimeAnchor { .. } => {
             let read = clock_slots(expression)?;
@@ -13780,6 +13792,7 @@ fn evaluate_expression_forward<T: DualNumber>(
         | Expression::TimeUntil(_)
         | Expression::NominalTime { .. }
         | Expression::RegimenCycleTime { .. }
+        | Expression::Calendar { .. }
         | Expression::Phase { .. }
         | Expression::HasTimeAnchor { .. } => {
             let slot = |id: &SemanticId| -> Result<T> {
@@ -14282,6 +14295,7 @@ fn evaluate_expression(
         | Expression::TimeUntil(_)
         | Expression::NominalTime { .. }
         | Expression::RegimenCycleTime { .. }
+        | Expression::Calendar { .. }
         | Expression::Phase { .. }
         | Expression::HasTimeAnchor { .. } => {
             let slot = |id: &SemanticId| -> Result<f64> {
@@ -19485,6 +19499,7 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         | Expression::TimeUntil(_)
         | Expression::NominalTime { .. }
         | Expression::RegimenCycleTime { .. }
+        | Expression::Calendar { .. }
         | Expression::Phase { .. }
         | Expression::HasTimeAnchor { .. }
         | Expression::CategoricalCovariateEquals { .. }
@@ -19705,6 +19720,7 @@ fn desugar_condition_expression(expression: &Expression) -> Result<Expression> {
         | Expression::TimeUntil(_)
         | Expression::NominalTime { .. }
         | Expression::RegimenCycleTime { .. }
+        | Expression::Calendar { .. }
         | Expression::Phase { .. }
         | Expression::HasTimeAnchor { .. }
         | Expression::CategoricalCovariateEquals { .. }
@@ -20153,6 +20169,7 @@ fn resolve_categorical_selects(
         | Expression::TimeUntil(_)
         | Expression::NominalTime { .. }
         | Expression::RegimenCycleTime { .. }
+        | Expression::Calendar { .. }
         | Expression::Phase { .. }
         | Expression::HasTimeAnchor { .. }
         | Expression::CategoricalCovariateEquals { .. }
@@ -20461,6 +20478,7 @@ fn mask_transformed_random_effects(
         | Expression::TimeUntil(_)
         | Expression::NominalTime { .. }
         | Expression::RegimenCycleTime { .. }
+        | Expression::Calendar { .. }
         | Expression::Phase { .. }
         | Expression::HasTimeAnchor { .. }
         | Expression::CategoricalCovariateEquals { .. }
@@ -20742,6 +20760,7 @@ fn substitute_random_effect_transforms(
         | Expression::TimeUntil(_)
         | Expression::NominalTime { .. }
         | Expression::RegimenCycleTime { .. }
+        | Expression::Calendar { .. }
         | Expression::Phase { .. }
         | Expression::HasTimeAnchor { .. }
         | Expression::CategoricalCovariateEquals { .. }
@@ -20908,6 +20927,7 @@ fn substitute_fixed_parameters(
         | Expression::TimeUntil(_)
         | Expression::NominalTime { .. }
         | Expression::RegimenCycleTime { .. }
+        | Expression::Calendar { .. }
         | Expression::Phase { .. }
         | Expression::HasTimeAnchor { .. }
         | Expression::CategoricalCovariateEquals { .. }
@@ -22094,6 +22114,7 @@ pub(crate) fn expression_reads_only_data(expression: &Expression) -> bool {
         | Expression::TimeUntil(_)
         | Expression::NominalTime { .. }
         | Expression::RegimenCycleTime { .. }
+        | Expression::Calendar { .. }
         | Expression::Phase { .. }
         | Expression::HasTimeAnchor { .. } => true,
         // Omega/sigma cells are parameter-dependent (issue #97): a `select` may not compare them.
@@ -22273,6 +22294,7 @@ fn visit_expression_references(
         | Expression::TimeUntil(_)
         | Expression::NominalTime { .. }
         | Expression::RegimenCycleTime { .. }
+        | Expression::Calendar { .. }
         | Expression::Phase { .. } => match clocks::ClockLeaf::of(expression) {
             Some(leaf) => leaf.validate(),
             None => Err(MantraError::Validation(
@@ -22915,7 +22937,8 @@ pub(crate) fn expression_reads_time(expression: &Expression) -> bool {
 
 /// Every operation that reads the event time (issue #303): the literal time and the anchored
 /// clocks, whose value or definedness changes within a subject.
-const CLOCK_OPS: [&str; 7] = [
+const CLOCK_OPS: [&str; 8] = [
+    "calendar",
     "time",
     "time_since",
     "time_until",
@@ -22938,6 +22961,7 @@ fn time_leaf_units(model: &ScientificModel) -> Vec<Unit> {
                             | "time_until"
                             | "nominal_time"
                             | "regimen_cycle_time"
+                            | "calendar"
                     )
                 ) {
                     if let Some(unit) = map
@@ -38499,6 +38523,7 @@ but the order-{} entry is {}",
             "has_time_anchor",
             "nominal_time",
             "regimen_cycle_time",
+            "calendar",
             "phase",
         ];
         covered.extend(leaves.iter().map(|s| s.to_string()));

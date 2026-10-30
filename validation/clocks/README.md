@@ -5,7 +5,8 @@ as it lands: the literal event time `{"op": "time", "unit": ...}` (`docs/model-i
 time"), the signed timeline it is read on, the anchored clocks `time_since`/`time_until` with
 `has_time_anchor` ("Anchored clocks"), and the declared and periodic clocks: a domain origin such as
 birth, a dose clock filtered by a declared tag, `nominal_time`, `regimen_cycle_time`, `phase`, and
-the starts of the model's occasions and periods ("Nominal time, regimen cycles and phases").
+the starts of the model's occasions and periods ("Nominal time, regimen cycles and phases"), and the
+calendar clocks a subject's declared calendar origin gives ("Calendar clocks").
 
 ## Engine against independent closed forms
 
@@ -32,6 +33,7 @@ within `1e-2` of the closed form. Both run under `just validation`.
 | `phase_input` | `dA/dt = R e^eta phase(time, 6, 1)` | 1.4e-09 / 7.8e-15 / 1.0e-14 / 1.1e-14 | 4.6e-10 / 9.7e-15 / 1.1e-14 / 1.1e-14 | 2.1e-09 / 4.2e-09 / 4.2e-09 | the same ramp never wrapped: 2.3e+00 |
 | `regimen_input` | `dA/dt = R e^eta c regimen_cycle_time(MAINT)` | 2.8e-09 / 7.4e-15 / 3.0e-15 / 1.7e-15 | 9.4e-10 / 8.2e-15 / 4.5e-15 / 3.5e-15 | 2.2e-09 / 3.2e-09 / 3.2e-09 | `time mod 6` from the first start: 1.3e-01 |
 | `age_input` | `dA/dt = R e^eta c time_since(first BIRTH)` | 2.4e-09 / 1.2e-14 / 5.4e-15 / 5.2e-15 | 2.4e-09 / 1.3e-14 / 4.7e-15 / 4.2e-15 | 1.4e-09 / 2.2e-09 / 2.2e-09 | the literal `time` in its place: 5.5e-01 |
+| `calendar_input` | `dA/dt = R e^eta c calendar(time_of_day)` | 2.9e-09 / 1.5e-14 / 5.5e-15 / 3.4e-15 | 2.7e-09 / 1.5e-14 / 5.5e-15 / 3.5e-15 | 3.7e-09 / 5.9e-09 / 5.9e-09 | `(20 + time) mod 24`, no zone: 5.0e-02 |
 <!-- generated:clocks-agreement:end -->
 
 ![Largest error of each order against its tolerance](assets/clocks_errors.svg)
@@ -40,9 +42,9 @@ within `1e-2` of the closed form. Both run under `just validation`.
 dose, and the last three rows read the declared and periodic clocks of the section below. The
 controls are the plausible wrong clocks: for `sine`, a time re-origined at each dose; for
 `after_dose`, the literal time in place of the dose clock (the input then stays on after the second
-dose); for `redosed`, the literal time as well (which is the `sine` system); for the last three, a
-phase that never wraps, a cycle counted from the regimen's first start only, and the literal time
-in place of an age.
+dose); for `redosed`, the literal time as well (which is the `sine` system); for the last four, a
+phase that never wraps, a cycle counted from the regimen's first start only, the literal time in
+place of an age, and a time of day counted as `(20 + time) mod 24` with no zone.
 
 **The origin.** Moving every record and the state start 8 h earlier on the event axis leaves a
 model that reads only anchored clocks where it was, and moves one that reads the literal `time`:
@@ -163,6 +165,8 @@ Refused, each by name (the messages as the engine gives them):
 | a phase of a value that is not a clock | validation error: unit check, endpoint DV, observed_nll: `phase` takes a clock (issue #303) |
 | a phase period that is not positive | validation error: `phase` declares a period that is not a positive number (issue #303) |
 | a regimen occurrence without a period | validation error: subject 1 reads `regimen_cycle_time` of series MAINT, whose occurrence at source row 4 carries no positive numeric period; a regimen's occurrence states its cycle period as its value, in the events' time unit (issue #303) |
+| a calendar clock of a subject without a calendar origin | validation error: subject 1 reads `calendar {"projection":"time_of_day"}` without a value at event time 1.1 (at an observation record); read it inside a `select` on its `has_time_anchor`, or declare the subject's calendar_origin (issue #303) |
+| a calendar origin in a zone the bundled tz database does not have | validation error: time zone `Mars/Olympus_Mons` is not in the bundled tz database: failed to find time zone `Mars/Olympus_Mons` in time zone database (issue #303) |
 | an occasion start without an occasion-level block | validation error: `time_since {"anchor":{"kind":"occasion_start"},"select":"last","side":"after","unit":{"symbol":"h"}}` anchors on the start of an occasion, but the model declares no occasion-level random-effect block, whose rule is what defines it (issue #303) |
 <!-- generated:clocks-refusals:end -->
 
@@ -177,7 +181,7 @@ where every solve stops: the `phase_input`, `regimen_input` and `age_input` rows
 at every derivative order and stepper. With no elimination, the amount is the dose plus
 `R exp(eta)` times the input's integral, and every `eta` derivative is that second term.
 
-![The three declared-clock systems: MANTRA's amounts on the closed form, with the wrong-clock control](assets/clocks_declared.svg)
+![The declared-clock systems: MANTRA's amounts on the closed form, with the wrong-clock control](assets/clocks_declared.svg)
 
 `phase_input` wraps every 6 h from 1 h; `regimen_input` runs cycles of 6 h from 1 h and of 4 h
 from a second start at 14 h (where `time mod 6` would still be counting from 1 h); `age_input` reads
@@ -210,9 +214,49 @@ with doses at 0, 10, 20 and 30 h:
 | `time_since` the last `period_start` | 5 | 5 | 5 | 5 |
 <!-- generated:clocks-records-occasions:end -->
 
-The refusals of this section are in the table above. The tests are
+## Calendar clocks
+
+A subject's `calendar_origin` record says which UTC instant one event time is and the IANA zone its
+civil time is read in; `calendar(time_of_day | day_of_week | day_of_year | date_ordinal)` projects
+it (`docs/model-ir.md`, "Calendar clocks"). The engine reads the zone rules from the tz database
+bundled with the build (`jiff`), never the machine's; the expected values here come from Python's
+`zoneinfo`, which reads the machine's database, so the two implementations are independent. New
+York's 2024 rules are settled in both. Event time 0 is 20:00 EDT on Saturday 2 November 2024; New
+York falls back from 02:00 EDT to 01:00 EST at event time 6, so 01:30 occurs twice and Sunday has 25
+hours. In the dynamics the time of day is affine between local midnights and transitions, where
+every solve stops: the `calendar_input` row of the first table, to 36 h, against
+`(20 + time) mod 24`, which is an hour off from the fold on.
+
+<!-- generated:clocks-calendar-records:begin -->
+| Clock | t = 1 | t = 4.5 | t = 5.5 | t = 6.5 | t = 28 | t = 30 |
+|---|---:|---:|---:|---:|---:|---:|
+| Local time (zoneinfo) | Sat 21:00 EDT | Sun 00:30 EDT | Sun 01:30 EDT | Sun 01:30 EST | Sun 23:00 EST | Mon 01:00 EST |
+| `calendar(time_of_day)` | 21 | 0.5 | 1.5 | 1.5 | 23 | 1 |
+| `calendar(day_of_week)` | 6 | 7 | 7 | 7 | 7 | 1 |
+| `calendar(day_of_year)` | 307 | 308 | 308 | 308 | 308 | 309 |
+| `calendar(date_ordinal)` | 20029 | 20030 | 20030 | 20030 | 20030 | 20031 |
+<!-- generated:clocks-calendar-records:end -->
+
+A data binding turns local readings into event time before any floating-point execution
+(`docs/data-binding.md`, "Calendar timestamps"): each reading is made an instant through the
+declared zone, a reading inside a fold by the declared `ambiguous` rule, and TIME is its elapsed
+time from the subject's origin reading, as integer nanoseconds divided once. A reading inside a
+spring-forward gap is refused. The same CSV (origin 20:00 on 2 November, the 01:30 reading inside
+the fold, a birth anchor column) under each rule, against `zoneinfo` with `fold` 0 and 1:
+
+<!-- generated:clocks-calendar-binding:begin -->
+| `ambiguous` | 2024-11-02 20:00 (dose) | 2024-11-03 00:30 | 2024-11-03 01:30 | 2024-11-03 20:00 | BIRTH 2024-11-01 08:00 |
+|---|---:|---:|---:|---:|---:|
+| `earlier` | 0 | 4.5 | 5.5 | 25 | -36 |
+| `later` | 0 | 4.5 | 6.5 | 25 | -36 |
+| `reject` | refused: data row 2: validation error: TIME: local time 2024-11-03T01:30:00 occurs twice in America/New_York (a daylight-saving fold) and the binding declares `ambiguous: reject` (issue #303) |  |  |  |  |
+<!-- generated:clocks-calendar-binding:end -->
+
+The refusals of these sections are in the table above. The tests are
 `crates/mantra-engine/tests/clocks_declared.rs` (the same systems with their solver stops, the record
-clocks, the refusals) and the text forms in `crates/mantra-authoring/src/expression_text.rs`.
+clocks, the refusals), `crates/mantra-data/tests/calendar_binding.rs` and the calendar module's own
+tests (folds, gaps, the epoch day count), and the text forms in
+`crates/mantra-authoring/src/expression_text.rs`.
 
 ## Tests of the anchored clocks
 

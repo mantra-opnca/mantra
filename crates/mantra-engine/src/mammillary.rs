@@ -3151,6 +3151,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
             }
             EventKind::SeriesEvent { .. }
             | EventKind::CovariateValue { .. }
+            | EventKind::CalendarOrigin { .. }
             | EventKind::CovariateMeasurement { .. }
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("series events and occasion switches are removed before execution")

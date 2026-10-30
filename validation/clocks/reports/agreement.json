@@ -188,6 +188,33 @@
     },
     "control_separation": 0.5535714751375881
   },
+  "calendar_input": {
+    "scale": 121.0696772666026,
+    "steppers": {
+      "bdf": {
+        "value": 2.94408506845579e-09,
+        "d1": 2.730508745496816e-09
+      },
+      "rodas4": {
+        "value": 5.487397612143123e-15,
+        "d1": 5.458053239885673e-15
+      },
+      "rodas4_jet": {
+        "value": 3.4039471818641834e-15,
+        "d1": 3.506652484765258e-15
+      },
+      "tsit45": {
+        "value": 1.5259073573873926e-14,
+        "d1": 1.5493828551933526e-14
+      }
+    },
+    "higher": {
+      "d2": 3.7027551730648327e-09,
+      "d3": 5.8970802621038325e-09,
+      "d4": 5.8970802621038325e-09
+    },
+    "control_separation": 0.05020613077237324
+  },
   "origin_shift": {
     "redosed": 2.3749848686462055e-15,
     "sine": 0.3045151344367373
@@ -226,6 +253,17 @@
     "occasion_start": 0.0,
     "period_start": 0.0
   },
+  "calendar_records": {
+    "time_of_day": 1.5446581212176088e-16,
+    "day_of_week": 1.2688263138573217e-16,
+    "day_of_year": 1.8455655474288313e-16,
+    "date_ordinal": 1.816265006036801e-16
+  },
+  "calendar_binding": {
+    "earlier": true,
+    "later": true,
+    "reject": true
+  },
   "refusals": {
     "time since the next anchor": true,
     "time until the last anchor": true,
@@ -243,6 +281,8 @@
     "a phase of a value that is not a clock": true,
     "a phase period that is not positive": true,
     "a regimen occurrence without a period": true,
+    "a calendar clock of a subject without a calendar origin": true,
+    "a calendar origin in a zone the bundled tz database does not have": true,
     "an occasion start without an occasion-level block": true
   }
 }

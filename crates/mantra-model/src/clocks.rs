@@ -254,6 +254,21 @@ impl PhaseRange {
     }
 }
 
+/// What a calendar clock projects the subject's declared calendar origin to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CalendarProjection {
+    /// Civil time elapsed since local midnight, in the clock's unit: it restarts at each local
+    /// midnight and steps at each daylight-saving transition.
+    TimeOfDay,
+    /// ISO weekday, Monday 1 to Sunday 7.
+    DayOfWeek,
+    /// Day of the civil year, 1 to 366.
+    DayOfYear,
+    /// The civil date as days since 1970-01-01.
+    DateOrdinal,
+}
+
 /// One clock leaf as the plan reads it (issue #303): its value is
 /// `scale * (a * time + b * offset)` between the instants where its `offset` slot changes.
 #[derive(Debug, Clone, PartialEq)]
@@ -271,6 +286,13 @@ pub enum ClockLeaf {
     /// Time within the current cycle of a declared regimen (a numeric event series whose value at
     /// each occurrence is its cycle period): `a = 1, b = -1`, the offset the current cycle's start.
     RegimenCycle { series: String, unit: Unit },
+    /// A projection of the subject's declared calendar origin in its declared zone: the time of
+    /// day is `a = 1, b = -1` (the offset the event time of its last local midnight, moved by any
+    /// transition since), the day counts `a = 0, b = 1`.
+    Calendar {
+        projection: CalendarProjection,
+        unit: Unit,
+    },
     /// The phase of another clock against a declared period and origin, in `[0, turn)`: the
     /// inner clock's `a`, `b = -1`, `scale = turn / period`; the offset changes at the inner
     /// clock's own instants and at every wrap.
@@ -298,6 +320,10 @@ impl ClockLeaf {
             Expression::NominalTime { unit } => Some(Self::Nominal { unit: unit.clone() }),
             Expression::RegimenCycleTime { series, unit } => Some(Self::RegimenCycle {
                 series: series.clone(),
+                unit: unit.clone(),
+            }),
+            Expression::Calendar { projection, unit } => Some(Self::Calendar {
+                projection: *projection,
                 unit: unit.clone(),
             }),
             Expression::Phase {
@@ -328,6 +354,7 @@ impl ClockLeaf {
             Self::Anchored { direction, .. } => direction.op(),
             Self::Nominal { .. } => "nominal_time",
             Self::RegimenCycle { .. } => "regimen_cycle_time",
+            Self::Calendar { .. } => "calendar",
             Self::Phase { .. } => "phase",
         }
     }
@@ -347,6 +374,9 @@ impl ClockLeaf {
             Self::Nominal { .. } => serde_json::json!({"op": "nominal_time"}),
             Self::RegimenCycle { series, .. } => {
                 serde_json::json!({"op": "regimen_cycle_time", "series": series})
+            }
+            Self::Calendar { projection, .. } => {
+                serde_json::json!({"op": "calendar", "projection": projection})
             }
             Self::Phase {
                 inner,
@@ -412,6 +442,11 @@ impl ClockLeaf {
             } => (-1.0, 1.0, 1.0),
             Self::Nominal { .. } => (0.0, 1.0, 1.0),
             Self::RegimenCycle { .. } => (1.0, -1.0, 1.0),
+            Self::Calendar {
+                projection: CalendarProjection::TimeOfDay,
+                ..
+            } => (1.0, -1.0, 1.0),
+            Self::Calendar { .. } => (0.0, 1.0, 1.0),
             Self::Phase {
                 inner,
                 period,
@@ -424,7 +459,7 @@ impl ClockLeaf {
     /// True for a clock that has a value only at a record.
     pub fn records_only(&self) -> bool {
         match self {
-            Self::Time { .. } | Self::RegimenCycle { .. } => false,
+            Self::Time { .. } | Self::RegimenCycle { .. } | Self::Calendar { .. } => false,
             Self::Anchored { clock, .. } => clock.anchor.records_only(),
             Self::Nominal { .. } => true,
             Self::Phase { inner, .. } => inner.records_only(),
@@ -444,7 +479,10 @@ impl ClockLeaf {
     /// The time unit the clock reads the event axis in.
     pub fn time_unit(&self) -> &Unit {
         match self {
-            Self::Time { unit } | Self::Nominal { unit } | Self::RegimenCycle { unit, .. } => unit,
+            Self::Time { unit }
+            | Self::Nominal { unit }
+            | Self::RegimenCycle { unit, .. }
+            | Self::Calendar { unit, .. } => unit,
             Self::Anchored { clock, .. } => &clock.unit,
             Self::Phase { inner, .. } => inner.time_unit(),
         }
@@ -482,7 +520,7 @@ impl ClockLeaf {
             return refuse("declares an empty unit; a clock's unit is mandatory");
         }
         match self {
-            Self::Time { .. } | Self::Nominal { .. } => Ok(()),
+            Self::Time { .. } | Self::Nominal { .. } | Self::Calendar { .. } => Ok(()),
             Self::Anchored { direction, clock } => validate_anchored_clock(*direction, clock),
             Self::RegimenCycle { series, .. } => {
                 if series.trim().is_empty() {
@@ -719,8 +757,8 @@ pub(crate) fn compile_clocks(
 
 fn not_a_clock(op: &str) -> MantraError {
     MantraError::Validation(format!(
-        "`{op}` takes a clock: `time_since`, `time_until`, `nominal_time`, `regimen_cycle_time`{} \
-(issue #303)",
+        "`{op}` takes a clock: `time_since`, `time_until`, `nominal_time`, `regimen_cycle_time`, \
+`calendar`{} (issue #303)",
         if op == "phase" {
             " or the literal `time`"
         } else {

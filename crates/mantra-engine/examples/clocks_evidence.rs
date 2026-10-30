@@ -459,6 +459,10 @@ const REGIMEN: [(f64, f64); 2] = [(1.0, 6.0), (14.0, 4.0)];
 /// A dose of 10 at 0 and an observation every quarter hour from `from` to 24 h, with `extra`
 /// records (a regimen's occurrences, a birth, a state start) in their place.
 fn declared_events(from: f64, extra: Vec<(f64, i32, Value)>) -> Value {
+    declared_events_to(from, 24.0, extra)
+}
+
+fn declared_events_to(from: f64, to: f64, extra: Vec<(f64, i32, Value)>) -> Value {
     let mut times: Vec<(f64, i32, Value)> = extra;
     times.push((
         0.0,
@@ -466,7 +470,7 @@ fn declared_events(from: f64, extra: Vec<(f64, i32, Value)>) -> Value {
         json!({"kind": "dose", "administration": "iv", "amount": 10.0}),
     ));
     let mut t = from + 0.25;
-    while t <= 24.0 + 1e-9 {
+    while t <= to + 1e-9 {
         times.push((t, 1, json!({"kind": "observation", "value": 1.0})));
         t += 0.25;
     }
@@ -518,12 +522,104 @@ fn declared_section(root: &Path) -> Result<Value> {
     age_events["series"] = json!([{"id": "BIRTH", "value": {"type": "marker"},
                                    "missingness": {"policy": "forbidden"}}]);
     age_events["timeline"] = json!({"origin": {"name": "first_dose"}});
+    let time_of_day = json!({"op": "multiply", "args": [{"op": "fixed", "id": "C"},
+        guarded(json!({"op": "calendar", "projection": "time_of_day", "unit": h()}), 0.0)]});
+    let calendar_events = declared_events_to(0.0, 36.0, vec![(0.0, -1, calendar_origin())]);
     Ok(json!({
         "phase_input": curves(&compile(&input_model(root, phase))?, &subject(&phase_events)?, 0.1)?,
+        "calendar_input": curves(
+            &compile(&input_model(root, time_of_day))?,
+            &subject(&calendar_events)?,
+            0.1,
+        )?,
         "regimen_input":
             curves(&compile(&input_model(root, regimen))?, &subject(&regimen_events)?, 0.1)?,
         "age_input": curves(&compile(&input_model(root, age))?, &subject(&age_events)?, 0.1)?,
     }))
+}
+
+/// Event time 0 is 2024-11-03T00:00:00Z (20:00 EDT on Saturday 2 November) in New York.
+fn calendar_origin() -> Value {
+    json!({"kind": "calendar_origin", "instant": "2024-11-03T00:00:00Z",
+           "time_zone": "America/New_York"})
+}
+
+const CALENDAR_RECORD_TIMES: [f64; 6] = [1.0, 4.5, 5.5, 6.5, 28.0, 30.0];
+
+/// Each calendar projection at records across New York's fall-back fold.
+fn calendar_record_section(root: &Path) -> Result<Value> {
+    let mut records = vec![
+        {
+            let mut origin = calendar_origin();
+            origin["time"] = json!(0.0);
+            origin["order"] = json!(0);
+            origin
+        },
+        json!({"time": 0.0, "order": 1, "kind": "dose", "administration": "iv", "amount": 1.0}),
+    ];
+    records.extend(CALENDAR_RECORD_TIMES.iter().map(|&t| nominal_dv(t, None)));
+    let subject = subject(&events(records))?;
+    let mut out = Vec::new();
+    for projection in ["time_of_day", "day_of_week", "day_of_year", "date_ordinal"] {
+        let clock = json!({"op": "calendar", "projection": projection, "unit": h()});
+        let counted = projection != "time_of_day";
+        let read = guarded(clock, -1.0);
+        let read = if counted {
+            json!({"op": "multiply", "args": [read, time()]})
+        } else {
+            read
+        };
+        let mut values = record_clocks(&compile(&record_model(root, read, true))?, &subject)?;
+        if counted {
+            for (value, t) in values.iter_mut().zip(CALENDAR_RECORD_TIMES) {
+                *value /= t;
+            }
+        }
+        out.push(
+            json!({"projection": projection, "times": CALENDAR_RECORD_TIMES,
+                        "values": values}),
+        );
+    }
+    Ok(json!({"origin": calendar_origin(), "records": out}))
+}
+
+/// A CSV of New York readings across the fold, bound under each `ambiguous` rule.
+const CALENDAR_CSV: &str = "ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,ORDER,NOMTIME,BIRTH,ORIGIN\n\
+s1,2024-11-02 20:00,1,100,,1,0,,0,2024-11-02 20:00,2024-11-01 08:00,2024-11-02 20:00\n\
+s1,2024-11-03 00:30,0,,4.0,0,0,,1,2024-11-03 00:00,2024-11-01 08:00,2024-11-02 20:00\n\
+s1,2024-11-03 01:30,0,,3.0,0,0,,1,,,2024-11-02 20:00\n\
+s1,2024-11-03 20:00,0,,1.0,0,0,,1,2024-11-03 20:00,2024-11-01 08:00,2024-11-02 20:00\n";
+
+fn calendar_binding_section(root: &Path) -> Result<Value> {
+    let path = root.join("fixtures/one_compartment_oral.binding.json");
+    let mut out = Vec::new();
+    for ambiguous in ["earlier", "later", "reject"] {
+        let mut profile: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        profile["columns"]["nominal_time"] = json!("NOMTIME");
+        profile["anchor_columns"] = json!([{"column": "BIRTH", "series": "BIRTH"}]);
+        profile["timeline"] = json!({"origin": {"name": "first_dose"}});
+        profile["calendar"] = json!({"format": "%Y-%m-%d %H:%M", "time_zone": "America/New_York",
+                                     "ambiguous": ambiguous, "origin_column": "ORIGIN"});
+        let profile: mantra_data::DataBindingProfile = serde_json::from_value(profile).unwrap();
+        let outcome = mantra_data::bind_csv(&profile, CALENDAR_CSV.as_bytes());
+        let entry = match outcome.document {
+            Some(document) => json!({
+                "ambiguous": ambiguous,
+                "records": document.records.iter().map(|record| json!({
+                    "source_row": record.source_row,
+                    "kind": serde_json::to_value(&record.event).unwrap()["kind"],
+                    "time": record.time,
+                    "nominal_time": record.nominal_time,
+                })).collect::<Vec<_>>(),
+            }),
+            None => json!({
+                "ambiguous": ambiguous,
+                "refusal": outcome.report.diagnostics[0].message,
+            }),
+        };
+        out.push(entry);
+    }
+    Ok(json!({"csv": CALENDAR_CSV, "bindings": out}))
 }
 
 fn tagged_dose(time: f64, formulation: &str) -> Value {
@@ -762,6 +858,32 @@ fn declared_refusals(root: &Path) -> Result<Vec<(&'static str, String)>> {
             )),
         ),
         (
+            "a calendar clock of a subject without a calendar origin",
+            message(simulate_subject(
+                &record(json!({"op": "calendar", "projection": "time_of_day", "unit": h()}))?,
+                &subject(&declared_record_events())?,
+                &[0.0],
+                GenericOdeSolverPolicy::default(),
+            )),
+        ),
+        (
+            "a calendar origin in a zone the bundled tz database does not have",
+            message(subject(&{
+                let mut document = declared_record_events();
+                let mut origin = calendar_origin();
+                origin["time_zone"] = json!("Mars/Olympus_Mons");
+                origin["time"] = json!(0.0);
+                origin["order"] = json!(-1);
+                origin["subject"] = json!("1");
+                origin["source_row"] = json!(99);
+                document["records"]
+                    .as_array_mut()
+                    .unwrap()
+                    .insert(0, origin);
+                document
+            })),
+        ),
+        (
             "an occasion start without an occasion-level block",
             message(simulate_subject(
                 &occasion,
@@ -955,6 +1077,8 @@ fn main() -> Result<()> {
         "declared": declared_section(&root)?,
         "declared_records": declared_record_section(&root)?,
         "occasion_records": occasion_section(&root)?,
+        "calendar_records": calendar_record_section(&root)?,
+        "calendar_binding": calendar_binding_section(&root)?,
         "refusals": refusals(&root)?,
     });
     let path = root.join("validation/clocks/reports/engine.json");

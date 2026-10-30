@@ -197,6 +197,7 @@ impl Checker<'_> {
             | E::TimeUntil(_)
             | E::NominalTime { .. }
             | E::RegimenCycleTime { .. }
+            | E::Calendar { .. }
             | E::Phase { .. } => {
                 let Some(leaf) = crate::clocks::ClockLeaf::of(expression) else {
                     return Err(self.err("`phase` takes a clock (issue #303)".to_owned()));
@@ -211,7 +212,16 @@ impl Checker<'_> {
                     )));
                 }
                 // A phase is a fraction of a turn; its period and origin are in its clock's unit.
-                if matches!(expression, E::Phase { .. }) {
+                let counted = matches!(
+                    expression,
+                    E::Calendar {
+                        projection: crate::clocks::CalendarProjection::DayOfWeek
+                            | crate::clocks::CalendarProjection::DayOfYear
+                            | crate::clocks::CalendarProjection::DateOrdinal,
+                        ..
+                    }
+                );
+                if counted || matches!(expression, E::Phase { .. }) {
                     dimensionless
                 } else {
                     Ty::Known(signature)
