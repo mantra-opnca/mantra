@@ -1,0 +1,212 @@
+//! Issue #314: the population searches (`gage`, `cma-es`, `multistart`) on occasion- and
+//! group-level plans.
+//!
+//! On each structure's synthetic cohort (the cohorts `tests/structured_optimizers.rs` holds the
+//! line-search optimizers to), each search over a box of the fixed effects and the structure's
+//! own variance coordinate (`pi_log_cholesky_0_0`, `sigma_group_log_cholesky_0_0`,
+//! `sigma_tier1_log_cholesky_0_0`), polished, reaches `rtr`'s optimum; an unpolished search
+//! reports at its best candidate, whose cold value is the structure's own objective there; a
+//! search is bitwise independent of the thread count; and what a structured plan cannot read is
+//! refused by name.
+
+#[path = "support/group_chain.rs"]
+mod chain;
+#[path = "support/structured_cohorts.rs"]
+mod cohorts;
+#[path = "support/group_hub_recovery.rs"]
+mod group_hub;
+#[path = "support/group_occasion_recovery_fixture.rs"]
+mod group_occasion;
+
+use cohorts::{cases, policy, Case, OBJECTIVE_AGREEMENT};
+use mantra_fit::any_fit::{fit_any, AnyFitResult, LatentStructureSettings};
+use mantra_fit::global_search::{
+    polished_probe_config, probe_config, CoordinateBox, CoordinateRange, PolishSpec,
+};
+use mantra_fit::{FitConfig, OptimizerKind};
+use mantra_model::RuntimePolicy;
+use mantra_types::MantraError;
+
+/// The searches' polish budget: shorter than the line searches', which `rtr` and `lbfgs` need
+/// nowhere near.
+fn base() -> FitConfig {
+    FitConfig {
+        max_iterations: 200,
+        ..cohorts::config()
+    }
+}
+
+/// `config` with its search box widened to the structure's variance coordinate.
+fn with_variance(mut config: FitConfig, case: &Case) -> FitConfig {
+    let request = config.global_search.as_deref_mut().unwrap();
+    request.coordinates.push(CoordinateBox {
+        label: case.variance.into(),
+        range: CoordinateRange::Offset([-0.5, 0.5]),
+        scale: None,
+    });
+    config
+}
+
+fn run(case: &Case, optimizer: OptimizerKind, config: &FitConfig) -> AnyFitResult {
+    fit_any(
+        optimizer,
+        &case.plan,
+        &case.population,
+        &policy(),
+        config,
+        &LatentStructureSettings::default(),
+    )
+    .unwrap_or_else(|error| panic!("{} {optimizer:?}: {error}", case.name))
+}
+
+const SEARCHES: [OptimizerKind; 3] = [
+    OptimizerKind::Gage,
+    OptimizerKind::CmaEs,
+    OptimizerKind::Multistart,
+];
+
+#[test]
+fn every_polished_search_reaches_rtrs_optimum_on_every_structure() {
+    for case in cases() {
+        let structure = mantra_engine::latent_structure(&case.plan, "test").unwrap();
+        let reference = run(&case, OptimizerKind::Rtr, &base());
+        assert!(reference.converged(), "{}", case.name);
+        for optimizer in SEARCHES {
+            assert!(optimizer.spec().latent_structures.contains(&structure));
+            let config =
+                with_variance(polished_probe_config(optimizer, &case.plan, &base()), &case);
+            let result = run(&case, optimizer, &config);
+            let gap = result.objective() - reference.objective();
+            eprintln!(
+                "{} {}: objective gap {gap:+.3e}",
+                case.name,
+                optimizer.name()
+            );
+            assert!(result.converged(), "{} {optimizer:?}", case.name);
+            assert_eq!(result.optimizer(), optimizer.name());
+            assert_eq!(result.latent_structure(), structure);
+            assert!(
+                gap.abs() <= OBJECTIVE_AGREEMENT,
+                "{} {optimizer:?}: gap {gap:e}",
+                case.name
+            );
+            let report = result.global_search().expect("the search's report");
+            let polish = report.polish.as_ref().expect("a polish");
+            let selected = &polish.fits[polish.selected.expect("a converged polish fit")];
+            assert!(selected.result.is_none());
+            assert!(selected.point.is_some(), "the polished point is read back");
+            assert!(result.boundary_diagnostics()[0].starts_with("population_search:"));
+        }
+        // A line-search polish, which the structure must list.
+        let mut config = with_variance(
+            polished_probe_config(OptimizerKind::Multistart, &case.plan, &base()),
+            &case,
+        );
+        config.global_search.as_deref_mut().unwrap().polish = Some(PolishSpec {
+            optimizer: OptimizerKind::Lbfgs,
+            representatives: 2,
+            alternative_optimum_tolerance: 0.0,
+        });
+        let result = run(&case, OptimizerKind::Multistart, &config);
+        assert!(result.converged(), "{} lbfgs polish", case.name);
+        assert!(
+            (result.objective() - reference.objective()).abs() <= OBJECTIVE_AGREEMENT,
+            "{} lbfgs polish",
+            case.name
+        );
+    }
+}
+
+/// An unpolished search reports at its best candidate through the structure's own fitter, with no
+/// step: its objective there is the candidate's cold value, its result names the search, and it
+/// is bitwise independent of the thread count.
+#[test]
+fn an_unpolished_search_reports_its_best_candidate_on_every_structure() {
+    for case in cases() {
+        let config = with_variance(
+            probe_config(OptimizerKind::Gage, &case.plan, &base()),
+            &case,
+        );
+        let at = |threads: usize| {
+            fit_any(
+                OptimizerKind::Gage,
+                &case.plan,
+                &case.population,
+                &RuntimePolicy {
+                    num_threads: Some(threads),
+                    ..policy()
+                },
+                &config,
+                &LatentStructureSettings::default(),
+            )
+            .unwrap()
+        };
+        let result = at(1);
+        let report = result.global_search().expect("the search's report");
+        let best = report.best.value;
+        assert!(
+            (result.objective() - best).abs() <= 1e-6 * (1.0 + best.abs()),
+            "{}: the fit's objective {} at the best candidate, ranked at {best}",
+            case.name,
+            result.objective()
+        );
+        assert_eq!(result.optimizer(), "gage");
+        assert!(result.iterations().is_empty(), "{}", case.name);
+        assert_eq!(
+            serde_json::to_string(&result).unwrap(),
+            serde_json::to_string(&at(4)).unwrap(),
+            "{}",
+            case.name
+        );
+    }
+}
+
+/// What a structured search cannot read is refused by name before any candidate is scored: a
+/// polish optimizer the structure does not list, and gage's scale profiling.
+#[test]
+fn what_a_structured_search_cannot_read_is_refused_by_name() {
+    let case = cases().remove(0);
+    let mut config = with_variance(
+        polished_probe_config(OptimizerKind::Multistart, &case.plan, &base()),
+        &case,
+    );
+    config.global_search.as_deref_mut().unwrap().polish = Some(PolishSpec {
+        optimizer: OptimizerKind::Fisher,
+        representatives: 1,
+        alternative_optimum_tolerance: 0.0,
+    });
+    let error = fit_any(
+        OptimizerKind::Multistart,
+        &case.plan,
+        &case.population,
+        &policy(),
+        &config,
+        &LatentStructureSettings::default(),
+    )
+    .unwrap_err();
+    assert!(
+        matches!(&error, MantraError::Unsupported(m)
+            if m.contains("fisher") && m.contains("occasion-level")),
+        "{error}"
+    );
+
+    let mut config = probe_config(OptimizerKind::Gage, &case.plan, &base());
+    if let mantra_fit::global_search::SearchAlgorithm::Gage(spec) =
+        &mut config.global_search.as_deref_mut().unwrap().algorithm
+    {
+        spec.engineering.scale_profile = Some(mantra_fit::global_search::ScaleProfileSpec {
+            coordinate: "log_V".into(),
+            rule: mantra_fit::global_search::ScaleProfileRule::LikelihoodProfile,
+        });
+    }
+    let error = fit_any(
+        OptimizerKind::Gage,
+        &case.plan,
+        &case.population,
+        &policy(),
+        &config,
+        &LatentStructureSettings::default(),
+    )
+    .unwrap_err();
+    assert!(error.to_string().contains("scale_profile"), "{error}");
+}

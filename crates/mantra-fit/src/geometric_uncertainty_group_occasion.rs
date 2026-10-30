@@ -819,6 +819,100 @@ impl<'a> GroupOccasionMetricField<'a> {
     }
 }
 
+/// The expected-information metric a group- and occasion-level fit steps in (issue #314), before
+/// any ridge or prior, in the fit's `[fixed; omega; pi; rho; sigma_group; residual]` order: this
+/// field's dense assembly, with the fixed-effect block under `config.fixed_effect_metric` and its
+/// conditional modes seeded from the fit's accepted ones. A plan with no per-record Fisher weight
+/// takes the field's Monte Carlo score information.
+pub(crate) fn group_occasion_fit_metric_values(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &crate::FitConfig,
+    cache: Option<&mantra_engine::group_occasion_execution::GroupOccasionModeCache>,
+) -> Result<Vec<Vec<f64>>> {
+    if model.uses_monte_carlo_information() {
+        if !config.fixed_effect_metric.is_default() {
+            return Err(MantraError::Validation(format!(
+                "fixed_effect_metric = {:?} does not apply to a plan whose likelihood has no \
+                 usable per-record Fisher weight: its metric is the Monte Carlo score outer \
+                 product",
+                config.fixed_effect_metric
+            )));
+        }
+        let field = GroupOccasionMetricField::new(
+            model,
+            population,
+            policy,
+            GroupOccasionExperimentalMetricKind::ExpectedBlockProductWithVarianceComponentCrossTerms,
+            config.finite_difference_step,
+            crate::any_fit::DEFAULT_LOGDET_STEP,
+            0.0,
+        )?;
+        return Ok(field.unregularized_metric_at(&field.coordinates()?)?.0);
+    }
+    let mut blocks = group_occasion_expected_information_blocks_cached(
+        model,
+        population,
+        policy,
+        config.finite_difference_step,
+    )?;
+    if crate::metric_blocks::fixed_block_is_conditional(
+        config.fixed_effect_metric,
+        &blocks.fixed,
+        model,
+    ) {
+        blocks.fixed = group_occasion_fixed_information_at_conditional_modes(
+            model, population, policy, cache,
+        )?;
+    }
+    let (p, o, k, u, t) = (
+        blocks.fixed.len(),
+        blocks.omega.len(),
+        blocks.pi.len(),
+        blocks.rho.len(),
+        blocks.sigma_group.len(),
+    );
+    let mut values = assemble_group_occasion_metric_dense(&blocks);
+    // A variance the expected information does not inform takes the information its effects
+    // would carry if observed (issue #278), as in the occasion fitter's metric.
+    let units = chart_units_in(
+        model,
+        &[
+            ChartBlock::Fixed,
+            ChartBlock::Omega,
+            ChartBlock::Pi,
+            ChartBlock::Rho,
+            ChartBlock::GroupSigma { tier: 0 },
+            ChartBlock::Residual,
+        ],
+    )?;
+    use crate::metric_blocks::{lift_uninformed_in_block, occasion_and_period_counts};
+    lift_uninformed_in_block(&mut values, p..p + o, &units, || {
+        crate::random_effect_information_diagonal(model, population.subjects.len())
+    })?;
+    lift_uninformed_in_block(&mut values, p + o..p + o + k, &units, || {
+        Ok(crate::covariance_random_effect_information(
+            model.free_pi_lower()?,
+            occasion_and_period_counts(model, population)?.0,
+        ))
+    })?;
+    lift_uninformed_in_block(&mut values, p + o + k..p + o + k + u, &units, || {
+        Ok(crate::covariance_random_effect_information(
+            model.free_rho_lower()?,
+            occasion_and_period_counts(model, population)?.1,
+        ))
+    })?;
+    let sigma = p + o + k + u;
+    lift_uninformed_in_block(&mut values, sigma..sigma + t, &units, || {
+        Ok(crate::covariance_random_effect_information(
+            &crate::metric_blocks::group_tier_lower(model, 0)?,
+            crate::metric_blocks::group_tier_counts(model, population)?[0],
+        ))
+    })?;
+    Ok(values)
+}
+
 /// Places `blocks.{fixed,omega,pi,rho,sigma_group,residual}` on the diagonal in that order, plus
 /// writes every pairwise cross block (and its transpose) among `{omega, pi, rho, sigma_group,
 /// residual}` into the off-diagonal cells that would otherwise be left at zero — `fixed` stays

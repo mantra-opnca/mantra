@@ -1,24 +1,24 @@
 //! One fit for every latent structure (issue #185): a plan whose random effects sit at the
 //! subject level only is fitted by the catalogued optimizer asked for, and a plan with an
 //! occasion level, a group level, a chain of group tiers or a group level with occasions by that
-//! structure's trust-region fitter, which `rtr` names. The structure is read from the plan
-//! (`mantra_engine::latent_structure`), never declared by the caller.
+//! structure's fitter, stepped by the optimizer asked for where the structure lists it
+//! (`OptimizerSpec::latent_structures`, issue #314): `rtr`'s trust region, a line-search optimizer
+//! (`structured_line_search.rs`) or a population search (`global_search`). The structure is read
+//! from the plan (`mantra_engine::latent_structure`), never declared by the caller.
 //!
 //! Each fitter keeps its own result type: [`AnyFitResult`] holds whichever one ran, serialized
 //! as that result with one more field, `latent_structure`, the tag a reader routes by.
 
-use crate::group_chain_fit::{
-    fit_trust_region_group_chain, GroupChainFitConfig, GroupChainFitResult,
-};
+use crate::group_chain_fit::{fit_group_chain, GroupChainFitConfig, GroupChainFitResult};
 use crate::group_chain_uncertainty::{
     estimate_group_chain_parameter_uncertainty, GroupChainParameterUncertaintyRequest,
 };
-use crate::group_fit::{fit_trust_region_group, GroupFitConfig, GroupFitResult};
+use crate::group_fit::{fit_group, GroupFitConfig, GroupFitResult};
 use crate::group_occasion_fit::{
-    fit_trust_region_group_occasion, GroupOccasionFitConfig, GroupOccasionFitResult,
+    fit_group_occasion, GroupOccasionFitConfig, GroupOccasionFitResult,
 };
 use crate::occasion_fit::{
-    fit_trust_region_occasion, OccasionFitConfig, OccasionFitResult, OccasionInnerTreatment,
+    fit_occasion, OccasionFitConfig, OccasionFitResult, OccasionInnerTreatment,
     OccasionMetricDensity,
 };
 use crate::population_prior::PopulationPriorRecord;
@@ -76,10 +76,23 @@ pub enum AnyFitConfig {
         optimizer: OptimizerKind,
         config: FitConfig,
     },
-    Occasion(OccasionFitConfig),
-    Group(GroupFitConfig),
-    GroupChain(GroupChainFitConfig),
-    GroupOccasion(GroupOccasionFitConfig),
+    /// An occasion-level plan, fitted by `optimizer` (issue #314; `rtr` until then).
+    Occasion {
+        optimizer: OptimizerKind,
+        config: OccasionFitConfig,
+    },
+    Group {
+        optimizer: OptimizerKind,
+        config: GroupFitConfig,
+    },
+    GroupChain {
+        optimizer: OptimizerKind,
+        config: GroupChainFitConfig,
+    },
+    GroupOccasion {
+        optimizer: OptimizerKind,
+        config: GroupOccasionFitConfig,
+    },
 }
 
 impl AnyFitConfig {
@@ -106,15 +119,27 @@ impl AnyFitConfig {
                 config: config.clone(),
             });
         }
-        if !optimizer.spec().latent_structures.contains(&structure) {
-            return Err(MantraError::Unsupported(format!(
-                "{} fits single-level plans only; this plan is {}, which rtr (the default) fits \
-                 with its trust-region fitter (issue #185)",
+        if !optimizer.fits_marginal_objective() {
+            // Issue #314: a recovery stage that lists a structure is run as a stage, never as
+            // that structure's marginal fit.
+            return Err(MantraError::Validation(format!(
+                "{} {}, whose result is a stage result and not a marginal fit: run it through \
+                 mantra_fit::stage::fit_stage (`mantra fit-pipeline`) (issue #314)",
                 optimizer.name(),
-                structure.name()
+                match optimizer.spec().objective {
+                    crate::ObjectiveSupport::IterativeTwoStageGaussian => {
+                        "runs the IterativeTwoStageGaussian stage"
+                    }
+                    _ => "optimizes the FirstOrderGaussianContinuous objective",
+                }
             )));
         }
-        validate_structured_request(structure, plan, policy, config, settings)?;
+        if !optimizer.spec().latent_structures.contains(&structure) {
+            return Err(crate::structured_line_search::structure_refusal(
+                optimizer, structure,
+            ));
+        }
+        validate_structured_request(structure, optimizer, plan, policy, config, settings)?;
         let fit = config.clone();
         let logdet_step = settings.logdet_step.unwrap_or(DEFAULT_LOGDET_STEP);
         if !(logdet_step.is_finite() && logdet_step > 0.0) {
@@ -125,32 +150,53 @@ impl AnyFitConfig {
         }
         Ok(match structure {
             LatentStructure::SingleLevel => unreachable!("handled above"),
-            LatentStructure::Occasion => Self::Occasion(OccasionFitConfig {
-                fit,
-                inner: settings
-                    .occasion_inner
-                    .unwrap_or(OccasionInnerTreatment::WarmStartWithPredictor),
-                logdet_gradient:
-                    mantra_information::LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
-                        step: logdet_step,
-                    },
-                metric_density: settings.occasion_metric.unwrap_or_default(),
-            }),
-            LatentStructure::Group => Self::Group(GroupFitConfig { fit, logdet_step }),
-            LatentStructure::GroupChain => Self::GroupChain(GroupChainFitConfig { fit, logdet_step }),
-            LatentStructure::GroupOccasion => {
-                Self::GroupOccasion(GroupOccasionFitConfig { fit, logdet_step })
-            }
+            LatentStructure::Occasion => Self::Occasion {
+                optimizer,
+                config: OccasionFitConfig {
+                    fit,
+                    inner: settings
+                        .occasion_inner
+                        .unwrap_or(OccasionInnerTreatment::WarmStartWithPredictor),
+                    logdet_gradient:
+                        mantra_information::LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
+                            step: logdet_step,
+                        },
+                    metric_density: settings.occasion_metric.unwrap_or_default(),
+                },
+            },
+            LatentStructure::Group => Self::Group {
+                optimizer,
+                config: GroupFitConfig { fit, logdet_step },
+            },
+            LatentStructure::GroupChain => Self::GroupChain {
+                optimizer,
+                config: GroupChainFitConfig { fit, logdet_step },
+            },
+            LatentStructure::GroupOccasion => Self::GroupOccasion {
+                optimizer,
+                config: GroupOccasionFitConfig { fit, logdet_step },
+            },
         })
     }
 
     pub fn latent_structure(&self) -> LatentStructure {
         match self {
             Self::SingleLevel { .. } => LatentStructure::SingleLevel,
-            Self::Occasion(_) => LatentStructure::Occasion,
-            Self::Group(_) => LatentStructure::Group,
-            Self::GroupChain(_) => LatentStructure::GroupChain,
-            Self::GroupOccasion(_) => LatentStructure::GroupOccasion,
+            Self::Occasion { .. } => LatentStructure::Occasion,
+            Self::Group { .. } => LatentStructure::Group,
+            Self::GroupChain { .. } => LatentStructure::GroupChain,
+            Self::GroupOccasion { .. } => LatentStructure::GroupOccasion,
+        }
+    }
+
+    /// The optimizer the fit runs.
+    pub fn optimizer(&self) -> OptimizerKind {
+        match self {
+            Self::SingleLevel { optimizer, .. }
+            | Self::Occasion { optimizer, .. }
+            | Self::Group { optimizer, .. }
+            | Self::GroupChain { optimizer, .. }
+            | Self::GroupOccasion { optimizer, .. } => *optimizer,
         }
     }
 
@@ -158,22 +204,85 @@ impl AnyFitConfig {
     pub fn fit_config(&self) -> &FitConfig {
         match self {
             Self::SingleLevel { config, .. } => config,
-            Self::Occasion(c) => &c.fit,
-            Self::Group(c) => &c.fit,
-            Self::GroupChain(c) => &c.fit,
-            Self::GroupOccasion(c) => &c.fit,
+            Self::Occasion { config, .. } => &config.fit,
+            Self::Group { config, .. } => &config.fit,
+            Self::GroupChain { config, .. } => &config.fit,
+            Self::GroupOccasion { config, .. } => &config.fit,
         }
     }
 
+    /// This structured request with `optimizer` and `fit` in place of its own, every structured
+    /// setting kept: a population search's polish fit (issue #314). The polish optimizer was
+    /// resolved against the plan when the search was.
+    pub(crate) fn with_optimizer(&self, optimizer: OptimizerKind, fit: FitConfig) -> Self {
+        let mut next = self.clone();
+        match &mut next {
+            Self::SingleLevel {
+                optimizer: o,
+                config,
+            } => {
+                *o = optimizer;
+                *config = fit;
+            }
+            Self::Occasion {
+                optimizer: o,
+                config,
+            } => {
+                *o = optimizer;
+                config.fit = fit;
+            }
+            Self::Group {
+                optimizer: o,
+                config,
+            } => {
+                *o = optimizer;
+                config.fit = fit;
+            }
+            Self::GroupChain {
+                optimizer: o,
+                config,
+            } => {
+                *o = optimizer;
+                config.fit = fit;
+            }
+            Self::GroupOccasion {
+                optimizer: o,
+                config,
+            } => {
+                *o = optimizer;
+                config.fit = fit;
+            }
+        }
+        next
+    }
+
     /// The configuration a run bundle records, pretty-printed in its own field order: the
-    /// `FitConfig` of a single-level fit, and the structured fitter's own configuration otherwise.
+    /// `FitConfig` of a single-level fit, and the structured fitter's own configuration otherwise,
+    /// led by its `optimizer` where that is not `rtr` (issue #314; an `rtr` fit's record is
+    /// unchanged).
     pub fn configuration_pretty(&self) -> Result<Vec<u8>> {
+        fn structured<C: Serialize>(
+            optimizer: OptimizerKind,
+            config: &C,
+        ) -> serde_json::Result<Vec<u8>> {
+            #[derive(Serialize)]
+            struct WithOptimizer<'a, C> {
+                optimizer: OptimizerKind,
+                #[serde(flatten)]
+                config: &'a C,
+            }
+            if optimizer == OptimizerKind::Rtr {
+                serde_json::to_vec_pretty(config)
+            } else {
+                serde_json::to_vec_pretty(&WithOptimizer { optimizer, config })
+            }
+        }
         let bytes = match self {
             Self::SingleLevel { config, .. } => serde_json::to_vec_pretty(config),
-            Self::Occasion(c) => serde_json::to_vec_pretty(c),
-            Self::Group(c) => serde_json::to_vec_pretty(c),
-            Self::GroupChain(c) => serde_json::to_vec_pretty(c),
-            Self::GroupOccasion(c) => serde_json::to_vec_pretty(c),
+            Self::Occasion { optimizer, config } => structured(*optimizer, config),
+            Self::Group { optimizer, config } => structured(*optimizer, config),
+            Self::GroupChain { optimizer, config } => structured(*optimizer, config),
+            Self::GroupOccasion { optimizer, config } => structured(*optimizer, config),
         };
         bytes.map_err(|error| MantraError::Validation(format!("serialize configuration: {error}")))
     }
@@ -198,6 +307,7 @@ fn settings_named(settings: &LatentStructureSettings) -> Vec<&'static str> {
 /// parameters, a structured Omega, a group-level residual binding) stays there.
 fn validate_structured_request(
     structure: LatentStructure,
+    optimizer: OptimizerKind,
     plan: &ExecutableModelPlan,
     policy: &RuntimePolicy,
     config: &FitConfig,
@@ -217,11 +327,32 @@ fn validate_structured_request(
              trust region it can warm-start",
         );
     }
-    if settings.occasion_metric.is_some() && structure != LatentStructure::Occasion {
+    // The optimizer that takes the fit's local steps: the optimizer itself, or a population
+    // search's polish optimizer (none for an unpolished search, which takes no step; issue #314).
+    let stepper = if optimizer.is_population_search() {
+        crate::global_search::structured::validate_structured_request(structure, config)?;
+        config
+            .global_search
+            .as_deref()
+            .and_then(|request| request.polish.as_ref())
+            .map(|polish| polish.optimizer)
+    } else {
+        Some(optimizer)
+    };
+    // Whether the fit steps in an expected-information metric (issue #314): the occasion
+    // fitter's trust region, and the Fisher-type line searches on every structure.
+    let steps_in_expected_metric = match stepper {
+        Some(OptimizerKind::Rtr) => structure == LatentStructure::Occasion,
+        Some(stepper) => crate::structured_line_search::needs_expected_metric(stepper),
+        None => false,
+    };
+    if settings.occasion_metric.is_some()
+        && (structure != LatentStructure::Occasion || !steps_in_expected_metric)
+    {
         return refuse(
             "an occasion metric density",
-            "only the occasion fitter assembles an expected-information metric; the group-level \
-             fitters' metric is the identity",
+            "only an occasion fit that steps in the expected-information metric (rtr, fisher, \
+             natural-gradient, rbfgs) assembles one",
         );
     }
     if !config.population_objective.is_default() {
@@ -242,11 +373,16 @@ fn validate_structured_request(
             "the structured fitters start every mode search from their own warm start",
         );
     }
-    if structure != LatentStructure::Occasion && !config.fixed_effect_metric.is_default() {
-        return refuse(
-            "a fixed-effect metric",
-            "the group fitters step in an identity metric",
-        );
+    if let Some(stepper) = stepper {
+        if !steps_in_expected_metric && !config.fixed_effect_metric.is_default() {
+            return refuse(
+                "a fixed-effect metric",
+                &format!(
+                    "{} steps in no expected-information metric on such a plan",
+                    stepper.name()
+                ),
+            );
+        }
     }
     let default = RuntimePolicy::default();
     let unread: [(bool, &str); 10] = [
@@ -324,17 +460,74 @@ pub fn fit_resolved(
         AnyFitConfig::SingleLevel { optimizer, config } => AnyFitResult::SingleLevel(Box::new(
             fit_with_optimizer(*optimizer, plan, population, policy, config)?,
         )),
-        AnyFitConfig::Occasion(config) => AnyFitResult::Occasion(Box::new(
-            fit_trust_region_occasion(plan, population, policy, config)?,
+        structured if structured.optimizer().is_population_search() => {
+            crate::global_search::structured::run_structured(structured, plan, population, policy)?
+        }
+        AnyFitConfig::Occasion { optimizer, config } => AnyFitResult::Occasion(Box::new(
+            fit_occasion(*optimizer, plan, population, policy, config)?,
         )),
-        AnyFitConfig::Group(config) => AnyFitResult::Group(Box::new(fit_trust_region_group(
-            plan, population, policy, config,
+        AnyFitConfig::Group { optimizer, config } => AnyFitResult::Group(Box::new(fit_group(
+            *optimizer, plan, population, policy, config,
         )?)),
-        AnyFitConfig::GroupChain(config) => AnyFitResult::GroupChain(Box::new(
-            fit_trust_region_group_chain(plan, population, policy, config)?,
+        AnyFitConfig::GroupChain { optimizer, config } => AnyFitResult::GroupChain(Box::new(
+            fit_group_chain(*optimizer, plan, population, policy, config)?,
         )),
-        AnyFitConfig::GroupOccasion(config) => AnyFitResult::GroupOccasion(Box::new(
-            fit_trust_region_group_occasion(plan, population, policy, config)?,
+        AnyFitConfig::GroupOccasion { optimizer, config } => AnyFitResult::GroupOccasion(Box::new(
+            fit_group_occasion(*optimizer, plan, population, policy, config)?,
+        )),
+    })
+}
+
+/// Research only (issue #314): [`fit_any`] of a structured plan with any line-search optimizer,
+/// whether or not the catalog lists the plan's structure for it. `validation/structured_optimizers`
+/// measures with it why the catalog leaves an optimizer off a structure; `mantra fit` never
+/// reaches it, and a production caller uses [`fit_any`], which refuses such a fit by name.
+#[doc(hidden)]
+pub fn research_fit_any(
+    optimizer: OptimizerKind,
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+    settings: &LatentStructureSettings,
+) -> Result<AnyFitResult> {
+    let driver =
+        crate::structured_line_search::StructuredDriver::unlisted(optimizer, "research_fit_any")?;
+    let resolved = AnyFitConfig::resolve(OptimizerKind::Rtr, plan, policy, config, settings)?;
+    fit_resolved_driven(plan, population, policy, &resolved, driver)
+}
+
+/// A structured request `resolved` run by its structure's fitter under `driver`, whatever
+/// optimizer `resolved` names (issue #314: the research path, and a population search's report
+/// at its best point).
+pub(crate) fn fit_resolved_driven(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    resolved: &AnyFitConfig,
+    driver: crate::structured_line_search::StructuredDriver,
+) -> Result<AnyFitResult> {
+    Ok(match resolved {
+        AnyFitConfig::SingleLevel { .. } => {
+            return Err(MantraError::Validation(
+                "a structured fitter's driver runs an occasion- or group-level plan".into(),
+            ))
+        }
+        AnyFitConfig::Occasion { config, .. } => AnyFitResult::Occasion(Box::new(
+            crate::occasion_fit::fit_occasion_driven(driver, plan, population, policy, config)?,
+        )),
+        AnyFitConfig::Group { config, .. } => AnyFitResult::Group(Box::new(
+            crate::group_fit::fit_group_driven(driver, plan, population, policy, config)?,
+        )),
+        AnyFitConfig::GroupChain { config, .. } => {
+            AnyFitResult::GroupChain(Box::new(crate::group_chain_fit::fit_group_chain_driven(
+                driver, plan, population, policy, config,
+            )?))
+        }
+        AnyFitConfig::GroupOccasion { config, .. } => AnyFitResult::GroupOccasion(Box::new(
+            crate::group_occasion_fit::fit_group_occasion_driven(
+                driver, plan, population, policy, config,
+            )?,
         )),
     })
 }
@@ -514,6 +707,32 @@ impl AnyFitResult {
     pub fn uncertainty_pretty(&self) -> Result<Option<Vec<u8>>> {
         each!(self, r => r.uncertainty.as_ref().map(serde_json::to_vec_pretty).transpose())
             .map_err(|error| MantraError::Validation(format!("serialize uncertainty: {error}")))
+    }
+
+    /// The population search this fit is the result of, where it is one (issue #306; on a
+    /// structured plan issue #314).
+    pub fn global_search(&self) -> Option<&crate::global_search::GlobalSearchReport> {
+        each!(self, r => r.global_search.as_deref())
+    }
+
+    /// Attaches the population search this fit is the result of, names the search as its
+    /// optimizer and puts the search's statement first among its diagnostics (issue #314).
+    pub(crate) fn attach_search(
+        &mut self,
+        optimizer: &str,
+        statement: String,
+        report: crate::global_search::GlobalSearchReport,
+    ) {
+        each!(self, r => {
+            r.optimizer = optimizer.to_string();
+            r.boundary_diagnostics.insert(0, statement);
+            r.global_search = Some(Box::new(report));
+        })
+    }
+
+    /// Adds a boundary diagnostic.
+    pub(crate) fn push_diagnostic(&mut self, diagnostic: String) {
+        each!(self, r => r.boundary_diagnostics.push(diagnostic))
     }
 
     /// The single-level fit, where this is one.

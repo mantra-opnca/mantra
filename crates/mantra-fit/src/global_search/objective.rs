@@ -67,7 +67,7 @@ fn failed(reason: FailureReason, detail: impl Into<String>) -> Outcome {
 }
 
 /// An error kept in the archive, bounded so that one long message cannot dominate it.
-fn truncate(mut detail: String) -> String {
+pub(super) fn truncate(mut detail: String) -> String {
     const LIMIT: usize = 400;
     if detail.len() > LIMIT {
         let mut end = LIMIT;

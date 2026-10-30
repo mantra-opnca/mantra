@@ -156,10 +156,18 @@ text from the catalog (see `catalog::fisher_metric_optimizer_names`). A hand-wri
 optimizers anywhere else is the thing the catalog replaced.
 
 `OptimizerSpec::latent_structures` (issue #185) states which latent structures an optimizer fits.
-Only `rtr` lists the structured ones (occasion, group, group chain, group and occasion): it names
-each structure's trust-region fitter (`mantra_fit::any_fit`). Every other optimizer lists
-`SingleLevel` alone, and `AnyFitConfig::resolve` refuses it on a structured plan by name. A new
-optimizer lists `SingleLevel` unless it fits a structure itself.
+On an occasion-, group-, group-chain- or group-and-occasion-level plan the structure's fitter runs
+it (`mantra_fit::any_fit`): `rtr` steps its trust region; a line-search optimizer steps the same
+exact objective through `structured_line_search.rs`, sharing `line_search::armijo_search` and the
+quasi-Newton states (`bfgs::QuasiNewton`, `rbfgs::RiemannianBfgs`) with the single-level loops; a
+population search runs through `global_search::structured`. A structure is listed for an optimizer
+only where that optimizer reaches `rtr`'s optimum on the structure's acceptance cohort
+(`tests/structured_optimizers.rs`, `tests/global_search_structured.rs`); the measured reason an
+optimizer is left off a structure is its refusal's text (`structured_line_search::structure_refusal`)
+and `validation/structured_optimizers/README.md`. `AnyFitConfig::resolve` refuses an unlisted pair by
+name, and so does the structure's own entry point (`fit_occasion`, `fit_group`, ...). The recovery
+stages are refused there too even where they list a structure: they run as stages. A new optimizer
+lists `SingleLevel` unless it is shown to fit a structure.
 
 ## Marginal approximation
 

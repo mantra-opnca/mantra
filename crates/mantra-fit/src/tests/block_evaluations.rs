@@ -7,7 +7,7 @@
 use super::support::*;
 use crate::block_evaluations::{report, BlockEvaluation};
 use crate::trust_region::{
-    run_trust_region, ClosureDerivatives, IdentityMetricProblem, LatentClosure,
+    run_trust_region, ClosureDerivatives, LatentClosure, LatentClosureProblem,
 };
 use crate::*;
 use mantra_engine::prior_whitened_curvature::BlockCurvature;
@@ -25,6 +25,7 @@ struct ScriptedClosure {
 struct Scripted {
     script: Vec<Option<ScriptedClosure>>,
     next: Cell<usize>,
+    policy: mantra_model::RuntimePolicy,
 }
 
 impl LatentClosure for Scripted {
@@ -62,6 +63,23 @@ impl LatentClosure for Scripted {
     fn blocks(closure: &ScriptedClosure) -> Vec<BlockEvaluation> {
         closure.blocks.clone()
     }
+    fn policy(&self) -> &mantra_model::RuntimePolicy {
+        &self.policy
+    }
+    fn chart_units(
+        &self,
+        _model: &ExecutableModelPlan,
+    ) -> Result<Vec<crate::chart_units::ChartUnit>> {
+        Ok(crate::chart_units::unit_free(1))
+    }
+    fn expected_metric(
+        &self,
+        _model: &ExecutableModelPlan,
+        _cache: &(),
+        _config: &FitConfig,
+    ) -> Result<Vec<Vec<f64>>> {
+        Ok(vec![vec![1.0]])
+    }
 }
 
 fn closure(objective: f64, g: (f64, bool), h: (f64, bool)) -> Option<ScriptedClosure> {
@@ -91,13 +109,15 @@ fn every_closure_the_fit_evaluates_is_counted_whether_or_not_its_trial_is_adopte
             closure(5.0, QUIET, QUIET),
         ],
         next: Cell::new(0),
+        policy: Default::default(),
     };
-    let mut problem = IdentityMetricProblem::start(
+    let mut problem = LatentClosureProblem::start(
         &structure,
         perturbed_initial_model(),
         vec![0.0],
         (),
         0.0,
+        None,
         None,
     )
     .unwrap();

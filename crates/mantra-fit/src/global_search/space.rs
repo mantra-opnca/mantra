@@ -14,6 +14,33 @@ use mantra_types::{MantraError, Result};
 use crate::chart_units::ChartUnit;
 use crate::geometric_uncertainty::PopulationMetricField;
 
+/// The chart a search's coordinates are read in (issue #314): every coordinate's label and the
+/// package's value of it, in one order, the plan at a point of that order, and each coordinate's
+/// chart unit. A single-level plan's is its population metric field's; an occasion- or
+/// group-level plan's is its closure's theta order (`structured::StructuredChart`).
+pub(crate) trait SearchChart {
+    fn parameter_names(&self) -> Result<Vec<String>>;
+    fn coordinates(&self) -> Result<Vec<f64>>;
+    fn apply_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan>;
+    /// The chart unit of every coordinate at `plan`, in this chart's order.
+    fn chart_units(&self, plan: &ExecutableModelPlan) -> Result<Vec<ChartUnit>>;
+}
+
+impl SearchChart for PopulationMetricField<'_> {
+    fn parameter_names(&self) -> Result<Vec<String>> {
+        PopulationMetricField::parameter_names(self)
+    }
+    fn coordinates(&self) -> Result<Vec<f64>> {
+        PopulationMetricField::coordinates(self)
+    }
+    fn apply_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
+        PopulationMetricField::apply_coordinates(self, coordinates)
+    }
+    fn chart_units(&self, plan: &ExecutableModelPlan) -> Result<Vec<ChartUnit>> {
+        crate::chart_units::laplace_closure_chart_units(plan)
+    }
+}
+
 use super::request::{CoordinateRange, GlobalSearchRequest, SeedPoint};
 
 /// The resolved search space.
@@ -135,18 +162,18 @@ impl SearchSpace {
     /// Resolves the request's coordinates against the model behind `field`, and refuses a box no
     /// admissible covariance factor lies in.
     pub(crate) fn resolve(
-        field: &PopulationMetricField<'_>,
+        field: &dyn SearchChart,
         plan: &ExecutableModelPlan,
         request: &GlobalSearchRequest,
         covariance_pivot_floor: f64,
     ) -> Result<Self> {
         let full_labels = field.parameter_names()?;
         let full_start = field.coordinates()?;
-        let units = crate::chart_units::laplace_closure_chart_units(plan)?;
+        let units = field.chart_units(plan)?;
         if units.len() != full_labels.len() || full_start.len() != full_labels.len() {
             return Err(MantraError::Validation(format!(
                 "global search: the model's coordinates ({}), values ({}) and chart units ({}) \
-                 do not line up; a population search covers single-level plans only",
+                 do not line up",
                 full_labels.len(),
                 full_start.len(),
                 units.len()
@@ -230,15 +257,13 @@ impl SearchSpace {
     /// searched diagonal at the top of its box and every searched strict-lower entry at the value
     /// of its box nearest zero is the best case of every row at once: the box is admissible exactly
     /// when that point is.
-    fn require_admissible_covariance(
-        &self,
-        field: &PopulationMetricField<'_>,
-        floor: f64,
-    ) -> Result<()> {
+    fn require_admissible_covariance(&self, field: &dyn SearchChart, floor: f64) -> Result<()> {
         let mut best = self.start.clone();
         let mut touches_covariance = false;
         for (j, label) in self.labels.iter().enumerate() {
-            let Some(cell) = label.strip_prefix("omega_log_cholesky_") else {
+            // Every covariance factor's log-Cholesky coordinates: Omega's, and on a structured
+            // plan Pi's, Rho's and each group tier's (issue #314).
+            let Some(cell) = covariance_cell(label) else {
                 continue;
             };
             touches_covariance = true;
@@ -262,4 +287,23 @@ impl SearchSpace {
         }
         Ok(())
     }
+}
+
+/// The `a_b` cell of a log-Cholesky covariance coordinate's label, or `None` for any other
+/// coordinate.
+fn covariance_cell(label: &str) -> Option<&str> {
+    for prefix in [
+        "omega_log_cholesky_",
+        "pi_log_cholesky_",
+        "rho_log_cholesky_",
+        "sigma_group_log_cholesky_",
+    ] {
+        if let Some(cell) = label.strip_prefix(prefix) {
+            return Some(cell);
+        }
+    }
+    // A group chain's tiers: `sigma_tier{k}_log_cholesky_a_b`.
+    let rest = label.strip_prefix("sigma_tier")?;
+    let (tier, cell) = rest.split_once("_log_cholesky_")?;
+    tier.parse::<usize>().ok().map(|_| cell)
 }

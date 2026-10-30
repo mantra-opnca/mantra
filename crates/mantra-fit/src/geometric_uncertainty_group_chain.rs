@@ -763,6 +763,101 @@ impl<'a> GroupChainMetricField<'a> {
     }
 }
 
+/// The expected-information metric a group-chain fit steps in (issue #314), before any ridge or
+/// prior, in the fit's own `group_chain_theta_coordinates` order `[fixed; residual; omega;
+/// sigma_tier_0; ...]`: this field's dense assembly (`[fixed; omega; sigma tiers; residual]`)
+/// reordered, with the fixed-effect block under `config.fixed_effect_metric` and its conditional
+/// modes seeded from the fit's accepted ones. A plan with no per-record Fisher weight takes the
+/// field's Monte Carlo score information.
+pub(crate) fn group_chain_fit_metric_values(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &crate::FitConfig,
+    cache: Option<&mantra_engine::group_chain_execution::GroupChainModeCache>,
+) -> Result<Vec<Vec<f64>>> {
+    let field_order = if model.uses_monte_carlo_information() {
+        if !config.fixed_effect_metric.is_default() {
+            return Err(MantraError::Validation(format!(
+                "fixed_effect_metric = {:?} does not apply to a plan whose likelihood has no \
+                 usable per-record Fisher weight: its metric is the Monte Carlo score outer \
+                 product",
+                config.fixed_effect_metric
+            )));
+        }
+        let field = GroupChainMetricField::new(
+            model,
+            population,
+            policy,
+            GroupChainExperimentalMetricKind::ExpectedBlockProductWithVarianceComponentCrossTerms,
+            config.finite_difference_step,
+            crate::any_fit::DEFAULT_LOGDET_STEP,
+            0.0,
+        )?;
+        field.unregularized_metric_at(&field.coordinates()?)?.0
+    } else {
+        let mut blocks = group_chain_expected_information_blocks_cached(
+            model,
+            population,
+            policy,
+            config.finite_difference_step,
+        )?;
+        if crate::metric_blocks::fixed_block_is_conditional(
+            config.fixed_effect_metric,
+            &blocks.fixed,
+            model,
+        ) {
+            blocks.fixed = mantra_information::group_chain_fixed_information_at_conditional_modes(
+                model, population, policy, cache,
+            )?;
+        }
+        let mut values = assemble_group_chain_metric_dense(&blocks);
+        // A variance the expected information does not inform takes the information its
+        // effects would carry if observed (issue #278), as in the occasion fitter's metric.
+        let mut chart = vec![ChartBlock::Fixed, ChartBlock::Omega];
+        chart.extend((0..model.group_chain.len()).map(|tier| ChartBlock::GroupSigma { tier }));
+        chart.push(ChartBlock::Residual);
+        let units = chart_units_in(model, &chart)?;
+        let p = blocks.fixed.len();
+        let o = model.omega_coordinate_dimension();
+        crate::metric_blocks::lift_uninformed_in_block(&mut values, p..p + o, &units, || {
+            crate::random_effect_information_diagonal(model, population.subjects.len())
+        })?;
+        let mut start = p + o;
+        for tier in 0..model.group_chain.len() {
+            let width =
+                crate::chart_units::covariance_chart_units(&model.group_chain[tier].sigma_group)
+                    .len();
+            crate::metric_blocks::lift_uninformed_in_block(
+                &mut values,
+                start..start + width,
+                &units,
+                || {
+                    Ok(crate::covariance_random_effect_information(
+                        &crate::metric_blocks::group_tier_lower(model, tier)?,
+                        crate::metric_blocks::group_tier_counts(model, population)?[tier],
+                    ))
+                },
+            )?;
+            start += width;
+        }
+        values
+    };
+    // Field order `[fixed; omega; sigma tiers; residual]` to theta order
+    // `[fixed; residual; omega; sigma tiers]`: theta index `order[k]` is field index `k`'s
+    // source, read row and column alike.
+    let p = model.fixed_parameter_ids.len();
+    let r = model.residual_log_coordinates().len();
+    let dimension = field_order.len();
+    let mut order: Vec<usize> = (0..p).collect();
+    order.extend(dimension - r..dimension);
+    order.extend(p..dimension - r);
+    Ok(order
+        .iter()
+        .map(|&a| order.iter().map(|&b| field_order[a][b]).collect())
+        .collect())
+}
+
 fn assemble_group_chain_metric_dense(
     blocks: &GroupChainExpectedInformationBlocks,
 ) -> Vec<Vec<f64>> {

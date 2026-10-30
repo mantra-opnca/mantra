@@ -91,6 +91,36 @@ pub(crate) fn ridge_cholesky_at(
     None
 }
 
+/// The last steps of every structured fit's metric (issues #202, #278, #314): the population
+/// prior's metric at `point` (its order is the metric's), the refusal of a real-domain fixed
+/// coordinate the metric carries no information on, and the fit ridge schedule in each
+/// coordinate's own chart unit. Returns the regularized metric and its Cholesky factor; `what`
+/// names the metric in the error a factorization that never succeeds gives.
+pub(crate) fn factor_fit_metric(
+    mut metric: Matrix,
+    units: &[crate::chart_units::ChartUnit],
+    model: &mantra_model::ExecutableModelPlan,
+    prior: Option<(&crate::population_prior::BoundPopulationPrior, &[f64])>,
+    metric_ridge: f64,
+    what: &str,
+) -> mantra_types::Result<(Matrix, Matrix)> {
+    // A population prior's positive semidefinite metric (issue #202), before an uninformed
+    // coordinate is refused: the prior informs it.
+    if let Some((prior, point)) = prior {
+        prior.add_metric(point, &mut metric)?;
+    }
+    crate::chart_units::require_informed_own_entries(
+        &metric,
+        units,
+        &model.free_fixed_coordinate_labels(),
+        "fixed-effect metric",
+    )?;
+    let floors = crate::chart_units::metric_floors(units, metric.len())?;
+    ridge_cholesky(&metric, &RidgeSchedule::fit_metric(metric_ridge), &floors).ok_or_else(|| {
+        mantra_types::MantraError::Numerical(format!("failed to Cholesky factorize the {what}"))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

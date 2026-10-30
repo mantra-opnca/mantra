@@ -5,7 +5,8 @@
 //!
 //! A search is an estimator in its own right: its result is an ordinary [`crate::FitResult`] at the
 //! best candidate, or, when the request declares a polish, the best of fresh local fits from the
-//! basin representatives the search found. A search never tests a gradient. An unpolished search
+//! basin representatives the search found. On an occasion- or group-level plan the result is that
+//! structure's own fit (`structured`, issue #314). A search never tests a gradient. An unpolished search
 //! is `converged` when it ended on a declared stop test (`objective_flat` or `sigma_collapsed`),
 //! and its result says that no stationarity test was applied; a polished one is converged when
 //! the polish fit it reports met its own rule. `docs/global-start.md` is the contract and
@@ -23,6 +24,7 @@ mod report;
 mod request;
 mod space;
 mod streams;
+pub(crate) mod structured;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -591,29 +593,7 @@ pub(crate) fn run(
         global_search: None,
         ..config.clone()
     };
-    // Multistart fits from its best starts by their score, a failed start never; the others from
-    // their inventory's basin representatives.
-    let representatives: Vec<NamedCandidate> = match &request.algorithm {
-        SearchAlgorithm::Multistart(_) => {
-            let mut finite: Vec<&Candidate> = report
-                .archive_rows
-                .iter()
-                .filter(|c| c.value().is_some())
-                .collect();
-            finite.sort_by(|a, b| rank_order(a, b));
-            finite
-                .into_iter()
-                .take(polish.representatives)
-                .filter_map(NamedCandidate::of)
-                .collect()
-        }
-        _ => report
-            .inventory
-            .iter()
-            .take(polish.representatives)
-            .map(|entry| entry.representative.clone())
-            .collect(),
-    };
+    let representatives = polish_representatives(request, &report, &polish);
     let mut fits = Vec::new();
     for (basin, representative) in representatives.into_iter().enumerate() {
         let start = field.apply_coordinates(&space.full(&representative.point))?;
@@ -635,6 +615,7 @@ pub(crate) fn run(
                     .ok()
                     .map(|values| values.into_iter().map(|value| value.value).collect()),
                 result: Some(Box::new(fit)),
+                structured_result: None,
                 failure: None,
             },
             Err(error) => PolishedFit {
@@ -642,62 +623,31 @@ pub(crate) fn run(
                 representative: representative.clone(),
                 point: None,
                 result: None,
+                structured_result: None,
                 failure: Some(error.to_string()),
             },
         });
     }
-    let converged_fits: Vec<(usize, f64)> = fits
-        .iter()
-        .enumerate()
-        .filter_map(|(i, fit)| {
-            let result = fit.result.as_ref()?;
-            result.converged.then_some((i, result.objective))
-        })
-        .collect();
-    let selected = converged_fits
-        .iter()
-        .copied()
-        .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
-        .map(|(i, _)| i);
-    // Without a converged polish fit, the lowest objective among those that returned is
-    // reported, unconverged.
-    let reported = selected.or_else(|| {
-        fits.iter()
-            .enumerate()
-            .filter_map(|(i, fit)| Some((i, fit.result.as_ref()?.objective)))
-            .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
-            .map(|(i, _)| i)
-    });
-    // A converged fit from another basin at the selected objective is an alternative optimum
-    // only where it is somewhere else: within the cluster radius it is the same optimum, reached
-    // from two basins.
-    let radius = match &request.algorithm {
-        SearchAlgorithm::Multistart(spec) => spec.same_optimum_radius,
-        _ => request
-            .inventory
-            .map_or(0.0, |inventory| inventory.cluster_radius),
-    };
-    let (alternative_optima, same_optimum): (Vec<usize>, Vec<usize>) = match selected {
-        Some(chosen) => {
-            let value = fits[chosen].result.as_ref().unwrap().objective;
-            let agreeing: Vec<usize> = converged_fits
-                .iter()
-                .filter(|(i, objective)| {
-                    *i != chosen
-                        && (objective - value).abs() <= polish.alternative_optimum_tolerance
-                })
-                .map(|(i, _)| *i)
-                .collect();
-            agreeing
-                .into_iter()
-                .partition(|&i| match (&fits[i].point, &fits[chosen].point) {
-                    (Some(a), Some(b)) => space.distance(a, b) > radius,
-                    // A point that could not be read is not merged.
-                    _ => true,
-                })
-        }
-        None => (Vec::new(), Vec::new()),
-    };
+    let PolishSelection {
+        selected,
+        reported,
+        alternative_optima,
+        same_optimum,
+    } = select_polished(
+        &fits
+            .iter()
+            .map(|fit| PolishSummary {
+                fit: fit
+                    .result
+                    .as_ref()
+                    .map(|result| (result.converged, result.objective)),
+                point: fit.point.as_deref(),
+            })
+            .collect::<Vec<_>>(),
+        request,
+        &polish,
+        &space,
+    );
     report.origin_attribution.polished = fits
         .iter()
         .map(|fit| fit.representative.origin.clone())
@@ -785,6 +735,120 @@ pub(crate) fn run(
     });
     result.global_search = Some(Box::new(report));
     Ok(result)
+}
+
+/// The polish's starts: multistart fits from its best starts by their score, a failed start
+/// never; the others from their inventory's basin representatives.
+fn polish_representatives(
+    request: &GlobalSearchRequest,
+    report: &GlobalSearchReport,
+    polish: &PolishSpec,
+) -> Vec<NamedCandidate> {
+    match &request.algorithm {
+        SearchAlgorithm::Multistart(_) => {
+            let mut finite: Vec<&Candidate> = report
+                .archive_rows
+                .iter()
+                .filter(|c| c.value().is_some())
+                .collect();
+            finite.sort_by(|a, b| rank_order(a, b));
+            finite
+                .into_iter()
+                .take(polish.representatives)
+                .filter_map(NamedCandidate::of)
+                .collect()
+        }
+        _ => report
+            .inventory
+            .iter()
+            .take(polish.representatives)
+            .map(|entry| entry.representative.clone())
+            .collect(),
+    }
+}
+
+/// One polish fit as the selection reads it: `(converged, objective)` where it returned, and its
+/// point in the searched coordinates where that could be read.
+struct PolishSummary<'a> {
+    fit: Option<(bool, f64)>,
+    point: Option<&'a [f64]>,
+}
+
+/// Which polish fit the result is, and what the others are to it.
+struct PolishSelection {
+    /// The lowest objective among the fits that met their own convergence rule.
+    selected: Option<usize>,
+    /// The fit reported: the selected one, or without one the lowest objective among those that
+    /// returned, unconverged.
+    reported: Option<usize>,
+    alternative_optima: Vec<usize>,
+    same_optimum: Vec<usize>,
+}
+
+fn select_polished(
+    fits: &[PolishSummary<'_>],
+    request: &GlobalSearchRequest,
+    polish: &PolishSpec,
+    space: &SearchSpace,
+) -> PolishSelection {
+    let converged_fits: Vec<(usize, f64)> = fits
+        .iter()
+        .enumerate()
+        .filter_map(|(i, fit)| {
+            let (converged, objective) = fit.fit?;
+            converged.then_some((i, objective))
+        })
+        .collect();
+    let selected = converged_fits
+        .iter()
+        .copied()
+        .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
+        .map(|(i, _)| i);
+    // Without a converged polish fit, the lowest objective among those that returned is
+    // reported, unconverged.
+    let reported = selected.or_else(|| {
+        fits.iter()
+            .enumerate()
+            .filter_map(|(i, fit)| Some((i, fit.fit?.1)))
+            .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
+            .map(|(i, _)| i)
+    });
+    // A converged fit from another basin at the selected objective is an alternative optimum
+    // only where it is somewhere else: within the cluster radius it is the same optimum, reached
+    // from two basins.
+    let radius = match &request.algorithm {
+        SearchAlgorithm::Multistart(spec) => spec.same_optimum_radius,
+        _ => request
+            .inventory
+            .map_or(0.0, |inventory| inventory.cluster_radius),
+    };
+    let (alternative_optima, same_optimum): (Vec<usize>, Vec<usize>) = match selected {
+        Some(chosen) => {
+            let value = fits[chosen].fit.expect("a selected fit returned").1;
+            let agreeing: Vec<usize> = converged_fits
+                .iter()
+                .filter(|(i, objective)| {
+                    *i != chosen
+                        && (objective - value).abs() <= polish.alternative_optimum_tolerance
+                })
+                .map(|(i, _)| *i)
+                .collect();
+            agreeing
+                .into_iter()
+                .partition(|&i| match (fits[i].point, fits[chosen].point) {
+                    (Some(a), Some(b)) => space.distance(a, b) > radius,
+                    // A point that could not be read is not merged.
+                    _ => true,
+                })
+        }
+        None => (Vec::new(), Vec::new()),
+    };
+    PolishSelection {
+        selected,
+        reported,
+        alternative_optima,
+        same_optimum,
+    }
 }
 
 /// `config` with, for a population search, a small request over the plan's free fixed-effect
@@ -894,23 +958,34 @@ pub fn polished_probe_config(
 }
 
 /// The values of `labels` at `plan`'s own point, in chart coordinates: a seed taken from a fitted
-/// model (an attempt's estimates, issue #306). A label the plan has no coordinate for is refused.
+/// model (an attempt's estimates, issue #306), on a single-level plan or a structured one (issue
+/// #314). A label the plan has no coordinate for is refused.
 pub fn seed_values_at(
     plan: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     labels: &[String],
 ) -> Result<Vec<SeedValue>> {
-    let policy = RuntimePolicy::default();
-    let field = crate::geometric_uncertainty::PopulationMetricField::new(
-        plan,
-        population,
-        &policy,
-        crate::geometric_uncertainty::ExperimentalMetricKind::ObservedLaplaceHessian,
-        1e-4,
-        0.0,
-    )?;
-    let names = field.parameter_names()?;
-    let values = field.coordinates()?;
+    let structure = mantra_engine::latent_structure(plan, "seed_values_at")?;
+    let (names, values) = if structure == mantra_engine::LatentStructure::SingleLevel {
+        let policy = RuntimePolicy::default();
+        let field = crate::geometric_uncertainty::PopulationMetricField::new(
+            plan,
+            population,
+            &policy,
+            crate::geometric_uncertainty::ExperimentalMetricKind::ObservedLaplaceHessian,
+            1e-4,
+            0.0,
+        )?;
+        (field.parameter_names()?, field.coordinates()?)
+    } else {
+        // An occasion- or group-level plan's chart (issue #314).
+        use space::SearchChart;
+        let chart = structured::StructuredChart {
+            structure,
+            base: plan,
+        };
+        (chart.parameter_names()?, chart.coordinates()?)
+    };
     labels
         .iter()
         .map(|label| {

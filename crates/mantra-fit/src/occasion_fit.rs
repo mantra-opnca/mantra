@@ -6,6 +6,12 @@
 //! name. The four inner treatments of [`OccasionInnerTreatment`] are compared on one otherwise
 //! identical outer loop here.
 //!
+//! **Other optimizers (issue #314).** `fit_occasion` runs the same problem under any optimizer the
+//! catalog lists for this structure: a line-search optimizer through
+//! `structured_line_search.rs`, with this fitter's metric where it reads one (`assemble_occasion_metric`; the identity for `bfgs` and `lbfgs`, which read none), and a
+//! population search's polish or best-candidate report (`global_search::structured`). The result
+//! is this fitter's own, its `optimizer` naming the optimizer.
+//!
 //! **Method, declared.** A Riemannian trust-region Newton method on the product chart
 //! `[fixed_log; omega_log_cholesky; pi_log_cholesky; rho_log_cholesky; residual_log]` (the
 //! `rho_log_cholesky` block, issue #81 Stage 2a phase 4, is empty for a plan without a
@@ -46,13 +52,16 @@ use mantra_types::{MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
 
 use crate::block_evaluations::BlockEvaluations;
-use crate::metric_assembly::{place_blocks, ridge_cholesky, RidgeSchedule};
-use crate::trust_region::{model_hessian, run_trust_region, sr1_update, TrustRegionProblem};
+use crate::metric_assembly::place_blocks;
+use crate::structured_line_search::{drive, StructuredDriver};
+use crate::trust_region::{
+    identity_metric, model_hessian, sr1_update, ProblemMetric, TrustRegionProblem,
+};
 #[cfg(test)]
 use crate::trust_region::{refresh_fault, CommitProbe};
 use crate::{
-    apply_coordinates, covariance_boundary_diagnostics, fixed_effect_metric_is_degenerate,
-    read_coordinates, FitConfig, FitIteration, FixedEffectMetric, JointCoordinates,
+    apply_coordinates, covariance_boundary_diagnostics, read_coordinates, FitConfig, FitIteration,
+    FixedEffectMetric, JointCoordinates,
 };
 use mantra_information::block_evaluations::of_occasion_evaluation;
 
@@ -162,19 +171,11 @@ fn assemble_occasion_metric(
         // the eta-only Fisher-type optimizers (issue #190). `blocks.fixed` is the `latent = 0`
         // expected block, which is blind to a fixed parameter that acts only through a random-effect
         // distribution — a `random_effect_transforms` shape parameter on an eta *or a kappa*.
-        let use_conditional = match config.fixed_effect_metric {
-            FixedEffectMetric::EtaZeroExpected => false,
-            FixedEffectMetric::ConditionalGaussNewton => true,
-            FixedEffectMetric::Auto => {
-                let switched = fixed_effect_metric_is_degenerate(
-                    &blocks.fixed,
-                    &crate::chart_units::fixed_chart_units(model),
-                );
-                crate::record_auto_fixed_metric_assembly(switched);
-                switched
-            }
-        };
-        if use_conditional {
+        if crate::metric_blocks::fixed_block_is_conditional(
+            config.fixed_effect_metric,
+            &blocks.fixed,
+            model,
+        ) {
             blocks.fixed =
                 occasion_fixed_information_at_conditional_modes(model, population, policy, cache)?;
         }
@@ -250,11 +251,6 @@ fn assemble_occasion_metric(
     if let Some(crosses) = crosses {
         crosses.place(&mut g, lengths);
     }
-    // A population prior's positive semidefinite metric (issue #202), before an uninformed
-    // coordinate is refused: the prior informs it.
-    if let Some(prior) = prior {
-        prior.add_metric(&read_coordinates(model)?.to_vec(), &mut g)?;
-    }
     // Each coordinate's ridge floor in its own chart unit (issue #278).
     let units = {
         use crate::chart_units::{chart_units_in, ChartBlock};
@@ -269,18 +265,18 @@ fn assemble_occasion_metric(
             ],
         )?
     };
-    crate::chart_units::require_informed_own_entries(
-        &g,
+    let point = match prior {
+        Some(_) => read_coordinates(model)?.to_vec(),
+        None => Vec::new(),
+    };
+    crate::metric_assembly::factor_fit_metric(
+        g,
         &units,
-        &model.free_fixed_coordinate_labels(),
-        "fixed-effect metric",
-    )?;
-    let floors = crate::chart_units::metric_floors(&units, g.len())?;
-    ridge_cholesky(&g, &RidgeSchedule::fit_metric(config.metric_ridge), &floors).ok_or_else(|| {
-        MantraError::Numerical(
-            "failed to Cholesky factorize the occasion-aware Riemannian metric tensor".into(),
-        )
-    })
+        model,
+        prior.map(|prior| (prior, point.as_slice())),
+        config.metric_ridge,
+        "occasion-aware Riemannian metric tensor",
+    )
 }
 
 /// How each subject's `[eta; kappa]` mode search is treated inside the outer loop — issue #21's
@@ -434,6 +430,10 @@ pub struct OccasionFitResult {
     /// The fit ended at the objective's resolution (issue #34); omitted when it did not.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub stopped_at_noise_floor: bool,
+    /// The population search this fit is the result of (issue #314: `gage`, `cma-es`,
+    /// `multistart` on a structured plan); omitted for every other fit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub global_search: Option<Box<crate::global_search::GlobalSearchReport>>,
 }
 
 struct Derivatives {
@@ -685,6 +685,8 @@ pub(crate) struct OccasionProblem<'a> {
     logdet_curvature: Vec<Vec<f64>>,
     metric: Vec<Vec<f64>>,
     metric_factor: Vec<Vec<f64>>,
+    /// Whether `metric` is the expected information or the identity (issue #314).
+    metric_kind: ProblemMetric,
     trace: Vec<FitIteration>,
     /// What every evaluation the fit ran said of each subject's block (issue #276). A log of
     /// evaluations, not part of the point: a commit that fails keeps what it logged.
@@ -703,11 +705,29 @@ pub(crate) struct OccasionCandidate {
 
 impl<'a> OccasionProblem<'a> {
     /// The problem a fit under `config` runs, at its start point.
+    #[cfg(test)]
     pub(crate) fn for_fit(
         initial: &ExecutableModelPlan,
         population: &'a SegmentedPopulation,
         policy: &'a RuntimePolicy,
         config: &'a OccasionFitConfig,
+    ) -> Result<Self> {
+        Self::for_fit_with(
+            initial,
+            population,
+            policy,
+            config,
+            ProblemMetric::ExpectedInformation,
+        )
+    }
+
+    /// [`Self::for_fit`] carrying `metric_kind` (issue #314).
+    pub(crate) fn for_fit_with(
+        initial: &ExecutableModelPlan,
+        population: &'a SegmentedPopulation,
+        policy: &'a RuntimePolicy,
+        config: &'a OccasionFitConfig,
+        metric_kind: ProblemMetric,
     ) -> Result<Self> {
         let use_cache = !matches!(config.inner, OccasionInnerTreatment::ColdStart);
         let closure_policy = match config.inner {
@@ -730,9 +750,11 @@ impl<'a> OccasionProblem<'a> {
             closure_policy,
             closure_settings,
             use_cache,
+            metric_kind,
         )
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn start(
         initial: &ExecutableModelPlan,
         population: &'a SegmentedPopulation,
@@ -741,6 +763,7 @@ impl<'a> OccasionProblem<'a> {
         closure_policy: RuntimePolicy,
         closure_settings: OccasionClosureSettings,
         use_cache: bool,
+        metric_kind: ProblemMetric,
     ) -> Result<Self> {
         let mut counters = OccasionFitCounters::default();
         let mut evaluations = BlockEvaluations::default();
@@ -781,16 +804,21 @@ impl<'a> OccasionProblem<'a> {
         if use_cache && !matches!(config.inner, OccasionInnerTreatment::InexactInner { .. }) {
             closure.record_modes(&mut cache);
         }
-        let seeds_for_metric = use_cache.then(|| cache.clone());
-        let (metric, metric_factor) = assemble_occasion_metric(
-            &model,
-            population,
-            policy,
-            &config.fit,
-            config.metric_density,
-            seeds_for_metric.as_ref(),
-            prior.as_ref().map(|prior| &prior.bound),
-        )?;
+        let (metric, metric_factor) = match metric_kind {
+            ProblemMetric::ExpectedInformation => {
+                let seeds_for_metric = use_cache.then(|| cache.clone());
+                assemble_occasion_metric(
+                    &model,
+                    population,
+                    policy,
+                    &config.fit,
+                    config.metric_density,
+                    seeds_for_metric.as_ref(),
+                    prior.as_ref().map(|prior| &prior.bound),
+                )?
+            }
+            ProblemMetric::Identity => (identity_metric(point.len()), identity_metric(point.len())),
+        };
         let logdet_curvature = vec![vec![0.0; point.len()]; point.len()];
         Ok(Self {
             population,
@@ -810,6 +838,7 @@ impl<'a> OccasionProblem<'a> {
             logdet_curvature,
             metric,
             metric_factor,
+            metric_kind,
             trace: Vec::new(),
             evaluations,
             prior,
@@ -845,16 +874,21 @@ impl OccasionProblem<'_> {
         }
         #[cfg(test)]
         refresh_fault::check(refresh_fault::Stage::Derivatives)?;
-        let seeds_for_metric = self.use_cache.then(|| self.cache.clone());
-        let metric = assemble_occasion_metric(
-            &self.model,
-            self.population,
-            self.policy,
-            &self.config.fit,
-            self.config.metric_density,
-            seeds_for_metric.as_ref(),
-            self.prior.as_ref().map(|prior| &prior.bound),
-        )?;
+        let metric = match self.metric_kind {
+            ProblemMetric::ExpectedInformation => {
+                let seeds_for_metric = self.use_cache.then(|| self.cache.clone());
+                Some(assemble_occasion_metric(
+                    &self.model,
+                    self.population,
+                    self.policy,
+                    &self.config.fit,
+                    self.config.metric_density,
+                    seeds_for_metric.as_ref(),
+                    self.prior.as_ref().map(|prior| &prior.bound),
+                )?)
+            }
+            ProblemMetric::Identity => None,
+        };
         #[cfg(test)]
         refresh_fault::check(refresh_fault::Stage::Metric)?;
         let logdet_change: Vec<f64> = next
@@ -865,7 +899,9 @@ impl OccasionProblem<'_> {
             .collect();
         sr1_update(&mut self.logdet_curvature, step, &logdet_change);
         self.derivatives = next;
-        (self.metric, self.metric_factor) = metric;
+        if let Some(metric) = metric {
+            (self.metric, self.metric_factor) = metric;
+        }
         Ok(())
     }
 }
@@ -1003,8 +1039,70 @@ impl TrustRegionProblem for OccasionProblem<'_> {
     }
 }
 
+impl crate::structured_line_search::StructuredLineSearchProblem for OccasionProblem<'_> {
+    fn line_search_noise_floor(&self) -> f64 {
+        // The prior is computed in closed form: only the likelihood carries evaluation noise.
+        mantra_engine::population_objective_noise_floor(
+            &self.model,
+            self.policy,
+            self.evaluation.objective.unwrap_or(self.objective),
+        )
+    }
+    fn fixed_effect_count(&self) -> usize {
+        self.coordinates.fixed().len()
+    }
+    fn chart_units(&self) -> Result<Vec<crate::chart_units::ChartUnit>> {
+        use crate::chart_units::{chart_units_in, ChartBlock};
+        chart_units_in(
+            &self.model,
+            &[
+                ChartBlock::Fixed,
+                ChartBlock::Omega,
+                ChartBlock::Pi,
+                ChartBlock::Rho,
+                ChartBlock::Residual,
+            ],
+        )
+    }
+}
+
 /// Fits a model with an occasion-level random-effect block (see the module doc).
 pub fn fit_trust_region_occasion(
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &OccasionFitConfig,
+) -> Result<OccasionFitResult> {
+    fit_occasion(
+        crate::OptimizerKind::Rtr,
+        initial,
+        population,
+        policy,
+        config,
+    )
+}
+
+/// [`fit_trust_region_occasion`]'s plan fitted with `optimizer`: `rtr`'s trust region or a
+/// line-search optimizer stepping the same exact objective under the same inner treatment (issue
+/// #314, `structured_line_search.rs`).
+pub fn fit_occasion(
+    optimizer: crate::OptimizerKind,
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &OccasionFitConfig,
+) -> Result<OccasionFitResult> {
+    let driver = StructuredDriver::of(
+        optimizer,
+        mantra_engine::LatentStructure::Occasion,
+        "fit_occasion",
+    )?;
+    fit_occasion_driven(driver, initial, population, policy, config)
+}
+
+/// [`fit_occasion`] under `driver`.
+pub(crate) fn fit_occasion_driven(
+    driver: StructuredDriver,
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
@@ -1013,12 +1111,13 @@ pub fn fit_trust_region_occasion(
     // One region for everything below, so a leaf axis mapped by a callee that takes no
     // policy runs on the requested threads and not on the ambient pool.
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
-        fit_trust_region_occasion_in_region(initial, population, policy, config)
+        fit_occasion_in_region(driver, initial, population, policy, config)
     })?
 }
 
-/// [`fit_trust_region_occasion`], inside the region it opened.
-fn fit_trust_region_occasion_in_region(
+/// [`fit_occasion_driven`], inside the region it opened.
+fn fit_occasion_in_region(
+    driver: StructuredDriver,
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
@@ -1026,10 +1125,9 @@ fn fit_trust_region_occasion_in_region(
 ) -> Result<OccasionFitResult> {
     // Per-thread counters outlive a fit; start this one's trace from zero.
     mantra_engine::eval_counts::reset();
-    config.fit.validate_for(
-        crate::OptimizerFamily::TrustRegion,
-        "fit_trust_region_occasion",
-    )?;
+    config
+        .fit
+        .validate_for(driver.family(), "fit_trust_region_occasion")?;
     config.fit.conditional_hessian_flag_below()?;
     crate::marginal_approximation::reject_for_entry_point(
         config.fit.marginal_approximation,
@@ -1053,11 +1151,17 @@ fn fit_trust_region_occasion_in_region(
     mantra_engine::reject_group_residual_effect_bindings(initial, "fit_trust_region_occasion")?;
     let fit = &config.fit;
     crate::clear_closure_cache();
-    let mut problem = OccasionProblem::for_fit(initial, population, policy, config)?;
+    let metric_kind = if driver.needs_expected_metric(true) {
+        ProblemMetric::ExpectedInformation
+    } else {
+        ProblemMetric::Identity
+    };
+    let mut problem =
+        OccasionProblem::for_fit_with(initial, population, policy, config, metric_kind)?;
     // The shared plateau rule, with its tiny-step gate (issue #246: a relative-reduction rule
     // with no step gate declared convergence at gradient norm ~0.1 against a 1e-3 tolerance,
     // stopping along the CL-Omega valley at start-dependent objectives).
-    let outcome = run_trust_region(&mut problem, fit)?;
+    let outcome = drive(&mut problem, driver, fit)?;
     let converged = outcome.converged;
     let OccasionProblem {
         model,
@@ -1088,7 +1192,7 @@ fn fit_trust_region_occasion_in_region(
     let mut boundary_diagnostics = Vec::new();
     if outcome.stopped_at_noise_floor {
         boundary_diagnostics.push(crate::acceptance::resolution_stop_diagnostic(
-            crate::acceptance::ResolutionStop::TrustRegion,
+            driver.resolution_stop(),
         ));
     }
     if current_eval.non_converged_subjects > 0 {
@@ -1219,27 +1323,45 @@ default; omega/pi fallback step {fallback_step:e})"
             ),
         }
     };
-    let mut result = OccasionFitResult {
-        optimizer: format!("rtr[occasion; {}]", config.inner.label()),
-        metric: format!(
-            "riemannian trust region ({metric_shape}) on log-fixed x log-Cholesky-Omega \
-             x log-Cholesky-Pi{} x log-residual; objective: LaplaceContinuous under exact \
-             joint_laplace over [eta; kappa{}]; model Hessian: exact conditional-term \
-             implicit-function-theorem curvature plus a symmetric-rank-one secant estimate of the \
-             Laplace log-determinant curvature; log-determinant gradient: {logdet}; inner \
-             treatment: {}{fixed_metric_note}",
-            if model.period_block.is_some() {
-                " x log-Cholesky-Rho"
-            } else {
-                ""
-            },
+    let method = driver.method(&metric_shape).map(|method| {
+        format!(
+            "{method} under exact joint_laplace over [eta; kappa{}]; log-determinant gradient: \
+             {logdet}; inner treatment: {}{fixed_metric_note}",
             if model.period_block.is_some() {
                 "; period_kappa"
             } else {
                 ""
             },
             config.inner.label()
+        )
+    });
+    let mut result = OccasionFitResult {
+        optimizer: format!(
+            "{}[occasion; {}]",
+            driver.optimizer().name(),
+            config.inner.label()
         ),
+        metric: method.unwrap_or_else(|| {
+            format!(
+                "riemannian trust region ({metric_shape}) on log-fixed x log-Cholesky-Omega \
+             x log-Cholesky-Pi{} x log-residual; objective: LaplaceContinuous under exact \
+             joint_laplace over [eta; kappa{}]; model Hessian: exact conditional-term \
+             implicit-function-theorem curvature plus a symmetric-rank-one secant estimate of the \
+             Laplace log-determinant curvature; log-determinant gradient: {logdet}; inner \
+             treatment: {}{fixed_metric_note}",
+                if model.period_block.is_some() {
+                    " x log-Cholesky-Rho"
+                } else {
+                    ""
+                },
+                if model.period_block.is_some() {
+                    "; period_kappa"
+                } else {
+                    ""
+                },
+                config.inner.label()
+            )
+        }),
         model: model.model.clone(),
         objective: current_obj,
         converged,
@@ -1256,6 +1378,7 @@ default; omega/pi fallback step {fallback_step:e})"
         conditional_hessian_audit,
         block_evaluations,
         population_prior,
+        global_search: None,
     };
     if result.population_prior.is_some() {
         result.metric.push_str(crate::population_prior::METRIC_NOTE);
@@ -2475,7 +2598,7 @@ pub(crate) mod tests {
                 .unwrap()
                 .fixed;
         assert!(at_zero[lambda].iter().all(|value| *value == 0.0));
-        assert!(fixed_effect_metric_is_degenerate(
+        assert!(crate::fixed_effect_metric_is_degenerate(
             &at_zero,
             &crate::chart_units::fixed_chart_units(&model)
         ));
@@ -2487,7 +2610,7 @@ pub(crate) mod tests {
             "{}",
             at_modes[lambda][lambda]
         );
-        assert!(!fixed_effect_metric_is_degenerate(
+        assert!(!crate::fixed_effect_metric_is_degenerate(
             &at_modes,
             &crate::chart_units::fixed_chart_units(&model)
         ));
@@ -2497,7 +2620,7 @@ pub(crate) mod tests {
             occasion_expected_information_blocks_cached(&plain, &population, &policy, 1e-4, None)
                 .unwrap()
                 .fixed;
-        assert!(!fixed_effect_metric_is_degenerate(
+        assert!(!crate::fixed_effect_metric_is_degenerate(
             &plain_zero,
             &crate::chart_units::fixed_chart_units(&plain)
         ));

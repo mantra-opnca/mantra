@@ -283,3 +283,71 @@ fn a_failed_commit_leaves_the_occasion_fit_at_its_point() {
         }
     }
 }
+
+/// Issue #314: a structured line search whose accepted point cannot be adopted (its metric fails
+/// there) ends at the point it had, with the reason in the trace and the problem as it was.
+#[test]
+fn a_failed_commit_ends_a_structured_line_search_at_the_point_it_had() {
+    use crate::structured_line_search::run_structured_line_search;
+    use crate::trust_region::ProblemMetric;
+    let initial = mantra_model::load_model_package(include_bytes!(
+        "../../../../validation/iov_lumped_eta/fixtures/initial_occasion.model.json"
+    ))
+    .unwrap()
+    .package
+    .compile()
+    .unwrap();
+    let population = mantra_data::compile_event_document(
+        &mantra_data::load_event_document(include_bytes!(
+            "../../../../validation/iov_lumped_eta/fixtures/population.events.json"
+        ))
+        .unwrap()
+        .document,
+    )
+    .unwrap();
+    let policy = RuntimePolicy::default();
+    let config = OccasionFitConfig {
+        fit: FitConfig::default(),
+        inner: OccasionInnerTreatment::WarmStartWithPredictor,
+        logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
+            step: 1e-4,
+        },
+        metric_density: Default::default(),
+    };
+    let start = || {
+        OccasionProblem::for_fit_with(
+            &initial,
+            &population,
+            &policy,
+            &config,
+            ProblemMetric::ExpectedInformation,
+        )
+        .unwrap()
+    };
+    let at_start = state(&start());
+    let mut faulted = start();
+    let start_objective = faulted.objective();
+    refresh_fault::arm(Stage::Metric);
+    let outcome =
+        run_structured_line_search(&mut faulted, &config.fit, OptimizerKind::NaturalGradient)
+            .unwrap();
+    assert!(!refresh_fault::armed(), "the line search never committed");
+    assert!(!outcome.converged);
+    assert_eq!(
+        outcome.stop,
+        crate::episode::EpisodeStop::StoppedAtAcceptedPoint
+    );
+    let entry = faulted.trace().last().unwrap();
+    assert_eq!(
+        entry.rejection_reason,
+        Some(IterationRejectionReason::CandidateDerivativeError)
+    );
+    assert!(entry
+        .rejection_detail
+        .as_deref()
+        .unwrap()
+        .contains("injected refresh fault"));
+    assert_eq!((entry.step, entry.objective), (0.0, start_objective));
+    assert_eq!(state(&faulted).0, at_start.0);
+    assert_eq!(state(&faulted).1, at_start.1);
+}

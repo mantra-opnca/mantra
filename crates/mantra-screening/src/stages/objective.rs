@@ -298,7 +298,10 @@ pub fn fit_candidate(
         let config = settings.occasion.ok_or_else(|| {
             refuse("an occasion-level candidate needs the request's objective.occasion")
         })?;
-        AnyFitConfig::Occasion(config.clone())
+        AnyFitConfig::Occasion {
+            optimizer: mantra_fit::OptimizerKind::Rtr,
+            config: config.clone(),
+        }
     } else {
         AnyFitConfig::SingleLevel {
             optimizer: settings.optimizer,

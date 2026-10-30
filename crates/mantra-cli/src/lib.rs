@@ -1201,7 +1201,10 @@ enum Command {
         /// `joint-simultaneous` (issue #21) is opt-in only — `rtr` remains the default. It has a
         /// measured convergence-budget gap on Tier-2-like regimes (correlated multi-eta Omega
         /// combined with sparse per-subject sampling, roughly <=3 observations/subject); prefer
-        /// `rtr` there. See `validation/joint_simultaneous_step/README.md` §§8-12.
+        /// `rtr` there. See `validation/joint_simultaneous_step/README.md` §§8-12. An occasion- or
+        /// group-level plan is fitted by its structure's fitter, stepped by an optimizer that
+        /// structure lists (`mantra optimizers`, `latent_structures`; issue #314); any other is
+        /// refused by name. See `validation/structured_optimizers/README.md`.
         #[arg(long, default_value = fit::OptimizerKind::default_kind().name(), value_parser = optimizer_value_parser())]
         optimizer: String,
         #[command(flatten)]
@@ -1320,7 +1323,8 @@ enum Command {
         #[arg(long)]
         population_prior: Option<PathBuf>,
         /// Issue #185: how the occasion-level fit (a plan with an occasion-level block, fitted by
-        /// `rtr`'s occasion trust-region fitter) searches each subject's `[eta; kappa]` mode:
+        /// the occasion fitter under any optimizer it lists) searches each subject's `[eta; kappa]`
+        /// mode:
         /// `warm-start-with-predictor` (the default), `warm-start`, `cold-start`, or
         /// `inexact-inner` (a capped search, `--inexact-inner-max-iterations`, default 1).
         /// Refused for a plan without an occasion-level block. See
@@ -1330,10 +1334,11 @@ enum Command {
         /// The mode-search cap of `--inner-treatment inexact-inner`; refused without it.
         #[arg(long)]
         inexact_inner_max_iterations: Option<usize>,
-        /// Issue #185: the occasion-level fit's trust-region metric: `block-diagonal` (the
-        /// default; every cross block dropped) or `dense` (the cross blocks among Omega, Pi, Rho
-        /// and the residual kept). Refused for a plan without an occasion-level block, and `dense`
-        /// for one whose metric is a Monte Carlo score outer product. See
+        /// Issue #185: the occasion-level fit's expected-information metric: `block-diagonal`
+        /// (the default; every cross block dropped) or `dense` (the cross blocks among Omega, Pi,
+        /// Rho and the residual kept). Refused for a plan without an occasion-level block, for an
+        /// optimizer that steps in no metric (issue #314), and `dense` for a plan whose metric is
+        /// a Monte Carlo score outer product. See
         /// `validation/occasion_metric_density/README.md`.
         #[arg(long, value_parser = ["block-diagonal", "dense"])]
         occasion_metric: Option<String>,
@@ -1587,22 +1592,24 @@ struct StructuredFit<'a> {
     threads: Option<usize>,
     uncertainty: Option<fit::AnyUncertaintyRequest>,
     population_prior: Option<&'a [u8]>,
+    /// A population search's request as given (issue #314).
+    search_request: Option<&'a [u8]>,
     output: Option<&'a Path>,
     bundle: Option<&'a Path>,
     overwrite: bool,
 }
 
-/// Fits an occasion- or group-level plan with its structure's trust-region fitter, estimates its
-/// uncertainty with its structure's provider and writes the result and its bundle: one site for
-/// what the removed `fit-occasion`, `fit-group` and `fit-group-occasion` commands each wrote (issue
-/// #185).
+/// Fits an occasion- or group-level plan with its structure's fitter, stepped by the optimizer
+/// the structure lists (issues #185, #314), estimates its uncertainty with its structure's
+/// provider and writes the result and its bundle: one site for what the removed `fit-occasion`,
+/// `fit-group` and `fit-group-occasion` commands each wrote.
 fn fit_structured(ctx: &Ctx<'_>, run: StructuredFit<'_>) -> Result<()> {
     let structure = run.resolved.latent_structure();
     let _phase = ctx.progress.phase_with(
         "fit",
         None,
         progress_settings([
-            ("optimizer", fit::OptimizerKind::Rtr.name().to_string()),
+            ("optimizer", run.resolved.optimizer().name().to_string()),
             ("latent_structure", structure.name().to_string()),
             (
                 "threads",
@@ -1728,6 +1735,26 @@ fn fit_structured(ctx: &Ctx<'_>, run: StructuredFit<'_>) -> Result<()> {
                 "population_prior",
                 bytes.to_vec(),
             );
+        }
+        // A population search (issue #314): its request as given, and every candidate it
+        // evaluated, as a single-level search's bundle carries them.
+        if let (Some(bytes), Some(report)) = (run.search_request, result.global_search()) {
+            builder = builder
+                .with_artifact(
+                    "search-request",
+                    "search-request.json",
+                    "global_search_request",
+                    bytes.to_vec(),
+                )
+                .with_artifact(
+                    "search-archive",
+                    &report.archive.filename,
+                    "global_search_archive",
+                    report
+                        .archive_ndjson()
+                        .map_err(anyhow::Error::msg)?
+                        .into_bytes(),
+                );
         }
         if let fit::AnyFitResult::Occasion(r) = &result {
             if let Some(diagnostics) = &r.diagnostics {
@@ -5992,8 +6019,9 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             let plan = ctx.compile_checked(&package, &population)?;
             let population = ctx.declared_exclusion(&plan, population, generic_ode_solver)?;
             // Issue #185: the plan's latent structure picks the fitter. An occasion- or
-            // group-level plan is fitted by rtr's trust-region fitter of its structure, which
-            // reads none of the single-level fit's requests below.
+            // group-level plan is fitted by its structure's fitter, stepped by an optimizer the
+            // structure lists (issue #314), which reads none of the single-level fit's requests
+            // below but a population search's.
             let structure =
                 engine::latent_structure(&plan, "mantra fit").map_err(anyhow::Error::msg)?;
             // A stage request carries the structured settings too (issue #315); the flags that
@@ -6016,13 +6044,12 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 for (given, flag) in [
                     (held_request.is_some(), "--held-request"),
                     (output_trace_request.is_some(), "--output-trace-request"),
-                    (search_request.is_some(), "--search-request"),
                     (latent_seed.is_some(), "--latent-seed"),
                 ] {
                     anyhow::ensure!(
                         !given,
-                        "{flag} is not read by the fit of {} plans, which rtr fits with its \
-                         trust-region fitter (issue #185)",
+                        "{flag} is not read by the fit of {} plans, which their structure's \
+                         fitter runs (issues #185, #314)",
                         structure.name()
                     );
                 }
@@ -6155,6 +6182,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                         population_prior: population_prior
                             .as_ref()
                             .map(|(bytes, _)| bytes.as_slice()),
+                        search_request: search_request_bytes.as_deref(),
                         output: output.as_deref(),
                         bundle: bundle.as_deref(),
                         overwrite,

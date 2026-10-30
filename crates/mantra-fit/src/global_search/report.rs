@@ -223,6 +223,10 @@ pub struct PolishedFit {
     /// The polish fit's result, or why it failed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub result: Option<Box<crate::FitResult>>,
+    /// The polish fit's result on an occasion- or group-level plan (issue #314), tagged by its
+    /// structure as `mantra fit` writes it; `result` is a single-level fit's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub structured_result: Option<Box<crate::any_fit::AnyFitResult>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure: Option<String>,
 }

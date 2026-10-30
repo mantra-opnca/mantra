@@ -68,6 +68,7 @@ mod simulate_uncertainty;
 pub mod sir;
 pub mod stage;
 mod stopping_policy;
+mod structured_line_search;
 mod trust_region;
 pub mod uncertainty;
 mod uncertainty_pipeline;

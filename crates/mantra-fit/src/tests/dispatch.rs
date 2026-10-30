@@ -578,33 +578,145 @@ fn fit_any_runs_each_structure_with_its_own_fitter() {
     same(&any, AnyFitResult::from(direct));
 }
 
-/// Only `rtr` names the structured fitters; every other optimizer is refused by name with the
-/// structure, and a direct call of a single-level optimizer still is.
+/// Each structure is fitted by exactly the optimizers the catalog lists for it (issue #314): a
+/// listed one resolves to the structure's fitter with that optimizer recorded, an unlisted one is
+/// refused by name with the structure, a recovery stage is refused as a marginal fit even where it
+/// lists the structure (it was routed to rtr's fitter before issue #314), and a direct call of a
+/// single-level optimizer still refuses a structured plan.
 #[test]
-fn only_rtr_fits_a_structured_plan() {
+fn a_structure_is_fitted_by_exactly_the_optimizers_the_catalog_lists_for_it() {
     let policy = RuntimePolicy::default();
     let config = short_fit();
     let settings = any_fit::LatentStructureSettings::default();
-    for (plan, population) in [occasion_plan(), group_plan(), group_occasion_plan()] {
+    for (plan, population) in [
+        occasion_plan(),
+        group_plan(),
+        group_occasion_plan(),
+        group_chain_plan(),
+    ] {
         let structure = mantra_engine::latent_structure(&plan, "test").unwrap();
         for optimizer in OptimizerKind::ALL {
-            if optimizer == OptimizerKind::Rtr {
-                continue;
+            let resolved = AnyFitConfig::resolve(optimizer, &plan, &policy, &config, &settings);
+            if !optimizer.fits_marginal_objective() {
+                let error = resolved.unwrap_err();
+                assert!(
+                    matches!(&error, MantraError::Validation(m)
+                        if m.contains(optimizer.name()) && m.contains("fit_stage")),
+                    "{optimizer:?}: {error}"
+                );
+            } else if optimizer.spec().latent_structures.contains(&structure) {
+                let resolved = resolved.unwrap();
+                assert_eq!(resolved.optimizer(), optimizer);
+                assert_eq!(resolved.latent_structure(), structure);
+            } else {
+                let error = resolved.unwrap_err();
+                assert!(
+                    matches!(&error, MantraError::Unsupported(m)
+                        if m.contains(optimizer.name()) && m.contains(structure.name())),
+                    "{optimizer:?}: {error}"
+                );
             }
-            let error =
-                AnyFitConfig::resolve(optimizer, &plan, &policy, &config, &settings).unwrap_err();
-            assert!(
-                matches!(&error, MantraError::Unsupported(m)
-                    if m.contains(optimizer.name()) && m.contains(structure.name())),
-                "{optimizer:?}: {error}"
-            );
         }
-        let error = fit_with_optimizer(OptimizerKind::Rtr, &plan, &population, &policy, &config)
+        let error = fit_with_optimizer(OptimizerKind::Bfgs, &plan, &population, &policy, &config)
             .unwrap_err();
         assert!(
             matches!(&error, MantraError::Unsupported(m) if m.contains(structure.name())),
             "{error}"
         );
+    }
+}
+
+/// `fit_any` with each optimizer a structure lists runs that structure's fitter with it, bit for
+/// bit what the structure's own entry point computes, and the result names the optimizer; a fit
+/// is bitwise independent of the thread count (issue #314).
+#[test]
+fn every_listed_optimizer_runs_its_structures_fitter_bit_for_bit_at_any_thread_count() {
+    let config = short_fit();
+    let settings = any_fit::LatentStructureSettings::default();
+    let at = |threads: usize| RuntimePolicy {
+        num_threads: Some(threads),
+        ..RuntimePolicy::default()
+    };
+    for (plan, population) in [
+        occasion_plan(),
+        group_plan(),
+        group_occasion_plan(),
+        group_chain_plan(),
+    ] {
+        let structure = mantra_engine::latent_structure(&plan, "test").unwrap();
+        for optimizer in OptimizerKind::ALL.into_iter().filter(|kind| {
+            *kind != OptimizerKind::Rtr
+                && kind.fits_marginal_objective()
+                && !kind.is_population_search()
+                && kind.spec().latent_structures.contains(&structure)
+        }) {
+            let any = fit_any(optimizer, &plan, &population, &at(1), &config, &settings).unwrap();
+            let direct: AnyFitResult = match structure {
+                LatentStructure::Occasion => occasion_fit::fit_occasion(
+                    optimizer,
+                    &plan,
+                    &population,
+                    &at(1),
+                    &occasion_fit::OccasionFitConfig {
+                        fit: config.clone(),
+                        inner: occasion_fit::OccasionInnerTreatment::WarmStartWithPredictor,
+                        logdet_gradient:
+                            mantra_information::LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
+                                step: 1e-4,
+                            },
+                        metric_density: Default::default(),
+                    },
+                )
+                .unwrap()
+                .into(),
+                LatentStructure::Group => group_fit::fit_group(
+                    optimizer,
+                    &plan,
+                    &population,
+                    &at(1),
+                    &group_fit::GroupFitConfig {
+                        fit: config.clone(),
+                        logdet_step: 1e-4,
+                    },
+                )
+                .unwrap()
+                .into(),
+                LatentStructure::GroupOccasion => group_occasion_fit::fit_group_occasion(
+                    optimizer,
+                    &plan,
+                    &population,
+                    &at(1),
+                    &group_occasion_fit::GroupOccasionFitConfig {
+                        fit: config.clone(),
+                        logdet_step: 1e-4,
+                    },
+                )
+                .unwrap()
+                .into(),
+                LatentStructure::GroupChain => group_chain_fit::fit_group_chain(
+                    optimizer,
+                    &plan,
+                    &population,
+                    &at(1),
+                    &group_chain_fit::GroupChainFitConfig {
+                        fit: config.clone(),
+                        logdet_step: 1e-4,
+                    },
+                )
+                .unwrap()
+                .into(),
+                LatentStructure::SingleLevel => unreachable!(),
+            };
+            assert!(
+                any.optimizer()
+                    .starts_with(&format!("{}[", optimizer.name())),
+                "{}",
+                any.optimizer()
+            );
+            same(&any, direct);
+            let four = fit_any(optimizer, &plan, &population, &at(4), &config, &settings).unwrap();
+            same(&any, four);
+        }
     }
 }
 
@@ -667,12 +779,55 @@ fn a_request_the_structured_fitters_would_not_read_is_refused() {
         error.to_string().contains("a fixed-effect metric"),
         "{error}"
     );
+    // Issue #314: rbfgs steps a group fit in the expected-information metric, whose fixed-effect
+    // block it reads; bfgs steps in none.
+    let conditional = FitConfig {
+        fixed_effect_metric: FixedEffectMetric::ConditionalGaussNewton,
+        ..short_fit()
+    };
+    assert!(AnyFitConfig::resolve(
+        OptimizerKind::Rbfgs,
+        &group,
+        &policy,
+        &conditional,
+        &Default::default()
+    )
+    .is_ok());
+    let error = AnyFitConfig::resolve(
+        OptimizerKind::Bfgs,
+        &group,
+        &policy,
+        &conditional,
+        &Default::default(),
+    )
+    .unwrap_err();
+    assert!(
+        error.to_string().contains("a fixed-effect metric") && error.to_string().contains("bfgs"),
+        "{error}"
+    );
 
     let (occasion, _) = occasion_plan();
+    // Issue #314: an occasion fit that steps in no metric reads no metric density.
+    let error = AnyFitConfig::resolve(OptimizerKind::Bfgs, &occasion, &policy, &config, &dense)
+        .unwrap_err();
+    assert!(
+        error.to_string().contains("an occasion metric density"),
+        "{error}"
+    );
+    assert!(AnyFitConfig::resolve(
+        OptimizerKind::NaturalGradient,
+        &occasion,
+        &policy,
+        &config,
+        &dense
+    )
+    .is_ok());
     // The occasion fitter reads its inner treatment and its metric's fixed-effect block.
     assert!(AnyFitConfig::resolve(OptimizerKind::Rtr, &occasion, &policy, &config, &inner).is_ok());
     match AnyFitConfig::resolve(OptimizerKind::Rtr, &occasion, &policy, &config, &dense).unwrap() {
-        AnyFitConfig::Occasion(resolved) => assert_eq!(
+        AnyFitConfig::Occasion {
+            config: resolved, ..
+        } => assert_eq!(
             resolved.metric_density,
             occasion_fit::OccasionMetricDensity::Dense
         ),

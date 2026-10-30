@@ -7,6 +7,7 @@
 //! primitives in `rtr.rs`, not this loop.
 
 use crate::block_evaluations::{BlockEvaluation, BlockEvaluations};
+use crate::chart_units::ChartUnit;
 use crate::rbfgs::riemannian_inner_product;
 use crate::rtr::{
     cauchy_point_fallback, curvature_disagreement_ratio_from_product, rtr_plateau_converged,
@@ -69,6 +70,26 @@ pub(crate) trait TrustRegionProblem {
     fn objective_noise_floor(&self) -> f64 {
         0.0
     }
+}
+
+/// The metric a structured fit's problem carries (issue #314): the expected information its
+/// fitter assembles, or the identity, for an optimizer that reads no metric (`euclidean`, `bfgs`,
+/// `lbfgs`), which then never pays for an assembly.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ProblemMetric {
+    ExpectedInformation,
+    Identity,
+}
+
+/// The `dimension`-square identity, as a metric and as its own Cholesky factor.
+pub(crate) fn identity_metric(dimension: usize) -> Vec<Vec<f64>> {
+    (0..dimension)
+        .map(|i| {
+            (0..dimension)
+                .map(|j| if i == j { 1.0 } else { 0.0 })
+                .collect()
+        })
+        .collect()
 }
 
 /// How a trust-region fit ended.
@@ -450,7 +471,7 @@ pub(crate) fn sr1_update(b: &mut [Vec<f64>], s: &[f64], y: &[f64]) {
 /// closure (objective, gradient and Hessian in one evaluation), the warm-start cache the closure
 /// reads, and its coordinate chart.
 pub(crate) trait LatentClosure {
-    type Cache;
+    type Cache: Clone;
     type Closure;
 
     fn evaluate(&self, model: &ExecutableModelPlan, cache: &Self::Cache) -> Result<Self::Closure>;
@@ -470,6 +491,20 @@ pub(crate) trait LatentClosure {
     /// What the closure says of each of its blocks (issue #276): whether a factorization behind
     /// its terms was damped and whether a mode search behind them stopped short.
     fn blocks(closure: &Self::Closure) -> Vec<BlockEvaluation>;
+    /// The runtime policy the closure is evaluated under.
+    fn policy(&self) -> &mantra_model::RuntimePolicy;
+    /// Each coordinate's chart unit at `model`, in the fitter's point order (issue #278).
+    fn chart_units(&self, model: &ExecutableModelPlan) -> Result<Vec<ChartUnit>>;
+    /// The expected-information metric at `model` before any ridge or prior, in the fitter's
+    /// point order (issue #314: what `fisher`, `natural-gradient` and `rbfgs` step in), its
+    /// fixed-effect block under `config.fixed_effect_metric`, conditional modes seeded from
+    /// `cache`.
+    fn expected_metric(
+        &self,
+        model: &ExecutableModelPlan,
+        cache: &Self::Cache,
+        config: &FitConfig,
+    ) -> Result<Vec<Vec<f64>>>;
 }
 
 /// What a Laplace closure differentiates exactly and what it does not: the gradient is the whole
@@ -507,12 +542,15 @@ pub(crate) fn model_hessian(exact: &[Vec<f64>], estimate: &[Vec<f64>]) -> OwnedD
     )
 }
 
-/// A [`LatentClosure`] as a trust-region problem under the identity metric: acceptance always uses
-/// the exact closure objective, so the absent preconditioner changes the path, never the fitted
-/// point. The model Hessian is the closure's conditional-term Hessian plus a secant estimate of
-/// the log-determinant curvature it leaves out.
-pub(crate) struct IdentityMetricProblem<'a, S: LatentClosure> {
+/// A [`LatentClosure`] as a trust-region or line-search problem. Acceptance always uses the exact
+/// closure objective, so the preconditioner changes the path, never the fitted point. The metric
+/// is the identity (`rtr` and the optimizers that read no metric), or the structure's expected
+/// information (issue #314), refreshed at every adopted point. The model Hessian is the closure's
+/// conditional-term Hessian plus a secant estimate of the log-determinant curvature it leaves out.
+pub(crate) struct LatentClosureProblem<'a, S: LatentClosure> {
     structure: &'a S,
+    /// The fit's configuration where the problem carries the expected-information metric.
+    metric_config: Option<&'a FitConfig>,
     pub(crate) model: ExecutableModelPlan,
     point: Vec<f64>,
     cache: S::Cache,
@@ -521,7 +559,8 @@ pub(crate) struct IdentityMetricProblem<'a, S: LatentClosure> {
     /// Symmetric-rank-one estimate of the log-determinant curvature the closure leaves out,
     /// built from the change of the log-determinant gradient over accepted steps.
     logdet_curvature: Vec<Vec<f64>>,
-    identity: Vec<Vec<f64>>,
+    metric: Vec<Vec<f64>>,
+    metric_factor: Vec<Vec<f64>>,
     /// The fit's covariance pivot floor (`FitConfig::covariance_pivot_floor`).
     covariance_pivot_floor: f64,
     pub(crate) trace: Vec<FitIteration>,
@@ -537,7 +576,9 @@ pub(crate) struct IdentityMetricProblem<'a, S: LatentClosure> {
     pub(crate) closure_evaluations: usize,
 }
 
-impl<'a, S: LatentClosure> IdentityMetricProblem<'a, S> {
+impl<'a, S: LatentClosure> LatentClosureProblem<'a, S> {
+    /// The problem at its start point. `metric_config` is the fit's configuration where the
+    /// problem carries the expected-information metric, `None` for the identity.
     pub(crate) fn start(
         structure: &'a S,
         model: ExecutableModelPlan,
@@ -545,6 +586,7 @@ impl<'a, S: LatentClosure> IdentityMetricProblem<'a, S> {
         mut cache: S::Cache,
         covariance_pivot_floor: f64,
         prior: Option<crate::population_prior::BoundPopulationPrior>,
+        metric_config: Option<&'a FitConfig>,
     ) -> Result<Self> {
         let closure = structure.evaluate(&model, &cache)?;
         let mut evaluations = BlockEvaluations::default();
@@ -556,18 +598,19 @@ impl<'a, S: LatentClosure> IdentityMetricProblem<'a, S> {
             None => 0.0,
         };
         let d = derivatives.gradient.len();
-        let identity = (0..d)
-            .map(|i| (0..d).map(|j| if i == j { 1.0 } else { 0.0 }).collect())
-            .collect();
+        let (metric, metric_factor) =
+            metric_at(structure, metric_config, &model, &cache, &prior, &point)?;
         Ok(Self {
             structure,
+            metric_config,
             model,
             point,
             cache,
             closure,
             derivatives,
             logdet_curvature: vec![vec![0.0; d]; d],
-            identity,
+            metric,
+            metric_factor,
             covariance_pivot_floor,
             trace: Vec::new(),
             evaluations,
@@ -592,6 +635,33 @@ impl<'a, S: LatentClosure> IdentityMetricProblem<'a, S> {
     }
 }
 
+/// A metric and its lower Cholesky factor.
+type MetricAndFactor = (Vec<Vec<f64>>, Vec<Vec<f64>>);
+
+/// The metric of a [`LatentClosureProblem`] at `model` and its factor: the identity, or the
+/// structure's expected information with the prior's metric, factored under the fit ridge.
+fn metric_at<S: LatentClosure>(
+    structure: &S,
+    metric_config: Option<&FitConfig>,
+    model: &ExecutableModelPlan,
+    cache: &S::Cache,
+    prior: &Option<crate::population_prior::BoundPopulationPrior>,
+    point: &[f64],
+) -> Result<MetricAndFactor> {
+    let Some(config) = metric_config else {
+        return Ok((identity_metric(point.len()), identity_metric(point.len())));
+    };
+    let values = structure.expected_metric(model, cache, config)?;
+    crate::metric_assembly::factor_fit_metric(
+        values,
+        &structure.chart_units(model)?,
+        model,
+        prior.as_ref().map(|prior| (prior, point)),
+        config.metric_ridge,
+        "group-level expected-information metric",
+    )
+}
+
 /// A closure's derivatives plus the population prior's gradient and exact Hessian at `point`
 /// (issue #202). The log-determinant gradient a secant model differences stays the closure's.
 fn with_prior(
@@ -613,7 +683,7 @@ fn with_prior(
     Ok(derivatives)
 }
 
-impl<S: LatentClosure> TrustRegionProblem for IdentityMetricProblem<'_, S> {
+impl<S: LatentClosure> TrustRegionProblem for LatentClosureProblem<'_, S> {
     type Candidate = (ExecutableModelPlan, Vec<f64>, S::Closure);
 
     fn point(&self) -> &[f64] {
@@ -630,10 +700,10 @@ impl<S: LatentClosure> TrustRegionProblem for IdentityMetricProblem<'_, S> {
         &self.derivatives.gradient
     }
     fn metric(&self) -> &[Vec<f64>] {
-        &self.identity
+        &self.metric
     }
     fn metric_factor(&self) -> &[Vec<f64>] {
-        &self.identity
+        &self.metric_factor
     }
     fn hessian(&self) -> Box<dyn MatrixFreeOperator + '_> {
         Box::new(model_hessian(
@@ -665,11 +735,35 @@ impl<S: LatentClosure> TrustRegionProblem for IdentityMetricProblem<'_, S> {
     fn commit(&mut self, candidate: Self::Candidate, _iteration: usize) -> Result<()> {
         let (model, point, closure) = candidate;
         let step: Vec<f64> = point.iter().zip(&self.point).map(|(c, x)| c - x).collect();
-        if let Some(prior) = &self.prior {
-            self.prior_value = prior.value(&point)?;
+        let prior_value = match &self.prior {
+            Some(prior) => Some(prior.value(&point)?),
+            None => None,
+        };
+        // The expected metric is computed before anything is replaced, so a point where it cannot
+        // be computed leaves the problem where it was (issue #270).
+        let metric = match self.metric_config {
+            Some(_) => {
+                let mut cache = self.cache.clone();
+                S::record_modes(&closure, &mut cache);
+                Some(metric_at(
+                    self.structure,
+                    self.metric_config,
+                    &model,
+                    &cache,
+                    &self.prior,
+                    &point,
+                )?)
+            }
+            None => None,
+        };
+        if let Some(value) = prior_value {
+            self.prior_value = value;
         }
         (self.model, self.point, self.closure) = (model, point, closure);
         S::record_modes(&self.closure, &mut self.cache);
+        if let Some((metric, factor)) = metric {
+            (self.metric, self.metric_factor) = (metric, factor);
+        }
         let next = with_prior(
             self.structure.derivatives(&self.closure),
             &self.prior,
@@ -690,6 +784,25 @@ impl<S: LatentClosure> TrustRegionProblem for IdentityMetricProblem<'_, S> {
     }
     fn block_curvatures(&self) -> Vec<BlockCurvature> {
         self.structure.block_curvatures(&self.model, &self.closure)
+    }
+}
+
+impl<S: LatentClosure> crate::structured_line_search::StructuredLineSearchProblem
+    for LatentClosureProblem<'_, S>
+{
+    fn line_search_noise_floor(&self) -> f64 {
+        // The prior is computed in closed form: only the likelihood carries evaluation noise.
+        mantra_engine::population_objective_noise_floor(
+            &self.model,
+            self.structure.policy(),
+            S::objective(&self.closure),
+        )
+    }
+    fn fixed_effect_count(&self) -> usize {
+        crate::chart_units::fixed_chart_units(&self.model).len()
+    }
+    fn chart_units(&self) -> Result<Vec<ChartUnit>> {
+        self.structure.chart_units(&self.model)
     }
 }
 

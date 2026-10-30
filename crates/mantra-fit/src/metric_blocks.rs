@@ -323,6 +323,29 @@ impl MetricAssemblyRecords {
     }
 }
 
+/// Whether a structured fit's fixed-effect metric block is the conditional Gauss-Newton one at
+/// the latent modes rather than `fixed`, the `latent = 0` expected block, under `selection`
+/// (issues #190/#191). `Auto` switches where `fixed` is numerically rank-deficient in chart
+/// units, and the switch is counted for the fit's report.
+pub(crate) fn fixed_block_is_conditional(
+    selection: crate::FixedEffectMetric,
+    fixed: &[Vec<f64>],
+    model: &mantra_model::ExecutableModelPlan,
+) -> bool {
+    match selection {
+        crate::FixedEffectMetric::EtaZeroExpected => false,
+        crate::FixedEffectMetric::ConditionalGaussNewton => true,
+        crate::FixedEffectMetric::Auto => {
+            let switched = crate::fixed_effect_metric_is_degenerate(
+                fixed,
+                &crate::chart_units::fixed_chart_units(model),
+            );
+            record_auto_fixed_metric_assembly(switched);
+            switched
+        }
+    }
+}
+
 pub(crate) fn record_auto_fixed_metric_assembly(switched: bool) {
     AUTO_FIXED_METRIC_ASSEMBLIES.with(|c| {
         let mut counts = c.borrow_mut();
@@ -661,6 +684,83 @@ pub(crate) fn expected_block_with_uninformed_coordinates_lifted(
         values[c][c] = complete[c];
     }
     Ok(values)
+}
+
+/// In a dense metric, gives each coordinate of the covariance block over `range` that the expected
+/// information does not inform ([`uninformed_coordinates`], in chart units) the information its
+/// effects would carry if observed (`complete`, one entry per coordinate of the block): the rule
+/// [`expected_block_with_uninformed_coordinates_lifted`] applies to the occasion fitter's blocks
+/// (issue #278), for the group-level fits' expected metric (issue #314). `units` are the whole
+/// metric's.
+pub(crate) fn lift_uninformed_in_block(
+    metric: &mut [Vec<f64>],
+    range: std::ops::Range<usize>,
+    units: &[ChartUnit],
+    complete: impl FnOnce() -> Result<Vec<f64>>,
+) -> Result<()> {
+    if range.is_empty() {
+        return Ok(());
+    }
+    let block: Vec<Vec<f64>> = range
+        .clone()
+        .map(|i| range.clone().map(|j| metric[i][j]).collect())
+        .collect();
+    let uninformed = uninformed_coordinates(&block, &units[range.clone()]);
+    if uninformed.is_empty() {
+        return Ok(());
+    }
+    let complete = complete()?;
+    for c in uninformed {
+        metric[range.start + c][range.start + c] = complete[c];
+    }
+    Ok(())
+}
+
+/// The lower Cholesky factor of a group tier's covariance, for
+/// [`covariance_random_effect_information`].
+pub(crate) fn group_tier_lower(model: &ExecutableModelPlan, tier: usize) -> Result<Vec<Vec<f64>>> {
+    let tier = model
+        .group_chain
+        .get(tier)
+        .ok_or_else(|| MantraError::Validation("the plan has no such group tier".into()))?;
+    mantra_model::cholesky(&tier.sigma_group).map_err(|_| {
+        MantraError::Numerical("a group tier's covariance is not positive definite".into())
+    })
+}
+
+/// How many group effect vectors each tier of `model`'s group chain has in `population`.
+pub(crate) fn group_tier_counts(
+    model: &ExecutableModelPlan,
+    population: &mantra_data::SegmentedPopulation,
+) -> Result<Vec<usize>> {
+    Ok(
+        mantra_engine::group_membership::resolve_group_membership(model, population)?
+            .tier_labels
+            .iter()
+            .map(Vec::len)
+            .collect(),
+    )
+}
+
+/// How many occasion and period effect vectors `population` carries under `model`'s rules.
+pub(crate) fn occasion_and_period_counts(
+    model: &ExecutableModelPlan,
+    population: &mantra_data::SegmentedPopulation,
+) -> Result<(usize, usize)> {
+    let (mut occasions, mut periods) = (0, 0);
+    for subject in &population.subjects {
+        let (schedule, period) =
+            mantra_engine::occasions::build_subject_schedules_with_period(model, subject)?;
+        occasions += schedule.groups.len();
+        if let Some(period) = period {
+            periods += period
+                .by_occasion
+                .iter()
+                .map(|occasion| occasion.groups.len())
+                .sum::<usize>();
+        }
+    }
+    Ok((occasions, periods))
 }
 
 /// Counts in `assemblies` whether a block the occasion fitter leaves to the metric ridge (its

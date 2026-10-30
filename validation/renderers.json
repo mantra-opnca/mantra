@@ -295,6 +295,14 @@
   "write": true
  },
  {
+  "script": "render_structured_optimizers.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/structured_optimizers/reports/structured_optimizers.json"
+  ]
+ },
+ {
   "script": "render_occasion_metric_density.py",
   "args": [],
   "write": true,

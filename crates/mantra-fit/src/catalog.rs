@@ -154,9 +154,11 @@ pub struct OptimizerSpec {
     pub marginal_approximation: bool,
     /// The population objective it optimizes (issue #305).
     pub objective: ObjectiveSupport,
-    /// The latent structures it fits (issue #185): `rtr` names each structure's trust-region
-    /// fitter; the first-order recovery step fits single-level and occasion-level plans (issue
-    /// #315); every other optimizer fits single-level plans only.
+    /// The latent structures it fits (issue #185). On a structured plan the structure's fitter
+    /// runs it: `rtr` steps its trust region, the line-search optimizers step the same exact
+    /// objective (issue #314), the first-order recovery step fits single-level and occasion-level
+    /// plans as a stage (issue #315). An optimizer is listed for a structure only where it reaches
+    /// `rtr`'s optimum on that structure's fixtures (`tests/structured_optimizers.rs`).
     pub latent_structures: &'static [mantra_engine::LatentStructure],
 }
 
@@ -166,6 +168,14 @@ const SINGLE_LEVEL: &[mantra_engine::LatentStructure] =
 const SINGLE_LEVEL_AND_OCCASION: &[mantra_engine::LatentStructure] = &[
     mantra_engine::LatentStructure::SingleLevel,
     mantra_engine::LatentStructure::Occasion,
+];
+
+/// A single-level plan and the two group structures without occasions (issue #314: where `rbfgs`
+/// reaches `rtr`'s optimum).
+const SINGLE_LEVEL_AND_GROUPS: &[mantra_engine::LatentStructure] = &[
+    mantra_engine::LatentStructure::SingleLevel,
+    mantra_engine::LatentStructure::Group,
+    mantra_engine::LatentStructure::GroupChain,
 ];
 
 /// One entry per [`OptimizerKind`], in declaration order.
@@ -184,7 +194,7 @@ static CATALOG: [OptimizerSpec; 13] = [
         adaptive_curvature: false,
         marginal_approximation: true,
         objective: ObjectiveSupport::MarginalIntegral,
-        latent_structures: SINGLE_LEVEL,
+        latent_structures: SINGLE_LEVEL_AND_OCCASION,
     },
     OptimizerSpec {
         kind: OptimizerKind::Fisher,
@@ -232,7 +242,7 @@ static CATALOG: [OptimizerSpec; 13] = [
         adaptive_curvature: false,
         marginal_approximation: true,
         objective: ObjectiveSupport::MarginalIntegral,
-        latent_structures: SINGLE_LEVEL,
+        latent_structures: &mantra_engine::LatentStructure::ALL,
     },
     OptimizerSpec {
         kind: OptimizerKind::Lbfgs,
@@ -248,7 +258,7 @@ static CATALOG: [OptimizerSpec; 13] = [
         adaptive_curvature: false,
         marginal_approximation: true,
         objective: ObjectiveSupport::MarginalIntegral,
-        latent_structures: SINGLE_LEVEL,
+        latent_structures: &mantra_engine::LatentStructure::ALL,
     },
     OptimizerSpec {
         kind: OptimizerKind::Rbfgs,
@@ -264,7 +274,7 @@ static CATALOG: [OptimizerSpec; 13] = [
         adaptive_curvature: false,
         marginal_approximation: true,
         objective: ObjectiveSupport::MarginalIntegral,
-        latent_structures: SINGLE_LEVEL,
+        latent_structures: SINGLE_LEVEL_AND_GROUPS,
     },
     OptimizerSpec {
         kind: OptimizerKind::Rtr,
@@ -318,7 +328,7 @@ static CATALOG: [OptimizerSpec; 13] = [
         adaptive_curvature: false,
         marginal_approximation: true,
         objective: ObjectiveSupport::MarginalIntegral,
-        latent_structures: SINGLE_LEVEL,
+        latent_structures: &mantra_engine::LatentStructure::ALL,
     },
     OptimizerSpec {
         kind: OptimizerKind::CmaEs,
@@ -334,7 +344,7 @@ static CATALOG: [OptimizerSpec; 13] = [
         adaptive_curvature: false,
         marginal_approximation: true,
         objective: ObjectiveSupport::MarginalIntegral,
-        latent_structures: SINGLE_LEVEL,
+        latent_structures: &mantra_engine::LatentStructure::ALL,
     },
     OptimizerSpec {
         kind: OptimizerKind::Multistart,
@@ -350,7 +360,7 @@ static CATALOG: [OptimizerSpec; 13] = [
         adaptive_curvature: false,
         marginal_approximation: true,
         objective: ObjectiveSupport::MarginalIntegral,
-        latent_structures: SINGLE_LEVEL,
+        latent_structures: &mantra_engine::LatentStructure::ALL,
     },
     OptimizerSpec {
         kind: OptimizerKind::FullFisherRaoTrustRegion,

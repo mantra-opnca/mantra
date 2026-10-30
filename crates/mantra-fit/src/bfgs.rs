@@ -124,6 +124,103 @@ pub fn compute_lbfgs_direction(g: &[f64], history: &[(Vec<f64>, Vec<f64>, f64)])
     res.iter().map(|v| -v).collect()
 }
 
+/// The curvature state of a Euclidean quasi-Newton optimizer: a dense Powell-damped BFGS pair
+/// (inverse Hessian `h`, Hessian `b`) or a limited-memory L-BFGS history. Shared by the
+/// single-level loop below and the structured line search (issue #314), so both take the same
+/// steps from the same gradients.
+pub(crate) enum QuasiNewton {
+    Dense {
+        h: Vec<Vec<f64>>,
+        b: Vec<Vec<f64>>,
+    },
+    Limited {
+        history: Vec<(Vec<f64>, Vec<f64>, f64)>,
+        capacity: usize,
+    },
+}
+
+impl QuasiNewton {
+    /// A fresh state over `dim` coordinates: dense BFGS from the identity, or an empty L-BFGS
+    /// history of at most `limited` pairs.
+    pub(crate) fn new(dim: usize, limited: Option<usize>) -> Self {
+        match limited {
+            Some(capacity) => Self::Limited {
+                history: Vec::new(),
+                capacity,
+            },
+            None => Self::Dense {
+                h: eye(dim),
+                b: eye(dim),
+            },
+        }
+    }
+
+    /// The step direction `p` at gradient `g` and `g . p`; the steepest-descent direction where
+    /// the quasi-Newton one is not a descent direction.
+    pub(crate) fn direction(&self, g: &[f64]) -> (Vec<f64>, f64) {
+        let p: Vec<f64> = match self {
+            Self::Limited { history, .. } => compute_lbfgs_direction(g, history),
+            Self::Dense { h, .. } => mat_vec(h, g).iter().map(|v| -v).collect(),
+        };
+        let g_dot_p = dot(g, &p);
+        if g_dot_p >= 0.0 {
+            let fallback: Vec<f64> = g.iter().map(|v| -v).collect();
+            let fallback_dot = dot(g, &fallback);
+            (fallback, fallback_dot)
+        } else {
+            (p, g_dot_p)
+        }
+    }
+
+    /// The Powell-damped update from the step `s` and the gradient change `y` over it.
+    pub(crate) fn update(&mut self, s_k: Vec<f64>, y_k: Vec<f64>) {
+        let s_dot_y = dot(&s_k, &y_k);
+        let s_norm_sq = dot(&s_k, &s_k);
+        if s_norm_sq <= 1e-20 {
+            return;
+        }
+        match self {
+            Self::Limited { history, capacity } => {
+                let r_k = if s_dot_y > 1e-8 {
+                    y_k
+                } else {
+                    let theta = 0.8 * s_norm_sq / (s_norm_sq - s_dot_y);
+                    y_k.iter()
+                        .zip(&s_k)
+                        .map(|(y, s)| theta * y + (1.0 - theta) * s)
+                        .collect()
+                };
+                let s_dot_r = dot(&s_k, &r_k);
+                if s_dot_r > 1e-12 {
+                    if history.len() >= *capacity {
+                        history.remove(0);
+                    }
+                    history.push((s_k, r_k, 1.0 / s_dot_r));
+                }
+            }
+            Self::Dense { h, b } => {
+                let bs = mat_vec(b, &s_k);
+                let s_dot_bs = dot(&s_k, &bs);
+                let r_k = if s_dot_y >= 0.2 * s_dot_bs {
+                    y_k
+                } else {
+                    let th = (0.8 * s_dot_bs) / (s_dot_bs - s_dot_y).max(1e-12);
+                    y_k.iter()
+                        .zip(&bs)
+                        .map(|(y, b)| th * y + (1.0 - th) * b)
+                        .collect()
+                };
+                let s_dot_r = dot(&s_k, &r_k);
+                if s_dot_r > 1e-12 && s_dot_bs > 1e-12 {
+                    *b = update_b(b, &bs, s_dot_bs, &r_k, s_dot_r);
+                    let rho = 1.0 / s_dot_r;
+                    *h = update_h(h, &s_k, &r_k, rho);
+                }
+            }
+        }
+    }
+}
+
 /// Runs quasi-Newton optimization (either dense BFGS or limited-memory L-BFGS with Powell damping).
 pub(crate) fn run_quasi_newton(
     initial: &ExecutableModelPlan,
@@ -162,9 +259,7 @@ fn quasi_newton_episode(
     let mut x_k = coordinates.to_vec();
     let dim = x_k.len();
 
-    let mut h_k = eye(dim);
-    let mut b_k = eye(dim);
-    let mut lbfgs_history: Vec<(Vec<f64>, Vec<f64>, f64)> = Vec::new();
+    let mut quasi_newton = QuasiNewton::new(dim, is_limited_memory.then_some(history_size));
 
     // Issue #138: `run.gradient` records this (already-accepted) point's mode sensitivity for the
     // first outer iteration's line-search trials below, as in `run_descent`. At a point the
@@ -202,22 +297,8 @@ fn quasi_newton_episode(
             ));
         }
 
-        // Determine descent direction p_k such that candidate is x_k + alpha * p_k
-        let p_k: Vec<f64> = if is_limited_memory {
-            compute_lbfgs_direction(&g_k, &lbfgs_history)
-        } else {
-            mat_vec(&h_k, &g_k).iter().map(|v| -v).collect()
-        };
-
-        // Ensure p_k is a descent direction
-        let g_dot_p = dot(&g_k, &p_k);
-        let (p_k, g_dot_p) = if g_dot_p >= 0.0 {
-            let fallback: Vec<f64> = g_k.iter().map(|v| -v).collect();
-            let fallback_dot = dot(&g_k, &fallback);
-            (fallback, fallback_dot)
-        } else {
-            (p_k, g_dot_p)
-        };
+        // Descent direction p_k such that the candidate is x_k + alpha * p_k
+        let (p_k, g_dot_p) = quasi_newton.direction(&g_k);
 
         // Backtracking line search with Armijo condition
         let search = armijo_backtrack(run, line_search, config.initial_step, g_dot_p, |alpha| {
@@ -276,50 +357,7 @@ fn quasi_newton_episode(
                 }
             };
             let y_k: Vec<f64> = next_g.iter().zip(&g_k).map(|(ng, g)| ng - g).collect();
-
-            let s_dot_y = dot(&s_k, &y_k);
-            let s_norm_sq = dot(&s_k, &s_k);
-
-            if s_norm_sq > 1e-20 {
-                if is_limited_memory {
-                    let r_k = if s_dot_y > 1e-8 {
-                        y_k
-                    } else {
-                        let theta = 0.8 * s_norm_sq / (s_norm_sq - s_dot_y);
-                        y_k.iter()
-                            .zip(&s_k)
-                            .map(|(y, s)| theta * y + (1.0 - theta) * s)
-                            .collect()
-                    };
-                    let s_dot_r = dot(&s_k, &r_k);
-                    if s_dot_r > 1e-12 {
-                        if lbfgs_history.len() >= history_size {
-                            lbfgs_history.remove(0);
-                        }
-                        lbfgs_history.push((s_k, r_k, 1.0 / s_dot_r));
-                    }
-                } else {
-                    let bs = mat_vec(&b_k, &s_k);
-                    let s_dot_bs = dot(&s_k, &bs);
-                    let (_, r_k) = if s_dot_y >= 0.2 * s_dot_bs {
-                        (1.0, y_k)
-                    } else {
-                        let th = (0.8 * s_dot_bs) / (s_dot_bs - s_dot_y).max(1e-12);
-                        let r: Vec<f64> = y_k
-                            .iter()
-                            .zip(&bs)
-                            .map(|(y, b)| th * y + (1.0 - th) * b)
-                            .collect();
-                        (th, r)
-                    };
-                    let s_dot_r = dot(&s_k, &r_k);
-                    if s_dot_r > 1e-12 && s_dot_bs > 1e-12 {
-                        b_k = update_b(&b_k, &bs, s_dot_bs, &r_k, s_dot_r);
-                        let rho = 1.0 / s_dot_r;
-                        h_k = update_h(&h_k, &s_k, &r_k, rho);
-                    }
-                }
-            }
+            quasi_newton.update(s_k, y_k);
 
             run.set_point(next);
             x_k = next_x;

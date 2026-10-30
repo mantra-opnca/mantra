@@ -171,7 +171,7 @@ pub struct PopulationGradientDecomposition {
 /// `omega_free_dimension()`, not `eta_dimension()`, so a replica contributes no coordinate of its
 /// own (issues #98/#186) — this count must match `OmegaPrecomputedDerivatives::for_omega`'s own
 /// `m` exactly, since callers size `theta_dim` from this function independently of `for_omega`.
-pub(crate) fn theta_parameter_names(model: &ExecutableModelPlan) -> Vec<String> {
+pub fn theta_parameter_names(model: &ExecutableModelPlan) -> Vec<String> {
     // Issue #199: a held-nonzero structural/residual parameter has no fitting coordinate — name
     // only the free ones. `joint_blocks_from`'s own theta assembly (via
     // `free_theta_prefix_positions`) selects the identical set, in the identical order, from the

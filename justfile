@@ -1026,6 +1026,14 @@ occasion-first-order-k181:
     python3 validation/scripts/occasion_first_order_k181.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_occasion_first_order.py .
 
+# Issue #314: every optimizer that fits a marginal objective, on each latent structure's acceptance cohort,
+# against rtr's fit of the same cohort; the renderer fails unless the catalog's latent_structures is exactly
+# what the fits reach. On demand (a few minutes).
+structured-optimizers:
+    cargo build --release -p mantra-fit --example structured_optimizers_study
+    cargo run -q --release -p mantra-fit --example structured_optimizers_study -- .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_structured_optimizers.py .
+
 # Issue #185: the occasion fit's metric, block-diagonal against dense, on the preregistered fixtures
 # (validation/occasion_metric_density/preregistration.json), one fit at a time; the rule written there decides
 # the default. Raw fits stay under target/occasion_metric_density/. On demand.

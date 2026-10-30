@@ -128,7 +128,7 @@ fn rbfgs_episode(
     let mut grad_norm = riemannian_norm(&g_0, &grad_riemann);
 
     // Inverse Hessian operator H_0: T_{x_0}M -> T_{x_0}M initialized to identity
-    let mut h_k = identity_matrix(d);
+    let mut operator = RiemannianBfgs::new(d);
 
     let mut converged = (grad_norm < config.gradient_tolerance).then_some(EpisodeStop::Gradient);
 
@@ -151,30 +151,9 @@ fn rbfgs_episode(
             ));
         }
 
-        // Search direction p_k = -H_k grad_riemann in T_{x_k}M
-        let mut p_k = vec![0.0; d];
-        for i in 0..d {
-            let mut sum = 0.0;
-            for j in 0..d {
-                sum += h_k[i][j] * grad_riemann[j];
-            }
-            p_k[i] = -sum;
-        }
-
-        // Inner product <grad_riemann, p_k>_G = grad_coords^T * p_k
-        let mut g_dot_p = dot_product(&grad_coords, &p_k);
-
-        // Safeguard: if not a descent direction due to numerical drift, reset H_k to identity
-        if g_dot_p >= 0.0 {
-            h_k = identity_matrix(d);
-            for i in 0..d {
-                p_k[i] = -grad_riemann[i];
-            }
-            g_dot_p = dot_product(&grad_coords, &p_k);
-            if g_dot_p >= 0.0 {
-                g_dot_p = -1e-8;
-            }
-        }
+        // Search direction p_k = -H_k grad_riemann in T_{x_k}M, reset to steepest descent where
+        // numerical drift left it ascending.
+        let (p_k, g_dot_p) = operator.direction(&grad_coords, &grad_riemann);
 
         // Backtracking line search with Armijo condition along retraction R_{x_k}(alpha * p_k)
         let search = armijo_backtrack(run, line_search, config.initial_step, g_dot_p, |alpha| {
@@ -297,42 +276,110 @@ fn rbfgs_episode(
         // --- Riemannian BFGS Update via Isometric Vector Transport ---
         // Tangent step in T_{x_k}M: alpha * p_k
         let step_k: Vec<f64> = p_k.iter().map(|&p| accepted_alpha * p).collect();
+        if let Err(error) = operator.update(
+            &lower_k,
+            &next_g,
+            &next_lower,
+            &step_k,
+            &grad_riemann,
+            &next_grad_riemann,
+        ) {
+            return Ok(match converged {
+                // Converged at the new point: the transport was for a step it will not take.
+                Some(stop) => {
+                    run.set_point(next);
+                    EpisodeEnd::new(true, None, stop)
+                }
+                None => {
+                    run.stop_at_accepted_point(Some(next), &error);
+                    EpisodeEnd::new(false, None, EpisodeStop::StoppedAtAcceptedPoint)
+                }
+            });
+        }
 
-        // Transport step_k to T_{x_{k+1}}M: s_k = T_{k -> k+1}(step_k)
-        let s_k = match transport_forward(&lower_k, &next_lower, &step_k) {
-            Ok(s) => s,
-            Err(error) => {
-                return Ok(match converged {
-                    // Converged at the new point: the transport was for a step it will not take.
-                    Some(stop) => {
-                        run.set_point(next);
-                        EpisodeEnd::new(true, None, stop)
-                    }
-                    None => {
-                        run.stop_at_accepted_point(Some(next), &error);
-                        EpisodeEnd::new(false, None, EpisodeStop::StoppedAtAcceptedPoint)
-                    }
-                });
+        // Advance iterates
+        run.set_point(next);
+        coordinates = next_coords;
+        x_k = next_x;
+        grad_coords = next_grad_coords;
+        grad_riemann = next_grad_riemann;
+        grad_norm = next_grad_norm;
+        lower_k = next_lower;
+    }
+
+    Ok(match converged {
+        Some(stop) => EpisodeEnd::new(true, None, stop),
+        None => EpisodeEnd::new(false, None, EpisodeStop::Budget),
+    })
+}
+
+/// The Riemannian inverse-Hessian operator of R-BFGS, carried between tangent spaces by the
+/// isometric transport of the metric's Cholesky factors. Shared by the single-level loop above
+/// and the structured line search (issue #314).
+pub(crate) struct RiemannianBfgs {
+    h_k: Vec<Vec<f64>>,
+}
+
+impl RiemannianBfgs {
+    /// The identity operator over `d` coordinates.
+    pub(crate) fn new(d: usize) -> Self {
+        Self {
+            h_k: identity_matrix(d),
+        }
+    }
+
+    /// `p = -H grad_riemann` and `<grad_riemann, p>_G = grad_coords . p`; where that is not a
+    /// descent direction the operator is reset to the identity and `p = -grad_riemann`.
+    pub(crate) fn direction(
+        &mut self,
+        grad_coords: &[f64],
+        grad_riemann: &[f64],
+    ) -> (Vec<f64>, f64) {
+        let d = grad_riemann.len();
+        let mut p_k = vec![0.0; d];
+        for i in 0..d {
+            let mut sum = 0.0;
+            for j in 0..d {
+                sum += self.h_k[i][j] * grad_riemann[j];
             }
-        };
+            p_k[i] = -sum;
+        }
+
+        // Inner product <grad_riemann, p_k>_G = grad_coords^T * p_k
+        let mut g_dot_p = dot_product(grad_coords, &p_k);
+
+        // Safeguard: if not a descent direction due to numerical drift, reset H_k to identity
+        if g_dot_p >= 0.0 {
+            self.h_k = identity_matrix(d);
+            for i in 0..d {
+                p_k[i] = -grad_riemann[i];
+            }
+            g_dot_p = dot_product(grad_coords, &p_k);
+            if g_dot_p >= 0.0 {
+                g_dot_p = -1e-8;
+            }
+        }
+        (p_k, g_dot_p)
+    }
+
+    /// The update across the accepted tangent step `step_k` at `x_k` (factor `lower_k`) to
+    /// `x_{k+1}` (metric `next_g`, factor `next_lower`), from the Riemannian gradients at both.
+    /// An error is a transport that could not be formed; the operator is then unchanged.
+    pub(crate) fn update(
+        &mut self,
+        lower_k: &[Vec<f64>],
+        next_g: &[Vec<f64>],
+        next_lower: &[Vec<f64>],
+        step_k: &[f64],
+        grad_riemann: &[f64],
+        next_grad_riemann: &[f64],
+    ) -> Result<()> {
+        let d = step_k.len();
+        // Transport step_k to T_{x_{k+1}}M: s_k = T_{k -> k+1}(step_k)
+        let s_k = transport_forward(lower_k, next_lower, step_k)?;
 
         // Transport grad_riemann to T_{x_{k+1}}M: g_k^{trans} = T_{k -> k+1}(grad_riemann)
-        let g_trans = match transport_forward(&lower_k, &next_lower, &grad_riemann) {
-            Ok(g) => g,
-            Err(error) => {
-                return Ok(match converged {
-                    // Converged at the new point: the transport was for a step it will not take.
-                    Some(stop) => {
-                        run.set_point(next);
-                        EpisodeEnd::new(true, None, stop)
-                    }
-                    None => {
-                        run.stop_at_accepted_point(Some(next), &error);
-                        EpisodeEnd::new(false, None, EpisodeStop::StoppedAtAcceptedPoint)
-                    }
-                });
-            }
-        };
+        let g_trans = transport_forward(lower_k, next_lower, grad_riemann)?;
 
         // Riemannian gradient difference in T_{x_{k+1}}M: y_k = grad_{k+1} - g_k^{trans}
         let y_k: Vec<f64> = next_grad_riemann
@@ -342,7 +389,7 @@ fn rbfgs_episode(
             .collect();
 
         // Transport inverse Hessian operator: \tilde{H}_k = T H_k T^{-1}
-        let h_tilde = match transport_operator(&h_k, &lower_k, &next_lower) {
+        let h_tilde = match transport_operator(&self.h_k, lower_k, next_lower) {
             Ok(h) => h,
             Err(_) => identity_matrix(d),
         };
@@ -351,8 +398,8 @@ fn rbfgs_episode(
         let b_s = solve_general_system(&h_tilde, &s_k).unwrap_or_else(|_| s_k.clone());
 
         // Riemannian inner products at x_{k+1}: <s_k, y_k>_{k+1} and <s_k, b_s>_{k+1}
-        let sy = riemannian_inner_product(&next_g, &s_k, &y_k);
-        let sb = riemannian_inner_product(&next_g, &s_k, &b_s);
+        let sy = riemannian_inner_product(next_g, &s_k, &y_k);
+        let sb = riemannian_inner_product(next_g, &s_k, &b_s);
 
         // Powell (1978) damping under the Riemannian metric:
         // Ensure <s_k, \bar{y}_k>_{k+1} >= 0.2 <s_k, \tilde{B}_k s_k>_{k+1}
@@ -363,7 +410,7 @@ fn rbfgs_episode(
                 .zip(&b_s)
                 .map(|(&y, &b)| theta * y + (1.0 - theta) * b)
                 .collect();
-            let sy_d = riemannian_inner_product(&next_g, &s_k, &y_damped);
+            let sy_d = riemannian_inner_product(next_g, &s_k, &y_damped);
             (y_damped, sy_d)
         } else {
             (y_k, sy)
@@ -373,7 +420,7 @@ fn rbfgs_episode(
         if sy_bar > 1e-12 {
             let rho = 1.0 / sy_bar;
             // eta = G_{k+1} * y_bar
-            let eta = matrix_vector_mul(&next_g, &y_bar);
+            let eta = matrix_vector_mul(next_g, &y_bar);
 
             // Compute H_{k+1} = V \tilde{H}_k V^* + rho * s_k * (G_{k+1} s_k)^T
             let mut next_h = vec![vec![0.0; d]; d];
@@ -381,7 +428,7 @@ fn rbfgs_episode(
             for j in 0..d {
                 ej[j] = 1.0;
                 // V^* ej = ej - (rho * s_k^T * G_{k+1} * ej) * y_bar
-                let s_dot_g_ej = riemannian_inner_product(&next_g, &s_k, &ej);
+                let s_dot_g_ej = riemannian_inner_product(next_g, &s_k, &ej);
                 let v_star_ej: Vec<f64> = ej
                     .iter()
                     .zip(&y_bar)
@@ -404,25 +451,12 @@ fn rbfgs_episode(
                 }
                 ej[j] = 0.0;
             }
-            h_k = next_h;
+            self.h_k = next_h;
         } else {
-            h_k = h_tilde;
+            self.h_k = h_tilde;
         }
-
-        // Advance iterates
-        run.set_point(next);
-        coordinates = next_coords;
-        x_k = next_x;
-        grad_coords = next_grad_coords;
-        grad_riemann = next_grad_riemann;
-        grad_norm = next_grad_norm;
-        lower_k = next_lower;
+        Ok(())
     }
-
-    Ok(match converged {
-        Some(stop) => EpisodeEnd::new(true, None, stop),
-        None => EpisodeEnd::new(false, None, EpisodeStop::Budget),
-    })
 }
 
 /// Assembles the product manifold metric tensor $G(x) \succ 0$ and its Cholesky factor $L$ ($G = L L^T$).

@@ -768,6 +768,9 @@
   "stopping-policy-evidence": {
    "class": "default"
   },
+  "structured-optimizers": {
+   "class": "default"
+  },
   "sufficient-decrease-grid": {
    "class": "default"
   },

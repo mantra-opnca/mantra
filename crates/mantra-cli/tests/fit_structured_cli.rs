@@ -1,8 +1,8 @@
 //! `mantra fit` on every latent structure (issue #185): a plan with an occasion level, a group
-//! level, a chain of group tiers or a group level with occasions is fitted by `rtr`'s
-//! trust-region fitter of that structure, its result tagged by the structure, its bundle written
-//! as `fit` with that structure's own artifacts; what that fitter would not read is refused by
-//! name.
+//! level, a chain of group tiers or a group level with occasions is fitted by that structure's
+//! fitter, stepped by `rtr` or another optimizer the structure lists (issue #314), its result
+//! tagged by the structure, its bundle written as `fit` with that structure's own artifacts; what
+//! that fitter would not read is refused by name.
 
 use serde_json::Value;
 use std::fs;
@@ -210,8 +210,8 @@ fn what_a_structured_fit_would_not_read_is_refused_by_name() {
     let cases: [(&[&str; 2], &[&str], &str); 9] = [
         (
             &occasion,
-            &["--optimizer", "bfgs"],
-            "bfgs fits single-level plans only",
+            &["--optimizer", "joint-simultaneous"],
+            "joint-simultaneous fits single-level plans only",
         ),
         (&occasion, &["--held-request", "x.json"], "--held-request"),
         (
@@ -427,5 +427,73 @@ fn fit_pipeline_runs_structured_stages_and_names_the_authoritative_one() {
         "cold-start",
     ]);
     assert!(stderr.contains("--stage-request sets"), "{stderr}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// Issue #314: an optimizer the structure lists other than `rtr` steps the structure's fitter;
+/// its result names it, and the bundle's configuration records it (an `rtr` bundle's does not).
+#[test]
+fn a_listed_optimizer_fits_a_structured_plan_and_its_bundle_records_it() {
+    let dir = scratch("bfgs");
+    let bundle = dir.join("bundle");
+    let output = mantra(&[
+        "fit",
+        GROUP_MODEL,
+        GROUP_EVENTS,
+        "--optimizer",
+        "bfgs",
+        "--no-uncertainty",
+        "--bundle",
+        bundle.to_str().unwrap(),
+    ]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let estimates = read(&bundle.join("estimates.json"));
+    assert_eq!(estimates["latent_structure"], "group");
+    assert_eq!(estimates["optimizer"], "bfgs[group]");
+    let configuration = read(&bundle.join("configuration.json"));
+    assert_eq!(configuration["optimizer"], "bfgs", "{configuration}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// Issue #314: a population search on a structured plan searches the structure's own variance
+/// coordinate, and its bundle carries the request and the archive as a single-level search's does.
+#[test]
+fn a_population_search_fits_a_structured_plan_and_bundles_its_archive() {
+    let dir = scratch("search");
+    let bundle = dir.join("bundle");
+    let output = mantra(&[
+        "fit",
+        GROUP_MODEL,
+        GROUP_EVENTS,
+        "--optimizer",
+        "multistart",
+        "--search-request",
+        "crates/mantra-cli/tests/fixtures/probe_search_group.json",
+        "--no-uncertainty",
+        "--bundle",
+        bundle.to_str().unwrap(),
+    ]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let estimates = read(&bundle.join("estimates.json"));
+    assert_eq!(estimates["latent_structure"], "group");
+    assert_eq!(estimates["optimizer"], "multistart");
+    assert_eq!(estimates["global_search"]["polish"]["optimizer"], "bfgs");
+    let manifest = read(&bundle.join("manifest.json"));
+    let kinds: Vec<&str> = manifest["artifacts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["kind"].as_str().unwrap())
+        .collect();
+    assert!(kinds.contains(&"global_search_request"), "{kinds:?}");
+    assert!(kinds.contains(&"global_search_archive"), "{kinds:?}");
     let _ = fs::remove_dir_all(&dir);
 }

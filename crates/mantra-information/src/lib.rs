@@ -49,12 +49,12 @@ pub use population_conditional_nll_closure::{
     subject_laplace_implicit_function_theorem_closure_with_precomputed,
     subject_laplace_implicit_function_theorem_closure_with_precomputed_cached,
     subject_moving_half_logdet_and_gradient_at, subject_moving_half_logdet_jet_at,
-    subject_moving_joint_blocks_at, subject_whitened_joint_blocks_at, LaplaceClosureSubjectLevel,
-    OmegaPrecomputedDerivatives, PopulationGradientDecomposition, PopulationGradientKind,
-    PopulationGradientVector, PopulationLaplaceAdjointGradient, SubjectGradientContribution,
-    SubjectImplicitFunctionTheoremClosure, SubjectJointBlocks, SubjectJointGradientBlocks,
-    SubjectLaplaceAdjointGradient, SubjectLaplaceImplicitFunctionTheoremClosure, SubjectLogDetJet,
-    SubjectSensitivityMap,
+    subject_moving_joint_blocks_at, subject_whitened_joint_blocks_at, theta_parameter_names,
+    LaplaceClosureSubjectLevel, OmegaPrecomputedDerivatives, PopulationGradientDecomposition,
+    PopulationGradientKind, PopulationGradientVector, PopulationLaplaceAdjointGradient,
+    SubjectGradientContribution, SubjectImplicitFunctionTheoremClosure, SubjectJointBlocks,
+    SubjectJointGradientBlocks, SubjectLaplaceAdjointGradient,
+    SubjectLaplaceImplicitFunctionTheoremClosure, SubjectLogDetJet, SubjectSensitivityMap,
 };
 
 mod occasion_population_closure;

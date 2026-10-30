@@ -3,6 +3,12 @@
 //! **Reached through [`crate::any_fit::fit_any`]** (issue #185): `rtr` on a plan with one group
 //! tier (`mantra fit`); [`crate::fit_with_optimizer`] refuses such a plan by name.
 //!
+//! **Other optimizers (issue #314).** `fit_group` runs the same problem under any optimizer the
+//! catalog lists for this structure: a line-search optimizer through
+//! `structured_line_search.rs`, with this fitter's metric where it reads one (the dense group-level expected information, `geometric_uncertainty_group::group_fit_metric_values`), and a
+//! population search's polish or best-candidate report (`global_search::structured`). The result
+//! is this fitter's own, its `optimizer` naming the optimizer.
+//!
 //! **Method, declared.** A Riemannian trust-region Newton method on the product chart `[fixed_log;
 //! omega_log_cholesky; sigma_group_log_cholesky; residual_log]`, accepting every step against the
 //! exact `LaplaceContinuous` population objective under the group-hub joint-Laplace latent
@@ -52,7 +58,7 @@
 //! **Model Hessian and stopping (issue #231).** The closure's Hessian is the conditional term's
 //! alone; the curvature of the `0.5 log det` term is carried by a symmetric-rank-one secant
 //! estimate built from the change of the log-determinant gradient over accepted steps
-//! (`trust_region::IdentityMetricProblem`), the same treatment `occasion_fit.rs` uses. Without it
+//! (`trust_region::LatentClosureProblem`), the same treatment `occasion_fit.rs` uses. Without it
 //! the model had the wrong sign in the variance directions, the radius stayed near `1e-3`, and
 //! the fit crept for hundreds of iterations until a relative plateau rule stopped it two orders
 //! of magnitude above the gradient tolerance. The fit now stops on the rule every trust-region
@@ -66,12 +72,11 @@ use mantra_model::{ExecutableModelPlan, RuntimePolicy, ScientificModel};
 use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
 
-use crate::trust_region::{
-    run_trust_region, ClosureDerivatives, IdentityMetricProblem, LatentClosure,
-};
+use crate::structured_line_search::{drive, StructuredDriver};
+use crate::trust_region::{ClosureDerivatives, LatentClosure, LatentClosureProblem};
 use crate::{
     apply_coordinates, covariance_boundary_diagnostics, read_coordinates, FitConfig, FitIteration,
-    JointCoordinates,
+    JointCoordinates, OptimizerKind,
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -129,6 +134,10 @@ pub struct GroupFitResult {
     /// The fit ended at the objective's resolution (issue #34); omitted when it did not.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub stopped_at_noise_floor: bool,
+    /// The population search this fit is the result of (issue #314: `gage`, `cma-es`,
+    /// `multistart` on a structured plan); omitted for every other fit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub global_search: Option<Box<crate::global_search::GlobalSearchReport>>,
 }
 
 struct GroupStructure<'a> {
@@ -176,6 +185,38 @@ impl LatentClosure for GroupStructure<'_> {
             &closure.group_closures,
         )
     }
+    fn policy(&self) -> &RuntimePolicy {
+        self.policy
+    }
+    fn chart_units(
+        &self,
+        model: &ExecutableModelPlan,
+    ) -> Result<Vec<crate::chart_units::ChartUnit>> {
+        use crate::chart_units::{chart_units_in, ChartBlock};
+        chart_units_in(
+            model,
+            &[
+                ChartBlock::Fixed,
+                ChartBlock::Omega,
+                ChartBlock::GroupSigma { tier: 0 },
+                ChartBlock::Residual,
+            ],
+        )
+    }
+    fn expected_metric(
+        &self,
+        model: &ExecutableModelPlan,
+        cache: &Self::Cache,
+        config: &crate::FitConfig,
+    ) -> Result<Vec<Vec<f64>>> {
+        crate::geometric_uncertainty_group::group_fit_metric_values(
+            model,
+            self.population,
+            self.policy,
+            config,
+            Some(cache),
+        )
+    }
     /// The closure's theta-order gradient and Hessian in the fit's chart order (residual last).
     fn derivatives(&self, closure: &Self::Closure) -> ClosureDerivatives {
         let layout = self.chart.layout();
@@ -200,15 +241,45 @@ pub fn fit_trust_region_group(
     policy: &RuntimePolicy,
     config: &GroupFitConfig,
 ) -> Result<GroupFitResult> {
+    fit_group(OptimizerKind::Rtr, initial, population, policy, config)
+}
+
+/// Fits a model with a single, unparented group-level random-effect block with `optimizer`:
+/// `rtr`'s trust region (see the module doc) or a line-search optimizer stepping the same exact
+/// objective (issue #314, `structured_line_search.rs`).
+pub fn fit_group(
+    optimizer: OptimizerKind,
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &GroupFitConfig,
+) -> Result<GroupFitResult> {
+    let driver = StructuredDriver::of(
+        optimizer,
+        mantra_engine::LatentStructure::Group,
+        "fit_group",
+    )?;
+    fit_group_driven(driver, initial, population, policy, config)
+}
+
+/// [`fit_group`] under `driver`.
+pub(crate) fn fit_group_driven(
+    driver: StructuredDriver,
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &GroupFitConfig,
+) -> Result<GroupFitResult> {
     // One region for everything below, so a leaf axis mapped by a callee that takes no
     // policy runs on the requested threads and not on the ambient pool.
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
-        fit_trust_region_group_in_region(initial, population, policy, config)
+        fit_group_in_region(driver, initial, population, policy, config)
     })?
 }
 
-/// [`fit_trust_region_group`], inside the region it opened.
-fn fit_trust_region_group_in_region(
+/// [`fit_group_driven`], inside the region it opened.
+fn fit_group_in_region(
+    driver: StructuredDriver,
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
@@ -216,10 +287,9 @@ fn fit_trust_region_group_in_region(
 ) -> Result<GroupFitResult> {
     // Per-thread counters outlive a fit; start this one's trace from zero.
     mantra_engine::eval_counts::reset();
-    config.fit.validate_for(
-        crate::OptimizerFamily::TrustRegion,
-        "fit_trust_region_group",
-    )?;
+    config
+        .fit
+        .validate_for(driver.family(), "fit_trust_region_group")?;
     config.fit.conditional_hessian_flag_below()?;
     crate::marginal_approximation::reject_for_entry_point(
         config.fit.marginal_approximation,
@@ -248,7 +318,7 @@ unparented group-level random-effect block (issue #81 axis 1 phase 4b-ii+ scope)
         chart: &coordinates,
     };
     crate::chart::reset_pivot_floor_refusals();
-    let mut problem = IdentityMetricProblem::start(
+    let mut problem = LatentClosureProblem::start(
         &structure,
         initial.clone(),
         coordinates.to_vec(),
@@ -260,8 +330,9 @@ unparented group-level random-effect block (issue #81 axis 1 phase 4b-ii+ scope)
             coordinates.layout(),
             crate::population_prior::VectorOrder::Chart,
         )?,
+        driver.needs_expected_metric(false).then_some(&config.fit),
     )?;
-    let outcome = run_trust_region(&mut problem, &config.fit)?;
+    let outcome = drive(&mut problem, driver, &config.fit)?;
     let converged = outcome.converged;
     let population_prior = problem.population_prior_record()?;
     let closure_evaluations = problem.closure_evaluations;
@@ -276,7 +347,7 @@ unparented group-level random-effect block (issue #81 axis 1 phase 4b-ii+ scope)
     let mut boundary_diagnostics = Vec::new();
     if outcome.stopped_at_noise_floor {
         boundary_diagnostics.push(crate::acceptance::resolution_stop_diagnostic(
-            crate::acceptance::ResolutionStop::TrustRegion,
+            driver.resolution_stop(),
         ));
     }
     let non_converged_groups = current_closure
@@ -344,11 +415,16 @@ fitted point",
     );
 
     Ok(GroupFitResult {
-        optimizer: "rtr[group]".into(),
-        metric: "riemannian trust region (identity metric: no expected-information metric for a \
+        optimizer: format!("{}[group]", driver.optimizer().name()),
+        metric: driver
+            .method("dense group-level expected-information metric (fixed; omega; sigma_group; \
+                     residual, cross blocks among the variance components kept)")
+            .unwrap_or_else(|| {
+                "riemannian trust region (identity metric: no expected-information metric for a \
 group-level fit, see the module doc); objective: LaplaceContinuous; model Hessian: exact conditional-term implicit-function-theorem curvature plus a \
 symmetric-rank-one secant estimate of the Laplace log-determinant curvature"
-            .into(),
+                    .into()
+            }),
         model: model.model.clone(),
         objective: population_prior
             .as_ref()
@@ -365,5 +441,6 @@ symmetric-rank-one secant estimate of the Laplace log-determinant curvature"
         population_prior,
         closure_evaluations,
         stopped_at_noise_floor: outcome.stopped_at_noise_floor,
+        global_search: None,
     })
 }

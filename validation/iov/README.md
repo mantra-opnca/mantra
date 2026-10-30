@@ -60,9 +60,6 @@ under all five latent treatments (`joint_laplace`, `structural_marginalization`,
 
 - A scalable log-determinant backend
   ([`validation/occasion_logdet_backend_spike/`](../occasion_logdet_backend_spike/README.md)).
-- An expected-information Π block wired into `fit_rtr` proper, so `fit_fisher`/`fit_natural_gradient`
-  can reach an IOV model (parameter uncertainty for `fit_trust_region_occasion` does not
-  depend on it).
 - `information`/`geometry` support for an occasion-block model beyond the kinds the generic commands
   dispatch for occasion-only plans (`validation/nested_random_effects/README.md`, axis 1).
 - A properly powered recovery-accuracy check of reported posterior variance (§9).

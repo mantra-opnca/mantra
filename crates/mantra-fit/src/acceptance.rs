@@ -4,7 +4,6 @@
 use crate::*;
 use mantra_engine::PopulationEvaluation;
 use mantra_exec::reduce::sum;
-use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{ReductionOrder, Result};
 
 /// Decides when an outer backtracking line search has stopped being able to tell a step from
@@ -25,9 +24,21 @@ pub(crate) struct NoiseFloorStop {
 }
 
 impl NoiseFloorStop {
-    pub(crate) fn new(model: &ExecutableModelPlan, policy: &RuntimePolicy, objective: f64) -> Self {
+    #[cfg(test)]
+    pub(crate) fn new(
+        model: &mantra_model::ExecutableModelPlan,
+        policy: &mantra_model::RuntimePolicy,
+        objective: f64,
+    ) -> Self {
+        Self::with_floor(mantra_engine::population_objective_noise_floor(
+            model, policy, objective,
+        ))
+    }
+
+    /// The stop for a search whose target states its own floor (issue #314: a structured fit).
+    pub(crate) fn with_floor(floor: f64) -> Self {
         Self {
-            floor: mantra_engine::population_objective_noise_floor(model, policy, objective),
+            floor,
             resolved: true,
             engaged: false,
         }

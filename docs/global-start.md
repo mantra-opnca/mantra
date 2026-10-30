@@ -267,8 +267,21 @@ candidate (`search-archive.ndjson`, header first, hashed in the report).
   polish, with a budget other than its number of starts, or with more representatives than starts;
 - on an unpolished search, any local-step knob (`stopping`, `saddle_audit`, `latent_coordinates`,
   `fixed_effect_metric`), which it would drop;
-- occasion, group and group-chain plans (which only `rtr` fits, through each structure's
-  trust-region fitter; issue #185), population mixtures and FREM (v1).
+- on an occasion- or group-level plan (issue #314), a polish optimizer the structure does not list
+  (`mantra optimizers`, `latent_structures`) and `gage`'s `scale_profile`, whose closed-form
+  profile is an `eta = 0` construction of a single-level plan;
+- population mixtures and FREM (v1).
+
+On an occasion- or group-level plan (issue #314) the search runs unchanged over the structure's
+chart: its closure's theta order, labelled as the closures label it (`pi_log_cholesky_a_b`,
+`rho_log_cholesky_a_b`, `sigma_group_log_cholesky_a_b`, a chain's `sigma_tier{k}_log_cholesky_a_b`),
+each coordinate in its chart unit. Every candidate is the structure's `LaplaceContinuous` with every
+latent mode searched cold, read through the structure's uncertainty field's own evaluation; a polish
+is a fit of the structure's own fitter with the polish optimizer; an unpolished search reports at its
+best candidate through that fitter with no step. The result is the structure's own fit, tagged, with
+the search's report (`global_search`) and, in the bundle, the request and archive.
+`crates/mantra-fit/tests/global_search_structured.rs` holds every polished search to `rtr`'s optimum
+on each structure.
 
 ## Prior art (no methodological novelty is claimed)
 
