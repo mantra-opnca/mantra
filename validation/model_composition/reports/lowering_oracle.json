@@ -2054,6 +2054,34 @@
         "depot"
       ],
       "concentration_output": "central_concentration",
+      "fixture": "validation/first_order_gaussian/fixtures/oral_occasion_cl.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: unresolved random effect KAPPA_CL",
+      "status": "lowered, not compared"
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/first_order_gaussian/fixtures/oral_occasion_ka_v.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: unresolved random effect KAPPA_V",
+      "status": "lowered, not compared"
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
       "fixture": "validation/first_order_gaussian/fixtures/oral_power.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
