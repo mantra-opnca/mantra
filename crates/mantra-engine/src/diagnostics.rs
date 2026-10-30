@@ -2968,6 +2968,7 @@ mod tests {
             let offset = 0.08 * (subject_index as f64 - 4.5);
             let dose = |time: f64, source_row: &mut usize| {
                 let record = EventRecord {
+                    nominal_time: None,
                     endpoint: None,
                     subject: subject.clone(),
                     time,
@@ -2988,6 +2989,7 @@ mod tests {
             };
             let observation = |time: f64, value: f64, source_row: &mut usize| {
                 let record = EventRecord {
+                    nominal_time: None,
                     endpoint: None,
                     subject: subject.clone(),
                     time,

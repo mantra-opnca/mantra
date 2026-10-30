@@ -294,6 +294,7 @@ pub fn occasion_period_only_model(
 
 fn subject_events(id: &str, site: &str, observations_by_occasion: &[Vec<f64>]) -> SubjectEvents {
     let covariate = EventRecord {
+        nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
         time: 0.0,
@@ -310,6 +311,7 @@ fn subject_events(id: &str, site: &str, observations_by_occasion: &[Vec<f64>]) -
     for (occasion, observations) in observations_by_occasion.iter().enumerate() {
         let dose_time = occasion as f64 * 24.0;
         events.push(EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId(id.into()),
             time: dose_time,
@@ -328,6 +330,7 @@ fn subject_events(id: &str, site: &str, observations_by_occasion: &[Vec<f64>]) -
         row += 1;
         for (&sample_time, &value) in SAMPLE_TIMES.iter().zip(observations) {
             events.push(EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(id.into()),
                 time: dose_time + sample_time,

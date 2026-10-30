@@ -111,6 +111,7 @@ pub(super) fn synthetic_population(
     for (subject_index, (eta_cl, eta_v)) in etas.iter().enumerate() {
         let subject = SubjectId(format!("subject-{subject_index:02}"));
         records.push(EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: subject.clone(),
             time: 0.0,
@@ -126,6 +127,7 @@ pub(super) fn synthetic_population(
             let prediction = dose / v_i * math::exp(-k * time);
             let noise = noise_units[(subject_index * times.len() + time_index) % noise_units.len()];
             records.push(EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),
                 time: *time,
@@ -527,6 +529,7 @@ pub(super) fn generic_ode_synthetic_population(
     for (subject_index, eta_cl) in etas.iter().enumerate() {
         let subject = SubjectId(format!("subject-{subject_index:02}"));
         records.push(EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: subject.clone(),
             time: 0.0,
@@ -541,6 +544,7 @@ pub(super) fn generic_ode_synthetic_population(
             let prediction = dose * math::exp(-k * time);
             let noise = noise_units[(subject_index * times.len() + time_index) % noise_units.len()];
             records.push(EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),
                 time: *time,
@@ -574,6 +578,7 @@ pub(super) fn low_fisher_info_population() -> mantra_data::SegmentedPopulation {
     for (subject_index, (eta_cl, eta_v)) in ETAS.iter().enumerate() {
         let subject = SubjectId(format!("subject-{subject_index:02}"));
         records.push(EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: subject.clone(),
             time: 0.0,
@@ -589,6 +594,7 @@ pub(super) fn low_fisher_info_population() -> mantra_data::SegmentedPopulation {
             let prediction = 100.0 / v_i * math::exp(-k * time);
             let noise = noise_units[(subject_index * times.len() + time_index) % noise_units.len()];
             records.push(EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),
                 time: *time,
@@ -604,6 +610,7 @@ pub(super) fn low_fisher_info_population() -> mantra_data::SegmentedPopulation {
 
     let s6 = SubjectId("subject-06".into());
     records.push(EventRecord {
+        nominal_time: None,
         endpoint: None,
         subject: s6.clone(),
         time: 0.0,
@@ -619,6 +626,7 @@ pub(super) fn low_fisher_info_population() -> mantra_data::SegmentedPopulation {
         let prediction = 60.0 / v_6 * math::exp(-k_6 * time);
         let noise = noise_units[time_index % noise_units.len()];
         records.push(EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: s6.clone(),
             time: *time,

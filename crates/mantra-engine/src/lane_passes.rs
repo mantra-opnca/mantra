@@ -1602,6 +1602,7 @@ mod tests {
             }
             // A sample before the dose, which is at the subject's first time.
             document.records.push(mantra_data::EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),
                 time: late,

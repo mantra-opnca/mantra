@@ -107,6 +107,87 @@
     },
     "control_separation": 0.21978953717820612
   },
+  "phase_input": {
+    "scale": 76.31025508453887,
+    "steppers": {
+      "bdf": {
+        "value": 1.4350619133672296e-09,
+        "d1": 4.570937518653706e-10
+      },
+      "rodas4": {
+        "value": 1.0242358755978902e-14,
+        "d1": 1.1359706983903873e-14
+      },
+      "rodas4_jet": {
+        "value": 1.1359706983903873e-14,
+        "d1": 1.1359706983903873e-14
+      },
+      "tsit45": {
+        "value": 7.821437595474799e-15,
+        "d1": 9.683684642016417e-15
+      }
+    },
+    "higher": {
+      "d2": 2.0672070738322173e-09,
+      "d3": 4.207117389709647e-09,
+      "d4": 4.207117389709647e-09
+    },
+    "control_separation": 2.3172160372968063
+  },
+  "regimen_input": {
+    "scale": 25.057953758780698,
+    "steppers": {
+      "bdf": {
+        "value": 2.7884818788382087e-09,
+        "d1": 9.449611284395853e-10
+      },
+      "rodas4": {
+        "value": 2.977377481537856e-15,
+        "d1": 4.4660662223067834e-15
+      },
+      "rodas4_jet": {
+        "value": 1.7013585608787746e-15,
+        "d1": 3.5444970018307806e-15
+      },
+      "tsit45": {
+        "value": 7.372553763808023e-15,
+        "d1": 8.152343104210796e-15
+      }
+    },
+    "higher": {
+      "d2": 2.2459133170284645e-09,
+      "d3": 3.167839397462612e-09,
+      "d4": 3.167839397462612e-09
+    },
+    "control_separation": 0.1323137869174629
+  },
+  "age_input": {
+    "scale": 169.6971976619311,
+    "steppers": {
+      "bdf": {
+        "value": 2.413415297203629e-09,
+        "d1": 2.4133859873551527e-09
+      },
+      "rodas4": {
+        "value": 5.359515149948519e-15,
+        "d1": 4.689575756204954e-15
+      },
+      "rodas4_jet": {
+        "value": 5.192030301512628e-15,
+        "d1": 4.187121210897281e-15
+      },
+      "tsit45": {
+        "value": 1.1891424238948278e-14,
+        "d1": 1.2561363632691842e-14
+      }
+    },
+    "higher": {
+      "d2": 1.3962781378039772e-09,
+      "d3": 2.2107732017780144e-09,
+      "d4": 2.2107732017780144e-09
+    },
+    "control_separation": 0.5535714751375881
+  },
   "origin_shift": {
     "redosed": 2.3749848686462055e-15,
     "sine": 0.3045151344367373
@@ -132,6 +213,19 @@
     "marker_first": 8.881784197001252e-16,
     "extravascular_dose": 0.0
   },
+  "declared_records": {
+    "nominal_time": 0.0,
+    "actual_time": 0.0,
+    "since_tablet_dose": 0.0,
+    "since_solution_dose": 4.440892098500626e-16,
+    "since_any_dose": 4.440892098500626e-16,
+    "phase_since_dose": 3.3306690738754696e-16,
+    "phase_until_dose": 1.1102230246251565e-16
+  },
+  "occasion_records": {
+    "occasion_start": 0.0,
+    "period_start": 0.0
+  },
   "refusals": {
     "time since the next anchor": true,
     "time until the last anchor": true,
@@ -141,6 +235,14 @@
     "an anchored clock in a dose value": true,
     "an unguarded read at a record before any anchor": true,
     "an unguarded read in the dynamics after the last anchor": true,
-    "a reset of an undeclared compartment": true
+    "a reset of an undeclared compartment": true,
+    "a nominal time in the dynamics": true,
+    "an unguarded nominal time at a record without one": true,
+    "a dose tag without a level": true,
+    "a phase of a phase": true,
+    "a phase of a value that is not a clock": true,
+    "a phase period that is not positive": true,
+    "a regimen occurrence without a period": true,
+    "an occasion start without an occasion-level block": true
   }
 }

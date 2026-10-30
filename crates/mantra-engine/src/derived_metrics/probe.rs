@@ -78,6 +78,7 @@ pub(crate) fn lower_probes_for_execution(
             AnalysisProbeSide::After => i32::MAX,
         };
         events.push(EventRecord {
+            nominal_time: None,
             subject: subject.subject.clone(),
             time: *time,
             order: Some(order),
@@ -104,6 +105,7 @@ mod tests {
 
     fn record(time: f64, order: Option<i32>, source_row: usize, event: EventKind) -> EventRecord {
         EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
             time,

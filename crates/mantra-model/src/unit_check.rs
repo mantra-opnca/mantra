@@ -193,20 +193,29 @@ impl Checker<'_> {
                 }
                 Ty::Known(signature)
             }
-            E::TimeSince(clock) | E::TimeUntil(clock) => {
-                let op = if matches!(expression, E::TimeSince(_)) {
-                    "time_since"
-                } else {
-                    "time_until"
+            E::TimeSince(_)
+            | E::TimeUntil(_)
+            | E::NominalTime { .. }
+            | E::RegimenCycleTime { .. }
+            | E::Phase { .. } => {
+                let Some(leaf) = crate::clocks::ClockLeaf::of(expression) else {
+                    return Err(self.err("`phase` takes a clock (issue #303)".to_owned()));
                 };
-                let signature = parse(&clock.unit, &format!("`{op}` unit"))?;
+                let unit = leaf.time_unit();
+                let op = leaf.op();
+                let signature = parse(unit, &format!("`{op}` unit"))?;
                 if signature.dimension() != time_dimension() {
                     return Err(self.err(format!(
                         "`{op}` declares unit `{}`, which is not a time",
-                        clock.unit.symbol
+                        unit.symbol
                     )));
                 }
-                Ty::Known(signature)
+                // A phase is a fraction of a turn; its period and origin are in its clock's unit.
+                if matches!(expression, E::Phase { .. }) {
+                    dimensionless
+                } else {
+                    Ty::Known(signature)
+                }
             }
             E::HasTimeAnchor { .. } => dimensionless,
             E::Dt | E::Summary { .. } | E::Covariate { .. } => {

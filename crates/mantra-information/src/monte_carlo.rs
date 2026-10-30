@@ -1197,6 +1197,7 @@ mod tests {
 
         let records = vec![
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("sub1".into()),
                 time: 0.0,
@@ -1205,6 +1206,7 @@ mod tests {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("sub1".into()),
                 time: 1.0,
@@ -1213,6 +1215,7 @@ mod tests {
                 event: EventKind::Observation { value: 5.2 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("sub1".into()),
                 time: 4.0,
@@ -1221,6 +1224,7 @@ mod tests {
                 event: EventKind::Observation { value: 3.1 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("sub2".into()),
                 time: 0.0,
@@ -1229,6 +1233,7 @@ mod tests {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("sub2".into()),
                 time: 2.0,
@@ -1551,6 +1556,7 @@ mod tests {
 
         let subject = |id: &str, site: &str, dv: [f64; 2]| -> SubjectEvents {
             let covariate = EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(id.into()),
                 time: 0.0,
@@ -1563,6 +1569,7 @@ mod tests {
                 },
             };
             let dose = EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(id.into()),
                 time: 0.0,
@@ -1579,6 +1586,7 @@ mod tests {
                 },
             };
             let observation_at = |time: f64, row: usize, value: f64| EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(id.into()),
                 time,
@@ -1771,6 +1779,7 @@ mod tests {
 
         let subject = |id: &str, site: &str, study: &str, dv: [f64; 2]| -> SubjectEvents {
             let site_covariate = EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(id.into()),
                 time: 0.0,
@@ -1783,6 +1792,7 @@ mod tests {
                 },
             };
             let study_covariate = EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(id.into()),
                 time: 0.0,
@@ -1795,6 +1805,7 @@ mod tests {
                 },
             };
             let dose = EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(id.into()),
                 time: 0.0,
@@ -1811,6 +1822,7 @@ mod tests {
                 },
             };
             let observation_at = |time: f64, row: usize, value: f64| EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(id.into()),
                 time,
@@ -2129,6 +2141,7 @@ mod tests {
 
         let subject = |id: &str, site: &str, dv: [f64; 4]| -> SubjectEvents {
             let covariate = EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(id.into()),
                 time: 0.0,
@@ -2141,6 +2154,7 @@ mod tests {
                 },
             };
             let dose_at = |time: f64, row: usize| EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(id.into()),
                 time,
@@ -2157,6 +2171,7 @@ mod tests {
                 },
             };
             let observation_at = |time: f64, row: usize, value: f64| EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(id.into()),
                 time,

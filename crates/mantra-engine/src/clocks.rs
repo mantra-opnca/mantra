@@ -1,26 +1,26 @@
-//! The per-subject clock resolver (issue #303, Stage 3).
+//! The per-subject clock resolver (issue #303, Stages 3-4).
 //!
 //! Built once per subject from its canonical source records (never from a kernel's lowered stream,
-//! a solver segment or an adjoint chunk), it gives each anchored clock the plan reads
-//! (`ExecutableModelPlan::anchored_clocks`) its selected anchor's event time and its definedness:
+//! a solver segment or an adjoint chunk), it gives each clock the plan reads
+//! (`ExecutableModelPlan::clocks`) its offset slot and its definedness:
 //!
-//! - inside `generic_ode` dynamics, piece by piece between consecutive anchor instants, as
-//!   breakpoints the solve stops at and enters into `fixed` (a clock is then `time - anchor`
-//!   between stops, as smooth as the event time);
-//! - at a record (an output, a likelihood, a dose value, an initial value), where an anchor at the
-//!   record's own instant counts as passed for `side: after` and as still to come for `side:
-//!   before`.
+//! - inside `generic_ode` dynamics, piece by piece between consecutive instants where some clock
+//!   changes (an anchor, a regimen cycle's start, a phase's wrap), as breakpoints the solve stops
+//!   at and enters into `fixed` (a clock is then affine in the event time between stops, as smooth
+//!   as the event time);
+//! - at a record (an output, a likelihood, an initial value), where an anchor at the record's own
+//!   instant counts as passed for `side: after` and as still to come for `side: before`.
 //!
 //! A read that compilation found unguarded by the clock's own `has_time_anchor` is checked here,
 //! per subject and context, before anything executes: one that would read the clock where it has
-//! no anchor is refused by name, never given 0 or NaN.
+//! no value is refused by name, never given 0 or NaN.
 
 use std::collections::BTreeMap;
 
-use mantra_data::{EventKind, EventRecord, SubjectEvents};
+use mantra_data::{DoseTagValue, EventKind, EventRecord, SeriesValue, SubjectEvents};
 use mantra_model::clocks::{
     AnchorAdministration, AnchorSelect, AnchorSelectName, AnchorSide, ClockContext, ClockDirection,
-    ClockInstant, ClockPiece, CompiledAnchoredClock, DoseAnchorBasis, ResetCompartments,
+    ClockInstant, ClockLeaf, ClockPiece, CompiledClock, DoseAnchorBasis, ResetCompartments,
     TimeAnchor,
 };
 use mantra_model::ExecutableModelPlan;
@@ -28,7 +28,10 @@ use mantra_types::{MantraError, Result, SemanticId};
 
 use crate::covariates::SeriesCovariateBreakpoint;
 
-/// One subject's anchored clocks.
+/// The most solver stops one clock may add to one subject (a regimen's cycles, a phase's wraps).
+const MAX_CLOCK_STOPS: usize = 1_000_000;
+
+/// One subject's clocks.
 #[derive(Debug, Clone, Default)]
 pub struct SubjectClocks {
     clocks: Vec<ResolvedClock>,
@@ -38,10 +41,198 @@ pub struct SubjectClocks {
 
 #[derive(Debug, Clone)]
 struct ResolvedClock {
-    compiled: CompiledAnchoredClock,
-    /// The matching anchors' instants in canonical order (empty for a records-only anchor, which
-    /// is found relative to the evaluated record).
-    anchors: Vec<f64>,
+    compiled: CompiledClock,
+    source: Source,
+}
+
+/// Where one clock's offset comes from.
+#[derive(Debug, Clone)]
+enum Source {
+    /// The literal event time (a phase's clock): no offset.
+    Literal,
+    /// A non-records-only anchor's matching instants (in canonical order for a positional
+    /// selection, time order otherwise).
+    Anchors {
+        direction: ClockDirection,
+        select: AnchorSelect,
+        side: AnchorSide,
+        instants: Vec<f64>,
+    },
+    PreviousRecord,
+    PreviousObservation {
+        endpoint: Option<SemanticId>,
+    },
+    Nominal,
+    /// A regimen's occurrences, `(start, period)` in time order.
+    Regimen(Vec<(f64, f64)>),
+    /// A phase of `inner`, whose formula is `a * time + b * offset`.
+    Phase {
+        inner: Box<Source>,
+        a: f64,
+        b: f64,
+        period: f64,
+        origin: f64,
+    },
+}
+
+/// Where an offset is evaluated.
+#[derive(Clone, Copy)]
+enum At<'a> {
+    /// Strictly inside a dynamics piece (or at a zero-width one): every anchor at or before it
+    /// has passed.
+    Piece(f64),
+    /// An instant outside any record (the state start, a reset): the clock's own side decides.
+    Instant(f64),
+    /// The `index`-th record of `subject`.
+    Record(&'a SubjectEvents, usize),
+}
+
+impl At<'_> {
+    fn time(&self) -> f64 {
+        match self {
+            Self::Piece(time) | Self::Instant(time) => *time,
+            Self::Record(subject, index) => subject.events[*index].time,
+        }
+    }
+}
+
+impl Source {
+    /// The clock's offset at `at`, or `None` where it has no value.
+    fn offset(&self, at: At<'_>) -> Option<f64> {
+        match self {
+            Self::Literal => Some(0.0),
+            Self::Anchors {
+                direction,
+                select: selection,
+                side,
+                instants,
+            } => {
+                let time = at.time();
+                match at {
+                    At::Piece(_) => select(instants, *direction, *selection, |a| a <= time),
+                    _ => select(instants, *direction, *selection, |a| passed(a, time, *side)),
+                }
+            }
+            Self::PreviousRecord => match at {
+                At::Record(subject, index) => previous(subject, index, is_counted_record),
+                _ => None,
+            },
+            Self::PreviousObservation { endpoint } => match at {
+                At::Record(subject, index) => previous(subject, index, |r| {
+                    r.event.is_observation()
+                        && endpoint
+                            .as_ref()
+                            .is_none_or(|id| r.endpoint.as_ref() == Some(id))
+                }),
+                _ => None,
+            },
+            Self::Nominal => match at {
+                At::Record(subject, index) => subject.events[index].nominal_time,
+                _ => None,
+            },
+            Self::Regimen(cycles) => {
+                let time = at.time();
+                // A cycle's start is its own first instant: it has passed at that instant.
+                let &(start, period) = cycles.iter().rev().find(|(start, _)| *start <= time)?;
+                Some(start + ((time - start) / period).floor() * period)
+            }
+            Self::Phase {
+                inner,
+                a,
+                b,
+                period,
+                origin,
+            } => {
+                let inner_offset = inner.offset(at)?;
+                let value = a * at.time() + b * inner_offset;
+                let turns = ((value - origin) / period).floor();
+                Some(origin + turns * period - b * inner_offset)
+            }
+        }
+    }
+
+    /// The instants inside `(start, end)` where the offset changes.
+    fn cuts(&self, start: f64, end: f64) -> Result<Vec<f64>> {
+        let inside = |time: f64| start < time && time < end;
+        let mut cuts = match self {
+            Self::Literal
+            | Self::PreviousRecord
+            | Self::PreviousObservation { .. }
+            | Self::Nominal => Vec::new(),
+            Self::Anchors { instants, .. } => {
+                instants.iter().copied().filter(|&t| inside(t)).collect()
+            }
+            Self::Regimen(cycles) => {
+                let mut cuts = Vec::new();
+                for (index, &(begin, period)) in cycles.iter().enumerate() {
+                    let stop = cycles.get(index + 1).map_or(end, |next| next.0.min(end));
+                    let mut k = 0u64;
+                    loop {
+                        let time = begin + k as f64 * period;
+                        if time >= stop {
+                            break;
+                        }
+                        if inside(time) {
+                            cuts.push(time);
+                        }
+                        k += 1;
+                        if cuts.len() > MAX_CLOCK_STOPS {
+                            return Err(too_many_stops("regimen_cycle_time", period));
+                        }
+                    }
+                }
+                cuts
+            }
+            Self::Phase {
+                inner,
+                a,
+                b,
+                period,
+                origin,
+            } => {
+                let mut cuts = inner.cuts(start, end)?;
+                let mut bounds = vec![start];
+                bounds.extend(cuts.iter().copied());
+                bounds.push(end.max(start));
+                for pair in bounds.windows(2) {
+                    let (from, to) = (pair[0], pair[1]);
+                    if *a == 0.0 || to <= from {
+                        continue;
+                    }
+                    let Some(inner_offset) = inner.offset(At::Piece(0.5 * (from + to))) else {
+                        continue;
+                    };
+                    let value = |t: f64| a * t + b * inner_offset;
+                    let (low, high) = {
+                        let (u, v) = (value(from), value(to));
+                        (u.min(v), u.max(v))
+                    };
+                    let first = ((low - origin) / period).ceil() as i64;
+                    let last = ((high - origin) / period).floor() as i64;
+                    if (last - first) as usize > MAX_CLOCK_STOPS {
+                        return Err(too_many_stops("phase", *period));
+                    }
+                    for turn in first..=last {
+                        let time = (origin + turn as f64 * period - b * inner_offset) / a;
+                        if from < time && time < to {
+                            cuts.push(time);
+                        }
+                    }
+                }
+                cuts
+            }
+        };
+        cuts.sort_by(f64::total_cmp);
+        cuts.dedup();
+        Ok(cuts)
+    }
+}
+
+fn too_many_stops(op: &str, period: f64) -> MantraError {
+    MantraError::Unsupported(format!(
+        "`{op}` with period {period} would stop one subject's solve more than {MAX_CLOCK_STOPS} \
+times over its records; a period that short against this window is refused (issue #303)"
+    ))
 }
 
 impl SubjectClocks {
@@ -54,15 +245,15 @@ impl SubjectClocks {
             .map(|record| record.time)
             .fold(start, f64::max);
         let mut clocks = Vec::new();
-        for compiled in &plan.anchored_clocks {
-            let anchors = if compiled.clock.anchor.records_only() {
-                Vec::new()
-            } else {
-                anchor_instants(plan, subject, &compiled.clock.anchor, compiled)?
-            };
+        for compiled in &plan.clocks {
+            let source = source(plan, subject, &compiled.leaf, compiled)?;
+            if !compiled.leaf.records_only() {
+                // Refuses a clock whose stops would be too many, before any solve.
+                source.cuts(start, end)?;
+            }
             clocks.push(ResolvedClock {
                 compiled: compiled.clone(),
-                anchors,
+                source,
             });
         }
         let resolved = Self { clocks, start, end };
@@ -76,20 +267,20 @@ impl SubjectClocks {
         plan: &ExecutableModelPlan,
         subject: &SubjectEvents,
     ) -> Result<Self> {
-        if plan.anchored_clocks.is_empty() || plan.initial_state.is_empty() {
+        if plan.clocks.is_empty() || plan.initial_state.is_empty() {
             Ok(Self::default())
         } else {
             Self::resolve(plan, subject)
         }
     }
 
-    /// True when the plan reads no anchored clock.
+    /// True when the plan reads no clock other than the literal `time`.
     pub fn is_empty(&self) -> bool {
         self.clocks.is_empty()
     }
 
-    /// The subject's spans between consecutive anchor instants inside `(start, end)`, each with
-    /// its clocks' slots: what the dynamics read between two stops.
+    /// The subject's spans between consecutive instants where some clock changes inside
+    /// `(start, end)`, each with its clocks' slots: what the dynamics read between two stops.
     pub fn pieces(&self) -> Vec<ClockPiece> {
         if self.clocks.is_empty() {
             return Vec::new();
@@ -97,8 +288,11 @@ impl SubjectClocks {
         let mut cuts: Vec<f64> = self
             .clocks
             .iter()
-            .flat_map(|clock| clock.anchors.iter().copied())
-            .filter(|&time| self.start < time && time < self.end)
+            .filter(|clock| !clock.compiled.leaf.records_only())
+            .flat_map(|clock| {
+                // Resolution checked every clock's cuts already.
+                clock.source.cuts(self.start, self.end).unwrap_or_default()
+            })
             .collect();
         cuts.sort_by(f64::total_cmp);
         cuts.dedup();
@@ -112,8 +306,7 @@ impl SubjectClocks {
                 ClockPiece {
                     start: from,
                     end: to,
-                    // Inside the span every anchor at or before its start has passed.
-                    slots: self.slots_where(|anchor| anchor <= from, from),
+                    slots: self.slots(At::Piece(0.5 * (from + to)), from, true),
                 }
             })
             .collect()
@@ -140,33 +333,11 @@ impl SubjectClocks {
 
     /// The clock slots at `record`, the `index`-th record of `subject`.
     pub fn at_record(&self, subject: &SubjectEvents, index: usize) -> BTreeMap<SemanticId, f64> {
-        let record = &subject.events[index];
-        let mut slots = BTreeMap::new();
-        for clock in &self.clocks {
-            let selected = match &clock.compiled.clock.anchor {
-                TimeAnchor::PreviousRecord => previous(subject, index, is_counted_record),
-                TimeAnchor::PreviousObservation { endpoint } => previous(subject, index, |r| {
-                    r.event.is_observation()
-                        && endpoint
-                            .as_ref()
-                            .is_none_or(|id| r.endpoint.as_ref() == Some(id))
-                }),
-                _ => {
-                    let side = clock.compiled.clock.side;
-                    let time = record.time;
-                    select(
-                        &clock.anchors,
-                        clock.compiled.direction,
-                        clock.compiled.clock.select,
-                        |anchor| passed(anchor, time, side),
-                    )
-                }
-            };
-            let (anchor, defined) = selected.map_or((record.time, 0.0), |anchor| (anchor, 1.0));
-            slots.insert(clock.compiled.anchor_id.clone(), anchor);
-            slots.insert(clock.compiled.defined_id.clone(), defined);
-        }
-        slots
+        self.slots(
+            At::Record(subject, index),
+            subject.events[index].time,
+            false,
+        )
     }
 
     /// The clock slots of the record of `subject` at `time` with `source_row`, or of an instant
@@ -192,26 +363,9 @@ impl SubjectClocks {
     }
 
     /// The clock slots at `time` outside any record: an initial value at the state start or a
-    /// reset. A previous record has no value here.
+    /// reset. A clock defined only at a record has no value here.
     pub fn at_instant(&self, time: f64) -> BTreeMap<SemanticId, f64> {
-        let mut slots = BTreeMap::new();
-        for clock in &self.clocks {
-            let selected = if clock.compiled.clock.anchor.records_only() {
-                None
-            } else {
-                let side = clock.compiled.clock.side;
-                select(
-                    &clock.anchors,
-                    clock.compiled.direction,
-                    clock.compiled.clock.select,
-                    |anchor| passed(anchor, time, side),
-                )
-            };
-            let (anchor, defined) = selected.map_or((time, 0.0), |anchor| (anchor, 1.0));
-            slots.insert(clock.compiled.anchor_id.clone(), anchor);
-            slots.insert(clock.compiled.defined_id.clone(), defined);
-        }
-        slots
+        self.slots(At::Instant(time), time, false)
     }
 
     /// [`Self::at_instant`] as an instant for an initial value.
@@ -222,27 +376,21 @@ impl SubjectClocks {
         }
     }
 
-    /// Slots where `passed` decides which anchors are behind the evaluation; an undefined
-    /// clock's anchor slot holds `fallback` (never read: a guarded branch is not taken there,
-    /// and an unguarded read is refused before execution).
-    fn slots_where(
-        &self,
-        passed: impl Fn(f64) -> bool,
-        fallback: f64,
-    ) -> BTreeMap<SemanticId, f64> {
+    /// Every clock's slots at `at`; an undefined clock's offset slot holds `fallback` (never
+    /// read: a guarded branch is not taken there, and an unguarded read is refused before
+    /// execution). `dynamics` leaves out the clocks defined only at a record.
+    fn slots(&self, at: At<'_>, fallback: f64, dynamics: bool) -> BTreeMap<SemanticId, f64> {
         let mut slots = BTreeMap::new();
         for clock in &self.clocks {
-            if clock.compiled.clock.anchor.records_only() {
+            if dynamics && clock.compiled.leaf.records_only() {
                 continue;
             }
-            let selected = select(
-                &clock.anchors,
-                clock.compiled.direction,
-                clock.compiled.clock.select,
-                &passed,
-            );
-            let (anchor, defined) = selected.map_or((fallback, 0.0), |anchor| (anchor, 1.0));
-            slots.insert(clock.compiled.anchor_id.clone(), anchor);
+            let (offset, defined) = clock
+                .source
+                .offset(at)
+                .map_or((fallback, 0.0), |offset| (offset, 1.0));
+            slots.insert(clock.compiled.offset_id.clone(), offset);
+            // A phase shares its clock's definedness slot, with the same value.
             slots.insert(clock.compiled.defined_id.clone(), defined);
         }
         slots
@@ -251,6 +399,7 @@ impl SubjectClocks {
     fn check_definedness(&self, plan: &ExecutableModelPlan, subject: &SubjectEvents) -> Result<()> {
         for clock in &self.clocks {
             for context in &clock.compiled.unguarded {
+                let defined_id = &clock.compiled.defined_id;
                 let missing = match context {
                     ClockContext::Dynamics => {
                         if !matches!(plan.kernel, mantra_model::CompiledComponent::GenericOde(_)) {
@@ -259,9 +408,7 @@ impl SubjectClocks {
                             self.pieces()
                                 .into_iter()
                                 .filter(|piece| piece.end > piece.start)
-                                .find(|piece| {
-                                    piece.slots.get(&clock.compiled.defined_id) == Some(&0.0)
-                                })
+                                .find(|piece| piece.slots.get(defined_id) == Some(&0.0))
                                 .map(|piece| piece.start)
                         }
                     }
@@ -274,9 +421,7 @@ impl SubjectClocks {
                             _ => matches!(record.event, EventKind::Dose { .. }),
                         })
                         .find(|(index, _)| {
-                            self.at_record(subject, *index)
-                                .get(&clock.compiled.defined_id)
-                                == Some(&0.0)
+                            self.at_record(subject, *index).get(defined_id) == Some(&0.0)
                         })
                         .map(|(_, record)| record.time),
                     ClockContext::InitialState => std::iter::once(self.start)
@@ -287,16 +432,17 @@ impl SubjectClocks {
                                 .filter(|record| matches!(record.event, EventKind::Reset { .. }))
                                 .map(|record| record.time),
                         )
-                        .find(|&time| {
-                            self.at_instant(time).get(&clock.compiled.defined_id) == Some(&0.0)
-                        }),
+                        .find(|&time| self.at_instant(time).get(defined_id) == Some(&0.0)),
                 };
                 if let Some(time) = missing {
+                    let remedy = match clock.compiled.leaf {
+                        ClockLeaf::Nominal { .. } => "or declare the record's nominal_time",
+                        _ => "or supply the anchor",
+                    };
                     return Err(MantraError::Validation(format!(
-                        "subject {} reads `{}` {} without a selected anchor at event time {time} \
-({}); read it inside a `select` on its `has_time_anchor`, or supply the anchor (issue #303)",
+                        "subject {} reads `{}` without a value at event time {time} ({}); read \
+it inside a `select` on its `has_time_anchor`, {remedy} (issue #303)",
                         subject.subject.0,
-                        clock.compiled.direction.op(),
                         clock.compiled.describe(),
                         context_name(*context),
                     )));
@@ -371,12 +517,82 @@ fn previous(
         .map(|record| record.time)
 }
 
-/// The instants of every record of `subject` that `anchor` matches, in canonical order.
+/// Where `leaf`'s offset comes from for `subject`.
+fn source(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    leaf: &ClockLeaf,
+    compiled: &CompiledClock,
+) -> Result<Source> {
+    Ok(match leaf {
+        ClockLeaf::Time { .. } => Source::Literal,
+        ClockLeaf::Anchored { direction, clock } => match &clock.anchor {
+            TimeAnchor::PreviousRecord => Source::PreviousRecord,
+            TimeAnchor::PreviousObservation { endpoint } => Source::PreviousObservation {
+                endpoint: endpoint.clone(),
+            },
+            anchor => Source::Anchors {
+                direction: *direction,
+                select: clock.select,
+                side: clock.side,
+                instants: anchor_instants(plan, subject, anchor, clock.select, compiled)?,
+            },
+        },
+        ClockLeaf::Nominal { .. } => Source::Nominal,
+        ClockLeaf::RegimenCycle { series, .. } => {
+            let mut cycles = Vec::new();
+            for record in &subject.events {
+                let EventKind::SeriesEvent {
+                    series: id, value, ..
+                } = &record.event
+                else {
+                    continue;
+                };
+                if id != series {
+                    continue;
+                }
+                match value {
+                    Some(SeriesValue::Number(period)) if period.is_finite() && *period > 0.0 => {
+                        cycles.push((record.time, *period))
+                    }
+                    _ => {
+                        return Err(MantraError::Validation(format!(
+                            "subject {} reads `regimen_cycle_time` of series {series}, whose \
+occurrence at source row {} carries no positive numeric period; a regimen's occurrence states its \
+cycle period as its value, in the events' time unit (issue #303)",
+                            subject.subject.0, record.source_row
+                        )))
+                    }
+                }
+            }
+            cycles.sort_by(|x, y| x.0.total_cmp(&y.0));
+            Source::Regimen(cycles)
+        }
+        ClockLeaf::Phase {
+            inner,
+            period,
+            origin,
+            ..
+        } => {
+            let (a, b, _) = inner.formula();
+            Source::Phase {
+                inner: Box::new(source(plan, subject, inner, compiled)?),
+                a,
+                b,
+                period: *period,
+                origin: *origin,
+            }
+        }
+    })
+}
+
+/// The instants of every record of `subject` that `anchor` matches.
 fn anchor_instants(
     plan: &ExecutableModelPlan,
     subject: &SubjectEvents,
     anchor: &TimeAnchor,
-    compiled: &CompiledAnchoredClock,
+    selection: AnchorSelect,
+    compiled: &CompiledClock,
 ) -> Result<Vec<f64>> {
     let mut instants = Vec::new();
     match anchor {
@@ -390,6 +606,43 @@ fn anchor_instants(
                 }
             }
         }
+        TimeAnchor::OccasionStart => {
+            let block = plan.occasion_block.as_ref().ok_or_else(|| {
+                no_rule(
+                    compiled,
+                    "an occasion",
+                    "occasion-level random-effect block",
+                )
+            })?;
+            let schedule = crate::occasions::build_subject_schedule(&block.rule, subject)?;
+            instants.extend(
+                schedule
+                    .occasions
+                    .iter()
+                    .filter(|occasion| occasion.trigger_source_row.is_some())
+                    .map(|occasion| occasion.start_time),
+            );
+        }
+        TimeAnchor::PeriodStart => {
+            if plan.period_block.is_none() {
+                return Err(no_rule(
+                    compiled,
+                    "a period",
+                    "period-level random-effect block",
+                ));
+            }
+            let (_, periods) =
+                crate::occasions::build_subject_schedules_with_period(plan, subject)?;
+            for schedule in periods.iter().flat_map(|periods| &periods.by_occasion) {
+                instants.extend(
+                    schedule
+                        .occasions
+                        .iter()
+                        .filter(|period| period.trigger_source_row.is_some())
+                        .map(|period| period.start_time),
+                );
+            }
+        }
         TimeAnchor::Reset { compartments } => {
             let names = plan.kernel.compartment_names();
             if let ResetCompartments::Named(named) = compartments {
@@ -397,7 +650,7 @@ fn anchor_instants(
                     return Err(MantraError::Validation(format!(
                         "`{}` anchors on a reset of compartment {}, which the model does not \
 declare (issue #303)",
-                        compiled.direction.op(),
+                        compiled.leaf.op(),
                         unknown.0
                     )));
                 }
@@ -425,17 +678,19 @@ declare (issue #303)",
         TimeAnchor::Dose {
             administration,
             basis,
+            ..
         } => {
             for record in &subject.events {
                 let EventKind::Dose {
                     administration: route,
                     lag,
+                    tags,
                     ..
                 } = &record.event
                 else {
                     continue;
                 };
-                if !route_matches(*administration, *route) {
+                if !route_matches(*administration, *route) || !tag_matches(anchor, tags) {
                     continue;
                 }
                 instants.push(match basis {
@@ -446,8 +701,8 @@ declare (issue #303)",
                 });
             }
         }
-        TimeAnchor::InfusionStart { administration }
-        | TimeAnchor::InfusionEnd { administration } => {
+        TimeAnchor::InfusionStart { administration, .. }
+        | TimeAnchor::InfusionEnd { administration, .. } => {
             let end = matches!(anchor, TimeAnchor::InfusionEnd { .. });
             for record in &subject.events {
                 let EventKind::Dose {
@@ -456,12 +711,13 @@ declare (issue #303)",
                     rate,
                     duration,
                     lag,
+                    tags,
                     ..
                 } = &record.event
                 else {
                     continue;
                 };
-                if !route_matches(*administration, *route) {
+                if !route_matches(*administration, *route) || !tag_matches(anchor, tags) {
                     continue;
                 }
                 let span = match (duration, rate, amount) {
@@ -493,13 +749,21 @@ declare (issue #303)",
     // A selection by position counts anchors in canonical order; an infusion's end can fall
     // after a later record, so the instants are sorted only for the time-ordered selections.
     let positional = matches!(
-        compiled.clock.select,
+        selection,
         AnchorSelect::Index { .. } | AnchorSelect::Named(AnchorSelectName::First)
     );
     if !positional {
         instants.sort_by(f64::total_cmp);
     }
     Ok(instants)
+}
+
+fn no_rule(compiled: &CompiledClock, what: &str, block: &str) -> MantraError {
+    MantraError::Validation(format!(
+        "`{}` anchors on the start of {what}, but the model declares no {block}, whose rule is what \
+defines it (issue #303)",
+        compiled.describe()
+    ))
 }
 
 fn route_matches(
@@ -515,12 +779,23 @@ fn route_matches(
     }
 }
 
+/// Whether a dose's declared tags pass the anchor's tag filter: the named tag at the named level
+/// (a dose without the tag, or with it in a declared missing state, does not).
+fn tag_matches(anchor: &TimeAnchor, tags: &BTreeMap<String, DoseTagValue>) -> bool {
+    match anchor.tag_filter() {
+        None => true,
+        Some((tag, level)) => {
+            matches!(tags.get(tag), Some(DoseTagValue::Level(value)) if value == level)
+        }
+    }
+}
+
 /// A dose's lag from its own data; refused where the model may supply it instead.
 fn data_lag(
     plan: &ExecutableModelPlan,
     record: &EventRecord,
     lag: Option<f64>,
-    compiled: &CompiledAnchoredClock,
+    compiled: &CompiledClock,
 ) -> Result<f64> {
     match lag {
         Some(lag) => Ok(lag),
@@ -536,7 +811,7 @@ fn data_lag(
     }
 }
 
-fn model_sourced(compiled: &CompiledAnchoredClock, field: &str, what: &str) -> MantraError {
+fn model_sourced(compiled: &CompiledClock, field: &str, what: &str) -> MantraError {
     MantraError::Unsupported(format!(
         "`{}` needs {what}, which the model's dose `{field}` may supply: an anchor that moves with \
 the parameters is not yet supported (issue #303)",

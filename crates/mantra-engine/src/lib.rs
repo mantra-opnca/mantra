@@ -11021,6 +11021,7 @@ mod tests {
         let subject = SubjectId("s1".into());
         let records = vec![
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),
                 time: 0.0,
@@ -11037,6 +11038,7 @@ mod tests {
                 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),
                 time: 5.0,
@@ -11047,6 +11049,7 @@ mod tests {
                 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),
                 time: 10.0,
@@ -11063,6 +11066,7 @@ mod tests {
                 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),
                 time: 15.0,
@@ -11073,6 +11077,7 @@ mod tests {
                 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),
                 time: 20.0,
@@ -11089,6 +11094,7 @@ mod tests {
                 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),
                 time: 25.0,
@@ -13104,6 +13110,7 @@ mod tests {
         event: EventKind,
     ) -> EventRecord {
         EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId(subject.into()),
             time,
@@ -15715,6 +15722,7 @@ mod tests {
 
         let mut records = vec![
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: 0.0,
@@ -15723,6 +15731,7 @@ mod tests {
                 event: EventKind::BolusDose { amount: dose },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: 0.0,
@@ -15735,6 +15744,7 @@ mod tests {
                 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: t_break,
@@ -15749,6 +15759,7 @@ mod tests {
         ];
         for (index, &t) in times.iter().enumerate() {
             records.push(EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: t,
@@ -16355,6 +16366,7 @@ mod tests {
             subject: SubjectId("s1".into()),
             events: vec![
                 EventRecord {
+                    nominal_time: None,
                     endpoint: None,
                     subject: SubjectId("s1".into()),
                     time: 0.0,
@@ -16363,6 +16375,7 @@ mod tests {
                     event: EventKind::ExtravascularDose { amount: 100.0 },
                 },
                 EventRecord {
+                    nominal_time: None,
                     endpoint: None,
                     subject: SubjectId("s1".into()),
                     time: 4.0,

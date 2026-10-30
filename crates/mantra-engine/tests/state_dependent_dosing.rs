@@ -154,6 +154,7 @@ fn plan(spec: &Spec) -> ExecutableModelPlan {
 
 fn record(row: usize, time: f64, event: EventKind) -> EventRecord {
     EventRecord {
+        nominal_time: None,
         endpoint: None,
         subject: SubjectId("s1".into()),
         time,

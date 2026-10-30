@@ -2,13 +2,16 @@
 
 A model reads time only through a clock it names. This page collects the evidence for each clock
 as it lands: the literal event time `{"op": "time", "unit": ...}` (`docs/model-ir.md`, "The event
-time"), the signed timeline it is read on, and the anchored clocks `time_since`/`time_until` with
-`has_time_anchor` ("Anchored clocks").
+time"), the signed timeline it is read on, the anchored clocks `time_since`/`time_until` with
+`has_time_anchor` ("Anchored clocks"), and the declared and periodic clocks: a domain origin such as
+birth, a dose clock filtered by a declared tag, `nominal_time`, `regimen_cycle_time`, `phase`, and
+the starts of the model's occasions and periods ("Nominal time, regimen cycles and phases").
 
 ## Engine against independent closed forms
 
 `crates/mantra-engine/examples/clocks_evidence.rs` writes what MANTRA computes for each system
-below on a quarter-hour grid to 24 h (`reports/engine.json`): the amount and its first `eta`
+below on a quarter-hour grid to 24 h (from the state start where it is before zero;
+`reports/engine.json`): the amount and its first `eta`
 derivative under four steppers, and derivatives of orders 2 to 4 from the default integrator.
 `validation/scripts/clocks_evidence.py` computes every expected value with no MANTRA code: the
 closed form of each system, differentiated to fourth order by truncated Taylor series, and a
@@ -26,14 +29,20 @@ within `1e-2` of the closed form. Both run under `just validation`.
 | `delayed` | `dA/dt = H(time - 6) R exp(c time) - k A` | 1.8e-10 / 6.0e-13 / 3.1e-10 / 3.1e-10 | 5.0e-09 / 8.5e-13 / 1.3e-08 / 5.1e-10 | 1.3e-09 / 1.5e-10 / 9.4e-10 | — |
 | `after_dose` | `dA/dt = R H(time_since(last dose) - 2) - k A` | 5.0e-09 / 1.0e-08 / 1.0e-09 / 1.0e-09 | 1.8e-09 / 3.8e-09 / 2.2e-08 / 1.1e-09 | 5.8e-09 / 2.7e-08 / 7.1e-08 | the literal `time` in its place: 3.0e-01 |
 | `redosed` | `dA/dt = -k (1 + a sin(w time_since(last dose))) A` | 1.7e-10 / 3.6e-13 / 3.1e-10 / 3.1e-10 | 2.1e-10 / 1.6e-12 / 3.8e-08 / 6.4e-10 | 2.3e-10 / 1.8e-10 / 7.7e-10 | the literal `time` in its place: 2.2e-01 |
+| `phase_input` | `dA/dt = R e^eta phase(time, 6, 1)` | 1.4e-09 / 7.8e-15 / 1.0e-14 / 1.1e-14 | 4.6e-10 / 9.7e-15 / 1.1e-14 / 1.1e-14 | 2.1e-09 / 4.2e-09 / 4.2e-09 | the same ramp never wrapped: 2.3e+00 |
+| `regimen_input` | `dA/dt = R e^eta c regimen_cycle_time(MAINT)` | 2.8e-09 / 7.4e-15 / 3.0e-15 / 1.7e-15 | 9.4e-10 / 8.2e-15 / 4.5e-15 / 3.5e-15 | 2.2e-09 / 3.2e-09 / 3.2e-09 | `time mod 6` from the first start: 1.3e-01 |
+| `age_input` | `dA/dt = R e^eta c time_since(first BIRTH)` | 2.4e-09 / 1.2e-14 / 5.4e-15 / 5.2e-15 | 2.4e-09 / 1.3e-14 / 4.7e-15 / 4.2e-15 | 1.4e-09 / 2.2e-09 / 2.2e-09 | the literal `time` in its place: 5.5e-01 |
 <!-- generated:clocks-agreement:end -->
 
 ![Largest error of each order against its tolerance](assets/clocks_errors.svg)
 
 `sine` and `delayed` read the literal `time`, `after_dose` and `redosed` read `time_since` the last
-dose. The controls are the plausible wrong clocks: for `sine`, a time re-origined at each dose; for
+dose, and the last three rows read the declared and periodic clocks of the section below. The
+controls are the plausible wrong clocks: for `sine`, a time re-origined at each dose; for
 `after_dose`, the literal time in place of the dose clock (the input then stays on after the second
-dose); for `redosed`, the literal time as well (which is the `sine` system).
+dose); for `redosed`, the literal time as well (which is the `sine` system); for the last three, a
+phase that never wraps, a cycle counted from the regimen's first start only, and the literal time
+in place of an age.
 
 **The origin.** Moving every record and the state start 8 h earlier on the event axis leaves a
 model that reads only anchored clocks where it was, and moves one that reads the literal `time`:
@@ -141,13 +150,71 @@ Refused, each by name (the messages as the engine gives them):
 | time since the next anchor | validation error: `time_since` with anchor `dose` selects `next`, which is a later anchor: time since it would be negative; use `time_until` with `next` (issue #303) |
 | time until the last anchor | validation error: `time_until` with anchor `dose` selects `last`, which is an earlier anchor: time until it would be negative; use `time_since` with `last` (issue #303) |
 | anchor index 0 | validation error: `time_since` with anchor `dose` selects index 0; anchors are counted from 1 (issue #303) |
-| a previous record in the dynamics | unsupported feature: `time_since` with anchor `previous_record` is read inside generic_ode dynamics, where it has no value: a previous record is defined only at a record (issue #303) |
+| a previous record in the dynamics | unsupported feature: `time_since {"anchor":{"kind":"previous_record"},"select":"last","side":"after","unit":{"symbol":"h"}}` is read inside generic_ode dynamics, where it has no value: it is defined only at a record (issue #303) |
 | a clock unit that is not a time | validation error: unit check, generic_ode PK: d(A)/dt: `time_since` declares unit `mg`, which is not a time |
-| an anchored clock in a dose value | unsupported feature: `time_since` with anchor `dose` is read in a dose value; an anchored clock in a dose value is not yet supported (issue #303), though the literal `time` is |
-| an unguarded read at a record before any anchor | validation error: subject 1 reads `time_since` time_since {"anchor":{"kind":"dose","basis":"record"},"select":"last","side":"after","unit":{"symbol":"h"}} without a selected anchor at event time 1 (at an observation record); read it inside a `select` on its `has_time_anchor`, or supply the anchor (issue #303) |
-| an unguarded read in the dynamics after the last anchor | validation error: subject 1 reads `time_until` time_until {"anchor":{"kind":"dose","basis":"record"},"select":"next","side":"before","unit":{"symbol":"h"}} without a selected anchor at event time 12 (inside generic_ode dynamics); read it inside a `select` on its `has_time_anchor`, or supply the anchor (issue #303) |
+| an anchored clock in a dose value | unsupported feature: `time_since {"anchor":{"kind":"dose","basis":"record"},"select":"last","side":"before","unit":{"symbol":"h"}}` is read in a dose value; a clock other than the literal `time` in a dose value is not yet supported (issue #303) |
+| an unguarded read at a record before any anchor | validation error: subject 1 reads `time_since {"anchor":{"kind":"dose","basis":"record"},"select":"last","side":"after","unit":{"symbol":"h"}}` without a value at event time 1 (at an observation record); read it inside a `select` on its `has_time_anchor`, or supply the anchor (issue #303) |
+| an unguarded read in the dynamics after the last anchor | validation error: subject 1 reads `time_until {"anchor":{"kind":"dose","basis":"record"},"select":"next","side":"before","unit":{"symbol":"h"}}` without a value at event time 12 (inside generic_ode dynamics); read it inside a `select` on its `has_time_anchor`, or supply the anchor (issue #303) |
 | a reset of an undeclared compartment | validation error: `time_since` anchors on a reset of compartment GUT, which the model does not declare (issue #303) |
+| a nominal time in the dynamics | unsupported feature: `nominal_time` is read inside generic_ode dynamics, where it has no value: it is defined only at a record (issue #303) |
+| an unguarded nominal time at a record without one | validation error: subject 1 reads `nominal_time` without a value at event time 2.2 (at an observation record); read it inside a `select` on its `has_time_anchor`, or declare the record's nominal_time (issue #303) |
+| a dose tag without a level | validation error: `time_since` with anchor `dose` names a dose tag without a level or a level without a tag; a tag filter names both (issue #303) |
+| a phase of a phase | validation error: `phase` reads a phase; a phase is of a clock, not of another phase (issue #303) |
+| a phase of a value that is not a clock | validation error: unit check, endpoint DV, observed_nll: `phase` takes a clock (issue #303) |
+| a phase period that is not positive | validation error: `phase` declares a period that is not a positive number (issue #303) |
+| a regimen occurrence without a period | validation error: subject 1 reads `regimen_cycle_time` of series MAINT, whose occurrence at source row 4 carries no positive numeric period; a regimen's occurrence states its cycle period as its value, in the events' time unit (issue #303) |
+| an occasion start without an occasion-level block | validation error: `time_since {"anchor":{"kind":"occasion_start"},"select":"last","side":"after","unit":{"symbol":"h"}}` anchors on the start of an occasion, but the model declares no occasion-level random-effect block, whose rule is what defines it (issue #303) |
 <!-- generated:clocks-refusals:end -->
+
+## Declared and periodic clocks
+
+A domain origin, a filtered dose, a schedule and a period are each declared, never inferred
+(`docs/model-ir.md`, "Nominal time, regimen cycles and phases"). Birth is an occurrence of a declared
+marker series, so an age is `time_since` it; a regimen is a declared numeric series whose value at
+each occurrence is its cycle period; a phase is of a named clock against a declared period and
+origin. In the dynamics each is affine in the event time between the instants where it changes,
+where every solve stops: the `phase_input`, `regimen_input` and `age_input` rows of the first table,
+at every derivative order and stepper. With no elimination, the amount is the dose plus
+`R exp(eta)` times the input's integral, and every `eta` derivative is that second term.
+
+![The three declared-clock systems: MANTRA's amounts on the closed form, with the wrong-clock control](assets/clocks_declared.svg)
+
+`phase_input` wraps every 6 h from 1 h; `regimen_input` runs cycles of 6 h from 1 h and of 4 h
+from a second start at 14 h (where `time mod 6` would still be counting from 1 h); `age_input` reads
+the time since a birth at -10 h, where the subject's state also starts, across an observation before
+time zero and a dose at zero.
+
+At records: tablet doses at 0 and 8 h and a solution dose at 4 h, each with its declared
+`formulation` tag, and observations off their schedule (the second declares no nominal time):
+
+<!-- generated:clocks-records-declared:begin -->
+| Clock | t = 1.1 | t = 2.2 | t = 5.9 | t = 8 | t = 13.5 |
+|---|---:|---:|---:|---:|---:|
+| `nominal_time` | 1 | — | 6 | 8 | 12 |
+| `time` (the wrong clock for the schedule) | 1.1 | 2.2 | 5.9 | 8 | 13.5 |
+| `time_since` the last dose with `formulation = tablet` | 1.1 | 2.2 | 5.9 | 0 | 5.5 |
+| `time_since` the last dose with `formulation = solution` | — | — | 1.9 | 4 | 9.5 |
+| `time_since` the last dose, unfiltered (the wrong clock for a tablet's) | 1.1 | 2.2 | 1.9 | 0 | 5.5 |
+| `phase` (period 2, origin 0.5) of `time_since` the last dose | 0.3 | 0.85 | 0.7 | 0.75 | 0.5 |
+| `phase` (period 2, origin 0.5) of `time_until` the next dose, `before` | 0.2 | 0.65 | 0.8 | 0.75 | — |
+<!-- generated:clocks-records-declared:end -->
+
+The occasion and period starts come from the model's own rules (the period-recovery fixture of
+`validation/nested_random_effects`: an occasion opens at every second dose, a period at every dose),
+with doses at 0, 10, 20 and 30 h:
+
+<!-- generated:clocks-records-occasions:begin -->
+| Clock | t = 5 | t = 15 | t = 25 | t = 35 |
+|---|---:|---:|---:|---:|
+| `time_since` the last `occasion_start` | 5 | 15 | 5 | 15 |
+| `time_since` the last `period_start` | 5 | 5 | 5 | 5 |
+<!-- generated:clocks-records-occasions:end -->
+
+The refusals of this section are in the table above. The tests are
+`crates/mantra-engine/tests/clocks_declared.rs` (the same systems with their solver stops, the record
+clocks, the refusals) and the text forms in `crates/mantra-authoring/src/expression_text.rs`.
+
+## Tests of the anchored clocks
 
 The tests are `crates/mantra-engine/tests/clocks_anchored.rs` (the same systems, the
 record clocks, an initial value re-evaluated at a reset, the refusals) and the text form in

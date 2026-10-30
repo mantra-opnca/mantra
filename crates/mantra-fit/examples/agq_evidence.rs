@@ -440,6 +440,7 @@ fn laplace_adequacy() -> Value {
         let mut records = Vec::new();
         for (name, observations) in data {
             records.push(EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(name.into()),
                 time: 0.0,
@@ -457,6 +458,7 @@ fn laplace_adequacy() -> Value {
             });
             for (row, (time, value)) in observations.iter().enumerate() {
                 records.push(EventRecord {
+                    nominal_time: None,
                     endpoint: Some(SemanticId("PARENT".into())),
                     subject: SubjectId(name.into()),
                     time: *time,

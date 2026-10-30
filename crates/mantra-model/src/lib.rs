@@ -887,41 +887,36 @@ pub fn time_leaf_synthetic_id() -> SemanticId {
     SemanticId(TIME_LEAF_SYNTHETIC_ID.to_owned())
 }
 
-/// What a clock leaf reads (issue #303): its definedness slot, or its anchor slot with the
-/// event time.
+/// What a clock leaf reads (issue #303): its definedness slot, or its offset slot with the event
+/// time through `scale * (a * time + b * offset)`.
 enum ClockRead {
     Defined(SemanticId),
     Value {
-        direction: clocks::ClockDirection,
-        anchor: SemanticId,
+        formula: (f64, f64, f64),
+        offset: SemanticId,
     },
 }
 
 fn clock_slots(expression: &Expression) -> Result<ClockRead> {
     if let Expression::HasTimeAnchor { clock } = expression {
-        let (direction, clock) = clocks::as_anchored_clock(clock).ok_or_else(|| {
-            MantraError::Validation(
-                "`has_time_anchor` takes a `time_since` or `time_until` clock (issue #303)".into(),
-            )
+        let leaf = clocks::ClockLeaf::of(clock).ok_or_else(|| {
+            MantraError::Validation("`has_time_anchor` takes a clock (issue #303)".into())
         })?;
-        return Ok(ClockRead::Defined(clocks::clock_defined_synthetic_id(
-            direction, clock,
-        )));
+        return Ok(ClockRead::Defined(leaf.defined_id()));
     }
-    let (direction, clock) = clocks::as_anchored_clock(expression)
-        .ok_or_else(|| MantraError::Validation("not a clock leaf".into()))?;
+    let leaf = clocks::ClockLeaf::of(expression)
+        .ok_or_else(|| MantraError::Validation("not a clock leaf (issue #303)".into()))?;
     Ok(ClockRead::Value {
-        direction,
-        anchor: clocks::clock_anchor_synthetic_id(direction, clock),
+        formula: leaf.formula(),
+        offset: leaf.offset_id(),
     })
 }
 
 /// The error a read of an anchored clock gives where the engine put none in scope (issue #303).
 fn no_clock_in_scope(expression: &Expression) -> MantraError {
     let op = match expression {
-        Expression::TimeSince(_) => "time_since",
-        Expression::TimeUntil(_) => "time_until",
-        _ => "has_time_anchor",
+        Expression::HasTimeAnchor { .. } => "has_time_anchor",
+        other => clocks::ClockLeaf::of(other).map_or("phase", |leaf| leaf.op()),
     };
     MantraError::Validation(format!(
         "`{op}` has no value here: a clock is in scope only inside generic_ode dynamics, an output \
@@ -1182,6 +1177,30 @@ pub enum Expression {
     /// read where it has no value. Any other read is checked per subject before execution.
     HasTimeAnchor {
         clock: Box<Expression>,
+    },
+    /// The record's declared scheduled time (issue #303): the `nominal_time` its event record
+    /// carries, never synthesized from the actual time, a visit or a window. Defined only at a
+    /// record that declares one (a dynamics read is refused); `unit` is the events' time unit.
+    NominalTime {
+        unit: Unit,
+    },
+    /// Time within the current cycle of a declared regimen (issue #303): `series` names a numeric
+    /// event series whose value at each occurrence is the cycle period, in the events' time unit;
+    /// the clock is `time - (start + k * period)` from that occurrence until the next, and has no
+    /// value before the first. Never `time mod tau` inferred from doses.
+    RegimenCycleTime {
+        series: String,
+        unit: Unit,
+    },
+    /// The phase of a clock (issue #303): `turn * frac((clock - origin) / period)`, with `period`
+    /// and `origin` in the clock's own unit and `range` `unit` (`turn = 1`) or `radians`
+    /// (`turn = 2 pi`). `clock` is the literal `time` or one of the clocks above; the phase has a
+    /// value exactly where that clock does. Every wrap is an instant the solve stops at.
+    Phase {
+        clock: Box<Expression>,
+        period: f64,
+        origin: f64,
+        range: clocks::PhaseRange,
     },
     /// 1.0 from the first declared occurrence of a declared **marker** event series onward, 0.0
     /// before it and for the whole subject if the series never occurs (issue #187 Stage 3's
@@ -5387,10 +5406,10 @@ pub struct PlanBody {
     /// The distinct units the model's `time` leaves declare (issue #303), each to be checked equal
     /// to the events' time unit in scale wherever the plan meets an event document.
     pub time_leaf_units: Vec<Unit>,
-    /// Every distinct anchored clock the model reads (issue #303, `clocks.rs`), with its slots and
-    /// the contexts in which a read of it is not guarded by its own `has_time_anchor`. Empty for
-    /// every model that reads none.
-    pub anchored_clocks: Vec<clocks::CompiledAnchoredClock>,
+    /// Every distinct clock the model reads other than the literal `time` (issue #303,
+    /// `clocks.rs`), with its slots and the contexts in which a read of it is not guarded by its
+    /// own `has_time_anchor`. Empty for every model that reads none.
+    pub clocks: Vec<clocks::CompiledClock>,
     /// Analysis-only decision-coordinate seeds (issue #66 stage 3); `None` for every plan
     /// `compile()` produces. Set only by `with_decision_seeds`.
     pub decision_seeds: Option<DecisionSeedLayout>,
@@ -10581,11 +10600,18 @@ state"
     /// Whether an endpoint (its output or its likelihood) reads an anchored clock (issue #303):
     /// each prediction then carries its record's clock slots.
     pub fn endpoints_read_clocks(&self) -> bool {
-        !self.anchored_clocks.is_empty()
+        !self.clocks.is_empty()
             && serde_json::to_value(&self.model.endpoints).is_ok_and(|value| {
-                ["time_since", "time_until", "has_time_anchor"]
-                    .iter()
-                    .any(|op| json_has_op(&value, op))
+                [
+                    "time_since",
+                    "time_until",
+                    "nominal_time",
+                    "regimen_cycle_time",
+                    "phase",
+                    "has_time_anchor",
+                ]
+                .iter()
+                .any(|op| json_has_op(&value, op))
             })
     }
 
@@ -12968,18 +12994,15 @@ parameters they reference"
                 slot
             }
         }
-        // Issue #303: a clock is the event time less its selected anchor's time (or the reverse),
-        // the anchor's time a slot the engine fills per subject, constant between anchors.
-        Expression::TimeSince(_) | Expression::TimeUntil(_) | Expression::HasTimeAnchor { .. } => {
-            let (direction, clock) = match expression {
-                Expression::HasTimeAnchor { clock } => clocks::as_anchored_clock(clock)
-                    .ok_or_else(|| {
-                        MantraError::Validation(
-                            "`has_time_anchor` takes a `time_since` or `time_until` clock".into(),
-                        )
-                    })?,
-                other => clocks::as_anchored_clock(other).expect("a clock"),
-            };
+        // Issue #303: a clock is `scale * (a * time + b * offset)`, the offset a slot the engine
+        // fills per subject, constant between the clock's own instants.
+        Expression::TimeSince(_)
+        | Expression::TimeUntil(_)
+        | Expression::NominalTime { .. }
+        | Expression::RegimenCycleTime { .. }
+        | Expression::Phase { .. }
+        | Expression::HasTimeAnchor { .. } => {
+            let read = clock_slots(expression)?;
             let mut slot_of = |synthetic: SemanticId| {
                 if let Some(&slot) = fixed_slot.get(&synthetic) {
                     slot
@@ -12989,14 +13012,31 @@ parameters they reference"
                     slot
                 }
             };
-            if matches!(expression, Expression::HasTimeAnchor { .. }) {
-                slot_of(clocks::clock_defined_synthetic_id(direction, clock))
-            } else {
-                let time = slot_of(time_leaf_synthetic_id());
-                let anchor = slot_of(clocks::clock_anchor_synthetic_id(direction, clock));
-                match direction {
-                    clocks::ClockDirection::Since => push!(TapeOp::Subtract(time, anchor)),
-                    clocks::ClockDirection::Until => push!(TapeOp::Subtract(anchor, time)),
+            match read {
+                ClockRead::Defined(id) => slot_of(id),
+                ClockRead::Value {
+                    formula: (a, b, scale),
+                    offset,
+                } => {
+                    let offset = slot_of(offset);
+                    let (sum, sign) = if a == 0.0 {
+                        (offset, b)
+                    } else {
+                        let time = slot_of(time_leaf_synthetic_id());
+                        match (a > 0.0, b > 0.0) {
+                            (true, false) => (push!(TapeOp::Subtract(time, offset)), 1.0),
+                            (false, true) => (push!(TapeOp::Subtract(offset, time)), 1.0),
+                            (true, true) => (push!(TapeOp::Add(vec![time, offset])), 1.0),
+                            (false, false) => (push!(TapeOp::Add(vec![time, offset])), -1.0),
+                        }
+                    };
+                    let factor = sign * scale;
+                    if factor == 1.0 {
+                        sum
+                    } else {
+                        let factor = push!(TapeOp::Constant(factor));
+                        push!(TapeOp::Multiply(vec![factor, sum]))
+                    }
                 }
             }
         }
@@ -13736,7 +13776,12 @@ fn evaluate_expression_forward<T: DualNumber>(
                 .cloned()
                 .ok_or_else(no_time_in_scope)?,
         },
-        Expression::TimeSince(_) | Expression::TimeUntil(_) | Expression::HasTimeAnchor { .. } => {
+        Expression::TimeSince(_)
+        | Expression::TimeUntil(_)
+        | Expression::NominalTime { .. }
+        | Expression::RegimenCycleTime { .. }
+        | Expression::Phase { .. }
+        | Expression::HasTimeAnchor { .. } => {
             let slot = |id: &SemanticId| -> Result<T> {
                 leaves
                     .and_then(|l| l.clocks.get(id))
@@ -13746,18 +13791,25 @@ fn evaluate_expression_forward<T: DualNumber>(
             };
             match clock_slots(expression)? {
                 ClockRead::Defined(id) => slot(&id)?,
-                ClockRead::Value { direction, anchor } => {
-                    let time = match leaves.and_then(|l| l.time.as_ref()) {
-                        Some(time) => time.clone(),
-                        None => fixed
-                            .get(&time_leaf_synthetic_id())
-                            .cloned()
-                            .ok_or_else(no_time_in_scope)?,
-                    };
-                    let anchor = slot(&anchor)?;
-                    match direction {
-                        clocks::ClockDirection::Since => time.subtract_owned(&anchor),
-                        clocks::ClockDirection::Until => anchor.subtract_owned(&time),
+                ClockRead::Value {
+                    formula: (a, b, scale),
+                    offset,
+                } => {
+                    let mut value = slot(&offset)?.scale(b);
+                    if a != 0.0 {
+                        let time = match leaves.and_then(|l| l.time.as_ref()) {
+                            Some(time) => time.clone(),
+                            None => fixed
+                                .get(&time_leaf_synthetic_id())
+                                .cloned()
+                                .ok_or_else(no_time_in_scope)?,
+                        };
+                        value = value.add_owned(&time.scale(a));
+                    }
+                    if scale == 1.0 {
+                        value
+                    } else {
+                        value.scale(scale)
                     }
                 }
             }
@@ -14226,7 +14278,12 @@ fn evaluate_expression(
                 .get(&time_leaf_synthetic_id())
                 .ok_or_else(no_time_in_scope)?,
         },
-        Expression::TimeSince(_) | Expression::TimeUntil(_) | Expression::HasTimeAnchor { .. } => {
+        Expression::TimeSince(_)
+        | Expression::TimeUntil(_)
+        | Expression::NominalTime { .. }
+        | Expression::RegimenCycleTime { .. }
+        | Expression::Phase { .. }
+        | Expression::HasTimeAnchor { .. } => {
             let slot = |id: &SemanticId| -> Result<f64> {
                 leaves
                     .and_then(|l| l.clocks.get(id))
@@ -14236,18 +14293,21 @@ fn evaluate_expression(
             };
             match clock_slots(expression)? {
                 ClockRead::Defined(id) => slot(&id)?,
-                ClockRead::Value { direction, anchor } => {
-                    let time = match leaves.and_then(|l| l.time) {
-                        Some(time) => time,
-                        None => *fixed
-                            .get(&time_leaf_synthetic_id())
-                            .ok_or_else(no_time_in_scope)?,
+                ClockRead::Value {
+                    formula: (a, b, scale),
+                    offset,
+                } => {
+                    let time = if a == 0.0 {
+                        0.0
+                    } else {
+                        match leaves.and_then(|l| l.time) {
+                            Some(time) => time,
+                            None => *fixed
+                                .get(&time_leaf_synthetic_id())
+                                .ok_or_else(no_time_in_scope)?,
+                        }
                     };
-                    let anchor = slot(&anchor)?;
-                    match direction {
-                        clocks::ClockDirection::Since => time - anchor,
-                        clocks::ClockDirection::Until => anchor - time,
-                    }
+                    scale * (a * time + b * slot(&offset)?)
                 }
             }
         }
@@ -18166,7 +18226,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
                 )));
             }
         }
-        let anchored_clocks = clocks::compile_anchored_clocks(
+        let clocks = clocks::compile_clocks(
             &clocks::clock_roots(&serde_json::to_value(self).map_err(|error| {
                 MantraError::Validation(format!("model does not serialize: {error}"))
             })?),
@@ -18202,7 +18262,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
                 .map(|value| CLOCK_OPS.iter().any(|op| json_has_op(&value, op)))
                 .unwrap_or(false),
             time_leaf_units: time_leaf_units(self),
-            anchored_clocks,
+            clocks,
             decision_seeds: None,
             held_fixed_parameter_ids: BTreeSet::new(),
             held_residual_parameter_ids: BTreeSet::new(),
@@ -19423,6 +19483,9 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         | Expression::Time { .. }
         | Expression::TimeSince(_)
         | Expression::TimeUntil(_)
+        | Expression::NominalTime { .. }
+        | Expression::RegimenCycleTime { .. }
+        | Expression::Phase { .. }
         | Expression::HasTimeAnchor { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
@@ -19640,6 +19703,9 @@ fn desugar_condition_expression(expression: &Expression) -> Result<Expression> {
         | Expression::Time { .. }
         | Expression::TimeSince(_)
         | Expression::TimeUntil(_)
+        | Expression::NominalTime { .. }
+        | Expression::RegimenCycleTime { .. }
+        | Expression::Phase { .. }
         | Expression::HasTimeAnchor { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
@@ -20085,6 +20151,9 @@ fn resolve_categorical_selects(
         | Expression::Time { .. }
         | Expression::TimeSince(_)
         | Expression::TimeUntil(_)
+        | Expression::NominalTime { .. }
+        | Expression::RegimenCycleTime { .. }
+        | Expression::Phase { .. }
         | Expression::HasTimeAnchor { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
@@ -20390,6 +20459,9 @@ fn mask_transformed_random_effects(
         | Expression::Time { .. }
         | Expression::TimeSince(_)
         | Expression::TimeUntil(_)
+        | Expression::NominalTime { .. }
+        | Expression::RegimenCycleTime { .. }
+        | Expression::Phase { .. }
         | Expression::HasTimeAnchor { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
@@ -20668,6 +20740,9 @@ fn substitute_random_effect_transforms(
         | Expression::Time { .. }
         | Expression::TimeSince(_)
         | Expression::TimeUntil(_)
+        | Expression::NominalTime { .. }
+        | Expression::RegimenCycleTime { .. }
+        | Expression::Phase { .. }
         | Expression::HasTimeAnchor { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
@@ -20831,6 +20906,9 @@ fn substitute_fixed_parameters(
         | Expression::Time { .. }
         | Expression::TimeSince(_)
         | Expression::TimeUntil(_)
+        | Expression::NominalTime { .. }
+        | Expression::RegimenCycleTime { .. }
+        | Expression::Phase { .. }
         | Expression::HasTimeAnchor { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
@@ -22014,6 +22092,9 @@ pub(crate) fn expression_reads_only_data(expression: &Expression) -> bool {
         | Expression::Time { .. }
         | Expression::TimeSince(_)
         | Expression::TimeUntil(_)
+        | Expression::NominalTime { .. }
+        | Expression::RegimenCycleTime { .. }
+        | Expression::Phase { .. }
         | Expression::HasTimeAnchor { .. } => true,
         // Omega/sigma cells are parameter-dependent (issue #97): a `select` may not compare them.
         Expression::Omega(_)
@@ -22188,16 +22269,24 @@ fn visit_expression_references(
             "`time` declares an empty unit; a clock's unit is mandatory (issue #303)".into(),
         )),
         Expression::Time { .. } => Ok(()),
-        Expression::TimeSince(clock) => {
-            clocks::validate_anchored_clock(clocks::ClockDirection::Since, clock)
-        }
-        Expression::TimeUntil(clock) => {
-            clocks::validate_anchored_clock(clocks::ClockDirection::Until, clock)
-        }
-        Expression::HasTimeAnchor { clock } => match clocks::as_anchored_clock(clock) {
-            Some((direction, clock)) => clocks::validate_anchored_clock(direction, clock),
+        Expression::TimeSince(_)
+        | Expression::TimeUntil(_)
+        | Expression::NominalTime { .. }
+        | Expression::RegimenCycleTime { .. }
+        | Expression::Phase { .. } => match clocks::ClockLeaf::of(expression) {
+            Some(leaf) => leaf.validate(),
             None => Err(MantraError::Validation(
-                "`has_time_anchor` takes a `time_since` or `time_until` clock (issue #303)".into(),
+                "`phase` takes a clock: the literal `time`, `time_since`, `time_until`, \
+`nominal_time` or `regimen_cycle_time` (issue #303)"
+                    .into(),
+            )),
+        },
+        Expression::HasTimeAnchor { clock } => match clocks::ClockLeaf::of(clock) {
+            Some(leaf) => leaf.validate(),
+            None => Err(MantraError::Validation(
+                "`has_time_anchor` takes a clock: `time_since`, `time_until`, `nominal_time`, \
+`regimen_cycle_time` or a `phase` of one (issue #303)"
+                    .into(),
             )),
         },
         // Block/effect names are checked model-wide before desugaring
@@ -22826,7 +22915,15 @@ pub(crate) fn expression_reads_time(expression: &Expression) -> bool {
 
 /// Every operation that reads the event time (issue #303): the literal time and the anchored
 /// clocks, whose value or definedness changes within a subject.
-const CLOCK_OPS: [&str; 4] = ["time", "time_since", "time_until", "has_time_anchor"];
+const CLOCK_OPS: [&str; 7] = [
+    "time",
+    "time_since",
+    "time_until",
+    "nominal_time",
+    "regimen_cycle_time",
+    "phase",
+    "has_time_anchor",
+];
 
 /// The distinct units of every `time` leaf in `model` (issue #303), in first-seen order.
 fn time_leaf_units(model: &ScientificModel) -> Vec<Unit> {
@@ -22835,7 +22932,13 @@ fn time_leaf_units(model: &ScientificModel) -> Vec<Unit> {
             serde_json::Value::Object(map) => {
                 if matches!(
                     map.get("op").and_then(serde_json::Value::as_str),
-                    Some("time" | "time_since" | "time_until")
+                    Some(
+                        "time"
+                            | "time_since"
+                            | "time_until"
+                            | "nominal_time"
+                            | "regimen_cycle_time"
+                    )
                 ) {
                     if let Some(unit) = map
                         .get("unit")
@@ -38394,6 +38497,9 @@ but the order-{} entry is {}",
             "time_since",
             "time_until",
             "has_time_anchor",
+            "nominal_time",
+            "regimen_cycle_time",
+            "phase",
         ];
         covered.extend(leaves.iter().map(|s| s.to_string()));
         let schema = serde_json::to_value(schemars::schema_for!(Expression)).unwrap();

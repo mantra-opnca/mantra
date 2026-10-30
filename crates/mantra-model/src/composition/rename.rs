@@ -59,6 +59,10 @@ pub(crate) const EXPRESSION_NODES: &[(&str, &[(&str, IdClass)])] = &[
     ("time_since", &[]),
     ("time_until", &[]),
     ("has_time_anchor", &[]),
+    ("nominal_time", &[]),
+    // A regimen is a declared event series: data, shared by every child.
+    ("regimen_cycle_time", &[("series", Data)]),
+    ("phase", &[]),
     ("mixture_class_equals", &[("mixture", Refused)]),
     (
         "omega",

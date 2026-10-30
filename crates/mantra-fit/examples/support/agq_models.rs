@@ -149,6 +149,7 @@ pub fn population(config: Config, truth: &ExecutableModelPlan) -> SegmentedPopul
             .map(|k| omega[k].sqrt() * rng.normal())
             .collect();
         let mut skeleton = vec![EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId(name.clone()),
             time: 0.0,
@@ -169,6 +170,7 @@ pub fn population(config: Config, truth: &ExecutableModelPlan) -> SegmentedPopul
             let time = 1.0 + 14.0 * (k as f64 + rng.uniform()) / config.observations as f64;
             for endpoint in ["PARENT", "METABOLITE"].iter().take(config.endpoints) {
                 skeleton.push(EventRecord {
+                    nominal_time: None,
                     endpoint: Some(SemanticId((*endpoint).into())),
                     subject: SubjectId(name.clone()),
                     time,
@@ -190,6 +192,7 @@ pub fn population(config: Config, truth: &ExecutableModelPlan) -> SegmentedPopul
                 0.25 * prediction.prediction.abs() * rng.normal()
             };
             records.push(EventRecord {
+                nominal_time: None,
                 endpoint: Some(SemanticId(
                     ["PARENT", "METABOLITE"][prediction.endpoint].into(),
                 )),

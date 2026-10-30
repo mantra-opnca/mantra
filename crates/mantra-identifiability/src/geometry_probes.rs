@@ -324,6 +324,7 @@ mod tests {
         let mut records = Vec::new();
         for (name, observations) in rows {
             records.push(EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(name.into()),
                 time: 0.0,
@@ -341,6 +342,7 @@ mod tests {
             });
             for (row, (time, value)) in observations.iter().enumerate() {
                 records.push(EventRecord {
+                    nominal_time: None,
                     endpoint: Some(SemanticId("DV".into())),
                     subject: SubjectId(name.into()),
                     time: *time,

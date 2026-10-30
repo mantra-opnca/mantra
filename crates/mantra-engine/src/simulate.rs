@@ -1825,6 +1825,7 @@ mod tests {
     fn test_population() -> SegmentedPopulation {
         let records = vec![
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("ID001".into()),
                 time: 0.0,
@@ -1833,6 +1834,7 @@ mod tests {
                 event: EventKind::BolusDose { amount: 100.0 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("ID001".into()),
                 time: 1.0,
@@ -1841,6 +1843,7 @@ mod tests {
                 event: EventKind::Observation { value: 1.5 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("ID001".into()),
                 time: 2.0,
@@ -1849,6 +1852,7 @@ mod tests {
                 event: EventKind::Observation { value: 1.2 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("ID002".into()),
                 time: 0.0,
@@ -1857,6 +1861,7 @@ mod tests {
                 event: EventKind::BolusDose { amount: 100.0 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("ID002".into()),
                 time: 1.0,
@@ -2004,6 +2009,7 @@ mod tests {
             subject: SubjectId("s1".into()),
             events: vec![
                 EventRecord {
+                    nominal_time: None,
                     endpoint: None,
                     subject: SubjectId("s1".into()),
                     time: 0.0,
@@ -2012,6 +2018,7 @@ mod tests {
                     event: EventKind::BolusDose { amount: 100.0 },
                 },
                 EventRecord {
+                    nominal_time: None,
                     endpoint: None,
                     subject: SubjectId("s1".into()),
                     time: 4.0,
@@ -2330,6 +2337,7 @@ mod tests {
         let plan = test_oral_lognormal_model();
         let records = vec![
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: 0.0,
@@ -2338,6 +2346,7 @@ mod tests {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: 1.0,
@@ -2346,6 +2355,7 @@ mod tests {
                 event: EventKind::Observation { value: 2.0 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s2".into()),
                 time: 0.0,
@@ -2354,6 +2364,7 @@ mod tests {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s2".into()),
                 time: 0.0,
@@ -2391,6 +2402,7 @@ mod tests {
         let records = vec![
             // Subject 1: valid
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: 0.0,
@@ -2399,6 +2411,7 @@ mod tests {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: 1.0,
@@ -2408,6 +2421,7 @@ mod tests {
             },
             // Subject 2: adversarial (oral prediction is 0.0 at t=0, failing lognormal noise)
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s2".into()),
                 time: 0.0,
@@ -2416,6 +2430,7 @@ mod tests {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s2".into()),
                 time: 0.0,
@@ -2425,6 +2440,7 @@ mod tests {
             },
             // Subject 3: valid
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s3".into()),
                 time: 0.0,
@@ -2433,6 +2449,7 @@ mod tests {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s3".into()),
                 time: 1.0,
@@ -2471,6 +2488,7 @@ mod tests {
         let plan = test_oral_lognormal_model();
         let records = vec![
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: 0.0,
@@ -2479,6 +2497,7 @@ mod tests {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: 0.0,
@@ -2487,6 +2506,7 @@ mod tests {
                 event: EventKind::Observation { value: 2.0 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s2".into()),
                 time: 0.0,
@@ -2495,6 +2515,7 @@ mod tests {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s2".into()),
                 time: 0.0,
@@ -2980,6 +3001,7 @@ mod tests {
             let mut events = Vec::new();
             for (row, dose_time) in [0.0, 12.0, 24.0, 36.0].into_iter().enumerate() {
                 events.push(EventRecord {
+                    nominal_time: None,
                     endpoint: None,
                     subject: SubjectId(subject_id.into()),
                     time: dose_time,
@@ -2997,6 +3019,7 @@ mod tests {
                 });
                 let _ = row;
                 events.push(EventRecord {
+                    nominal_time: None,
                     endpoint: None,
                     subject: SubjectId(subject_id.into()),
                     time: dose_time + 6.0,

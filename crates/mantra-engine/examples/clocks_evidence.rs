@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use mantra_data::{compile_event_document, CanonicalEventDocument, SubjectEvents};
 use mantra_engine::{
-    custom_likelihood::evaluate_custom_nll, simulate_subject,
+    clocks::SubjectClocks, custom_likelihood::evaluate_custom_nll, simulate_subject,
     simulate_subject_with_joint_higher_order_sensitivities,
     simulate_subject_with_second_order_sensitivities, simulate_subject_with_sensitivities,
 };
@@ -429,6 +429,350 @@ fn record_section(root: &Path) -> Result<Value> {
     Ok(Value::Array(out))
 }
 
+// --- Stage 4: declared and periodic clocks -------------------------------------------------
+
+/// The delayed-input fixture with `dA/dt = R exp(eta) input` (`input` dimensionless, no
+/// elimination): `A` is the dose plus `R exp(eta)` times the input's integral.
+fn input_model(root: &Path, input: Value) -> Value {
+    let mut document = fixture(root, "delayed_input.model.json");
+    set_derivative(
+        &mut document,
+        json!({"op": "multiply", "args": [
+            {"op": "fixed", "id": "R"}, input,
+            {"op": "divide", "numerator": {"op": "individual", "id": "K_i"},
+             "denominator": {"op": "fixed", "id": "K"}}]}),
+    );
+    document
+}
+
+fn time() -> Value {
+    json!({"op": "time", "unit": h()})
+}
+
+fn constant(value: f64) -> Value {
+    json!({"op": "constant", "value": value})
+}
+
+/// The regimen of the page: cycles of 6 h from 1 h, then of 4 h from 14 h.
+const REGIMEN: [(f64, f64); 2] = [(1.0, 6.0), (14.0, 4.0)];
+
+/// A dose of 10 at 0 and an observation every quarter hour from `from` to 24 h, with `extra`
+/// records (a regimen's occurrences, a birth, a state start) in their place.
+fn declared_events(from: f64, extra: Vec<(f64, i32, Value)>) -> Value {
+    let mut times: Vec<(f64, i32, Value)> = extra;
+    times.push((
+        0.0,
+        0,
+        json!({"kind": "dose", "administration": "iv", "amount": 10.0}),
+    ));
+    let mut t = from + 0.25;
+    while t <= 24.0 + 1e-9 {
+        times.push((t, 1, json!({"kind": "observation", "value": 1.0})));
+        t += 0.25;
+    }
+    times.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    events(
+        times
+            .into_iter()
+            .map(|(time, order, mut body)| {
+                body["time"] = json!(time);
+                body["order"] = json!(order);
+                body
+            })
+            .collect(),
+    )
+}
+
+fn declared_section(root: &Path) -> Result<Value> {
+    let phase = json!({"op": "phase", "clock": time(), "period": 6.0, "origin": 1.0,
+                       "range": "unit"});
+    let phase_events = declared_events(0.0, Vec::new());
+    let regimen = json!({"op": "multiply", "args": [{"op": "fixed", "id": "C"},
+        guarded(json!({"op": "regimen_cycle_time", "series": "MAINT", "unit": h()}), 0.0)]});
+    let mut regimen_events = declared_events(
+        0.0,
+        REGIMEN
+            .iter()
+            .map(|&(start, period)| {
+                (
+                    start,
+                    0,
+                    json!({"kind": "series_event", "series": "MAINT", "value": period}),
+                )
+            })
+            .collect(),
+    );
+    regimen_events["series"] = json!([{"id": "MAINT",
+        "value": {"type": "numeric", "unit": "h", "lower": 0.0},
+        "missingness": {"policy": "forbidden"}}]);
+    let age = json!({"op": "multiply", "args": [{"op": "fixed", "id": "C"},
+        {"op": "time_since", "anchor": {"kind": "marker", "series": "BIRTH"}, "select": "first",
+         "side": "after", "unit": h()}]});
+    let mut age_events = declared_events(
+        -10.0,
+        vec![
+            (-10.0, -1, json!({"kind": "state_start"})),
+            (-10.0, 0, json!({"kind": "series_event", "series": "BIRTH"})),
+        ],
+    );
+    age_events["series"] = json!([{"id": "BIRTH", "value": {"type": "marker"},
+                                   "missingness": {"policy": "forbidden"}}]);
+    age_events["timeline"] = json!({"origin": {"name": "first_dose"}});
+    Ok(json!({
+        "phase_input": curves(&compile(&input_model(root, phase))?, &subject(&phase_events)?, 0.1)?,
+        "regimen_input":
+            curves(&compile(&input_model(root, regimen))?, &subject(&regimen_events)?, 0.1)?,
+        "age_input": curves(&compile(&input_model(root, age))?, &subject(&age_events)?, 0.1)?,
+    }))
+}
+
+fn tagged_dose(time: f64, formulation: &str) -> Value {
+    json!({"time": time, "order": 0, "kind": "dose", "administration": "iv", "amount": 1.0,
+           "tags": {"formulation": formulation}})
+}
+
+fn nominal_dv(time: f64, nominal: Option<f64>) -> Value {
+    let mut record = dv(time, 1);
+    if let Some(nominal) = nominal {
+        record["nominal_time"] = json!(nominal);
+    }
+    record
+}
+
+/// Records off their schedule, around tablet doses at 0 and 8 and a solution dose at 4.
+fn declared_record_events() -> Value {
+    let mut document = events(vec![
+        tagged_dose(0.0, "tablet"),
+        nominal_dv(1.1, Some(1.0)),
+        nominal_dv(2.2, None),
+        tagged_dose(4.0, "solution"),
+        nominal_dv(5.9, Some(6.0)),
+        tagged_dose(8.0, "tablet"),
+        nominal_dv(8.0, Some(8.0)),
+        nominal_dv(13.5, Some(12.0)),
+    ]);
+    document["dose_tags"] = json!([{"id": "formulation", "levels": ["tablet", "solution"],
+                                    "missingness": {"policy": "forbidden"}}]);
+    document
+}
+
+const DECLARED_RECORD_TIMES: [f64; 5] = [1.1, 2.2, 5.9, 8.0, 13.5];
+
+fn declared_record_section(root: &Path) -> Result<Value> {
+    let dose = |filter: Option<&str>| {
+        let mut anchor = json!({"kind": "dose", "basis": "record"});
+        if let Some(level) = filter {
+            anchor["tag"] = json!("formulation");
+            anchor["level"] = json!(level);
+        }
+        anchor
+    };
+    let since = |anchor: Value| clock("time_since", anchor, json!("last"), "after");
+    let until = clock("time_until", dose(None), json!("next"), "before");
+    let phase = |clock: Value| json!({"op": "phase", "clock": clock, "period": 2.0, "origin": 0.5, "range": "unit"});
+    // (name, clock, whether the clock is dimensionless and read times the record's time)
+    let cases: Vec<(&str, Value, bool)> = vec![
+        (
+            "nominal_time",
+            json!({"op": "nominal_time", "unit": h()}),
+            false,
+        ),
+        ("actual_time", time(), false),
+        ("since_tablet_dose", since(dose(Some("tablet"))), false),
+        ("since_solution_dose", since(dose(Some("solution"))), false),
+        ("since_any_dose", since(dose(None)), false),
+        ("phase_since_dose", phase(since(dose(None))), true),
+        ("phase_until_dose", phase(until), true),
+    ];
+    let document = declared_record_events();
+    let subject = subject(&document)?;
+    let mut out = Vec::new();
+    for (name, clock, dimensionless) in cases {
+        let read = if clock["op"] == "time" {
+            clock.clone()
+        } else {
+            guarded(clock.clone(), -1.0)
+        };
+        let read = if dimensionless {
+            json!({"op": "multiply", "args": [read, time()]})
+        } else {
+            read
+        };
+        let plan = compile(&record_model(root, read, true))?;
+        let mut values = record_clocks(&plan, &subject)?;
+        if dimensionless {
+            for (value, t) in values.iter_mut().zip(DECLARED_RECORD_TIMES) {
+                *value /= t;
+            }
+        }
+        out.push(
+            json!({"name": name, "clock": clock, "times": DECLARED_RECORD_TIMES,
+                        "values": values}),
+        );
+    }
+    Ok(Value::Array(out))
+}
+
+/// Occasions open at every second dose and periods at every dose of the period-recovery
+/// fixture; the clocks are read from the resolver at each observation.
+fn occasion_section(root: &Path) -> Result<Value> {
+    let path = root.join(
+        "validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json",
+    );
+    let mut document: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let since = |kind: &str| {
+        guarded(
+            clock("time_since", json!({"kind": kind}), json!("last"), "after"),
+            -1.0,
+        )
+    };
+    let parameters = document["scientific_model"]["individual_parameters"]
+        .as_array_mut()
+        .unwrap();
+    for (id, kind) in [("OCC_T", "occasion_start"), ("PER_T", "period_start")] {
+        parameters.push(json!({"id": id, "unit": h(), "expression": since(kind)}));
+    }
+    let plan = compile(&document)?;
+    let mut records = Vec::new();
+    for dose in [0.0, 10.0, 20.0, 30.0] {
+        records.push(json!({"time": dose, "order": 0, "kind": "dose",
+                            "administration": "extravascular", "amount": 100.0}));
+        records.push(
+            json!({"time": dose + 5.0, "order": 1, "kind": "observation",
+                            "value": 1.0}),
+        );
+    }
+    let subject = subject(&events(records))?;
+    let clocks = SubjectClocks::resolve(&plan, &subject)?;
+    let mut out = Vec::new();
+    for kind in ["occasion_start", "period_start"] {
+        let compiled = plan
+            .clocks
+            .iter()
+            .find(|clock| clock.describe().contains(kind))
+            .expect("the clock is compiled");
+        let (a, b, scale) = compiled.leaf.formula();
+        let observed: Vec<(usize, f64)> = subject
+            .events
+            .iter()
+            .enumerate()
+            .filter(|(_, record)| record.event.is_observation())
+            .map(|(index, record)| (index, record.time))
+            .collect();
+        let values: Vec<f64> = observed
+            .iter()
+            .map(|&(index, t)| {
+                let slots = clocks.at_record(&subject, index);
+                if slots[&compiled.defined_id] == 0.0 {
+                    -1.0
+                } else {
+                    scale * (a * t + b * slots[&compiled.offset_id])
+                }
+            })
+            .collect();
+        out.push(json!({"name": kind,
+                        "times": observed.iter().map(|o| o.1).collect::<Vec<_>>(),
+                        "values": values}));
+    }
+    Ok(Value::Array(out))
+}
+
+fn declared_refusals(root: &Path) -> Result<Vec<(&'static str, String)>> {
+    let record = |nll: Value| compile(&record_model(root, nll, true));
+    let in_dynamics = |input: Value| compile(&input_model(root, input));
+    let nominal = json!({"op": "nominal_time", "unit": h()});
+    let phase_of = |clock: Value, period: f64| {
+        json!({"op": "multiply", "args": [time(),
+            {"op": "phase", "clock": clock, "period": period, "origin": 0.0, "range": "unit"}]})
+    };
+    let unguarded_nominal = record(nominal.clone())?;
+    let mut no_period = declared_events(
+        0.0,
+        vec![(
+            1.0,
+            0,
+            json!({"kind": "series_event", "series": "MAINT", "value": -6.0}),
+        )],
+    );
+    no_period["series"] = json!([{"id": "MAINT", "value": {"type": "numeric", "unit": "h"},
+                                  "missingness": {"policy": "forbidden"}}]);
+    let regimen = in_dynamics(
+        json!({"op": "multiply", "args": [{"op": "fixed", "id": "C"},
+        guarded(json!({"op": "regimen_cycle_time", "series": "MAINT", "unit": h()}), 0.0)]}),
+    )?;
+    let occasion = record(guarded(
+        clock(
+            "time_since",
+            json!({"kind": "occasion_start"}),
+            json!("last"),
+            "after",
+        ),
+        -1.0,
+    ))?;
+    Ok(vec![
+        (
+            "a nominal time in the dynamics",
+            message(in_dynamics(json!({"op": "multiply", "args": [
+                {"op": "fixed", "id": "C"}, guarded(nominal.clone(), 0.0)]}))),
+        ),
+        (
+            "an unguarded nominal time at a record without one",
+            message(simulate_subject(
+                &unguarded_nominal,
+                &subject(&declared_record_events())?,
+                &[0.0],
+                GenericOdeSolverPolicy::default(),
+            )),
+        ),
+        (
+            "a dose tag without a level",
+            message(record(guarded(
+                clock(
+                    "time_since",
+                    json!({"kind": "dose", "basis": "record", "tag": "formulation"}),
+                    json!("last"),
+                    "after",
+                ),
+                -1.0,
+            ))),
+        ),
+        (
+            "a phase of a phase",
+            message(record(phase_of(
+                json!({"op": "phase", "clock": time(), "period": 2.0, "origin": 0.0,
+                       "range": "unit"}),
+                2.0,
+            ))),
+        ),
+        (
+            "a phase of a value that is not a clock",
+            message(record(phase_of(constant(3.0), 2.0))),
+        ),
+        (
+            "a phase period that is not positive",
+            message(record(phase_of(time(), 0.0))),
+        ),
+        (
+            "a regimen occurrence without a period",
+            message(simulate_subject(
+                &regimen,
+                &subject(&no_period)?,
+                &[0.0],
+                GenericOdeSolverPolicy::default(),
+            )),
+        ),
+        (
+            "an occasion start without an occasion-level block",
+            message(simulate_subject(
+                &occasion,
+                &subject(&declared_record_events())?,
+                &[0.0],
+                GenericOdeSolverPolicy::default(),
+            )),
+        ),
+    ])
+}
+
 fn message<T>(result: Result<T>) -> String {
     match result {
         Ok(_) => "accepted".into(),
@@ -560,6 +904,8 @@ fn refusals(root: &Path) -> Result<Value> {
             )),
         ),
     ];
+    let mut cases = cases;
+    cases.extend(declared_refusals(root)?);
     Ok(Value::Array(
         cases
             .into_iter()
@@ -606,6 +952,9 @@ fn main() -> Result<()> {
             "sine": shift_rows(&sine, 100.0)?,
         },
         "records": record_section(&root)?,
+        "declared": declared_section(&root)?,
+        "declared_records": declared_record_section(&root)?,
+        "occasion_records": occasion_section(&root)?,
         "refusals": refusals(&root)?,
     });
     let path = root.join("validation/clocks/reports/engine.json");

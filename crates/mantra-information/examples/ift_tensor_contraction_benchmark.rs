@@ -602,6 +602,7 @@ fn main() {
         // Synthetic rich observations for 1 subject
         let records = vec![
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("S1".into()),
                 time: 0.0,
@@ -610,6 +611,7 @@ fn main() {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("S1".into()),
                 time: 1.0,
@@ -618,6 +620,7 @@ fn main() {
                 event: EventKind::Observation { value: 4.2 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("S1".into()),
                 time: 4.0,
@@ -626,6 +629,7 @@ fn main() {
                 event: EventKind::Observation { value: 1.8 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("S1".into()),
                 time: 8.0,

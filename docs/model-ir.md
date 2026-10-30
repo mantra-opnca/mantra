@@ -1884,9 +1884,14 @@ is named in full where it is read:
   plus the dose's own data lag), `infusion_start` and `infusion_end` (a dose given over a duration,
   from its own data), `reset` (`compartments: "all"` matches only a reset of every compartment, so a
   partial reset never restarts it; a list matches a reset that includes every compartment named),
-  `marker` (an occurrence of a declared event series), `state_start`, and the records-only
+  `marker` (an occurrence of a declared event series), `state_start`, `occasion_start` and
+  `period_start` (the boundaries the model's occasion-level and period-level blocks' own rules
+  resolve; refused by name without such a block, and never one for the other), and the records-only
   `previous_record` (an action or observation) and `previous_observation` (optionally on one
-  `endpoint`);
+  `endpoint`). The dose anchors may filter on one declared dose tag at one level (`tag` and
+  `level`, both or neither). A subject or domain origin (birth, a gestational origin, enrollment,
+  diagnosis, randomization, a procedure) is an occurrence of a declared marker series, so an age is
+  `time_since` a `marker` anchor: the data supplies it, nothing infers it from a column name;
 - `select` is `last` (since: the most recent anchor at or before the evaluation), `next` (until:
   the soonest at or after it), `first`, or `{"index": n}` (from 1, in canonical order); since with
   `next` and until with `last` are refused by name;
@@ -1912,8 +1917,30 @@ value (the literal `time` is accepted there) and a dose anchor whose instant the
 their kinetics as they refuse `time`. In authoring text an anchor is a call on its kind:
 `time_since(dose(basis=record), select=last, side=after, unit=h)`.
 
+**Nominal time, regimen cycles and phases** (Stage 4). `{"op": "nominal_time", "unit": U}` is the
+record's declared scheduled time: an observation or dose record's optional `nominal_time` field in
+the events, never synthesized from its actual time, a visit or a window. It has a value only at a
+record that declares one, so a dynamics read is refused and an unguarded read at a record without
+one is refused per subject. `{"op": "regimen_cycle_time", "series": R, "unit": U}` is the time
+within the current cycle of a declared regimen: `R` names a numeric event series whose value at
+each occurrence is the cycle period in the events' time unit (an occurrence without a positive
+period is refused by name), and the clock is `time - (start + k period)` from that occurrence until
+the next, with no value before the first; it is never `time mod tau` inferred from doses.
+`{"op": "phase", "clock": C, "period": P, "origin": O, "range": "unit" | "radians"}` is
+`turn * frac((C - O) / P)` with `turn` 1 or `2 pi`, `P` and `O` in `C`'s unit; `C` is the literal
+`time` or one of the clocks above (never another phase), and the phase has a value exactly where
+`C` does (its `has_time_anchor` is `C`'s, so either guards it). A circadian rhythm on the trial
+clock is `phase(time(h), period=24.0, origin=6.0, range=radians)`; a constant period and origin
+are numbers, and a smooth function of a parameter-dependent phase (an acrophase) is written with
+`cos` on `time` instead, which needs no wrap. Every clock leaf is `scale * (a * time + b * offset)`
+between the instants where its offset slot changes: an anchor, a regimen cycle's start, a phase's
+wrap. Every solve stops at each of those instants inside the subject's window (a clock whose period
+would stop one subject more than a million times is refused by name), so a switch on any clock is
+found as it is on `time`.
+
 **Units.** `unit` is mandatory and must be a UCUM time. Where the model meets an event document,
-every `time`, `time_since` and `time_until` unit must equal the events' `units.time` in scale, or the binding is refused naming
+every `time`, `time_since`, `time_until`, `nominal_time` and `regimen_cycle_time` unit (and a
+phase's clock's) must equal the events' `units.time` in scale, or the binding is refused naming
 the data binding's `units.time` conversion; a clock is never converted at run time. A model that
 reads `time` against events that declare no units is refused, not left unverified.
 

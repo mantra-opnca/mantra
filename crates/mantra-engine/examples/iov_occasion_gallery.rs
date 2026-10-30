@@ -95,6 +95,7 @@ fn document(subject: &str, records: Vec<(f64, Option<i32>, EventKind)>) -> Canon
             .into_iter()
             .enumerate()
             .map(|(source_row, (time, order, event))| EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(subject.into()),
                 time,

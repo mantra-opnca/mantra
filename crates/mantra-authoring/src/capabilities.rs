@@ -61,6 +61,15 @@ pub fn derived_capability_requirements(package: &ModelPackage) -> Vec<String> {
     {
         out.insert("clock.anchored".to_string());
     }
+    if reads_op(&value, "nominal_time") {
+        out.insert("clock.nominal_time".to_string());
+    }
+    if reads_op(&value, "regimen_cycle_time") {
+        out.insert("clock.regimen_cycle".to_string());
+    }
+    if reads_op(&value, "phase") {
+        out.insert("clock.phase".to_string());
+    }
     out.into_iter().collect()
 }
 

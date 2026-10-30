@@ -2452,6 +2452,7 @@ pub(crate) mod tests {
             let ka_i = MIXTURE_TRUTH_KA * math::exp(*eta_ka);
             let k = cl_i / v_i;
             records.push(mantra_data::EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),
                 time: 0.0,
@@ -2466,6 +2467,7 @@ pub(crate) mod tests {
                 let noise =
                     noise_units[(subject_index * times.len() + time_index) % noise_units.len()];
                 records.push(mantra_data::EventRecord {
+                    nominal_time: None,
                     endpoint: None,
                     subject: subject.clone(),
                     time: *time,

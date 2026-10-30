@@ -1312,6 +1312,14 @@
             "null"
           ]
         },
+        "nominal_time": {
+          "description": "The record's declared scheduled (protocol) time, on the same axis and in the same unit as\n`time` (issue #303). Only an observation-class or dose record may carry one; it is never\nsynthesized from the actual time, a visit or a window, and a model reads it only through\n`nominal_time`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "order": {
           "description": "Required when a timestamp contains both a model action and an observation.",
           "format": "int32",

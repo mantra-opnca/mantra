@@ -641,7 +641,7 @@ fn an_unguarded_clock_without_an_anchor_is_refused_by_subject_and_time() {
     let subject = subject_of(&record_events());
     assert_err(
         simulate_subject(&plan, &subject, &[0.0], GenericOdeSolverPolicy::default()),
-        "subject 1 reads `time_since`",
+        "subject 1 reads `time_since {",
     );
     assert_err(
         simulate_subject(&plan, &subject, &[0.0], GenericOdeSolverPolicy::default()),
@@ -808,10 +808,7 @@ fn a_clock_that_cannot_mean_one_thing_is_refused_by_name() {
             "right": {"op": "multiply", "args": [
                 {"op": "individual", "id": "K_i"}, {"op": "state", "id": "A"}]}}),
     );
-    assert_err(
-        compile_value(&document),
-        "takes a `time_since` or `time_until`",
-    );
+    assert_err(compile_value(&document), "`has_time_anchor` takes a clock");
     // A dose value may read the literal time, not yet an anchored clock.
     let mut document: Value = serde_json::from_slice(ONE_VALUE_MODEL).unwrap();
     let dose_i = document["scientific_model"]["individual_parameters"]

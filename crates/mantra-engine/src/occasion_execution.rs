@@ -4421,6 +4421,7 @@ mod tests {
             DoseTagValue::Level(formulation.into()),
         );
         mantra_data::EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
             time,
@@ -4440,6 +4441,7 @@ mod tests {
 
     fn observation(time: f64, source_row: usize, value: f64) -> mantra_data::EventRecord {
         mantra_data::EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
             time,
@@ -4960,6 +4962,7 @@ mod tests {
         SubjectEvents {
             subject: SubjectId("s1".into()),
             events: std::iter::once(mantra_data::EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: 0.0,
@@ -4978,6 +4981,7 @@ mod tests {
             .chain((1..=observations).map(|i| {
                 let time = i as f64 * 9.0 / observations as f64;
                 mantra_data::EventRecord {
+                    nominal_time: None,
                     endpoint: None,
                     subject: SubjectId("s1".into()),
                     time,
@@ -5137,6 +5141,7 @@ mod tests {
         for (occasion, &kappa) in true_kappa.iter().enumerate() {
             let base_time = occasion as f64 * 48.0;
             events.push(mantra_data::EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: base_time,
@@ -5159,6 +5164,7 @@ mod tests {
             for i in 1..8 {
                 let t = i as f64 * 0.5;
                 events.push(mantra_data::EventRecord {
+                    nominal_time: None,
                     endpoint: None,
                     subject: SubjectId("s1".into()),
                     time: base_time + t,
@@ -5321,6 +5327,7 @@ mod tests {
             subject: SubjectId("s1".into()),
             events: vec![
                 mantra_data::EventRecord {
+                    nominal_time: None,
                     endpoint: None,
                     subject: SubjectId("s1".into()),
                     time: 0.0,
@@ -5337,6 +5344,7 @@ mod tests {
                     },
                 },
                 mantra_data::EventRecord {
+                    nominal_time: None,
                     endpoint: None,
                     subject: SubjectId("s1".into()),
                     time: 1.0,
@@ -5345,6 +5353,7 @@ mod tests {
                     event: EventKind::Observation { value: 0.0 },
                 },
                 mantra_data::EventRecord {
+                    nominal_time: None,
                     endpoint: None,
                     subject: SubjectId("s1".into()),
                     time: 48.0,
@@ -5361,6 +5370,7 @@ mod tests {
                     },
                 },
                 mantra_data::EventRecord {
+                    nominal_time: None,
                     endpoint: None,
                     subject: SubjectId("s1".into()),
                     time: 49.0,
@@ -5444,6 +5454,7 @@ mod tests {
         let analytic_plan = single_eta_single_kappa_iv_plan(omega, pi);
         let ode_plan = single_eta_single_kappa_generic_ode_plan(omega, pi);
         let dose = |time: f64, source_row: usize| mantra_data::EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
             time,
@@ -5547,6 +5558,7 @@ mod tests {
             subject: SubjectId("s1".into()),
             events: vec![
                 mantra_data::EventRecord {
+                    nominal_time: None,
                     endpoint: None,
                     subject: SubjectId("s1".into()),
                     time: 0.0,
@@ -5563,6 +5575,7 @@ mod tests {
                     },
                 },
                 mantra_data::EventRecord {
+                    nominal_time: None,
                     endpoint: None,
                     subject: SubjectId("s1".into()),
                     time: 1.0,
@@ -5571,6 +5584,7 @@ mod tests {
                     event: EventKind::Observation { value: 0.0 },
                 },
                 mantra_data::EventRecord {
+                    nominal_time: None,
                     endpoint: None,
                     subject: SubjectId("s1".into()),
                     time: 48.0,
@@ -5587,6 +5601,7 @@ mod tests {
                     },
                 },
                 mantra_data::EventRecord {
+                    nominal_time: None,
                     endpoint: None,
                     subject: SubjectId("s1".into()),
                     time: 49.0,
@@ -6645,6 +6660,7 @@ mod tests {
     /// Doses at 0, 24, 48 open occasions 0, 1, 2; resets at 30 (occasion 1) and 50 (occasion 2).
     fn baseline_iov_subject() -> SubjectEvents {
         let event = |row: usize, time: f64, event: EventKind| mantra_data::EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
             time,
@@ -6779,6 +6795,7 @@ mod tests {
     /// exercises the period-aware Reset baseline without also crossing a period boundary itself.
     fn period_iov_subject() -> SubjectEvents {
         let event = |row: usize, time: f64, event: EventKind| mantra_data::EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
             time,
@@ -7844,6 +7861,7 @@ outside the active segment and lookahead 0 keeps no carry-over, so it must be ex
             .compile()
             .unwrap();
         let event = |row: usize, time: f64, event: EventKind| mantra_data::EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
             time,

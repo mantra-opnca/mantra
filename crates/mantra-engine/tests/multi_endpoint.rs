@@ -127,6 +127,7 @@ fn metabolite_only_plan() -> ExecutableModelPlan {
 
 fn record(row: usize, time: f64, endpoint: Option<&str>, event: EventKind) -> EventRecord {
     EventRecord {
+        nominal_time: None,
         endpoint: endpoint.map(|id| SemanticId(id.into())),
         subject: SubjectId("s1".into()),
         time,

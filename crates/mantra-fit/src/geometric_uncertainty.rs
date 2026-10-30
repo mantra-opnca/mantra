@@ -2620,6 +2620,7 @@ mod tests {
         use mantra_data::{DoseAdministration, EventKind, EventRecord};
         use mantra_types::SubjectId;
         let mut records = vec![EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
             time: 0.0,
@@ -2646,6 +2647,7 @@ mod tests {
         .enumerate()
         {
             records.push(EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
                 time,
@@ -2655,6 +2657,7 @@ mod tests {
             });
         }
         records.push(EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId("s2".into()),
             time: 0.0,
@@ -2681,6 +2684,7 @@ mod tests {
         .enumerate()
         {
             records.push(EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s2".into()),
                 time,

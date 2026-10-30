@@ -179,6 +179,7 @@ fn group_model(
 
 fn subject_events(id: &str, site: &str, observations: &[f64]) -> SubjectEvents {
     let covariate = EventRecord {
+        nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
         time: 0.0,
@@ -191,6 +192,7 @@ fn subject_events(id: &str, site: &str, observations: &[f64]) -> SubjectEvents {
         },
     };
     let dose = EventRecord {
+        nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
         time: 0.0,
@@ -209,6 +211,7 @@ fn subject_events(id: &str, site: &str, observations: &[f64]) -> SubjectEvents {
     let mut events = vec![covariate, dose];
     for (index, (&time, &value)) in SAMPLE_TIMES.iter().zip(observations).enumerate() {
         events.push(EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId(id.into()),
             time,

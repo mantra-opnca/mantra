@@ -1,19 +1,24 @@
-//! Anchored clocks (issue #303, Stage 3): `time_since` and `time_until` a typed anchor, and
-//! `has_time_anchor`, which says whether such a clock has a value.
+//! Clocks (issue #303, Stages 3-4): `time_since` and `time_until` a typed anchor, the record's
+//! declared `nominal_time`, a declared regimen's `regimen_cycle_time`, the `phase` of any of
+//! those (or of the literal `time`), and `has_time_anchor`, which says whether such a clock has a
+//! value.
 //!
-//! A clock is named in full where it is read: the anchor (which records start or end it), which
-//! of the matching anchors it selects, which side of an anchor at the evaluation's own instant the
-//! evaluation sits on, and its unit. Nothing infers a clock and no evaluator substitutes one clock
-//! for another. Each clock resolves through two synthetic `fixed` slots, keyed by a digest of its
-//! canonical definition: the selected anchor's event time and whether one is selected. Its value
-//! is then `time - anchor` (since) or `anchor - time` (until), so it is exactly as smooth as the
-//! event time between two anchor instants and every derivative path that reads `time` reads it.
+//! A clock is named in full where it is read: what anchors it (which records start or end it),
+//! which of the matching anchors it selects, which side of an anchor at the evaluation's own
+//! instant the evaluation sits on, and its unit. Nothing infers a clock and no evaluator
+//! substitutes one clock for another. Every clock leaf is affine in the event time between the
+//! instants where it changes (an anchor, a regimen cycle's start, a phase's wrap): its value is
+//! `scale * (a * time + b * offset)` with `a`, `b` and `scale` fixed by its kind and `offset` a
+//! synthetic `fixed` slot the engine fills per subject, constant between those instants (where
+//! every solve stops). A second slot says whether the clock has a value. Both are keyed by a
+//! digest of the clock's canonical definition, so every derivative path that reads `time` reads a
+//! clock too.
 //!
-//! A clock with no selected anchor has no value. Where it is read outside the branch of a
-//! `select` on its own `has_time_anchor`, every subject is checked before execution and one that
-//! would read it without an anchor is refused by name (subject, clock, first such time); inside
-//! such a branch the slot is never read. Which reads are guarded, and in which context
-//! (dynamics, a record, a dose, an initial value), is decided here at compilation.
+//! A clock with no value is never given one. Where it is read outside the branch of a `select` on
+//! its own `has_time_anchor`, every subject is checked before execution and one that would read it
+//! where it has no value is refused by name (subject, clock, first such time); inside such a
+//! branch the slot is never read. Which reads are guarded, and in which context (dynamics, a
+//! record, a dose, an initial value), is decided here at compilation.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -36,28 +41,44 @@ pub struct AnchoredClock {
 }
 
 /// Which records start (`time_since`) or end (`time_until`) a clock. Every anchor is a record the
-/// event document carries, or an instant computed from one record's own data; none is inferred.
+/// event document carries, or an instant computed from one record's own data or from a rule the
+/// model declares; none is inferred. A subject or domain origin (birth, enrollment, diagnosis,
+/// randomization, a gestational origin) is an occurrence of a declared marker series, read through
+/// `marker`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum TimeAnchor {
-    /// A `dose` record, optionally of one route. `basis: record` is the record's own time;
-    /// `administration` adds the dose's lag from its own data (a model-sourced lag moves with the
-    /// parameters and is refused until parameter-dependent switches are supported).
+    /// A `dose` record, optionally of one route and with one declared tag at one level.
+    /// `basis: record` is the record's own time; `administration` adds the dose's lag from its
+    /// own data (a model-sourced lag moves with the parameters and is refused until
+    /// parameter-dependent switches are supported).
     Dose {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         administration: Option<AnchorAdministration>,
         basis: DoseAnchorBasis,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tag: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        level: Option<String>,
     },
     /// The start of a dose given over a duration (`rate` or `duration` in its own data), at its
     /// administration instant (record time plus the dose's own data lag).
     InfusionStart {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         administration: Option<AnchorAdministration>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tag: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        level: Option<String>,
     },
     /// The end of such a dose: its start plus its duration, both from its own data.
     InfusionEnd {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         administration: Option<AnchorAdministration>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tag: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        level: Option<String>,
     },
     /// A `reset` record. `all` matches a reset of every compartment only (a partial reset never
     /// restarts this clock); a list matches a reset whose compartments include every one named.
@@ -66,6 +87,13 @@ pub enum TimeAnchor {
     Marker { series: String },
     /// The subject's `state_start` (event time 0 for a subject that declares none).
     StateStart,
+    /// The boundary of an occasion of the model's occasion-level block: the time of the record
+    /// that triggers it under the block's own rule. Records before the first boundary (however
+    /// the rule's `before_first_boundary` places them) have no occasion start before them.
+    OccasionStart,
+    /// The boundary of a period of the model's period-level block, nested in occasions as that
+    /// block's rule resolves them; never an occasion's boundary.
+    PeriodStart,
     /// The record before the evaluated record, in canonical order. Records only: it has no value
     /// between records, so a dynamics read is refused.
     PreviousRecord,
@@ -94,8 +122,20 @@ impl TimeAnchor {
             Self::Reset { .. } => "reset",
             Self::Marker { .. } => "marker",
             Self::StateStart => "state_start",
+            Self::OccasionStart => "occasion_start",
+            Self::PeriodStart => "period_start",
             Self::PreviousRecord => "previous_record",
             Self::PreviousObservation { .. } => "previous_observation",
+        }
+    }
+
+    /// The `(tag, level)` a dose anchor filters on, if any.
+    pub fn tag_filter(&self) -> Option<(&str, &str)> {
+        match self {
+            Self::Dose { tag, level, .. }
+            | Self::InfusionStart { tag, level, .. }
+            | Self::InfusionEnd { tag, level, .. } => tag.as_deref().zip(level.as_deref()),
+            _ => None,
         }
     }
 }
@@ -196,70 +236,304 @@ pub enum ClockContext {
     InitialState,
 }
 
+/// The range of a `phase`: `unit` is `[0, 1)`, `radians` is `[0, 2 pi)`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PhaseRange {
+    Unit,
+    Radians,
+}
+
+impl PhaseRange {
+    /// The length of one turn.
+    pub fn turn(self) -> f64 {
+        match self {
+            Self::Unit => 1.0,
+            Self::Radians => std::f64::consts::TAU,
+        }
+    }
+}
+
+/// One clock leaf as the plan reads it (issue #303): its value is
+/// `scale * (a * time + b * offset)` between the instants where its `offset` slot changes.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ClockLeaf {
+    /// The literal event time, only as the clock a `phase` reads.
+    Time { unit: Unit },
+    /// `time_since` or `time_until` a typed anchor: `a = 1, b = -1` or `a = -1, b = 1`, the
+    /// offset the selected anchor's time.
+    Anchored {
+        direction: ClockDirection,
+        clock: AnchoredClock,
+    },
+    /// The record's declared `nominal_time`: `a = 0, b = 1`. Records only.
+    Nominal { unit: Unit },
+    /// Time within the current cycle of a declared regimen (a numeric event series whose value at
+    /// each occurrence is its cycle period): `a = 1, b = -1`, the offset the current cycle's start.
+    RegimenCycle { series: String, unit: Unit },
+    /// The phase of another clock against a declared period and origin, in `[0, turn)`: the
+    /// inner clock's `a`, `b = -1`, `scale = turn / period`; the offset changes at the inner
+    /// clock's own instants and at every wrap.
+    Phase {
+        inner: Box<ClockLeaf>,
+        period: f64,
+        origin: f64,
+        range: PhaseRange,
+    },
+}
+
+impl ClockLeaf {
+    /// The clock an expression is, or `None`: the literal `time` is not a clock leaf on its own
+    /// (it needs no slot), only as a `phase`'s clock.
+    pub fn of(expression: &Expression) -> Option<Self> {
+        match expression {
+            Expression::TimeSince(clock) => Some(Self::Anchored {
+                direction: ClockDirection::Since,
+                clock: (**clock).clone(),
+            }),
+            Expression::TimeUntil(clock) => Some(Self::Anchored {
+                direction: ClockDirection::Until,
+                clock: (**clock).clone(),
+            }),
+            Expression::NominalTime { unit } => Some(Self::Nominal { unit: unit.clone() }),
+            Expression::RegimenCycleTime { series, unit } => Some(Self::RegimenCycle {
+                series: series.clone(),
+                unit: unit.clone(),
+            }),
+            Expression::Phase {
+                clock,
+                period,
+                origin,
+                range,
+            } => {
+                let inner = match clock.as_ref() {
+                    Expression::Time { unit } => Self::Time { unit: unit.clone() },
+                    other => Self::of(other)?,
+                };
+                Some(Self::Phase {
+                    inner: Box::new(inner),
+                    period: *period,
+                    origin: *origin,
+                    range: *range,
+                })
+            }
+            _ => None,
+        }
+    }
+
+    /// The operation's name.
+    pub fn op(&self) -> &'static str {
+        match self {
+            Self::Time { .. } => "time",
+            Self::Anchored { direction, .. } => direction.op(),
+            Self::Nominal { .. } => "nominal_time",
+            Self::RegimenCycle { .. } => "regimen_cycle_time",
+            Self::Phase { .. } => "phase",
+        }
+    }
+
+    /// The canonical definition the slots are keyed by. A unit changes no slot: every clock unit
+    /// equals the events' time unit in scale.
+    fn key(&self) -> serde_json::Value {
+        match self {
+            Self::Time { .. } => serde_json::json!({"op": "time"}),
+            // Stage 3's key, unchanged.
+            Self::Anchored { direction, clock } => serde_json::json!({
+                "direction": direction,
+                "anchor": clock.anchor,
+                "select": clock.select,
+                "side": clock.side,
+            }),
+            Self::Nominal { .. } => serde_json::json!({"op": "nominal_time"}),
+            Self::RegimenCycle { series, .. } => {
+                serde_json::json!({"op": "regimen_cycle_time", "series": series})
+            }
+            Self::Phase {
+                inner,
+                period,
+                origin,
+                range,
+            } => serde_json::json!({
+                "op": "phase",
+                "clock": inner.key(),
+                "period": period,
+                "origin": origin,
+                "range": range,
+            }),
+        }
+    }
+
+    fn digest(&self) -> String {
+        let bytes = serde_json::to_vec(&self.key()).expect("a clock serializes");
+        let hash = Sha256::digest(&bytes);
+        hash.iter().take(8).map(|b| format!("{b:02x}")).collect()
+    }
+
+    /// The `fixed` slot holding the clock's offset (an anchored clock's selected anchor time).
+    pub fn offset_id(&self) -> SemanticId {
+        let suffix = if matches!(self, Self::Anchored { .. }) {
+            "anchor"
+        } else {
+            "offset"
+        };
+        SemanticId(format!(
+            "__clock::{}::{}::{suffix}",
+            self.op(),
+            self.digest()
+        ))
+    }
+
+    /// The `fixed` slot holding 1 where the clock has a value and 0 where it has none. A phase
+    /// has a value exactly where its clock does, and shares its slot.
+    pub fn defined_id(&self) -> SemanticId {
+        match self {
+            Self::Phase { inner, .. } if !matches!(**inner, Self::Time { .. }) => {
+                inner.defined_id()
+            }
+            _ => SemanticId(format!(
+                "__clock::{}::{}::defined",
+                self.op(),
+                self.digest()
+            )),
+        }
+    }
+
+    /// `(a, b, scale)` of `scale * (a * time + b * offset)`.
+    pub fn formula(&self) -> (f64, f64, f64) {
+        match self {
+            Self::Time { .. } => (1.0, 0.0, 1.0),
+            Self::Anchored {
+                direction: ClockDirection::Since,
+                ..
+            } => (1.0, -1.0, 1.0),
+            Self::Anchored {
+                direction: ClockDirection::Until,
+                ..
+            } => (-1.0, 1.0, 1.0),
+            Self::Nominal { .. } => (0.0, 1.0, 1.0),
+            Self::RegimenCycle { .. } => (1.0, -1.0, 1.0),
+            Self::Phase {
+                inner,
+                period,
+                range,
+                ..
+            } => (inner.formula().0, -1.0, range.turn() / period),
+        }
+    }
+
+    /// True for a clock that has a value only at a record.
+    pub fn records_only(&self) -> bool {
+        match self {
+            Self::Time { .. } | Self::RegimenCycle { .. } => false,
+            Self::Anchored { clock, .. } => clock.anchor.records_only(),
+            Self::Nominal { .. } => true,
+            Self::Phase { inner, .. } => inner.records_only(),
+        }
+    }
+
+    /// False for a clock that has a value wherever time is in scope (a phase of the literal
+    /// `time`); such a clock needs no guard.
+    pub fn may_be_undefined(&self) -> bool {
+        match self {
+            Self::Time { .. } => false,
+            Self::Phase { inner, .. } => inner.may_be_undefined(),
+            _ => true,
+        }
+    }
+
+    /// The time unit the clock reads the event axis in.
+    pub fn time_unit(&self) -> &Unit {
+        match self {
+            Self::Time { unit } | Self::Nominal { unit } | Self::RegimenCycle { unit, .. } => unit,
+            Self::Anchored { clock, .. } => &clock.unit,
+            Self::Phase { inner, .. } => inner.time_unit(),
+        }
+    }
+
+    /// The clock as authored, for messages.
+    pub fn describe(&self) -> String {
+        match self {
+            Self::Anchored { direction, clock } => {
+                let spec = serde_json::to_string(clock).unwrap_or_default();
+                format!("{} {spec}", direction.op())
+            }
+            _ => {
+                let mut key = self.key();
+                if let Some(map) = key.as_object_mut() {
+                    map.remove("op");
+                    if map.is_empty() {
+                        return self.op().to_owned();
+                    }
+                }
+                format!("{} {key}", self.op())
+            }
+        }
+    }
+
+    /// Checks one clock as authored.
+    pub(crate) fn validate(&self) -> Result<()> {
+        let refuse = |why: &str| {
+            Err(MantraError::Validation(format!(
+                "`{}` {why} (issue #303)",
+                self.op()
+            )))
+        };
+        if self.time_unit().symbol.trim().is_empty() {
+            return refuse("declares an empty unit; a clock's unit is mandatory");
+        }
+        match self {
+            Self::Time { .. } | Self::Nominal { .. } => Ok(()),
+            Self::Anchored { direction, clock } => validate_anchored_clock(*direction, clock),
+            Self::RegimenCycle { series, .. } => {
+                if series.trim().is_empty() {
+                    refuse("names no regimen series")
+                } else {
+                    Ok(())
+                }
+            }
+            Self::Phase {
+                inner,
+                period,
+                origin,
+                ..
+            } => {
+                if matches!(**inner, Self::Phase { .. }) {
+                    return refuse("reads a phase; a phase is of a clock, not of another phase");
+                }
+                if !(period.is_finite() && *period > 0.0) {
+                    return refuse("declares a period that is not a positive number");
+                }
+                if !origin.is_finite() {
+                    return refuse("declares an origin that is not a finite number");
+                }
+                inner.validate()
+            }
+        }
+    }
+}
+
 /// One distinct clock a plan reads, with its slots and the contexts in which some read of it is
 /// not guarded by its own `has_time_anchor`.
 #[derive(Debug, Clone, PartialEq)]
-pub struct CompiledAnchoredClock {
-    pub direction: ClockDirection,
-    pub clock: AnchoredClock,
-    /// The `fixed` slot holding the selected anchor's event time.
-    pub anchor_id: SemanticId,
-    /// The `fixed` slot holding 1 where an anchor is selected and 0 where none is.
+pub struct CompiledClock {
+    pub leaf: ClockLeaf,
+    /// The `fixed` slot holding the clock's offset.
+    pub offset_id: SemanticId,
+    /// The `fixed` slot holding 1 where the clock has a value and 0 where it has none.
     pub defined_id: SemanticId,
     /// The contexts with a read of this clock outside a branch its `has_time_anchor` guards.
     pub unguarded: BTreeSet<ClockContext>,
 }
 
-impl CompiledAnchoredClock {
+impl CompiledClock {
     /// The clock as authored, for messages.
     pub fn describe(&self) -> String {
-        let spec = serde_json::to_string(&self.clock).unwrap_or_default();
-        format!("{} {spec}", self.direction.op())
+        self.leaf.describe()
     }
 }
 
-fn digest(direction: ClockDirection, clock: &AnchoredClock) -> String {
-    // The unit does not change the anchor: every clock unit equals the events' time unit.
-    let key = serde_json::json!({
-        "direction": direction,
-        "anchor": clock.anchor,
-        "select": clock.select,
-        "side": clock.side,
-    });
-    let bytes = serde_json::to_vec(&key).expect("a clock serializes");
-    let hash = Sha256::digest(&bytes);
-    hash.iter().take(8).map(|b| format!("{b:02x}")).collect()
-}
-
-/// The `fixed` slot a clock's selected anchor time is read from.
-pub fn clock_anchor_synthetic_id(direction: ClockDirection, clock: &AnchoredClock) -> SemanticId {
-    SemanticId(format!(
-        "__clock::{}::{}::anchor",
-        direction.op(),
-        digest(direction, clock)
-    ))
-}
-
-/// The `fixed` slot a clock's definedness (1 or 0) is read from.
-pub fn clock_defined_synthetic_id(direction: ClockDirection, clock: &AnchoredClock) -> SemanticId {
-    SemanticId(format!(
-        "__clock::{}::{}::defined",
-        direction.op(),
-        digest(direction, clock)
-    ))
-}
-
-/// The direction and clock of a `time_since`/`time_until` expression.
-pub fn as_anchored_clock(expression: &Expression) -> Option<(ClockDirection, &AnchoredClock)> {
-    match expression {
-        Expression::TimeSince(clock) => Some((ClockDirection::Since, clock)),
-        Expression::TimeUntil(clock) => Some((ClockDirection::Until, clock)),
-        _ => None,
-    }
-}
-
-/// Checks one clock as authored: its selection fits its direction and anchor, and its unit is
-/// named.
+/// Checks one anchored clock as authored: its selection fits its direction and anchor, and its
+/// unit is named.
 pub(crate) fn validate_anchored_clock(
     direction: ClockDirection,
     clock: &AnchoredClock,
@@ -304,18 +578,31 @@ pub(crate) fn validate_anchored_clock(
             );
         }
     }
-    if let TimeAnchor::Reset {
-        compartments: ResetCompartments::Named(names),
-    } = &clock.anchor
-    {
-        if names.is_empty() {
-            return refuse("names no compartment; use `all` for a reset of every one".into());
+    match &clock.anchor {
+        TimeAnchor::Reset {
+            compartments: ResetCompartments::Named(names),
+        } if names.is_empty() => {
+            return refuse("names no compartment; use `all` for a reset of every one".into())
         }
-    }
-    if let TimeAnchor::Marker { series } = &clock.anchor {
-        if series.trim().is_empty() {
-            return refuse("names no marker series".into());
+        TimeAnchor::Marker { series } if series.trim().is_empty() => {
+            return refuse("names no marker series".into())
         }
+        TimeAnchor::Dose { tag, level, .. }
+        | TimeAnchor::InfusionStart { tag, level, .. }
+        | TimeAnchor::InfusionEnd { tag, level, .. } => match (tag, level) {
+            (Some(_), None) | (None, Some(_)) => {
+                return refuse(
+                    "names a dose tag without a level or a level without a tag; a tag filter \
+names both"
+                        .into(),
+                )
+            }
+            (Some(tag), Some(level)) if tag.trim().is_empty() || level.trim().is_empty() => {
+                return refuse("names an empty dose tag or level".into())
+            }
+            _ => {}
+        },
+        _ => {}
     }
     Ok(())
 }
@@ -390,30 +677,26 @@ fn collect_roots(
 }
 
 /// Every distinct clock `roots` read, with the contexts in which a read is unguarded.
-pub(crate) fn compile_anchored_clocks(
+pub(crate) fn compile_clocks(
     roots: &[(ClockContext, Expression)],
     definitions: &BTreeMap<SemanticId, Expression>,
-) -> Result<Vec<CompiledAnchoredClock>> {
-    let mut clocks: Vec<CompiledAnchoredClock> = Vec::new();
+) -> Result<Vec<CompiledClock>> {
+    let mut clocks: Vec<CompiledClock> = Vec::new();
     // Every clock any expression names, including individual parameters no root reaches.
     let mut all = Vec::new();
     for (_, root) in roots {
-        collect_clocks(root, &mut all);
+        collect_clocks(root, &mut all)?;
     }
     for definition in definitions.values() {
-        collect_clocks(definition, &mut all);
+        collect_clocks(definition, &mut all)?;
     }
-    for (direction, clock) in all {
-        validate_anchored_clock(direction, &clock)?;
-        if !clocks
-            .iter()
-            .any(|c| c.direction == direction && c.clock == clock)
-        {
-            clocks.push(CompiledAnchoredClock {
-                anchor_id: clock_anchor_synthetic_id(direction, &clock),
-                defined_id: clock_defined_synthetic_id(direction, &clock),
-                direction,
-                clock,
+    for leaf in all {
+        leaf.validate()?;
+        if !clocks.iter().any(|c| c.leaf == leaf) {
+            clocks.push(CompiledClock {
+                offset_id: leaf.offset_id(),
+                defined_id: leaf.defined_id(),
+                leaf,
                 unguarded: BTreeSet::new(),
             });
         }
@@ -427,28 +710,46 @@ pub(crate) fn compile_anchored_clocks(
         walker.walk(root, *context, &BTreeSet::new())?;
     }
     for (context, id) in walker.unguarded {
-        if let Some(clock) = clocks.iter_mut().find(|c| c.anchor_id == id) {
+        for clock in clocks.iter_mut().filter(|c| c.defined_id == id) {
             clock.unguarded.insert(context);
         }
     }
     Ok(clocks)
 }
 
-fn collect_clocks(expression: &Expression, out: &mut Vec<(ClockDirection, AnchoredClock)>) {
-    if let Some((direction, clock)) = as_anchored_clock(expression) {
-        out.push((direction, clock.clone()));
-        return;
+fn not_a_clock(op: &str) -> MantraError {
+    MantraError::Validation(format!(
+        "`{op}` takes a clock: `time_since`, `time_until`, `nominal_time`, `regimen_cycle_time`{} \
+(issue #303)",
+        if op == "phase" {
+            " or the literal `time`"
+        } else {
+            " or a `phase` of one"
+        }
+    ))
+}
+
+fn collect_clocks(expression: &Expression, out: &mut Vec<ClockLeaf>) -> Result<()> {
+    if let Expression::Phase { .. } = expression {
+        let leaf = ClockLeaf::of(expression).ok_or_else(|| not_a_clock("phase"))?;
+        out.push(leaf);
+        return Ok(());
+    }
+    if let Some(leaf) = ClockLeaf::of(expression) {
+        out.push(leaf);
+        return Ok(());
     }
     for child in crate::clock_switches::direct_children(expression) {
-        collect_clocks(&child, out);
+        collect_clocks(&child, out)?;
     }
+    Ok(())
 }
 
 struct GuardWalk<'a> {
     definitions: &'a BTreeMap<SemanticId, Expression>,
     /// `(context, parameter, guards)` already walked.
     visited: BTreeSet<(ClockContext, SemanticId, Vec<SemanticId>)>,
-    /// `(context, anchor slot)` of every unguarded read.
+    /// `(context, definedness slot)` of every unguarded read.
     unguarded: BTreeSet<(ClockContext, SemanticId)>,
 }
 
@@ -459,39 +760,38 @@ impl GuardWalk<'_> {
         context: ClockContext,
         guards: &BTreeSet<SemanticId>,
     ) -> Result<()> {
-        if let Some((direction, clock)) = as_anchored_clock(expression) {
-            if context == ClockContext::Dynamics && clock.anchor.records_only() {
+        if let Some(leaf) = ClockLeaf::of(expression) {
+            if context == ClockContext::Dynamics && leaf.records_only() {
                 return Err(MantraError::Unsupported(format!(
-                    "`{}` with anchor `{}` is read inside generic_ode dynamics, where it has no \
-value: a previous record is defined only at a record (issue #303)",
-                    direction.op(),
-                    clock.anchor.kind()
+                    "`{}` is read inside generic_ode dynamics, where it has no value: it is \
+defined only at a record (issue #303)",
+                    leaf.describe()
                 )));
             }
             if context == ClockContext::Dose {
                 return Err(MantraError::Unsupported(format!(
-                    "`{}` with anchor `{}` is read in a dose value; an anchored clock in a dose \
-value is not yet supported (issue #303), though the literal `time` is",
-                    direction.op(),
-                    clock.anchor.kind()
+                    "`{}` is read in a dose value; a clock other than the literal `time` in a dose \
+value is not yet supported (issue #303)",
+                    leaf.describe()
                 )));
             }
-            let id = clock_anchor_synthetic_id(direction, clock);
-            if !guards.contains(&id) {
+            let id = leaf.defined_id();
+            if leaf.may_be_undefined() && !guards.contains(&id) {
                 self.unguarded.insert((context, id));
             }
             return Ok(());
         }
         match expression {
-            Expression::HasTimeAnchor { clock } => {
-                if as_anchored_clock(clock).is_none() {
-                    return Err(MantraError::Validation(
-                        "`has_time_anchor` takes a `time_since` or `time_until` clock (issue #303)"
-                            .into(),
-                    ));
-                }
-                Ok(())
-            }
+            Expression::Phase { .. } => Err(not_a_clock("phase")),
+            Expression::HasTimeAnchor { clock } => match ClockLeaf::of(clock) {
+                Some(leaf) if leaf.may_be_undefined() => Ok(()),
+                Some(_) => Err(MantraError::Validation(
+                    "`has_time_anchor` of a phase of the literal `time` is always 1; read the \
+phase directly (issue #303)"
+                        .into(),
+                )),
+                None => Err(not_a_clock("has_time_anchor")),
+            },
             Expression::Individual { id } => {
                 let key = (context, id.clone(), guards.iter().cloned().collect());
                 if self.visited.insert(key) {
@@ -535,8 +835,8 @@ fn with(guards: &BTreeSet<SemanticId>, id: SemanticId) -> BTreeSet<SemanticId> {
 }
 
 /// The clock a `select` condition guards and in which branch: `(slot, true)` when the condition
-/// holds exactly where the clock has an anchor (the `then` branch is guarded), `(slot, false)`
-/// when it holds exactly where it has none (the `otherwise` branch is).
+/// holds exactly where the clock has a value (the `then` branch is guarded), `(slot, false)` when
+/// it holds exactly where it has none (the `otherwise` branch is).
 fn guard_of(
     cmp: SelectComparison,
     lhs: &Expression,
@@ -551,7 +851,7 @@ fn guard_of(
         }
         _ => return None,
     };
-    let (direction, clock) = as_anchored_clock(flag)?;
+    let leaf = ClockLeaf::of(flag)?;
     let holds = |defined: f64| {
         let (a, b) = if flag_on_left {
             (defined, constant)
@@ -560,7 +860,7 @@ fn guard_of(
         };
         cmp.holds(a, b)
     };
-    let id = clock_anchor_synthetic_id(direction, clock);
+    let id = leaf.defined_id();
     match (holds(1.0), holds(0.0)) {
         (true, false) => Some((id, true)),
         (false, true) => Some((id, false)),
@@ -568,33 +868,41 @@ fn guard_of(
     }
 }
 
-/// `expression` with every anchored clock written as what it reads (issue #303): `time_since` as
-/// `time - anchor`, `time_until` as `anchor - time` and `has_time_anchor` as its definedness, each
-/// slot as a `covariate` leaf (data, constant between anchor instants). The switch analysis then
-/// sees a clock as the event time plus a per-subject constant.
+/// `expression` with every clock written as what it reads (issue #303): `scale * (a * time + b *
+/// offset)` and `has_time_anchor` as its definedness, each slot as a `covariate` leaf (data,
+/// constant between the clock's instants). The switch analysis then sees a clock as the event
+/// time plus a per-subject constant.
 pub(crate) fn clocks_as_data(expression: &Expression) -> Expression {
-    if let Some((direction, clock)) = as_anchored_clock(expression) {
-        let time = Box::new(Expression::Time {
-            unit: clock.unit.clone(),
+    if let Some(leaf) = ClockLeaf::of(expression) {
+        let (a, b, scale) = leaf.formula();
+        let constant = |value: f64| Expression::Constant { value };
+        let mut terms = Vec::new();
+        if a != 0.0 {
+            terms.push(Expression::Multiply {
+                args: vec![
+                    constant(a),
+                    Expression::Time {
+                        unit: leaf.time_unit().clone(),
+                    },
+                ],
+            });
+        }
+        terms.push(Expression::Multiply {
+            args: vec![
+                constant(b),
+                Expression::Covariate {
+                    id: leaf.offset_id(),
+                },
+            ],
         });
-        let anchor = Box::new(Expression::Covariate {
-            id: clock_anchor_synthetic_id(direction, clock),
-        });
-        return match direction {
-            ClockDirection::Since => Expression::Subtract {
-                left: time,
-                right: anchor,
-            },
-            ClockDirection::Until => Expression::Subtract {
-                left: anchor,
-                right: time,
-            },
+        return Expression::Multiply {
+            args: vec![constant(scale), Expression::Add { args: terms }],
         };
     }
     if let Expression::HasTimeAnchor { clock } = expression {
-        if let Some((direction, clock)) = as_anchored_clock(clock) {
+        if let Some(leaf) = ClockLeaf::of(clock) {
             return Expression::Covariate {
-                id: clock_defined_synthetic_id(direction, clock),
+                id: leaf.defined_id(),
             };
         }
     }
@@ -630,9 +938,9 @@ fn rewrite_value(value: &mut serde_json::Value) {
     rewrite_children(value);
 }
 
-/// True when a slot id is an anchored clock's (issue #303).
+/// True when a slot id is a clock's (issue #303), not the literal time's.
 pub fn is_clock_slot(id: &SemanticId) -> bool {
-    id.0.starts_with("__clock::time_since::") || id.0.starts_with("__clock::time_until::")
+    id.0.starts_with("__clock::") && id.0 != crate::TIME_LEAF_SYNTHETIC_ID
 }
 
 /// One span of a subject between two consecutive anchor instants of its clocks, with each clock's

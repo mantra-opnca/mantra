@@ -330,6 +330,7 @@ fn tbs_recovery_plan(structural: (f64, f64), lambda: f64, sigma_add: f64) -> Exe
 
 fn record(subject: &str, row: usize, time: f64, event: EventKind) -> EventRecord {
     EventRecord {
+        nominal_time: None,
         endpoint: None,
         subject: SubjectId(subject.into()),
         time,

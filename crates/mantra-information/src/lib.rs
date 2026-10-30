@@ -3631,6 +3631,7 @@ mod tests {
     fn mixture_fixture_population() -> SegmentedPopulation {
         let records = vec![
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: 0.0,
@@ -3639,6 +3640,7 @@ mod tests {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: 4.0,
@@ -3860,6 +3862,7 @@ mod tests {
 
     fn richly_observed_population() -> mantra_data::SegmentedPopulation {
         let mut records = vec![EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId("s".into()),
             time: 0.0,
@@ -3869,6 +3872,7 @@ mod tests {
         }];
         for (i, time) in [0.5, 1.0, 2.0, 4.0, 8.0].into_iter().enumerate() {
             records.push(EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s".into()),
                 time,
@@ -3889,6 +3893,7 @@ mod tests {
     fn expected_information_is_symmetric_nonnegative() {
         let model = iv_model(0.1);
         let mut records = vec![EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId("s".into()),
             time: 0.0,
@@ -3898,6 +3903,7 @@ mod tests {
         }];
         for (i, time) in [0.5, 1.0, 2.0, 4.0, 8.0].into_iter().enumerate() {
             records.push(EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s".into()),
                 time,
@@ -3940,6 +3946,7 @@ mod tests {
         let model = iv_model(0.2);
         let records = vec![
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s".into()),
                 time: 0.0,
@@ -3948,6 +3955,7 @@ mod tests {
                 event: EventKind::BolusDose { amount: 100.0 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s".into()),
                 time: 1.0,
@@ -3956,6 +3964,7 @@ mod tests {
                 event: EventKind::Observation { value: 4.0 },
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s".into()),
                 time: 2.0,
@@ -3964,6 +3973,7 @@ mod tests {
                 event: EventKind::left_censored(0.1),
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s".into()),
                 time: 3.0,
@@ -3972,6 +3982,7 @@ mod tests {
                 event: EventKind::MissingObservation,
             },
             EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s".into()),
                 time: 4.0,
@@ -4539,6 +4550,7 @@ mod tests {
         for subject_index in 0..count {
             let subject = SubjectId(format!("s{subject_index}"));
             records.push(EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),
                 time: 0.0,
@@ -4550,6 +4562,7 @@ mod tests {
             let offset = 0.1 * subject_index as f64;
             for time in [0.5, 1.0, 2.0, 4.0, 8.0] {
                 records.push(EventRecord {
+                    nominal_time: None,
                     endpoint: None,
                     subject: subject.clone(),
                     time,
@@ -5717,6 +5730,7 @@ mod tests {
         for id in 1..=8 {
             let s = SubjectId(format!("ID{id:03}"));
             records.push(EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: s.clone(),
                 time: 0.0,
@@ -5725,6 +5739,7 @@ mod tests {
                 event: EventKind::BolusDose { amount: 100.0 },
             });
             records.push(EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: s.clone(),
                 time: 1.0,
@@ -5735,6 +5750,7 @@ mod tests {
                 },
             });
             records.push(EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: s,
                 time: 4.0,
@@ -6130,6 +6146,7 @@ mod tests {
         use mantra_data::DoseAdministration;
         let subject = SubjectId("s1".into());
         let dose = |time: f64, source_row: usize| EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: subject.clone(),
             time,
@@ -6146,6 +6163,7 @@ mod tests {
             },
         };
         let observation = |time: f64, source_row: usize, value: f64| EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: subject.clone(),
             time,

@@ -1161,6 +1161,7 @@ mod tests {
 
     fn dose(time: f64, source_row: usize) -> mantra_data::EventRecord {
         mantra_data::EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
             time,
@@ -1180,6 +1181,7 @@ mod tests {
 
     fn observation(time: f64, source_row: usize) -> mantra_data::EventRecord {
         mantra_data::EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
             time,
@@ -2224,6 +2226,7 @@ when OCC1 is the masked/inactive group, not sinh(epsilon/delta)"
 
     fn reset_record(time: f64, source_row: usize) -> mantra_data::EventRecord {
         mantra_data::EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
             time,

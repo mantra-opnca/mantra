@@ -130,6 +130,7 @@ impl Design {
                             continue;
                         }
                         events.push(EventRecord {
+                            nominal_time: None,
                             subject: subject.subject.clone(),
                             time,
                             order: None,

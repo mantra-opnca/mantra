@@ -154,6 +154,7 @@ fn two_tier_model() -> ExecutableModelPlan {
 
 fn subject(id: &str, site: &str, study: &str, dv: [f64; 2]) -> SubjectEvents {
     let site_covariate = EventRecord {
+        nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
         time: 0.0,
@@ -166,6 +167,7 @@ fn subject(id: &str, site: &str, study: &str, dv: [f64; 2]) -> SubjectEvents {
         },
     };
     let study_covariate = EventRecord {
+        nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
         time: 0.0,
@@ -178,6 +180,7 @@ fn subject(id: &str, site: &str, study: &str, dv: [f64; 2]) -> SubjectEvents {
         },
     };
     let dose = EventRecord {
+        nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
         time: 0.0,
@@ -194,6 +197,7 @@ fn subject(id: &str, site: &str, study: &str, dv: [f64; 2]) -> SubjectEvents {
         },
     };
     let observation_at = |time: f64, row: usize, value: f64| EventRecord {
+        nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
         time,
@@ -377,6 +381,7 @@ fn single_tier_model() -> ExecutableModelPlan {
 
 fn single_tier_subject(id: &str, site: &str, dv: [f64; 2]) -> SubjectEvents {
     let site_covariate = EventRecord {
+        nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
         time: 0.0,
@@ -389,6 +394,7 @@ fn single_tier_subject(id: &str, site: &str, dv: [f64; 2]) -> SubjectEvents {
         },
     };
     let dose = EventRecord {
+        nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
         time: 0.0,
@@ -405,6 +411,7 @@ fn single_tier_subject(id: &str, site: &str, dv: [f64; 2]) -> SubjectEvents {
         },
     };
     let observation_at = |time: f64, row: usize, value: f64| EventRecord {
+        nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
         time,

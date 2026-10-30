@@ -28,6 +28,7 @@ LAYER = Path("validation/clocks")
 ENGINE = LAYER / "reports" / "engine.json"
 AGREEMENT = LAYER / "reports" / "agreement.json"
 CURVES_FIGURE = LAYER / "assets" / "clocks_curves.svg"
+DECLARED_FIGURE = LAYER / "assets" / "clocks_declared.svg"
 ERRORS_FIGURE = LAYER / "assets" / "clocks_errors.svg"
 
 ORDER = 4
@@ -169,6 +170,71 @@ def after_dose_literal(t, eta):
     return windowed(t, eta, [(2.0, math.inf)]).c[0]
 
 
+# Stage 4: `dA/dt = R exp(eta) input`, a dose of 10 at 0 and no elimination, so the amount is the
+# dose plus `R exp(eta)` times the input's integral from the state start, and every derivative in
+# eta is `R exp(eta)` times that integral.
+PHASE_PERIOD, PHASE_ORIGIN = 6.0, 1.0
+REGIMEN = [(1.0, 6.0), (14.0, 4.0)]
+BIRTH = -10.0
+
+
+def sawtooth_integral(t, period, origin):
+    """`int frac((s - origin) / period) ds`, an antiderivative continuous across every wrap."""
+    u = (t - origin) / period
+    n = math.floor(u)
+    f = u - n
+    return period * (n + f * f) / 2.0
+
+
+def cycle_integral(t, cycles):
+    """`int_0^t (time within the current cycle) ds` for regimen starts `(start, period)`."""
+    total = 0.0
+    for index, (start, period) in enumerate(cycles):
+        stop = min(cycles[index + 1][0] if index + 1 < len(cycles) else math.inf, t)
+        begin = start
+        while begin < stop:
+            end = min(begin + period, stop)
+            total += (end - begin) ** 2 / 2.0
+            begin += period
+    return total
+
+
+def with_input(t, eta, integral):
+    dose = 10.0 if t >= 0.0 else 0.0
+    return dose + R * Jet.variable(eta).exp() * integral
+
+
+def phase_input(t, eta):
+    """`input = phase(time, period 6, origin 1)`: a sawtooth from 1 h."""
+    return with_input(t, eta, sawtooth_integral(t, PHASE_PERIOD, PHASE_ORIGIN)
+                      - sawtooth_integral(0.0, PHASE_PERIOD, PHASE_ORIGIN))
+
+
+def phase_unwrapped(t, eta):
+    """The wrong clock: the same ramp `(time - 1) / 6`, never wrapped."""
+    return with_input(t, eta, (t * t / 2.0 - PHASE_ORIGIN * t) / PHASE_PERIOD).c[0]
+
+
+def regimen_input(t, eta):
+    """`input = c regimen_cycle_time`: cycles of 6 h from 1 h, of 4 h from 14 h."""
+    return with_input(t, eta, C * cycle_integral(t, REGIMEN))
+
+
+def regimen_first_start(t, eta):
+    """The wrong clock: `time mod 6` from the first start, blind to the regimen's second start."""
+    return with_input(t, eta, C * cycle_integral(t, REGIMEN[:1])).c[0]
+
+
+def age_input(t, eta):
+    """`input = c time_since(birth)`, birth and the state start at -10 h."""
+    return with_input(t, eta, C * (t - BIRTH) ** 2 / 2.0)
+
+
+def age_literal(t, eta):
+    """The wrong clock for an age: the literal `time`."""
+    return with_input(t, eta, C * (t * t - BIRTH * BIRTH) / 2.0).c[0]
+
+
 SYSTEMS = {
     # name: (engine section, oracle, wrong-clock control, control's name, what it shows)
     "sine": ("literal_time", sine_literal, sine_reorigined, "time re-origined at each dose",
@@ -178,7 +244,16 @@ SYSTEMS = {
                    "`dA/dt = R H(time_since(last dose) - 2) - k A`"),
     "redosed": ("anchored", redosed, redosed_literal, "the literal `time` in its place",
                 "`dA/dt = -k (1 + a sin(w time_since(last dose))) A`"),
+    "phase_input": ("declared", phase_input, phase_unwrapped, "the same ramp never wrapped",
+                    "`dA/dt = R e^eta phase(time, 6, 1)`"),
+    "regimen_input": ("declared", regimen_input, regimen_first_start,
+                      "`time mod 6` from the first start",
+                      "`dA/dt = R e^eta c regimen_cycle_time(MAINT)`"),
+    "age_input": ("declared", age_input, age_literal, "the literal `time` in its place",
+                  "`dA/dt = R e^eta c time_since(first BIRTH)`"),
 }
+FIRST_FIGURE = ["sine", "delayed", "after_dose", "redosed"]
+DECLARED = ["phase_input", "regimen_input", "age_input"]
 
 # The clocks at each record, from their definitions (docs/model-ir.md, "Anchored clocks");
 # -1 where the clock has no anchor (the likelihood reads it through its `has_time_anchor`).
@@ -206,6 +281,30 @@ EXPECTED_RECORDS = {
     "extravascular_dose": [-1, -1, -1, -1],
 }
 
+# Stage 4: tablet doses at 0 and 8 h, a solution dose at 4 h; records off their schedule.
+DECLARED_TIMES = [1.1, 2.2, 5.9, 8.0, 13.5]
+EXPECTED_DECLARED = {
+    # name: (what it reads, values)
+    "nominal_time": ("`nominal_time`", [1.0, -1, 6.0, 8.0, 12.0]),
+    "actual_time": ("`time` (the wrong clock for the schedule)", [1.1, 2.2, 5.9, 8.0, 13.5]),
+    "since_tablet_dose": ("`time_since` the last dose with `formulation = tablet`",
+                          [1.1, 2.2, 5.9, 0.0, 5.5]),
+    "since_solution_dose": ("`time_since` the last dose with `formulation = solution`",
+                            [-1, -1, 1.9, 4.0, 9.5]),
+    "since_any_dose": ("`time_since` the last dose, unfiltered (the wrong clock for a tablet's)",
+                       [1.1, 2.2, 1.9, 0.0, 5.5]),
+    "phase_since_dose": ("`phase` (period 2, origin 0.5) of `time_since` the last dose",
+                         [0.3, 0.85, 0.7, 0.75, 0.5]),
+    "phase_until_dose": ("`phase` (period 2, origin 0.5) of `time_until` the next dose, `before`",
+                         [0.2, 0.65, 0.8, 0.75, -1]),
+}
+# Doses at 0, 10, 20, 30 h; occasions open at every second dose, periods at every dose.
+OCCASION_TIMES = [5.0, 15.0, 25.0, 35.0]
+EXPECTED_OCCASIONS = {
+    "occasion_start": [5.0, 15.0, 5.0, 15.0],
+    "period_start": [5.0, 5.0, 5.0, 5.0],
+}
+
 REFUSALS = {
     # case: what the message must name
     "time since the next anchor": "selects `next`",
@@ -218,6 +317,16 @@ REFUSALS = {
     "an unguarded read in the dynamics after the last anchor":
         "at event time 12 (inside generic_ode dynamics)",
     "a reset of an undeclared compartment": "compartment GUT, which the model does not declare",
+    "a nominal time in the dynamics": "`nominal_time` is read inside generic_ode dynamics",
+    "an unguarded nominal time at a record without one":
+        "at event time 2.2 (at an observation record)",
+    "a dose tag without a level": "names a dose tag without a level",
+    "a phase of a phase": "a phase is of a clock, not of another phase",
+    "a phase of a value that is not a clock": "`phase` takes a clock",
+    "a phase period that is not positive": "a period that is not a positive number",
+    "a regimen occurrence without a period": "carries no positive numeric period",
+    "an occasion start without an occasion-level block":
+        "declares no occasion-level random-effect block",
 }
 
 
@@ -252,6 +361,14 @@ def compare(engine):
         row["name"]: max(abs(v - e) for v, e in zip(row["values"], EXPECTED_RECORDS[row["name"]]))
         for row in engine["records"]
     }
+    out["declared_records"] = {
+        row["name"]: max(abs(v - e) for v, e in zip(row["values"], EXPECTED_DECLARED[row["name"]][1]))
+        for row in engine["declared_records"]
+    }
+    out["occasion_records"] = {
+        row["name"]: max(abs(v - e) for v, e in zip(row["values"], EXPECTED_OCCASIONS[row["name"]]))
+        for row in engine["occasion_records"]
+    }
     out["refusals"] = {row["case"]: REFUSALS[row["case"]] in row["message"]
                        for row in engine["refusals"]}
     return out
@@ -279,6 +396,12 @@ def verify(engine, agreement):
             failures.append(f"record clock {name}: {error}")
     if set(agreement["records"]) != set(EXPECTED_RECORDS):
         failures.append("the record clocks are not the expected set")
+    for name, error in {**agreement["declared_records"], **agreement["occasion_records"]}.items():
+        if error > 1e-12:
+            failures.append(f"record clock {name}: {error}")
+    if (set(agreement["declared_records"]) != set(EXPECTED_DECLARED)
+            or set(agreement["occasion_records"]) != set(EXPECTED_OCCASIONS)):
+        failures.append("the declared record clocks are not the expected set")
     for case, named in agreement["refusals"].items():
         if not named:
             failures.append(f"refusal `{case}` does not name its reason")
@@ -342,6 +465,20 @@ def records_block(engine, which, times):
                  ["---", "---", "---", "---", *["---:" for _ in times]], rows)
 
 
+def declared_records_block(engine):
+    rows = [[EXPECTED_DECLARED[row["name"]][0], *[fmt(v) for v in row["values"]]]
+            for row in engine["declared_records"]]
+    return table(["Clock", *[f"t = {t:g}" for t in DECLARED_TIMES]],
+                 ["---", *["---:" for _ in DECLARED_TIMES]], rows)
+
+
+def occasion_records_block(engine):
+    rows = [[f"`time_since` the last `{row['name']}`", *[fmt(v) for v in row["values"]]]
+            for row in engine["occasion_records"]]
+    return table(["Clock", *[f"t = {t:g}" for t in OCCASION_TIMES]],
+                 ["---", *["---:" for _ in OCCASION_TIMES]], rows)
+
+
 def refusals_block(engine):
     return table(
         ["Case", "Message"],
@@ -355,21 +492,24 @@ BLOCKS = {
     "clocks-origin-shift": lambda e, a: shift_block(e, a),
     "clocks-records-selection": lambda e, a: records_block(e, "selection", SELECTION_TIMES),
     "clocks-records-anchors": lambda e, a: records_block(e, "anchors", ANCHOR_TIMES),
+    "clocks-records-declared": lambda e, a: declared_records_block(e),
+    "clocks-records-occasions": lambda e, a: occasion_records_block(e),
     "clocks-refusals": lambda e, a: refusals_block(e),
 }
 
 
-def plot(root, engine):
+def plot(root, engine, names, shape, size, path):
     import matplotlib.pyplot as plt
     import dashboard_style
 
     dashboard_style.use()
-    figure, axes = plt.subplots(2, 2, figsize=(11, 7))
-    for axis, name in zip(axes.flat, SYSTEMS):
+    figure, axes = plt.subplots(*shape, figsize=size)
+    for axis, name in zip(axes.flat, names):
         section, oracle, control, control_name, system = SYSTEMS[name]
         data = engine[section][name]
         eta, times = data["eta"], data["time"]
-        fine = [i * 0.02 for i in range(1, 1201)]
+        start = math.floor(times[0])
+        fine = [start + i * 0.02 for i in range(1, int((24 - start) / 0.02) + 1)]
         axis.plot(fine, [oracle(t, eta).c[0] for t in fine], color=dashboard_style.TEAL,
                   linewidth=1.6, label="closed form")
         if control is not None:
@@ -383,8 +523,8 @@ def plot(root, engine):
         axis.legend(fontsize=7)
         axis.grid(True)
     figure.tight_layout()
-    (root / CURVES_FIGURE).parent.mkdir(parents=True, exist_ok=True)
-    figure.savefig(root / CURVES_FIGURE)
+    (root / path).parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(root / path)
     plt.close(figure)
 
 
@@ -393,7 +533,7 @@ def plot_errors(root, agreement):
     import dashboard_style
 
     dashboard_style.use()
-    figure, axis = plt.subplots(figsize=(11, 4.4))
+    figure, axis = plt.subplots(figsize=(13, 4.4))
     names = list(SYSTEMS)
     keys = [("value", "bdf"), ("d1", "bdf"), ("value", "rodas4"), ("d1", "rodas4"),
             ("d2", None), ("d3", None), ("d4", None)]
@@ -441,7 +581,8 @@ def main():
         return
     (root / AGREEMENT).write_bytes((json.dumps(agreement, indent=2) + "\n").encode())
     readme.write_bytes(rendered.encode())
-    plot(root, engine)
+    plot(root, engine, FIRST_FIGURE, (2, 2), (11, 7), CURVES_FIGURE)
+    plot(root, engine, DECLARED, (1, 3), (14, 4.2), DECLARED_FIGURE)
     plot_errors(root, agreement)
 
 

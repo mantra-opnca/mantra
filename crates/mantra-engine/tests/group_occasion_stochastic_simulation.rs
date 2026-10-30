@@ -187,6 +187,7 @@ fn group_occasion_isolated_model() -> ExecutableModelPlan {
 
 fn covariate_record(subject: &str, source_row: usize, level: &str) -> EventRecord {
     EventRecord {
+        nominal_time: None,
         endpoint: None,
         subject: SubjectId(subject.into()),
         time: 0.0,
@@ -202,6 +203,7 @@ fn covariate_record(subject: &str, source_row: usize, level: &str) -> EventRecor
 
 fn dose_record(subject: &str, time: f64, source_row: usize) -> EventRecord {
     EventRecord {
+        nominal_time: None,
         endpoint: None,
         subject: SubjectId(subject.into()),
         time,
@@ -221,6 +223,7 @@ fn dose_record(subject: &str, time: f64, source_row: usize) -> EventRecord {
 
 fn observation_record(subject: &str, time: f64, source_row: usize) -> EventRecord {
     EventRecord {
+        nominal_time: None,
         endpoint: None,
         subject: SubjectId(subject.into()),
         time,

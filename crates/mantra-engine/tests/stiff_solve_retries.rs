@@ -91,6 +91,7 @@ fn plan(speed: f64) -> ExecutableModelPlan {
 /// One dose and its samples.
 fn subject(dose: f64, times: &[f64]) -> SubjectEvents {
     let record = |time: f64, row: usize, event: EventKind| EventRecord {
+        nominal_time: None,
         endpoint: matches!(event, EventKind::Observation { .. })
             .then(|| SemanticId("LIGAND".into())),
         subject: SubjectId("one".into()),

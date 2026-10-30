@@ -1042,6 +1042,7 @@ mod tests {
 
     fn subject(id: &str, site: &str, dv: [f64; 2]) -> mantra_data::SubjectEvents {
         let covariate = EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId(id.into()),
             time: 0.0,
@@ -1054,6 +1055,7 @@ mod tests {
             },
         };
         let dose = EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId(id.into()),
             time: 0.0,
@@ -1070,6 +1072,7 @@ mod tests {
             },
         };
         let observation_at = |time: f64, row: usize, value: f64| EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId(id.into()),
             time,

@@ -472,6 +472,7 @@ fn observation_records(
 /// fixtures use.
 pub fn synthetic_chain_subject(dose: f64, obs_times: &[f64]) -> SubjectEvents {
     let dose_events = vec![EventRecord {
+        nominal_time: None,
         endpoint: None,
         subject: SubjectId("s1".into()),
         time: 0.0,
@@ -483,6 +484,7 @@ pub fn synthetic_chain_subject(dose: f64, obs_times: &[f64]) -> SubjectEvents {
         .iter()
         .enumerate()
         .map(|(index, &t)| EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
             time: t,
@@ -510,6 +512,7 @@ pub fn synthetic_chain_multidose_subject(
     for dose_index in 0..n_doses {
         let dose_time = dose_index as f64 * interval;
         dose_events.push(EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
             time: dose_time,
@@ -521,6 +524,7 @@ pub fn synthetic_chain_multidose_subject(
         for obs_index in 1..=obs_per_interval {
             let t = dose_time + interval * (obs_index as f64) / (obs_per_interval as f64 + 1.0);
             obs_events.push(EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: t,
@@ -544,6 +548,7 @@ pub fn synthetic_chain_infusion_subject(
 ) -> SubjectEvents {
     let dose_events = vec![
         EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
             time: 0.0,
@@ -555,6 +560,7 @@ pub fn synthetic_chain_infusion_subject(
             },
         },
         EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
             time: duration,
@@ -570,6 +576,7 @@ pub fn synthetic_chain_infusion_subject(
         .iter()
         .enumerate()
         .map(|(index, &t)| EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
             time: t,

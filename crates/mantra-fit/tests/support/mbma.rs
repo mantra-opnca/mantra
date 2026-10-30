@@ -123,6 +123,7 @@ pub fn declaration(id: &str, lower: Option<f64>) -> SummaryStatisticDeclaration 
 
 pub fn record(subject: &str, row: usize, time: f64, event: EventKind) -> EventRecord {
     EventRecord {
+        nominal_time: None,
         endpoint: None,
         subject: SubjectId(subject.to_owned()),
         time,

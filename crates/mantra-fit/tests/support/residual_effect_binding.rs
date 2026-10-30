@@ -230,6 +230,7 @@ pub fn simulate_population(seed: u64, n_subjects: usize) -> SegmentedPopulation 
         let sigma_eff = TRUE_SIGMA_PROP * math::exp(eta_cl);
         let subject_id = SubjectId(format!("s{i}"));
         let mut events = vec![EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: subject_id.clone(),
             time: 0.0,
@@ -250,6 +251,7 @@ pub fn simulate_population(seed: u64, n_subjects: usize) -> SegmentedPopulation 
             let noise = rng.normal() * sigma_eff * pred;
             let observed = (pred + noise).max(1e-6);
             events.push(EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: subject_id.clone(),
                 time: t,
@@ -284,6 +286,7 @@ pub fn simulate_population_variant_b(seed: u64, n_subjects: usize) -> SegmentedP
         let sigma_eff = TRUE_SIGMA_PROP * math::exp(eta_sigma);
         let subject_id = SubjectId(format!("s{i}"));
         let mut events = vec![EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: subject_id.clone(),
             time: 0.0,
@@ -304,6 +307,7 @@ pub fn simulate_population_variant_b(seed: u64, n_subjects: usize) -> SegmentedP
             let noise = rng.normal() * sigma_eff * pred;
             let observed = (pred + noise).max(1e-6);
             events.push(EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: subject_id.clone(),
                 time: t,

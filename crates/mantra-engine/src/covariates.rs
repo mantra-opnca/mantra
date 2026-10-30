@@ -1262,6 +1262,7 @@ mod tests {
 
     fn record(source_row: usize, event: EventKind) -> EventRecord {
         EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
             time: 0.0,

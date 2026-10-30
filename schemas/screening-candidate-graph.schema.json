@@ -1645,6 +1645,78 @@
         },
         {
           "additionalProperties": false,
+          "description": "The record's declared scheduled time (issue #303): the `nominal_time` its event record\ncarries, never synthesized from the actual time, a visit or a window. Defined only at a\nrecord that declares one (a dynamics read is refused); `unit` is the events' time unit.",
+          "properties": {
+            "op": {
+              "const": "nominal_time",
+              "type": "string"
+            },
+            "unit": {
+              "$ref": "#/$defs/Unit"
+            }
+          },
+          "required": [
+            "op",
+            "unit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Time within the current cycle of a declared regimen (issue #303): `series` names a numeric\nevent series whose value at each occurrence is the cycle period, in the events' time unit;\nthe clock is `time - (start + k * period)` from that occurrence until the next, and has no\nvalue before the first. Never `time mod tau` inferred from doses.",
+          "properties": {
+            "op": {
+              "const": "regimen_cycle_time",
+              "type": "string"
+            },
+            "series": {
+              "type": "string"
+            },
+            "unit": {
+              "$ref": "#/$defs/Unit"
+            }
+          },
+          "required": [
+            "op",
+            "series",
+            "unit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The phase of a clock (issue #303): `turn * frac((clock - origin) / period)`, with `period`\nand `origin` in the clock's own unit and `range` `unit` (`turn = 1`) or `radians`\n(`turn = 2 pi`). `clock` is the literal `time` or one of the clocks above; the phase has a\nvalue exactly where that clock does. Every wrap is an instant the solve stops at.",
+          "properties": {
+            "clock": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "phase",
+              "type": "string"
+            },
+            "origin": {
+              "format": "double",
+              "type": "number"
+            },
+            "period": {
+              "format": "double",
+              "type": "number"
+            },
+            "range": {
+              "$ref": "#/$defs/PhaseRange"
+            }
+          },
+          "required": [
+            "op",
+            "clock",
+            "period",
+            "origin",
+            "range"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "1.0 from the first declared occurrence of a declared **marker** event series onward, 0.0\nbefore it and for the whole subject if the series never occurs (issue #187 Stage 3's\nmarker item): unlike `categorical_select`, this is a genuine numeric leaf — it resolves\nthrough the exact same runtime `fixed` map as `Covariate`/`Fixed` (see `Covariate`'s own\ndoc comment for why that distinction is grammar-level only), evaluated, tape-lowered, and\nlegal everywhere `Covariate` is legal, with zero new evaluator machinery of its own. `id`\nis resolved against the bound event document's declared **marker** series, never checked by\n`compile()` alone, exactly like `Covariate`'s own id. A `Marker` covariate declaration\nitself stays rejected (`mantra_data::CovariateDeclaration`'s own doc comment: a\ntime-invariant marker is a contradiction) — only a marker *series* has occurrence semantics\nmeaningful enough to read.",
           "properties": {
             "id": {
@@ -5361,6 +5433,14 @@
       ],
       "type": "object"
     },
+    "PhaseRange": {
+      "description": "The range of a `phase`: `unit` is `[0, 1)`, `radians` is `[0, 2 pi)`.",
+      "enum": [
+        "unit",
+        "radians"
+      ],
+      "type": "string"
+    },
     "PortReference": {
       "additionalProperties": false,
       "description": "A port of a child.",
@@ -6138,11 +6218,11 @@
       ]
     },
     "TimeAnchor": {
-      "description": "Which records start (`time_since`) or end (`time_until`) a clock. Every anchor is a record the\nevent document carries, or an instant computed from one record's own data; none is inferred.",
+      "description": "Which records start (`time_since`) or end (`time_until`) a clock. Every anchor is a record the\nevent document carries, or an instant computed from one record's own data or from a rule the\nmodel declares; none is inferred. A subject or domain origin (birth, enrollment, diagnosis,\nrandomization, a gestational origin) is an occurrence of a declared marker series, read through\n`marker`.",
       "oneOf": [
         {
           "additionalProperties": false,
-          "description": "A `dose` record, optionally of one route. `basis: record` is the record's own time;\n`administration` adds the dose's lag from its own data (a model-sourced lag moves with the\nparameters and is refused until parameter-dependent switches are supported).",
+          "description": "A `dose` record, optionally of one route and with one declared tag at one level.\n`basis: record` is the record's own time; `administration` adds the dose's lag from its\nown data (a model-sourced lag moves with the parameters and is refused until\nparameter-dependent switches are supported).",
           "properties": {
             "administration": {
               "anyOf": [
@@ -6160,6 +6240,18 @@
             "kind": {
               "const": "dose",
               "type": "string"
+            },
+            "level": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tag": {
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           "required": [
@@ -6185,6 +6277,18 @@
             "kind": {
               "const": "infusion_start",
               "type": "string"
+            },
+            "level": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tag": {
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           "required": [
@@ -6209,6 +6313,18 @@
             "kind": {
               "const": "infusion_end",
               "type": "string"
+            },
+            "level": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tag": {
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           "required": [
@@ -6258,6 +6374,34 @@
           "properties": {
             "kind": {
               "const": "state_start",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The boundary of an occasion of the model's occasion-level block: the time of the record\nthat triggers it under the block's own rule. Records before the first boundary (however\nthe rule's `before_first_boundary` places them) have no occasion start before them.",
+          "properties": {
+            "kind": {
+              "const": "occasion_start",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The boundary of a period of the model's period-level block, nested in occasions as that\nblock's rule resolves them; never an occasion's boundary.",
+          "properties": {
+            "kind": {
+              "const": "period_start",
               "type": "string"
             }
           },

@@ -432,6 +432,7 @@ mod tests {
                 .iter()
                 .enumerate()
                 .map(|(row, (time, event))| EventRecord {
+                    nominal_time: None,
                     endpoint: None,
                     subject: SubjectId(id.into()),
                     time: *time,

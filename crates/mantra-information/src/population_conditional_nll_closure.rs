@@ -3785,6 +3785,7 @@ mod tests {
         let mut row = 0;
         for (subject, weight) in [("s1", 50.0), ("s2", 70.0), ("s3", 100.0)] {
             records.push(EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(subject.into()),
                 time: 0.0,
@@ -3803,6 +3804,7 @@ mod tests {
             row += 1;
             for time in [0.5, 1.0, 2.0, 4.0] {
                 records.push(EventRecord {
+                    nominal_time: None,
                     endpoint: None,
                     subject: SubjectId(subject.into()),
                     time,
@@ -3815,6 +3817,7 @@ mod tests {
                 row += 1;
             }
             records.push(EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(subject.into()),
                 time: 0.0,

@@ -70,6 +70,7 @@ fn subject(
     duration: Option<f64>,
 ) -> mantra_data::SubjectEvents {
     let record = |row: usize, time: f64, event: EventKind| EventRecord {
+        nominal_time: None,
         endpoint: None,
         subject: SubjectId("s1".into()),
         time,

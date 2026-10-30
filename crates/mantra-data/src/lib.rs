@@ -533,6 +533,12 @@ pub struct EventRecord {
     /// records.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub endpoint: Option<SemanticId>,
+    /// The record's declared scheduled (protocol) time, on the same axis and in the same unit as
+    /// `time` (issue #303). Only an observation-class or dose record may carry one; it is never
+    /// synthesized from the actual time, a visit or a window, and a model reads it only through
+    /// `nominal_time`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nominal_time: Option<f64>,
     #[serde(flatten)]
     pub event: EventKind,
 }
@@ -542,6 +548,21 @@ impl EventRecord {
     /// an endpoint id is nonempty and appears only on observation-class records.
     fn validate(&self) -> Result<()> {
         self.event.validate()?;
+        if let Some(nominal) = self.nominal_time {
+            if !nominal.is_finite() {
+                return Err(MantraError::Validation(format!(
+                    "subject {} source row {}: nominal_time must be finite (issue #303)",
+                    self.subject.0, self.source_row
+                )));
+            }
+            if !(self.event.is_observation() || matches!(self.event, EventKind::Dose { .. })) {
+                return Err(MantraError::Validation(format!(
+                    "subject {} source row {}: only an observation or a dose record carries a \
+nominal_time (issue #303)",
+                    self.subject.0, self.source_row
+                )));
+            }
+        }
         if let Some(endpoint) = &self.endpoint {
             if matches!(self.event, EventKind::CovariateMeasurement { .. }) {
                 return Err(MantraError::Validation(format!(
@@ -575,6 +596,8 @@ struct EventRecordUnchecked {
     source_row: usize,
     #[serde(default)]
     endpoint: Option<SemanticId>,
+    #[serde(default)]
+    nominal_time: Option<f64>,
     #[serde(flatten)]
     event: EventKind,
 }
@@ -625,6 +648,7 @@ impl<'de> Deserialize<'de> for EventRecord {
                 key.as_str(),
                 "subject" | "time" | "order" | "source_row" | "kind"
             ) || (key == "endpoint" && observation_kind)
+                || (key == "nominal_time" && (observation_kind || kind == "dose"))
                 || payload == Some(key.as_str())
                 || (kind == "dose"
                     && matches!(
@@ -664,6 +688,7 @@ impl<'de> Deserialize<'de> for EventRecord {
             order: unchecked.order,
             source_row: unchecked.source_row,
             endpoint: unchecked.endpoint,
+            nominal_time: unchecked.nominal_time,
             event: unchecked.event,
         })
     }
@@ -3449,6 +3474,7 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
                 binding.declaration.id, binding.column
             ));
             records.push(EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),
                 time,
@@ -3463,6 +3489,7 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
         }
         for (event, time, order, _) in compiled {
             records.push(EventRecord {
+                nominal_time: None,
                 endpoint: if event.is_observation() {
                     row_endpoint.clone()
                 } else {
@@ -3525,6 +3552,7 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
             binding.declaration.id, binding.column
         ));
         records.push(EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: subject.clone(),
             time,
@@ -3594,6 +3622,7 @@ time-invariant (column '{}'); bind it as a series column instead if it genuinely
             binding.declaration.id, binding.column
         ));
         records.push(EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: subject.clone(),
             time,
@@ -3737,6 +3766,7 @@ mod tests {
 
     fn event(time: f64, order: Option<i32>, source_row: usize, event: EventKind) -> EventRecord {
         EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
             time,

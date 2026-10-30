@@ -211,6 +211,7 @@ fn cohort_records(subjects: usize) -> Vec<EventRecord> {
         events.sort_by(|left, right| left.0.total_cmp(&right.0).then(left.1.cmp(&right.1)));
         for (time, order, event) in events {
             records.push(EventRecord {
+                nominal_time: None,
                 subject: subject.clone(),
                 time,
                 order: Some(order),

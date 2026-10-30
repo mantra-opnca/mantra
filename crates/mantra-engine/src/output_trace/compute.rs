@@ -1580,6 +1580,7 @@ fn build_stream(
             };
             let tag = events.len();
             events.push(EventRecord {
+                nominal_time: None,
                 subject: subject.subject.clone(),
                 time: spec.time,
                 order: Some(order),

@@ -128,6 +128,7 @@ fn with_censored_record(app: &mut App) -> String {
     let events = bundle.events.as_mut().unwrap();
     let subject = events.records[0].subject.clone();
     events.records.push(EventRecord {
+        nominal_time: None,
         subject: subject.clone(),
         time: 30.0,
         order: None,

@@ -442,6 +442,7 @@ fn measurement_design(times: &[f64]) -> SegmentedPopulation {
                     .iter()
                     .enumerate()
                     .map(|(row, &time)| EventRecord {
+                        nominal_time: None,
                         subject: subject.clone(),
                         time,
                         order: None,

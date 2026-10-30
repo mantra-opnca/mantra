@@ -152,6 +152,7 @@ fn subject(records: &[(f64, Option<f64>)], occasion_scale: &[f64]) -> SubjectEve
         .iter()
         .enumerate()
         .map(|(row, &(time, amount))| EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
             time,

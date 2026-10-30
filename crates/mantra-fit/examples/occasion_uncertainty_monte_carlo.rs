@@ -199,6 +199,7 @@ fn simulate_cohort(
             .iter()
             .enumerate()
             .map(|(row, &(time, amount))| EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),
                 time,

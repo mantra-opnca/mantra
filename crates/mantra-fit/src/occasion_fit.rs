@@ -1579,6 +1579,7 @@ pub(crate) mod tests {
                 .iter()
                 .enumerate()
                 .map(|(row, &(time, amount))| EventRecord {
+                    nominal_time: None,
                     endpoint: None,
                     subject: subject.clone(),
                     time,
@@ -1701,6 +1702,7 @@ pub(crate) mod tests {
                 .iter()
                 .enumerate()
                 .map(|(row, &(time, amount))| EventRecord {
+                    nominal_time: None,
                     endpoint: None,
                     subject: subject.clone(),
                     time,

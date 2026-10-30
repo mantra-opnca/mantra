@@ -117,6 +117,7 @@ fn synthetic_subject_at_k(k: usize) -> SubjectEvents {
     for occasion in 0..k {
         let dose_time = occasion as f64 * 24.0;
         events.push(EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: subject.clone(),
             time: dose_time,
@@ -133,6 +134,7 @@ fn synthetic_subject_at_k(k: usize) -> SubjectEvents {
             },
         });
         events.push(EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: subject.clone(),
             time: dose_time + 1.0,
@@ -141,6 +143,7 @@ fn synthetic_subject_at_k(k: usize) -> SubjectEvents {
             event: EventKind::Observation { value: 1.5 },
         });
         events.push(EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: subject.clone(),
             time: dose_time + 4.0,

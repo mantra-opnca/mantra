@@ -231,6 +231,7 @@ fn subject(
     observations: &[(f64, f64)],
 ) -> SubjectEvents {
     let record = |row: usize, time: f64, order: Option<i32>, event: EventKind| EventRecord {
+        nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
         time,

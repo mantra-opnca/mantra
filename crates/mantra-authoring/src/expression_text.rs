@@ -158,6 +158,21 @@ pub const NODES: &[Node] = &[
         positional: &["clock"],
         fields: &[("clock", E)],
     },
+    Node {
+        op: "nominal_time",
+        positional: &["unit"],
+        fields: &[("unit", U)],
+    },
+    Node {
+        op: "regimen_cycle_time",
+        positional: &["series"],
+        fields: &[("series", S), ("unit", U)],
+    },
+    Node {
+        op: "phase",
+        positional: &["clock"],
+        fields: &[("clock", E), ("period", S), ("origin", S), ("range", S)],
+    },
     leaf!("has_covariate_occurred"),
     Node {
         op: "categorical_covariate_equals",
@@ -1420,6 +1435,37 @@ mod tests {
             json!({"op": "has_time_anchor", "clock": {"op": "time_since",
                    "anchor": {"kind": "state_start"}, "select": "first", "side": "after",
                    "unit": h}}),
+            None,
+        );
+        // Stage 4: a tag filter, the nominal time, a regimen's cycle and a phase.
+        reads(
+            "time_since(dose(basis=record, level=tablet, tag=formulation), select=last, \
+side=after, unit=h)",
+            json!({"op": "time_since", "anchor": {"kind": "dose", "basis": "record",
+                   "tag": "formulation", "level": "tablet"},
+                   "select": "last", "side": "after", "unit": h}),
+            None,
+        );
+        reads(
+            "nominal_time(h)",
+            json!({"op": "nominal_time", "unit": h}),
+            None,
+        );
+        reads(
+            "regimen_cycle_time(MAINT, unit=h)",
+            json!({"op": "regimen_cycle_time", "series": "MAINT", "unit": h}),
+            None,
+        );
+        reads(
+            "phase(time(h), period=24.0, origin=6.5, range=radians)",
+            json!({"op": "phase", "clock": {"op": "time", "unit": h}, "period": 24.0,
+                   "origin": 6.5, "range": "radians"}),
+            None,
+        );
+        reads(
+            "time_since(occasion_start, select=last, side=after, unit=h)",
+            json!({"op": "time_since", "anchor": {"kind": "occasion_start"},
+                   "select": "last", "side": "after", "unit": h}),
             None,
         );
     }

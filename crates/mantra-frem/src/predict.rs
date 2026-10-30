@@ -233,6 +233,7 @@ fn conditioned(
                 }
             }
             events.push(EventRecord {
+                nominal_time: None,
                 subject: subject.subject.clone(),
                 time,
                 order: Some(i32::MAX),

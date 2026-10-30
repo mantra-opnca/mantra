@@ -102,6 +102,7 @@ fn record(
     event: EventKind,
 ) -> EventRecord {
     EventRecord {
+        nominal_time: None,
         endpoint: endpoint.map(|id| SemanticId(id.into())),
         subject: SubjectId(subject.into()),
         time,

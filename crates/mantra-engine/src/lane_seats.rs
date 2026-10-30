@@ -345,6 +345,7 @@ pub(crate) mod conformance {
         for (subject, rows) in subjects {
             for (time, order, event) in rows {
                 records.push(EventRecord {
+                    nominal_time: None,
                     endpoint: None,
                     subject: SubjectId((*subject).into()),
                     time: *time,

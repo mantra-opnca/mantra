@@ -380,6 +380,7 @@ pub fn individual_naive_plan(
 
 fn individual_subject_events(id: &str, study: &str, observations: &[f64]) -> SubjectEvents {
     let covariate = EventRecord {
+        nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
         time: 0.0,
@@ -392,6 +393,7 @@ fn individual_subject_events(id: &str, study: &str, observations: &[f64]) -> Sub
         },
     };
     let dose = EventRecord {
+        nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
         time: 0.0,
@@ -410,6 +412,7 @@ fn individual_subject_events(id: &str, study: &str, observations: &[f64]) -> Sub
     let mut events = vec![covariate, dose];
     for (index, (&time, &value)) in INDIVIDUAL_SAMPLE_TIMES.iter().zip(observations).enumerate() {
         events.push(EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId(id.into()),
             time,
@@ -520,6 +523,7 @@ pub fn group_linear_ramp_plan(omega: f64, sigma_group: f64, sigma_add: f64) -> E
 fn group_linear_subject(name: &str, site: &str, doses: usize) -> SubjectEvents {
     let mut events = Vec::new();
     events.push(EventRecord {
+        nominal_time: None,
         endpoint: None,
         subject: SubjectId(name.into()),
         time: 0.0,
@@ -534,6 +538,7 @@ fn group_linear_subject(name: &str, site: &str, doses: usize) -> SubjectEvents {
     for d in 0..doses {
         let time = 24.0 * d as f64;
         events.push(EventRecord {
+            nominal_time: None,
             endpoint: None,
             subject: SubjectId(name.into()),
             time,
@@ -552,6 +557,7 @@ fn group_linear_subject(name: &str, site: &str, doses: usize) -> SubjectEvents {
         for offset in [6.0, 20.0] {
             let row = events.len();
             events.push(EventRecord {
+                nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(name.into()),
                 time: time + offset,
