@@ -126,23 +126,25 @@ def figure(report, path):
     x = np.arange(len(optimizers))
     width = 0.2
     floor = 1e-14
-    fig, ax = plt.subplots(figsize=(10.0, 3.8))
+    from matplotlib.patches import Patch
+
+    fig, ax = plt.subplots(figsize=(10.0, 4.4))
     for k, case in enumerate(report["cases"]):
         by_name = {row["optimizer"]: row for row in case["rows"]}
-        values, edges = [], []
-        for optimizer in optimizers:
+        for i, optimizer in enumerate(optimizers):
             row = by_name[optimizer]
             value = abs(row["objective_gap"]) if row.get("error") is None else 10.0
-            values.append(max(value, floor))
-            edges.append(style.TEXT_LIGHT if row["listed"] else style.PINK)
-        ax.bar(x + (k - 1.5) * width, values, width, label=case["structure"],
-               color=style.SERIES[k], edgecolor=edges, linewidth=0.8)
+            ax.bar(x[i] + (k - 1.5) * width, max(value, floor), width, color=style.SERIES[k],
+                   hatch=None if row["listed"] else "///", edgecolor=style.BG_CARD, linewidth=0.6)
     ax.axhline(report["objective_agreement"], color=style.TEXT_MUTED, linestyle="--", linewidth=0.8)
     ax.set_yscale("log")
     ax.set_xticks(x)
     ax.set_xticklabels(optimizers, fontsize=8)
     ax.set_ylabel("|objective − rtr's| (nats)")
-    ax.legend(frameon=False, fontsize=8, ncol=4)
+    handles = [Patch(facecolor=style.SERIES[k], label=case["structure"]) for k, case in enumerate(report["cases"])]
+    handles.append(Patch(facecolor=style.BG_CARD, edgecolor=style.TEXT_MUTED, hatch="///", label="refused"))
+    ax.legend(handles=handles, frameon=False, fontsize=8, ncol=5, loc="upper center",
+              bbox_to_anchor=(0.5, -0.12))
     fig.tight_layout()
     fig.savefig(path, dpi=130)
     plt.close(fig)

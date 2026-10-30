@@ -1329,6 +1329,13 @@
    ],
    "seconds": 1999.3
   },
+  "structured-optimizers": {
+   "head": "dfc0496c6ab0b7e5af44660bde7fd11d1cbfe6a4",
+   "reports": [
+    "validation/structured_optimizers/reports/structured_optimizers.json"
+   ],
+   "seconds": 333.1
+  },
   "tui-stage0-measure": {
    "head": "5ee21e21bafdf625e96720a8b6fc4ea34aeec3b9",
    "reports": [
