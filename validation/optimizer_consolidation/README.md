@@ -37,7 +37,7 @@ declared pattern matches nothing, so a fix that silently does nothing is caught 
 ### Latest run
 
 <!-- invariance-table:begin -->
-Baseline `6df42ebe73` against dirty working tree on `cb049d8fe6`: **254 of 255 cases byte-identical**; declared intentional differences: 1.
+Baseline `579391a9a1` against dirty working tree on `ed190636d4`: **251 of 252 cases byte-identical**; declared intentional differences: 1.
 
 | Case group | Cases | Identical | Differing |
 |---|---:|---:|---:|
@@ -48,7 +48,7 @@ Baseline `6df42ebe73` against dirty working tree on `cb049d8fe6`: **254 of 255 c
 | `cli/fit-group` | 1 | 1 | 0 |
 | `cli/fit-group-occasion` | 1 | 1 | 0 |
 | `cli/fit-occasion` | 1 | 1 | 0 |
-| `cli/help` | 7 | 6 | 1 |
+| `cli/help` | 4 | 3 | 1 |
 | `failures` | 24 | 24 | 0 |
 | `fixed-metric` | 16 | 16 | 0 |
 | `generic-ode` | 8 | 8 | 0 |
@@ -70,7 +70,7 @@ Baseline `6df42ebe73` against dirty working tree on `cb049d8fe6`: **254 of 255 c
 <!-- invariance-table:end -->
 
 <!-- latest-note:start -->
-This run (`6df42ebe73` against `cb049d8fe6`) declares 1 pattern (`cli/help/fit`) and 1 case differs: `cli/help/fit`. Every other one of the 255 cases is byte-identical.
+This run (`579391a9a1` against `ed190636d4`) declares 1 pattern (`cli/help/fit`) and 1 case differs: `cli/help/fit`. Every other one of the 252 cases is byte-identical.
 <!-- latest-note:end -->
 
 ### The whole of issue #231
