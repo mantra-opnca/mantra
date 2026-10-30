@@ -431,8 +431,10 @@ fn validate_three_compartment() -> FixtureReport {
             EventKind::AnalysisProbe { .. } => {
                 unreachable!("this oracle validation never emits analysis probes")
             }
-            EventKind::Reset { .. } => {
-                unreachable!("this oracle validation declares no initial_state or reset")
+            EventKind::Reset { .. } | EventKind::StateStart => {
+                unreachable!(
+                    "this oracle validation declares no initial_state, reset or state start"
+                )
             }
             EventKind::InfusionStart { rate, .. } => infusion_rate += rate,
             EventKind::InfusionStop { rate, .. } => infusion_rate -= rate,
@@ -719,8 +721,10 @@ fn oracle_depot_state_trajectory(
             EventKind::AnalysisProbe { .. } => {
                 unreachable!("this oracle validation never emits analysis probes")
             }
-            EventKind::Reset { .. } => {
-                unreachable!("this oracle validation declares no initial_state or reset")
+            EventKind::Reset { .. } | EventKind::StateStart => {
+                unreachable!(
+                    "this oracle validation declares no initial_state, reset or state start"
+                )
             }
             EventKind::ExtravascularDose { amount } | EventKind::BolusDose { amount } => {
                 for (index, fraction) in route_bolus(amount) {

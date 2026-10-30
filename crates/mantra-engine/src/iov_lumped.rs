@@ -119,7 +119,7 @@ fn iov_lumped_forward<T: DualNumber>(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     seed: impl FnMut(usize, &ExecutableModelPlan) -> Result<(T, T, Option<T>)>,
-    baseline: impl FnMut(usize) -> Result<Vec<Option<T>>>,
+    baseline: impl FnMut(usize, f64) -> Result<Vec<Option<T>>>,
     dose_context: impl FnMut(usize) -> Result<Option<DoseContext<T>>>,
 ) -> Result<Vec<(Prediction, T)>> {
     iov_lumped_forward_probing(model, subject, seed, baseline, dose_context, None)
@@ -132,7 +132,7 @@ fn iov_lumped_forward_probing<T: DualNumber>(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     mut seed: impl FnMut(usize, &ExecutableModelPlan) -> Result<(T, T, Option<T>)>,
-    mut baseline: impl FnMut(usize) -> Result<Vec<Option<T>>>,
+    mut baseline: impl FnMut(usize, f64) -> Result<Vec<Option<T>>>,
     dose_context: impl FnMut(usize) -> Result<Option<DoseContext<T>>>,
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<Vec<(Prediction, T)>> {
@@ -168,12 +168,12 @@ crate::simulate_subject_forward for a model without one"
     let mut covariates = crate::occasion_execution::CovariateTrack::new(model, subject)?;
     let mut rates = crate::OneCompartmentRates::new(seed(active_group, &*covariates.plan(model)?)?);
     let dimension = rates.v.dimension();
-    let initial = baseline(active_group)?;
+    let initial = baseline(active_group, subject.state_start())?;
     let mut state = State {
         gut: initial_state::amount_or_zero(&initial, 1, dimension),
         central: initial_state::amount_or_zero(&initial, 0, dimension),
         infusion_rate: T::constant(0.0, dimension),
-        time: 0.0,
+        time: subject.state_start(),
         dual_time: None,
     };
     let mut predictions = Vec::new();
@@ -216,6 +216,8 @@ crate::simulate_subject_forward for a model without one"
             }
         };
         match &record.event {
+            // A state start (issue #303) carries no action: the state already begins at its time.
+            mantra_data::EventKind::StateStart => {}
             mantra_data::EventKind::OccasionSwitch { .. } => {}
             mantra_data::EventKind::Dose { .. }
             | mantra_data::EventKind::SeriesEvent { .. }
@@ -242,7 +244,7 @@ crate::simulate_subject_forward for a model without one"
                 }
             }
             mantra_data::EventKind::Reset { compartments } => {
-                let reset_baseline = baseline(active_group)?;
+                let reset_baseline = baseline(active_group, record.time)?;
                 for index in initial_state::reset_indices(model, compartments)? {
                     let amount = initial_state::amount_or_zero(&reset_baseline, index, dimension);
                     match index {
@@ -426,13 +428,13 @@ pub(crate) fn simulate_subject_with_iov_lumped_probing(
                 individual.absorption_rate,
             ))
         },
-        |group| {
+        |group, time| {
             let mut masked = eta.to_vec();
             for decl in &model.iov_lumped {
                 masked = masked_eta_for_segment(&masked, decl, group);
             }
             let masked_indices = masked_eta_indices_for_group(&model.iov_lumped, group);
-            model.initial_state_masked_value(&masked, &masked_indices)
+            model.initial_state_masked_value(&masked, &masked_indices, time)
         },
         |group| {
             let masked_indices = masked_eta_indices_for_group(&model.iov_lumped, group);
@@ -617,12 +619,12 @@ impl SecondOrderPass for OneCompartmentLumpedPass<'_> {
                     individual.absorption_rate.map(C::lower),
                 ))
             },
-            |group| {
+            |group, time| {
                 let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
                 Ok(lower_initial(if joint {
-                    model.joint_initial_state_masked_second_order(eta, &masked)?
+                    model.joint_initial_state_masked_second_order(eta, &masked, time)?
                 } else {
-                    model.initial_state_masked_second_order(eta, &masked)?
+                    model.initial_state_masked_second_order(eta, &masked, time)?
                 }))
             },
             |group| {
@@ -668,8 +670,8 @@ pub fn simulate_subject_with_iov_lumped_joint_first_order_sensitivities(
                 Ok(LumpedSeeder {
                     plans,
                     maps: Box::new(move |g| model.joint_seeds_masked_first_order(eta, &a[g])),
-                    baseline: Box::new(move |g| {
-                        model.joint_initial_state_masked_first_order(eta, &b[g])
+                    baseline: Box::new(move |g, time| {
+                        model.joint_initial_state_masked_first_order(eta, &b[g], time)
                     }),
                     context: Box::new(move |g| {
                         dose_events::styles::masked_first_order(model, eta, &c[g])
@@ -692,9 +694,9 @@ pub fn simulate_subject_with_iov_lumped_joint_first_order_sensitivities(
                     individual.absorption_rate,
                 ))
             },
-            |group| {
+            |group, time| {
                 let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
-                model.joint_initial_state_masked_first_order(eta, &masked)
+                model.joint_initial_state_masked_first_order(eta, &masked, time)
             },
             |group| {
                 let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
@@ -795,7 +797,7 @@ pub fn simulate_subject_with_iov_lumped_joint_derivatives_through_order(
                 individual.absorption_rate.map(truncate),
             ))
         },
-        |group| {
+        |group, time| {
             if model.initial_state.is_empty() {
                 return Ok(Vec::new());
             }
@@ -806,7 +808,7 @@ pub fn simulate_subject_with_iov_lumped_joint_derivatives_through_order(
                 + usize::from(fixed_direction.is_some());
             let amounts = model
                 .with_transform_masked_definitions(&masked)
-                .initial_state_forward(&fixed, &random, dimension)?;
+                .initial_state_forward(&fixed, &random, dimension, time)?;
             Ok(amounts
                 .into_iter()
                 .map(|amount| amount.map(&truncate))
@@ -878,8 +880,12 @@ fn closed_form_value(
             Ok(LumpedSeeder {
                 plans,
                 maps: Box::new(move |g| model.seeds_masked_value(eta, &a[g])),
-                baseline: Box::new(move |g| {
-                    model.initial_state_masked_value(&masked_eta_for_group(model, eta, g), &b[g])
+                baseline: Box::new(move |g, time| {
+                    model.initial_state_masked_value(
+                        &masked_eta_for_group(model, eta, g),
+                        &b[g],
+                        time,
+                    )
                 }),
                 context: Box::new(move |g| dose_events::styles::masked_value(model, eta, &c[g])),
                 zero: mantra_model::ForwardValue::constant(0.0, 0),
@@ -909,11 +915,11 @@ fn closed_form_second_order_seeder<'a>(
                 model.seeds_masked_second_order(eta, &a[g])
             }
         }),
-        baseline: Box::new(move |g| {
+        baseline: Box::new(move |g, time| {
             if joint {
-                model.joint_initial_state_masked_second_order(eta, &b[g])
+                model.joint_initial_state_masked_second_order(eta, &b[g], time)
             } else {
-                model.initial_state_masked_second_order(eta, &b[g])
+                model.initial_state_masked_second_order(eta, &b[g], time)
             }
         }),
         context: Box::new(move |g| {
@@ -956,7 +962,7 @@ fn closed_form_higher_order(
                     model.extend_fixed_with_covariates(&mut fixed);
                     Ok((fixed, random))
                 }),
-                baseline: Box::new(move |g| {
+                baseline: Box::new(move |g, time| {
                     if model.initial_state.is_empty() {
                         return Ok(Vec::new());
                     }
@@ -964,7 +970,7 @@ fn closed_form_higher_order(
                         model.joint_higher_order_seeds_masked(eta, seeding, &b[g])?;
                     let amounts = model
                         .with_transform_masked_definitions(&b[g])
-                        .initial_state_forward(&fixed, &random, dimension)?;
+                        .initial_state_forward(&fixed, &random, dimension, time)?;
                     Ok(amounts
                         .into_iter()
                         .map(|amount| amount.map(truncate))

@@ -172,13 +172,17 @@ pub(crate) fn higher_order<const L: usize>(
         .ok()?;
         let initial: Vec<Option<HigherOrderDual>> = initial_state::joint_higher_order(
             seat.model,
+            seat.subject,
             seat.eta,
             max_order,
             policy,
             fixed_direction,
         )
         .ok()?
-        .into_iter()
+        // A lane's subject has no state start or reset (neither kind is lane-executable).
+        .at_start()
+        .iter()
+        .cloned()
         .map(|amount| amount.map(truncate))
         .collect();
         if dose_events::styles::joint_higher_order(

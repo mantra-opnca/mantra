@@ -140,11 +140,20 @@
       ]
     },
     "BindingRowClass": {
-      "enum": [
-        "dose",
-        "observation"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "dose",
+            "observation"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "state_start",
+          "description": "The subject's state start (issue #303): the row's TIME is where its state begins.",
+          "type": "string"
+        }
+      ]
     },
     "BindingUnits": {
       "additionalProperties": false,
@@ -633,6 +642,38 @@
         "missingness"
       ],
       "type": "object"
+    },
+    "Timeline": {
+      "additionalProperties": false,
+      "description": "The event document's time axis (issue #303): what its zero is. Times before the origin are\nnegative and legal; a subject's state begins at its `state_start` record, wherever that is.",
+      "properties": {
+        "origin": {
+          "$ref": "#/$defs/TimelineOrigin"
+        }
+      },
+      "required": [
+        "origin"
+      ],
+      "type": "object"
+    },
+    "TimelineOrigin": {
+      "additionalProperties": false,
+      "description": "The named event that event time zero is (`first_dose`, `randomization`, ...).",
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
     }
   },
   "$id": "mantra.data-binding/v1alpha2",
@@ -749,6 +790,17 @@
         "$ref": "#/$defs/SeriesColumnBinding"
       },
       "type": "array"
+    },
+    "timeline": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Timeline"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What TIME zero means (issue #303), written into the bound document. Without it a negative\nTIME is refused."
     },
     "units": {
       "$ref": "#/$defs/BindingUnits"

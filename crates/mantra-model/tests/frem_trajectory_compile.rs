@@ -140,8 +140,10 @@ fn the_declaration_must_match_what_the_trajectory_is() {
         "its domain must be `positive`",
     );
     refused(
+        // A numeric origin is a time every subject's state must start at (issue #303); the
+        // window is still after it.
         |document| trajectory(document)["time_origin"] = json!(1.0),
-        "the origin must be 0",
+        "start at or after the time origin",
     );
     refused(
         |document| trajectory(document)["window"] = json!({"start": 5.0, "end": 1.0}),
@@ -169,5 +171,24 @@ fn the_declaration_must_match_what_the_trajectory_is() {
             document["scientific_model"]["endpoints"][1]["id"] = json!("WT");
         },
         "has the measured covariate's id",
+    );
+}
+
+/// A trajectory's origin may name the subject's own state start (issue #303) instead of a time.
+#[test]
+fn a_trajectory_may_start_at_the_subjects_state_start() {
+    use mantra_model::frem_trajectory::{FremTimeAnchor, FremTimeOrigin};
+    let mut document = base();
+    trajectory(&mut document)["time_origin"] = json!({"anchor": "state_start"});
+    let plan = compile(&document).unwrap();
+    assert_eq!(
+        plan.frem_trajectory("WT").unwrap().time_origin,
+        FremTimeOrigin::Anchor {
+            anchor: FremTimeAnchor::StateStart
+        }
+    );
+    refused(
+        |document| trajectory(document)["time_origin"] = json!({"anchor": "birth"}),
+        "time_origin",
     );
 }

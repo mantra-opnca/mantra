@@ -65,11 +65,56 @@ pub struct FremTrajectory {
     /// `structural`, empty without it; each must be a parameter the response reads.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub structural_parameters: Vec<SemanticId>,
-    /// The time the trajectory starts from, in the event time unit; the subject's time zero,
-    /// where a `generic_ode` takes its declared `initial_state`.
-    pub time_origin: f64,
+    /// Where the trajectory starts (issue #303): the subject's state start, where a `generic_ode`
+    /// takes its declared `initial_state`. Either that anchor, named, or an event time every
+    /// subject's state start must equal.
+    pub time_origin: FremTimeOrigin,
     /// The interval the measurements may lie in; a measurement outside it is refused.
     pub window: FremObservationWindow,
+}
+
+/// Where a trajectory starts (issue #303): a declared event time, or the subject's own state start.
+/// A number is checked against each subject's state start when the subject is evaluated; it never
+/// moves the start.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, JsonSchema)]
+#[serde(untagged)]
+pub enum FremTimeOrigin {
+    At(f64),
+    Anchor { anchor: FremTimeAnchor },
+}
+
+impl<'de> Deserialize<'de> for FremTimeOrigin {
+    fn deserialize<D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> std::result::Result<Self, D::Error> {
+        let value = serde_json::Value::deserialize(deserializer)?;
+        if let Some(time) = value.as_f64() {
+            return Ok(Self::At(time));
+        }
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Anchored {
+            anchor: FremTimeAnchor,
+        }
+        serde_json::from_value::<Anchored>(value)
+            .map(|anchored| Self::Anchor {
+                anchor: anchored.anchor,
+            })
+            .map_err(|error| {
+                serde::de::Error::custom(format!(
+                    "a trajectory's time_origin is an event time or {{\"anchor\": \"state_start\"}} \
+                     (issue #303): {error}"
+                ))
+            })
+    }
+}
+
+/// The anchors a trajectory's time origin may name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FremTimeAnchor {
+    /// The subject's `state_start` record, or event time zero where it declares none.
+    StateStart,
 }
 
 /// The scale the measurement error is Gaussian on.
@@ -112,6 +157,7 @@ pub struct CompiledFremTrajectory {
     pub structural: bool,
     pub structural_parameters: Vec<SemanticId>,
     pub window: FremObservationWindow,
+    pub time_origin: FremTimeOrigin,
 }
 
 impl CompiledFremTrajectory {
@@ -279,17 +325,20 @@ pub(crate) fn compile_frem_trajectories(
                  baseline value or a process measured over time"
             )));
         }
-        if trajectory.time_origin != 0.0 {
-            return Err(unsupported(format!(
-                "{context} declares time origin {}; a `generic_ode` starts from its declared \
-                 `initial_state` at the subject's time zero, so the origin must be 0",
-                trajectory.time_origin
-            )));
-        }
+        let origin = match trajectory.time_origin {
+            FremTimeOrigin::At(time) if !time.is_finite() => {
+                return Err(invalid(format!(
+                    "{context} declares a time origin {time} that is not finite"
+                )));
+            }
+            FremTimeOrigin::At(time) => time,
+            // Each subject's own start; the window is checked against it per subject.
+            FremTimeOrigin::Anchor { .. } => f64::NEG_INFINITY,
+        };
         let window = trajectory.window;
         if !(window.start.is_finite()
             && window.end.is_finite()
-            && window.start >= trajectory.time_origin
+            && window.start >= origin
             && window.end > window.start)
         {
             return Err(invalid(format!(
@@ -539,6 +588,7 @@ pub(crate) fn compile_frem_trajectories(
             structural: trajectory.structural,
             structural_parameters: trajectory.structural_parameters.clone(),
             window,
+            time_origin: trajectory.time_origin,
         });
     }
     Ok(compiled)

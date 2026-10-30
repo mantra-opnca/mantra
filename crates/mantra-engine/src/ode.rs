@@ -4548,14 +4548,16 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
     let plan = Rc::new(model.clone());
     let coordinate_of = coordinate_index(model);
     // Declared baseline (issue #105); a reset event reseeds from the same values.
-    let initial = model.initial_state_forward(fixed, random, dimension)?;
+    let initial = crate::initial_state::InitialState::evaluate(model, subject, |time| {
+        model.initial_state_forward(fixed, random, dimension, time)
+    })?;
     let mut state = OdeState {
         compartments: (0..n)
-            .map(|index| crate::initial_state::amount_or_zero(&initial, index, dimension))
+            .map(|index| crate::initial_state::amount_or_zero(initial.at_start(), index, dimension))
             .collect(),
         infusion_rates: vec![0.0; n],
         transit_history: Vec::new(),
-        time: 0.0,
+        time: subject.state_start(),
     };
     // Issue #60, Stage 2: series-backed covariates change value at declared breakpoints partway
     // through the subject's timeline. `fixed` becomes an owned, per-segment-mutable map (a
@@ -4930,7 +4932,12 @@ per occasion group, not per (occasion, period) pair"
     model.extend_fixed_with_covariates(&mut fixed);
     require_bound_covariates(model, &fixed)?;
     let mut breakpoints = crate::covariates::generic_ode_breakpoints(model, subject)?;
-    crate::covariates::apply_due_series_breakpoints(&mut breakpoints, &mut fixed, 0.0, 0);
+    crate::covariates::apply_due_series_breakpoints(
+        &mut breakpoints,
+        &mut fixed,
+        subject.state_start(),
+        0,
+    );
     let smooth = crate::covariates::resolve_subject_smooth_covariates(model, subject)?;
     let empty_kappa: [f64; 0] = [];
     let group_kappa = |group: usize| -> &[f64] {
@@ -5008,14 +5015,14 @@ per occasion group, not per (occasion, period) pair"
     let mut random = seed_random(active_group, active_period_group);
     // The baseline is re-evaluated with the active (occasion, period) pair's kappa at time zero
     // and at every reset (issue #105), never carried from an earlier occasion or period.
-    let initial = model.initial_state_forward(&fixed, &random, 0)?;
+    let initial = model.initial_state_forward(&fixed, &random, 0, subject.state_start())?;
     let mut state = OdeState {
         compartments: (0..n)
             .map(|index| crate::initial_state::amount_or_zero(&initial, index, 0))
             .collect(),
         infusion_rates: vec![0.0; n],
         transit_history: Vec::new(),
-        time: 0.0,
+        time: subject.state_start(),
     };
     let mut predictions: Vec<(Prediction, ForwardValue)> = Vec::new();
 
@@ -5117,11 +5124,13 @@ per occasion group, not per (occasion, period) pair"
             &smooth,
         )?;
         if !matches!(record.event, EventKind::OccasionSwitch { .. }) {
-            let baseline = if matches!(record.event, EventKind::Reset { .. }) {
-                model.initial_state_forward(&fixed, &random, 0)?
-            } else {
-                Vec::new()
-            };
+            let baseline = crate::initial_state::InitialState::constant(
+                if matches!(record.event, EventKind::Reset { .. }) {
+                    model.initial_state_forward(&fixed, &random, 0, record.time)?
+                } else {
+                    Vec::new()
+                },
+            );
             apply_ode_boundary_effect(
                 ode,
                 model,
@@ -5171,7 +5180,7 @@ per occasion group, not per (occasion, period) pair"
 fn apply_ode_boundary_effect<'a>(
     ode: &CompiledOdeComponent,
     model: &ExecutableModelPlan,
-    initial: &[Option<ForwardValue>],
+    initial: &crate::initial_state::InitialState<ForwardValue>,
     dimension: usize,
     state: &mut OdeState,
     record: &'a mantra_data::EventRecord,
@@ -5179,6 +5188,8 @@ fn apply_ode_boundary_effect<'a>(
 ) -> Result<()> {
     let table = model.kernel.route_table();
     match record.event {
+        // A state start (issue #303) carries no action: the state already begins at its time.
+        EventKind::StateStart => Ok(()),
         EventKind::Dose { .. } => {
             // Only reached for a model with `dose_values`, whose nominal doses are resolved here
             // against the pre-dose amounts (issue #99); the callers that cannot resolve pass no
@@ -5234,8 +5245,11 @@ transit_absorption_linear's own rule)"
                 state.transit_history.clear();
             }
             for index in crate::initial_state::reset_indices(model, compartments)? {
-                state.compartments[index] =
-                    crate::initial_state::amount_or_zero(initial, index, dimension);
+                state.compartments[index] = crate::initial_state::amount_or_zero(
+                    initial.at_reset(record.time),
+                    index,
+                    dimension,
+                );
             }
             Ok(())
         }
@@ -5357,7 +5371,8 @@ fn push_forward_value_prediction(
         | EventKind::ExtravascularDose { .. }
         | EventKind::InfusionStart { .. }
         | EventKind::InfusionStop { .. }
-        | EventKind::Reset { .. } => return Ok(()),
+        | EventKind::Reset { .. }
+        | EventKind::StateStart => return Ok(()),
         EventKind::SeriesEvent { .. }
         | EventKind::CovariateValue { .. }
         | EventKind::CovariateMeasurement { .. }
@@ -6109,14 +6124,16 @@ pub(crate) fn simulate_subject_ode_forward_directional(
 
     let plan = Rc::new(model.clone());
     // Declared baseline (issue #105); a reset event reseeds from the same values.
-    let initial = model.initial_state_forward(fixed, random, dimension)?;
+    let initial = crate::initial_state::InitialState::evaluate(model, subject, |time| {
+        model.initial_state_forward(fixed, random, dimension, time)
+    })?;
     let mut state = OdeState {
         compartments: (0..n)
-            .map(|index| crate::initial_state::amount_or_zero(&initial, index, dimension))
+            .map(|index| crate::initial_state::amount_or_zero(initial.at_start(), index, dimension))
             .collect(),
         infusion_rates: vec![0.0; n],
         transit_history: Vec::new(),
-        time: 0.0,
+        time: subject.state_start(),
     };
     let mut predictions = Vec::new();
     let lowered = crate::dose_events::lowered_events(subject)?;
@@ -6245,14 +6262,16 @@ pub(crate) fn simulate_subject_ode_decision_probes(
         .map_or(0, |value| value.derivatives.len());
     let n = ode.compartments.len();
     let plan = Rc::new(model.clone());
-    let initial = model.initial_state_forward(fixed, random, dimension)?;
+    let initial = crate::initial_state::InitialState::evaluate(model, subject, |time| {
+        model.initial_state_forward(fixed, random, dimension, time)
+    })?;
     let mut state = OdeState {
         compartments: (0..n)
-            .map(|index| crate::initial_state::amount_or_zero(&initial, index, dimension))
+            .map(|index| crate::initial_state::amount_or_zero(initial.at_start(), index, dimension))
             .collect(),
         infusion_rates: vec![0.0; n],
         transit_history: Vec::new(),
-        time: 0.0,
+        time: subject.state_start(),
     };
     let mut forcing = vec![vec![0.0; dimension]; n];
     // `Transit` dosing (issue #66): every dose appends to the history, whose tangent columns are
@@ -6362,8 +6381,11 @@ compartment (no compartment names): absorption-history state cannot be partially
                         history_tangents.clear();
                     }
                     for index in crate::initial_state::reset_indices(model, compartments)? {
-                        state.compartments[index] =
-                            crate::initial_state::amount_or_zero(&initial, index, dimension);
+                        state.compartments[index] = crate::initial_state::amount_or_zero(
+                            initial.at_reset(record.time),
+                            index,
+                            dimension,
+                        );
                     }
                 }
                 EventKind::AnalysisProbe { .. } => {
@@ -6442,7 +6464,8 @@ fn value_only_prediction(
         | EventKind::ExtravascularDose { .. }
         | EventKind::InfusionStart { .. }
         | EventKind::InfusionStop { .. }
-        | EventKind::Reset { .. } => return None,
+        | EventKind::Reset { .. }
+        | EventKind::StateStart => return None,
         EventKind::SeriesEvent { .. }
         | EventKind::CovariateValue { .. }
         | EventKind::CovariateMeasurement { .. }
@@ -6870,7 +6893,7 @@ fn simulate_subject_ode_forward_adjoint_chunk(
     // adjoint must account for in `init_sens_adjoint` (and at every reset in `reset_sens_adjoint`).
     let eta_vector: Vec<f64> = model.eta_ids.iter().map(|id| random[id]).collect();
     let (seed_fixed, seed_random) = seed_fixed_and_random(model, &eta_vector);
-    let baseline = model.initial_state_forward(&seed_fixed, &seed_random, dimension)?;
+    let baseline = model.initial_state_forward(&seed_fixed, &seed_random, dimension, 0.0)?;
     let baseline_value: Vec<f64> = (0..n)
         .map(|i| {
             baseline
@@ -6908,6 +6931,8 @@ fn simulate_subject_ode_forward_adjoint_chunk(
             continue;
         }
         match &record.event {
+            // A state start (issue #303) carries no action: the state already begins at its time.
+            EventKind::StateStart => {}
             EventKind::Reset { compartments } => {
                 // A reset after t=0 was split into its own independent adjoint problem by the
                 // wrapper below, so only a t=0 reset (folded into the initial condition like any
@@ -8919,14 +8944,16 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
     check_endpoint_readouts(model)?;
 
     let plan = Rc::new(model.clone());
-    let initial = model.initial_state_forward(fixed, random, dimension)?;
+    let initial = crate::initial_state::InitialState::evaluate(model, subject, |time| {
+        model.initial_state_forward(fixed, random, dimension, time)
+    })?;
     let mut state = OdeStateSecondOrder {
         compartments: (0..n)
-            .map(|index| crate::initial_state::amount_or_zero(&initial, index, dimension))
+            .map(|index| crate::initial_state::amount_or_zero(initial.at_start(), index, dimension))
             .collect(),
         infusion_rates: vec![0.0; n],
         transit_history: Vec::new(),
-        time: 0.0,
+        time: subject.state_start(),
     };
     // Issue #60, Stage 2: see `simulate_subject_ode_forward`'s identical preamble for the
     // reasoning — a provable no-op when `model.series_backed_covariates` is empty.
@@ -9040,6 +9067,8 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
             &smooth,
         )?;
         match record.event {
+            // A state start (issue #303) carries no action: the state already begins at its time.
+            EventKind::StateStart => {}
             EventKind::Dose { .. } => {
                 let action = crate::dose_events::resolve_immediate(
                     &mut scheduler,
@@ -9090,8 +9119,11 @@ compartment (no compartment names): absorption-history state cannot be partially
                     state.transit_history.clear();
                 }
                 for index in crate::initial_state::reset_indices(model, compartments)? {
-                    state.compartments[index] =
-                        crate::initial_state::amount_or_zero(&initial, index, dimension);
+                    state.compartments[index] = crate::initial_state::amount_or_zero(
+                        initial.at_reset(record.time),
+                        index,
+                        dimension,
+                    );
                 }
             }
             EventKind::BolusDose { .. }
@@ -9598,7 +9630,12 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
     model.extend_fixed_with_covariates(&mut fixed);
     require_bound_covariates(model, &fixed)?;
     let mut breakpoints = crate::covariates::generic_ode_breakpoints(model, subject)?;
-    crate::covariates::apply_due_series_breakpoints(&mut breakpoints, &mut fixed, 0.0, width);
+    crate::covariates::apply_due_series_breakpoints(
+        &mut breakpoints,
+        &mut fixed,
+        subject.state_start(),
+        width,
+    );
     let smooth = crate::covariates::resolve_subject_smooth_covariates(model, subject)?;
     let empty_kappa: [f64; 0] = [];
     let group_kappa = |group: usize| -> &[f64] {
@@ -9736,14 +9773,14 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
     // The baseline is re-evaluated with the active (occasion, period) pair's kappa at time zero
     // and at every reset (issue #105). `random` is already at the pass's global width, so no
     // embedding is needed.
-    let initial = model.initial_state_forward(&fixed, &random, width)?;
+    let initial = model.initial_state_forward(&fixed, &random, width, subject.state_start())?;
     let mut state = OdeStateSecondOrder {
         compartments: (0..n_compartments)
             .map(|index| crate::initial_state::amount_or_zero(&initial, index, width))
             .collect(),
         infusion_rates: vec![0.0; n_compartments],
         transit_history: Vec::new(),
-        time: 0.0,
+        time: subject.state_start(),
     };
     let mut predictions: Vec<(Prediction, SecondOrderDual)> = Vec::new();
     let mut prediction_live_groups: Vec<Vec<Option<usize>>> = Vec::new();
@@ -9918,6 +9955,8 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
             &smooth,
         )?;
         match &record.event {
+            // A state start (issue #303) carries no action: the state already begins at its time.
+            EventKind::StateStart => {}
             EventKind::OccasionSwitch { .. } => {}
             EventKind::Dose { .. } => {
                 // Only a model with `dose_values` keeps a nominal dose in the stream (issue #99).
@@ -9953,7 +9992,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
                 )
             }
             EventKind::Reset { compartments } => {
-                let baseline = model.initial_state_forward(&fixed, &random, width)?;
+                let baseline = model.initial_state_forward(&fixed, &random, width, record.time)?;
                 for index in crate::initial_state::reset_indices(model, compartments)? {
                     state.compartments[index] =
                         crate::initial_state::amount_or_zero(&baseline, index, width);
@@ -11446,17 +11485,21 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
     let zero_compartment = graded_reference(fixed, random)
         .map(HigherOrderDual::zeros_like)
         .unwrap_or_else(|| HigherOrderDual::constant(0.0, dimension));
-    let initial = model.initial_state_forward(fixed, random, dimension)?;
+    let initial = crate::initial_state::InitialState::evaluate(model, subject, |time| {
+        model.initial_state_forward(fixed, random, dimension, time)
+    })?;
     let mut state = OdeStateHigherOrder {
         compartments: (0..n)
-            .map(|index| match initial.get(index).and_then(Option::as_ref) {
-                Some(amount) => amount.clone(),
-                None => zero_compartment.clone(),
-            })
+            .map(
+                |index| match initial.at_start().get(index).and_then(Option::as_ref) {
+                    Some(amount) => amount.clone(),
+                    None => zero_compartment.clone(),
+                },
+            )
             .collect(),
         infusion_rates: vec![0.0; n],
         transit_history: Vec::new(),
-        time: 0.0,
+        time: subject.state_start(),
     };
     // Issue #60, Stage 2: see `simulate_subject_ode_forward`'s identical preamble for the
     // reasoning — a provable no-op when `model.series_backed_covariates` is empty. Grading (issue
@@ -11569,6 +11612,8 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
             &smooth,
         )?;
         match record.event {
+            // A state start (issue #303) carries no action: the state already begins at its time.
+            EventKind::StateStart => {}
             EventKind::Dose { .. } => {
                 let action = crate::dose_events::resolve_immediate(
                     &mut scheduler,
@@ -11619,7 +11664,11 @@ compartment (no compartment names): absorption-history state cannot be partially
                     state.transit_history.clear();
                 }
                 for index in crate::initial_state::reset_indices(model, compartments)? {
-                    state.compartments[index] = match initial.get(index).and_then(Option::as_ref) {
+                    state.compartments[index] = match initial
+                        .at_reset(record.time)
+                        .get(index)
+                        .and_then(Option::as_ref)
+                    {
                         Some(amount) => amount.clone(),
                         None => zero_compartment.clone(),
                     };

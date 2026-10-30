@@ -413,6 +413,11 @@ between-subject variability of the trajectory.
 }]}
 ```
 
+`time_origin` is where the trajectory's `generic_ode` takes its declared `initial_state`, which is
+the subject's state start (issue #303): either `{"anchor": "state_start"}`, which follows each
+subject's own, or an event time every subject's state start must equal (refused by name for a
+subject whose state starts elsewhere). The window lies at or after a numeric origin.
+
 **The objective.** `LaplaceContinuous` integrates the response effects and the trajectory
 effects together, under the joint Omega:
 

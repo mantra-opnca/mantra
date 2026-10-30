@@ -212,7 +212,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     transit_rate: T,
     transit_shape: T,
     bioavailability: Option<T>,
-    initial: &[Option<T>],
+    initial: &crate::initial_state::InitialState<T>,
     dose_context: Option<&crate::dose_events::DoseContext<T>>,
     // Issue #64 stage 1: see `crate::simulate_subject_forward`'s doc comment on this parameter.
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
@@ -268,7 +268,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     // Intravenous inputs of a declared route set (issue #259); empty for a legacy declaration.
     let mut iv_inputs: Vec<IvInput<T>> = Vec::new();
     let mut predictions = Vec::new();
-    let mut current_time = 0.0;
+    let mut current_time = subject.state_start();
     // Disposition compartments only (`central`, `peripheral_1..P`): absorption stages are dose
     // history, not addressable state. No declared baseline leaves `amounts` empty.
     let disposition = 1 + peripherals.len();
@@ -282,8 +282,8 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
         }
     };
     let mut baseline = Baseline {
-        amounts: declared_baseline(initial),
-        time: 0.0,
+        amounts: declared_baseline(initial.at_start()),
+        time: subject.state_start(),
     };
 
     let lowered = crate::dose_events::lowered_events(subject)?;
@@ -296,6 +296,8 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
         current_time = record.time;
 
         match record.event {
+            // A state start (issue #303) carries no action: the state already begins at its time.
+            EventKind::StateStart => {}
             EventKind::Dose { .. }
             | EventKind::SeriesEvent { .. }
             | EventKind::CovariateValue { .. }
@@ -358,7 +360,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 historical_doses.clear();
                 iv_inputs.clear();
                 baseline = Baseline {
-                    amounts: declared_baseline(initial),
+                    amounts: declared_baseline(initial.at_reset(record.time)),
                     time: record.time,
                 };
             }
@@ -1167,7 +1169,7 @@ fn simulate_subject_resolving<T: DualNumber>(
     transit_rate: T,
     transit_shape: T,
     bioavailability: Option<T>,
-    initial: &[Option<T>],
+    initial: &crate::initial_state::InitialState<T>,
     dose_context: Option<&crate::dose_events::DoseContext<T>>,
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<Vec<(Prediction, T)>> {
@@ -1194,8 +1196,8 @@ fn simulate_subject_resolving<T: DualNumber>(
         }
     };
     let mut baseline = Baseline {
-        amounts: declared_baseline(initial),
-        time: 0.0,
+        amounts: declared_baseline(initial.at_start()),
+        time: subject.state_start(),
     };
     let events = crate::dose_events::events_for_execution(model, subject)?;
     let mut scheduler = crate::dose_events::EventScheduler::new(model, &events, dose_context)?;
@@ -1478,6 +1480,8 @@ rate with a data amount): its stop time is a data time (issue #259)"
             state_map
         })?;
         let (record_state, observation, lloq, uloq, exclusion_reason) = match &record.event {
+            // A state start (issue #303) carries no action: the state already begins at its time.
+            EventKind::StateStart => continue,
             EventKind::Reset { compartments } => {
                 // A dose-history superposition has no persistent state, so only a reset of
                 // *everything* is exact (issue #105).
@@ -1491,7 +1495,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 histories.clear();
                 iv_inputs.clear();
                 baseline = Baseline {
-                    amounts: declared_baseline(initial),
+                    amounts: declared_baseline(initial.at_reset(record.time)),
                     time: record.time,
                 };
                 continue;

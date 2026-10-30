@@ -2656,7 +2656,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     peripherals: Vec<(T, T)>,
     depots: Vec<DepotSpec<T>>,
     absorption_values: Vec<T>,
-    initial: &[Option<T>],
+    initial: &crate::initial_state::InitialState<T>,
     dose_context: Option<&crate::dose_events::DoseContext<T>>,
     breakpoints: Vec<crate::covariates::SeriesCovariateBreakpoint>,
     categorical_breakpoints: Vec<crate::covariates::CategoricalCovariateBreakpoint>,
@@ -2805,7 +2805,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
     peripherals: Vec<(T, T)>,
     depots: Vec<DepotSpec<T>>,
     absorption_values: Vec<T>,
-    initial: &[Option<T>],
+    initial: &crate::initial_state::InitialState<T>,
     dose_context: Option<&crate::dose_events::DoseContext<T>>,
     mut breakpoints: Vec<crate::covariates::SeriesCovariateBreakpoint>,
     mut categorical_breakpoints: Vec<crate::covariates::CategoricalCovariateBreakpoint>,
@@ -2855,7 +2855,9 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
         disposition = Disposition::new(backend, new_cl, new_v, new_peripherals);
         depots = new_depots;
         absorption_values = new_absorption;
-        initial_store = (drive.baseline)(active.0, active.1)?;
+        initial_store = crate::initial_state::InitialState::evaluate(model, subject, |time| {
+            (drive.baseline)(active.0, active.1, time)
+        })?;
         initial = &initial_store;
     }
     let dimension = disposition.central_clearance.dimension();
@@ -2863,13 +2865,14 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
     // Compartment order is `CompiledComponent::compartment_names` (issue #105): `central`,
     // `peripheral_1..P`, then `depot_1..M` for `Depot` dosing. Absorption-model dosing keeps no
     // persistent depot state (dose histories are the state), so it has no depot slots.
-    let (compartments, depot_amounts) = initial_amounts(initial, size, depots.len(), dimension);
+    let (compartments, depot_amounts) =
+        initial_amounts(initial.at_start(), size, depots.len(), dimension);
     let mut state = MammillaryState {
         compartments,
         infusion_rate: T::constant(0.0, dimension),
         depot_amounts,
         depot_forcing_rate: vec![T::constant(0.0, dimension); depots.len()],
-        time: 0.0,
+        time: subject.state_start(),
         dual_time: None,
     };
     // Depots eligible for an instantaneous (`ExtravascularDose`) dose, and depots eligible for a
@@ -2972,7 +2975,10 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                 disposition = Disposition::new(backend, new_cl, new_v, new_peripherals);
                 depots = new_depots;
                 absorption_values = new_absorption;
-                initial_store = (drive.baseline)(group, period)?;
+                initial_store =
+                    crate::initial_state::InitialState::evaluate(model, subject, |time| {
+                        (drive.baseline)(group, period, time)
+                    })?;
                 initial = &initial_store;
                 (bolus_depot_targets, zero_order_depot_targets) = depot_targets(&depots, dimension);
             }
@@ -3122,6 +3128,8 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
             }
         };
         match record.event {
+            // A state start (issue #303) carries no action: the state already begins at its time.
+            EventKind::StateStart => {}
             EventKind::Dose {
                 administration: DoseAdministration::Extravascular,
                 ..
@@ -3221,7 +3229,11 @@ no declared reset semantics (issue #171)",
                     )));
                 }
                 for index in crate::initial_state::reset_indices(model, compartments)? {
-                    let amount = crate::initial_state::amount_or_zero(initial, index, dimension);
+                    let amount = crate::initial_state::amount_or_zero(
+                        initial.at_reset(record.time),
+                        index,
+                        dimension,
+                    );
                     if index < size {
                         state.compartments[index] = amount;
                     } else {

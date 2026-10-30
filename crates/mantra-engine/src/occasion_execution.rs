@@ -369,12 +369,13 @@ per occasion group, not per (occasion, period) pair"
                 group_kappa(active_group),
                 group_period_kappa(active_period_group),
                 group_vector,
+                subject.state_start(),
             )?;
             let mut state = State {
                 gut: initial_state::amount_or_zero(&initial, 1, 0),
                 central: initial_state::amount_or_zero(&initial, 0, 0),
                 infusion_rate: ForwardValue::constant(0.0, 0),
-                time: 0.0,
+                time: subject.state_start(),
                 dual_time: None,
             };
             let mut predictions = Vec::new();
@@ -427,6 +428,8 @@ per occasion group, not per (occasion, period) pair"
                     }
                 };
                 match &record.event {
+                    // A state start (issue #303) carries no action: the state already begins at its time.
+                    EventKind::StateStart => {}
                     EventKind::OccasionSwitch { .. } => {}
                     EventKind::Dose { .. }
                     | EventKind::SeriesEvent { .. }
@@ -458,6 +461,7 @@ per occasion group, not per (occasion, period) pair"
                             group_kappa(active_group),
                             group_period_kappa(active_period_group),
                             group_vector,
+                            record.time,
                         )?;
                         for index in initial_state::reset_indices(model, compartments)? {
                             let amount = initial_state::amount_or_zero(&baseline, index, 0);
@@ -1338,47 +1342,51 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
         // has no period block (`s == 0`), and the period-aware evaluators degenerate to their
         // kappa-only siblings when called with an empty period slice — issue #81 Stage 2a
         // phase 3b never needs a separate period-blind code path here.
-        let baseline_seed =
-            |group: usize, period_group: usize| -> Result<Vec<Option<SecondOrderDual>>> {
-                if fixed_dim > 0 {
-                    let local = model
-                        .joint_initial_state_with_kappa_and_period_and_group_second_order(
-                            eta,
-                            group_kappa(group),
-                            group_period_kappa(period_group),
-                            group_vector,
-                        )?;
-                    let slot_map = period_slot_map_with_group(
-                        group,
-                        period_group,
-                        fixed_dim,
-                        q,
-                        r,
-                        k,
-                        s,
-                        m,
-                        group_dim,
-                    );
-                    return Ok(local
-                        .into_iter()
-                        .map(|amount| amount.map(|dual| dual.embed(&slot_map, width)))
-                        .collect());
-                }
-                let local = model.initial_state_with_kappa_and_period_and_group_second_order(
-                    eta,
-                    group_kappa(group),
-                    group_period_kappa(period_group),
-                    group_vector,
-                )?;
-                let slot_map =
-                    period_slot_map_with_group(group, period_group, 0, q, r, k, s, m, group_dim);
-                Ok(local
+        let baseline_seed = |group: usize,
+                             period_group: usize,
+                             time: f64|
+         -> Result<Vec<Option<SecondOrderDual>>> {
+            if fixed_dim > 0 {
+                let local = model
+                    .joint_initial_state_with_kappa_and_period_and_group_second_order(
+                        eta,
+                        group_kappa(group),
+                        group_period_kappa(period_group),
+                        group_vector,
+                        time,
+                    )?;
+                let slot_map = period_slot_map_with_group(
+                    group,
+                    period_group,
+                    fixed_dim,
+                    q,
+                    r,
+                    k,
+                    s,
+                    m,
+                    group_dim,
+                );
+                return Ok(local
                     .into_iter()
-                    .map(|amount| amount.map(|dual| embed_local(dual, &slot_map)))
-                    .collect())
-            };
-        let baseline = |group: usize, period_group: usize| -> Result<Vec<Option<C>>> {
-            Ok(lower_initial(baseline_seed(group, period_group)?))
+                    .map(|amount| amount.map(|dual| dual.embed(&slot_map, width)))
+                    .collect());
+            }
+            let local = model.initial_state_with_kappa_and_period_and_group_second_order(
+                eta,
+                group_kappa(group),
+                group_period_kappa(period_group),
+                group_vector,
+                time,
+            )?;
+            let slot_map =
+                period_slot_map_with_group(group, period_group, 0, q, r, k, s, m, group_dim);
+            Ok(local
+                .into_iter()
+                .map(|amount| amount.map(|dual| embed_local(dual, &slot_map)))
+                .collect())
+        };
+        let baseline = |group: usize, period_group: usize, time: f64| -> Result<Vec<Option<C>>> {
+            Ok(lower_initial(baseline_seed(group, period_group, time)?))
         };
         let mut covariates = CovariateTrack::new(model, subject)?;
         let seed_values =
@@ -1482,12 +1490,12 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
         let mut active_period_group = feed.first_period_group()?;
         let mut rates =
             crate::OneCompartmentRates::new(seed(active_group, active_period_group, &covariates)?);
-        let initial = baseline(active_group, active_period_group)?;
+        let initial = baseline(active_group, active_period_group, subject.state_start())?;
         let mut state = State {
             gut: initial_state::amount_or_zero(&initial, 1, width),
             central: initial_state::amount_or_zero(&initial, 0, width),
             infusion_rate: C::constant(0.0, width),
-            time: 0.0,
+            time: subject.state_start(),
             dual_time: None,
         };
         let mut sensitivities: Vec<(Prediction, C)> = Vec::new();
@@ -1648,6 +1656,8 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
                 }
             };
             match &record.event {
+                // A state start (issue #303) carries no action: the state already begins at its time.
+                EventKind::StateStart => {}
                 EventKind::OccasionSwitch { .. } => {}
                 EventKind::Dose { .. }
                 | EventKind::SeriesEvent { .. }
@@ -1674,7 +1684,7 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
                     }
                 }
                 EventKind::Reset { compartments } => {
-                    let reset_baseline = baseline(active_group, active_period_group)?;
+                    let reset_baseline = baseline(active_group, active_period_group, record.time)?;
                     for index in initial_state::reset_indices(model, compartments)? {
                         let amount = initial_state::amount_or_zero(&reset_baseline, index, width);
                         match index {
@@ -2763,7 +2773,7 @@ fn occasion_aware_directed_third_order_pass(
             // group's individual parameters and embedded through the same slot map. Adding it to
             // a `zero()` at the global grading normalizes a literal's dense constant to the
             // subject's own grading and order.
-            let baseline = |group: usize| -> Result<Vec<Option<HigherOrderDual>>> {
+            let baseline = |group: usize, time: f64| -> Result<Vec<Option<HigherOrderDual>>> {
                 if model.initial_state.is_empty() {
                     return Ok(Vec::new());
                 }
@@ -2779,7 +2789,7 @@ fn occasion_aware_directed_third_order_pass(
                     &seeding,
                     Some(&group_direction),
                 )?;
-                let local = model.initial_state_forward(&fixed, &random, p + q + r + 1)?;
+                let local = model.initial_state_forward(&fixed, &random, p + q + r + 1, time)?;
                 let mut slot_map = kappa_slot_map(group, p, q, r);
                 slot_map.push(w_global);
                 Ok(local
@@ -2827,7 +2837,7 @@ fn occasion_aware_directed_third_order_pass(
             let mut feed = OccasionFeed::<HigherOrderDual>::new(model, &stream, subject, schedule)?;
             let mut active_group = feed.first_group()?;
             let mut rates = crate::OneCompartmentRates::new(seed(active_group, &covariates)?);
-            let initial = baseline(active_group)?;
+            let initial = baseline(active_group, subject.state_start())?;
             let amount_at = |initial: &[Option<HigherOrderDual>], index: usize| {
                 initial
                     .get(index)
@@ -2839,7 +2849,7 @@ fn occasion_aware_directed_third_order_pass(
                 gut: amount_at(&initial, 1),
                 central: amount_at(&initial, 0),
                 infusion_rate: zero(),
-                time: 0.0,
+                time: subject.state_start(),
                 dual_time: None,
             };
             let mut sensitivities = Vec::new();
@@ -2878,6 +2888,8 @@ fn occasion_aware_directed_third_order_pass(
                     }
                 };
                 match &record.event {
+                    // A state start (issue #303) carries no action: the state already begins at its time.
+                    EventKind::StateStart => {}
                     EventKind::OccasionSwitch { .. } => {}
                     EventKind::Dose { .. }
                     | EventKind::SeriesEvent { .. }
@@ -2894,7 +2906,7 @@ fn occasion_aware_directed_third_order_pass(
                         )
                     }
                     EventKind::Reset { compartments } => {
-                        let reset_baseline = baseline(active_group)?;
+                        let reset_baseline = baseline(active_group, record.time)?;
                         for index in initial_state::reset_indices(model, compartments)? {
                             let amount = amount_at(&reset_baseline, index);
                             match index {

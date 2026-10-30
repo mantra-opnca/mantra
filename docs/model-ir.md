@@ -1859,6 +1859,21 @@ or time since a solver segment, adjoint chunk or integration episode began: no e
 it. An individual parameter that reads it varies within the subject (`time_scoped_parameters`) and
 has no subject-level value, so every up-front evaluation skips it.
 
+**The signed timeline.** Event time may be negative: an event document that declares a
+`timeline` (`{"origin": {"name": "first_dose"}}`, what time zero is) may hold records before the
+origin, and a subject's `state_start` record says where its state begins (`mantra.events/v1alpha5`,
+both optional, so a document without them reads as before). Without a `timeline` no record may be
+negative; without a `state_start` the subject's state begins at zero. No action or observation of
+a subject is before its state start, it declares at most one, and it sorts ahead of every record at
+its time. Every kernel starts there: the declared `initial_state` is applied at the state start and
+again at each reset, and an initial value that reads `time` is evaluated at each of those times
+(closed-form kernels included, since a baseline is a value where it is applied, not a coefficient
+that varies within a solve). A model that reads no `time` cannot tell where zero is: moving every
+record and the state start together moves its predictions and leaves their values and derivatives
+(`validation/clocks`, "The signed timeline"). The checkpointed adjoint, which chains its chunks
+from zero, refuses a state start elsewhere by name. A FREM trajectory's `time_origin` is either
+`{"anchor": "state_start"}` or an event time that every subject's state start must equal.
+
 **Units.** `unit` is mandatory and must be a UCUM time. Where the model meets an event document,
 every `time` unit must equal the events' `units.time` in scale, or the binding is refused naming
 the data binding's `units.time` conversion; a clock is never converted at run time. A model that

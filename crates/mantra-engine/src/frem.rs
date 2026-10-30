@@ -303,6 +303,22 @@ pub fn check_trajectory_measurements(
     if plan.frem_trajectories().is_empty() {
         return Ok(());
     }
+    // A trajectory starts where the subject's state does (issue #303); a declared origin is a
+    // check of that, never a second start.
+    for trajectory in plan.frem_trajectories() {
+        if let mantra_model::frem_trajectory::FremTimeOrigin::At(origin) = trajectory.time_origin {
+            if origin != subject.state_start() {
+                return Err(MantraError::Validation(format!(
+                    "subject {}: the trajectory of {} declares time origin {origin}, but the \
+                     subject's state starts at {}; declare the origin as \
+                     {{\"anchor\": \"state_start\"}} or move the subject's state_start (issue #303)",
+                    subject.subject.0,
+                    trajectory.covariate.0,
+                    subject.state_start()
+                )));
+            }
+        }
+    }
     for record in &subject.events {
         let Some(endpoint) = &record.endpoint else {
             continue;

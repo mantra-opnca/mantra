@@ -180,7 +180,9 @@ pub(crate) fn simulate_subject_staged_forward<T: DualNumber>(
     )?;
     let mut active = source.first_keys()?;
     let mut params = (occasion.params)(active.0, active.1, &Default::default())?;
-    let mut initial = (occasion.baseline)(active.0, active.1)?;
+    let mut initial = crate::initial_state::InitialState::evaluate(model, subject, |time| {
+        (occasion.baseline)(active.0, active.1, time)
+    })?;
     let n = params.rates.len();
     let disposition = n - stages;
     let dimension = params.volume.dimension();
@@ -195,11 +197,11 @@ pub(crate) fn simulate_subject_staged_forward<T: DualNumber>(
             })
             .collect()
     };
-    let mut amounts = baseline(&initial);
+    let mut amounts = baseline(initial.at_start());
     // The constant inflow into central of the intravenous infusions in force (issue #259); zero
     // for a legacy declaration and whenever no infusion is running.
     let mut inflow = T::constant(0.0, dimension);
-    let mut current_time = crate::dose_events::EventTime::<T>::fixed(0.0);
+    let mut current_time = crate::dose_events::EventTime::<T>::fixed(subject.state_start());
     let mut predictions = Vec::new();
     let endpoint_of =
         |record: &mantra_data::EventRecord| model.endpoint_index(record.endpoint.as_ref());
@@ -252,7 +254,9 @@ pub(crate) fn simulate_subject_staged_forward<T: DualNumber>(
             // stage amounts carry across it and follow the incoming pair's rates from here on.
             active = (group, period);
             params = (occasion.params)(group, period, &Default::default())?;
-            initial = (occasion.baseline)(group, period)?;
+            initial = crate::initial_state::InitialState::evaluate(model, subject, |time| {
+                (occasion.baseline)(group, period, time)
+            })?;
         }
         let Some(slot) = source.settle(
             group,
@@ -322,6 +326,8 @@ pub(crate) fn simulate_subject_staged_forward<T: DualNumber>(
             Ok(())
         };
         match &record.event {
+            // A state start (issue #303) carries no action: the state already begins at its time.
+            EventKind::StateStart => {}
             EventKind::Dose { .. }
             | EventKind::SeriesEvent { .. }
             | EventKind::CovariateValue { .. }
@@ -360,7 +366,7 @@ compartment names): absorption-stage state cannot be partially reset (issue #105
                             .into(),
                     ));
                 }
-                amounts = baseline(&initial);
+                amounts = baseline(initial.at_reset(record.time));
             }
             EventKind::BolusDose { amount }
                 if table.origin == mantra_model::RouteOrigin::Declared =>

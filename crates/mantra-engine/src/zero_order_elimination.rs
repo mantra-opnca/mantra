@@ -87,7 +87,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     subject: &SubjectEvents,
     k0: T,
     volume: T,
-    initial: &[Option<T>],
+    initial: &crate::initial_state::InitialState<T>,
     dose_context: Option<&crate::dose_events::DoseContext<T>>,
     // Issue #64 stage 1: see `crate::simulate_subject_forward`'s doc comment on this parameter.
     probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
@@ -114,7 +114,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
     subject: &SubjectEvents,
     mut k0: T,
     mut volume: T,
-    initial: &[Option<T>],
+    initial: &crate::initial_state::InitialState<T>,
     dose_context: Option<&crate::dose_events::DoseContext<T>>,
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
     mut occasion: Option<&mut crate::occasions::OccasionDrive<'_, T, (T, T)>>,
@@ -148,13 +148,15 @@ one_compartment_zero_order_elimination component"
     let mut active = source.first_keys()?;
     if let Some(drive) = occasion.as_mut() {
         (k0, volume) = (drive.params)(active.0, active.1, &Default::default())?;
-        initial_store = (drive.baseline)(active.0, active.1)?;
+        initial_store = crate::initial_state::InitialState::evaluate(model, subject, |time| {
+            (drive.baseline)(active.0, active.1, time)
+        })?;
         initial = &initial_store;
     }
     let dimension = k0.dimension();
     // Single compartment `central` (issue #105).
-    let mut central = crate::initial_state::amount_or_zero(initial, 0, dimension);
-    let mut time = crate::dose_events::EventTime::<T>::fixed(0.0);
+    let mut central = crate::initial_state::amount_or_zero(initial.at_start(), 0, dimension);
+    let mut time = crate::dose_events::EventTime::<T>::fixed(subject.state_start());
     let mut predictions = Vec::new();
     // A model with `dose_values` resolves each dose against the pre-dose amount (issue #99).
     while let Some((step, group, period)) = source.pop()? {
@@ -168,7 +170,10 @@ one_compartment_zero_order_elimination component"
             active = (group, period);
             if let Some(drive) = occasion.as_mut() {
                 (k0, volume) = (drive.params)(group, period, &Default::default())?;
-                initial_store = (drive.baseline)(group, period)?;
+                initial_store =
+                    crate::initial_state::InitialState::evaluate(model, subject, |time| {
+                        (drive.baseline)(group, period, time)
+                    })?;
                 initial = &initial_store;
             }
         }
@@ -207,6 +212,8 @@ one_compartment_zero_order_elimination component"
             }
         };
         match record.event {
+            // A state start (issue #303) carries no action: the state already begins at its time.
+            EventKind::StateStart => {}
             EventKind::Dose { .. }
             | EventKind::SeriesEvent { .. }
             | EventKind::CovariateValue { .. }
@@ -231,7 +238,11 @@ one_compartment_zero_order_elimination component"
             }
             EventKind::Reset { ref compartments } => {
                 for _ in crate::initial_state::reset_indices(model, compartments)? {
-                    central = crate::initial_state::amount_or_zero(initial, 0, dimension);
+                    central = crate::initial_state::amount_or_zero(
+                        initial.at_reset(record.time),
+                        0,
+                        dimension,
+                    );
                 }
             }
             EventKind::BolusDose { amount } => {

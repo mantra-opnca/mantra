@@ -399,7 +399,8 @@ pub(crate) fn lane_seed<T: DualNumber>(
     let dim = width(fixed);
     let (intravenous, extravascular) = dose_targets(model).ok()?;
     let observed = endpoint_compartments(model).ok()?;
-    let initial = model.initial_state_forward(fixed, random, dim).ok()?;
+    // A lane holds a subject that declares no state start, so its state begins at time zero.
+    let initial = model.initial_state_forward(fixed, random, dim, 0.0).ok()?;
     let read = |named: Option<&SemanticId>| {
         model
             .endpoint_index(named)
@@ -720,20 +721,21 @@ pub(crate) fn simulate_linear_system<T: DualNumber, S: LinearSystem>(
     // `fixed` from the seeds) carries the values in force across the switch, as the integrator's
     // occasion loop does by reseeding only the random effects.
     let mut entered: BTreeMap<SemanticId, T> = BTreeMap::new();
+    let start = subject.state_start();
     crate::covariates::enter_due_series_breakpoints(
         &mut breakpoints,
         &mut fixed,
         Some(&mut entered),
-        0.0,
+        start,
         dim,
     );
     let mut generator = system.generator(model, &fixed, &random)?;
-    let mut initial = model.initial_state_forward(&fixed, &random, dim)?;
+    let mut initial = model.initial_state_forward(&fixed, &random, dim, start)?;
     let mut amounts: Vec<T> = (0..n)
         .map(|index| crate::initial_state::amount_or_zero(&initial, index, dim))
         .collect();
     let mut infusion_rates = vec![T::constant(0.0, dim); n];
-    let mut current_time = crate::dose_events::EventTime::<T>::fixed(0.0);
+    let mut current_time = crate::dose_events::EventTime::<T>::fixed(start);
     let mut predictions = Vec::new();
 
     // A model with `dose_values` resolves each dose against the pre-dose amounts (issue #99).
@@ -794,7 +796,7 @@ pub(crate) fn simulate_linear_system<T: DualNumber, S: LinearSystem>(
                         .map(|(id, value)| (id.clone(), value.clone())),
                 );
                 generator = system.generator(model, &fixed, &random)?;
-                initial = model.initial_state_forward(&fixed, &random, dim)?;
+                initial = model.initial_state_forward(&fixed, &random, dim, start)?;
             }
         }
         let contexts: &[Option<crate::dose_events::DoseContext<T>>] =
@@ -847,6 +849,8 @@ pub(crate) fn simulate_linear_system<T: DualNumber, S: LinearSystem>(
             }
         };
         match &record.event {
+            // A state start (issue #303) carries no action: the state already begins at its time.
+            EventKind::StateStart => {}
             EventKind::Dose { .. }
             | EventKind::SeriesEvent { .. }
             | EventKind::CovariateValue { .. }
@@ -872,8 +876,16 @@ pub(crate) fn simulate_linear_system<T: DualNumber, S: LinearSystem>(
                 }
             }
             EventKind::Reset { compartments } => {
+                // A baseline that reads the event time is the one in force at the reset (#303).
+                let at_reset;
+                let baseline = if model.initial_state_reads_time() {
+                    at_reset = model.initial_state_forward(&fixed, &random, dim, record.time)?;
+                    &at_reset
+                } else {
+                    &initial
+                };
                 for index in crate::initial_state::reset_indices(model, compartments)? {
-                    amounts[index] = crate::initial_state::amount_or_zero(&initial, index, dim);
+                    amounts[index] = crate::initial_state::amount_or_zero(baseline, index, dim);
                 }
             }
             EventKind::BolusDose { amount } => {

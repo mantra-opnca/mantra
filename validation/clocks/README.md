@@ -2,7 +2,8 @@
 
 A model reads time only through a clock it names. This page collects the evidence for each clock
 as it lands. It holds the first one, the literal event time `{"op": "time", "unit": ...}`
-(`docs/model-ir.md`, "The event time"), whose evidence is the test suite listed below.
+(`docs/model-ir.md`, "The event time"), and the signed timeline it is read on, whose evidence is
+the test suites listed below.
 
 ## The literal event time
 
@@ -31,3 +32,18 @@ Refused by name, each with a test: a switch whose instant is not affine in `time
 parameter, or is an equality; a clock in a closed-form kernel's kinetics; a clock unit that is not a
 time or not the events'; events with no units; the directional and adjoint research primitives;
 and `rodas4_jet` on a transit input, which it used to solve without its input.
+
+## The signed timeline
+
+An event document that declares a `timeline` may hold records before its origin, and a subject's
+`state_start` record says where its state begins (zero where it declares none). The tests are
+`crates/mantra-engine/tests/clocks_signed_timeline.rs` and `crates/mantra-data/tests/signed_timeline.rs`:
+
+| test | what it holds | the wrong implementation it fails under |
+|---|---|---|
+| origin-shift control | every kernel family (one-compartment, mammillary with depots, Michaelis-Menten, zero-order, transit, matrix exponential, `generic_ode` on the matrix exponential, the integrator and nonlinear, `iov_lumped`): moving every record and the state start by -8 h moves each prediction and leaves its value and its eta derivatives | a kernel that starts its state at zero (it integrates eight hours of nothing, or starts a declared baseline early) |
+| state start before the origin | the one-value fixture's clock state starts where the state does, so `time - T` is the state start, -4, at every record, on both backends | a kernel that starts at the origin (the gap reads 0) |
+| a baseline that reads time | `A0 (2 + time / TAU)` is applied at the state start (-2) and again at a reset (3), on the matrix exponential, the integrator and the closed-form one-compartment kernel | a baseline evaluated at zero, or once |
+| the data rules | a negative time needs a declared timeline; no action or observation is before the state start, a declared value may be; at most one state start; it sorts first at its time; round trip; a CSV `state_start` EVID class and negative TIME only under the profile's timeline | a negative record read without saying what zero is, or a record before the state existed |
+| FREM origin | a numeric `time_origin` is checked against each subject's state start; `{"anchor": "state_start"}` follows it | a trajectory started somewhere other than its state |
+| the checkpointed adjoint | refuses a state start away from zero by name | an adjoint chained from zero over a state that began elsewhere |

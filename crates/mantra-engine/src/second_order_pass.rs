@@ -13,7 +13,7 @@ use crate::carrier::{
 };
 use crate::derived_metrics::probe::TrajectoryPoint;
 use crate::dose_events::{self, DoseContext};
-use crate::initial_state::{self, InitialAmounts};
+use crate::initial_state::{self, InitialState};
 use crate::{
     covariates, initial_series_covariate_state, mammillary, matrix_exponential, michaelis_menten,
     ode, transit_absorption, zero_order_elimination, ActiveCovariates, Prediction,
@@ -55,13 +55,14 @@ impl SecondOrderSeeding<'_> {
     fn initial(
         self,
         model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
         eta: &[f64],
-    ) -> Result<InitialAmounts<SecondOrderDual>> {
+    ) -> Result<InitialState<SecondOrderDual>> {
         match self {
-            Self::Eta => initial_state::second_order(model, eta),
-            Self::Joint => initial_state::joint_second_order(model, eta),
+            Self::Eta => initial_state::second_order(model, subject, eta),
+            Self::Joint => initial_state::joint_second_order(model, subject, eta),
             Self::JointWithGroup(group) => {
-                initial_state::joint_second_order_with_group(model, eta, group)
+                initial_state::joint_second_order_with_group(model, subject, eta, group)
             }
         }
     }
@@ -204,7 +205,7 @@ struct OneCompartmentPass<'a> {
     model: &'a ExecutableModelPlan,
     subject: &'a SubjectEvents,
     values: IndividualValues<SecondOrderDual>,
-    initial: InitialAmounts<SecondOrderDual>,
+    initial: InitialState<SecondOrderDual>,
     dose_context: Option<DoseContext<SecondOrderDual>>,
     series: SeriesCovariates,
     recompute: &'a dyn Fn(&ActiveCovariates) -> Result<IndividualValues<SecondOrderDual>>,
@@ -232,7 +233,7 @@ impl SecondOrderPass for OneCompartmentPass<'_> {
             clearance,
             volume,
             absorption_rate,
-            &lower_initial(self.initial),
+            &self.initial.map(lower_initial),
             self.dose_context.map(lower_dose_context).as_ref(),
             self.series.breakpoints,
             self.series.categorical_breakpoints,
@@ -249,7 +250,7 @@ impl SecondOrderPass for OneCompartmentPass<'_> {
 /// (`held_zero_eta`) is another, and runs the same pass.
 pub(crate) struct OneCompartmentSeeds<'a> {
     pub values: &'a dyn Fn(&ExecutableModelPlan) -> Result<IndividualValues<SecondOrderDual>>,
-    pub initial: &'a dyn Fn() -> Result<InitialAmounts<SecondOrderDual>>,
+    pub initial: &'a dyn Fn() -> Result<InitialState<SecondOrderDual>>,
     pub dose_context: &'a dyn Fn() -> Result<Option<DoseContext<SecondOrderDual>>>,
 }
 
@@ -292,7 +293,7 @@ pub(crate) fn one_compartment(
         subject,
         OneCompartmentSeeds {
             values: &|plan| seeding.one_compartment_values(plan, eta),
-            initial: &|| seeding.initial(model, eta),
+            initial: &|| seeding.initial(model, subject, eta),
             dose_context: &|| Ok(seeding.dose_context(model, eta)),
         },
         probes,
@@ -305,7 +306,7 @@ struct MammillaryPass<'a> {
     subject: &'a SubjectEvents,
     kernel: &'a mantra_model::CompiledMammillaryLinear,
     values: Vec<SecondOrderDual>,
-    initial: InitialAmounts<SecondOrderDual>,
+    initial: InitialState<SecondOrderDual>,
     dose_context: Option<DoseContext<SecondOrderDual>>,
     series: SeriesCovariates,
     recompute: &'a dyn Fn(&ActiveCovariates) -> Result<Vec<SecondOrderDual>>,
@@ -329,7 +330,7 @@ impl SecondOrderPass for MammillaryPass<'_> {
             peripherals,
             depots,
             absorption_values,
-            &lower_initial(self.initial),
+            &self.initial.map(lower_initial),
             self.dose_context.map(lower_dose_context).as_ref(),
             self.series.breakpoints,
             self.series.categorical_breakpoints,
@@ -365,7 +366,7 @@ pub(crate) fn mammillary(
             subject,
             kernel,
             values,
-            initial: seeding.initial(model, eta)?,
+            initial: seeding.initial(model, subject, eta)?,
             dose_context: seeding.dose_context(model, eta),
             series,
             recompute: &|active: &ActiveCovariates| {
@@ -382,7 +383,7 @@ struct FlatPass<'a, V> {
     model: &'a ExecutableModelPlan,
     subject: &'a SubjectEvents,
     values: V,
-    initial: InitialAmounts<SecondOrderDual>,
+    initial: InitialState<SecondOrderDual>,
     dose_context: Option<DoseContext<SecondOrderDual>>,
     probes: Probes<'a>,
 }
@@ -400,7 +401,7 @@ impl<'a, V> FlatPass<'a, V> {
             model,
             subject,
             values,
-            initial: seeding.initial(model, eta)?,
+            initial: seeding.initial(model, subject, eta)?,
             dose_context: seeding.dose_context(model, eta),
             probes,
         })
@@ -422,7 +423,7 @@ impl SecondOrderPass for FlatPass<'_, MichaelisMenten> {
             vmax,
             km,
             volume,
-            &lower_initial(self.initial),
+            &self.initial.map(lower_initial),
             self.dose_context.map(lower_dose_context).as_ref(),
             self.probes,
         )
@@ -459,7 +460,7 @@ impl SecondOrderPass for FlatPass<'_, ZeroOrderElimination> {
             self.subject,
             k0,
             volume,
-            &lower_initial(self.initial),
+            &self.initial.map(lower_initial),
             self.dose_context.map(lower_dose_context).as_ref(),
             self.probes,
         )
@@ -502,7 +503,7 @@ impl SecondOrderPass for FlatPass<'_, TransitAbsorptionValues<SecondOrderDual>> 
             C::lower(values.transit_rate),
             C::lower(values.transit_shape),
             values.bioavailability.map(C::lower),
-            &lower_initial(self.initial),
+            &self.initial.map(lower_initial),
             self.dose_context.map(lower_dose_context).as_ref(),
             self.probes,
         )
@@ -903,7 +904,7 @@ mod tests {
                     C::lower(seed(1.0, width, 0.3)),
                     C::lower(seed(10.0, width, 0.7)),
                     Some(C::lower(seed(0.8, width, 1.1))),
-                    &[],
+                    &InitialState::constant(Vec::new()),
                     None,
                     Vec::new(),
                     Vec::new(),

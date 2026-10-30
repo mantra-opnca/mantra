@@ -8516,12 +8516,13 @@ changes within the subject, so the instant would move with it (issue #303)",
         &self,
         eta: &[f64],
         kappa: &[f64],
+        time: f64,
     ) -> Result<Vec<Option<ForwardValue>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.seeds_with_kappa_value(eta, kappa)?;
-        self.initial_state_forward(&fixed, &random, 0)
+        self.initial_state_forward(&fixed, &random, 0, time)
     }
 
     /// The fixed-effect and random-effect maps [`Self::individual_values_with_kappa`]'s scope
@@ -8554,12 +8555,13 @@ changes within the subject, so the instant would move with it (issue #303)",
         eta: &[f64],
         kappa: &[f64],
         period: &[f64],
+        time: f64,
     ) -> Result<Vec<Option<ForwardValue>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.seeds_with_kappa_and_period_value(eta, kappa, period)?;
-        self.initial_state_forward(&fixed, &random, 0)
+        self.initial_state_forward(&fixed, &random, 0, time)
     }
 
     /// The fixed-effect and random-effect maps [`Self::individual_values_with_kappa_and_period`]'s
@@ -8594,13 +8596,14 @@ changes within the subject, so the instant would move with it (issue #303)",
         kappa: &[f64],
         period: &[f64],
         group: &[f64],
+        time: f64,
     ) -> Result<Vec<Option<ForwardValue>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
         }
         let (fixed, random) =
             self.seeds_with_kappa_and_period_and_group_value(eta, kappa, period, group)?;
-        self.initial_state_forward(&fixed, &random, 0)
+        self.initial_state_forward(&fixed, &random, 0, time)
     }
 
     /// The fixed-effect and random-effect maps
@@ -8634,12 +8637,13 @@ changes within the subject, so the instant would move with it (issue #303)",
         &self,
         eta: &[f64],
         group: &[f64],
+        time: f64,
     ) -> Result<Vec<Option<ForwardValue>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.seeds_with_group_value(eta, group)?;
-        self.initial_state_forward(&fixed, &random, 0)
+        self.initial_state_forward(&fixed, &random, 0, time)
     }
 
     /// The fixed-effect and random-effect maps [`Self::individual_values_with_group`]'s scope
@@ -8674,13 +8678,14 @@ changes within the subject, so the instant would move with it (issue #303)",
         &self,
         eta: &[f64],
         kappa: &[f64],
+        time: f64,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.seeds_with_kappa_second_order(eta, kappa)?;
         let dimension = self.eta_ids.len() + kappa.len();
-        self.initial_state_forward(&fixed, &random, dimension)
+        self.initial_state_forward(&fixed, &random, dimension, time)
     }
 
     /// The maps [`Self::second_order_individual_values_with_kappa`] seeds: local `[eta;
@@ -8709,13 +8714,14 @@ changes within the subject, so the instant would move with it (issue #303)",
         eta: &[f64],
         kappa: &[f64],
         period: &[f64],
+        time: f64,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.seeds_with_kappa_and_period_second_order(eta, kappa, period)?;
         let dimension = self.eta_ids.len() + kappa.len() + period.len();
-        self.initial_state_forward(&fixed, &random, dimension)
+        self.initial_state_forward(&fixed, &random, dimension, time)
     }
 
     /// The maps [`Self::second_order_individual_values_with_kappa_and_period`] seeds: local `[eta;
@@ -8747,6 +8753,7 @@ changes within the subject, so the instant would move with it (issue #303)",
         kappa: &[f64],
         period: &[f64],
         group: &[f64],
+        time: f64,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
@@ -8754,7 +8761,7 @@ changes within the subject, so the instant would move with it (issue #303)",
         let (fixed, random) =
             self.seeds_with_kappa_and_period_and_group_second_order(eta, kappa, period, group)?;
         let dimension = self.eta_ids.len() + kappa.len() + period.len() + group.len();
-        self.initial_state_forward(&fixed, &random, dimension)
+        self.initial_state_forward(&fixed, &random, dimension, time)
     }
 
     /// The maps [`Self::second_order_individual_values_with_kappa_and_period_and_group`] seeds:
@@ -8785,13 +8792,14 @@ changes within the subject, so the instant would move with it (issue #303)",
         &self,
         eta: &[f64],
         kappa: &[f64],
+        time: f64,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.joint_seeds_with_kappa_second_order(eta, kappa)?;
         let dimension = self.fixed_parameter_ids.len() + self.eta_ids.len() + kappa.len();
-        self.initial_state_forward(&fixed, &random, dimension)
+        self.initial_state_forward(&fixed, &random, dimension, time)
     }
 
     /// The maps [`Self::joint_second_order_individual_values_with_kappa`] seeds: local joint
@@ -8820,6 +8828,7 @@ changes within the subject, so the instant would move with it (issue #303)",
         eta: &[f64],
         kappa: &[f64],
         period: &[f64],
+        time: f64,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
@@ -8828,7 +8837,7 @@ changes within the subject, so the instant would move with it (issue #303)",
             self.joint_seeds_with_kappa_and_period_second_order(eta, kappa, period)?;
         let dimension =
             self.fixed_parameter_ids.len() + self.eta_ids.len() + kappa.len() + period.len();
-        self.initial_state_forward(&fixed, &random, dimension)
+        self.initial_state_forward(&fixed, &random, dimension, time)
     }
 
     /// The maps [`Self::joint_second_order_individual_values_with_kappa_and_period`] seeds: local
@@ -8861,6 +8870,7 @@ changes within the subject, so the instant would move with it (issue #303)",
         kappa: &[f64],
         period: &[f64],
         group: &[f64],
+        time: f64,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
@@ -8872,7 +8882,7 @@ changes within the subject, so the instant would move with it (issue #303)",
             + kappa.len()
             + period.len()
             + group.len();
-        self.initial_state_forward(&fixed, &random, dimension)
+        self.initial_state_forward(&fixed, &random, dimension, time)
     }
 
     /// The maps [`Self::joint_second_order_individual_values_with_kappa_and_period_and_group`]
@@ -8905,13 +8915,14 @@ changes within the subject, so the instant would move with it (issue #303)",
         &self,
         eta: &[f64],
         masked_indices: &[usize],
+        time: f64,
     ) -> Result<Vec<Option<ForwardValue>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.seeds_masked_value(eta, masked_indices)?;
         self.with_transform_masked_definitions(masked_indices)
-            .initial_state_forward(&fixed, &random, 0)
+            .initial_state_forward(&fixed, &random, 0, time)
     }
 
     /// The maps [`Self::initial_state_masked_value`] evaluates against (issue #99 reuses them to
@@ -8938,13 +8949,14 @@ changes within the subject, so the instant would move with it (issue #303)",
         &self,
         eta: &[f64],
         masked_indices: &[usize],
+        time: f64,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.seeds_masked_second_order(eta, masked_indices)?;
         self.with_transform_masked_definitions(masked_indices)
-            .initial_state_forward(&fixed, &random, self.eta_ids.len())
+            .initial_state_forward(&fixed, &random, self.eta_ids.len(), time)
     }
 
     /// The maps [`Self::initial_state_masked_second_order`] evaluates against: eta-only
@@ -8970,6 +8982,7 @@ changes within the subject, so the instant would move with it (issue #303)",
         &self,
         eta: &[f64],
         masked_indices: &[usize],
+        time: f64,
     ) -> Result<Vec<Option<ForwardValue>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
@@ -8977,7 +8990,7 @@ changes within the subject, so the instant would move with it (issue #303)",
         let (fixed, random) = self.joint_seeds_masked_first_order(eta, masked_indices)?;
         let dimension = self.fixed_parameter_ids.len() + self.eta_ids.len();
         self.with_transform_masked_definitions(masked_indices)
-            .initial_state_forward(&fixed, &random, dimension)
+            .initial_state_forward(&fixed, &random, dimension, time)
     }
 
     /// The maps [`Self::joint_initial_state_masked_first_order`] evaluates against: joint
@@ -9003,6 +9016,7 @@ changes within the subject, so the instant would move with it (issue #303)",
         &self,
         eta: &[f64],
         masked_indices: &[usize],
+        time: f64,
     ) -> Result<Vec<Option<SecondOrderDual>>> {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
@@ -9010,7 +9024,7 @@ changes within the subject, so the instant would move with it (issue #303)",
         let (fixed, random) = self.joint_seeds_masked_second_order(eta, masked_indices)?;
         let dimension = self.fixed_parameter_ids.len() + self.eta_ids.len();
         self.with_transform_masked_definitions(masked_indices)
-            .initial_state_forward(&fixed, &random, dimension)
+            .initial_state_forward(&fixed, &random, dimension, time)
     }
 
     /// The maps [`Self::joint_initial_state_masked_second_order`] evaluates against: joint
@@ -10477,20 +10491,19 @@ state"
     /// individual-parameter expression evaluated at the given coordinate seeding. Generic over the
     /// dual-number order, so a parameter-valued baseline carries exact first/second/third-order
     /// sensitivities through the same chain rule as every other individual quantity. Empty when the
-    /// model declares no `initial_state`. `dimension` is the derivative dimension of `T`.
-    pub fn initial_state_forward<T: DualNumber>(
-        &self,
-        fixed: &BTreeMap<SemanticId, T>,
-        random: &BTreeMap<SemanticId, T>,
-        dimension: usize,
-    ) -> Result<Vec<Option<T>>> {
-        // Every subject's state starts at event time 0 until a declared state start moves it.
-        self.initial_state_forward_at(fixed, random, dimension, 0.0)
+    /// model declares no `initial_state`. `dimension` is the derivative dimension of `T`. `time`
+    /// is the signed event time the baseline is applied at (issue #303): the subject's state start,
+    /// or a reset's time; an initial value that reads `time` is evaluated there.
+    /// Whether a declared initial value reads the event time (issue #303), so that the baseline
+    /// a reset restores differs from the one the state started at.
+    pub fn initial_state_reads_time(&self) -> bool {
+        self.initial_state.iter().any(|entry| {
+            matches!(&entry.source, InitialValueSource::Individual { id }
+                if self.time_scoped_parameters.contains(id))
+        })
     }
 
-    /// [`Self::initial_state_forward`] at event time `time` (issue #303): an initial value that
-    /// reads `time` is evaluated at the time the declared baseline is applied.
-    pub fn initial_state_forward_at<T: DualNumber>(
+    pub fn initial_state_forward<T: DualNumber>(
         &self,
         fixed: &BTreeMap<SemanticId, T>,
         random: &BTreeMap<SemanticId, T>,
@@ -10500,10 +10513,7 @@ state"
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
         }
-        let reads_time = self.initial_state.iter().any(|entry| {
-            matches!(&entry.source, InitialValueSource::Individual { id }
-                if self.time_scoped_parameters.contains(id))
-        });
+        let reads_time = self.initial_state_reads_time();
         let timed;
         let fixed = if reads_time {
             let mut map = fixed.clone();
@@ -22621,7 +22631,12 @@ fn reject_time_in_closed_form_kernel(
     if time_scoped.is_empty() || matches!(kernel, CompiledComponent::GenericOde(_)) {
         return Ok(());
     }
-    for (context, root) in roots {
+    // A baseline is evaluated where it is applied (the state start, a reset), never inside a
+    // solve, so a time-reading initial amount is a value, not a varying coefficient (Stage 2).
+    for (context, root) in roots
+        .iter()
+        .filter(|(context, _)| context != "an initial_state amount")
+    {
         let mut stack = vec![root.clone()];
         let mut seen = BTreeSet::new();
         while let Some(id) = stack.pop() {
@@ -28687,17 +28702,17 @@ got {a1}"
         let kappa = [0.15];
         let period = [-0.07];
         assert_eq!(
-            plan.initial_state_with_kappa_and_period_value(&eta, &kappa, &period)
+            plan.initial_state_with_kappa_and_period_value(&eta, &kappa, &period, 0.0)
                 .unwrap(),
             Vec::new()
         );
         assert_eq!(
-            plan.initial_state_with_kappa_and_period_second_order(&eta, &kappa, &period)
+            plan.initial_state_with_kappa_and_period_second_order(&eta, &kappa, &period, 0.0)
                 .unwrap(),
             Vec::new()
         );
         assert_eq!(
-            plan.joint_initial_state_with_kappa_and_period_second_order(&eta, &kappa, &period)
+            plan.joint_initial_state_with_kappa_and_period_second_order(&eta, &kappa, &period, 0.0)
                 .unwrap(),
             Vec::new()
         );
@@ -28706,7 +28721,7 @@ got {a1}"
         // that explicitly, since it is a real behavioral choice (not an oversight) shared with the
         // existing kappa-only siblings.
         assert_eq!(
-            plan.initial_state_with_kappa_and_period_value(&eta, &kappa, &[])
+            plan.initial_state_with_kappa_and_period_value(&eta, &kappa, &[], 0.0)
                 .unwrap(),
             Vec::new()
         );

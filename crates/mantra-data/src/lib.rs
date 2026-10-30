@@ -103,6 +103,13 @@ pub enum EventKind {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         compartments: Vec<String>,
     },
+    /// Where the subject's state begins (issue #303): the declared `initial_state` is applied
+    /// here, and parameters, covariates and clocks are evaluated at this signed event time. At
+    /// most one per subject; every action and observation of the subject is at or after it. A
+    /// subject without one starts at event time zero. It carries no state action of its own, so
+    /// it is kept in the lowered execution stream (sorted ahead of every record sharing its time)
+    /// only for a kernel to read [`SubjectEvents::state_start`] from.
+    StateStart,
     /// Legacy migration input only. Current documents serialize `Dose`.
     #[schemars(skip)]
     BolusDose {
@@ -491,8 +498,14 @@ value or a declared missing state; a blank is never read as missing"
         self.is_series_event() || self.is_covariate_value()
     }
 
+    /// The subject's declared state start (issue #303), which is neither an action nor an
+    /// observation nor a declared value.
+    pub fn is_state_start(&self) -> bool {
+        matches!(self, Self::StateStart)
+    }
+
     fn is_action(&self) -> bool {
-        !self.is_observation() && !self.is_declared_value_only()
+        !self.is_observation() && !self.is_declared_value_only() && !self.is_state_start()
     }
 
     fn has_declared_values(&self) -> bool {
@@ -592,6 +605,7 @@ impl<'de> Deserialize<'de> for EventRecord {
             "covariate_value" => None,
             "covariate_measurement" => None,
             "reset" => None,
+            "state_start" => None,
             _ => {
                 return Err(serde::de::Error::custom(format!(
                     "unknown event kind {kind}"
@@ -676,7 +690,39 @@ pub struct CanonicalEventDocument {
     /// Declared covariates measured with error (issue #212, Stage 2).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub measured_covariates: Vec<MeasuredCovariateDeclaration>,
+    /// What event time zero means (issue #303). Without it no record may be at a negative time
+    /// and every subject's state begins at zero unless it declares a `state_start`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeline: Option<Timeline>,
     pub records: Vec<EventRecord>,
+}
+
+/// The event document's time axis (issue #303): what its zero is. Times before the origin are
+/// negative and legal; a subject's state begins at its `state_start` record, wherever that is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Timeline {
+    pub origin: TimelineOrigin,
+}
+
+/// The named event that event time zero is (`first_dose`, `randomization`, ...).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TimelineOrigin {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}
+
+impl Timeline {
+    pub fn validate(&self) -> Result<()> {
+        if self.origin.name.trim().is_empty() {
+            return Err(MantraError::Validation(
+                "a timeline origin needs a nonempty name (issue #303)".into(),
+            ));
+        }
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -886,6 +932,7 @@ pub fn load_event_document(bytes: &[u8]) -> Result<EventLoadResult> {
                 .map_err(|error| MantraError::Serialization(error.to_string()))?;
             reject_declared_values_in_legacy_records(&records, LEGACY_EVENTS_SCHEMA)?;
             let document = CanonicalEventDocument {
+                timeline: None,
                 schema_version: EVENTS_SCHEMA.into(),
                 units: None,
                 series: Vec::new(),
@@ -997,6 +1044,18 @@ pub struct SubjectEvents {
     pub events: Vec<EventRecord>,
 }
 
+impl SubjectEvents {
+    /// The signed event time the subject's state begins at (issue #303): its `state_start`
+    /// record's time, or zero for a subject that declares none. Every kernel starts its state
+    /// here and evaluates the declared `initial_state` at this time.
+    pub fn state_start(&self) -> f64 {
+        self.events
+            .iter()
+            .find(|record| record.event.is_state_start())
+            .map_or(0.0, |record| record.time)
+    }
+}
+
 /// The total execution order of lowered records: time, then explicit `order`, then source row,
 /// with an infusion stop before a simultaneous infusion start. Shared by static lowering and the
 /// runtime scheduler that resolves model-sourced doses (issue #99), so both order simultaneous
@@ -1004,6 +1063,12 @@ pub struct SubjectEvents {
 pub fn execution_order(left: &EventRecord, right: &EventRecord) -> std::cmp::Ordering {
     left.time
         .total_cmp(&right.time)
+        .then_with(|| {
+            right
+                .event
+                .is_state_start()
+                .cmp(&left.event.is_state_start())
+        })
         .then_with(|| left.order.unwrap_or(0).cmp(&right.order.unwrap_or(0)))
         .then_with(|| left.source_row.cmp(&right.source_row))
         .then_with(|| match (&left.event, &right.event) {
@@ -1222,14 +1287,18 @@ pub fn compile_events(records: &[EventRecord]) -> Result<SegmentedPopulation> {
             record.source_row
         )));
     }
-    compile_records(records, EventDeclarations::default())
+    compile_records(records, EventDeclarations::default(), None)
 }
 
 /// Validates an event document, including its series, dose-tag and summary-statistic
 /// declarations, and compiles its records.
 pub fn compile_event_document(document: &CanonicalEventDocument) -> Result<SegmentedPopulation> {
     document.validate_version()?;
-    let mut population = compile_records(&document.records, document.declarations())?;
+    let mut population = compile_records(
+        &document.records,
+        document.declarations(),
+        document.timeline.as_ref(),
+    )?;
     // Lowered here, not in `compile_records`: CSV binding writes its document from the records
     // `compile_records` returns, and that document keeps each measurement as a measurement.
     for subject in &mut population.subjects {
@@ -1243,13 +1312,26 @@ pub fn compile_event_document(document: &CanonicalEventDocument) -> Result<Segme
 fn compile_records(
     records: &[EventRecord],
     declarations: EventDeclarations,
+    timeline: Option<&Timeline>,
 ) -> Result<SegmentedPopulation> {
+    if let Some(timeline) = timeline {
+        timeline.validate()?;
+    }
     let mut grouped: BTreeMap<SubjectId, Vec<EventRecord>> = BTreeMap::new();
     for record in records {
-        if !record.time.is_finite() || record.time < 0.0 {
+        if !record.time.is_finite() {
             return Err(MantraError::Validation(format!(
                 "subject {} has invalid time at source row {}",
                 record.subject.0, record.source_row
+            )));
+        }
+        // A negative time is before the origin, which only a declared timeline says the meaning
+        // of (issue #303); without one, time zero is where every subject's state begins.
+        if record.time < 0.0 && timeline.is_none() {
+            return Err(MantraError::Validation(format!(
+                "subject {} has negative time {} at source row {}; a time before the origin needs \
+a declared `timeline` saying what time zero is (issue #303)",
+                record.subject.0, record.time, record.source_row
             )));
         }
         record.validate()?;
@@ -1264,6 +1346,7 @@ fn compile_records(
         events.sort_by(|a, b| {
             a.time
                 .total_cmp(&b.time)
+                .then_with(|| b.event.is_state_start().cmp(&a.event.is_state_start()))
                 .then_with(|| a.order.unwrap_or(0).cmp(&b.order.unwrap_or(0)))
                 .then_with(|| a.source_row.cmp(&b.source_row))
                 // A series event lowered from a source row takes that row's order and precedes the
@@ -1291,11 +1374,12 @@ fn compile_records(
             ];
             let mixed = classes.iter().filter(|present| **present).count() > 1;
             // A covariate value carries no "in force" semantics, so its own missing order never
-            // makes an otherwise-unambiguous timestamp ambiguous (issue #60, Stage 1).
+            // makes an otherwise-unambiguous timestamp ambiguous (issue #60, Stage 1); a state
+            // start sorts ahead of everything at its time by kind (issue #303).
             if mixed
-                && slice
-                    .iter()
-                    .any(|e| e.order.is_none() && !e.event.is_covariate_value())
+                && slice.iter().any(|e| {
+                    e.order.is_none() && !e.event.is_covariate_value() && !e.event.is_state_start()
+                })
             {
                 let message = if classes[2] {
                     "ambiguous series-event ordering relative to actions or observations"
@@ -1366,6 +1450,7 @@ every such record an explicit order",
             }
         }
         declarations.validate_covariates_resolved_once(&subject.0, &covariate_counts)?;
+        validate_state_start(&subject, &events)?;
         subjects.push(SubjectEvents { subject, events });
     }
     Ok(SegmentedPopulation {
@@ -1373,6 +1458,41 @@ every such record an explicit order",
         total_records: records.len(),
         declarations,
     })
+}
+
+/// A subject declares at most one state start, and none of its actions or observations is before
+/// it (issue #303): the state does not exist there. A declared value (a series event or a
+/// covariate value) may be earlier; it is in force from its own time on.
+fn validate_state_start(subject: &SubjectId, events: &[EventRecord]) -> Result<()> {
+    let starts: Vec<&EventRecord> = events
+        .iter()
+        .filter(|record| record.event.is_state_start())
+        .collect();
+    if let [first, second, ..] = starts.as_slice() {
+        return Err(MantraError::Validation(format!(
+            "subject {} declares more than one state_start (source rows {} and {}); a subject's \
+state begins once (issue #303)",
+            subject.0, first.source_row, second.source_row
+        )));
+    }
+    let start = starts.first().map_or(0.0, |record| record.time);
+    if let Some(early) = events.iter().find(|record| {
+        record.time < start
+            && !record.event.is_declared_value_only()
+            && !record.event.is_state_start()
+    }) {
+        let declared = if starts.is_empty() {
+            "the default state start, event time 0 (the subject declares no state_start)".to_owned()
+        } else {
+            format!("its state_start at {start}")
+        };
+        return Err(MantraError::Validation(format!(
+            "subject {} has a record at time {} (source row {}) before {declared}; the state \
+does not exist before it begins (issue #303)",
+            subject.0, early.time, early.source_row
+        )));
+    }
+    Ok(())
 }
 
 /// Lowers each covariate measurement (issue #212, Stage 2) to the observation-class record of
@@ -1511,6 +1631,8 @@ impl BindingColumns {
 pub enum BindingRowClass {
     Dose,
     Observation,
+    /// The subject's state start (issue #303): the row's TIME is where its state begins.
+    StateStart,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -1685,6 +1807,8 @@ impl EventPriorities {
             EventKind::CovariateValue { .. } => None,
             // CSV binding never produces a reset (`RESET` is an unsupported semantic column).
             EventKind::Reset { .. } => None,
+            // A state start sorts ahead of every record at its time by kind, never by order.
+            EventKind::StateStart => None,
             // Never produced by CSV binding: OccasionSwitch is inserted by execution-time
             // lowering, well after any binding-derived event priority would apply.
             EventKind::OccasionSwitch { .. } => None,
@@ -2208,6 +2332,10 @@ pub struct DataBindingProfile {
     /// record per row that carries one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub measurement_columns: Vec<MeasurementColumnBinding>,
+    /// What TIME zero means (issue #303), written into the bound document. Without it a negative
+    /// TIME is refused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeline: Option<Timeline>,
 }
 
 impl DataBindingProfile {
@@ -2749,6 +2877,7 @@ pub fn event_state(event: &EventKind) -> &'static str {
         EventKind::CovariateMeasurement { value: Some(_), .. } => "covariate_measured",
         EventKind::CovariateMeasurement { value: None, .. } => "covariate_measurement_missing",
         EventKind::Reset { .. } => "reset",
+        EventKind::StateStart => "state_start",
         EventKind::OccasionSwitch { .. } => "occasion_switch",
         EventKind::AnalysisProbe { .. } => "analysis_probe",
     }
@@ -2940,8 +3069,12 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
                 true,
             )?
             .expect("required value");
-            if time < 0.0 {
-                return Err(MantraError::Validation("TIME cannot be negative".into()));
+            if time < 0.0 && profile.timeline.is_none() {
+                return Err(MantraError::Validation(
+                    "TIME cannot be negative without a declared timeline saying what TIME zero is \
+(issue #303)"
+                        .into(),
+                ));
             }
             let time = profile.units.time.apply(time, "TIME")?;
             conversion_counts[0] += 1;
@@ -3006,6 +3139,9 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
                 optional_value(&record, &indices, &profile.columns.exclusion_reason)?.trim();
             let mut output = Vec::new();
             match class {
+                BindingRowClass::StateStart => {
+                    output.push((EventKind::StateStart, time, order, None));
+                }
                 BindingRowClass::Observation => {
                     let dv = parse_number(
                         optional_value(&record, &indices, &profile.columns.dv)?,
@@ -3488,7 +3624,7 @@ time-invariant (column '{}'); bind it as a series column instead if it genuinely
             );
         }
     }
-    let population = match compile_records(&records, declarations) {
+    let population = match compile_records(&records, declarations, profile.timeline.as_ref()) {
         Ok(population) => population,
         Err(error) => return failed_outcome(profile_hash, source_hash, source_count, error),
     };
@@ -3510,6 +3646,7 @@ time-invariant (column '{}'); bind it as a series column instead if it genuinely
         summary_statistics: population_declarations.summary_statistics,
         covariates: population_declarations.covariates,
         measured_covariates: population_declarations.measured_covariates,
+        timeline: profile.timeline.clone(),
         records,
     };
     let mut state_counts = BTreeMap::new();
@@ -6095,6 +6232,7 @@ s1,1,0,,,0,1,,,1,R\n";
         // The version a document claims is the one the wire format reads: validate_version is the
         // second wall for a document built in memory.
         let document = CanonicalEventDocument {
+            timeline: None,
             schema_version: "mantra.events/v1alpha4".into(),
             units: None,
             series: vec![],

@@ -482,10 +482,13 @@ pub fn build_subject_schedule(
     // invoking the policy (a covariate value was once counted, which refused a `reject` model whose
     // covariate records were ordered before the first dose; found under issue #300).
     let first_trigger = triggers.first().map(|(index, _)| *index);
+    // A state start (issue #303) is neither: it says where the state begins.
     let needs_occasion = |record: &mantra_data::EventRecord| {
         !matches!(
             record.event,
-            EventKind::SeriesEvent { .. } | EventKind::CovariateValue { .. }
+            EventKind::SeriesEvent { .. }
+                | EventKind::CovariateValue { .. }
+                | EventKind::StateStart
         )
     };
     let pre_boundary_rows: Vec<usize> = subject
@@ -1199,7 +1202,8 @@ pub(crate) type ParamsFn<'s, P> =
     dyn FnMut(usize, usize, &crate::ActiveCovariates) -> Result<P> + 's;
 
 /// Seeds the baseline state for one (occasion group, period group) pair.
-pub(crate) type BaselineFn<'s, T> = dyn FnMut(usize, usize) -> Result<Vec<Option<T>>> + 's;
+/// `time` is the event time the baseline is applied at (issue #303).
+pub(crate) type BaselineFn<'s, T> = dyn FnMut(usize, usize, f64) -> Result<Vec<Option<T>>> + 's;
 
 /// Everything a closed-form kernel's forward loop needs to run under occasion and period draws
 /// (issue #100): the schedules, one dose context per occasion group, and the two per-(occasion

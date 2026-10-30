@@ -30,6 +30,13 @@ tolerance. AMT alone is retained for a model-resolved dose. No source row is ski
 `extravascular` administration instead, for a finite dose the model must route to a
 zero-order-eligible depot rather than a central compartment.
 
+**The signed timeline (issue #303).** TIME may be negative only when the profile declares a
+`timeline` (`{"origin": {"name": "first_dose", "description": "..."}}`, what TIME zero is); the
+bound document carries it. An EVID class `state_start` marks the row whose TIME is where the
+subject's state begins (at most one per subject, before or at every dose and observation row of
+the subject); without one the state begins at zero. A negative TIME under no timeline, two
+state-start rows, or a dose or observation row before the state start fails the binding by name.
+
 `mantra bind-data SOURCE.csv --binding PROFILE.json` writes canonical events to stdout, or
 atomically to `--output`. `--report-output` atomically writes a
 `mantra.data-binding-report/v1alpha1` report with hashes, state and conversion counts,

@@ -32,6 +32,7 @@ pub fn record_state(record: &EventRecord) -> (&'static str, SeriesRole, StateKin
             ("excluded", SeriesRole::Excluded, StateKind::Fail)
         }
         EventKind::Reset { .. } => ("reset", SeriesRole::Reset, StateKind::Neutral),
+        EventKind::StateStart => ("state start", SeriesRole::Event, StateKind::Neutral),
         EventKind::SeriesEvent { .. } => ("series", SeriesRole::Event, StateKind::Neutral),
         EventKind::CovariateValue { .. } => ("covariate", SeriesRole::Event, StateKind::Neutral),
         EventKind::CovariateMeasurement { value: Some(_), .. } => (
@@ -104,6 +105,7 @@ fn value_text(record: &EventRecord) -> String {
                 .trim()
                 .to_string()
         }
+        EventKind::StateStart => String::new(),
         EventKind::Reset { compartments } => {
             if compartments.is_empty() {
                 "all compartments".into()

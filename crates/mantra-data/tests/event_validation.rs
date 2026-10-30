@@ -265,8 +265,9 @@ fn a_record_time_must_be_a_real_number_before_the_document_compiles() {
     let loaded = load(&doc);
     let compiled = loaded.and_then(|l| compile_event_document(&l.document));
     let error = compiled.unwrap_err().to_string();
+    // Without a declared timeline, a time before the origin has no meaning (issue #303).
     assert!(
-        error.contains("subject s1 has invalid time at source row 0"),
+        error.contains("subject s1 has negative time -1 at source row 0"),
         "{error}"
     );
 }

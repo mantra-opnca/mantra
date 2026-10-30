@@ -330,6 +330,19 @@
           "type": "object"
         },
         {
+          "description": "Where the subject's state begins (issue #303): the declared `initial_state` is applied\nhere, and parameters, covariates and clocks are evaluated at this signed event time. At\nmost one per subject; every action and observation of the subject is at or after it. A\nsubject without one starts at event time zero. It carries no state action of its own, so\nit is kept in the lowered execution stream (sorted ahead of every record sharing its time)\nonly for a kernel to read [`SubjectEvents::state_start`] from.",
+          "properties": {
+            "kind": {
+              "const": "state_start",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
           "properties": {
             "kind": {
               "const": "observation",
@@ -654,6 +667,38 @@
         }
       ],
       "description": "A summary statistic's value on an aggregate record: a number, or an explicit declared missing\nstate (a study that reports a mean but no SD says so, rather than omitting the key)."
+    },
+    "Timeline": {
+      "additionalProperties": false,
+      "description": "The event document's time axis (issue #303): what its zero is. Times before the origin are\nnegative and legal; a subject's state begins at its `state_start` record, wherever that is.",
+      "properties": {
+        "origin": {
+          "$ref": "#/$defs/TimelineOrigin"
+        }
+      },
+      "required": [
+        "origin"
+      ],
+      "type": "object"
+    },
+    "TimelineOrigin": {
+      "additionalProperties": false,
+      "description": "The named event that event time zero is (`first_dose`, `randomization`, ...).",
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
     }
   },
   "$id": "mantra.events/v1alpha5",
@@ -703,6 +748,17 @@
         "$ref": "#/$defs/SummaryStatisticDeclaration"
       },
       "type": "array"
+    },
+    "timeline": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Timeline"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What event time zero means (issue #303). Without it no record may be at a negative time\nand every subject's state begins at zero unless it declares a `state_start`."
     },
     "units": {
       "anyOf": [

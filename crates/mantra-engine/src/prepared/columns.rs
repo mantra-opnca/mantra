@@ -27,6 +27,8 @@ pub enum RecordKind {
     SeriesEvent,
     CovariateValue,
     Reset,
+    /// A subject's declared state start (issue #303).
+    StateStart,
     BolusDose,
     ExtravascularDose,
     InfusionStart,
@@ -56,6 +58,7 @@ impl RecordKind {
             EventKind::SeriesEvent { .. } => Self::SeriesEvent,
             EventKind::CovariateValue { .. } => Self::CovariateValue,
             EventKind::Reset { .. } => Self::Reset,
+            EventKind::StateStart => Self::StateStart,
             EventKind::BolusDose { .. } => Self::BolusDose,
             EventKind::ExtravascularDose { .. } => Self::ExtravascularDose,
             EventKind::InfusionStart { administration, .. } => match administration {
@@ -87,6 +90,7 @@ impl RecordKind {
             Self::SeriesEvent => "series_event",
             Self::CovariateValue => "covariate_value",
             Self::Reset => "reset",
+            Self::StateStart => "state_start",
             Self::BolusDose => "bolus_dose",
             Self::ExtravascularDose => "extravascular_dose",
             Self::InfusionStart => "infusion_start",
@@ -129,6 +133,7 @@ fn numbers(event: &EventKind) -> (f64, f64, f64) {
         EventKind::SeriesEvent { .. }
         | EventKind::CovariateValue { .. }
         | EventKind::Reset { .. }
+        | EventKind::StateStart
         | EventKind::OccasionSwitch { .. }
         | EventKind::AnalysisProbe { .. }
         | EventKind::MissingObservation => (f64::NAN, f64::NAN, f64::NAN),

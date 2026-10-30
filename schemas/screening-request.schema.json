@@ -3686,6 +3686,36 @@
       ],
       "type": "object"
     },
+    "FremTimeAnchor": {
+      "description": "The anchors a trajectory's time origin may name.",
+      "oneOf": [
+        {
+          "const": "state_start",
+          "description": "The subject's `state_start` record, or event time zero where it declares none.",
+          "type": "string"
+        }
+      ]
+    },
+    "FremTimeOrigin": {
+      "anyOf": [
+        {
+          "format": "double",
+          "type": "number"
+        },
+        {
+          "properties": {
+            "anchor": {
+              "$ref": "#/$defs/FremTimeAnchor"
+            }
+          },
+          "required": [
+            "anchor"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "Where a trajectory starts (issue #303): a declared event time, or the subject's own state start.\nA number is checked against each subject's state start when the subject is evaluated; it never\nmoves the start."
+    },
     "FremTrajectory": {
       "additionalProperties": false,
       "description": "One covariate process the model describes by a trajectory measured with error.",
@@ -3734,9 +3764,8 @@
           "type": "array"
         },
         "time_origin": {
-          "description": "The time the trajectory starts from, in the event time unit; the subject's time zero,\nwhere a `generic_ode` takes its declared `initial_state`.",
-          "format": "double",
-          "type": "number"
+          "$ref": "#/$defs/FremTimeOrigin",
+          "description": "Where the trajectory starts (issue #303): the subject's state start, where a `generic_ode`\ntakes its declared `initial_state`. Either that anchor, named, or an event time every\nsubject's state start must equal."
         },
         "window": {
           "$ref": "#/$defs/FremObservationWindow",

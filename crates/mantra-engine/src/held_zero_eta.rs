@@ -96,7 +96,11 @@ pub(crate) fn held_zero_joint_second_order_pass(
         subject,
         OneCompartmentSeeds {
             values: &|plan| plan.joint_second_order_individual_values_masked(eta, &masked),
-            initial: &|| model.joint_initial_state_masked_second_order(eta, &masked),
+            initial: &|| {
+                crate::initial_state::InitialState::evaluate(model, subject, |time| {
+                    model.joint_initial_state_masked_second_order(eta, &masked, time)
+                })
+            },
             dose_context: &|| dose_events::styles::masked_second_order(model, eta, &masked, true),
         },
         None,

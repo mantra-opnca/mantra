@@ -42,7 +42,13 @@ pub(crate) fn one_compartment_in_lanes<const L: usize>(
             return None;
         }
         let values = seeding.one_compartment_values(seat.model, seat.eta).ok()?;
-        let initial = seeding.initial(seat.model, seat.eta).ok()?;
+        // A lane's subject has no state start or reset (neither kind is lane-executable), so its
+        // baseline is the one at time zero.
+        let initial = seeding
+            .initial(seat.model, seat.subject, seat.eta)
+            .ok()?
+            .at_start()
+            .to_vec();
         if seeding.dose_context(seat.model, seat.eta).is_some() {
             return None;
         }
@@ -126,7 +132,13 @@ pub(crate) fn mammillary_in_lanes<const L: usize>(
             return None;
         }
         let values = seeding.mammillary_values(seat.model, seat.eta).ok()?;
-        let initial = seeding.initial(seat.model, seat.eta).ok()?;
+        // A lane's subject has no state start or reset (neither kind is lane-executable), so its
+        // baseline is the one at time zero.
+        let initial = seeding
+            .initial(seat.model, seat.subject, seat.eta)
+            .ok()?
+            .at_start()
+            .to_vec();
         if seeding.dose_context(seat.model, seat.eta).is_some() {
             return None;
         }
@@ -221,7 +233,13 @@ pub(crate) fn bolus_only_in_lanes<const L: usize>(
             seeding.zero_order_elimination_values(seat.model, seat.eta)
         }
         .ok()?;
-        let initial = seeding.initial(seat.model, seat.eta).ok()?;
+        // A lane's subject has no state start or reset (neither kind is lane-executable), so its
+        // baseline is the one at time zero.
+        let initial = seeding
+            .initial(seat.model, seat.subject, seat.eta)
+            .ok()?
+            .at_start()
+            .to_vec();
         if seeding.dose_context(seat.model, seat.eta).is_some() {
             return None;
         }

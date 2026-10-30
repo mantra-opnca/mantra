@@ -1562,6 +1562,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             // (`validation/scripts/execution_lane_fits.py`); nothing of it is checked in.
             let path = value_of("--to").ok_or("--write-cohort needs --to PATH")?;
             let document = CanonicalEventDocument {
+                timeline: None,
                 measured_covariates: Vec::new(),
                 schema_version: EVENTS_SCHEMA.to_string(),
                 units: None,
@@ -1593,6 +1594,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 record.source_row = row;
             }
             let document = CanonicalEventDocument {
+                timeline: None,
                 measured_covariates: Vec::new(),
                 schema_version: EVENTS_SCHEMA.to_string(),
                 units: None,

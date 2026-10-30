@@ -1609,7 +1609,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
             &bound
         };
         let individual = covariate_model.individual_values(eta)?;
-        let initial = initial_state::value_style(model, eta)?;
+        let initial = initial_state::value_style(model, subject, eta)?;
         let recompute = |covariate_values: &ActiveCovariates| -> Result<(ForwardValue, ForwardValue, Option<ForwardValue>)> {
             let individual = model.with_covariates(&covariate_values.numeric)?
                 .with_categorical_covariates(&covariate_values.categorical)?.individual_values(eta)?;
@@ -1657,7 +1657,9 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
             &bound
         };
         let individual = covariate_model.individual_values_with_group(eta, group)?;
-        let initial = model.initial_state_with_group_value(eta, group)?;
+        let initial = initial_state::InitialState::evaluate(model, subject, |time| {
+            model.initial_state_with_group_value(eta, group, time)
+        })?;
         let recompute = |covariate_values: &ActiveCovariates| -> Result<(ForwardValue, ForwardValue, Option<ForwardValue>)> {
             let individual = model.with_covariates(&covariate_values.numeric)?
                 .with_categorical_covariates(&covariate_values.categorical)?.individual_values_with_group(eta, group)?;
@@ -1708,7 +1710,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         let cl = individual.clearance;
         let v = individual.volume;
         let ka = individual.absorption_rate;
-        let initial = initial_state::first_order(model, eta)?;
+        let initial = initial_state::first_order(model, subject, eta)?;
         let dose_context = dose_events::styles::first_order(model, eta);
         let recompute = |covariate_values: &ActiveCovariates| -> Result<(ForwardValue, ForwardValue, Option<ForwardValue>)> {
             let individual = model
@@ -1778,11 +1780,21 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         };
         let individual =
             covariate_model.joint_higher_order_individual_values_seeded(eta, &seeding)?;
-        let initial: Vec<Option<HigherOrderDual>> =
-            initial_state::joint_higher_order(model, eta, max_order, policy, fixed_direction)?
-                .into_iter()
-                .map(|amount| amount.map(truncate))
-                .collect();
+        let initial: initial_state::InitialState<HigherOrderDual> =
+            initial_state::joint_higher_order(
+                model,
+                subject,
+                eta,
+                max_order,
+                policy,
+                fixed_direction,
+            )?
+            .map(|amounts| {
+                amounts
+                    .into_iter()
+                    .map(|amount| amount.map(truncate))
+                    .collect()
+            });
         let cl = truncate(individual.clearance);
         let v = truncate(individual.volume);
         let ka = individual.absorption_rate.map(truncate);
@@ -2045,7 +2057,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
         let values = covariate_model.mammillary_values(eta)?;
         let (central_cl, central_v, peripherals, depots, absorption_values) =
             mammillary::unpack(values, kernel);
-        let initial = initial_state::value_style(model, eta)?;
+        let initial = initial_state::value_style(model, subject, eta)?;
         let recompute =
             |covariate_values: &ActiveCovariates| -> Result<MammillaryValues<ForwardValue>> {
                 let values = model
@@ -2103,7 +2115,9 @@ impl KernelDispatch for MammillaryLinearDispatch {
         let values = covariate_model.mammillary_values_with_group(eta, group)?;
         let (central_cl, central_v, peripherals, depots, absorption_values) =
             mammillary::unpack(values, kernel);
-        let initial = model.initial_state_with_group_value(eta, group)?;
+        let initial = initial_state::InitialState::evaluate(model, subject, |time| {
+            model.initial_state_with_group_value(eta, group, time)
+        })?;
         let recompute =
             |covariate_values: &ActiveCovariates| -> Result<MammillaryValues<ForwardValue>> {
                 let values = model
@@ -2161,7 +2175,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
         let values = covariate_model.differentiated_mammillary_values(eta)?;
         let (central_cl, central_v, peripherals, depots, absorption_values) =
             mammillary::unpack(values, kernel);
-        let initial = initial_state::first_order(model, eta)?;
+        let initial = initial_state::first_order(model, subject, eta)?;
         let recompute =
             |covariate_values: &ActiveCovariates| -> Result<MammillaryValues<ForwardValue>> {
                 let values = model
@@ -2231,13 +2245,21 @@ impl KernelDispatch for MammillaryLinearDispatch {
         let (central_cl, central_v, peripherals, depots, absorption_values) =
             mammillary::unpack(values, kernel);
         let initial = {
-            let amounts =
-                initial_state::joint_higher_order(model, eta, max_order, policy, fixed_direction)?;
+            let amounts = initial_state::joint_higher_order(
+                model,
+                subject,
+                eta,
+                max_order,
+                policy,
+                fixed_direction,
+            )?;
             if max_order == 3 {
-                amounts
-                    .into_iter()
-                    .map(|amount| amount.map(|value| value.truncate_to_third_order()))
-                    .collect::<Vec<_>>()
+                amounts.map(|amounts| {
+                    amounts
+                        .into_iter()
+                        .map(|amount| amount.map(|value| value.truncate_to_third_order()))
+                        .collect()
+                })
             } else {
                 amounts
             }
@@ -2302,7 +2324,7 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
     ) -> Result<Vec<Prediction>> {
         let values = model.michaelis_menten_values(eta)?;
         let (vmax, km, volume) = michaelis_menten::unpack(values);
-        let initial = initial_state::value_style(model, eta)?;
+        let initial = initial_state::value_style(model, subject, eta)?;
         Ok(michaelis_menten::simulate_subject_forward(
             model,
             subject,
@@ -2328,7 +2350,9 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
     ) -> Result<Vec<Prediction>> {
         let values = model.michaelis_menten_values_with_group(eta, group)?;
         let (vmax, km, volume) = michaelis_menten::unpack(values);
-        let initial = model.initial_state_with_group_value(eta, group)?;
+        let initial = initial_state::InitialState::evaluate(model, subject, |time| {
+            model.initial_state_with_group_value(eta, group, time)
+        })?;
         Ok(michaelis_menten::simulate_subject_forward(
             model,
             subject,
@@ -2354,7 +2378,7 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
         let p = model.fixed_parameter_ids.len();
         let values = model.differentiated_michaelis_menten_values(eta)?;
         let (vmax, km, volume) = michaelis_menten::unpack(values);
-        let initial = initial_state::first_order(model, eta)?;
+        let initial = initial_state::first_order(model, subject, eta)?;
         Ok(michaelis_menten::simulate_subject_forward(
             model,
             subject,
@@ -2392,13 +2416,21 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
         let values = model.joint_higher_order_michaelis_menten_values_seeded(eta, &seeding)?;
         let (vmax, km, volume) = michaelis_menten::unpack(values);
         let initial = {
-            let amounts =
-                initial_state::joint_higher_order(model, eta, max_order, policy, fixed_direction)?;
+            let amounts = initial_state::joint_higher_order(
+                model,
+                subject,
+                eta,
+                max_order,
+                policy,
+                fixed_direction,
+            )?;
             if max_order == 3 {
-                amounts
-                    .into_iter()
-                    .map(|amount| amount.map(|value| value.truncate_to_third_order()))
-                    .collect::<Vec<_>>()
+                amounts.map(|amounts| {
+                    amounts
+                        .into_iter()
+                        .map(|amount| amount.map(|value| value.truncate_to_third_order()))
+                        .collect()
+                })
             } else {
                 amounts
             }
@@ -2449,7 +2481,7 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
     ) -> Result<Vec<Prediction>> {
         let values = model.zero_order_elimination_values(eta)?;
         let (k0, volume) = zero_order_elimination::unpack(values);
-        let initial = initial_state::value_style(model, eta)?;
+        let initial = initial_state::value_style(model, subject, eta)?;
         Ok(zero_order_elimination::simulate_subject_forward(
             model,
             subject,
@@ -2474,7 +2506,9 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
     ) -> Result<Vec<Prediction>> {
         let values = model.zero_order_elimination_values_with_group(eta, group)?;
         let (k0, volume) = zero_order_elimination::unpack(values);
-        let initial = model.initial_state_with_group_value(eta, group)?;
+        let initial = initial_state::InitialState::evaluate(model, subject, |time| {
+            model.initial_state_with_group_value(eta, group, time)
+        })?;
         Ok(zero_order_elimination::simulate_subject_forward(
             model,
             subject,
@@ -2499,7 +2533,7 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
         let p = model.fixed_parameter_ids.len();
         let values = model.differentiated_zero_order_elimination_values(eta)?;
         let (k0, volume) = zero_order_elimination::unpack(values);
-        let initial = initial_state::first_order(model, eta)?;
+        let initial = initial_state::first_order(model, subject, eta)?;
         Ok(zero_order_elimination::simulate_subject_forward(
             model,
             subject,
@@ -2537,13 +2571,21 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
             model.joint_higher_order_zero_order_elimination_values_seeded(eta, &seeding)?;
         let (k0, volume) = zero_order_elimination::unpack(values);
         let initial = {
-            let amounts =
-                initial_state::joint_higher_order(model, eta, max_order, policy, fixed_direction)?;
+            let amounts = initial_state::joint_higher_order(
+                model,
+                subject,
+                eta,
+                max_order,
+                policy,
+                fixed_direction,
+            )?;
             if max_order == 3 {
-                amounts
-                    .into_iter()
-                    .map(|amount| amount.map(|value| value.truncate_to_third_order()))
-                    .collect::<Vec<_>>()
+                amounts.map(|amounts| {
+                    amounts
+                        .into_iter()
+                        .map(|amount| amount.map(|value| value.truncate_to_third_order()))
+                        .collect()
+                })
             } else {
                 amounts
             }
@@ -2592,7 +2634,7 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<Prediction>> {
         let values = model.transit_absorption_values(eta)?;
-        let initial = initial_state::value_style(model, eta)?;
+        let initial = initial_state::value_style(model, subject, eta)?;
         Ok(transit_absorption::simulate_subject_forward(
             model,
             subject,
@@ -2620,7 +2662,9 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
         probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<Prediction>> {
         let values = model.transit_absorption_values_with_group(eta, group)?;
-        let initial = model.initial_state_with_group_value(eta, group)?;
+        let initial = initial_state::InitialState::evaluate(model, subject, |time| {
+            model.initial_state_with_group_value(eta, group, time)
+        })?;
         Ok(transit_absorption::simulate_subject_forward(
             model,
             subject,
@@ -2648,7 +2692,7 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
     ) -> Result<Vec<PredictionSensitivity>> {
         let p = model.fixed_parameter_ids.len();
         let values = model.differentiated_transit_absorption_values(eta)?;
-        let initial = initial_state::first_order(model, eta)?;
+        let initial = initial_state::first_order(model, subject, eta)?;
         Ok(transit_absorption::simulate_subject_forward(
             model,
             subject,
@@ -2688,13 +2732,21 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
         };
         let values = model.higher_order_dual_transit_absorption_values_seeded(eta, &seeding)?;
         let initial = {
-            let amounts =
-                initial_state::joint_higher_order(model, eta, max_order, policy, fixed_direction)?;
+            let amounts = initial_state::joint_higher_order(
+                model,
+                subject,
+                eta,
+                max_order,
+                policy,
+                fixed_direction,
+            )?;
             if max_order == 3 {
-                amounts
-                    .into_iter()
-                    .map(|amount| amount.map(|value| value.truncate_to_third_order()))
-                    .collect::<Vec<_>>()
+                amounts.map(|amounts| {
+                    amounts
+                        .into_iter()
+                        .map(|amount| amount.map(|value| value.truncate_to_third_order()))
+                        .collect()
+                })
             } else {
                 amounts
             }
@@ -3130,6 +3182,16 @@ pub fn conditional_nll_adjoint_gradient(
     reject_leaf_reads_without_derivative_support(model, "conditional_nll_adjoint_gradient")?;
     reject_iov_lumped(model, "conditional_nll_adjoint_gradient")?;
     reject_time_varying_inputs(model, "conditional_nll_adjoint_gradient")?;
+    // The checkpointed adjoint splits a subject's solve into chunks at its resets, taking time zero
+    // as where the first chunk begins (issue #303 keeps it there; it is research only).
+    if subject.state_start() != 0.0 {
+        return Err(MantraError::Unsupported(format!(
+            "conditional_nll_adjoint_gradient begins every subject's state at event time 0, and \
+subject {} declares a state_start at {} (issue #303)",
+            subject.subject.0,
+            subject.state_start()
+        )));
+    }
     match &model.kernel {
         CompiledComponent::GenericOde(_) => {}
         CompiledComponent::OneCompartmentLinear(_)
@@ -3979,7 +4041,7 @@ fn simulate_subject_forward<T: DualNumber>(
     cl: T,
     v: T,
     ka: Option<T>,
-    initial: &[Option<T>],
+    initial: &crate::initial_state::InitialState<T>,
     dose_context: Option<&dose_events::DoseContext<T>>,
     mut breakpoints: Vec<covariates::SeriesCovariateBreakpoint>,
     mut categorical_breakpoints: Vec<covariates::CategoricalCovariateBreakpoint>,
@@ -4008,10 +4070,10 @@ fn simulate_subject_forward<T: DualNumber>(
     // Compartment order is `CompiledComponent::compartment_names`: `central`, then `depot` for an
     // extravascular component (the kernel's `gut`).
     let mut state = State {
-        gut: initial_state::amount_or_zero(initial, 1, dimension),
-        central: initial_state::amount_or_zero(initial, 0, dimension),
+        gut: initial_state::amount_or_zero(initial.at_start(), 1, dimension),
+        central: initial_state::amount_or_zero(initial.at_start(), 0, dimension),
         infusion_rate: T::constant(0.0, dimension),
-        time: 0.0,
+        time: subject.state_start(),
         dual_time: None,
     };
     let mut predictions = Vec::new();
@@ -4063,6 +4125,8 @@ fn simulate_subject_forward<T: DualNumber>(
             }
         };
         match record.event {
+            // A state start (issue #303) carries no action: the state already begins at its time.
+            EventKind::StateStart => {}
             EventKind::Dose { .. }
             | EventKind::SeriesEvent { .. }
             | EventKind::CovariateValue { .. }
@@ -4093,7 +4157,11 @@ fn simulate_subject_forward<T: DualNumber>(
             }
             EventKind::Reset { ref compartments } => {
                 for index in initial_state::reset_indices(model, compartments)? {
-                    let amount = initial_state::amount_or_zero(initial, index, dimension);
+                    let amount = initial_state::amount_or_zero(
+                        initial.at_reset(record.time),
+                        index,
+                        dimension,
+                    );
                     match index {
                         0 => state.central = amount,
                         _ => state.gut = amount,
@@ -4205,7 +4273,7 @@ fn evaluate_probes_one_compartment_linear(
         &bound
     };
     let individual = covariate_model.individual_values(eta)?;
-    let initial = initial_state::value_style(model, eta)?;
+    let initial = initial_state::value_style(model, subject, eta)?;
     let recompute = |covariate_values: &ActiveCovariates| -> Result<(
         ForwardValue,
         ForwardValue,
@@ -4302,7 +4370,7 @@ fn evaluate_probes_mammillary(
     let values = covariate_model.mammillary_values(eta)?;
     let (central_cl, central_v, peripherals, depots, absorption_values) =
         mammillary::unpack(values, kernel);
-    let initial = initial_state::value_style(model, eta)?;
+    let initial = initial_state::value_style(model, subject, eta)?;
     let recompute =
         |covariate_values: &ActiveCovariates| -> Result<MammillaryValues<ForwardValue>> {
             let values = model
@@ -4338,7 +4406,7 @@ fn evaluate_probes_michaelis_menten(
 ) -> Result<Vec<derived_metrics::probe::TrajectoryPoint>> {
     let values = model.michaelis_menten_values(eta)?;
     let (vmax, km, volume) = michaelis_menten::unpack(values);
-    let initial = initial_state::value_style(model, eta)?;
+    let initial = initial_state::value_style(model, subject, eta)?;
     let mut probes = Vec::new();
     michaelis_menten::simulate_subject_forward(
         model,
@@ -4360,7 +4428,7 @@ fn evaluate_probes_zero_order_elimination(
 ) -> Result<Vec<derived_metrics::probe::TrajectoryPoint>> {
     let values = model.zero_order_elimination_values(eta)?;
     let (k0, volume) = zero_order_elimination::unpack(values);
-    let initial = initial_state::value_style(model, eta)?;
+    let initial = initial_state::value_style(model, subject, eta)?;
     let mut probes = Vec::new();
     zero_order_elimination::simulate_subject_forward(
         model,
@@ -4380,7 +4448,7 @@ fn evaluate_probes_transit_absorption(
     eta: &[f64],
 ) -> Result<Vec<derived_metrics::probe::TrajectoryPoint>> {
     let values = model.transit_absorption_values(eta)?;
-    let initial = initial_state::value_style(model, eta)?;
+    let initial = initial_state::value_style(model, subject, eta)?;
     let mut probes = Vec::new();
     transit_absorption::simulate_subject_forward(
         model,

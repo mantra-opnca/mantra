@@ -222,11 +222,16 @@ fn simulate_subject_integrating<T: DualNumber>(
         .chain(random.values())
         .next()
         .map_or(0, DualNumber::dimension);
-    // As the integrator's loops do: the covariate values in force at t = 0 are in `fixed` before
+    // As the integrator's loops do: the covariate values in force at the state start are in `fixed` before
     // the dose context is seeded from it.
     let mut fixed = fixed.clone();
     let mut breakpoints = crate::covariates::generic_ode_breakpoints(model, subject)?;
-    crate::covariates::apply_due_series_breakpoints(&mut breakpoints, &mut fixed, 0.0, dimension);
+    crate::covariates::apply_due_series_breakpoints(
+        &mut breakpoints,
+        &mut fixed,
+        subject.state_start(),
+        dimension,
+    );
     let dose_context = crate::dose_events::styles::seeded(model, &fixed, random);
     simulate_linear_system(
         model,

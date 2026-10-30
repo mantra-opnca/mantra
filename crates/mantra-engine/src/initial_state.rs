@@ -6,8 +6,14 @@
 //! carries exact sensitivities through the same chain rule as every other individual quantity. The
 //! helpers here only pick the seeding for each style; kernels consume the resulting
 //! `Vec<Option<T>>` (empty = the model declares no baseline; `None` = zero).
+//!
+//! The baseline is applied at the subject's state start (issue #303), which is event time zero
+//! unless the subject declares a `state_start`, and again at every reset. An initial value that
+//! reads the event time is evaluated at each of those times, so [`InitialState`] carries one set of
+//! amounts per reset as well; otherwise the start's amounts serve every reset unchanged.
 
 use crate::ode;
+use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{
     DualNumber, ExecutableModelPlan, ForwardValue, GradingPolicy, HigherOrderDual, SecondOrderDual,
 };
@@ -16,6 +22,79 @@ use mantra_types::{MantraError, Result};
 /// One slot per `CompiledComponent::compartment_names()` entry, or empty when no baseline is
 /// declared. `None` means the compartment starts (and resets) at exactly zero.
 pub(crate) type InitialAmounts<T> = Vec<Option<T>>;
+
+/// The declared baseline of one subject: its amounts at the state start and, when an initial value
+/// reads the event time (issue #303), at each of the subject's resets.
+#[derive(Debug, Clone)]
+pub(crate) struct InitialState<T> {
+    start: InitialAmounts<T>,
+    resets: Vec<(f64, InitialAmounts<T>)>,
+}
+
+impl<T> InitialState<T> {
+    /// The baseline evaluated by `evaluate` at `subject`'s state start and, when the model's
+    /// initial values read the event time, at each of its reset times.
+    pub(crate) fn evaluate(
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        mut evaluate: impl FnMut(f64) -> Result<InitialAmounts<T>>,
+    ) -> Result<Self> {
+        let start = evaluate(subject.state_start())?;
+        let mut resets = Vec::new();
+        if model.initial_state_reads_time() {
+            for record in &subject.events {
+                if matches!(record.event, EventKind::Reset { .. })
+                    && !resets.iter().any(|(time, _)| *time == record.time)
+                {
+                    resets.push((record.time, evaluate(record.time)?));
+                }
+            }
+        }
+        Ok(Self { start, resets })
+    }
+
+    /// Amounts that are the same at every time: a baseline that does not read the event time,
+    /// or none at all.
+    pub(crate) fn constant(start: InitialAmounts<T>) -> Self {
+        Self {
+            start,
+            resets: Vec::new(),
+        }
+    }
+
+    /// The same baseline with every set of amounts passed through `convert` (a change of
+    /// derivative carrier).
+    pub(crate) fn map<U>(
+        self,
+        mut convert: impl FnMut(InitialAmounts<T>) -> InitialAmounts<U>,
+    ) -> InitialState<U> {
+        InitialState {
+            start: convert(self.start),
+            resets: self
+                .resets
+                .into_iter()
+                .map(|(time, amounts)| (time, convert(amounts)))
+                .collect(),
+        }
+    }
+
+    /// The amounts the state starts with.
+    pub(crate) fn at_start(&self) -> &[Option<T>] {
+        &self.start
+    }
+
+    /// The amounts a reset at `time` restores.
+    pub(crate) fn at_reset(&self, time: f64) -> &[Option<T>] {
+        if self.resets.is_empty() {
+            return &self.start;
+        }
+        self.resets
+            .iter()
+            .find(|(at, _)| *at == time)
+            .map(|(_, amounts)| amounts.as_slice())
+            .expect("a time-reading baseline is evaluated at every reset of the subject it runs")
+    }
+}
 
 /// The declared amount of compartment `index`, or an exact zero carrying no sensitivity.
 pub(crate) fn amount_or_zero<T: DualNumber>(
@@ -57,10 +136,11 @@ declare (addressable: {})",
 /// Value-only style: constants carrying no derivative (dimension 0), matching `simulate_subject`.
 pub(crate) fn value_style(
     model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
     eta: &[f64],
-) -> Result<InitialAmounts<ForwardValue>> {
+) -> Result<InitialState<ForwardValue>> {
     if model.initial_state.is_empty() {
-        return Ok(Vec::new());
+        return Ok(InitialState::constant(Vec::new()));
     }
     let dimension = model
         .decision_seeds
@@ -86,81 +166,99 @@ pub(crate) fn value_style(
                 .map(|value| ForwardValue::constant(*value, dimension)),
         )
         .collect();
-    model.initial_state_forward(&fixed, &random, dimension)
+    InitialState::evaluate(model, subject, |time| {
+        model.initial_state_forward(&fixed, &random, dimension, time)
+    })
 }
 
 /// First-order style over the joint `[fixed_log; eta]` coordinate.
 pub(crate) fn first_order(
     model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
     eta: &[f64],
-) -> Result<InitialAmounts<ForwardValue>> {
+) -> Result<InitialState<ForwardValue>> {
     if model.initial_state.is_empty() {
-        return Ok(Vec::new());
+        return Ok(InitialState::constant(Vec::new()));
     }
     let (fixed, random) = ode::seed_fixed_and_random(model, eta);
-    model.initial_state_forward(
-        &fixed,
-        &random,
-        model.fixed_parameter_ids.len() + model.eta_ids.len(),
-    )
+    InitialState::evaluate(model, subject, |time| {
+        model.initial_state_forward(
+            &fixed,
+            &random,
+            model.fixed_parameter_ids.len() + model.eta_ids.len(),
+            time,
+        )
+    })
 }
 
 /// Second-order style over the eta-only coordinate.
 pub(crate) fn second_order(
     model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
     eta: &[f64],
-) -> Result<InitialAmounts<SecondOrderDual>> {
+) -> Result<InitialState<SecondOrderDual>> {
     if model.initial_state.is_empty() {
-        return Ok(Vec::new());
+        return Ok(InitialState::constant(Vec::new()));
     }
     let (fixed, random) = ode::seed_eta_second_order(model, eta);
-    model.initial_state_forward(&fixed, &random, model.eta_ids.len())
+    InitialState::evaluate(model, subject, |time| {
+        model.initial_state_forward(&fixed, &random, model.eta_ids.len(), time)
+    })
 }
 
 /// Second-order style over the joint `[fixed_log; eta]` coordinate.
 pub(crate) fn joint_second_order(
     model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
     eta: &[f64],
-) -> Result<InitialAmounts<SecondOrderDual>> {
+) -> Result<InitialState<SecondOrderDual>> {
     if model.initial_state.is_empty() {
-        return Ok(Vec::new());
+        return Ok(InitialState::constant(Vec::new()));
     }
     let (fixed, random) = ode::seed_joint_second_order(model, eta);
-    model.initial_state_forward(
-        &fixed,
-        &random,
-        model.fixed_parameter_ids.len() + model.eta_ids.len(),
-    )
+    InitialState::evaluate(model, subject, |time| {
+        model.initial_state_forward(
+            &fixed,
+            &random,
+            model.fixed_parameter_ids.len() + model.eta_ids.len(),
+            time,
+        )
+    })
 }
 
 /// Group-aware sibling of [`joint_second_order`] (issue #81 axis 1 phase 4b-ii-A): second-order
 /// style over the joint `[fixed_log; eta; group]` coordinate.
 pub(crate) fn joint_second_order_with_group(
     model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
     eta: &[f64],
     group: &[f64],
-) -> Result<InitialAmounts<SecondOrderDual>> {
+) -> Result<InitialState<SecondOrderDual>> {
     if model.initial_state.is_empty() {
-        return Ok(Vec::new());
+        return Ok(InitialState::constant(Vec::new()));
     }
     let (fixed, random) = ode::seed_joint_second_order_with_group(model, eta, group);
-    model.initial_state_forward(
-        &fixed,
-        &random,
-        model.fixed_parameter_ids.len() + model.eta_ids.len() + group.len(),
-    )
+    InitialState::evaluate(model, subject, |time| {
+        model.initial_state_forward(
+            &fixed,
+            &random,
+            model.fixed_parameter_ids.len() + model.eta_ids.len() + group.len(),
+            time,
+        )
+    })
 }
 
 /// Higher-order style over the joint coordinate (plus the optional direction column).
 pub(crate) fn joint_higher_order(
     model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
     eta: &[f64],
     max_order: u8,
     policy: GradingPolicy,
     fixed_direction: Option<&[f64]>,
-) -> Result<InitialAmounts<HigherOrderDual>> {
+) -> Result<InitialState<HigherOrderDual>> {
     if model.initial_state.is_empty() {
-        return Ok(Vec::new());
+        return Ok(InitialState::constant(Vec::new()));
     }
     let (fixed, random) = ode::seed_joint_higher_order_through_directed(
         model,
@@ -172,5 +270,7 @@ pub(crate) fn joint_higher_order(
     let dimension = model.fixed_parameter_ids.len()
         + model.eta_ids.len()
         + usize::from(fixed_direction.is_some());
-    model.initial_state_forward(&fixed, &random, dimension)
+    InitialState::evaluate(model, subject, |time| {
+        model.initial_state_forward(&fixed, &random, dimension, time)
+    })
 }

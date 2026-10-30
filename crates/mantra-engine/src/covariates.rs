@@ -645,9 +645,10 @@ pub fn generic_ode_breakpoints(
     let before = breakpoints.len();
     // Issue #303: every instant the dynamics switch in time is a stop too, inside the subject's
     // span (a switch before the state starts or after the last record changes nothing solved).
+    let start = subject.state_start();
     let last = subject.events.last().map(|record| record.time);
     for time in plan.clock_switch_times()? {
-        if time > 0.0 && last.is_some_and(|last| time < last) {
+        if time > start && last.is_some_and(|last| time < last) {
             breakpoints.push(SeriesCovariateBreakpoint {
                 time,
                 order: None,
