@@ -194,7 +194,10 @@ names its conditioning, and neither mode is a default:
   observation-class record, whether a covariate measurement or a response, is kept as an excluded
   record. It is predicted and labelled `excluded_after_cutoff`, but never read, so changing any
   value after the cutoff leaves the report bit-identical. Doses and the other model actions after
-  the cutoff are kept, as the regimen the prediction is made under.
+  the cutoff are kept, as the regimen the prediction is made under. A marker may be an outcome
+  (an onset, a diagnosis) rather than part of a regimen, so a model with a clock anchored on a
+  marker series is refused by name for a subject with an occurrence of that series after the
+  cutoff (issue #303): remove the occurrence from the events or predict retrospectively.
 - **`retrospective`** reads every record (smoothing) and takes no cutoff.
 
 The method is named `laplace_posterior`. At each parameter set, the subject's random effects,

@@ -16,13 +16,14 @@
 //! denominators. A requested time outside a trajectory's declared observation window is not
 //! predicted on its endpoint (the trajectory is declared only there), and the report counts it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use mantra_data::{EventKind, EventRecord, SegmentedPopulation, SubjectEvents};
 use mantra_engine::{eta_posterior_covariance, evaluate_subject, simulate_subject_predictions};
 use mantra_engine::{KeyedRng, Prediction};
 use mantra_fit::geometric_uncertainty::{ExperimentalMetricKind, PopulationMetricField};
 use mantra_fit::ParameterUncertaintyReport;
+use mantra_model::clocks::{ClockLeaf, TimeAnchor};
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result, SemanticId, Status};
 use schemars::JsonSchema;
@@ -166,6 +167,55 @@ struct Conditioned {
     outside_window: usize,
 }
 
+/// The marker series a clock of the plan is anchored on, directly or as a phase's clock.
+fn clock_marker_series(plan: &ExecutableModelPlan) -> BTreeSet<&str> {
+    fn visit<'a>(leaf: &'a ClockLeaf, out: &mut BTreeSet<&'a str>) {
+        match leaf {
+            ClockLeaf::Anchored { clock, .. } => {
+                if let TimeAnchor::Marker { series } = &clock.anchor {
+                    out.insert(series);
+                }
+            }
+            ClockLeaf::Phase { inner, .. } => visit(inner, out),
+            _ => {}
+        }
+    }
+    let mut out = BTreeSet::new();
+    for clock in &plan.clocks {
+        visit(&clock.leaf, &mut out);
+    }
+    out
+}
+
+/// Issue #303: a prospective prediction keeps the actions after its cutoff as the regimen it is
+/// made under, but a marker may be an outcome (an onset, a diagnosis) that was not known at the
+/// cutoff. A clock anchored on a marker series with an occurrence after the cutoff would read it,
+/// so the prediction is refused by name rather than conditioned on it.
+fn refuse_markers_after_cutoff(
+    subject: &SubjectEvents,
+    plan: &ExecutableModelPlan,
+    cutoff: f64,
+) -> Result<()> {
+    let markers = clock_marker_series(plan);
+    if markers.is_empty() {
+        return Ok(());
+    }
+    for record in &subject.events {
+        if let EventKind::SeriesEvent { series, .. } = &record.event {
+            if record.time > cutoff && markers.contains(series.as_str()) {
+                return Err(MantraError::Validation(format!(
+                    "a prospective prediction for subject {} at cutoff {cutoff} would read the \
+marker `{series}` at event time {}: a clock of the model is anchored on that series, and an \
+occurrence after the cutoff was not known at it; remove that occurrence from the events or \
+predict retrospectively (issue #303)",
+                    subject.subject.0, record.time
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn conditioned(
     subject: &SubjectEvents,
     plan: &ExecutableModelPlan,
@@ -175,6 +225,9 @@ fn conditioned(
         FremPredictionMode::Prospective => request.cutoff,
         FremPredictionMode::Retrospective => None,
     };
+    if let Some(cutoff) = cutoff {
+        refuse_markers_after_cutoff(subject, plan, cutoff)?;
+    }
     let mut events = Vec::with_capacity(subject.events.len());
     let mut kinds = BTreeMap::new();
     let (mut read, mut after) = (0, 0);
@@ -1190,5 +1243,66 @@ mod tests {
         let mut none = request(FremPredictionMode::Retrospective, None);
         none.replicates = 0;
         refuse(none, "at least one replicate");
+    }
+
+    /// Issue #303: a clock anchored on a marker reads its occurrences, so a prospective
+    /// prediction refuses one after its cutoff by name. One before the cutoff, or a
+    /// retrospective prediction, is not refused.
+    #[test]
+    fn a_prospective_prediction_refuses_a_clock_marker_after_its_cutoff() {
+        let mut model: serde_json::Value = serde_json::from_slice(MODEL).unwrap();
+        let onset = serde_json::json!({"op": "time_since",
+            "anchor": {"kind": "marker", "series": "ONSET"},
+            "select": "last", "side": "after", "unit": {"symbol": "h"}});
+        model["scientific_model"]["components"][0]["derivatives"][1] = serde_json::json!({
+            "op": "select", "cmp": "ge",
+            "lhs": {"op": "has_time_anchor", "clock": onset},
+            "rhs": {"op": "constant", "value": 1.0},
+            "then": {"op": "constant", "value": 0.0},
+            "otherwise": {"op": "constant", "value": 0.0}});
+        let package = mantra_model::load_model_package(&serde_json::to_vec(&model).unwrap())
+            .unwrap()
+            .package;
+        let at = |time: f64| {
+            let mut events: serde_json::Value = serde_json::from_slice(EVENTS).unwrap();
+            events["series"] = serde_json::json!([{"id": "ONSET", "value": {"type": "marker"},
+                "missingness": {"policy": "forbidden"}}]);
+            events["records"]
+                .as_array_mut()
+                .unwrap()
+                .push(serde_json::json!({
+                "subject": "s1", "time": time, "source_row": 100,
+                "kind": "series_event", "series": "ONSET"}));
+            let document = load_event_document(&serde_json::to_vec(&events).unwrap())
+                .unwrap()
+                .document;
+            let population = population_from(&document);
+            let plan = mantra_engine::frem::bind_frem_declarations(
+                mantra_engine::covariates::bind_series_backed_covariates(
+                    package.compile().unwrap(),
+                    &population.declarations,
+                )
+                .unwrap(),
+                &population.declarations,
+            )
+            .unwrap();
+            (population, plan)
+        };
+        let prospective = request(FremPredictionMode::Prospective, Some(4.0));
+        let (population, plan) = at(6.3);
+        let subject = &population.subjects[0];
+        let message = match conditioned(subject, &plan, &prospective) {
+            Ok(_) => panic!("a marker after the cutoff was read"),
+            Err(error) => error.to_string(),
+        };
+        assert!(
+            message
+                .contains("subject s1 at cutoff 4 would read the marker `ONSET` at event time 6.3"),
+            "{message}"
+        );
+        let retrospective = request(FremPredictionMode::Retrospective, None);
+        assert!(conditioned(subject, &plan, &retrospective).is_ok());
+        let (population, plan) = at(3.7);
+        assert!(conditioned(&population.subjects[0], &plan, &prospective).is_ok());
     }
 }
