@@ -810,12 +810,76 @@ fn read_at_stop(target: f64, reached: f64, step: f64) -> Result<bool> {
 /// reached — no interpolation. See `solve_ode_run_higher_order`'s doc comment for why this project
 /// drives diffsol manually instead of using its own `solve_dense`.
 /// `base_time` is the absolute time the segment starts at, which only the step trace reads.
-fn drive_generic_ode_segment<'a, Eqn, S>(solver: &mut S, base_time: f64, dt: f64) -> Result<()>
+/// `reads_time` says the right-hand side reads time ([`rhs_reads_time`]); its first step is then
+/// estimated inside the segment ([`keep_first_probe_inside`]).
+fn drive_generic_ode_segment<'a, Eqn, S>(
+    solver: &mut S,
+    base_time: f64,
+    dt: f64,
+    reads_time: bool,
+) -> Result<()>
 where
     Eqn: diffsol::OdeEquations + diffsol::Op<T = f64> + 'a,
     S: StepSolution<'a, Eqn>,
 {
-    drive_generic_ode_segment_watched(solver, base_time, dt, |_| {})
+    drive_generic_ode_segment_watched(solver, base_time, dt, reads_time, |_| {})
+}
+
+/// diffsol's first step, estimated again inside the solve where the right-hand side reads time
+/// (issue #303).
+///
+/// diffsol estimates a solve's first step by Hairer, Norsett and Wanner's rule: from the
+/// right-hand side at the start and once more at `t0 + h0`, `h0 = 0.01 |y| / |y'|` in the error
+/// norm, a hundredth of the state's time constant whatever the solve's length. Where the state
+/// barely moves at the start, that probe lies far past the solve's end. A right-hand side that does
+/// not read time sees there only a small move of the state along `y'`. One that reads time (the
+/// event time, a clock, a smooth covariate, a transit input) is evaluated at an instant the solve
+/// never reaches, under inputs that are not this segment's. A newborn's weight, whose input has
+/// not begun and whose loss rate starts near zero, put the probe 20,000 h past birth, where a rate
+/// growing as `exp(0.0448 t)` overflows: the estimate's curvature was enormous, the first step near
+/// `1e-50`, and the joint higher-order solve failed at birth below the step floor. Where the
+/// right-hand side reads time and the probe lies past `end`, the estimate is made again by the same
+/// rule with the probe at `end`, as the Rosenbrock steppers' own estimate always takes it
+/// (`rodas4::starting_step`). Every other first step is diffsol's, bit for bit.
+fn keep_first_probe_inside<'a, Eqn, S>(solver: &mut S, end: f64)
+where
+    Eqn: diffsol::OdeEquations + diffsol::Op<T = f64> + 'a,
+    S: diffsol::OdeSolverMethod<'a, Eqn>,
+{
+    use diffsol::{NonLinearOp, Vector};
+    let (t0, y0, f0) = {
+        let state = solver.state();
+        (state.t, state.y.clone(), state.dy.clone())
+    };
+    let problem = solver.problem();
+    let norm = |v: &Eqn::V| v.squared_norm(&y0, &problem.atol, problem.rtol).sqrt();
+    let (d0, d1) = (norm(&y0), norm(&f0));
+    let h0 = if d0 < 1e-5 || d1 < 1e-5 {
+        1e-6
+    } else {
+        0.01 * (d0 / d1)
+    };
+    let span = end - t0;
+    if span <= 0.0 || t0 + h0 <= end {
+        return;
+    }
+    let mut y1 = y0.clone();
+    y1.axpy(span, &f0, 1.0);
+    let mut change = problem.eqn.rhs().call(&y1, t0 + span);
+    change.axpy(-1.0, &f0, 1.0);
+    let d2 = norm(&change) / span;
+    // diffsol's comparisons, so that a non-finite curvature leaves the step it would.
+    let max_d = if d2 < d1 { d1 } else { d2 };
+    let h1 = if max_d < 1e-15 {
+        (span * 1e-3).max(1e-6)
+    } else {
+        mantra_types::math::powf(0.01 / max_d, 1.0 / (1.0 + solver.order() as f64))
+    };
+    let mut h = 100.0 * span;
+    if h > h1 {
+        h = h1;
+    }
+    *solver.state_mut().h = h;
 }
 
 /// [`drive_generic_ode_segment`], with `after_step` shown the solver after every internal step.
@@ -823,12 +887,16 @@ fn drive_generic_ode_segment_watched<'a, Eqn, S>(
     solver: &mut S,
     base_time: f64,
     dt: f64,
+    reads_time: bool,
     mut after_step: impl FnMut(&S),
 ) -> Result<()>
 where
     Eqn: diffsol::OdeEquations + diffsol::Op<T = f64> + 'a,
     S: StepSolution<'a, Eqn>,
 {
+    if reads_time {
+        keep_first_probe_inside(solver, dt);
+    }
     solver
         .set_stop_time(dt)
         .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
@@ -1031,6 +1099,7 @@ where
 fn drive_generic_ode_sensitivity_run<'a, Eqn, S>(
     solver: &mut S,
     t_eval: &[f64],
+    reads_time: bool,
 ) -> Result<(
     <Eqn::V as diffsol::DefaultDenseMatrix>::M,
     Vec<<Eqn::V as diffsol::DefaultDenseMatrix>::M>,
@@ -1053,6 +1122,9 @@ where
     let Some(&stop) = t_eval.last() else {
         return Ok((states, sensitivities));
     };
+    if reads_time {
+        keep_first_probe_inside(solver, stop);
+    }
     solver.set_stop_time(stop).map_err(failure)?;
     let mut rollback = DomainRollback::start(solver, true)?;
     let mut col = 0;
@@ -1841,6 +1913,7 @@ fn solve_ode_segment(
     tolerances: GenericOdeTolerances,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
 ) -> Result<OdeState> {
+    let reads_time = rhs_reads_time(ode, smooth);
     if method == GenericOdeSolverMethod::Auto {
         return solve_with_auto_fallback(method, |m| {
             solve_ode_segment(
@@ -2297,7 +2370,7 @@ fn solve_ode_segment(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             let (y_mat, sens_mats) = recorded(
-                drive_generic_ode_sensitivity_run(&mut solver, &[dt]),
+                drive_generic_ode_sensitivity_run(&mut solver, &[dt], reads_time),
                 telemetry::SolveOrder::First,
                 n * (1 + dimension),
                 1,
@@ -2314,7 +2387,7 @@ fn solve_ode_segment(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             let (y_mat, sens_mats) = recorded(
-                drive_generic_ode_sensitivity_run(&mut solver, &[dt]),
+                drive_generic_ode_sensitivity_run(&mut solver, &[dt], reads_time),
                 telemetry::SolveOrder::First,
                 n * (1 + dimension),
                 1,
@@ -2331,7 +2404,7 @@ fn solve_ode_segment(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             let (y_mat, sens_mats) = recorded(
-                drive_generic_ode_sensitivity_run(&mut solver, &[dt]),
+                drive_generic_ode_sensitivity_run(&mut solver, &[dt], reads_time),
                 telemetry::SolveOrder::First,
                 n * (1 + dimension),
                 1,
@@ -2888,7 +2961,7 @@ fn solve_ode_run(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             let (y_mat, sens_mats) = recorded(
-                drive_generic_ode_sensitivity_run(&mut solver, &dts),
+                drive_generic_ode_sensitivity_run(&mut solver, &dts, false),
                 telemetry::SolveOrder::First,
                 n * (1 + dimension),
                 targets.len(),
@@ -2905,7 +2978,7 @@ fn solve_ode_run(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             let (y_mat, sens_mats) = recorded(
-                drive_generic_ode_sensitivity_run(&mut solver, &dts),
+                drive_generic_ode_sensitivity_run(&mut solver, &dts, false),
                 telemetry::SolveOrder::First,
                 n * (1 + dimension),
                 targets.len(),
@@ -2922,7 +2995,7 @@ fn solve_ode_run(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             let (y_mat, sens_mats) = recorded(
-                drive_generic_ode_sensitivity_run(&mut solver, &dts),
+                drive_generic_ode_sensitivity_run(&mut solver, &dts, false),
                 telemetry::SolveOrder::First,
                 n * (1 + dimension),
                 targets.len(),
@@ -3258,6 +3331,7 @@ fn solve_ode_segment_value_only(
     tolerances: GenericOdeTolerances,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
 ) -> Result<OdeState> {
+    let reads_time = rhs_reads_time(ode, smooth);
     if method == GenericOdeSolverMethod::Auto {
         return solve_with_auto_fallback(method, |m| {
             solve_ode_segment_value_only(
@@ -3340,7 +3414,7 @@ fn solve_ode_segment_value_only(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             recorded(
-                drive_generic_ode_segment(&mut solver, state.time, dt),
+                drive_generic_ode_segment(&mut solver, state.time, dt, reads_time),
                 telemetry::SolveOrder::Value,
                 n,
                 1,
@@ -3356,7 +3430,7 @@ fn solve_ode_segment_value_only(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             recorded(
-                drive_generic_ode_segment(&mut solver, state.time, dt),
+                drive_generic_ode_segment(&mut solver, state.time, dt, reads_time),
                 telemetry::SolveOrder::Value,
                 n,
                 1,
@@ -3372,7 +3446,7 @@ fn solve_ode_segment_value_only(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             recorded(
-                drive_generic_ode_segment(&mut solver, state.time, dt),
+                drive_generic_ode_segment(&mut solver, state.time, dt, reads_time),
                 telemetry::SolveOrder::Value,
                 n,
                 1,
@@ -3440,6 +3514,7 @@ fn solve_ode_segment_output_integral(
     out_atol: f64,
     out_rtol: f64,
 ) -> Result<(OdeState, f64)> {
+    let reads_time = rhs_reads_time(ode, smooth);
     let dt = target - state.time;
     if dt < 0.0 {
         return Err(MantraError::Validation(
@@ -3514,7 +3589,7 @@ fn solve_ode_segment_output_integral(
             let mut solver = $solver.map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
-            drive_generic_ode_segment(&mut solver, state.time, dt)?;
+            drive_generic_ode_segment(&mut solver, state.time, dt, reads_time)?;
             (extract(&*solver.solution()?), solver.state().g[0])
         }};
     }
@@ -5913,7 +5988,7 @@ fn solve_ode_segment_directional(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             recorded(
-                drive_generic_ode_segment(&mut solver, state.time, dt),
+                drive_generic_ode_segment(&mut solver, state.time, dt, false),
                 telemetry::SolveOrder::Directional,
                 augmented_len,
                 1,
@@ -5929,7 +6004,7 @@ fn solve_ode_segment_directional(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             recorded(
-                drive_generic_ode_segment(&mut solver, state.time, dt),
+                drive_generic_ode_segment(&mut solver, state.time, dt, false),
                 telemetry::SolveOrder::Directional,
                 augmented_len,
                 1,
@@ -5945,7 +6020,7 @@ fn solve_ode_segment_directional(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             recorded(
-                drive_generic_ode_segment(&mut solver, state.time, dt),
+                drive_generic_ode_segment(&mut solver, state.time, dt, false),
                 telemetry::SolveOrder::Directional,
                 augmented_len,
                 1,
@@ -8212,6 +8287,7 @@ fn solve_ode_segment_second_order(
     order: telemetry::SolveOrder,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
 ) -> Result<OdeStateSecondOrder> {
+    let reads_time = rhs_reads_time(ode, smooth);
     if method == GenericOdeSolverMethod::Auto {
         return solve_with_auto_fallback(method, |m| {
             solve_ode_segment_second_order(
@@ -8560,7 +8636,7 @@ fn solve_ode_segment_second_order(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             recorded(
-                drive_generic_ode_segment(&mut solver, state.time, dt),
+                drive_generic_ode_segment(&mut solver, state.time, dt, reads_time),
                 order,
                 augmented_len,
                 1,
@@ -8576,7 +8652,7 @@ fn solve_ode_segment_second_order(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             recorded(
-                drive_generic_ode_segment(&mut solver, state.time, dt),
+                drive_generic_ode_segment(&mut solver, state.time, dt, reads_time),
                 order,
                 augmented_len,
                 1,
@@ -8592,7 +8668,7 @@ fn solve_ode_segment_second_order(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             recorded(
-                drive_generic_ode_segment(&mut solver, state.time, dt),
+                drive_generic_ode_segment(&mut solver, state.time, dt, reads_time),
                 order,
                 augmented_len,
                 1,
@@ -10934,6 +11010,7 @@ fn solve_ode_segment_higher_order(
     tolerances: GenericOdeTolerances,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
 ) -> Result<OdeStateHigherOrder> {
+    let reads_time = rhs_reads_time(ode, smooth);
     if method == GenericOdeSolverMethod::Auto {
         return solve_with_auto_fallback(method, |m| {
             solve_ode_segment_higher_order(
@@ -11222,9 +11299,13 @@ fn solve_ode_segment_higher_order(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             recorded(
-                drive_generic_ode_segment_watched(&mut solver, state.time, dt, |solver| {
-                    JetNewton::after_step(&watched_newton, solver.get_statistics())
-                }),
+                drive_generic_ode_segment_watched(
+                    &mut solver,
+                    state.time,
+                    dt,
+                    reads_time,
+                    |solver| JetNewton::after_step(&watched_newton, solver.get_statistics()),
+                ),
                 telemetry::SolveOrder::Higher,
                 augmented_len,
                 1,
@@ -11240,9 +11321,13 @@ fn solve_ode_segment_higher_order(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             recorded(
-                drive_generic_ode_segment_watched(&mut solver, state.time, dt, |solver| {
-                    JetNewton::after_step(&watched_newton, solver.get_statistics())
-                }),
+                drive_generic_ode_segment_watched(
+                    &mut solver,
+                    state.time,
+                    dt,
+                    reads_time,
+                    |solver| JetNewton::after_step(&watched_newton, solver.get_statistics()),
+                ),
                 telemetry::SolveOrder::Higher,
                 augmented_len,
                 1,
@@ -11258,7 +11343,7 @@ fn solve_ode_segment_higher_order(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             recorded(
-                drive_generic_ode_segment(&mut solver, state.time, dt),
+                drive_generic_ode_segment(&mut solver, state.time, dt, reads_time),
                 telemetry::SolveOrder::Higher,
                 augmented_len,
                 1,
@@ -13057,6 +13142,7 @@ mod tests {
         let (y, s) = drive_generic_ode_sensitivity_run(
             &mut problem.tsit45_sens().unwrap(),
             &[sensitivity_stop],
+            false,
         )
         .unwrap();
         let t = sensitivity_stop;
@@ -13094,6 +13180,7 @@ mod tests {
         let (y, s) = drive_generic_ode_sensitivity_run(
             &mut problem.bdf_sens::<LS>().unwrap(),
             &[sensitivity_stop],
+            false,
         )
         .unwrap();
         let t = sensitivity_stop;
@@ -13228,9 +13315,12 @@ mod tests {
             .build()
             .unwrap();
         let times = [0.25, 1.0, 4.0];
-        let (fresh_y, fresh_s) =
-            drive_generic_ode_sensitivity_run(&mut problem.bdf_sens::<LS>().unwrap(), &times)
-                .unwrap();
+        let (fresh_y, fresh_s) = drive_generic_ode_sensitivity_run(
+            &mut problem.bdf_sens::<LS>().unwrap(),
+            &times,
+            false,
+        )
+        .unwrap();
 
         let mut solver = problem.bdf_sens::<LS>().unwrap();
         let built = solver.state().ds[0].clone();
@@ -13238,7 +13328,7 @@ mod tests {
         rollback.restart_with_sensitivities(&mut solver, rollback.start_step);
         assert_eq!(solver.state().ds[0][0], built[0]);
         assert!(built[0] != 0.0);
-        let (y, s) = drive_generic_ode_sensitivity_run(&mut solver, &times).unwrap();
+        let (y, s) = drive_generic_ode_sensitivity_run(&mut solver, &times, false).unwrap();
         let (y0, p) = (3.0, 2.0);
         for (col, &t) in times.iter().enumerate() {
             let exact = y0 / (1.0 + p * y0 * t);
@@ -18444,7 +18534,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
 
         let as_diffsol_ships = problem();
         let mut solver = as_diffsol_ships.bdf::<LS>().unwrap();
-        let stopped = drive_generic_ode_segment(&mut solver, 0.0, 2.0).unwrap_err();
+        let stopped = drive_generic_ode_segment(&mut solver, 0.0, 2.0, false).unwrap_err();
         assert!(
             stopped
                 .to_string()
@@ -18455,7 +18545,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         let mut as_solved_here = problem();
         generic_ode_solver_options(&mut as_solved_here, GenericOdeSolverMethod::Bdf);
         let mut solver = as_solved_here.bdf::<LS>().unwrap();
-        drive_generic_ode_segment(&mut solver, 0.0, 2.0).unwrap();
+        drive_generic_ode_segment(&mut solver, 0.0, 2.0, false).unwrap();
         let statistics = solver.get_statistics();
         assert!(
             statistics.number_of_nonlinear_solver_fails > 50,
