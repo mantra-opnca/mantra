@@ -359,6 +359,36 @@ impl ClockLeaf {
         }
     }
 
+    /// The clock as authored, unit included, for `inspect-model`'s `reads.clocks` (issue #303).
+    pub fn report(&self) -> serde_json::Value {
+        let unit = |unit: &Unit| serde_json::to_value(unit).expect("a unit serializes");
+        match self {
+            Self::Time { unit: u } => serde_json::json!({"op": "time", "unit": unit(u)}),
+            Self::Anchored { direction, clock } => {
+                let mut value = serde_json::to_value(clock).expect("a clock serializes");
+                if let Some(map) = value.as_object_mut() {
+                    map.insert("op".into(), direction.op().into());
+                }
+                value
+            }
+            Self::Nominal { unit: u } => serde_json::json!({"op": "nominal_time", "unit": unit(u)}),
+            Self::RegimenCycle { series, unit: u } => serde_json::json!({
+                "op": "regimen_cycle_time", "series": series, "unit": unit(u)}),
+            Self::Calendar {
+                projection,
+                unit: u,
+            } => serde_json::json!({"op": "calendar", "projection": projection, "unit": unit(u)}),
+            Self::Phase {
+                inner,
+                period,
+                origin,
+                range,
+            } => serde_json::json!({
+                "op": "phase", "clock": inner.report(), "period": period, "origin": origin,
+                "range": range}),
+        }
+    }
+
     /// The canonical definition the slots are keyed by. A unit changes no slot: every clock unit
     /// equals the events' time unit in scale.
     fn key(&self) -> serde_json::Value {
@@ -569,6 +599,17 @@ impl CompiledClock {
     /// The clock as authored, for messages.
     pub fn describe(&self) -> String {
         self.leaf.describe()
+    }
+
+    /// The clock as authored, with every context a read of it is evaluated in and the contexts
+    /// where a read is not guarded by its own `has_time_anchor` (issue #303, `inspect-model`).
+    pub fn report(&self) -> serde_json::Value {
+        let mut value = self.leaf.report();
+        if let Some(map) = value.as_object_mut() {
+            map.insert("contexts".into(), serde_json::json!(self.contexts));
+            map.insert("unguarded".into(), serde_json::json!(self.unguarded));
+        }
+        value
     }
 }
 

@@ -575,6 +575,16 @@ impl StoppingArgs {
     }
 }
 
+/// What a plan reads of time (issue #303), for `inspect-model`: whether it reads the literal event
+/// time and in which units, and every distinct clock it reads, as authored, with the contexts it
+/// is read in and those where a read is unguarded.
+fn clock_reads(plan: &model::ExecutableModelPlan) -> serde_json::Value {
+    json!({
+        "time": {"read": plan.reads_time, "units": plan.time_leaf_units},
+        "clocks": plan.clocks.iter().map(|clock| clock.report()).collect::<Vec<_>>(),
+    })
+}
+
 /// Parses one `--generic-ode-solver-*` CLI value into a `GenericOdeSolverMethod` (issue #137).
 /// `--optimizer` accepts every spelling the library parses (`OptimizerKind::from_str`); the
 /// spellings the catalog does not advertise are accepted but left out of the help text.
@@ -3816,7 +3826,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             let migration = loaded.migration;
             let package = loaded.package;
             let plan = package.compile().map_err(anyhow::Error::msg)?;
-            let report = json!({"schema_version":package.schema_version,"scientific_model":package.scientific_model.id,"semantic_hash":package.semantic_hash().map_err(anyhow::Error::msg)?,"capability_requirements":package.capability_requirements,"migration":migration,"random_effect_transforms":package.scientific_model.random_effect_transforms,"mu_reference":plan.mu_reference,"execution":ctx.execution_summary(&plan)});
+            let report = json!({"schema_version":package.schema_version,"scientific_model":package.scientific_model.id,"semantic_hash":package.semantic_hash().map_err(anyhow::Error::msg)?,"capability_requirements":package.capability_requirements,"migration":migration,"random_effect_transforms":package.scientific_model.random_effect_transforms,"mu_reference":plan.mu_reference,"reads":clock_reads(&plan),"execution":ctx.execution_summary(&plan)});
             ctx.write_json(&report, output.as_deref())?;
         }
         Command::Compose {
