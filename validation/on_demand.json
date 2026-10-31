@@ -816,6 +816,12 @@
   },
   "weak-direction-probes-outcomes": {
    "class": "heavy"
+  },
+  "clocks-replicates": {
+   "class": "heavy"
+  },
+  "clocks-replicates-smoke": {
+   "class": "core"
   }
  }
 }

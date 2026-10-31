@@ -77,8 +77,8 @@ def kink_amount(t, k, tau):
     return a
 
 
-def simulate(amount):
-    rng = np.random.default_rng(SEED)
+def simulate(amount, seed=SEED):
+    rng = np.random.default_rng(seed)
     records = []
     row = 0
     for subject in range(1, SUBJECTS + 1):
@@ -152,9 +152,9 @@ def write_json(path, value):
     path.write_bytes((json.dumps(value, indent=1) + "\n").encode())
 
 
-def fit(root, model, output, events=EVENTS, check=True):
+def fit(root, model, output, events=EVENTS, check=True, extra=()):
     completed = subprocess.run(["./target/release/mantra", "fit", str(model), str(events),
-                                "--output", str(output)], cwd=root, check=check,
+                                "--output", str(output), *extra], cwd=root, check=check,
                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     return completed.returncode, completed.stderr.strip()
 

@@ -2051,6 +2051,13 @@
    ],
    "command": "python3 validation/scripts/clocks_switch_recovery.py .",
    "seconds": 60.0
+  },
+  {
+   "command": "just clocks-replicates-smoke",
+   "seconds": 70.0,
+   "after": [
+    316
+   ]
   }
  ],
  "epilogue": [

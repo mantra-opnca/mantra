@@ -772,5 +772,13 @@
   "script": "clocks_switch_recovery.py",
   "args": [],
   "write": false
+ },
+ {
+  "script": "render_clocks_replicates.py",
+  "args": [
+   "--mode",
+   "smoke"
+  ],
+  "write": true
  }
 ]

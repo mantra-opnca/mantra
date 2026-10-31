@@ -1200,6 +1200,21 @@ frem-longitudinal-recovery:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/frem_longitudinal_evidence.py . --mode full
     python3 validation/scripts/render_frem_longitudinal.py . --page recovery --mode full
 
+# Replicated recovery of a switch instant that moves with the parameters (issue #303, Stage 7),
+# the smoke tier: one replicate per arm, validation/clocks/replicates/README.smoke.md. About 70 s.
+clocks-replicates-smoke:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/clocks_switch_replicates.py . --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_clocks_replicates.py . --mode smoke
+
+# On demand (issue #303, Stage 7): the full tier, 100 replicates per arm,
+# validation/clocks/replicates/README.md. About 25 min on 8 workers. Run it on a clean tree
+# (`just on-demand clocks-replicates`) and commit the report.
+clocks-replicates:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/clocks_switch_replicates.py . --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_clocks_replicates.py . --mode full
+
 # Categorical FREM exactness (issue #302), every commit: a nominal covariate's joint objective
 # against an independent finite-mixture oracle, what each wrong objective would report, ordinal
 # covariates' term against the oracle's conditioning and the Laplace gap, Genz's bivariate normal
@@ -1697,6 +1712,8 @@ validation-serial:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/clocks_evidence.py .
     # Issue #303, Stage 5: recovery of a switch instant that moves with the parameters.
     python3 validation/scripts/clocks_switch_recovery.py .
+    # Issue #303, Stage 7: the same recovery replicated, the smoke tier (validation/clocks/replicates/).
+    just clocks-replicates-smoke
     python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/evidence_age.py . --record-validation

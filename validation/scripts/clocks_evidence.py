@@ -33,6 +33,7 @@ CURVES_FIGURE = LAYER / "assets" / "clocks_curves.svg"
 DECLARED_FIGURE = LAYER / "assets" / "clocks_declared.svg"
 ERRORS_FIGURE = LAYER / "assets" / "clocks_errors.svg"
 SWITCH_FIGURE = LAYER / "assets" / "clocks_switch.svg"
+PREHISTORY_FIGURE = LAYER / "assets" / "clocks_prehistory.svg"
 
 ORDER = 4
 # Tolerances, relative to the largest |amount| on the grid (the README states them).
@@ -387,6 +388,143 @@ SWITCHES = {
 }
 
 
+# --- Signed prehistory (Stage 7): a scipy forward reference -------------------------------
+#
+# `fixtures/prehistory.*.json`, in days: a neonate born at -60 d, where its state starts; a course
+# of 100 mg at -42, -35 and -28 d, a new course at 0, 7 and 14 d; clearance matures with the
+# postmenstrual age `GA + time_since(birth)`: `dA/dt = -(CL exp(eta) / V) F A`,
+# `F = r^3 / (1 + r^3)`, `r = PMA / TM50`. The `eta` derivatives of orders 1-4 obey
+# `S_n' = -u sum_k C(n, k) S_k` with `u = (CL exp(eta) / V) F`, since every eta derivative of `u`
+# is `u`; a dose moves only the amount. Integrated by `scipy.integrate.solve_ivp` (DOP853) piece by
+# piece between doses: no MANTRA code and no closed form shared with the engine.
+
+PREHISTORY = {"CL": 1.5, "V": 10.0, "TM50": 330.0, "GA": 280.0, "BIRTH": -60.0, "END": 28.0}
+PREHISTORY_DOSES = [-42.0, -35.0, -28.0, 0.0, 7.0, 14.0]
+_PREHISTORY_CACHE = {}
+
+
+def prehistory_solution(eta, birth, start, doses):
+    """Dense pieces `(t0, t1, sol)` of the amount and its eta derivatives from `start`."""
+    from scipy.integrate import solve_ivp
+
+    key = (eta, birth, start, tuple(doses))
+    if key in _PREHISTORY_CACHE:
+        return _PREHISTORY_CACHE[key]
+    p = PREHISTORY
+
+    def rhs(t, y):
+        r = (p["GA"] + (t - birth)) / p["TM50"]
+        u = p["CL"] * math.exp(eta) / p["V"] * r ** 3 / (1.0 + r ** 3)
+        return [-u * sum(math.comb(n, k) * y[k] for k in range(n + 1)) for n in range(ORDER + 1)]
+
+    cuts = [start] + [d for d in doses if d > start] + [p["END"]]
+    state = [0.0] * (ORDER + 1)
+    pieces = []
+    for t0, t1 in zip(cuts, cuts[1:]):
+        if t0 in doses:
+            state[0] += 100.0
+        sol = solve_ivp(rhs, (t0, t1), state, method="DOP853", rtol=1e-12, atol=1e-12,
+                        dense_output=True)
+        pieces.append((t0, t1, sol.sol))
+        state = list(sol.y[:, -1])
+    _PREHISTORY_CACHE[key] = pieces
+    return pieces
+
+
+def prehistory_at(t, eta, birth, start, doses):
+    # A record at a dose's instant is ordered after it, so each piece is `[t0, t1)`.
+    for t0, t1, sol in prehistory_solution(eta, birth, start, doses):
+        if t0 <= t < t1 or t == t1 == PREHISTORY["END"]:
+            derivatives = sol(t)
+            return Jet([derivatives[n] / math.factorial(n) for n in range(ORDER + 1)])
+    return Jet.constant(0.0)
+
+
+def prehistory(t, eta):
+    return prehistory_at(t, eta, PREHISTORY["BIRTH"], PREHISTORY["BIRTH"], PREHISTORY_DOSES)
+
+
+def prehistory_age_from_origin(t, eta):
+    """The wrong clock: the age counted from the origin, as if the subject were born at 0."""
+    return prehistory_at(t, eta, 0.0, PREHISTORY["BIRTH"], PREHISTORY_DOSES).c[0]
+
+
+def prehistory_state_from_origin(t, eta):
+    """The wrong timeline: the state started at the origin, the prior course never given."""
+    return prehistory_at(t, eta, PREHISTORY["BIRTH"], 0.0, PREHISTORY_DOSES).c[0]
+
+
+# --- The one time, execution invariance, units, trajectories (Stage 7) ---------------------
+
+# `fixtures/one_value.*.json`: doses of `DRATE * time` at 2 and 12 h eliminated at `K exp(eta)`;
+# the output `time - T` of a clock state `dT/dt = 1` started with the state; a likelihood whose
+# `observed_nll` at an observation `3 t` is `0.5 (t / 1.5)^2 + ln 1.5`.
+ONE_VALUE = {"K": 0.2, "DRATE": 10.0, "DOSES": [2.0, 12.0], "SIG": 1.5}
+
+
+def one_value_amount(t, eta):
+    k = ONE_VALUE["K"] * math.exp(eta)
+    return sum(ONE_VALUE["DRATE"] * d * math.exp(-k * (t - d)) for d in ONE_VALUE["DOSES"] if d <= t)
+
+
+def time_from_nll(nll):
+    """The time the likelihood read, from its value."""
+    sig = ONE_VALUE["SIG"]
+    return sig * math.sqrt(2.0 * (nll - math.log(sig)))
+
+
+def sine_segment_local(t, eta, stops):
+    """The wrong clock for execution: the sine system's time counted from the last stop of the
+    solve (every record and dose), the segment-local coordinate an integrator restarts from."""
+    k = K_SINE * math.exp(eta)
+    total = 0.0
+    for d in (0.0, 12.0):
+        if d > t:
+            continue
+        cuts = sorted({d, t, *(x for x in stops if d < x < t)})
+        integral = sum((b - a) + AMP * (1.0 - math.cos(W * (b - a))) / W
+                       for a, b in zip(cuts, cuts[1:]))
+        total += 100.0 * math.exp(-k * integral)
+    return total
+
+
+def sine_read_in_minutes(t, eta):
+    """The wrong unit: the sine system's clock read in minutes by dynamics written in hours."""
+    k = K_SINE * math.exp(eta)
+    scale = 60.0 * W
+    total = 0.0
+    for d in (0.0, 12.0):
+        if d <= t:
+            integral = (t - d) + AMP * (math.cos(scale * d) - math.cos(scale * t)) / scale
+            total += 100.0 * math.exp(-k * integral)
+    return total
+
+
+# The trajectory model of Stage 6: `dA/dt = -K A`, the output `A / V + B time_since(last dose)`,
+# 100 at 0 and 12 h, typical subject, the window 0-24 h.
+TRAJECTORY = {"K": 0.2, "V": 10.0, "B": 0.05, "DOSES": [0.0, 12.0], "END": 24.0}
+
+
+def trajectory_concentration(t, include_dose_at_t):
+    p = TRAJECTORY
+    return sum(100.0 / p["V"] * math.exp(-p["K"] * (t - d)) for d in p["DOSES"]
+               if d < t or (include_dose_at_t and d == t))
+
+
+def trajectory_expected():
+    p = TRAJECTORY
+    auc = sum(100.0 / p["V"] * (1.0 - math.exp(-p["K"] * (p["END"] - d))) / p["K"]
+              for d in p["DOSES"]) + p["B"] * (0.5 * 12.0 ** 2 + 0.5 * 12.0 ** 2)
+    return {"auc": auc,
+            "left": trajectory_concentration(12.0, False) + p["B"] * 12.0,
+            "right": trajectory_concentration(12.0, True)}
+
+
+# What each metric would read with the clock on its own declared side (`after`) at a `before`
+# read: the left limit then counts from the dose at 12, not from the one at 0.
+TRAJECTORY_CONTROL = {"left": lambda: trajectory_concentration(12.0, False)}
+
+
 SYSTEMS = {
     # name: (engine section, oracle, wrong-clock control, control's name, what it shows)
     "sine": ("literal_time", sine_literal, sine_reorigined, "time re-origined at each dose",
@@ -406,6 +544,9 @@ SYSTEMS = {
     "calendar_input": ("declared", calendar_input, calendar_naive,
                        "`(20 + time) mod 24`, no zone",
                        "`dA/dt = R e^eta c calendar(time_of_day)`"),
+    "prehistory": ("signed", prehistory, prehistory_age_from_origin,
+                   "the age counted from the origin",
+                   "`dA/dt = -(CL / V) F(GA + time_since(birth)) A`, from a state start at -60 d"),
 }
 FIRST_FIGURE = ["sine", "delayed", "after_dose", "redosed"]
 DECLARED = ["phase_input", "regimen_input", "age_input", "calendar_input"]
@@ -618,6 +759,74 @@ def compare(engine):
                                    for n in (1, 2)},
         }
     out["switch"] = switch
+    data = engine["signed"]["prehistory"]
+    exact = [prehistory(t, data["eta"]).c[0] for t in data["time"]]
+    out["prehistory"]["state_control_separation"] = max(
+        abs(prehistory_state_from_origin(t, data["eta"]) - e)
+        for t, e in zip(data["time"], exact)) / max(abs(e) for e in exact)
+    one = engine["one_value"]
+    out["one_value"] = [{
+        "state_start": run["state_start"],
+        "backend": run["backend"],
+        "gap": max(abs(g - run["state_start"]) for g in run["gap"]),
+        "amount": max(abs(a - one_value_amount(t, one["eta"]))
+                      for a, t in zip(run["amount"], run["time"]))
+        / max(one_value_amount(t, one["eta"]) for t in run["time"]),
+        "likelihood_time": max(abs(time_from_nll(n) - t)
+                               for n, t in zip(run["observed_nll"], run["time"])),
+    } for run in one["runs"]]
+    invariance = []
+    for case in engine["invariance"]:
+        scale = max(abs(v) for v in case["value"])
+        scale_d1 = max(abs(v) for v in case["d1"])
+        for variant in case["variants"]:
+            invariance.append({
+                "system": case["system"],
+                "change": variant["change"],
+                "clock_stops": [case["clock_stops"], variant["clock_stops"]],
+                "records": [case["records"], variant["records"]],
+                "value": max(abs(a - b) for a, b in zip(variant["value"], case["value"])) / scale,
+                "d1": max(abs(a - b) for a, b in zip(variant["d1"], case["d1"])) / scale_d1,
+            })
+    sine = next(c for c in engine["invariance"] if c["system"] == "sine")
+    stops = next(v for v in sine["variants"] if v["change"] == "40 more records")["record_times"]
+    exact = [sine_literal(t, sine["eta"]).c[0] for t in sine["time"]]
+    out["invariance"] = {
+        "changes": invariance,
+        "segment_local_control": max(abs(sine_segment_local(t, sine["eta"], stops) - e)
+                                     for t, e in zip(sine["time"], exact))
+        / max(abs(e) for e in exact),
+    }
+    units = engine["units"]
+    native = units["native_hours"]
+
+    def change(run):
+        return (None if "refusal" in run else
+                max(abs(a - b) for a, b in zip(run["value"], native["value"]))
+                / max(abs(b) for b in native["value"]))
+
+    exact = [sine_literal(t, units["eta"]).c[0] for t in native["time"]]
+    out["units"] = {
+        "native": max(abs(a - e) for a, e in zip(native["value"], exact)) / max(exact),
+        "converted_to_hours": change(units["converted_to_hours"]),
+        "times_equal": units["converted_to_hours"].get("time") == native["time"],
+        "kept_in_minutes_refused": "a clock is never converted at run time"
+        in units["kept_in_minutes"].get("refusal", ""),
+        "model_in_minutes": change(units["model_in_minutes"]),
+        "minutes_as_hours_control": max(abs(sine_read_in_minutes(t, units["eta"]) - e)
+                                        for t, e in zip(native["time"], exact)) / max(exact),
+    }
+    expected = trajectory_expected()
+    out["trajectory"] = {
+        backend: {metric: {"error": abs(m["value"] - expected[metric]) / abs(expected[metric]),
+                           "status": m["status"]}
+                  for metric, m in metrics.items()}
+        for backend, metrics in engine["trajectory"].items()
+    }
+    out["trajectory"]["control"] = {
+        metric: abs(control() - expected[metric]) / abs(expected[metric])
+        for metric, control in TRAJECTORY_CONTROL.items()
+    }
     out["refusals"] = {row["case"]: REFUSALS[row["case"]] in row["message"]
                        for row in engine["refusals"]}
     return out
@@ -678,6 +887,47 @@ def verify(engine, agreement):
             failures.append(f"refusal `{case}` does not name its reason")
     if set(agreement["refusals"]) != set(REFUSALS):
         failures.append("the refusals are not the expected set")
+    if agreement["prehistory"]["state_control_separation"] < SEPARATION:
+        failures.append("prehistory: starting the state at the origin does not separate")
+    for run in agreement["one_value"]:
+        where = f"one value from {run['state_start']:g} on {run['backend']}"
+        if run["gap"] > 1e-9:
+            failures.append(f"{where}: `time - T` is not the state start ({run['gap']:.2e})")
+        if run["amount"] > TOLERANCE["value"]:
+            failures.append(f"{where}: the dose value read a wrong time ({run['amount']:.2e})")
+        if run["likelihood_time"] > 1e-12:
+            failures.append(f"{where}: the likelihood read a wrong time ({run['likelihood_time']:.2e})")
+    if len(agreement["one_value"]) != 4:
+        failures.append("the one-value runs are not the expected set")
+    for row in agreement["invariance"]["changes"]:
+        where = f"invariance {row['system']}, {row['change']}"
+        bound = 1e-12 if "(matrix exponential)" in row["change"] else 1.0
+        if row["value"] > min(bound, TOLERANCE["value"]) or row["d1"] > min(bound, TOLERANCE["d1"]):
+            failures.append(f"{where}: {row['value']:.2e} / {row['d1']:.2e}")
+        if "inert clock" in row["change"] and row["clock_stops"][1] <= row["clock_stops"][0]:
+            failures.append(f"{where}: the inert clock added no stop")
+        if "more records" in row["change"] and row["records"][1] <= row["records"][0]:
+            failures.append(f"{where}: no record was added")
+    if agreement["invariance"]["segment_local_control"] < SEPARATION:
+        failures.append("invariance: the segment-local clock does not separate")
+    units = agreement["units"]
+    if units["native"] > TOLERANCE["value"]:
+        failures.append(f"units: the native run is off the closed form ({units['native']:.2e})")
+    if not units["times_equal"] or units["converted_to_hours"] is None \
+            or units["converted_to_hours"] > 1e-12:
+        failures.append("units: the binding's conversion to hours does not give the native run")
+    if not units["kept_in_minutes_refused"]:
+        failures.append("units: events in minutes are not refused for a clock in hours")
+    if units["model_in_minutes"] is None or units["model_in_minutes"] > TOLERANCE["value"]:
+        failures.append("units: the model re-declared in minutes does not give the native run")
+    if units["minutes_as_hours_control"] < SEPARATION:
+        failures.append("units: a clock read in the wrong unit does not separate")
+    for backend, bound in (("matrix_exponential", 1e-9), ("integrator", 1e-5)):
+        for metric, result in agreement["trajectory"][backend].items():
+            if result["status"] != "ok" or result["error"] > bound:
+                failures.append(f"trajectory {backend} {metric}: {result}")
+    if min(agreement["trajectory"]["control"].values()) < SEPARATION:
+        failures.append("trajectory: the clock on its own side does not separate")
     if failures:
         raise SystemExit("validation/clocks:\n  " + "\n  ".join(failures))
 
@@ -807,7 +1057,79 @@ def refusals_block(engine):
     )
 
 
+def one_value_block(engine, agreement):
+    rows = [[f"{run['state_start']:g} h", run["backend"].replace("_", " "),
+             sci(run["gap"]), sci(run["amount"]), sci(run["likelihood_time"])]
+            for run in agreement["one_value"]]
+    return table(
+        ["State start", "Backend", "`time - T` against the state start",
+         "Amount (the dose values `DRATE time`) against the closed form",
+         "Time the likelihood read against the record's"],
+        ["---:", "---", "---:", "---:", "---:"],
+        rows,
+    )
+
+
+def invariance_block(engine, agreement):
+    rows = [[f"`{row['system']}`", row["change"],
+             f"{row['clock_stops'][0]} → {row['clock_stops'][1]}",
+             f"{row['records'][0]} → {row['records'][1]}",
+             sci(row["value"]), sci(row["d1"])]
+            for row in agreement["invariance"]["changes"]]
+    rows.append(["`sine`", "control: the time counted from the last stop of the solve", "", "",
+                 sci(agreement["invariance"]["segment_local_control"]), ""])
+    return table(
+        ["System", "Change to the execution", "Clock stops", "Records",
+         "Largest change of the value", "of d/d eta"],
+        ["---", "---", "---:", "---:", "---:", "---:"],
+        rows,
+    )
+
+
+def units_block(engine, agreement):
+    units = agreement["units"]
+    refusal = engine["units"]["kept_in_minutes"].get("refusal", "accepted")
+    return table(
+        ["Events (a CSV with TIME in minutes) and model", "Result"],
+        ["---", "---"],
+        [["bound to hours (`factor` 1/60), the model in hours",
+          f"event times equal the native document's: {'yes' if units['times_equal'] else 'no'}; "
+          f"largest change of the prediction {sci(units['converted_to_hours'])}"],
+         ["kept in minutes, the model in hours", f"refused: {refusal}"],
+         ["kept in minutes, the model re-declared in minutes (rates per minute, every clock "
+          "`min`)", f"largest change of the prediction {sci(units['model_in_minutes'])}"],
+         ["control: the clock read in minutes by dynamics written in hours",
+          f"distance from the closed form {sci(units['minutes_as_hours_control'])}"]],
+    )
+
+
+def trajectory_block(engine, agreement):
+    expected = trajectory_expected()
+    names = {"auc": "integral 0-24 h", "left": "value at 12 h, `before`",
+             "right": "value at 12 h, `after`"}
+    rows = []
+    for metric in ("auc", "left", "right"):
+        cells = [names[metric], f"{expected[metric]:.10g}"]
+        for backend in ("matrix_exponential", "integrator"):
+            result = agreement["trajectory"][backend][metric]
+            cells.append(f"{engine['trajectory'][backend][metric]['value']:.10g} "
+                         f"({result['status']}, {sci(result['error'])})")
+        control = agreement["trajectory"]["control"].get(metric)
+        cells.append(sci(control) if control is not None else "—")
+        rows.append(cells)
+    return table(
+        ["Metric", "Closed form", "Matrix exponential (status, error)", "Integrator (same)",
+         "Control: the clock's own side, distance"],
+        ["---", "---:", "---:", "---:", "---:"],
+        rows,
+    )
+
+
 BLOCKS = {
+    "clocks-one-value": lambda e, a: one_value_block(e, a),
+    "clocks-invariance": lambda e, a: invariance_block(e, a),
+    "clocks-units": lambda e, a: units_block(e, a),
+    "clocks-trajectory": lambda e, a: trajectory_block(e, a),
     "clocks-agreement": lambda e, a: agreement_block(e, a),
     "clocks-origin-shift": lambda e, a: shift_block(e, a),
     "clocks-records-selection": lambda e, a: records_block(e, "selection", SELECTION_TIMES),
@@ -918,6 +1240,37 @@ def plot_switch(root, engine):
     plt.close(figure)
 
 
+def plot_prehistory(root, engine):
+    import matplotlib.pyplot as plt
+    import dashboard_style
+
+    dashboard_style.use()
+    data = engine["signed"]["prehistory"]
+    eta = data["eta"]
+    fine = [-60.0 + i * 0.05 for i in range(1, 1761)]
+    figure, axis = plt.subplots(figsize=(11, 4.2))
+    axis.plot(fine, [prehistory(t, eta).c[0] for t in fine], color=dashboard_style.TEAL,
+              linewidth=1.6, label="scipy reference")
+    axis.plot(fine, [prehistory_age_from_origin(t, eta) for t in fine],
+              color=dashboard_style.ORANGE, linewidth=1.2, linestyle="--",
+              label="wrong clock: the age counted from the origin")
+    axis.plot(fine, [prehistory_state_from_origin(t, eta) for t in fine],
+              color=dashboard_style.TEXT_MUTED, linewidth=1.2, linestyle=":",
+              label="wrong timeline: the state started at the origin")
+    axis.plot(data["time"][::2], data["steppers"]["bdf"]["value"][::2], "o",
+              color=dashboard_style.PURPLE, markersize=2.5, label="MANTRA (bdf)")
+    axis.axvline(0.0, color=dashboard_style.TEXT_MUTED, linewidth=0.8)
+    axis.set_xlabel("event time (d); birth and the state start at -60 d, the origin at 0")
+    axis.set_ylabel("amount (mg)")
+    axis.set_title("Signed prehistory: a prior course before the origin, maturation from birth",
+                   fontsize=10)
+    axis.legend(fontsize=7)
+    axis.grid(True)
+    figure.tight_layout()
+    figure.savefig(root / PREHISTORY_FIGURE)
+    plt.close(figure)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("root", nargs="?", default=".")
@@ -945,6 +1298,7 @@ def main():
     plot(root, engine, DECLARED, (2, 2), (11, 7), DECLARED_FIGURE)
     plot_errors(root, agreement)
     plot_switch(root, engine)
+    plot_prehistory(root, engine)
 
 
 if __name__ == "__main__":

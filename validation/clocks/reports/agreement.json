@@ -215,6 +215,34 @@
     },
     "control_separation": 0.05020613077237324
   },
+  "prehistory": {
+    "scale": 188.43264127951778,
+    "steppers": {
+      "bdf": {
+        "value": 6.608474433816727e-10,
+        "d1": 4.3048681986022015e-10
+      },
+      "rodas4": {
+        "value": 1.1126378405739267e-10,
+        "d1": 3.5118178680534354e-09
+      },
+      "rodas4_jet": {
+        "value": 1.107684511196614e-10,
+        "d1": 4.093826426937406e-10
+      },
+      "tsit45": {
+        "value": 1.5882630433344423e-13,
+        "d1": 7.288211799992427e-13
+      }
+    },
+    "higher": {
+      "d2": 1.3391156285342399e-09,
+      "d3": 5.708502450597918e-10,
+      "d4": 2.5679245033064297e-09
+    },
+    "control_separation": 0.21394458756131873,
+    "state_control_separation": 1.0
+  },
   "origin_shift": {
     "redosed": 2.3749848686462055e-15,
     "sine": 0.3045151344367373
@@ -444,6 +472,194 @@
         "d1": 10.811395908029581,
         "d2": 238.91102816549432
       }
+    }
+  },
+  "one_value": [
+    {
+      "state_start": 0.0,
+      "backend": "matrix_exponential",
+      "gap": 0.0,
+      "amount": 2.9013281971897415e-16,
+      "likelihood_time": 0.0
+    },
+    {
+      "state_start": 0.0,
+      "backend": "integrator",
+      "gap": 4.973799150320701e-14,
+      "amount": 4.303304367468881e-08,
+      "likelihood_time": 0.0
+    },
+    {
+      "state_start": -4.0,
+      "backend": "matrix_exponential",
+      "gap": 0.0,
+      "amount": 2.9013281971897415e-16,
+      "likelihood_time": 0.0
+    },
+    {
+      "state_start": -4.0,
+      "backend": "integrator",
+      "gap": 1.4210854715202004e-14,
+      "amount": 4.329573536965274e-08,
+      "likelihood_time": 0.0
+    }
+  ],
+  "invariance": {
+    "changes": [
+      {
+        "system": "sine",
+        "change": "40 more records",
+        "clock_stops": [
+          0,
+          0
+        ],
+        "records": [
+          96,
+          135
+        ],
+        "value": 1.0059723554592268e-10,
+        "d1": 2.4069346629980334e-10
+      },
+      {
+        "system": "sine",
+        "change": "an inert clock with 7 anchors",
+        "clock_stops": [
+          0,
+          7
+        ],
+        "records": [
+          96,
+          96
+        ],
+        "value": 2.7537371849838282e-11,
+        "d1": 8.500258372540732e-11
+      },
+      {
+        "system": "sine",
+        "change": "both",
+        "clock_stops": [
+          0,
+          7
+        ],
+        "records": [
+          96,
+          135
+        ],
+        "value": 1.1795272848345857e-10,
+        "d1": 2.716177673042452e-10
+      },
+      {
+        "system": "prehistory",
+        "change": "144 more records",
+        "clock_stops": [
+          0,
+          0
+        ],
+        "records": [
+          176,
+          320
+        ],
+        "value": 5.519163923034443e-10,
+        "d1": 5.705818908941142e-10
+      },
+      {
+        "system": "prehistory",
+        "change": "an inert clock with 6 anchors",
+        "clock_stops": [
+          0,
+          6
+        ],
+        "records": [
+          176,
+          176
+        ],
+        "value": 3.7724226209311414e-11,
+        "d1": 4.9602829474891195e-11
+      },
+      {
+        "system": "one_value",
+        "change": "the integrator in place of the matrix exponential",
+        "clock_stops": [
+          0,
+          0
+        ],
+        "records": [
+          16,
+          16
+        ],
+        "value": 8.426101796031025e-09,
+        "d1": 6.489790753301082e-08
+      },
+      {
+        "system": "one_value",
+        "change": "78 more records (matrix exponential)",
+        "clock_stops": [
+          0,
+          0
+        ],
+        "records": [
+          16,
+          94
+        ],
+        "value": 4.351992295784611e-16,
+        "d1": 8.357310112243382e-16
+      },
+      {
+        "system": "one_value",
+        "change": "78 more records (integrator)",
+        "clock_stops": [
+          0,
+          0
+        ],
+        "records": [
+          16,
+          94
+        ],
+        "value": 8.456531053096259e-09,
+        "d1": 6.499703662727399e-08
+      }
+    ],
+    "segment_local_control": 0.13863672589492593
+  },
+  "units": {
+    "native": 2.6542589127625596e-10,
+    "converted_to_hours": 0.0,
+    "times_equal": true,
+    "kept_in_minutes_refused": true,
+    "model_in_minutes": 1.9737172036062415e-10,
+    "minutes_as_hours_control": 0.13694937048630482
+  },
+  "trajectory": {
+    "integrator": {
+      "auc": {
+        "error": 6.730984929738552e-08,
+        "status": "ok"
+      },
+      "left": {
+        "error": 1.7083660624015738e-07,
+        "status": "ok"
+      },
+      "right": {
+        "error": 2.360660116429488e-08,
+        "status": "ok"
+      }
+    },
+    "matrix_exponential": {
+      "auc": {
+        "error": 5.467668932457122e-12,
+        "status": "ok"
+      },
+      "left": {
+        "error": 1.0312721215704072e-15,
+        "status": "ok"
+      },
+      "right": {
+        "error": 1.6286124511319103e-16,
+        "status": "ok"
+      }
+    },
+    "control": {
+      "left": 0.3980945779218914
     }
   },
   "refusals": {

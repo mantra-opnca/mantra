@@ -57,9 +57,9 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 |:--|--:|
 | affine | 14 |
 | affine, with constant input | 25 |
-| not affine | 58 |
+| not affine | 59 |
 | does not compile | 2 |
-| **total** | 99 |
+| **total** | 100 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
@@ -70,7 +70,7 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | nonlinear operation on the state | 4 |
 | coefficient reads a smooth covariate | 5 |
 | transit input | 9 |
-| term reads the event time | 8 |
+| term reads the event time | 9 |
 <!-- generated:affine-survey-reasons:end -->
 
 ![Survey of checked-in generic_ode packages](assets/affine_survey.svg)
@@ -100,6 +100,7 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `validation/clocks/fixtures/delayed_input.model.json` | 1 | not affine | term reads the event time in dA/dt |
 | `validation/clocks/fixtures/moving_switch.model.json` | 1 | not affine | term reads the event time in dA/dt |
 | `validation/clocks/fixtures/one_value.model.json` | 2 | affine, with constant input | 1 rates, 1 constant terms |
+| `validation/clocks/fixtures/prehistory.model.json` | 1 | not affine | term reads the event time in dA/dt |
 | `validation/clocks/fixtures/sine_elimination.model.json` | 1 | not affine | term reads the event time in dA/dt |
 | `validation/clocks/fixtures/switch_recovery_jump_smoothed_start.model.json` | 1 | not affine | term reads the event time in dA/dt |
 | `validation/clocks/fixtures/switch_recovery_jump_start.model.json` | 1 | not affine | term reads the event time in dA/dt |

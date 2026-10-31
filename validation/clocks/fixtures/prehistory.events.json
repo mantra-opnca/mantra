@@ -1,0 +1,1680 @@
+{
+ "schema_version": "mantra.events/v1alpha5",
+ "timeline": {
+  "origin": {
+   "name": "new_treatment",
+   "description": "the first dose of the new course; the subject was born 60 days earlier"
+  }
+ },
+ "units": {
+  "time": "d",
+  "amount": "mg",
+  "concentration": "mg/L"
+ },
+ "series": [
+  {
+   "id": "BIRTH",
+   "value": {
+    "type": "marker"
+   },
+   "missingness": {
+    "policy": "forbidden"
+   }
+  }
+ ],
+ "records": [
+  {
+   "time": -60.0,
+   "order": -1,
+   "kind": "state_start",
+   "subject": "1",
+   "source_row": 0
+  },
+  {
+   "time": -60.0,
+   "order": 0,
+   "kind": "series_event",
+   "series": "BIRTH",
+   "subject": "1",
+   "source_row": 1
+  },
+  {
+   "time": -59.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 2
+  },
+  {
+   "time": -59.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 3
+  },
+  {
+   "time": -58.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 4
+  },
+  {
+   "time": -58.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 5
+  },
+  {
+   "time": -57.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 6
+  },
+  {
+   "time": -57.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 7
+  },
+  {
+   "time": -56.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 8
+  },
+  {
+   "time": -56.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 9
+  },
+  {
+   "time": -55.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 10
+  },
+  {
+   "time": -55.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 11
+  },
+  {
+   "time": -54.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 12
+  },
+  {
+   "time": -54.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 13
+  },
+  {
+   "time": -53.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 14
+  },
+  {
+   "time": -53.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 15
+  },
+  {
+   "time": -52.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 16
+  },
+  {
+   "time": -52.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 17
+  },
+  {
+   "time": -51.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 18
+  },
+  {
+   "time": -51.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 19
+  },
+  {
+   "time": -50.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 20
+  },
+  {
+   "time": -50.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 21
+  },
+  {
+   "time": -49.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 22
+  },
+  {
+   "time": -49.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 23
+  },
+  {
+   "time": -48.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 24
+  },
+  {
+   "time": -48.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 25
+  },
+  {
+   "time": -47.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 26
+  },
+  {
+   "time": -47.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 27
+  },
+  {
+   "time": -46.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 28
+  },
+  {
+   "time": -46.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 29
+  },
+  {
+   "time": -45.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 30
+  },
+  {
+   "time": -45.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 31
+  },
+  {
+   "time": -44.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 32
+  },
+  {
+   "time": -44.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 33
+  },
+  {
+   "time": -43.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 34
+  },
+  {
+   "time": -43.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 35
+  },
+  {
+   "time": -42.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 36
+  },
+  {
+   "time": -42.0,
+   "order": 0,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0,
+   "subject": "1",
+   "source_row": 37
+  },
+  {
+   "time": -42.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 38
+  },
+  {
+   "time": -41.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 39
+  },
+  {
+   "time": -41.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 40
+  },
+  {
+   "time": -40.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 41
+  },
+  {
+   "time": -40.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 42
+  },
+  {
+   "time": -39.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 43
+  },
+  {
+   "time": -39.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 44
+  },
+  {
+   "time": -38.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 45
+  },
+  {
+   "time": -38.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 46
+  },
+  {
+   "time": -37.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 47
+  },
+  {
+   "time": -37.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 48
+  },
+  {
+   "time": -36.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 49
+  },
+  {
+   "time": -36.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 50
+  },
+  {
+   "time": -35.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 51
+  },
+  {
+   "time": -35.0,
+   "order": 0,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0,
+   "subject": "1",
+   "source_row": 52
+  },
+  {
+   "time": -35.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 53
+  },
+  {
+   "time": -34.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 54
+  },
+  {
+   "time": -34.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 55
+  },
+  {
+   "time": -33.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 56
+  },
+  {
+   "time": -33.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 57
+  },
+  {
+   "time": -32.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 58
+  },
+  {
+   "time": -32.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 59
+  },
+  {
+   "time": -31.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 60
+  },
+  {
+   "time": -31.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 61
+  },
+  {
+   "time": -30.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 62
+  },
+  {
+   "time": -30.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 63
+  },
+  {
+   "time": -29.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 64
+  },
+  {
+   "time": -29.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 65
+  },
+  {
+   "time": -28.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 66
+  },
+  {
+   "time": -28.0,
+   "order": 0,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0,
+   "subject": "1",
+   "source_row": 67
+  },
+  {
+   "time": -28.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 68
+  },
+  {
+   "time": -27.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 69
+  },
+  {
+   "time": -27.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 70
+  },
+  {
+   "time": -26.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 71
+  },
+  {
+   "time": -26.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 72
+  },
+  {
+   "time": -25.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 73
+  },
+  {
+   "time": -25.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 74
+  },
+  {
+   "time": -24.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 75
+  },
+  {
+   "time": -24.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 76
+  },
+  {
+   "time": -23.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 77
+  },
+  {
+   "time": -23.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 78
+  },
+  {
+   "time": -22.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 79
+  },
+  {
+   "time": -22.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 80
+  },
+  {
+   "time": -21.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 81
+  },
+  {
+   "time": -21.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 82
+  },
+  {
+   "time": -20.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 83
+  },
+  {
+   "time": -20.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 84
+  },
+  {
+   "time": -19.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 85
+  },
+  {
+   "time": -19.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 86
+  },
+  {
+   "time": -18.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 87
+  },
+  {
+   "time": -18.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 88
+  },
+  {
+   "time": -17.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 89
+  },
+  {
+   "time": -17.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 90
+  },
+  {
+   "time": -16.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 91
+  },
+  {
+   "time": -16.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 92
+  },
+  {
+   "time": -15.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 93
+  },
+  {
+   "time": -15.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 94
+  },
+  {
+   "time": -14.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 95
+  },
+  {
+   "time": -14.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 96
+  },
+  {
+   "time": -13.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 97
+  },
+  {
+   "time": -13.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 98
+  },
+  {
+   "time": -12.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 99
+  },
+  {
+   "time": -12.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 100
+  },
+  {
+   "time": -11.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 101
+  },
+  {
+   "time": -11.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 102
+  },
+  {
+   "time": -10.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 103
+  },
+  {
+   "time": -10.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 104
+  },
+  {
+   "time": -9.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 105
+  },
+  {
+   "time": -9.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 106
+  },
+  {
+   "time": -8.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 107
+  },
+  {
+   "time": -8.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 108
+  },
+  {
+   "time": -7.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 109
+  },
+  {
+   "time": -7.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 110
+  },
+  {
+   "time": -6.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 111
+  },
+  {
+   "time": -6.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 112
+  },
+  {
+   "time": -5.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 113
+  },
+  {
+   "time": -5.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 114
+  },
+  {
+   "time": -4.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 115
+  },
+  {
+   "time": -4.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 116
+  },
+  {
+   "time": -3.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 117
+  },
+  {
+   "time": -3.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 118
+  },
+  {
+   "time": -2.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 119
+  },
+  {
+   "time": -2.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 120
+  },
+  {
+   "time": -1.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 121
+  },
+  {
+   "time": -1.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 122
+  },
+  {
+   "time": -0.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 123
+  },
+  {
+   "time": 0.0,
+   "order": 0,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0,
+   "subject": "1",
+   "source_row": 124
+  },
+  {
+   "time": 0.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 125
+  },
+  {
+   "time": 0.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 126
+  },
+  {
+   "time": 1.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 127
+  },
+  {
+   "time": 1.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 128
+  },
+  {
+   "time": 2.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 129
+  },
+  {
+   "time": 2.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 130
+  },
+  {
+   "time": 3.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 131
+  },
+  {
+   "time": 3.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 132
+  },
+  {
+   "time": 4.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 133
+  },
+  {
+   "time": 4.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 134
+  },
+  {
+   "time": 5.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 135
+  },
+  {
+   "time": 5.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 136
+  },
+  {
+   "time": 6.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 137
+  },
+  {
+   "time": 6.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 138
+  },
+  {
+   "time": 7.0,
+   "order": 0,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0,
+   "subject": "1",
+   "source_row": 139
+  },
+  {
+   "time": 7.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 140
+  },
+  {
+   "time": 7.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 141
+  },
+  {
+   "time": 8.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 142
+  },
+  {
+   "time": 8.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 143
+  },
+  {
+   "time": 9.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 144
+  },
+  {
+   "time": 9.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 145
+  },
+  {
+   "time": 10.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 146
+  },
+  {
+   "time": 10.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 147
+  },
+  {
+   "time": 11.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 148
+  },
+  {
+   "time": 11.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 149
+  },
+  {
+   "time": 12.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 150
+  },
+  {
+   "time": 12.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 151
+  },
+  {
+   "time": 13.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 152
+  },
+  {
+   "time": 13.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 153
+  },
+  {
+   "time": 14.0,
+   "order": 0,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0,
+   "subject": "1",
+   "source_row": 154
+  },
+  {
+   "time": 14.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 155
+  },
+  {
+   "time": 14.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 156
+  },
+  {
+   "time": 15.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 157
+  },
+  {
+   "time": 15.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 158
+  },
+  {
+   "time": 16.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 159
+  },
+  {
+   "time": 16.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 160
+  },
+  {
+   "time": 17.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 161
+  },
+  {
+   "time": 17.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 162
+  },
+  {
+   "time": 18.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 163
+  },
+  {
+   "time": 18.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 164
+  },
+  {
+   "time": 19.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 165
+  },
+  {
+   "time": 19.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 166
+  },
+  {
+   "time": 20.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 167
+  },
+  {
+   "time": 20.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 168
+  },
+  {
+   "time": 21.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 169
+  },
+  {
+   "time": 21.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 170
+  },
+  {
+   "time": 22.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 171
+  },
+  {
+   "time": 22.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 172
+  },
+  {
+   "time": 23.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 173
+  },
+  {
+   "time": 23.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 174
+  },
+  {
+   "time": 24.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 175
+  },
+  {
+   "time": 24.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 176
+  },
+  {
+   "time": 25.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 177
+  },
+  {
+   "time": 25.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 178
+  },
+  {
+   "time": 26.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 179
+  },
+  {
+   "time": 26.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 180
+  },
+  {
+   "time": 27.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 181
+  },
+  {
+   "time": 27.5,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 182
+  },
+  {
+   "time": 28.0,
+   "order": 1,
+   "kind": "observation",
+   "endpoint": "DV",
+   "value": 1.0,
+   "subject": "1",
+   "source_row": 183
+  }
+ ]
+}

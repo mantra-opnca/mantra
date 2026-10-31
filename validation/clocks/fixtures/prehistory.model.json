@@ -1,0 +1,238 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "clocks-signed-prehistory",
+    "parameters": [
+      {
+        "id": "CLM",
+        "value": 1.5,
+        "unit": {
+          "symbol": "L/d"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "V",
+        "value": 10.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "TM50",
+        "value": 330.0,
+        "unit": {
+          "symbol": "d"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "GA",
+        "value": 280.0,
+        "unit": {
+          "symbol": "d"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA_PROP",
+        "value": 0.1,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_CL"
+        ],
+        "covariance": [
+          [
+            0.09
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/d"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "CLM"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_CL"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "PK",
+        "compartments": [
+          "A"
+        ],
+        "derivatives": [
+          {
+            "op": "negate",
+            "arg": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "divide",
+                  "numerator": {
+                    "op": "individual",
+                    "id": "CL_i"
+                  },
+                  "denominator": {
+                    "op": "fixed",
+                    "id": "V"
+                  }
+                },
+                {
+                  "op": "divide",
+                  "numerator": {
+                    "op": "pow",
+                    "base": {
+                      "op": "divide",
+                      "numerator": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "fixed",
+                            "id": "GA"
+                          },
+                          {
+                            "op": "time_since",
+                            "anchor": {
+                              "kind": "marker",
+                              "series": "BIRTH"
+                            },
+                            "select": "first",
+                            "side": "after",
+                            "unit": {
+                              "symbol": "d"
+                            }
+                          }
+                        ]
+                      },
+                      "denominator": {
+                        "op": "fixed",
+                        "id": "TM50"
+                      }
+                    },
+                    "exponent": {
+                      "op": "constant",
+                      "value": 3.0
+                    }
+                  },
+                  "denominator": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "constant",
+                        "value": 1.0
+                      },
+                      {
+                        "op": "pow",
+                        "base": {
+                          "op": "divide",
+                          "numerator": {
+                            "op": "add",
+                            "args": [
+                              {
+                                "op": "fixed",
+                                "id": "GA"
+                              },
+                              {
+                                "op": "time_since",
+                                "anchor": {
+                                  "kind": "marker",
+                                  "series": "BIRTH"
+                                },
+                                "select": "first",
+                                "side": "after",
+                                "unit": {
+                                  "symbol": "d"
+                                }
+                              }
+                            ]
+                          },
+                          "denominator": {
+                            "op": "fixed",
+                            "id": "TM50"
+                          }
+                        },
+                        "exponent": {
+                          "op": "constant",
+                          "value": 3.0
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "state",
+                  "id": "A"
+                }
+              ]
+            }
+          }
+        ],
+        "dosing": {
+          "mode": "routes",
+          "iv": {
+            "compartment": "A"
+          }
+        },
+        "state_units": {
+          "A": {
+            "symbol": "mg"
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "DV",
+        "component": "PK",
+        "prediction": {
+          "compartment": {
+            "id": "A"
+          }
+        },
+        "likelihood": {
+          "kind": "proportional_normal",
+          "sigma_prop": "SIGMA_PROP"
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.generic_ode",
+    "iiv.lognormal"
+  ],
+  "extensions": {}
+}

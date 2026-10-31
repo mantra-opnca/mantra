@@ -7,17 +7,23 @@ time"), the signed timeline it is read on, the anchored clocks `time_since`/`tim
 birth, a dose clock filtered by a declared tag, `nominal_time`, `regimen_cycle_time`, `phase`, and
 the starts of the model's occasions and periods ("Nominal time, regimen cycles and phases"), the
 calendar clocks a subject's declared calendar origin gives ("Calendar clocks"), and the switches
-whose instants move with the parameters ("Switch instants that move with the parameters").
+whose instants move with the parameters ("Switch instants that move with the parameters"). It then
+shows that a clock's value does not depend on how a solve is cut ("Execution invariance") and that
+its unit is checked, never converted ("Units"). It also covers the clocks read by outputs,
+likelihoods, dose values and designs ("Clocks read by outputs and likelihoods"). The replicate
+recovery of a moving switch instant is its own page, [`replicates/`](replicates/README.md).
 
 ## Engine against independent closed forms
 
 `crates/mantra-engine/examples/clocks_evidence.rs` writes what MANTRA computes for each system
-below on a quarter-hour grid to 24 h (from the state start where it is before zero;
-`reports/engine.json`): the amount and its first `eta`
-derivative under four steppers, and derivatives of orders 2 to 4 from the default integrator.
-`validation/scripts/clocks_evidence.py` computes every expected value with no MANTRA code: the
-closed form of each system, differentiated to fourth order by truncated Taylor series, and a
-wrong-clock control. It writes `reports/agreement.json`, the figures and the tables here, and fails
+below on a quarter-hour grid to 24 h, from the state start where it is before zero
+(`reports/engine.json`). The `prehistory` row is the exception: it runs on a half-day grid from
+-60 to 28 d. Each run reports the amount and its first `eta` derivative under four steppers, and
+derivatives of orders 2 to 4 from the default integrator. `validation/scripts/clocks_evidence.py`
+computes every expected value with no MANTRA code. For each system it uses the closed form,
+differentiated to fourth order by truncated Taylor series. The `prehistory` row has no closed form,
+so its values come from scipy's integrator on the system and its sensitivity equations. Each
+system also has a wrong-clock control. It writes `reports/agreement.json`, the figures and the tables here, and fails
 when an error exceeds its tolerance: `2e-6` for the value, `2e-5`, `5e-5`, `1e-4` and `2e-4` for
 orders 1 to 4, each relative to the largest amount on the grid. It also fails when a control comes
 within `1e-2` of the closed form. Both run under `just validation`.
@@ -35,6 +41,7 @@ within `1e-2` of the closed form. Both run under `just validation`.
 | `regimen_input` | `dA/dt = R e^eta c regimen_cycle_time(MAINT)` | 2.8e-09 / 7.4e-15 / 3.0e-15 / 1.7e-15 | 9.4e-10 / 8.2e-15 / 4.5e-15 / 3.5e-15 | 2.2e-09 / 3.2e-09 / 3.2e-09 | `time mod 6` from the first start: 1.3e-01 |
 | `age_input` | `dA/dt = R e^eta c time_since(first BIRTH)` | 2.4e-09 / 1.2e-14 / 5.4e-15 / 5.2e-15 | 2.4e-09 / 1.3e-14 / 4.7e-15 / 4.2e-15 | 1.4e-09 / 2.2e-09 / 2.2e-09 | the literal `time` in its place: 5.5e-01 |
 | `calendar_input` | `dA/dt = R e^eta c calendar(time_of_day)` | 2.9e-09 / 1.5e-14 / 5.5e-15 / 3.4e-15 | 2.7e-09 / 1.5e-14 / 5.5e-15 / 3.5e-15 | 3.7e-09 / 5.9e-09 / 5.9e-09 | `(20 + time) mod 24`, no zone: 5.0e-02 |
+| `prehistory` | `dA/dt = -(CL / V) F(GA + time_since(birth)) A`, from a state start at -60 d | 6.6e-10 / 1.6e-13 / 1.1e-10 / 1.1e-10 | 4.3e-10 / 7.3e-13 / 3.5e-09 / 4.1e-10 | 1.3e-09 / 5.7e-10 / 2.6e-09 | the age counted from the origin: 2.1e-01 |
 <!-- generated:clocks-agreement:end -->
 
 ![Largest error of each order against its tolerance](assets/clocks_errors.svg)
@@ -68,6 +75,26 @@ derived by hand in the tests, never through a MANTRA kernel:
 | `delayed_input` | `dA/dt = H(time - 6) R exp(c time) - k A` | a switch in time stopped at, and differentiated across |
 | `one_value` | a clock state `dT/dt = 1`, an output `time - T`, a dose of `DRATE * time`, a likelihood reading `time` | one time in the dynamics, an output, a dose value and a likelihood, on the integrator and on the matrix exponential |
 
+**One time everywhere.** The `one_value` fixture reads `time` in four places at once, and each
+must see the record's own event time. Its clock state `dT/dt = 1` starts with the state, so the
+output `time - T` is the state start at every record. Its dose amounts `DRATE * time` give the
+closed-form amount only if each dose read its own time. The time its likelihood read is recovered
+from the value of its `observed_nll`. It runs on both backends, from a state start at 0 and from one
+at -4 h (`reports/engine.json`, compared by `clocks_evidence.py`, which fails above `1e-9`, `2e-6`
+and `1e-12`):
+
+<!-- generated:clocks-one-value:begin -->
+| State start | Backend | `time - T` against the state start | Amount (the dose values `DRATE time`) against the closed form | Time the likelihood read against the record's |
+|---:|---|---:|---:|---:|
+| 0 h | matrix exponential | 0.0e+00 | 2.9e-16 | 0.0e+00 |
+| 0 h | integrator | 5.0e-14 | 4.3e-08 | 0.0e+00 |
+| -4 h | matrix exponential | 0.0e+00 | 2.9e-16 | 0.0e+00 |
+| -4 h | integrator | 1.4e-14 | 4.3e-08 | 0.0e+00 |
+<!-- generated:clocks-one-value:end -->
+
+A time re-origined at each dose would put `time - T` at minus the last dose's time. One re-origined
+at the state start would make it zero from the -4 h start.
+
 The tests are `crates/mantra-engine/tests/clocks_literal_time.rs` and two in
 `crates/mantra-engine/src/ode.rs` (`rosenbrock_steppers_read_a_smooth_covariate_at_absolute_time`,
 `rodas4_jet_refuses_a_transit_dosed_component`). Each fails under a plausible wrong clock:
@@ -99,6 +126,18 @@ An event document that declares a `timeline` may hold records before its origin,
 | the data rules | a negative time needs a declared timeline; no action or observation is before the state start, a declared value may be; at most one state start; it sorts first at its time; round trip; a CSV `state_start` EVID class and negative TIME only under the profile's timeline | a negative record read without saying what zero is, or a record before the state existed |
 | FREM origin | a numeric `time_origin` is checked against each subject's state start; `{"anchor": "state_start"}` follows it | a trajectory started somewhere other than its state |
 | the checkpointed adjoint | refuses a state start away from zero by name | an adjoint chained from zero over a state that began elsewhere |
+
+**Signed prehistory.** The `prehistory` row of the first table (`fixtures/prehistory.*.json`, in
+days) is a neonate born at -60 d, where its state starts. It receives a course of 100 mg at -42, -35
+and -28 d, is observed throughout, and starts a new course at the origin (0, 7 and 14 d). Its
+clearance matures with the postmenstrual age `GA + time_since(birth)`:
+`dA/dt = -(CL e^eta / V) F A`, `F = r^3 / (1 + r^3)`, `r = PMA / TM50`. The expected values have no
+closed form here. `clocks_evidence.py` integrates the system and its `eta` derivatives of orders 1-4
+with `scipy.integrate.solve_ivp` (DOP853, relative tolerance `1e-12`) piece by piece between doses.
+The table's control is the age counted from the origin. Starting the state at the origin, so that
+the prior course is never given, is a second control, and the script fails unless both separate.
+
+![The signed prehistory: MANTRA on the scipy reference, with the two wrong controls](assets/clocks_prehistory.svg)
 
 ## Anchored clocks
 
@@ -374,6 +413,89 @@ moving switch by name (an occasion's random effects would move it per occasion);
 and checkpointed-adjoint research primitives already refuse any model that reads time. The
 refusals are in the table above. The tests are `crates/mantra-engine/tests/clocks_switch_jumps.rs`
 and the module's own tests of the flow.
+
+## Execution invariance
+
+A clock's value depends on the subject's records and its definition, never on how a solve is cut.
+Each system below is run as committed and again with its execution changed:
+- **More records.** Observation records off every grid, each one more stop and restart of the
+  integrator.
+- **An inert clock.** The first derivative is multiplied by a `select` on `time_since` a marker
+  whose two branches are both 1. The marker's occurrences become stops of the solve that change
+  nothing else.
+- **Another backend.** The `one_value` fixture runs on the integrator in place of the matrix
+  exponential.
+
+The table shows the largest change at the committed records, relative to the largest value
+(`reports/engine.json`, compared by `clocks_evidence.py`). The script fails above the page's
+closed-form tolerances (`2e-6` for the value, `2e-5` for the derivative), above `1e-12` for extra
+records on the matrix exponential, and where an inert clock added no stop. The control reads the
+sine system's time from the last stop of the solve (every record and dose of the 40-record run),
+which is the segment-local coordinate an integrator restarts from:
+
+<!-- generated:clocks-invariance:begin -->
+| System | Change to the execution | Clock stops | Records | Largest change of the value | of d/d eta |
+|---|---|---:|---:|---:|---:|
+| `sine` | 40 more records | 0 → 0 | 96 → 135 | 1.0e-10 | 2.4e-10 |
+| `sine` | an inert clock with 7 anchors | 0 → 7 | 96 → 96 | 2.8e-11 | 8.5e-11 |
+| `sine` | both | 0 → 7 | 96 → 135 | 1.2e-10 | 2.7e-10 |
+| `prehistory` | 144 more records | 0 → 0 | 176 → 320 | 5.5e-10 | 5.7e-10 |
+| `prehistory` | an inert clock with 6 anchors | 0 → 6 | 176 → 176 | 3.8e-11 | 5.0e-11 |
+| `one_value` | the integrator in place of the matrix exponential | 0 → 0 | 16 → 16 | 8.4e-09 | 6.5e-08 |
+| `one_value` | 78 more records (matrix exponential) | 0 → 0 | 16 → 94 | 4.4e-16 | 8.4e-16 |
+| `one_value` | 78 more records (integrator) | 0 → 0 | 16 → 94 | 8.5e-09 | 6.5e-08 |
+| `sine` | control: the time counted from the last stop of the solve |  |  | 1.4e-01 |  |
+<!-- generated:clocks-invariance:end -->
+
+The changes on the integrator are its own error at its tolerances. On the matrix exponential the
+change is rounding. The steppers' agreement is the first table's. The thread count and the
+evaluation order of a population are `validation/execution`'s, and the checkpointed adjoint refuses
+a model that reads time.
+
+## Units
+
+A clock declares its unit, which must be the events' time unit in scale, and it is never
+converted at run time (`docs/model-ir.md`). The `sine` subject is written as a CSV with TIME in
+minutes and bound by the data binding of `fixtures/one_compartment_oral.binding.json`, with and
+without the conversion to hours (`reports/engine.json`):
+
+<!-- generated:clocks-units:begin -->
+| Events (a CSV with TIME in minutes) and model | Result |
+|---|---|
+| bound to hours (`factor` 1/60), the model in hours | event times equal the native document's: yes; largest change of the prediction 0.0e+00 |
+| kept in minutes, the model in hours | refused: validation error: `time` is declared in `h` (scale 3.6e3 s) but the events use `min` (scale 6e1 s); a clock is never converted at run time, so convert the events (the data binding's `units.time`) or re-declare the model (issue #303) |
+| kept in minutes, the model re-declared in minutes (rates per minute, every clock `min`) | largest change of the prediction 2.0e-10 |
+| control: the clock read in minutes by dynamics written in hours | distance from the closed form 1.4e-01 |
+<!-- generated:clocks-units:end -->
+
+The binding converts each time exactly (15 min is 0.25 h), so the bound document is the native one.
+The model re-declared in minutes is the same system in other units, and the integrator's steps in
+those units differ at its tolerance.
+
+## Clocks read by outputs and likelihoods
+
+Stage 6 put a clock wherever a model reads one:
+- **Likelihoods.** A likelihood weight or variance reads the record's own clocks, and so does the
+  Fisher weight of every expected-information consumer (`clocks_record_weights.rs`).
+- **Dose values.** A dose value reads its clock at its own dose record (`clocks_anchored.rs`).
+- **Trajectories.** An output's clocks are read along a derived-metric trajectory.
+- **Design.** A design's sampling-time derivative carries each clock's rate in time
+  (`observation_time_derivatives.rs` in `mantra-information`).
+
+A clock read only by an output is not a solver stop, since the dynamics do not read it. A trajectory
+read is a limit of the trajectory, so at a dose's instant its own `event_side` decides, not the
+clock's declared side. The Stage 6 trajectory model is `dA/dt = -K A`, output
+`A / V + B time_since(last dose)`, with 100 mg at 0 and 12 h. It is run by the derived-metric
+engine (#64) on both backends against its closed form (`clocks_trajectory_reads.rs` holds the same
+case):
+
+<!-- generated:clocks-trajectory:begin -->
+| Metric | Closed form | Matrix exponential (status, error) | Integrator (same) | Control: the clock's own side, distance |
+|---|---:|---:|---:|---:|
+| integral 0-24 h | 102.252615 | 102.252615 (ok, 5.5e-12) | 102.2526219 (ok, 6.7e-08) | — |
+| value at 12 h, `before` | 1.507179533 | 1.507179533 (ok, 1.0e-15) | 1.50717979 (ok, 1.7e-07) | 4.0e-01 |
+| value at 12 h, `after` | 10.90717953 | 10.90717953 (ok, 1.6e-16) | 10.90717979 (ok, 2.4e-08) | — |
+<!-- generated:clocks-trajectory:end -->
 
 ## Tests of the anchored clocks
 

@@ -229,6 +229,21 @@
       "constant_terms": 1
     },
     {
+      "path": "validation/clocks/fixtures/prehistory.model.json",
+      "model": "clocks-signed-prehistory",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "A",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        }
+      ]
+    },
+    {
       "path": "validation/clocks/fixtures/sine_elimination.model.json",
       "model": "clocks-sine-elimination",
       "compartments": 1,

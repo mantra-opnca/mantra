@@ -12,13 +12,15 @@ use std::path::{Path, PathBuf};
 
 use mantra_data::{compile_event_document, CanonicalEventDocument, SubjectEvents};
 use mantra_engine::{
-    clocks::SubjectClocks, custom_likelihood::evaluate_custom_nll, simulate_subject,
-    simulate_subject_with_joint_higher_order_sensitivities,
+    clocks::SubjectClocks,
+    custom_likelihood::evaluate_custom_nll,
+    derived_metrics::{compute_derived_metrics, DerivedMetricRequest},
+    simulate_subject, simulate_subject_with_joint_higher_order_sensitivities,
     simulate_subject_with_second_order_sensitivities, simulate_subject_with_sensitivities,
 };
 use mantra_model::{
-    load_model_package, ExecutableModelPlan, GenericOdeSolverMethod, GenericOdeSolverPolicy,
-    GradingPolicy, ResidualError,
+    load_model_package, ExecutableModelPlan, GenericOdeBackendChoice, GenericOdeSolverMethod,
+    GenericOdeSolverPolicy, GradingPolicy, ResidualError, RuntimePolicy,
 };
 use mantra_types::Result;
 use serde_json::{json, Value};
@@ -1175,6 +1177,470 @@ fn switch_refusals(root: &Path) -> Result<Vec<(&'static str, String)>> {
     ])
 }
 
+// --- Stage 7: signed prehistory, the one time, execution invariance, units, trajectories --------
+
+/// A copy of `document` with `extra` records added, in canonical order, rows renumbered.
+fn with_records(document: &Value, extra: Vec<Value>) -> Value {
+    let mut document = document.clone();
+    let records = document["records"].as_array_mut().unwrap();
+    for mut record in extra {
+        record["subject"] = json!("1");
+        records.push(record);
+    }
+    records.sort_by(|a, b| {
+        let key = |r: &Value| {
+            (
+                r["time"].as_f64().unwrap(),
+                r["order"].as_i64().unwrap_or(0),
+            )
+        };
+        let (ta, oa) = key(a);
+        let (tb, ob) = key(b);
+        ta.total_cmp(&tb).then(oa.cmp(&ob))
+    });
+    for (row, record) in records.iter_mut().enumerate() {
+        record["source_row"] = json!(row);
+    }
+    document
+}
+
+/// Observation records at `from + 0.37 + 0.61 k` up to `to`: off every grid of the page, so each
+/// is one more solver stop and restart. `order` keeps a record that lands on another's time
+/// distinct from it.
+fn extra_observations(from: f64, to: f64, endpoint: Option<&str>, order: i32) -> Vec<Value> {
+    let mut out = Vec::new();
+    let mut t = from + 0.37;
+    while t < to {
+        let mut record = json!({"time": t, "order": order, "kind": "observation", "value": 1.0});
+        if let Some(endpoint) = endpoint {
+            record["endpoint"] = json!(endpoint);
+        }
+        out.push(record);
+        t += 0.61;
+    }
+    out
+}
+
+/// The inert switch: the first derivative times a `select` on `time_since(INERT)` whose two
+/// branches are both 1, a clock whose anchors are stops of the solve and change nothing else.
+fn with_inert_clock(document: &Value, unit: &str) -> Value {
+    let mut document = document.clone();
+    let derivative = &mut document["scientific_model"]["components"][0]["derivatives"][0];
+    let clock = json!({"op": "time_since", "anchor": {"kind": "marker", "series": "INERT"},
+                       "select": "last", "side": "after", "unit": {"symbol": unit}});
+    let inner = json!({"op": "select", "cmp": "ge", "lhs": clock, "rhs": constant(-1.0),
+                       "then": constant(1.0), "otherwise": constant(1.0)});
+    let factor = json!({"op": "select", "cmp": "ge",
+                        "lhs": {"op": "has_time_anchor", "clock": clock},
+                        "rhs": constant(0.5), "then": inner, "otherwise": constant(1.0)});
+    *derivative = json!({"op": "multiply", "args": [derivative.clone(), factor]});
+    document
+}
+
+fn with_inert_markers(document: &Value, times: &[f64]) -> Value {
+    let mut document = with_records(
+        document,
+        times
+            .iter()
+            .map(|&t| json!({"time": t, "order": 0, "kind": "series_event", "series": "INERT"}))
+            .collect(),
+    );
+    let series = document["series"].as_array().cloned().unwrap_or_default();
+    let mut series: Vec<Value> = series;
+    series.push(json!({"id": "INERT", "value": {"type": "marker"},
+                       "missingness": {"policy": "forbidden"}}));
+    document["series"] = Value::Array(series);
+    document
+}
+
+/// A record's time, endpoint, prediction and first `eta` derivative.
+type KeyedRow = (f64, usize, f64, f64);
+
+/// Predictions and first `eta` derivatives keyed by (time, endpoint), with the number of distinct
+/// instants after the state start where a clock stops the solve.
+fn keyed_run(
+    plan: &ExecutableModelPlan,
+    document: &Value,
+    eta: f64,
+    solver: GenericOdeSolverPolicy,
+) -> Result<(Vec<KeyedRow>, usize)> {
+    let subject = subject(document)?;
+    let mut stops: Vec<f64> = SubjectClocks::resolve(plan, &subject)?
+        .dynamics_breakpoints()
+        .iter()
+        .map(|b| b.time)
+        .filter(|&t| t > subject.state_start())
+        .collect();
+    stops.sort_by(f64::total_cmp);
+    stops.dedup();
+    let stops = stops.len();
+    let rows = simulate_subject_with_sensitivities(plan, &subject, &[eta], solver)?;
+    Ok((
+        rows.iter()
+            .map(|r| {
+                (
+                    r.prediction.time,
+                    r.prediction.endpoint,
+                    r.prediction.prediction,
+                    r.eta_derivatives[0],
+                )
+            })
+            .collect(),
+        stops,
+    ))
+}
+
+fn integrator() -> GenericOdeSolverPolicy {
+    GenericOdeSolverPolicy {
+        backend: GenericOdeBackendChoice::Integrator,
+        ..GenericOdeSolverPolicy::default()
+    }
+}
+
+/// One system run as committed and under each change to its execution: the predictions and
+/// first derivatives at the committed records, and the solver stops each run took.
+fn invariance_case(
+    name: &str,
+    plan: &ExecutableModelPlan,
+    document: &Value,
+    eta: f64,
+    variants: Vec<(&str, ExecutableModelPlan, Value, GenericOdeSolverPolicy)>,
+    solver: GenericOdeSolverPolicy,
+) -> Result<Value> {
+    let (base, base_stops) = keyed_run(plan, document, eta, solver)?;
+    let mut out = Vec::new();
+    for (change, plan, document, solver) in variants {
+        let (rows, stops) = keyed_run(&plan, &document, eta, solver)?;
+        let at = |time: f64, endpoint: usize| {
+            rows.iter()
+                .find(|r| r.0 == time && r.1 == endpoint)
+                .map(|r| (r.2, r.3))
+                .unwrap()
+        };
+        let (value, d1): (Vec<f64>, Vec<f64>) = base.iter().map(|r| at(r.0, r.1)).unzip();
+        out.push(
+            json!({"change": change, "clock_stops": stops, "records": rows.len(),
+                        "record_times": rows.iter().map(|r| r.0).collect::<Vec<_>>(),
+                        "value": value, "d1": d1}),
+        );
+    }
+    Ok(json!({
+        "system": name,
+        "eta": eta,
+        "time": base.iter().map(|r| r.0).collect::<Vec<_>>(),
+        "endpoint": base.iter().map(|r| r.1).collect::<Vec<_>>(),
+        "value": base.iter().map(|r| r.2).collect::<Vec<_>>(),
+        "d1": base.iter().map(|r| r.3).collect::<Vec<_>>(),
+        "clock_stops": base_stops,
+        "records": base.len(),
+        "variants": out,
+    }))
+}
+
+fn invariance_section(root: &Path) -> Result<Value> {
+    let default = GenericOdeSolverPolicy::default;
+    let sine_model = fixture(root, "sine_elimination.model.json");
+    let sine = compile(&sine_model)?;
+    let sine_events = grid_events(&[0.0, 12.0], 100.0, 0.0);
+    let inert_hours = [1.1, 3.3, 5.6, 9.2, 13.7, 17.9, 21.4];
+    let prehistory_model = fixture(root, "prehistory.model.json");
+    let prehistory = compile(&prehistory_model)?;
+    let prehistory_events = fixture(root, "prehistory.events.json");
+    let inert_days = [-51.3, -30.9, -12.2, 3.3, 10.8, 21.7];
+    let one_model = fixture(root, "one_value.model.json");
+    let one = compile(&one_model)?;
+    let one_events = fixture(root, "one_value.events.json");
+    let gap_extra = |document: &Value| {
+        let mut extra = extra_observations(0.0, 24.0, Some("DV"), 3);
+        extra.extend(extra_observations(0.0, 24.0, Some("GAP"), 4));
+        with_records(document, extra)
+    };
+    Ok(json!([
+        invariance_case(
+            "sine",
+            &sine,
+            &sine_events,
+            0.3,
+            vec![
+                (
+                    "40 more records",
+                    sine.clone(),
+                    with_records(&sine_events, extra_observations(0.0, 24.0, None, 2)),
+                    default()
+                ),
+                (
+                    "an inert clock with 7 anchors",
+                    compile(&with_inert_clock(&sine_model, "h"))?,
+                    with_inert_markers(&sine_events, &inert_hours),
+                    default()
+                ),
+                (
+                    "both",
+                    compile(&with_inert_clock(&sine_model, "h"))?,
+                    with_inert_markers(
+                        &with_records(&sine_events, extra_observations(0.0, 24.0, None, 2)),
+                        &inert_hours
+                    ),
+                    default()
+                ),
+            ],
+            default()
+        )?,
+        invariance_case(
+            "prehistory",
+            &prehistory,
+            &prehistory_events,
+            0.2,
+            vec![
+                (
+                    "144 more records",
+                    prehistory.clone(),
+                    with_records(
+                        &prehistory_events,
+                        extra_observations(-60.0, 28.0, Some("DV"), 2)
+                    ),
+                    default()
+                ),
+                (
+                    "an inert clock with 6 anchors",
+                    compile(&with_inert_clock(&prehistory_model, "d"))?,
+                    with_inert_markers(&prehistory_events, &inert_days),
+                    default()
+                ),
+            ],
+            default()
+        )?,
+        invariance_case(
+            "one_value",
+            &one,
+            &one_events,
+            0.1,
+            vec![
+                (
+                    "the integrator in place of the matrix exponential",
+                    one.clone(),
+                    one_events.clone(),
+                    integrator()
+                ),
+                (
+                    "78 more records (matrix exponential)",
+                    one.clone(),
+                    gap_extra(&one_events),
+                    default()
+                ),
+                (
+                    "78 more records (integrator)",
+                    one.clone(),
+                    gap_extra(&one_events),
+                    integrator()
+                ),
+            ],
+            default()
+        )?,
+    ]))
+}
+
+/// The one-value fixture at its records on both backends, from its own state start and from
+/// one at -4 h: the output `time - T`, the amount, and the time the likelihood read (from its
+/// `observed_nll`, `0.5 (t / 1.5)^2 + ln 1.5` at an observation `3 t`).
+fn one_value_section(root: &Path) -> Result<Value> {
+    let plan = compile(&fixture(root, "one_value.model.json"))?;
+    let events = fixture(root, "one_value.events.json");
+    let mut early = with_records(
+        &events,
+        vec![json!({"time": -4.0, "order": -1, "kind": "state_start"})],
+    );
+    early["timeline"] = json!({"origin": {"name": "first_dose"}});
+    let ResidualError::Custom(custom) = plan.endpoint_residual(0) else {
+        panic!("DV is a custom likelihood");
+    };
+    let mut out = Vec::new();
+    for (start, document) in [(0.0, &events), (-4.0, &early)] {
+        for (backend, solver) in [
+            ("matrix_exponential", GenericOdeSolverPolicy::default()),
+            ("integrator", integrator()),
+        ] {
+            let rows = simulate_subject(&plan, &subject(document)?, &[0.1], solver)?;
+            let dv: Vec<_> = rows.iter().filter(|p| p.endpoint == 0).collect();
+            let gap: Vec<_> = rows.iter().filter(|p| p.endpoint == 1).collect();
+            out.push(json!({
+                "state_start": start,
+                "backend": backend,
+                "time": dv.iter().map(|p| p.time).collect::<Vec<_>>(),
+                "amount": dv.iter().map(|p| p.prediction).collect::<Vec<_>>(),
+                "observed_nll": dv.iter().map(|p| evaluate_custom_nll(p, custom))
+                    .collect::<Result<Vec<_>>>()?,
+                "gap": gap.iter().map(|p| p.prediction).collect::<Vec<_>>(),
+            }));
+        }
+    }
+    Ok(json!({"eta": 0.1, "runs": out}))
+}
+
+/// The sine subject as a CSV in minutes, bound with and without the conversion to hours, run
+/// by the model in hours and by the same model re-declared in minutes.
+fn units_section(root: &Path) -> Result<Value> {
+    let mut csv = String::from("ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,ORDER\n");
+    for &dose in &[0.0, 720.0] {
+        csv.push_str(&format!("1,{dose},1,100,,1,0,,0\n"));
+    }
+    for i in 1..=96 {
+        csv.push_str(&format!("1,{},0,,1.0,0,0,,1\n", i * 15));
+    }
+    let profile_path = root.join("fixtures/one_compartment_oral.binding.json");
+    let bind = |canonical: &str, factor: f64| -> Value {
+        let mut profile: Value =
+            serde_json::from_slice(&std::fs::read(&profile_path).unwrap()).unwrap();
+        profile["default_route"] = json!("bolus");
+        profile["units"]["time"] =
+            json!({"source_unit": "min", "canonical_unit": canonical, "factor": factor});
+        profile["units"]["rate"] = json!({"source_unit": "mg/min", "canonical_unit": format!("mg/{canonical}"),
+                   "factor": 1.0 / factor});
+        let profile: mantra_data::DataBindingProfile = serde_json::from_value(profile).unwrap();
+        let outcome = mantra_data::bind_csv(&profile, csv.as_bytes());
+        serde_json::to_value(outcome.document.expect("the sine CSV binds")).unwrap()
+    };
+    let in_hours = bind("h", 1.0 / 60.0);
+    let in_minutes = bind("min", 1.0);
+    let hours_model = fixture(root, "sine_elimination.model.json");
+    let mut minutes_model = hours_model.clone();
+    for parameter in minutes_model["scientific_model"]["parameters"]
+        .as_array_mut()
+        .unwrap()
+    {
+        if parameter["unit"]["symbol"] == "1/h" {
+            parameter["value"] = json!(parameter["value"].as_f64().unwrap() / 60.0);
+            parameter["unit"] = json!({"symbol": "1/min"});
+        }
+    }
+    for individual in minutes_model["scientific_model"]["individual_parameters"]
+        .as_array_mut()
+        .unwrap()
+    {
+        if individual["unit"]["symbol"] == "1/h" {
+            individual["unit"] = json!({"symbol": "1/min"});
+        }
+    }
+    let text = serde_json::to_string(&minutes_model).unwrap().replace(
+        r#""op":"time","unit":{"symbol":"h"}"#,
+        r#""op":"time","unit":{"symbol":"min"}"#,
+    );
+    let minutes_model: Value = serde_json::from_str(&text).unwrap();
+    let run = |model: &Value, document: &Value| -> Result<Value> {
+        let plan = compile(model)?;
+        let document: CanonicalEventDocument = serde_json::from_value(document.clone()).unwrap();
+        mantra_engine::unit_boundary::validate_clock_units(&plan, document.units.as_ref())?;
+        mantra_engine::unit_boundary::validate_plan_against_units(
+            &plan,
+            document.units.as_ref().unwrap(),
+        )?;
+        let subject = compile_event_document(&document)?.subjects.remove(0);
+        let rows = simulate_subject(&plan, &subject, &[0.3], GenericOdeSolverPolicy::default())?;
+        Ok(json!({
+            "time": rows.iter().map(|p| p.time).collect::<Vec<_>>(),
+            "value": rows.iter().map(|p| p.prediction).collect::<Vec<_>>(),
+        }))
+    };
+    let outcome = |result: Result<Value>| match result {
+        Ok(value) => value,
+        Err(error) => json!({"refusal": error.to_string()}),
+    };
+    Ok(json!({
+        "eta": 0.3,
+        "native_hours": run(&hours_model, &grid_events(&[0.0, 12.0], 100.0, 0.0))?,
+        "converted_to_hours": outcome(run(&hours_model, &in_hours)),
+        "kept_in_minutes": outcome(run(&hours_model, &in_minutes)),
+        "model_in_minutes": outcome(run(&minutes_model, &in_minutes)),
+    }))
+}
+
+/// A clock read only by an output, through a derived-metric trajectory (Stage 6): its integral
+/// and its limits on either side of a dose, on both backends.
+fn trajectory_section() -> Result<Value> {
+    let clock = since_last_dose();
+    let document = json!({
+        "schema_version": "mantra.model-package/v1alpha5",
+        "scientific_model": {
+            "id": "clock-trajectory",
+            "parameters": [
+                {"id": "K", "value": 0.2, "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"},
+                {"id": "V", "value": 10.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                {"id": "B", "value": 0.05, "unit": {"symbol": "mg/L/h"}, "domain": "real", "role": "structural"},
+                {"id": "SIG", "value": 0.3, "unit": {"symbol": "mg/L"}, "domain": "positive", "role": "residual"}
+            ],
+            "random_effects": [{"id": "IIV", "effects": ["ETA_K"], "covariance": [[0.09]]}],
+            "individual_parameters": [{"id": "K_i", "unit": {"symbol": "1/h"}, "expression":
+                {"op": "multiply", "args": [{"op": "fixed", "id": "K"},
+                    {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_K"}}]}}],
+            "components": [{"kind": "generic_ode", "id": "PK", "compartments": ["A"],
+                "derivatives": [{"op": "negate", "arg": {"op": "multiply", "args": [
+                    {"op": "individual", "id": "K_i"}, {"op": "state", "id": "A"}]}}],
+                "dosing": {"mode": "routes", "iv": {"compartment": "A"}},
+                "state_units": {"A": {"symbol": "mg"}}}],
+            "interface": {"outputs": [{"id": "CONC", "unit": {"symbol": "mg/L"}, "expression":
+                {"op": "add", "args": [
+                    {"op": "divide", "numerator": {"op": "state", "id": "A"},
+                        "denominator": {"op": "fixed", "id": "V"}},
+                    {"op": "multiply", "args": [{"op": "fixed", "id": "B"}, guarded(clock, 0.0)]}]}}]},
+            "endpoints": [{"id": "DV", "component": "PK", "prediction": {"output": {"id": "CONC"}},
+                "likelihood": {"kind": "additive_normal", "sigma_add": "SIG"}}]
+        },
+        "data_bindings": [],
+        "capability_requirements": ["pk.generic_ode", "iiv.lognormal", "clock.event_time"],
+        "extensions": {}
+    });
+    let plan = compile(&document)?;
+    let events = events(vec![
+        json!({"time": 0.0, "order": 0, "kind": "dose", "administration": "iv", "amount": 100.0}),
+        json!({"time": 6.0, "order": 1, "kind": "observation", "endpoint": "DV", "value": 5.0}),
+        json!({"time": 12.0, "order": 0, "kind": "dose", "administration": "iv", "amount": 100.0}),
+    ]);
+    let document: CanonicalEventDocument = serde_json::from_value(events).unwrap();
+    let population = compile_event_document(&document)?;
+    let request: DerivedMetricRequest = serde_json::from_value(json!({
+        "schema_version": "mantra.derived-metric-request/v1alpha1",
+        "target": {"endpoint": "DV"},
+        "trajectory": {"kind": "continuous_prediction", "window": {"start": 0.0, "end": 24.0},
+                       "event_side": "after"},
+        "metrics": [
+            {"id": "auc", "kind": "integral"},
+            {"id": "left", "kind": "value_at_time", "time": 12.0, "event_side": "before"},
+            {"id": "right", "kind": "value_at_time", "time": 12.0, "event_side": "after"}
+        ],
+        "population": {"kind": "typical"}
+    }))
+    .unwrap();
+    let mut out = serde_json::Map::new();
+    for (backend, choice) in [
+        ("matrix_exponential", GenericOdeBackendChoice::Auto),
+        ("integrator", GenericOdeBackendChoice::Integrator),
+    ] {
+        let mut policy = RuntimePolicy::default();
+        policy.generic_ode_solver.backend = choice;
+        let report = serde_json::to_value(compute_derived_metrics(
+            &plan,
+            &population,
+            &request,
+            &policy,
+            "clocks",
+        )?)
+        .unwrap();
+        let metrics: serde_json::Map<String, Value> = report["results"][0]["metrics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| {
+                (
+                    m["id"].as_str().unwrap().to_owned(),
+                    json!({"value": m["value"], "status": m["status"]}),
+                )
+            })
+            .collect();
+        out.insert(backend.into(), Value::Object(metrics));
+    }
+    Ok(Value::Object(out))
+}
+
 fn main() -> Result<()> {
     let root = std::env::args()
         .nth(1)
@@ -1219,6 +1685,17 @@ fn main() -> Result<()> {
         "calendar_records": calendar_record_section(&root)?,
         "calendar_binding": calendar_binding_section(&root)?,
         "switch": switch_section(&root)?,
+        "signed": {
+            "prehistory": curves(
+                &compile(&fixture(&root, "prehistory.model.json"))?,
+                &subject(&fixture(&root, "prehistory.events.json"))?,
+                0.2,
+            )?,
+        },
+        "one_value": one_value_section(&root)?,
+        "invariance": invariance_section(&root)?,
+        "units": units_section(&root)?,
+        "trajectory": trajectory_section()?,
         "refusals": refusals(&root)?,
     });
     let path = root.join("validation/clocks/reports/engine.json");
