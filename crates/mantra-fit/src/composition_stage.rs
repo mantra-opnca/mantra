@@ -272,7 +272,9 @@ fn upstream_effects(
         .collect()
 }
 
-/// The upstream child's own data: the doses and its own endpoints' observations, by its own names.
+/// The upstream child's own data, by its own names: every record but another child's observations
+/// (the doses, and since issue #303 also the subjects' state starts, the anchors and series it may
+/// read as clocks or covariates), and its own endpoints' observations.
 fn upstream_population(
     events: &Value,
     upstream: &ModelPackage,
@@ -291,11 +293,10 @@ fn upstream_population(
         .filter(|record| {
             let endpoint = record.get("endpoint").and_then(|e| e.as_str());
             match record["kind"].as_str() {
-                Some("dose") => true,
                 Some(kind) if kind.contains("observation") => {
                     endpoint.is_some_and(|e| endpoints.iter().any(|own| own == e))
                 }
-                _ => false,
+                _ => true,
             }
         })
         .map(|record| {
@@ -754,6 +755,9 @@ fn replay_stage(
         .filter_map(|r| r["time"].as_f64())
         .fold(0.0_f64, f64::max);
     let mut points = 0;
+    // The document as the data gave it, before this stage declares its replayed series: each
+    // probe reads its timeline, declarations and records (issue #303).
+    let original = events.clone();
     let modes: BTreeMap<String, Vec<f64>> = fit
         .population_evaluation
         .subjects
@@ -792,8 +796,16 @@ fn replay_stage(
                     "the upstream fit has no mode for subject {subject}"
                 ))
             })?;
+            // From the subject's state start (issue #303: zero unless the document declares one).
+            let start = original["records"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .find(|r| r["subject"] == json!(subject) && r["kind"] == json!("state_start"))
+                .and_then(|r| r["time"].as_f64())
+                .unwrap_or(0.0);
             let mut grid: Vec<f64> = (0..)
-                .map(|k| k as f64 * every)
+                .map(|k| start + k as f64 * every)
                 .take_while(|t| *t <= horizon + 1e-12)
                 .collect();
             for record in events["records"].as_array().into_iter().flatten() {
@@ -814,20 +826,35 @@ fn replay_stage(
             // ordered before it. An output that jumps at a dose (an intravenous bolus) is then
             // carried across the jump by the linear interpolation over one grid interval, which
             // the record's objective names as a replayed path.
-            let mut probe_records: Vec<Value> = Vec::new();
+            // Every other record of the subject the upstream child may read (its state start, the
+            // anchors, series and covariates; issue #303) comes first, in its own order, then
+            // the probe, then a dose at the same time.
+            let mut probe_records: Vec<Value> = original["records"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|r| {
+                    r["subject"] == json!(subject)
+                        && r["kind"] != json!("dose")
+                        && !r["kind"].as_str().unwrap_or("").contains("observation")
+                })
+                .cloned()
+                .collect();
+            let others = probe_records.len();
+            for (k, record) in probe_records.iter_mut().enumerate() {
+                record["order"] = json!(k as i64 - others as i64);
+            }
             for dose in &doses {
                 let mut dose = dose.clone();
                 dose["order"] = json!(1);
                 probe_records.push(dose);
             }
             for t in &grid {
-                let at_dose = doses.iter().any(|d| d["time"].as_f64() == Some(*t));
-                probe_records.push(json!({"subject": subject, "time": t,
-                    "order": if at_dose { json!(0) } else { Value::Null },
+                probe_records.push(json!({"subject": subject, "time": t, "order": 0,
                     "kind": "observation", "value": 1.0}));
             }
-            let mut document = json!({"schema_version": events["schema_version"],
-                "units": events["units"], "records": probe_records});
+            let mut document = original.clone();
+            document["records"] = json!(probe_records);
             renumber(&mut document);
             let bytes = serde_json::to_vec(&document)
                 .map_err(|e| MantraError::Serialization(e.to_string()))?;

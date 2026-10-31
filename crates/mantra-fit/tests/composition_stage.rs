@@ -12,7 +12,7 @@ use mantra_fit::{fit_with_optimizer, FitConfig, FitResult, OptimizerKind};
 use mantra_model::composition::document::ModelComposition;
 use mantra_model::held::HeldTarget;
 use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
-use serde_json::Value;
+use serde_json::{json, Value};
 
 fn root(path: &str) -> String {
     format!("{}/../../{path}", env!("CARGO_MANIFEST_DIR"))
@@ -215,6 +215,49 @@ fn every_mode_holds_excludes_and_adds_what_it_says() {
     assert_eq!(replay.record.observations_removed, pk_observations);
     assert!(count(&replay.events, "series_event") > 0);
     assert!(replay.record.objective.contains("not comparable"));
+}
+
+/// Issue #303: a signed timeline reaches every stage. Every record is moved 10 h before the origin
+/// and each subject's state starts 5 h before its first one; the state start stays in the upstream
+/// child's own data, whose population is compiled to re-read the fit's modes (it once kept the
+/// doses and the child's own observations alone, which then lay before a state start of zero),
+/// and in the stage's own document.
+#[test]
+fn every_stage_keeps_each_subjects_state_start() {
+    let (document, packages) = composition("pkpd_irm");
+    let base = read(&format!("{FIXTURES}/pkpd_irm.events.json"));
+    let fit = upstream_fit(&base);
+    let mut events = base.clone();
+    events["timeline"] = json!({"origin": {"name": "first_dose"}});
+    let mut records = Vec::new();
+    let mut previous: Option<Value> = None;
+    for record in base["records"].as_array().unwrap() {
+        if previous.as_ref() != Some(&record["subject"]) {
+            records.push(
+                json!({"subject": record["subject"], "time": -15.0, "order": null,
+                                "source_row": 0, "kind": "state_start"}),
+            );
+            previous = Some(record["subject"].clone());
+        }
+        let mut record = record.clone();
+        record["time"] = json!(record["time"].as_f64().unwrap() - 10.0);
+        records.push(record);
+    }
+    for (row, record) in records.iter_mut().enumerate() {
+        record["source_row"] = row.into();
+    }
+    let subjects = records
+        .iter()
+        .filter(|r| r["kind"] == "state_start")
+        .count();
+    events["records"] = Value::Array(records);
+    for mode in SequentialMode::ALL {
+        let stage = build_stage(&request(mode), &document, &packages, &events, Some(&fit))
+            .unwrap_or_else(|e| panic!("{mode:?}: {e}"));
+        assert_eq!(count(&stage.events, "state_start"), subjects, "{mode:?}");
+        mantra_data::load_event_document(&serde_json::to_vec(&stage.events).unwrap())
+            .unwrap_or_else(|e| panic!("{mode:?} events: {e}"));
+    }
 }
 
 #[test]
