@@ -1396,6 +1396,15 @@ without ambiguity about which value governs, since the held value is always exac
 model already declares (`PopulationParameter.value` / `RandomEffectBlock.covariance`), never a
 second copy of the number.
 
+A held structural parameter is not a coordinate of the held plan (issue #320):
+`with_held_parameters` removes it from `fixed_parameter_ids`, and every recompiling mutator keeps it
+out. Seeding makes any parameter outside that list a constant at its declared value, so no
+derivative jet carries a held parameter, and an augmented `generic_ode` solve is as wide as the
+free coordinates. The worked weight/paracetamol example holds seven of the paper's constants; held
+as coordinates they widened its fourth-order solve from 1,806 slots to 6,230 and made a fit about
+four times slower. A report that lists every population parameter, each held one at its declared
+value, reads `declared_fixed_parameter_ids()` and `free_declared_fixed_indices()`.
+
 A request names either a scalar structural or residual `Parameter`, or a `RandomEffectGroup`: a
 whole random-effect block, or a *diagonal sub-block* of one (a named subset of its own `effects`,
 held at their own covariance among each other) — covering subject-level (Omega), occasion-level

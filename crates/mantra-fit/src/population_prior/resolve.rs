@@ -187,7 +187,9 @@ fn parameter_slot(plan: &ExecutableModelPlan, id: &str) -> Result<ParameterSlot>
             label: chart.coordinate_label(id),
         });
     }
-    if plan.fixed_parameter_ids.contains(&sid) || plan.residual_parameter_ids().contains(&sid) {
+    if plan.held_fixed_parameter_ids.contains(&sid)
+        || plan.held_residual_parameter_ids.contains(&sid)
+    {
         return Err(refused(format!(
             "`{id}` is held: it has no coordinate for a prior to act on, and fixing is the held \
              request, never a prior"

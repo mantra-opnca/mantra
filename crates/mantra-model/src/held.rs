@@ -470,6 +470,21 @@ impl ExecutableModelPlan {
             }
         }
         let mut plan = self.clone();
+        // Issue #320: a held structural parameter is not a coordinate of the held plan. Seeding
+        // makes every parameter outside `fixed_parameter_ids` a constant at its declared value, so
+        // no derivative jet carries it; the chart scale over `[fixed; residual]` loses its entry.
+        if let Some(scale) = &plan.chart_scale {
+            let mut kept = Vec::with_capacity(scale.len());
+            for (id, &value) in plan.fixed_parameter_ids.iter().zip(scale) {
+                if !held.structural.contains(id) {
+                    kept.push(value);
+                }
+            }
+            kept.extend_from_slice(&scale[plan.fixed_parameter_ids.len()..]);
+            plan.chart_scale = Some(kept);
+        }
+        plan.fixed_parameter_ids
+            .retain(|id| !held.structural.contains(id));
         plan.held_fixed_parameter_ids = held.structural.clone();
         plan.held_residual_parameter_ids = held.residual.clone();
         plan.omega_held = held.omega.clone();
@@ -508,6 +523,10 @@ impl ExecutableModelPlan {
     /// membership — only declared *values*.
     pub(crate) fn carry_held_into(&self, mut recompiled: Self) -> Self {
         recompiled.held_fixed_parameter_ids = self.held_fixed_parameter_ids.clone();
+        // Issue #320: and a held parameter stays out of the coordinates.
+        recompiled
+            .fixed_parameter_ids
+            .retain(|id| !self.held_fixed_parameter_ids.contains(id));
         recompiled.held_residual_parameter_ids = self.held_residual_parameter_ids.clone();
         recompiled.omega_held = self.omega_held.clone();
         recompiled.pi_held = self.pi_held.clone();
@@ -596,9 +615,37 @@ impl ExecutableModelPlan {
         recompiled
     }
 
+    /// Every declared structural parameter, held or not, in declaration order (issue #320): what
+    /// `fixed_parameter_ids` is on a plan that holds nothing. A report that lists every population
+    /// parameter, each held one at its declared value, reads this; a derivative jet is laid out
+    /// over `fixed_parameter_ids`, which on a held plan has no held parameter in it.
+    pub fn declared_fixed_parameter_ids(&self) -> Vec<SemanticId> {
+        if self.held_fixed_parameter_ids.is_empty() {
+            return self.fixed_parameter_ids.clone();
+        }
+        self.model
+            .parameters
+            .iter()
+            .filter(|p| p.role == crate::ParameterRole::Structural)
+            .map(|p| p.id.clone())
+            .collect()
+    }
+
+    /// Positions into [`Self::declared_fixed_parameter_ids`] that are free (issue #320): where a
+    /// report over every declared parameter finds each free one's coordinate, in
+    /// `fixed_parameter_ids` order.
+    pub fn free_declared_fixed_indices(&self) -> Vec<usize> {
+        self.declared_fixed_parameter_ids()
+            .iter()
+            .enumerate()
+            .filter(|(_, id)| !self.held_fixed_parameter_ids.contains(*id))
+            .map(|(i, _)| i)
+            .collect()
+    }
+
     /// `fixed_parameter_ids`, minus every id `with_held_parameters` marked held. Declaration
-    /// order preserved. The fitting-coordinate vector's structural block must be built from this,
-    /// never `fixed_parameter_ids` directly, once any parameter is held.
+    /// order preserved. Since issue #320 a held plan's `fixed_parameter_ids` has no held id in
+    /// it, so this is that list; it stays the name a fitting-coordinate vector is built from.
     pub fn free_fixed_parameter_ids(&self) -> Vec<SemanticId> {
         self.fixed_parameter_ids
             .iter()
@@ -616,15 +663,11 @@ impl ExecutableModelPlan {
             .collect()
     }
 
-    /// Positions into `fixed_parameter_ids` (the *full*, declaration-order list every AD-jet
-    /// consumer — `conditional_nll_joint_gradient_hessian` and its higher-order siblings in
-    /// `mantra-engine` — still differentiates every one of, held or not) that are free (issue
-    /// #199). The exact population-level closure (`mantra-information`) needs this, not just
-    /// `free_fixed_parameter_ids()`'s ids: it must select which columns of a full-`p`-wide raw
-    /// joint gradient/Hessian/higher-order tensor survive into its own reduced theta-space output,
-    /// while still indexing the tensor itself at each held coordinate's original full-space
-    /// position (mantra-engine has no concept of "held" — it always differentiates the whole
-    /// declared coordinate vector).
+    /// Positions into `fixed_parameter_ids` (the list every AD-jet consumer differentiates) that
+    /// are free (issue #199). Since issue #320 a held plan's `fixed_parameter_ids` has no held id
+    /// in it, so every position is free: a jet is as wide as the free coordinates, and a consumer
+    /// selecting its free columns selects them all. A report over every declared parameter uses
+    /// [`Self::free_declared_fixed_indices`] instead.
     pub fn free_fixed_indices(&self) -> Vec<usize> {
         (0..self.fixed_parameter_ids.len())
             .filter(|&i| {
@@ -1232,6 +1275,56 @@ mod tests {
     /// `with_residual_log_coordinates`/`with_omega`/`with_pi` — every one of which recompiles —
     /// must carry the current plan's held annotations forward, or a held declaration is silently
     /// dropped after exactly one fitting-coordinate update.
+    /// Issue #320: a held parameter is not a coordinate of the held plan. Seeding makes it a
+    /// constant at its declared value, so no derivative jet carries it, and every recompiling
+    /// mutator keeps it out; the declared list still names it for reports.
+    #[test]
+    fn a_held_parameter_is_no_coordinate_and_no_jet_carries_it() {
+        let model = base_model();
+        let plan = model.compile().unwrap();
+        let request = HeldParameterRequest::new(vec![HeldTarget::Parameter {
+            id: SemanticId("CL".into()),
+        }]);
+        let held = resolve_held_parameters(&model, &request).unwrap();
+        let held_plan = plan.with_held_parameters(&held).unwrap();
+        assert_eq!(held_plan.fixed_parameter_ids, vec![SemanticId("V".into())]);
+        assert_eq!(
+            held_plan.declared_fixed_parameter_ids(),
+            plan.fixed_parameter_ids
+        );
+        assert_eq!(held_plan.free_declared_fixed_indices(), vec![1]);
+        assert_eq!(held_plan.free_fixed_indices(), vec![0]);
+
+        let eta = vec![0.0; plan.eta_ids.len()];
+        let (fixed, _) = held_plan.seed_fixed_and_random(&eta);
+        let width = 1 + plan.eta_ids.len();
+        let cl = &fixed[&SemanticId("CL".into())];
+        assert_eq!(cl.value, 4.0);
+        assert_eq!(cl.derivatives.len(), width);
+        assert!(cl.derivatives.iter().all(|d| *d == 0.0), "{cl:?}");
+        let v = &fixed[&SemanticId("V".into())];
+        assert_eq!(v.derivatives.len(), width);
+        assert_ne!(v.derivatives[0], 0.0);
+        let (unheld, _) = plan.seed_fixed_and_random(&eta);
+        assert_eq!(
+            unheld[&SemanticId("CL".into())].derivatives.len(),
+            width + 1
+        );
+
+        let moved = held_plan
+            .with_free_fixed_coordinates(&held_plan.free_fixed_coordinates())
+            .unwrap();
+        assert_eq!(moved.fixed_parameter_ids, held_plan.fixed_parameter_ids);
+        let again = moved
+            .with_fixed_coordinates(&moved.fixed_coordinates())
+            .unwrap();
+        assert_eq!(again.fixed_parameter_ids, held_plan.fixed_parameter_ids);
+        assert_eq!(
+            again.declared_fixed_parameter_ids(),
+            plan.fixed_parameter_ids
+        );
+    }
+
     #[test]
     fn held_annotations_survive_every_recompiling_mutator() {
         let model = base_model();

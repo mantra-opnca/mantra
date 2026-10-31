@@ -1307,8 +1307,11 @@ mod tests {
                 .unwrap();
         let (reduced, scores) = reduced;
 
-        let free = held_model.free_fixed_indices();
+        // Positions of the free parameters in the unheld plan's coordinates (issue #320: the
+        // held plan has no coordinate for the held one, so its own free positions are 0..p-1).
+        let free = held_model.free_declared_fixed_indices();
         assert_eq!(free.len(), model.fixed_parameter_ids.len() - 1);
+        assert_eq!(held_model.fixed_parameter_ids.len(), free.len());
         assert_eq!(
             reduced.information.parameters,
             held_model.free_fixed_coordinate_labels()

@@ -4593,7 +4593,8 @@ mod tests {
             .map(|(k, e)| e + if k % 2 == 0 { 0.05 } else { -0.04 })
             .collect();
 
-        let full_len = model.fixed_parameter_ids.len() + model.residual_parameter_ids().len();
+        let full_len =
+            model.declared_fixed_parameter_ids().len() + model.residual_parameter_ids().len();
         let free_len =
             model.free_fixed_parameter_ids().len() + model.free_residual_parameter_ids().len();
         assert!(free_len < full_len, "fixture must actually hold something");

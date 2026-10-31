@@ -330,7 +330,8 @@ pub(crate) fn natural_parameter_descriptors_of(
     model: &ExecutableModelPlan,
 ) -> Result<Vec<NaturalParameterDescriptor>> {
     let mut descriptors = Vec::new();
-    for id in &model.fixed_parameter_ids {
+    // Every declared structural parameter, a held one too (issue #320: it is not a coordinate).
+    for id in &model.declared_fixed_parameter_ids() {
         let parameter = model
             .model
             .parameters
@@ -637,9 +638,11 @@ pub(crate) fn parameter_point_at_of(
     // all-zero (it depends on no free coordinate) rather than reading a `coordinates` index
     // that may not even exist. `free_p`/`free_r` are the coordinate-space (not natural-space)
     // offsets `square_jacobian`/`jacobian`'s columns use.
-    let p_full = candidate.fixed_parameter_ids.len();
+    // Every declared structural parameter is a natural entry, a held one too (issue #320).
+    let declared_fixed = candidate.declared_fixed_parameter_ids();
+    let p_full = declared_fixed.len();
     let r_full = candidate.residual_parameter_ids().len();
-    let free_fixed_positions = candidate.free_fixed_indices();
+    let free_fixed_positions = candidate.free_declared_fixed_indices();
     let free_residual_positions = candidate.free_residual_indices();
     let free_p = free_fixed_positions.len();
     let free_r = free_residual_positions.len();
@@ -684,7 +687,7 @@ pub(crate) fn parameter_point_at_of(
     let mut square_jacobian = vec![vec![0.0; coordinates.len()]; coordinates.len()];
     let mut jacobian = vec![vec![0.0; coordinates.len()]; natural_count];
 
-    for (index, id) in candidate.fixed_parameter_ids.iter().enumerate() {
+    for (index, id) in declared_fixed.iter().enumerate() {
         let parameter = candidate
             .model
             .parameters
@@ -1477,7 +1480,9 @@ impl<'a> PopulationMetricField<'a> {
 
     #[allow(clippy::needless_range_loop)] // symmetric lower-triangle reconstruction needs two indices
     pub fn coordinates_from_natural_values(&self, natural_values: &[f64]) -> Result<Vec<f64>> {
-        let p = self.model.fixed_parameter_ids.len();
+        // Every declared structural parameter, as `parameter_point_at` lists them (issue #320).
+        let declared_fixed = self.model.declared_fixed_parameter_ids();
+        let p = declared_fixed.len();
         let residual_ids = self.model.residual_parameter_ids();
         let r = residual_ids.len();
         // The FULL natural Omega entry count, matching `natural_parameter_descriptors()`'s own
@@ -1504,12 +1509,7 @@ impl<'a> PopulationMetricField<'a> {
             )));
         }
         let mut coordinates = Vec::with_capacity(natural_values.len());
-        for (id, value) in self
-            .model
-            .fixed_parameter_ids
-            .iter()
-            .zip(&natural_values[..p])
-        {
+        for (id, value) in declared_fixed.iter().zip(&natural_values[..p]) {
             let parameter = self
                 .model
                 .model
