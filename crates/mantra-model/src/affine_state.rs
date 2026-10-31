@@ -617,11 +617,22 @@ impl Rewriter<'_> {
             // between the breakpoints of the data it reads, and only the taken branch is ever
             // evaluated, as in the derivative itself.
             Expression::Select {
+                lhs,
+                rhs,
+                then,
+                otherwise,
+                smoothing: Some(smoothing),
+                ..
+            } => self.rewrite(&crate::smoothed_select(
+                lhs, rhs, then, otherwise, smoothing,
+            )),
+            Expression::Select {
                 cmp,
                 lhs,
                 rhs,
                 then,
                 otherwise,
+                smoothing: None,
             } => {
                 let (then_form, otherwise_form) = (self.rewrite(then)?, self.rewrite(otherwise)?);
                 if !then_form.reads_state() && !otherwise_form.reads_state() {
@@ -630,6 +641,7 @@ impl Rewriter<'_> {
                 let select =
                     |then: Option<Expression>, otherwise: Option<Expression>| Expression::Select {
                         cmp: *cmp,
+                        smoothing: None,
                         lhs: lhs.clone(),
                         rhs: rhs.clone(),
                         then: Box::new(then.unwrap_or_else(zero)),

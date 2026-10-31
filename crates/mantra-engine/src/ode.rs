@@ -1902,6 +1902,15 @@ fn solve_ode_segment(
         .collect();
 
     let compartment_ids = ode.compartments.clone();
+    // Data slots (no coordinate) that carry derivatives keep them (issue #303, Stage 5).
+    let data_tangents: BTreeMap<SemanticId, Vec<f64>> = fixed
+        .iter()
+        .filter(|(id, value)| {
+            !coordinate_of.contains_key(*id) && value.derivatives.iter().any(|d| *d != 0.0)
+        })
+        .map(|(id, value)| (id.clone(), value.derivatives.clone()))
+        .collect();
+    let sens_data_tangents = data_tangents.clone();
     let fixed_values: BTreeMap<SemanticId, f64> = fixed
         .iter()
         .map(|(id, value)| (id.clone(), value.value))
@@ -2038,6 +2047,7 @@ fn solve_ode_segment(
             &random_values,
             coordinate_of,
             &fixed_chart_derivative,
+            &data_tangents,
             dimension,
             true,
         ))
@@ -2144,9 +2154,12 @@ fn solve_ode_segment(
         {
             let mut fixed_map = sens_fixed_template.borrow_mut();
             for (id, entry) in fixed_map.iter_mut() {
-                entry.derivatives[0] = sens_coordinate_of.get(id).map_or(0.0, |&idx| {
-                    v[idx] * sens_chart_derivative.get(id).copied().unwrap_or(1.0)
-                });
+                entry.derivatives[0] = match sens_coordinate_of.get(id) {
+                    Some(&idx) => v[idx] * sens_chart_derivative.get(id).copied().unwrap_or(1.0),
+                    None => sens_data_tangents.get(id).map_or(0.0, |tangent| {
+                        tangent.iter().enumerate().map(|(k, t)| t * v[k]).sum()
+                    }),
+                };
                 if let Some(interpolator) = sens_smooth.get(id) {
                     entry.value = interpolator.value_at(segment_start + t);
                 }
@@ -2586,6 +2599,15 @@ fn solve_ode_run(
         .collect();
 
     let compartment_ids = ode.compartments.clone();
+    // Data slots (no coordinate) that carry derivatives keep them (issue #303, Stage 5).
+    let data_tangents: BTreeMap<SemanticId, Vec<f64>> = fixed
+        .iter()
+        .filter(|(id, value)| {
+            !coordinate_of.contains_key(*id) && value.derivatives.iter().any(|d| *d != 0.0)
+        })
+        .map(|(id, value)| (id.clone(), value.derivatives.clone()))
+        .collect();
+    let sens_data_tangents = data_tangents.clone();
     let fixed_values: BTreeMap<SemanticId, f64> = fixed
         .iter()
         .map(|(id, value)| (id.clone(), value.value))
@@ -2668,6 +2690,7 @@ fn solve_ode_run(
         &random_values,
         coordinate_of,
         &fixed_chart_derivative,
+        &data_tangents,
         dimension,
         false,
     ));
@@ -2748,9 +2771,12 @@ fn solve_ode_run(
         {
             let mut fixed_map = sens_fixed_template.borrow_mut();
             for (id, entry) in fixed_map.iter_mut() {
-                entry.derivatives[0] = sens_coordinate_of.get(id).map_or(0.0, |&idx| {
-                    v[idx] * sens_chart_derivative.get(id).copied().unwrap_or(1.0)
-                });
+                entry.derivatives[0] = match sens_coordinate_of.get(id) {
+                    Some(&idx) => v[idx] * sens_chart_derivative.get(id).copied().unwrap_or(1.0),
+                    None => sens_data_tangents.get(id).map_or(0.0, |tangent| {
+                        tangent.iter().enumerate().map(|(k, t)| t * v[k]).sum()
+                    }),
+                };
             }
         }
         {
@@ -4200,6 +4226,7 @@ impl FirstOrderSensColumns {
         random_values: &BTreeMap<SemanticId, f64>,
         coordinate_of: &BTreeMap<SemanticId, usize>,
         chart_derivative: &BTreeMap<SemanticId, f64>,
+        data_tangents: &BTreeMap<SemanticId, Vec<f64>>,
         d: usize,
         add_zero: bool,
     ) -> Self {
@@ -4210,6 +4237,7 @@ impl FirstOrderSensColumns {
             random_values,
             coordinate_of,
             chart_derivative,
+            data_tangents,
             d,
             add_zero,
             true,
@@ -4225,6 +4253,7 @@ impl FirstOrderSensColumns {
         random_values: &BTreeMap<SemanticId, f64>,
         coordinate_of: &BTreeMap<SemanticId, usize>,
         chart_derivative: &BTreeMap<SemanticId, f64>,
+        data_tangents: &BTreeMap<SemanticId, Vec<f64>>,
         d: usize,
         add_zero: bool,
         allow_fixed: bool,
@@ -4238,11 +4267,13 @@ impl FirstOrderSensColumns {
                 // Slots `0..n` carry the state tangents (zero for a parameter), slots `n..n + d` the parameter seeds.
                 let derivatives = (0..n + d)
                     .map(|slot| {
-                        slot.checked_sub(n).map_or(0.0, |j| {
-                            coordinate_of
-                                .get(id)
-                                .map_or(0.0, |&idx| unit(idx, j) * chart)
-                        })
+                        slot.checked_sub(n)
+                            .map_or(0.0, |j| match coordinate_of.get(id) {
+                                Some(&idx) => unit(idx, j) * chart,
+                                // A data slot that carries derivatives (issue #303's spread
+                                // input) keeps its own.
+                                None => data_tangents.get(id).map_or(0.0, |tangent| tangent[j]),
+                            })
                     })
                     .collect();
                 (
@@ -4676,7 +4707,7 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                     state.time,
                     &mut state.compartments,
                     &state.infusion_rates,
-                    &fixed,
+                    &mut fixed,
                     random,
                 )?;
                 crate::covariates::apply_due_series_breakpoints(
@@ -4809,7 +4840,7 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                 state.time,
                 &mut state.compartments,
                 &state.infusion_rates,
-                &fixed,
+                &mut fixed,
                 random,
             )?;
             crate::covariates::apply_due_series_breakpoints(
@@ -5229,6 +5260,8 @@ fn defer_lagged_dose<T: DualNumber>(
         &mut crate::switch_jumps::Jumps<T>,
         &mut Vec<crate::covariates::SeriesCovariateBreakpoint>,
     )>,
+    record: &mantra_data::EventRecord,
+    spread: Option<f64>,
     time: &crate::dose_events::EventTime<T>,
     action: crate::dose_events::Action<T>,
 ) -> Result<()> {
@@ -5240,9 +5273,12 @@ fn defer_lagged_dose<T: DualNumber>(
         ));
     };
     match action_dose_effect(ode, action)? {
-        OdeDoseEffect::Jump { index, amount } => {
-            jumps.defer_dose(breakpoints, time, index, amount)
-        }
+        OdeDoseEffect::Jump { index, amount } => match spread {
+            Some(width) => {
+                jumps.defer_spread_dose(breakpoints, record.time, time, index, amount, width)
+            }
+            None => jumps.defer_dose(breakpoints, time, index, amount),
+        },
         OdeDoseEffect::Transit { .. } => Err(MantraError::Unsupported(
             "a lagged model dose into a transit-dosed generic_ode is not supported: its absorption \
 history starts at the dose time (issue #99)"
@@ -5300,7 +5336,8 @@ fn apply_ode_boundary_effect<'a>(
             let action = match resolved {
                 crate::dose_events::Resolved::Now(action) => action,
                 crate::dose_events::Resolved::Later { time, action } => {
-                    return defer_lagged_dose(ode, jumps, &time, action);
+                    let spread = crate::switch_jumps::lag_spread(model, record);
+                    return defer_lagged_dose(ode, jumps, record, spread, &time, action);
                 }
             };
             match action_dose_effect(ode, action)? {
@@ -9165,7 +9202,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
                 state.time,
                 &mut state.compartments,
                 &state.infusion_rates,
-                &fixed,
+                &mut fixed,
                 random,
             )?;
             apply_due(&mut breakpoints, &mut fixed, state.time);
@@ -9203,6 +9240,8 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
                         defer_lagged_dose(
                             ode,
                             Some((&mut jumps, &mut breakpoints)),
+                            record,
+                            crate::switch_jumps::lag_spread(model, record),
                             &time,
                             action,
                         )?;
@@ -11754,7 +11793,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                 state.time,
                 &mut state.compartments,
                 &state.infusion_rates,
-                &fixed,
+                &mut fixed,
                 random,
             )?;
             apply_due(&mut breakpoints, &mut fixed, state.time);
@@ -11791,6 +11830,8 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                         defer_lagged_dose(
                             ode,
                             Some((&mut jumps, &mut breakpoints)),
+                            record,
+                            crate::switch_jumps::lag_spread(model, record),
                             &time,
                             action,
                         )?;
@@ -17369,6 +17410,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             &random_values,
             &coordinate_of,
             &chart,
+            &BTreeMap::new(),
             d,
             false,
         );
@@ -17489,6 +17531,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     &random_values,
                     &coordinate_of,
                     &chart,
+                    &BTreeMap::new(),
                     d,
                     false,
                     allow_fixed,
@@ -17713,6 +17756,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             &random_values,
             &coordinate_of,
             &chart,
+            &BTreeMap::new(),
             d,
             false,
         );

@@ -295,6 +295,8 @@ that stepped over the switch would: every derivative in `ETA_T` is then zero.
 | `kink` | `dA/dt = (R / TLAG) relu(time - T) - k A` | 1.5e-10 / 9.0e-14 / 9.6e-11 / 9.6e-11 | 2.9e-10 / 1.2e-13 / 1.7e-08 / 1.8e-10 | 1.8e-10 / 3.9e-10 / 1.8e-09 | 4.6e-01 / 9.6e-01 |
 | `lagged_dose` | `dA/dt = -k A`, the dose's lag `T` (integrator) | 5.5e-09 / 1.4e-10 / 1.9e-09 / 1.9e-09 | 1.2e-08 / 3.1e-10 / 4.3e-09 / 4.3e-09 | 3.4e-08 / 4.0e-08 / 1.8e-07 | 2.2e+00 / 7.0e+00 |
 | `lagged_dose_exponential` | the same on the matrix exponential | 1.8e-16 / 1.8e-16 / 1.8e-16 / 1.8e-16 | 3.7e-16 / 3.7e-16 / 3.7e-16 / 3.7e-16 | 3.0e-15 / 1.2e-14 / 4.7e-14 | 2.2e+00 / 7.0e+00 |
+| `smoothed_jump` | the jump with `smoothing: {width: 1 h}` | 9.8e-11 / 6.7e-13 / 3.3e-10 / 3.3e-10 | 1.4e-10 / 1.1e-12 / 4.6e-08 / 8.3e-10 | 4.5e-10 / 6.0e-10 / 2.9e-09 | 8.7e-01 / 6.5e+00 |
+| `spread_dose` | the lagged dose with `lag_spread: {width: 1 h}` | 2.9e-10 / 8.2e-13 / 3.0e-10 / 2.6e-10 | 6.4e-10 / 1.8e-12 / 4.8e-09 / 3.9e-08 | 1.2e-09 / 2.9e-09 / 1.3e-08 | 1.1e+01 / 2.4e+02 |
 <!-- generated:clocks-switch:end -->
 
 **Recovery.** `validation/scripts/clocks_switch_recovery.py` simulates 40 subjects of the kink
@@ -338,6 +340,31 @@ A dose whose lag moves with the parameters is one step further: a sample's predi
 the lag crosses its time (the dose has or has not arrived), as for any estimated absorption lag. A
 kink in the right-hand side, as in the `kink` system, keeps every sample's prediction continuously
 differentiable in `T`.
+
+**Declared smoothing.** A model may trade the exact switch for a declared approximation that
+keeps such data usable (`docs/model-ir.md`): a `select` may declare `smoothing: {width, unit}`,
+which blends its branches by the ramp `clamp((lhs - rhs) / width + 1/2, 0, 1)` (the jump averaged
+over instants spread uniformly across the window), and a `dose_values` block may declare
+`lag_spread: {width, unit}`, under which each dose arrives as a triangular input of that width
+around its shifted time (the dose averaged over arrival times with that density). Both are part of
+the model, so simulation and estimation use the same one, and both are the exact construct as the
+width goes to zero. The ramp's two corners and the triangle's three are kinks that move with the
+parameters, carried by the same flows; the `smoothed_jump` and `spread_dose` rows of the table
+above are those systems against their closed forms. The jump's own data, fitted with the smoothed
+model from the same perturbed start:
+
+<!-- generated:clocks-switch-smoothed:begin -->
+| Jump data, smoothed model (width 0.5 h) | Truth | Estimate | Standard error | (estimate - truth) / SE |
+|---|---:|---:|---:|---:|
+| `K` | 0.3 | 0.3308 | 0.016 | +1.91 |
+| `R` | 5 | 5.058 | 0.073 | +0.80 |
+| `C` | 0.05 | 0.04934 | 0.0011 | -0.59 |
+| `TLAG` | 6 | 5.849 | 0.17 | -0.87 |
+| `SIGMA_PROP` | 0.1 | 0.09837 | 0.0028 | -0.59 |
+| `omega_ETA_K` | 0.09 | 0.09401 | 0.021 | +0.19 |
+| `omega_ETA_T` | 0.04 | 0.03538 | 0.0079 | -0.58 |
+| objective |  | 1049.35 |  |  |
+<!-- generated:clocks-switch-smoothed:end -->
 
 A switch whose instant reads the state, a covariance cell or a marker is refused by name (its
 instant would have to be searched for), as is a parameter-dependent `select` on time in an output,

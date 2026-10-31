@@ -684,6 +684,7 @@ fn ln_2pi() -> f64 {
 fn require(cmp: SelectComparison, lhs: E, rhs: E) -> E {
     E(Expression::Select {
         cmp,
+        smoothing: None,
         lhs: boxed(lhs),
         rhs: boxed(rhs),
         then: boxed(c(1.0)),
@@ -728,6 +729,7 @@ fn require_integer_threshold(x: E) -> E {
 fn select_value(cmp: SelectComparison, lhs: E, rhs: E, then: E, otherwise: E) -> E {
     E(Expression::Select {
         cmp,
+        smoothing: None,
         lhs: boxed(lhs),
         rhs: boxed(rhs),
         then: boxed(then),
@@ -1591,6 +1593,7 @@ fn ordered_logistic(p: &Params) -> Formulas {
     for (index, category) in categories.into_iter().enumerate().rev() {
         nll = E(Expression::Select {
             cmp: SelectComparison::Eq,
+            smoothing: None,
             lhs: boxed(y()),
             rhs: boxed(c((index + 1) as f64)),
             then: boxed(category),

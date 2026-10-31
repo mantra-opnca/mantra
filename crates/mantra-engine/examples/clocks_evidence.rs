@@ -1041,7 +1041,7 @@ fn refusals(root: &Path) -> Result<Value> {
 /// `k = K exp(ETA_K)` at `SWITCH_ETA`; derivatives are taken along `ETA_T`.
 const SWITCH_ETA: [f64; 2] = [0.1, 0.1];
 
-fn switch_models(root: &Path) -> [(&'static str, Value, &'static str); 4] {
+fn switch_models(root: &Path) -> [(&'static str, Value, &'static str); 6] {
     let jump = fixture(root, "moving_switch.model.json");
     let mut kink = jump.clone();
     kink["scientific_model"]["components"][0]["derivatives"][0]["left"] = json!({
@@ -1057,11 +1057,21 @@ fn switch_models(root: &Path) -> [(&'static str, Value, &'static str); 4] {
     lagged["scientific_model"]["components"][0]["dosing"] = json!({"mode": "routes",
         "iv": {"compartment": "A",
                "dose_values": {"lag": {"source": "individual", "id": "TLAG_i"}}}});
+    // The owner's smoothing (Stage 5): the jump blended over a 1 h window, and the lagged dose's
+    // arrival spread over 1 h.
+    let mut smoothed = jump.clone();
+    smoothed["scientific_model"]["components"][0]["derivatives"][0]["left"]["smoothing"] =
+        json!({"width": 1.0, "unit": {"symbol": "h"}});
+    let mut spread = lagged.clone();
+    spread["scientific_model"]["components"][0]["dosing"]["iv"]["dose_values"]["lag_spread"] =
+        json!({"width": 1.0, "unit": {"symbol": "h"}});
     [
         ("jump", jump, "integrator"),
         ("kink", kink, "integrator"),
         ("lagged_dose", lagged.clone(), "integrator"),
         ("lagged_dose_exponential", lagged, "auto"),
+        ("smoothed_jump", smoothed, "integrator"),
+        ("spread_dose", spread, "integrator"),
     ]
 }
 

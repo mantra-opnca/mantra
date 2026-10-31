@@ -508,3 +508,229 @@ fn a_dose_whose_lag_is_a_parameter_is_applied_and_differentiated_at_its_shifted_
         }
     }
 }
+
+/// The jump smoothed over a window (owner decision, Stage 5): `select(time >= T, R exp(c time), 0)`
+/// with `smoothing: {width: W}` blends the input by the ramp `clamp((t - T) / W + 1/2, 0, 1)`. With
+/// `a = T - W/2`, `b = T + W/2`, `g = k + c` and `u = min(t, b)`, the closed form is
+/// `10 e^{-kt} + (R/W) e^{-kt} [((u - a)/g - 1/g^2) e^{gu} + e^{ga}/g^2]` for `t > a`, plus
+/// `(R/g) e^{-kt} (e^{gt} - e^{gb})` for `t > b`. The derivatives are checked against central
+/// differences of the closed form (first order) and of the engine's own first order (second).
+#[test]
+fn a_smoothed_jump_blends_its_branches_over_the_window() {
+    const W: f64 = 1.0;
+    let mut document = document();
+    document["scientific_model"]["components"][0]["derivatives"][0]["left"]["smoothing"] =
+        json!({"width": W, "unit": {"symbol": "h"}});
+    let plan = compile(&serde_json::to_vec(&document).unwrap()).unwrap();
+    let subject = subject();
+    let smoothed = |t: f64, eta: [f64; 2]| -> f64 {
+        let (k, tau) = rates(eta);
+        let g = k + C;
+        let (a, b) = (tau - W / 2.0, tau + W / 2.0);
+        let mut amount = 10.0 * math::exp(-k * t);
+        if t > a {
+            let u = t.min(b);
+            amount += R / W
+                * math::exp(-k * t)
+                * (((u - a) / g - 1.0 / (g * g)) * math::exp(g * u) + math::exp(g * a) / (g * g));
+        }
+        if t > b {
+            amount += R / g * math::exp(-k * t) * (math::exp(g * t) - math::exp(g * b));
+        }
+        amount
+    };
+    let h = 1e-5;
+    for method in [
+        GenericOdeSolverMethod::Bdf,
+        GenericOdeSolverMethod::Tsit45,
+        GenericOdeSolverMethod::Rodas4,
+        GenericOdeSolverMethod::Rodas4Jet,
+    ] {
+        let rows =
+            simulate_subject_with_sensitivities(&plan, &subject, &ETA, policy(method)).unwrap();
+        for row in rows {
+            let t = row.prediction.time;
+            let a = smoothed(t, ETA);
+            let slope =
+                (smoothed(t, shifted(ETA, 1, h)) - smoothed(t, shifted(ETA, 1, -h))) / (2.0 * h);
+            assert_close(
+                &format!("{method:?} smoothed A({t})"),
+                row.prediction.prediction,
+                a,
+                a,
+                2e-6,
+            );
+            assert_close(
+                &format!("{method:?} smoothed dA/dETA_T at {t}"),
+                row.eta_derivatives[1],
+                slope,
+                a,
+                2e-5,
+            );
+        }
+    }
+    let second = simulate_subject_with_second_order_sensitivities(
+        &plan,
+        &subject,
+        &ETA,
+        GenericOdeSolverPolicy::default(),
+    )
+    .unwrap();
+    let first = |eta: [f64; 2]| -> Vec<f64> {
+        simulate_subject_with_sensitivities(
+            &plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap()
+        .iter()
+        .map(|row| row.eta_derivatives[1])
+        .collect()
+    };
+    let (up, down) = (first(shifted(ETA, 1, 1e-4)), first(shifted(ETA, 1, -1e-4)));
+    for (index, row) in second.iter().enumerate() {
+        let t = row.prediction.time;
+        let curvature = (up[index] - down[index]) / 2e-4;
+        let a = smoothed(t, ETA);
+        assert_close(
+            &format!("smoothed d2A/dETA_T2 at {t}"),
+            row.eta_hessian[1][1],
+            curvature,
+            a,
+            1e-4,
+        );
+    }
+    // A smoothed select is continuous, so the same comparison is legal in an output.
+    let mut output: Value = serde_json::from_slice(include_bytes!(
+        "../../../validation/clocks/fixtures/one_value.model.json"
+    ))
+    .unwrap();
+    let gap = output["scientific_model"]["interface"]["outputs"][0]["expression"].clone();
+    output["scientific_model"]["interface"]["outputs"][0]["expression"] = json!({
+        "op": "select", "cmp": "ge", "lhs": {"op": "time", "unit": {"symbol": "h"}},
+        "rhs": {"op": "divide", "numerator": {"op": "constant", "value": 1.0},
+                "denominator": {"op": "fixed", "id": "K"}},
+        "then": gap, "otherwise": {"op": "constant", "value": 0.0},
+        "smoothing": {"width": 0.5, "unit": {"symbol": "h"}}});
+    compile(&serde_json::to_vec(&output).unwrap()).unwrap();
+    // A width in another unit than the comparison's, and an equality, are refused by name.
+    let mut minutes = document.clone();
+    minutes["scientific_model"]["components"][0]["derivatives"][0]["left"]["smoothing"] =
+        json!({"width": 30.0, "unit": {"symbol": "min"}});
+    assert_refused(&minutes, "select smoothing width against its comparison");
+    let mut equality = document.clone();
+    equality["scientific_model"]["components"][0]["derivatives"][0]["left"]["cmp"] = json!("eq");
+    assert_refused(
+        &equality,
+        "a smoothed select must compare with `gt` or `ge`",
+    );
+}
+
+/// A dose whose lag is `T` with its arrival spread over `W` (owner decision, Stage 5): the bolus
+/// enters as a triangular input of height `H = 4 D / W^2` rising on `[a, c]` and falling on
+/// `[c, b]`, `a, c, b = T - W/2, T, T + W/2`, into `dA/dt = -k A`. With
+/// `P(s) = e^{ks}((s - a)/k - 1/k^2)` and `Q(s) = e^{ks}((b - s)/k + 1/k^2)` the closed form is
+/// `A = H e^{-kt} ([P]_a^{min(t,c)} + [Q]_c^{min(t,b)})`.
+#[test]
+fn a_spread_dose_arrives_as_a_triangle_around_its_shifted_time() {
+    const W: f64 = 1.0;
+    let mut document = document();
+    let model = &mut document["scientific_model"];
+    model["components"][0]["derivatives"][0] = json!({"op": "negate", "arg": {"op": "multiply",
+        "args": [{"op": "individual", "id": "K_i"}, {"op": "state", "id": "A"}]}});
+    model["components"][0]["dosing"] = json!({"mode": "routes", "iv": {"compartment": "A",
+        "dose_values": {"lag": {"source": "individual", "id": "TLAG_i"},
+                        "lag_spread": {"width": W, "unit": {"symbol": "h"}}}}});
+    let plan = compile(&serde_json::to_vec(&document).unwrap()).unwrap();
+    let subject = subject();
+    let spread = |t: f64, eta: [f64; 2]| -> f64 {
+        let (k, tau) = rates(eta);
+        let (a, c, b) = (tau - W / 2.0, tau, tau + W / 2.0);
+        let height = 4.0 * 10.0 / (W * W);
+        let p = |s: f64| math::exp(k * s) * ((s - a) / k - 1.0 / (k * k));
+        let q = |s: f64| math::exp(k * s) * ((b - s) / k + 1.0 / (k * k));
+        if t <= a {
+            return 0.0;
+        }
+        let mut integral = p(t.min(c)) - p(a);
+        if t > c {
+            integral += q(t.min(b)) - q(c);
+        }
+        height * math::exp(-k * t) * integral
+    };
+    let h = 1e-5;
+    for method in [
+        GenericOdeSolverMethod::Bdf,
+        GenericOdeSolverMethod::Tsit45,
+        GenericOdeSolverMethod::Rodas4,
+        GenericOdeSolverMethod::Rodas4Jet,
+    ] {
+        let rows =
+            simulate_subject_with_sensitivities(&plan, &subject, &ETA, policy(method)).unwrap();
+        for row in rows {
+            let t = row.prediction.time;
+            let a = spread(t, ETA);
+            let slope =
+                (spread(t, shifted(ETA, 1, h)) - spread(t, shifted(ETA, 1, -h))) / (2.0 * h);
+            let scale = a.max(1.0);
+            assert_close(
+                &format!("{method:?} spread A({t})"),
+                row.prediction.prediction,
+                a,
+                scale,
+                2e-6,
+            );
+            assert_close(
+                &format!("{method:?} spread dA/dETA_T at {t}"),
+                row.eta_derivatives[1],
+                slope,
+                scale,
+                2e-5,
+            );
+        }
+    }
+    let second = simulate_subject_with_second_order_sensitivities(
+        &plan,
+        &subject,
+        &ETA,
+        GenericOdeSolverPolicy::default(),
+    )
+    .unwrap();
+    let first = |eta: [f64; 2]| -> Vec<f64> {
+        simulate_subject_with_sensitivities(
+            &plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap()
+        .iter()
+        .map(|row| row.eta_derivatives[1])
+        .collect()
+    };
+    let (up, down) = (first(shifted(ETA, 1, 1e-4)), first(shifted(ETA, 1, -1e-4)));
+    for (index, row) in second.iter().enumerate() {
+        let t = row.prediction.time;
+        let curvature = (up[index] - down[index]) / 2e-4;
+        assert_close(
+            &format!("spread d2A/dETA_T2 at {t}"),
+            row.eta_hessian[1][1],
+            curvature,
+            spread(t, ETA).max(1.0),
+            1e-4,
+        );
+    }
+    // A window wider than twice the lag would start before the dose's record.
+    let mut wide = document.clone();
+    wide["scientific_model"]["components"][0]["dosing"]["iv"]["dose_values"]["lag_spread"]
+        ["width"] = json!(14.0);
+    let plan = compile(&serde_json::to_vec(&wide).unwrap()).unwrap();
+    let message = simulate_subject(&plan, &subject, &ETA, GenericOdeSolverPolicy::default())
+        .unwrap_err()
+        .to_string();
+    assert!(
+        message.contains("needs the lag at least half its width"),
+        "{message}"
+    );
+}

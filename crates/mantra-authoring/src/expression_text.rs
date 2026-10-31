@@ -54,6 +54,9 @@ pub enum FieldKind {
     /// A clock's selection (issue #303): a word (`last`, `first`, `next`) or an anchor's position
     /// from 1 (`2`), held as the word or `{"index": n}`.
     Select,
+    /// A `select`'s smoothing window (issue #303, Stage 5): written `window(width=2, unit=h)`,
+    /// held as `{"width": 2, "unit": {"symbol": "h"}}`.
+    Smoothing,
 }
 
 /// One expression node: its `op`, the fields a call may give positionally (in order), and every
@@ -66,7 +69,8 @@ pub struct Node {
 }
 
 use FieldKind::{
-    Anchor as A, Expression as E, Expressions as Es, Scalar as S, Select as Sel, Unit as U,
+    Anchor as A, Expression as E, Expressions as Es, Scalar as S, Select as Sel, Smoothing as Sm,
+    Unit as U,
 };
 
 macro_rules! unary {
@@ -309,6 +313,7 @@ pub const NODES: &[Node] = &[
             ("rhs", E),
             ("then", E),
             ("otherwise", E),
+            ("smoothing", Sm),
         ],
     },
     Node {
@@ -1002,6 +1007,42 @@ impl<'a> Parser<'a> {
                         .into(),
                 )),
             },
+            FieldKind::Smoothing => {
+                match self.peek().clone() {
+                    Tok::Ident(word) if word == "window" => self.next(),
+                    _ => {
+                        return Err(self.error(format!(
+                            "expected a smoothing window such as window(width=2, unit=h), found {}",
+                            self.describe()
+                        )))
+                    }
+                };
+                self.expect('(')?;
+                let mut object = Map::new();
+                loop {
+                    let Tok::Ident(key) = self.peek().clone() else {
+                        return Err(self.error(format!(
+                            "a smoothing window's fields are keyed (`width=2`), found {}",
+                            self.describe()
+                        )));
+                    };
+                    self.next();
+                    self.expect('=')?;
+                    let value = match (key.as_str(), self.scalar()?) {
+                        ("unit", Value::String(symbol)) => json!({ "symbol": symbol }),
+                        ("unit", Value::Number(n)) => json!({ "symbol": n.to_string() }),
+                        (_, value) => value,
+                    };
+                    object.insert(key, value);
+                    if self.is_punct(',') {
+                        self.next();
+                        continue;
+                    }
+                    break;
+                }
+                self.expect(')')?;
+                Ok(Value::Object(object))
+            }
             FieldKind::Anchor => {
                 let Tok::Ident(kind) = self.peek().clone() else {
                     return Err(self.error(format!(
@@ -1317,6 +1358,14 @@ fn write_field_value(field: &str, node: &Node, v: &Value, d: &Declarations, out:
         FieldKind::Scalar => write_scalar(v, out),
         FieldKind::Unit => write_scalar(v.get("symbol").unwrap_or(v), out),
         FieldKind::Select => write_scalar(v.get("index").unwrap_or(v), out),
+        FieldKind::Smoothing => {
+            out.push_str("window(width=");
+            write_scalar(v.get("width").unwrap_or(&Value::Null), out);
+            out.push_str(", unit=");
+            let unit = v.get("unit").unwrap_or(&Value::Null);
+            write_scalar(unit.get("symbol").unwrap_or(unit), out);
+            out.push(')');
+        }
         FieldKind::Anchor => {
             let kind = v.get("kind").and_then(Value::as_str).unwrap_or_default();
             out.push_str(kind);
@@ -1510,6 +1559,10 @@ side=after, unit=h)",
                 .is_some_and(|r| r.ends_with("/AnchorSelect"))
             {
                 FieldKind::Select
+            } else if serde_json::to_string(property)
+                .is_ok_and(|text| text.contains("/SwitchSmoothing\""))
+            {
+                FieldKind::Smoothing
             } else if property.get("type") == Some(&json!("array"))
                 && property.get("items").is_some_and(is_expr)
             {
@@ -1888,6 +1941,15 @@ side=after, unit=h)",
         reads(
             "select(cmp=gt, lhs=observation, rhs=lloq, then=1.0, otherwise=0.0)",
             json!({"op": "select", "cmp": "gt", "lhs": {"op": "observation"}, "rhs": {"op": "lloq"}, "then": constant(1.0), "otherwise": constant(0.0)}),
+            None,
+        );
+        // Issue #303, Stage 5: a smoothing window, held as a width and its unit.
+        reads(
+            "select(cmp=ge, lhs=time(h), rhs=2.0, then=1.0, otherwise=0.0, smoothing=window(width=0.5, unit=h))",
+            json!({"op": "select", "cmp": "ge", "lhs": {"op": "time", "unit": {"symbol": "h"}},
+                   "rhs": constant(2.0), "then": constant(1.0),
+                   "otherwise": constant(0.0),
+                   "smoothing": {"width": 0.5, "unit": {"symbol": "h"}}}),
             None,
         );
         reads(

@@ -4232,10 +4232,17 @@
       "subjects": 2
     },
     {
+      "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
       "fixture": "validation/state_dependent_dosing/fixtures/iv_state_dependent_dose.model.json",
       "kind": "one_compartment_linear",
-      "reason": "validation error: the one_compartment_linear component written as a generic_ode: unsupported feature: routes.iv.dose_values.lag is not supported for a directly-dosed generic_ode: its dose jumps are instantaneous boluses (a model-sourced amount or bioavailability is supported; lag, rate and duration would change event timing or the infusion terms inside the right-hand side)",
-      "status": "refused"
+      "reason": "validation error: dose at source row 12 carries a recorded lag, but the model declares dose_values.lag; a quantity has exactly one source and there is no override precedence",
+      "status": "lowered, not compared"
     },
     {
       "accepted_shapes": [

@@ -77,6 +77,7 @@
   "validation/clocks/fixtures/moving_switch.model.json": "2dd1d19fd5bbd8751920f62a9bf39778bb7577641be3b632aae02890cc268e14",
   "validation/clocks/fixtures/one_value.model.json": "53defd93cadac746090d87a4f92150abd5513e3eedc5e8a45e27c0fad34892e9",
   "validation/clocks/fixtures/sine_elimination.model.json": "2605c2bbcf2647ec9bae631def150d6976629effd7e1d7c6c688f6192f2309d0",
+  "validation/clocks/fixtures/switch_recovery_jump_smoothed_start.model.json": "0229701c7b67091c9a015eb8976994a71df548e0bb776f56a19d9767d3bd918b",
   "validation/clocks/fixtures/switch_recovery_jump_start.model.json": "4528e2ae770be7069010e9bf604b8cf0ea4448dbb0773ddf58f354e848c66caa",
   "validation/clocks/fixtures/switch_recovery_jump_truth.model.json": "2dd1d19fd5bbd8751920f62a9bf39778bb7577641be3b632aae02890cc268e14",
   "validation/clocks/fixtures/switch_recovery_no_eta_t.model.json": "e09c1505bcc6c25c9a84522b1578ca56b341f7c51373e267f78d764cb0780e89",

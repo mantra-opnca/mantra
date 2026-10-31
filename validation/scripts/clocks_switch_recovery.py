@@ -40,6 +40,10 @@ JUMP_EVENTS = LAYER / "fixtures" / "switch_recovery_jump.events.json"
 JUMP_START = LAYER / "fixtures" / "switch_recovery_jump_start.model.json"
 JUMP_TRUTH = LAYER / "fixtures" / "switch_recovery_jump_truth.model.json"
 JUMP_EVALUATION = LAYER / "reports" / "switch_recovery_jump_evaluation.json"
+SMOOTHED_START = LAYER / "fixtures" / "switch_recovery_jump_smoothed_start.model.json"
+SMOOTHED_FIT = LAYER / "reports" / "switch_recovery_jump_smoothed_fit.json"
+# The owner's smoothing of the jump (Stage 5), as the README states it.
+SMOOTHING_WIDTH = 0.5
 START = LAYER / "fixtures" / "switch_recovery_start.model.json"
 CONTROL = LAYER / "fixtures" / "switch_recovery_no_eta_t.model.json"
 FIT = LAYER / "reports" / "switch_recovery_fit.json"
@@ -137,7 +141,10 @@ def jump_models(root):
         parameter["value"] = START_VALUES[parameter["id"]]
     science["random_effects"][0]["covariance"] = [[START_VALUES["omega_ETA_K"], 0.0],
                                                   [0.0, START_VALUES["omega_ETA_T"]]]
-    return truth, start
+    smoothed = copy.deepcopy(start)
+    smoothed["scientific_model"]["components"][0]["derivatives"][0]["left"]["smoothing"] = {
+        "width": SMOOTHING_WIDTH, "unit": {"symbol": "h"}}
+    return truth, start, smoothed
 
 
 def write_json(path, value):
@@ -177,14 +184,12 @@ def jump_summary(root, run):
             "modes_at_a_sample_time": at_sample, **run}
 
 
-def summarize(root, jump):
-    result = json.loads((root / FIT).read_text())
-    control = json.loads((root / CONTROL_FIT).read_text())
+def recovered(result, skip=()):
     summaries = {row["descriptor"]["parameter"]: row["natural"]
                  for row in result["uncertainty"]["parameter_summaries"]}
     rows = []
     for name, truth in TRUTH.items():
-        if name == "C":
+        if name in skip:
             continue
         if name.startswith("omega_"):
             effect = name.removeprefix("omega_")
@@ -199,6 +204,20 @@ def summarize(root, jump):
         rows.append({"parameter": name, "truth": truth, "start": START_VALUES[name],
                      "estimate": estimate, "standard_error": error,
                      "z": None if error is None else (estimate - truth) / error})
+    return rows
+
+
+def summarize(root, jump):
+    result = json.loads((root / FIT).read_text())
+    control = json.loads((root / CONTROL_FIT).read_text())
+    rows = recovered(result, skip=("C",))
+    smoothed = json.loads((root / SMOOTHED_FIT).read_text())
+    jump["smoothed"] = {
+        "width": SMOOTHING_WIDTH, "converged": smoothed["converged"],
+        "objective": smoothed["objective"],
+        "qualified": smoothed["uncertainty"]["qualification"]["qualified"],
+        "rows": recovered(smoothed),
+    }
     return {
         "subjects": SUBJECTS, "seed": SEED, "times": TIMES,
         "fit": {"converged": result["converged"], "objective": result["objective"],
@@ -225,6 +244,13 @@ def verify(summary):
     # Without ETA_T the control cannot place each subject's switch: its objective is worse by far.
     if summary["control"]["objective"] - summary["fit"]["objective"] < 10.0:
         failures.append("the control without ETA_T fits nearly as well")
+    # The smoothed jump on the jump's own data recovers, as the README states.
+    smoothed = summary["jump"]["smoothed"]
+    if not (smoothed["converged"] and smoothed["qualified"]):
+        failures.append("the smoothed jump's fit did not converge with a qualified report")
+    for row in smoothed["rows"]:
+        if row["z"] is None or abs(row["z"]) > BOUND:
+            failures.append(f"smoothed jump: {row['parameter']} is not within {BOUND} SE of the truth")
     # The jump's finding, as the README states it: some subject's mode sits on a sample time.
     if not summary["jump"]["modes_at_a_sample_time"]:
         failures.append("no jump subject's conditional mode sits at a sample time")
@@ -263,6 +289,17 @@ def jump_block(summary):
           else "refused: " + jump["fit_message"].replace("|", "\\|")]])
 
 
+def smoothed_block(summary):
+    smoothed = summary["jump"]["smoothed"]
+    rows = [[f"`{row['parameter']}`", f"{row['truth']:g}", f"{row['estimate']:.4g}",
+             f"{row['standard_error']:.2g}", f"{row['z']:+.2f}"]
+            for row in smoothed["rows"]]
+    rows.append(["objective", "", f"{smoothed['objective']:.2f}", "", ""])
+    return table([f"Jump data, smoothed model (width {smoothed['width']:g} h)", "Truth",
+                  "Estimate", "Standard error", "(estimate - truth) / SE"],
+                 ["---", "---:", "---:", "---:", "---:"], rows)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("root", nargs="?", default=".")
@@ -276,6 +313,8 @@ def main():
         verify(summary)
         rendered = replace_block(text, "clocks-switch-recovery", recovery_block(summary), readme)
         rendered = replace_block(rendered, "clocks-switch-jump", jump_block(summary), readme)
+        rendered = replace_block(rendered, "clocks-switch-smoothed", smoothed_block(summary),
+                                 readme)
         if rendered != text:
             raise SystemExit(f"{readme} is not what its reports render to; run "
                              "clocks_switch_recovery.py")
@@ -285,15 +324,18 @@ def main():
     model, control = starting_models(root)
     write_json(root / START, model)
     write_json(root / CONTROL, control)
-    truth, start = jump_models(root)
+    truth, start, smoothed = jump_models(root)
     write_json(root / JUMP_TRUTH, truth)
     write_json(root / JUMP_START, start)
+    write_json(root / SMOOTHED_START, smoothed)
+    fit(root, SMOOTHED_START, SMOOTHED_FIT, JUMP_EVENTS)
     fit(root, START, FIT)
     fit(root, CONTROL, CONTROL_FIT)
     summary = summarize(root, jump_summary(root, jump_study(root)))
     write_json(root / SUMMARY, summary)
     rendered = replace_block(text, "clocks-switch-recovery", recovery_block(summary), readme)
     rendered = replace_block(rendered, "clocks-switch-jump", jump_block(summary), readme)
+    rendered = replace_block(rendered, "clocks-switch-smoothed", smoothed_block(summary), readme)
     readme.write_bytes(rendered.encode())
     verify(summary)
 

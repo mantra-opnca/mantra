@@ -843,12 +843,26 @@ phase directly (issue #303)"
                 }
                 Ok(())
             }
+            // A smoothed `select` is continuous: no value jumps in the parameters.
+            Expression::Select {
+                lhs,
+                rhs,
+                then,
+                otherwise,
+                smoothing: Some(smoothing),
+                ..
+            } => self.walk(
+                &crate::smoothed_select(lhs, rhs, then, otherwise, smoothing),
+                context,
+                guards,
+            ),
             Expression::Select {
                 cmp,
                 lhs,
                 rhs,
                 then,
                 otherwise,
+                smoothing: None,
             } => {
                 if context != ClockContext::Dynamics
                     && crate::clock_switches::is_moving_time_comparison(lhs, rhs, self.definitions)

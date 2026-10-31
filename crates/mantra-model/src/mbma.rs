@@ -165,6 +165,7 @@ fn when_any_retained(
 ) -> Expression {
     Expression::Select {
         cmp: crate::SelectComparison::Gt,
+        smoothing: None,
         lhs: Box::new(summary(sample_size)),
         rhs: Box::new(summary(&censoring.count)),
         then: Box::new(contribution),

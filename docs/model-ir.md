@@ -2013,6 +2013,27 @@ lag crosses the sample, as for any estimated absorption lag. `validation/clocks/
 ("Switch instants that move with the parameters") is the evidence, with a recovery of the kink and
 the jump's mode measured at a sample time.
 
+**Declared smoothing (owner decision, issue #303).** Where such data should still be usable, the
+model may declare the approximation: a `select` takes an optional
+`"smoothing": {"width": W, "unit": U}` (`gt` or `ge` only; `U` the unit of `lhs - rhs` exactly),
+which replaces the switch by the blend `otherwise + (then - otherwise) clamp((lhs - rhs) / W + 1/2,
+0, 1)`, evaluating both branches. For a clock against an instant this is the step averaged over
+instants spread uniformly across the window, the right-hand side becomes continuous and every
+prediction continuously differentiable in the instant; it is the switch as `W -> 0`. Every
+evaluator and the tape evaluate it as that blend (`smoothed_select`), written `relu(x) - relu(x -
+1)` so that inside dynamics its two corners are moving kinks the engine stops at and carries
+across; a smoothed `select` is continuous, so it is legal in an output, a likelihood, a dose value or
+an initial state too. A `dose_values` block of a directly dosed `generic_ode` takes an optional
+`"lag_spread": {"width": W, "unit": U}`: each instantaneous dose then arrives as a triangular input
+of width `W` (height `4 D / W^2`) centred on its time plus its lag, the dose averaged over arrival
+times with that density, entering the compiled dynamics as `level + slope * time` per compartment
+from data slots the engine sets at each corner (the slots carry the dose's and the lag's
+derivatives, which the first-order passes keep), with the integrator always. `U` must be the
+events' time unit; a window that would start before the dose's own record (a lag below half the
+width) is refused by name for that subject, and occasion-level or lumped random effects refuse a
+spread. Both declarations are part of the model package and its hash, so simulation, estimation and
+prediction use the same model.
+
 **Paths that refuse it.** The directional and checkpointed-adjoint research primitives and the
 decision probes solve every segment with the subject's first input values, so they refuse a model
 that reads `time`, a series-backed covariate or a marker by name. A likelihood expression reads the

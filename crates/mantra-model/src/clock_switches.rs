@@ -109,6 +109,44 @@ impl ClockSwitch {
     }
 }
 
+/// `expression` with every smoothed `select` replaced by its blend (`crate::smoothed_select`),
+/// innermost first, so the dynamics' switches are the blend's own kinks.
+pub(crate) fn expand_smoothing(expression: &Expression) -> Expression {
+    let mut value = serde_json::to_value(expression).expect("expressions serialize");
+    expand_value(&mut value);
+    serde_json::from_value(value).expect("an expanded expression deserializes")
+}
+
+fn expand_value(value: &mut serde_json::Value) {
+    match value {
+        serde_json::Value::Object(map) => {
+            for child in map.values_mut() {
+                expand_value(child);
+            }
+            if map.get("op").and_then(serde_json::Value::as_str) == Some("select")
+                && map.get("smoothing").is_some_and(|s| !s.is_null())
+            {
+                if let Ok(Expression::Select {
+                    lhs,
+                    rhs,
+                    then,
+                    otherwise,
+                    smoothing: Some(smoothing),
+                    ..
+                }) = serde_json::from_value::<Expression>(serde_json::Value::Object(map.clone()))
+                {
+                    *value = serde_json::to_value(crate::smoothed_select(
+                        &lhs, &rhs, &then, &otherwise, &smoothing,
+                    ))
+                    .expect("expressions serialize");
+                }
+            }
+        }
+        serde_json::Value::Array(items) => items.iter_mut().for_each(expand_value),
+        _ => {}
+    }
+}
+
 /// `expression` with every occurrence of `node` replaced by `replacement` (structural equality).
 pub(crate) fn replace_node(
     expression: &Expression,
@@ -180,6 +218,18 @@ fn walk(
                 }
             }
             return Ok(());
+        }
+        // A smoothed `select` is its blend, whose `max` and `min` are kinks (issue #303).
+        E::Select {
+            lhs,
+            rhs,
+            then,
+            otherwise,
+            smoothing: Some(smoothing),
+            ..
+        } => {
+            let blend = crate::smoothed_select(lhs, rhs, then, otherwise, smoothing);
+            return walk(&blend, definitions, visited, out);
         }
         E::Select { cmp, lhs, rhs, .. } => {
             let difference = E::Subtract {

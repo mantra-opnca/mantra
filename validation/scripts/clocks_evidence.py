@@ -338,12 +338,52 @@ def lagged_dose(t, eta_t):
     return 10.0 * (-k * (t - tau)).exp()
 
 
+SMOOTHING_WIDTH = 1.0
+
+
+def smoothed_jump(t, eta_t):
+    """The jump blended by the ramp `clamp((time - T) / W + 1/2, 0, 1)` over `W` = 1 h."""
+    k, tau = switch_rates(eta_t)
+    g = k + C
+    a, b = tau - SMOOTHING_WIDTH / 2.0, tau + SMOOTHING_WIDTH / 2.0
+    amount = Jet.constant(10.0 * math.exp(-k * t))
+    if t > a.c[0]:
+        u = Jet.constant(t) if t < b.c[0] else b
+        amount = amount + (R / SMOOTHING_WIDTH) * math.exp(-k * t) * (
+            ((u - a) * (1.0 / g) - 1.0 / g ** 2) * (g * u).exp() + (g * a).exp() * (1.0 / g ** 2))
+    if t > b.c[0]:
+        amount = amount + (R / g) * math.exp(-k * t) * (math.exp(g * t) - (g * b).exp())
+    return amount
+
+
+def spread_dose(t, eta_t):
+    """`dA/dt = -k A`, 10 at 0 arriving as a triangle of width `W` = 1 h around its lag `T`."""
+    k, tau = switch_rates(eta_t)
+    w = SMOOTHING_WIDTH
+    a, c, b = tau - w / 2.0, tau, tau + w / 2.0
+    if t <= a.c[0]:
+        return Jet.constant(0.0)
+
+    def p(s):
+        return (k * s).exp() * ((s - a) * (1.0 / k) - 1.0 / k ** 2)
+
+    def q(s):
+        return (k * s).exp() * ((b - s) * (1.0 / k) + 1.0 / k ** 2)
+
+    integral = p(Jet.constant(t) if t < c.c[0] else c) - p(a)
+    if t > c.c[0]:
+        integral = integral + q(Jet.constant(t) if t < b.c[0] else b) - q(c)
+    return (4.0 * 10.0 / w ** 2) * math.exp(-k * t) * integral
+
+
 SWITCHES = {
     # name: (oracle, what it shows)
     "jump": (jump, "`dA/dt = H(time - T) R exp(c time) - k A`"),
     "kink": (kink, "`dA/dt = (R / TLAG) relu(time - T) - k A`"),
     "lagged_dose": (lagged_dose, "`dA/dt = -k A`, the dose's lag `T` (integrator)"),
     "lagged_dose_exponential": (lagged_dose, "the same on the matrix exponential"),
+    "smoothed_jump": (smoothed_jump, "the jump with `smoothing: {width: 1 h}`"),
+    "spread_dose": (spread_dose, "the lagged dose with `lag_spread: {width: 1 h}`"),
 }
 
 
@@ -847,8 +887,8 @@ def plot_switch(root, engine):
     import dashboard_style
 
     dashboard_style.use()
-    names = ["jump", "kink", "lagged_dose"]
-    figure, axes = plt.subplots(2, 3, figsize=(13, 6.5))
+    names = ["jump", "kink", "smoothed_jump", "spread_dose"]
+    figure, axes = plt.subplots(2, 4, figsize=(17, 6.5))
     for column, name in enumerate(names):
         oracle, system = SWITCHES[name]
         data = engine["switch"][name]

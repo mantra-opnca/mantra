@@ -787,6 +787,76 @@ impl SelectComparison {
     }
 }
 
+/// A declared smoothing of a `select` (issue #303, Stage 5): in place of the switch at
+/// `lhs - rhs = 0`, the branches are blended by the ramp `r = clamp((lhs - rhs) / width + 1/2, 0,
+/// 1)`, `otherwise + (then - otherwise) r`, over the window `|lhs - rhs| < width / 2`. For a `gt`
+/// or `ge` comparison whose `lhs - rhs` moves at unit rate with time (a clock against an instant),
+/// the ramp is the step averaged over instants spread uniformly across the window, so a
+/// right-hand side that would jump becomes continuous and every prediction continuously
+/// differentiable in the instant; it is the switch as `width -> 0`. `width` is in `unit`, which
+/// must be the unit of `lhs - rhs` exactly. Both branches are evaluated.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SwitchSmoothing {
+    pub width: f64,
+    pub unit: Unit,
+}
+
+/// The blend a smoothed `select` stands for (issue #303, Stage 5; [`SwitchSmoothing`]):
+/// `otherwise + (then - otherwise) (relu(x) - relu(x - 1))` with `x = (lhs - rhs) / width + 1/2`,
+/// the ramp `clamp(x, 0, 1)`. Every evaluator and the tape evaluate a smoothed `select` as this
+/// expression, and inside dynamics its two `relu`s are the switches (kinks) the solver stops at.
+pub fn smoothed_select(
+    lhs: &Expression,
+    rhs: &Expression,
+    then: &Expression,
+    otherwise: &Expression,
+    smoothing: &SwitchSmoothing,
+) -> Expression {
+    use Expression as E;
+    let boxed = |e: E| Box::new(e);
+    let position = E::Add {
+        args: vec![
+            E::Divide {
+                numerator: boxed(E::Subtract {
+                    left: boxed(lhs.clone()),
+                    right: boxed(rhs.clone()),
+                }),
+                denominator: boxed(E::Constant {
+                    value: smoothing.width,
+                }),
+            },
+            E::Constant { value: 0.5 },
+        ],
+    };
+    // `clamp(x, 0, 1) = relu(x) - relu(x - 1)`: each kink's argument stays affine in time.
+    let ramp = E::Subtract {
+        left: boxed(E::Relu {
+            arg: boxed(position.clone()),
+        }),
+        right: boxed(E::Relu {
+            arg: boxed(E::Subtract {
+                left: boxed(position),
+                right: boxed(E::Constant { value: 1.0 }),
+            }),
+        }),
+    };
+    E::Add {
+        args: vec![
+            otherwise.clone(),
+            E::Multiply {
+                args: vec![
+                    E::Subtract {
+                        left: boxed(then.clone()),
+                        right: boxed(otherwise.clone()),
+                    },
+                    ramp,
+                ],
+            },
+        ],
+    }
+}
+
 /// The six mutually-exclusive threshold fields of `Expression::Condition` sugar (issue #187):
 /// exactly one must be present (validated by `desugar_condition_sugar`, not by this type itself),
 /// naming its own comparison by which field is set rather than by a DSL string. Boxed as one unit
@@ -1461,6 +1531,10 @@ pub enum Expression {
         rhs: Box<Expression>,
         then: Box<Expression>,
         otherwise: Box<Expression>,
+        /// A declared smoothing of the switch (issue #303, Stage 5): the branches are blended by a
+        /// ramp over `width` of `lhs - rhs` instead of switched (see [`SwitchSmoothing`]).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        smoothing: Option<Box<SwitchSmoothing>>,
     },
     /// Structural, non-DSL sugar for a single-comparison if/else (issue #187): `test_value` is
     /// compared against exactly one of the six threshold fields below — the comparison is encoded
@@ -1835,6 +1909,15 @@ pub struct DoseValueSources {
     pub lag: Option<DoseValueSource>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bioavailability: Option<DoseValueSource>,
+    /// A declared spread of each instantaneous dose's arrival around its shifted time (issue
+    /// #303, Stage 5; a directly dosed `generic_ode` only): the amount enters as a triangular
+    /// input of total `width` centred on the dose's time plus its lag, so a sample's prediction
+    /// is continuously differentiable in the lag where an instantaneous arrival would jump. It is
+    /// the dose averaged over arrival times with that triangular density; the instantaneous dose
+    /// as `width -> 0`. The window must not start before the dose's own record (the lag at least
+    /// half the width), and `unit` must be the events' time unit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lag_spread: Option<Box<SwitchSmoothing>>,
 }
 
 impl DoseValueSources {
@@ -1854,7 +1937,7 @@ impl DoseValueSources {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.declared().is_empty()
+        self.declared().is_empty() && self.lag_spread.is_none()
     }
 }
 
@@ -12972,6 +13055,17 @@ pub(crate) struct GenericOdeTape {
 /// #136 item 3): if compartment 2's derivative references an `Individual{id}` compartment 1
 /// already lowered, `individual_slot` hits immediately and no new ops are emitted; both
 /// compartments' output slots end up depending on the same underlying slot.
+/// The ids of the data slots that hold compartment `index`'s spread-dose input between solver
+/// stops, `level + slope * time` (issue #303, Stage 5).
+pub fn input_level_id(index: usize) -> SemanticId {
+    SemanticId(format!("__input_level::{index}"))
+}
+
+/// See [`input_level_id`].
+pub fn input_slope_id(index: usize) -> SemanticId {
+    SemanticId(format!("__input_slope::{index}"))
+}
+
 /// The id of the data slot that holds which side of moving switch `index` a solve is on (issue
 /// #303, Stage 5): 1 where its `slope * time + offset` is positive, 0 where it is negative.
 pub fn switch_side_id(index: usize) -> SemanticId {
@@ -12991,9 +13085,17 @@ fn build_switched_ode_tape(
     definitions: &BTreeMap<SemanticId, Expression>,
     transit: bool,
     smooth: bool,
+    spread: bool,
 ) -> Result<GenericOdeTape> {
-    let mut derivatives = derivatives.to_vec();
-    let mut definitions = definitions.clone();
+    // A smoothed select's kinks are nodes of its blend, so the blend is what the tape lowers.
+    let mut derivatives: Vec<Expression> = derivatives
+        .iter()
+        .map(clock_switches::expand_smoothing)
+        .collect();
+    let mut definitions: BTreeMap<SemanticId, Expression> = definitions
+        .iter()
+        .map(|(id, d)| (id.clone(), clock_switches::expand_smoothing(d)))
+        .collect();
     for (index, switch) in switches.iter().enumerate() {
         if !switch.moving {
             continue;
@@ -13019,6 +13121,7 @@ not carried",
         }
         let decided = Expression::Select {
             cmp: SelectComparison::Ge,
+            smoothing: None,
             lhs: Box::new(Expression::Fixed {
                 id: switch_side_id(index),
             }),
@@ -13031,6 +13134,30 @@ not carried",
         }
         for definition in definitions.values_mut() {
             *definition = clock_switches::replace_node(definition, &switch.node, &decided);
+        }
+    }
+    // A spread dose (issue #303, Stage 5) enters each compartment as `level + slope * time`
+    // between solver stops, from data slots the engine sets at each stop.
+    if spread {
+        for (index, derivative) in derivatives.iter_mut().enumerate() {
+            *derivative = Expression::Add {
+                args: vec![
+                    derivative.clone(),
+                    Expression::Fixed {
+                        id: input_level_id(index),
+                    },
+                    Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: input_slope_id(index),
+                            },
+                            Expression::Time {
+                                unit: Unit { symbol: "1".into() },
+                            },
+                        ],
+                    },
+                ],
+            };
         }
     }
     let borrowed: BTreeMap<SemanticId, &Expression> =
@@ -13509,11 +13636,20 @@ reaching this arm means one survived desugaring, which is an internal error"
         // which branch is taken) is still safely reused by either branch, since it sits outside
         // both branches' reserved ranges.
         Expression::Select {
+            lhs,
+            rhs,
+            then,
+            otherwise,
+            smoothing: Some(smoothing),
+            ..
+        } => lower!(&smoothed_select(lhs, rhs, then, otherwise, smoothing)),
+        Expression::Select {
             cmp,
             lhs,
             rhs,
             then,
             otherwise,
+            smoothing: None,
         } => {
             let lhs_slot = lower!(lhs);
             let rhs_slot = lower!(rhs);
@@ -14328,11 +14464,24 @@ fn evaluate_expression_forward<T: DualNumber>(
             sum.log_owned()?.add_scalar_owned(shift)
         }
         Expression::Select {
+            lhs,
+            rhs,
+            then,
+            otherwise,
+            smoothing: Some(smoothing),
+            ..
+        } => evaluate(
+            &smoothed_select(lhs, rhs, then, otherwise, smoothing),
+            cache,
+            visiting,
+        )?,
+        Expression::Select {
             cmp,
             lhs,
             rhs,
             then,
             otherwise,
+            smoothing: None,
         } => {
             let lhs = evaluate(lhs, cache, visiting)?.value();
             let rhs = evaluate(rhs, cache, visiting)?.value();
@@ -14856,11 +15005,24 @@ fn evaluate_expression(
             shift + math::ln(values.iter().map(|v| math::exp(v - shift)).sum::<f64>())
         }
         Expression::Select {
+            lhs,
+            rhs,
+            then,
+            otherwise,
+            smoothing: Some(smoothing),
+            ..
+        } => eval(
+            &smoothed_select(lhs, rhs, then, otherwise, smoothing),
+            cache,
+            visiting,
+        )?,
+        Expression::Select {
             cmp,
             lhs,
             rhs,
             then,
             otherwise,
+            smoothing: None,
         } => {
             let l = eval(lhs, cache, visiting)?;
             let r = eval(rhs, cache, visiting)?;
@@ -15861,6 +16023,13 @@ impl ScientificModel {
     /// Every dose-quantity block the model declares, with the route it is scoped to (`None` for
     /// the model-level `dose_values`, which applies to every dose). Issue #259: a route set
     /// scopes a block to one route instead.
+    /// Whether any `dose_values` block declares a `lag_spread` (issue #303, Stage 5).
+    pub fn has_lag_spread(&self) -> bool {
+        self.dose_value_blocks()
+            .iter()
+            .any(|(_, values)| values.lag_spread.is_some())
+    }
+
     pub fn dose_value_blocks(&self) -> Vec<(Option<DoseRoute>, &DoseValueSources)> {
         let mut blocks = Vec::new();
         if let Some(values) = &self.dose_values {
@@ -16394,6 +16563,28 @@ the two)"
             None => "dose_values".to_string(),
             Some(route) => format!("routes.{}.dose_values", route.label()),
         };
+        if let Some(spread) = &values.lag_spread {
+            let direct_generic_ode = matches!(kernel, CompiledComponent::GenericOde(ode)
+                if !matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. }));
+            if !direct_generic_ode {
+                return Err(MantraError::Unsupported(format!(
+                    "{label}.lag_spread is supported for a directly dosed generic_ode only, where \
+the spread dose is an input to its right-hand side (issue #303)"
+                )));
+            }
+            if occasion || iov_lumped {
+                return Err(MantraError::Unsupported(format!(
+                    "{label}.lag_spread is not supported with occasion-level or lumped random \
+effects (issue #303)"
+                )));
+            }
+            if !(spread.width.is_finite() && spread.width > 0.0) {
+                return Err(MantraError::Validation(format!(
+                    "{label}.lag_spread width must be a positive number, not {} (issue #303)",
+                    spread.width
+                )));
+            }
+        }
         let declared = values.declared();
         if declared.is_empty() {
             return Ok(());
@@ -17655,6 +17846,7 @@ declare exactly one"
                     &owned_definitions,
                     matches!(compiled_dosing, CompiledGenericOdeDosing::Transit { .. }),
                     !smooth_covariate_ids.is_empty(),
+                    self.has_lag_spread(),
                 )?;
                 let affine_state = affine_state::analyze(
                     compartments,
@@ -17672,13 +17864,20 @@ declare exactly one"
                     landings,
                     routes: route_table,
                     tape,
-                    backend: if affine_state.form().is_some() {
+                    // A spread dose is a time-varying input the exponential has no form for
+                    // (issue #303, Stage 5).
+                    backend: if affine_state.form().is_some() && !self.has_lag_spread() {
                         CompiledGenericOdeBackend::MatrixExponential
                     } else {
                         CompiledGenericOdeBackend::Integrator
                     },
+                    kept_on_integrator: (affine_state.form().is_some() && self.has_lag_spread())
+                        .then(|| {
+                            "it declares a dose lag_spread, whose spread dose is an input that \
+changes with time between events"
+                                .to_owned()
+                        }),
                     affine_state,
-                    kept_on_integrator: None,
                     clock_switches,
                 })
             }
@@ -18472,9 +18671,11 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             individual_parameter_definitions,
             event_scoped_parameters,
             time_scoped_parameters,
-            reads_time: serde_json::to_value(self)
-                .map(|value| CLOCK_OPS.iter().any(|op| json_has_op(&value, op)))
-                .unwrap_or(false),
+            // A spread dose's input reads the event time (issue #303, Stage 5).
+            reads_time: self.has_lag_spread()
+                || serde_json::to_value(self)
+                    .map(|value| CLOCK_OPS.iter().any(|op| json_has_op(&value, op)))
+                    .unwrap_or(false),
             time_leaf_units: time_leaf_units(self),
             clocks,
             decision_seeds: None,
@@ -18597,10 +18798,13 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
                 // Issue #175: same "no safe seed" treatment — which class is active is an
                 // engine-driven sweep variable, not something this compile-time cross-check can
                 // know.
+                // Issue #303, Stage 5: with a moving switch as well as a spread dose, the tape
+                // decides the switch by a side slot this check has no value for.
                 if plan.covariate_ids().is_empty()
                     && plan.has_covariate_occurred_ids().is_empty()
                     && plan.categorical_covariate_ids().is_empty()
                     && plan.population_mixture.is_none()
+                    && !(plan.model.has_lag_spread() && plan.has_moving_switches())
                 {
                     // The `omega` cells the model reads are fixed-map entries too (issue #97), as
                     // every runtime seeding writes them; without them an RHS that reads one
@@ -18614,6 +18818,23 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
                             plan.omega_leaf_values
                                 .iter()
                                 .map(|(id, v)| (id.clone(), *v)),
+                        )
+                        // A spread dose's input slots at zero, at time zero: the tape is then
+                        // the derivatives exactly (issue #303, Stage 5).
+                        .chain(
+                            plan.model
+                                .has_lag_spread()
+                                .then(|| {
+                                    (0..ode.compartments.len())
+                                        .flat_map(|index| {
+                                            [input_level_id(index), input_slope_id(index)]
+                                        })
+                                        .chain([time_leaf_synthetic_id()])
+                                        .map(|id| (id, 0.0))
+                                        .collect::<Vec<_>>()
+                                })
+                                .into_iter()
+                                .flatten(),
                         )
                         .map(|(id, value)| (id, ForwardValue::constant(value, 0)))
                         .collect();
@@ -20120,12 +20341,14 @@ fn desugar_condition_expression(expression: &Expression) -> Result<Expression> {
             rhs,
             then,
             otherwise,
+            smoothing,
         } => Expression::Select {
             cmp: *cmp,
             lhs: Box::new(desugar_condition_expression(lhs)?),
             rhs: Box::new(desugar_condition_expression(rhs)?),
             then: Box::new(desugar_condition_expression(then)?),
             otherwise: Box::new(desugar_condition_expression(otherwise)?),
+            smoothing: smoothing.clone(),
         },
         Expression::Condition {
             test_value,
@@ -20165,6 +20388,7 @@ greater_than, greater_than_or_equal_to, equal_to, not_equal_to; found {present}"
                 // `test_value < threshold` <=> `threshold > test_value`.
                 Expression::Select {
                     cmp: SelectComparison::Gt,
+                    smoothing: None,
                     lhs: Box::new(Expression::Constant { value: *threshold }),
                     rhs: test_value,
                     then,
@@ -20174,6 +20398,7 @@ greater_than, greater_than_or_equal_to, equal_to, not_equal_to; found {present}"
                 // `test_value <= threshold` <=> `threshold >= test_value`.
                 Expression::Select {
                     cmp: SelectComparison::Ge,
+                    smoothing: None,
                     lhs: Box::new(Expression::Constant { value: *threshold }),
                     rhs: test_value,
                     then,
@@ -20182,6 +20407,7 @@ greater_than, greater_than_or_equal_to, equal_to, not_equal_to; found {present}"
             } else if let Some(threshold) = greater_than {
                 Expression::Select {
                     cmp: SelectComparison::Gt,
+                    smoothing: None,
                     lhs: test_value,
                     rhs: Box::new(Expression::Constant { value: *threshold }),
                     then,
@@ -20190,6 +20416,7 @@ greater_than, greater_than_or_equal_to, equal_to, not_equal_to; found {present}"
             } else if let Some(threshold) = greater_than_or_equal_to {
                 Expression::Select {
                     cmp: SelectComparison::Ge,
+                    smoothing: None,
                     lhs: test_value,
                     rhs: Box::new(Expression::Constant { value: *threshold }),
                     then,
@@ -20198,6 +20425,7 @@ greater_than, greater_than_or_equal_to, equal_to, not_equal_to; found {present}"
             } else if let Some(threshold) = equal_to {
                 Expression::Select {
                     cmp: SelectComparison::Eq,
+                    smoothing: None,
                     lhs: test_value,
                     rhs: Box::new(Expression::Constant { value: *threshold }),
                     then,
@@ -20208,6 +20436,7 @@ greater_than, greater_than_or_equal_to, equal_to, not_equal_to; found {present}"
                 // branches swapped.
                 Expression::Select {
                     cmp: SelectComparison::Eq,
+                    smoothing: None,
                     lhs: test_value,
                     rhs: Box::new(Expression::Constant { value: *threshold }),
                     then: otherwise,
@@ -20278,6 +20507,7 @@ greater_than, greater_than_or_equal_to, equal_to, not_equal_to; found {present}"
             let MixtureClassTarget { mixture, class } = target.as_ref();
             Expression::Select {
                 cmp: SelectComparison::Eq,
+                smoothing: None,
                 lhs: Box::new(Expression::MixtureClassEquals {
                     mixture: mixture.clone(),
                     class: class.clone(),
@@ -20317,6 +20547,7 @@ greater_than, greater_than_or_equal_to, equal_to, not_equal_to; found {present}"
             };
             Expression::Select {
                 cmp: SelectComparison::Eq,
+                smoothing: None,
                 lhs: Box::new(Expression::MixtureClassEquals {
                     mixture: mixture.clone(),
                     class: class.clone(),
@@ -20535,12 +20766,14 @@ fn resolve_categorical_selects(
             rhs,
             then,
             otherwise,
+            smoothing,
         } => Expression::Select {
             cmp: *cmp,
             lhs: Box::new(resolve_categorical_selects(lhs, categorical)?),
             rhs: Box::new(resolve_categorical_selects(rhs, categorical)?),
             then: Box::new(resolve_categorical_selects(then, categorical)?),
             otherwise: Box::new(resolve_categorical_selects(otherwise, categorical)?),
+            smoothing: smoothing.clone(),
         },
         Expression::Condition {
             test_value,
@@ -20844,12 +21077,14 @@ fn mask_transformed_random_effects(
             rhs,
             then,
             otherwise,
+            smoothing,
         } => Expression::Select {
             cmp: *cmp,
             lhs: Box::new(mask_transformed_random_effects(lhs, masked_effects)),
             rhs: Box::new(mask_transformed_random_effects(rhs, masked_effects)),
             then: Box::new(mask_transformed_random_effects(then, masked_effects)),
             otherwise: Box::new(mask_transformed_random_effects(otherwise, masked_effects)),
+            smoothing: smoothing.clone(),
         },
         Expression::Condition {
             test_value,
@@ -22805,11 +23040,12 @@ fn visit_expression_references(
             Ok(())
         }
         Expression::Select {
+            cmp,
             lhs,
             rhs,
             then,
             otherwise,
-            ..
+            smoothing,
         } => {
             // `select` itself is legal everywhere an expression is legal (issue #187, Stage 1
             // removed the prior blanket likelihood-only gate): what actually restricts a
@@ -22825,6 +23061,21 @@ fn visit_expression_references(
             // (issue #303, Stage 5): legal here, then validated where its instant is decided
             // (`clock_switches` inside dynamics; refused in a pointwise context by the clocks'
             // guard walk, where the value would jump in the parameters).
+            if let Some(smoothing) = smoothing {
+                if *cmp == SelectComparison::Eq {
+                    return Err(MantraError::Validation(
+                        "a smoothed select must compare with `gt` or `ge`: an equality holds at a \
+single instant and has no window to blend over (issue #303)"
+                            .into(),
+                    ));
+                }
+                if !(smoothing.width.is_finite() && smoothing.width > 0.0) {
+                    return Err(MantraError::Validation(format!(
+                        "a select smoothing width must be a positive number, not {} (issue #303)",
+                        smoothing.width
+                    )));
+                }
+            }
             let time_switch = clock_switches::is_time_comparison(lhs, rhs);
             for condition_operand in [lhs, rhs] {
                 if !time_switch && !expression_reads_only_data(condition_operand) {
@@ -23187,6 +23438,14 @@ fn time_leaf_units(model: &ScientificModel) -> Vec<Unit> {
     let mut out = Vec::new();
     if let Ok(value) = serde_json::to_value(model) {
         walk(&value, &mut out);
+    }
+    // A dose's lag spread is a length of event time (issue #303, Stage 5).
+    for (_, values) in model.dose_value_blocks() {
+        if let Some(spread) = &values.lag_spread {
+            if !out.contains(&spread.unit) {
+                out.push(spread.unit.clone());
+            }
+        }
     }
     out
 }
@@ -31015,6 +31274,7 @@ got {a1}"
     fn series_scoped_parameters_for_rejects_a_dose_values_source() {
         let mut plan = generic_ode_reading_covariate_plan();
         plan.model.dose_values = Some(DoseValueSources {
+            lag_spread: None,
             amount: Some(DoseValueSource::Individual {
                 id: SemanticId("CL_i".into()),
             }),
@@ -31051,6 +31311,7 @@ got {a1}"
         plan.individual_parameter_definitions
             .insert(SemanticId("CL_i".into()), definition);
         plan.model.dose_values = Some(DoseValueSources {
+            lag_spread: None,
             amount: Some(DoseValueSource::Individual {
                 id: SemanticId("CL_i".into()),
             }),
@@ -35878,6 +36139,7 @@ but the order-{} entry is {}",
         // `select(observation == 0, prediction, log(-1))`: the `otherwise` branch is a domain
         // error, so it must never be evaluated while the condition holds.
         let expression = Expression::Select {
+            smoothing: None,
             cmp: SelectComparison::Eq,
             lhs: Box::new(Expression::Observation),
             rhs: Box::new(const_expr(0.0)),
@@ -35906,6 +36168,7 @@ but the order-{} entry is {}",
             (SelectComparison::Ge, 1.0, 1.0, 0.0),
         ] {
             let select = Expression::Select {
+                smoothing: None,
                 cmp,
                 lhs: Box::new(Expression::Observation),
                 rhs: Box::new(const_expr(2.0)),
@@ -35938,6 +36201,7 @@ but the order-{} entry is {}",
     fn select_compiles_only_on_data_and_in_likelihoods_or_individual_parameters() {
         let base = load_model_package(legacy_fixture()).unwrap().package;
         let select_on = |lhs: Expression| Expression::Select {
+            smoothing: None,
             cmp: SelectComparison::Eq,
             lhs: Box::new(lhs),
             rhs: Box::new(const_expr(0.0)),
@@ -35993,6 +36257,7 @@ but the order-{} entry is {}",
         // an individual-parameter definition (issue #187, Stage 1's actual positive case).
         let mut on_covariate = base.clone();
         on_covariate.scientific_model.individual_parameters[0].expression = Expression::Select {
+            smoothing: None,
             cmp: SelectComparison::Ge,
             lhs: Box::new(covariate("WT")),
             rhs: Box::new(const_expr(40.0)),
@@ -36225,6 +36490,7 @@ but the order-{} entry is {}",
             arg: Box::new(Expression::Multiply {
                 args: vec![
                     Expression::Select {
+                        smoothing: None,
                         cmp: SelectComparison::Ge,
                         lhs: Box::new(covariate("WT")),
                         rhs: Box::new(const_expr(40.0)),
@@ -36303,6 +36569,7 @@ but the order-{} entry is {}",
             arg: Box::new(Expression::Multiply {
                 args: vec![
                     Expression::Select {
+                        smoothing: None,
                         cmp: SelectComparison::Ge,
                         lhs: Box::new(covariate("WT")),
                         rhs: Box::new(const_expr(40.0)),
@@ -36366,6 +36633,7 @@ but the order-{} entry is {}",
             arg: Box::new(Expression::Multiply {
                 args: vec![
                     Expression::Select {
+                        smoothing: None,
                         cmp: SelectComparison::Ge,
                         lhs: Box::new(covariate("WT")),
                         rhs: Box::new(const_expr(40.0)),
@@ -36485,6 +36753,7 @@ but the order-{} entry is {}",
             let mut hand_written = base.clone();
             hand_written.scientific_model.individual_parameters[0].expression =
                 Expression::Select {
+                    smoothing: None,
                     cmp: case.cmp,
                     lhs: Box::new(lhs),
                     rhs: Box::new(rhs),
@@ -37601,6 +37870,7 @@ but the order-{} entry is {}",
         model.individual_parameters[0].expression = Expression::Multiply {
             args: vec![
                 Expression::Select {
+                    smoothing: None,
                     cmp: SelectComparison::Eq,
                     lhs: Box::new(Expression::MixtureClassEquals {
                         mixture: SemanticId("GHOST".into()),

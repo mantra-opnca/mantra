@@ -205,6 +205,21 @@
       ]
     },
     {
+      "path": "validation/clocks/fixtures/moving_switch.model.json",
+      "model": "clocks-moving-switch",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "A",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        }
+      ]
+    },
+    {
       "path": "validation/clocks/fixtures/one_value.model.json",
       "model": "clocks-one-value",
       "compartments": 2,
@@ -216,6 +231,81 @@
     {
       "path": "validation/clocks/fixtures/sine_elimination.model.json",
       "model": "clocks-sine-elimination",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "A",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/clocks/fixtures/switch_recovery_jump_smoothed_start.model.json",
+      "model": "clocks-moving-switch",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "A",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/clocks/fixtures/switch_recovery_jump_start.model.json",
+      "model": "clocks-moving-switch",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "A",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/clocks/fixtures/switch_recovery_jump_truth.model.json",
+      "model": "clocks-moving-switch",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "A",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/clocks/fixtures/switch_recovery_no_eta_t.model.json",
+      "model": "clocks-moving-switch-no-eta-t",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "A",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/clocks/fixtures/switch_recovery_start.model.json",
+      "model": "clocks-moving-switch",
       "compartments": 1,
       "compiles": true,
       "affine": false,

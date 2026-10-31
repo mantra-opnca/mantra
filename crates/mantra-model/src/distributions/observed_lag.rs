@@ -124,6 +124,7 @@ impl BuiltObservedLag {
 fn select(cmp: SelectComparison, lhs: E, rhs: E, then: E, otherwise: E) -> E {
     E(Expression::Select {
         cmp,
+        smoothing: None,
         lhs: Box::new(lhs.0),
         rhs: Box::new(rhs.0),
         then: Box::new(then.0),

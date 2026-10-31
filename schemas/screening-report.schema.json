@@ -3604,6 +3604,17 @@
             }
           ]
         },
+        "lag_spread": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SwitchSmoothing"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A declared spread of each instantaneous dose's arrival around its shifted time (issue\n#303, Stage 5; a directly dosed `generic_ode` only): the amount enters as a triangular\ninput of total `width` centred on the dose's time plus its lag, so a sample's prediction\nis continuously differentiable in the lag where an instantaneous arrival would jump. It is\nthe dose averaged over arrival times with that triangular density; the instantaneous dose\nas `width -> 0`. The window must not start before the dose's own record (the lag at least\nhalf the width), and `unit` must be the events' time unit."
+        },
         "rate": {
           "anyOf": [
             {
@@ -5315,6 +5326,17 @@
             },
             "rhs": {
               "$ref": "#/$defs/Expression"
+            },
+            "smoothing": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SwitchSmoothing"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A declared smoothing of the switch (issue #303, Stage 5): the branches are blended by a\nramp over `width` of `lhs - rhs` instead of switched (see [`SwitchSmoothing`])."
             },
             "then": {
               "$ref": "#/$defs/Expression"
@@ -15414,6 +15436,24 @@
         "dimension_by_point",
         "max_principal_angle_by_point",
         "angle_tolerance"
+      ],
+      "type": "object"
+    },
+    "SwitchSmoothing": {
+      "additionalProperties": false,
+      "description": "A declared smoothing of a `select` (issue #303, Stage 5): in place of the switch at\n`lhs - rhs = 0`, the branches are blended by the ramp `r = clamp((lhs - rhs) / width + 1/2, 0,\n1)`, `otherwise + (then - otherwise) r`, over the window `|lhs - rhs| < width / 2`. For a `gt`\nor `ge` comparison whose `lhs - rhs` moves at unit rate with time (a clock against an instant),\nthe ramp is the step averaged over instants spread uniformly across the window, so a\nright-hand side that would jump becomes continuous and every prediction continuously\ndifferentiable in the instant; it is the switch as `width -> 0`. `width` is in `unit`, which\nmust be the unit of `lhs - rhs` exactly. Both branches are evaluated.",
+      "properties": {
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "width": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "width",
+        "unit"
       ],
       "type": "object"
     },

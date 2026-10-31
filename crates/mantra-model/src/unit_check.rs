@@ -294,10 +294,19 @@ impl Checker<'_> {
                 rhs,
                 then,
                 otherwise,
+                smoothing,
                 ..
             } => {
                 let (l, r) = (self.infer(lhs)?, self.infer(rhs)?);
-                self.unify("select comparison", &[l, r])?;
+                let compared = self.unify("select comparison", &[l, r])?;
+                // A smoothing width is a length of `lhs - rhs`, in its unit exactly (issue #303).
+                if let Some(smoothing) = smoothing {
+                    let width = Ty::Known(parse(&smoothing.unit, "select smoothing unit")?);
+                    self.unify(
+                        "select smoothing width against its comparison",
+                        &[compared, width],
+                    )?;
+                }
                 let (t, o) = (self.infer(then)?, self.infer(otherwise)?);
                 self.unify("select branches", &[t, o])?
             }

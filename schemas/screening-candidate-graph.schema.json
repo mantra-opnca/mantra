@@ -1216,6 +1216,17 @@
             }
           ]
         },
+        "lag_spread": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SwitchSmoothing"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A declared spread of each instantaneous dose's arrival around its shifted time (issue\n#303, Stage 5; a directly dosed `generic_ode` only): the amount enters as a triangular\ninput of total `width` centred on the dose's time plus its lag, so a sample's prediction\nis continuously differentiable in the lag where an instantaneous arrival would jump. It is\nthe dose averaged over arrival times with that triangular density; the instantaneous dose\nas `width -> 0`. The window must not start before the dose's own record (the lag at least\nhalf the width), and `unit` must be the events' time unit."
+        },
         "rate": {
           "anyOf": [
             {
@@ -2639,6 +2650,17 @@
             },
             "rhs": {
               "$ref": "#/$defs/Expression"
+            },
+            "smoothing": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SwitchSmoothing"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A declared smoothing of the switch (issue #303, Stage 5): the branches are blended by a\nramp over `width` of `lhs - rhs` instead of switched (see [`SwitchSmoothing`])."
             },
             "then": {
               "$ref": "#/$defs/Expression"
@@ -6042,6 +6064,24 @@
           "type": "object"
         }
       ]
+    },
+    "SwitchSmoothing": {
+      "additionalProperties": false,
+      "description": "A declared smoothing of a `select` (issue #303, Stage 5): in place of the switch at\n`lhs - rhs = 0`, the branches are blended by the ramp `r = clamp((lhs - rhs) / width + 1/2, 0,\n1)`, `otherwise + (then - otherwise) r`, over the window `|lhs - rhs| < width / 2`. For a `gt`\nor `ge` comparison whose `lhs - rhs` moves at unit rate with time (a clock against an instant),\nthe ramp is the step averaged over instants spread uniformly across the window, so a\nright-hand side that would jump becomes continuous and every prediction continuously\ndifferentiable in the instant; it is the switch as `width -> 0`. `width` is in `unit`, which\nmust be the unit of `lhs - rhs` exactly. Both branches are evaluated.",
+      "properties": {
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "width": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "width",
+        "unit"
+      ],
+      "type": "object"
     },
     "TbsErrorModel": {
       "description": "The error (residual variance) structure a `transform_both_sides` (dTBS, issue #188) likelihood\napplies on the *transformed* scale: the residual is `g(y) - g(pred)` rather than `y - pred`,\nand — critically — the variance is a function of `g(pred)`, not `pred` (so `proportional_normal`\nhere means \"variance scales with the transformed prediction\", not the raw one). Mirrors\n`additive_normal`/`proportional_normal`/`combined_normal`/`power_normal`/`combined_sd_normal`'s\nexact field shapes; a dedicated type (rather than reusing `ObservationLikelihood` and rejecting\nthe other variants at compile time) so the grammar itself rules out nesting\n`transform_both_sides` or a non-normal-family kind as the inner error model.",

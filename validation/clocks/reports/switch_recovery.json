@@ -248,6 +248,70 @@
    }
   ],
   "fit_exit_code": 1,
-  "fit_message": "Error: numerical failure: subject 35 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)"
+  "fit_message": "Error: numerical failure: subject 35 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)",
+  "smoothed": {
+   "width": 0.5,
+   "converged": true,
+   "objective": 1049.352860285859,
+   "qualified": true,
+   "rows": [
+    {
+     "parameter": "K",
+     "truth": 0.3,
+     "start": 0.24,
+     "estimate": 0.3308082626134331,
+     "standard_error": 0.01614406080077858,
+     "z": 1.9083341541892187
+    },
+    {
+     "parameter": "R",
+     "truth": 5.0,
+     "start": 4.0,
+     "estimate": 5.0584571954973585,
+     "standard_error": 0.0733239658037732,
+     "z": 0.7972454143274167
+    },
+    {
+     "parameter": "C",
+     "truth": 0.05,
+     "start": 0.04,
+     "estimate": 0.049340116123411264,
+     "standard_error": 0.0011193242821480635,
+     "z": -0.5895377122725995
+    },
+    {
+     "parameter": "TLAG",
+     "truth": 6.0,
+     "start": 5.2,
+     "estimate": 5.849123996285108,
+     "standard_error": 0.1742870475819658,
+     "z": -0.8656753660591786
+    },
+    {
+     "parameter": "SIGMA_PROP",
+     "truth": 0.1,
+     "start": 0.15,
+     "estimate": 0.09837108153946805,
+     "standard_error": 0.0027652210472105146,
+     "z": -0.5890735072247352
+    },
+    {
+     "parameter": "omega_ETA_K",
+     "truth": 0.09,
+     "start": 0.15,
+     "estimate": 0.09400542680377101,
+     "standard_error": 0.021249744358015372,
+     "z": 0.18849294072849274
+    },
+    {
+     "parameter": "omega_ETA_T",
+     "truth": 0.04,
+     "start": 0.08,
+     "estimate": 0.03537667333284548,
+     "standard_error": 0.007947523372062462,
+     "z": -0.5817317484597373
+    }
+   ]
+  }
  }
 }

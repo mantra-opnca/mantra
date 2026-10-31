@@ -191,6 +191,7 @@ fn rename_dose_values(values: &DoseValueSources, namer: &Namer) -> Result<DoseVa
         duration: source(&values.duration)?,
         lag: source(&values.lag)?,
         bioavailability: source(&values.bioavailability)?,
+        lag_spread: values.lag_spread.clone(),
     })
 }
 

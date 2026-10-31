@@ -37,6 +37,50 @@ use crate::covariates::SeriesCovariateBreakpoint;
 
 const SWITCH_STOP: &str = "__switch::";
 const DOSE_STOP: &str = "__dose::";
+const SPREAD_STOP: &str = "__spread::";
+
+/// A dose whose arrival is spread around its shifted time (`lag_spread`): `amount` into
+/// compartment `index` as a triangular input of total `width` centred on `center`, with corners at
+/// `center - width/2`, `center` and `center + width/2`.
+#[derive(Debug, Clone)]
+struct SpreadDose<T> {
+    index: usize,
+    amount: T,
+    center: T,
+    width: f64,
+}
+
+impl<T: DualNumber> SpreadDose<T> {
+    /// The corner `j` (0, 1, 2) with its derivatives.
+    fn corner(&self, j: usize) -> T {
+        self.center.add(&T::constant(
+            (j as f64 - 1.0) * self.width / 2.0,
+            self.center.dimension(),
+        ))
+    }
+
+    /// Its input as `(level, slope)` just before (`after == false`) or just after `t`.
+    fn input(&self, t: f64, after: bool) -> Option<(T, T)> {
+        let reached = |corner: usize| {
+            let at = self.corner(corner).value();
+            if after {
+                t >= at
+            } else {
+                t > at
+            }
+        };
+        let height = self.amount.scale(4.0 / (self.width * self.width));
+        if reached(2) || !reached(0) {
+            None
+        } else if reached(1) {
+            // Falling: height (b - t).
+            Some((height.multiply(&self.corner(2)), height.scale(-1.0)))
+        } else {
+            // Rising: height (t - a).
+            Some((height.multiply(&self.corner(0)).scale(-1.0), height))
+        }
+    }
+}
 
 /// A dose applied at its shifted time (nominal plus lag), which carries the lag's derivatives
 /// when the lag is a model parameter: `amount` into compartment `index`.
@@ -55,6 +99,9 @@ struct DelayedDose<T> {
 pub(crate) struct Jumps<T> {
     switches: Vec<MovingSwitchInstant<T>>,
     doses: Vec<DelayedDose<T>>,
+    spreads: Vec<SpreadDose<T>>,
+    /// The number of compartments, when the model spreads doses (its input slots), else zero.
+    inputs: usize,
     /// The subject's last record time: nothing later is observed.
     last: f64,
     /// Dose and reset record times, where a moving instant would have a one-sided derivative.
@@ -91,23 +138,42 @@ impl<T: DualNumber> Jumps<T> {
             })
             .map(|record| (record.time, record.source_row))
             .collect();
+        let inputs = match &model.kernel {
+            mantra_model::CompiledComponent::GenericOde(ode) if model.model.has_lag_spread() => {
+                ode.compartments.len()
+            }
+            _ => 0,
+        };
         let mut jumps = Self {
             switches: Vec::new(),
             doses: Vec::new(),
+            spreads: Vec::new(),
+            inputs,
             last,
             fixed_jumps,
             subject: subject.subject.0.clone(),
         };
-        if !model.has_moving_switches() {
-            return Ok(jumps);
-        }
-        let clocks = crate::clocks::SubjectClocks::resolve(model, subject)?;
-        let start = subject.state_start();
         let dimension = fixed
             .values()
             .chain(random.values())
             .next()
             .map_or(0, DualNumber::dimension);
+        // No dose is spreading at the state start.
+        for index in 0..inputs {
+            fixed.insert(
+                mantra_model::input_level_id(index),
+                T::constant(0.0, dimension),
+            );
+            fixed.insert(
+                mantra_model::input_slope_id(index),
+                T::constant(0.0, dimension),
+            );
+        }
+        if !model.has_moving_switches() {
+            return Ok(jumps);
+        }
+        let clocks = crate::clocks::SubjectClocks::resolve(model, subject)?;
+        let start = subject.state_start();
         let side = |positive: bool| if positive { 1.0 } else { 0.0 };
         for change in model.moving_switch_schedule(fixed, random, &clocks.pieces())? {
             let id = mantra_model::switch_side_id(change.switch);
@@ -182,6 +248,80 @@ impl<T: DualNumber> Jumps<T> {
         Ok(())
     }
 
+    /// Queues a dose resolved at its nominal record (at `record_time`) whose arrival is spread
+    /// over `width` around its shifted `time`: a stop at each corner of its triangle. A window
+    /// that would start before the record is refused by name.
+    pub(crate) fn defer_spread_dose(
+        &mut self,
+        breakpoints: &mut Vec<SeriesCovariateBreakpoint>,
+        record_time: f64,
+        time: &crate::dose_events::EventTime<T>,
+        index: usize,
+        amount: T,
+        width: f64,
+    ) -> Result<()> {
+        let dimension = amount.dimension();
+        let center = time
+            .dual
+            .clone()
+            .unwrap_or_else(|| T::constant(time.value, dimension));
+        let spread = SpreadDose {
+            index,
+            amount,
+            center,
+            width,
+        };
+        let start = spread.corner(0).value();
+        if start < record_time {
+            return Err(MantraError::Unsupported(format!(
+                "subject {}: the dose at {record_time} spreads its arrival over {width} around \
+{}, so the spread would start at {start}, before the dose's record; a lag_spread needs the lag at \
+least half its width (issue #303)",
+                self.subject, time.value
+            )));
+        }
+        let number = self.spreads.len();
+        for corner in 0..3 {
+            let at = spread.corner(corner).value();
+            if at > self.last {
+                continue;
+            }
+            if spread.center.has_derivatives() {
+                self.check_alone(at, "a corner of a spread dose")?;
+                let taken = self.switches.iter().any(|s| s.time.value() == at)
+                    || self
+                        .spreads
+                        .iter()
+                        .any(|other| (0..3).any(|j| other.corner(j).value() == at));
+                if taken {
+                    return Err(self.one_sided(
+                        at,
+                        "a corner of a spread dose",
+                        "another moving instant",
+                    ));
+                }
+            }
+            push_stop(breakpoints, at, SPREAD_STOP, 3 * number + corner);
+        }
+        self.spreads.push(spread);
+        Ok(())
+    }
+
+    /// Every spread dose's input to each compartment, `(level, slope)`, just before or just after
+    /// `t`.
+    fn spread_inputs(&self, t: f64, after: bool, dimension: usize) -> Vec<(T, T)> {
+        let mut inputs =
+            vec![(T::constant(0.0, dimension), T::constant(0.0, dimension)); self.inputs];
+        for spread in &self.spreads {
+            if let Some((level, slope)) = spread.input(t, after) {
+                let entry = &mut inputs[spread.index];
+                entry.0 = entry.0.add(&level);
+                entry.1 = entry.1.add(&slope);
+            }
+        }
+        inputs
+    }
+
     fn check_alone(&self, at: f64, what: &str) -> Result<()> {
         match self.fixed_jumps.iter().find(|(time, _)| *time == at) {
             Some((_, row)) => {
@@ -200,7 +340,8 @@ at {at}, together with {other}; its derivative there is one-sided (issue #303)",
     }
 
     /// Carries `compartments` across every jump whose stop in `breakpoints` is due at `at_time`
-    /// (the time the solve has just reached). Called before the due breakpoints are drained.
+    /// (the time the solve has just reached), and sets the spread doses' input slots in `fixed`
+    /// for the segment ahead. Called before the due breakpoints are drained.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn cross_due(
         &self,
@@ -210,39 +351,104 @@ at {at}, together with {other}; its derivative there is one-sided (issue #303)",
         at_time: f64,
         compartments: &mut Vec<T>,
         infusion_rates: &[f64],
-        fixed: &BTreeMap<SemanticId, T>,
+        fixed: &mut BTreeMap<SemanticId, T>,
         random: &BTreeMap<SemanticId, T>,
     ) -> Result<()> {
-        if self.switches.is_empty() && self.doses.is_empty() {
+        if self.switches.is_empty() && self.doses.is_empty() && self.spreads.is_empty() {
             return Ok(());
         }
-        let sides = Sides {
-            model,
-            compartment_ids,
-            infusion_rates,
-            fixed,
-            random,
-        };
-        for breakpoint in breakpoints.iter().take_while(|bp| bp.time <= at_time) {
-            let index = breakpoint.value as usize;
-            if breakpoint.id.0.starts_with(SWITCH_STOP) {
-                let instant = &self.switches[index];
-                *compartments = sides.cross(
-                    &instant.time,
-                    compartments,
-                    Some((instant.switch, instant.before_positive)),
-                    |x| x.to_vec(),
-                )?;
-            } else if breakpoint.id.0.starts_with(DOSE_STOP) {
-                let dose = &self.doses[index];
-                *compartments = sides.cross(&dose.time, compartments, None, |x| {
-                    let mut out = x.to_vec();
-                    out[dose.index] = out[dose.index].add(&dose.amount);
-                    out
-                })?;
+        let dimension = compartments.first().map_or(0, DualNumber::dimension);
+        let mut spread_due = false;
+        {
+            let sides = Sides {
+                model,
+                compartment_ids,
+                infusion_rates,
+                fixed,
+                random,
+            };
+            for breakpoint in breakpoints.iter().take_while(|bp| bp.time <= at_time) {
+                let index = breakpoint.value as usize;
+                if breakpoint.id.0.starts_with(SWITCH_STOP) {
+                    let instant = &self.switches[index];
+                    *compartments = sides.cross(
+                        &instant.time,
+                        compartments,
+                        [
+                            Side::switch(instant.switch, instant.before_positive),
+                            Side::switch(instant.switch, !instant.before_positive),
+                        ],
+                        |x| x.to_vec(),
+                    )?;
+                } else if breakpoint.id.0.starts_with(DOSE_STOP) {
+                    let dose = &self.doses[index];
+                    *compartments =
+                        sides.cross(&dose.time, compartments, [Side::AS_IS, Side::AS_IS], |x| {
+                            let mut out = x.to_vec();
+                            out[dose.index] = out[dose.index].add(&dose.amount);
+                            out
+                        })?;
+                } else if breakpoint.id.0.starts_with(SPREAD_STOP) {
+                    spread_due = true;
+                    let corner = self.spreads[index / 3].corner(index % 3);
+                    let before = self.spread_inputs(at_time, false, dimension);
+                    let after = self.spread_inputs(at_time, true, dimension);
+                    *compartments = sides.cross(
+                        &corner,
+                        compartments,
+                        [Side::inputs(&before), Side::inputs(&after)],
+                        |x| x.to_vec(),
+                    )?;
+                }
+            }
+        }
+        if spread_due {
+            for (index, (level, slope)) in self
+                .spread_inputs(at_time, true, dimension)
+                .into_iter()
+                .enumerate()
+            {
+                fixed.insert(mantra_model::input_level_id(index), level);
+                fixed.insert(mantra_model::input_slope_id(index), slope);
             }
         }
         Ok(())
+    }
+}
+
+/// What holds on one side of a jump: a moving switch's side, a spread dose's inputs, or the
+/// dynamics as they are.
+struct Side<'a, T> {
+    switch: Option<(usize, bool)>,
+    inputs: Option<&'a [(T, T)]>,
+}
+
+impl<T> Clone for Side<'_, T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> Copy for Side<'_, T> {}
+
+impl<'a, T> Side<'a, T> {
+    const AS_IS: Self = Self {
+        switch: None,
+        inputs: None,
+    };
+
+    fn switch(index: usize, positive: bool) -> Self {
+        Self {
+            switch: Some((index, positive)),
+            inputs: None,
+        }
+    }
+
+    fn inputs(inputs: &'a [(T, T)]) -> Self {
+        Self {
+            switch: None,
+            inputs: Some(inputs),
+        }
     }
 }
 
@@ -261,6 +467,25 @@ fn push_stop(
         stop_only: true,
     });
     crate::covariates::sort_breakpoints(breakpoints);
+}
+
+/// The `lag_spread` width the model declares for `record`'s dose route, if any.
+pub(crate) fn lag_spread(
+    model: &ExecutableModelPlan,
+    record: &mantra_data::EventRecord,
+) -> Option<f64> {
+    let EventKind::Dose { administration, .. } = &record.event else {
+        return None;
+    };
+    let route = match administration {
+        mantra_data::DoseAdministration::Iv => mantra_model::DoseRoute::Iv,
+        mantra_data::DoseAdministration::Extravascular => mantra_model::DoseRoute::Extravascular,
+    };
+    model
+        .model
+        .dose_sources_for(route)
+        .lag_spread
+        .map(|spread| spread.width)
 }
 
 /// Refuses a plan with a moving switch at an execution path that does not carry one (the
@@ -287,15 +512,19 @@ struct Sides<'a, T> {
 impl<T: DualNumber> Sides<'_, T> {
     /// The right-hand side at `state` and `time`: with moving switch `switch.0` held on side
     /// `switch.1` (positive where its `slope * time + offset` is), or the dynamics as compiled.
-    fn rhs(&self, state: &[T], time: &T, switch: Option<(usize, bool)>) -> Result<Vec<T>> {
+    fn rhs(&self, state: &[T], time: &T, side: Side<'_, T>) -> Result<Vec<T>> {
         let dimension = time.dimension();
         let mut at = self.fixed.clone();
         at.insert(mantra_model::time_leaf_synthetic_id(), time.clone());
-        if let Some((index, positive)) = switch {
+        if let Some((index, positive)) = side.switch {
             at.insert(
                 mantra_model::switch_side_id(index),
                 T::constant(if positive { 1.0 } else { 0.0 }, dimension),
             );
+        }
+        for (index, (level, slope)) in side.inputs.into_iter().flatten().enumerate() {
+            at.insert(mantra_model::input_level_id(index), level.clone());
+            at.insert(mantra_model::input_slope_id(index), slope.clone());
         }
         let named: BTreeMap<SemanticId, T> = self
             .compartment_ids
@@ -317,14 +546,13 @@ impl<T: DualNumber> Sides<'_, T> {
         Ok(values)
     }
 
-    /// `Phi+_{-delta}(J(Phi-_{delta}(x)))` at the instant `tau` (module docs), where `switch`
-    /// names the moving switch and the side that holds before it (`None` for a dose, whose
-    /// dynamics are the same on both sides) and `jump` is the state's jump `J` there.
+    /// `Phi+_{-delta}(J(Phi-_{delta}(x)))` at the instant `tau` (module docs), with `sides` what
+    /// holds before and after it and `jump` the state's jump `J` there.
     fn cross(
         &self,
         tau: &T,
         x: &[T],
-        switch: Option<(usize, bool)>,
+        sides: [Side<'_, T>; 2],
         jump: impl Fn(&[T]) -> Vec<T>,
     ) -> Result<Vec<T>> {
         if !tau.has_derivatives() {
@@ -333,8 +561,7 @@ impl<T: DualNumber> Sides<'_, T> {
         let order = tau.derivative_order();
         let tau0 = T::constant(tau.value(), tau.dimension());
         let delta = tau.subtract(&tau0);
-        let before = switch;
-        let after = switch.map(|(index, before_positive)| (index, !before_positive));
+        let [before, after] = sides;
         let reached = flow(x, &tau0, &delta, order, &mut |y: &[T], t: &T| {
             self.rhs(y, t, before)
         })?;

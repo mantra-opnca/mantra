@@ -16,6 +16,11 @@ validation/bounded_variability/reports/declared_recovery.json
 validation/bounded_variability/reports/scipy_oracle_comparison.json
 validation/clocks/reports/agreement.json
 validation/clocks/reports/engine.json
+validation/clocks/reports/switch_recovery.json
+validation/clocks/reports/switch_recovery_control_fit.json
+validation/clocks/reports/switch_recovery_fit.json
+validation/clocks/reports/switch_recovery_jump_evaluation.json
+validation/clocks/reports/switch_recovery_jump_smoothed_fit.json
 validation/commutability/reports/commutability_report.json
 validation/conditional_mode_resolution/reports/evidence.json
 validation/covariate_score_screening/reports/study_smoke.json

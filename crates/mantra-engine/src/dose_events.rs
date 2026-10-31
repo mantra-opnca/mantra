@@ -1389,6 +1389,13 @@ lag, not infusions (issue #99)"
         .scheduler
         .resolve_in(site.group, site.context, record, &time, amounts)?
     {
+        // A spread dose is spread whatever its lag: with none, its window starts before its
+        // record, which the spread's own check refuses by name.
+        Some(action @ (Action::Bolus { .. } | Action::Extravascular { .. }))
+            if crate::switch_jumps::lag_spread(site.scheduler.model, record).is_some() =>
+        {
+            Ok(Resolved::Later { time, action })
+        }
         Some(action @ (Action::Bolus { .. } | Action::Extravascular { .. })) => {
             Ok(Resolved::Now(action))
         }

@@ -341,9 +341,21 @@ pub fn reference_evaluate_expression_with_lag(
             rhs,
             then,
             otherwise,
+            smoothing,
         } => {
             let l = reference_evaluate_expression_with_lag(lhs, pred, obs, limits, lag, params)?;
             let r = reference_evaluate_expression_with_lag(rhs, pred, obs, limits, lag, params)?;
+            // A smoothed select (issue #303) blends its branches by the ramp of `l - r` over the
+            // width, written here independently of the production blend.
+            if let Some(smoothing) = smoothing {
+                let weight = ((l - r) / smoothing.width + 0.5).clamp(0.0, 1.0);
+                let t =
+                    reference_evaluate_expression_with_lag(then, pred, obs, limits, lag, params)?;
+                let o = reference_evaluate_expression_with_lag(
+                    otherwise, pred, obs, limits, lag, params,
+                )?;
+                return Ok(o + (t - o) * weight);
+            }
             let holds = match cmp {
                 mantra_model::SelectComparison::Eq => l == r,
                 mantra_model::SelectComparison::Gt => l > r,
@@ -1553,6 +1565,7 @@ mod tests {
             Err("logsumexp argument outside the reference's naive range".to_string())
         );
         let select = |cmp, lhs: f64, rhs: f64| Expression::Select {
+            smoothing: None,
             cmp,
             lhs: boxed(num(lhs)),
             rhs: boxed(num(rhs)),

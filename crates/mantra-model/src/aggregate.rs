@@ -47,6 +47,7 @@ use crate::{
 fn select_on(guard: &Expression, then: Expression, otherwise: Expression) -> Expression {
     Expression::Select {
         cmp: SelectComparison::Gt,
+        smoothing: None,
         lhs: Box::new(guard.clone()),
         rhs: Box::new(Expression::Constant { value: 0.0 }),
         then: Box::new(then),
@@ -72,6 +73,7 @@ fn require_covered(guards: &[Expression], expression: Expression) -> Expression 
     };
     Expression::Select {
         cmp: SelectComparison::Gt,
+        smoothing: None,
         lhs: Box::new(coverage.clone()),
         rhs: Box::new(Expression::Constant { value: 0.0 }),
         then: Box::new(expression),
