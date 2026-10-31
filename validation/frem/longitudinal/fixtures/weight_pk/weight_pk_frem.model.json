@@ -375,30 +375,8 @@
             {
              "op": "divide",
              "numerator": {
-              "op": "pow",
-              "base": {
-               "op": "divide",
-               "numerator": {
-                "op": "time_since",
-                "anchor": {
-                 "kind": "marker",
-                 "series": "BIRTH"
-                },
-                "select": "first",
-                "side": "after",
-                "unit": {
-                 "symbol": "h"
-                }
-               },
-               "denominator": {
-                "op": "fixed",
-                "id": "wt.T50"
-               }
-              },
-              "exponent": {
-               "op": "fixed",
-               "id": "wt.HILL"
-              }
+              "op": "constant",
+              "value": 1.0
              },
              "denominator": {
               "op": "add",

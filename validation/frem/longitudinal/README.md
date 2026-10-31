@@ -14,7 +14,9 @@ measured covariate and a dynamic process. This example follows its joint constru
 - **Weight:** the paper's turnover model with rates that vary with postnatal age `t`:
   `dBW/dt = kin(t) - kout(t) BW` from `BW(0) = BW0_i` at birth, with
   `kin(t) = H(t - TLAG_i) KINBASE_i exp(KINPNA t)` and
-  `kout(t) = KOUTMAX t^HILL / (T50^HILL + t^HILL) + KOUTBASE exp(KOUTPNA t)`. Log-normal random
+  `kout(t) = KOUTMAX t^-HILL / (T50^-HILL + t^-HILL) + KOUTBASE exp(KOUTPNA t)` (Eq. 9). The loss
+  rate is near `KOUTMAX` at birth and fades after about two days, and the input starts at the lag,
+  so the weight falls by about 8% and then regains, as in the paper. Log-normal random
   effects act on the birth weight, the input rate and the lag `TLAG_i = TLAGV exp(ETA_TLAG)`;
   weight is measured with additive error.
 - **Time:** each subject's own axis starts at the first dose. Birth is a `BIRTH` marker 24 to 96 h
@@ -55,15 +57,16 @@ under 0.1%, against a measurement error SD of `0.1345` kg ([exactness](exactness
   are left out.
 - **Held parameters.** As in the paper, which took its weight model from an earlier study, the
   rates' shape parameters (`KINPNA`, `KOUTMAX`, `KOUTBASE`, `KOUTPNA`, `T50`, `HILL`, `TLAGV`), the
-  lag's variance and the input rate's variance are held. Under the paper's rates the input is zero
-  for the first two days and small after them, so the weights carry little information about its
-  variance. The reference weight is held. Held parameters are left out of every
+  lag's variance and the input rate's variance are held. The reference weight is held. Held parameters are left out of every
   derivative (issue #320).
 - **`KOUTBASE`.** The paper's Table III prints `koutbase` as `4.82e-7 1/h`, with a footnote that
   its code carried it as `0.0001 theta`. This example uses the printed value. The two readings put a
   weight within 2% of each other over this design ([exactness](exactness/README.md); they part
-  after about a week, where `exp(KOUTPNA t)` takes over); under neither does the weight regain its birth value within the sampling window, so
-  the paper's dip and regain is not reproduced here.
+  after about a week, where `exp(KOUTPNA t)` takes over); under both the weight dips and regains.
+- **Corrected transcription.** The first version of this example (c1e8b055) had the loss rate's
+  Hill term upside down (`t^HILL / (T50^HILL + t^HILL)`, rising with age): its weights fell
+  throughout the window and never regained. Its smoke report was replaced and its full study was
+  stopped before it finished, so no result on this page comes from it.
 
 The data are synthetic, from `validation/scripts/frem_weight_pk.py`: weight and concentration
 integrated together by scipy's DOP853 method at a relative tolerance of `1e-12`, piece by piece

@@ -121,8 +121,11 @@ def exactness_blocks(r):
          "the page states the declared smoothing moves a weight by under 0.1%")
     need(sim["koutbase"]["relative"] <= 0.02,
          "the page states the two koutbase readings put a weight within 2%")
-    need(sim["no_regain"]["printed"] and sim["no_regain"]["scaled"],
-         "the page states the weight regains its birth value under neither reading")
+    dip = sim["dip_and_regain"]
+    need(dip["printed"]["every_subject"] and dip["scaled"]["every_subject"],
+         "the page states every subject's weight dips and regains under both readings")
+    need(0.05 <= dip["printed"]["largest_loss"] <= 0.10,
+         "the page states the weight loses up to between 5% and 10% of its birth value")
     blocks["simulator"] = table(
         ["the simulator's weight, at the truth", "largest difference (kg)",
          "largest difference (relative)"],
@@ -131,8 +134,13 @@ def exactness_blocks(r):
          [f"`koutbase` {sim['koutbase_readings']['scaled']:g} against "
           f"{sim['koutbase_readings']['printed']:g} 1/h", g(sim["koutbase"]["kg"], ".2g"),
           g(sim["koutbase"]["relative"], ".2g")]]) + (
-        "\n\nUnder either reading every subject's lightest weight is its last one: the weight "
-        "does not regain its birth value within the sampling window.")
+        f"\n\nUnder either reading every subject's weight dips and regains, as in the paper: its "
+        f"lightest weight is neither its first nor its last, the largest loss from birth is "
+        f"{100 * dip['printed']['largest_loss']:.1f}%, and the last weight is "
+        f"{100 * dip['printed']['last_over_birth'][0]:.0f}% to "
+        f"{100 * dip['printed']['last_over_birth'][1]:.0f}% of the birth weight "
+        f"({100 * dip['scaled']['last_over_birth'][0]:.0f}% to "
+        f"{100 * dip['scaled']['last_over_birth'][1]:.0f}% under the scaled reading).")
     o = r["overlap"]["trajectories"]
     need(o[0]["outcome"] == "null" and o[0]["refusal"], "the flat trajectory is not refused")
     need(o[1]["outcome"] == "separable" and not o[1]["refusal"], "the sloped trajectory is refused")

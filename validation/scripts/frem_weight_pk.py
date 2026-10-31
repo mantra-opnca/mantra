@@ -8,9 +8,11 @@ first dose; each subject is born `PNA0` hours earlier (24 to 96 h), where its st
 
     dBW/dt = kin(t) - kout(t) BW,  BW(0) = BW0_i,
     kin(t)  = H(t - TLAG_i) KINBASE_i exp(KINPNA t),
-    kout(t) = KOUTMAX t^HILL / (T50^HILL + t^HILL) + KOUTBASE exp(KOUTPNA t),
+    kout(t) = KOUTMAX t^-HILL / (T50^-HILL + t^-HILL) + KOUTBASE exp(KOUTPNA t),
 
 with `H` the unit step (the paper's exact switch, the truth here) and `TLAG_i = TLAGV exp(eta)`.
+The loss rate's Hill term is the paper's Eq. 9, `T50^HILL / (T50^HILL + t^HILL)`: near `KOUTMAX` at
+birth and gone after about two days, so the weight falls and then, once the input starts, regains.
 Paracetamol follows `dA/dt = I(t) - CL(t)/V(t) A`, `CL(t) = CL0 (BW(t)/BWREF)^BWCL exp(eta_CL)`,
 `V(t) = V0 (BW(t)/BWREF)^BWV exp(eta_V)`, observed as `A/V(t)` with proportional error; weights
 are observed with additive error. Both states are integrated together by scipy's DOP853 method at
@@ -91,9 +93,8 @@ def subject_solution(theta, bw0, kinbase, tlag, eta_cl, eta_v, first, times, wid
             bw, a = y
             factor = step if step is not None else kin_factor(t, tlag, width)
             kin = factor * kinbase * np.exp(th["wt.KINPNA"] * t)
-            hill = t ** th["wt.HILL"]
-            kout = th["wt.KOUTMAX"] * hill / (th["wt.T50"] ** th["wt.HILL"] + hill) + \
-                th["wt.KOUTBASE"] * np.exp(th["wt.KOUTPNA"] * t)
+            fading = 1.0 / (1.0 + (t / th["wt.T50"]) ** th["wt.HILL"])
+            kout = th["wt.KOUTMAX"] * fading + th["wt.KOUTBASE"] * np.exp(th["wt.KOUTPNA"] * t)
             cl, v = cl_v(t, bw)
             return [kin - kout * bw, (rate if infusing else 0.0) - cl / v * a]
         return rhs
@@ -101,8 +102,8 @@ def subject_solution(theta, bw0, kinbase, tlag, eta_cl, eta_v, first, times, wid
     state = np.array([bw0, 0.0])
     at = {0.0: state.copy()}
     for lo, hi in zip(boundaries[:-1], boundaries[1:]):
-        # An explicit first step: near birth the derivatives nearly vanish, and DOP853's own
-        # first-step estimate would probe the right-hand side thousands of hours away.
+        # An explicit first step, so DOP853's own first-step estimate never probes the right-hand
+        # side far outside the piece, where `exp(KOUTPNA t)` overflows.
         solution = solve_ivp(rhs_on(lo, hi), (lo, hi), state, method="DOP853",
                              rtol=1e-12, atol=1e-14, first_step=min(hi - lo, 0.5))
         state = solution.y[:, -1].copy()
@@ -322,8 +323,8 @@ def weight_model(width=SMOOTHING_WIDTH_H):
                 "role": role}
 
     t = TRUTH
-    # The Hill term as `r^HILL / (1 + r^HILL)` with `r = age / T50`: a power of a time needs a
-    # literal exponent, a power of a ratio does not.
+    # The paper's Hill term `t^-HILL / (T50^-HILL + t^-HILL)` as `1 / (1 + r^HILL)` with
+    # `r = age / T50`: a power of a time needs a literal exponent, a power of a ratio does not.
     hill = {"op": "pow", "base": {"op": "divide", "numerator": AGE, "denominator": _fixed("T50")},
             "exponent": _fixed("HILL")}
     kin = {"op": "select", "cmp": "ge", "lhs": AGE, "rhs": {"op": "individual", "id": "TLAG_i"},
@@ -333,8 +334,9 @@ def weight_model(width=SMOOTHING_WIDTH_H):
     if width is not None:
         kin["smoothing"] = {"width": width, "unit": {"symbol": "h"}}
     kout = {"op": "add", "args": [
-        _mul(_fixed("KOUTMAX"), {"op": "divide", "numerator": hill, "denominator": {
-            "op": "add", "args": [{"op": "constant", "value": 1.0}, hill]}}),
+        _mul(_fixed("KOUTMAX"), {"op": "divide", "numerator": {"op": "constant", "value": 1.0},
+                                 "denominator": {"op": "add", "args": [
+                                     {"op": "constant", "value": 1.0}, hill]}}),
         _mul(_fixed("KOUTBASE"), _exp(_mul(_fixed("KOUTPNA"), AGE)))]}
     individual = [
         ("BW0_i", "kg", "W0", "ETA_BW0"), ("KINBASE_i", "kg/h", "KINBASE", "ETA_KIN"),

@@ -84,12 +84,12 @@ random effect.
 <!-- integration:start -->
 | check | subjects | records or coordinates | largest error |
 |---|---:|---:|---:|
-| weight, smoothed switch, against scipy DOP853 (relative) | 8 | 168 | 2.2e-07 |
-| concentration, smoothed switch, against scipy DOP853 (relative) | 8 | 168 | 8.6e-07 |
-| weight, exact switch, against scipy DOP853 (relative) | 8 | 168 | 2.5e-07 |
-| concentration, exact switch, against scipy DOP853 (relative) | 8 | 168 | 9.4e-07 |
-| closure gradient against central differences (relative) | 8 | 21 | 1.1e-05 |
-| closure Hessian against differences of the gradient (over its largest entry) | 8 | 21 | 2.1e-06 |
+| weight, smoothed switch, against scipy DOP853 (relative) | 8 | 168 | 1.9e-07 |
+| concentration, smoothed switch, against scipy DOP853 (relative) | 8 | 168 | 3.7e-07 |
+| weight, exact switch, against scipy DOP853 (relative) | 8 | 168 | 2e-07 |
+| concentration, exact switch, against scipy DOP853 (relative) | 8 | 168 | 4.1e-07 |
+| closure gradient against central differences (relative) | 8 | 21 | 7.3e-06 |
+| closure Hessian against differences of the gradient (over its largest entry) | 8 | 21 | 2.3e-06 |
 <!-- integration:end -->
 
 The model makes two approximations of the paper, which the simulator measures on the same eight
@@ -99,10 +99,10 @@ footnote says its code carried `0.0001` times it (the worked example's page, "Si
 <!-- simulator:start -->
 | the simulator's weight, at the truth | largest difference (kg) | largest difference (relative) |
 |---|---:|---:|
-| declared smoothing of the switch (6 h) against the exact switch | 0.0015 | 0.00039 |
-| `koutbase` 4.82e-11 against 4.82e-07 1/h | 0.057 | 0.02 |
+| declared smoothing of the switch (6 h) against the exact switch | 0.0015 | 0.00042 |
+| `koutbase` 4.82e-11 against 4.82e-07 1/h | 0.065 | 0.02 |
 
-Under either reading every subject's lightest weight is its last one: the weight does not regain its birth value within the sampling window.
+Under either reading every subject's weight dips and regains, as in the paper: its lightest weight is neither its first nor its last, the largest loss from birth is 8.1%, and the last weight is 95% to 101% of the birth weight (95% to 103% under the scaled reading).
 <!-- simulator:end -->
 
 ## Overlapping pathways

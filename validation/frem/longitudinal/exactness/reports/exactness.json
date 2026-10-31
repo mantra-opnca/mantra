@@ -23,8 +23,8 @@
       "omega_log_cholesky_3_3",
       "omega_log_cholesky_4_4"
     ],
-    "largest_gradient_relative_error": 1.1330407132125368e-05,
-    "largest_hessian_error_over_scale": 2.0743852479655743e-06,
+    "largest_gradient_relative_error": 7.25305989567871e-06,
+    "largest_hessian_error_over_scale": 2.336975406947813e-06,
     "model": "weight_pk_frem",
     "step": 1e-05,
     "subjects": 8
@@ -174,15 +174,15 @@
   },
   "integration": {
     "exact_switch": {
-      "largest_concentration_relative_error": 9.402614988950287e-07,
-      "largest_weight_relative_error": 2.5299729370010225e-07
+      "largest_concentration_relative_error": 4.0815271548130806e-07,
+      "largest_weight_relative_error": 1.9861100002541322e-07
     },
-    "largest_concentration_relative_error": 8.562316384420581e-07,
-    "largest_weight_relative_error": 2.1885670898415528e-07,
+    "largest_concentration_relative_error": 3.692509658461769e-07,
+    "largest_weight_relative_error": 1.8616715785822497e-07,
     "records": 168,
     "smoothing_effect": {
-      "largest_concentration_relative_difference": 2.0522083751221173e-05,
-      "largest_weight_relative_difference": 0.0003940762482670025
+      "largest_concentration_relative_difference": 2.4249906658869416e-05,
+      "largest_weight_relative_difference": 0.0004244867632056144
     },
     "subjects": 8
   },
@@ -329,20 +329,34 @@
     "subjects": 8,
     "smoothing_width_h": 6.0,
     "smoothing": {
-      "kg": 0.0014562329454617107,
-      "relative": 0.0003940762482670025
+      "kg": 0.0014565228566403299,
+      "relative": 0.0004244867632056144
     },
     "koutbase_readings": {
       "printed": 4.82e-07,
       "scaled": 4.82e-11
     },
     "koutbase": {
-      "kg": 0.05671042282805905,
-      "relative": 0.019725933821430383
+      "kg": 0.06521950283695377,
+      "relative": 0.01976712818093736
     },
-    "no_regain": {
-      "printed": true,
-      "scaled": true
+    "dip_and_regain": {
+      "printed": {
+        "every_subject": true,
+        "largest_loss": 0.0814213815714635,
+        "last_over_birth": [
+          0.9488714711203854,
+          1.0129895015269201
+        ]
+      },
+      "scaled": {
+        "every_subject": true,
+        "largest_loss": 0.08134639150385581,
+        "last_over_birth": [
+          0.9510375192272044,
+          1.0328741700732398
+        ]
+      }
     }
   }
 }

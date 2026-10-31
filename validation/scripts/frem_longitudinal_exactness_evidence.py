@@ -47,10 +47,19 @@ def largest_weight_difference(**changes):
             "relative": max(abs(a - b) / abs(a) for a, b in pairs)}
 
 
-def still_falling(theta=None):
-    """Whether every reference subject's lightest weight is its last one: no regain in the window."""
+def dip_and_regain(theta=None):
+    """The paper's dip and regain on the reference population: whether every subject's lightest
+    weight is neither its first nor its last, the largest loss from birth, and the range of the last
+    weight over the birth weight."""
     population = wpk.simulate(wpk.REFERENCE_SEED, wpk.REFERENCE_SUBJECTS, "rich", theta=theta)
-    return all(min(s["true_wt"]) == s["true_wt"][-1] for s in population)
+    lightest = [min(s["true_wt"]) for s in population]
+    return {
+        "every_subject": all(0 < s["true_wt"].index(m) < len(s["true_wt"]) - 1
+                             for s, m in zip(population, lightest)),
+        "largest_loss": max(1.0 - m / s["true_wt"][0] for s, m in zip(population, lightest)),
+        "last_over_birth": [min(s["true_wt"][-1] / s["true_wt"][0] for s in population),
+                            max(s["true_wt"][-1] / s["true_wt"][0] for s in population)],
+    }
 
 
 scaled = dict(wpk.TRUTH, **{"wt.KOUTBASE": wpk.KOUTBASE_READINGS["scaled"]})
@@ -60,7 +69,7 @@ report["simulator"] = {
     "smoothing": largest_weight_difference(width=wpk.SMOOTHING_WIDTH_H),
     "koutbase_readings": wpk.KOUTBASE_READINGS,
     "koutbase": largest_weight_difference(theta=scaled),
-    "no_regain": {"printed": still_falling(), "scaled": still_falling(scaled)},
+    "dip_and_regain": {"printed": dip_and_regain(), "scaled": dip_and_regain(scaled)},
 }
 REPORT.write_bytes((json.dumps(report, indent=2) + "\n").encode())
 

@@ -67,7 +67,7 @@
    "source_row": 3,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.6923823624903176
+   "value": 3.5192322955472575
   },
   {
    "subject": "N001",
@@ -76,7 +76,7 @@
    "source_row": 4,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.6107518225001174
+   "value": 3.346700490967508
   },
   {
    "subject": "N001",
@@ -85,7 +85,7 @@
    "source_row": 5,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.4640900841433133
+   "value": 3.306337025614324
   },
   {
    "subject": "N001",
@@ -105,7 +105,7 @@
    "source_row": 7,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 9.124320540239822
+   "value": 9.453436876465876
   },
   {
    "subject": "N001",
@@ -114,7 +114,7 @@
    "source_row": 8,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 8.637243452821124
+   "value": 8.949908288628071
   },
   {
    "subject": "N001",
@@ -123,7 +123,7 @@
    "source_row": 9,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 4.692225458421017
+   "value": 4.862747240297702
   },
   {
    "subject": "N001",
@@ -132,7 +132,7 @@
    "source_row": 10,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 6.110221358251011
+   "value": 6.331153234241573
   },
   {
    "subject": "N001",
@@ -141,7 +141,7 @@
    "source_row": 11,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 5.131551035822649
+   "value": 5.312971123277494
   },
   {
    "subject": "N001",
@@ -150,7 +150,7 @@
    "source_row": 12,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 3.4334908193705003
+   "value": 3.550000542123762
   },
   {
    "subject": "N001",
@@ -181,7 +181,7 @@
    "source_row": 15,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.267513134299454
+   "value": 3.270551621409697
   },
   {
    "subject": "N001",
@@ -223,7 +223,7 @@
    "source_row": 19,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.3942312631843357
+   "value": 3.562401442450152
   },
   {
    "subject": "N001",
@@ -265,7 +265,7 @@
    "source_row": 23,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 16.290684528340336
+   "value": 14.356537012506344
   },
   {
    "subject": "N001",
@@ -274,7 +274,7 @@
    "source_row": 24,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 10.556418285837315
+   "value": 9.261474170643396
   },
   {
    "subject": "N001",
@@ -283,7 +283,7 @@
    "source_row": 25,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.2545698500537767
+   "value": 3.584958474100143
   },
   {
    "subject": "N001",
@@ -292,7 +292,7 @@
    "source_row": 26,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 14.398261355962013
+   "value": 12.518008382149292
   },
   {
    "subject": "N001",
@@ -301,7 +301,7 @@
    "source_row": 27,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 9.702907519922075
+   "value": 8.280796077851788
   },
   {
    "subject": "N001",
@@ -310,7 +310,7 @@
    "source_row": 28,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 8.968717179239071
+   "value": 7.509458776065609
   },
   {
    "subject": "N001",
@@ -319,7 +319,7 @@
    "source_row": 29,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 5.336314370397015
+   "value": 4.381188746834403
   },
   {
    "subject": "N001",
@@ -328,7 +328,7 @@
    "source_row": 30,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 4.322532516186261
+   "value": 3.406670800565356
   },
   {
    "subject": "N001",
@@ -337,7 +337,7 @@
    "source_row": 31,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 0.6638559838570401
+   "value": 0.45693738721151633
   },
   {
    "subject": "N002",
@@ -370,7 +370,7 @@
    "source_row": 35,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.396618478794404
+   "value": 3.2428517153118537
   },
   {
    "subject": "N002",
@@ -379,7 +379,7 @@
    "source_row": 36,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.2331574287863645
+   "value": 2.9986652730494616
   },
   {
    "subject": "N002",
@@ -388,7 +388,7 @@
    "source_row": 37,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.1782314180491515
+   "value": 3.0376241495600413
   },
   {
    "subject": "N002",
@@ -408,7 +408,7 @@
    "source_row": 39,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 13.187470532375867
+   "value": 13.62643423486147
   },
   {
    "subject": "N002",
@@ -417,7 +417,7 @@
    "source_row": 40,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 7.939794672315294
+   "value": 8.20040486016272
   },
   {
    "subject": "N002",
@@ -426,7 +426,7 @@
    "source_row": 41,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 8.122628746576813
+   "value": 8.381177774748465
   },
   {
    "subject": "N002",
@@ -435,7 +435,7 @@
    "source_row": 42,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 10.226553678942652
+   "value": 10.529086832101132
   },
   {
    "subject": "N002",
@@ -444,7 +444,7 @@
    "source_row": 43,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 8.556727795948772
+   "value": 8.78768064737857
   },
   {
    "subject": "N002",
@@ -453,7 +453,7 @@
    "source_row": 44,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 9.176000643164056
+   "value": 9.396773910221004
   },
   {
    "subject": "N002",
@@ -473,7 +473,7 @@
    "source_row": 46,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.1950467353175727
+   "value": 3.195514950103756
   },
   {
    "subject": "N002",
@@ -515,7 +515,7 @@
    "source_row": 50,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 2.912585930461937
+   "value": 3.056780969726007
   },
   {
    "subject": "N002",
@@ -557,7 +557,7 @@
    "source_row": 54,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 2.9166680336719906
+   "value": 3.200779374791088
   },
   {
    "subject": "N002",
@@ -577,7 +577,7 @@
    "source_row": 56,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 26.955938983218235
+   "value": 23.603164979026467
   },
   {
    "subject": "N002",
@@ -586,7 +586,7 @@
    "source_row": 57,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 27.3000799348995
+   "value": 23.83345020562452
   },
   {
    "subject": "N002",
@@ -595,7 +595,7 @@
    "source_row": 58,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 25.649534486022464
+   "value": 22.258342419348295
   },
   {
    "subject": "N002",
@@ -604,7 +604,7 @@
    "source_row": 59,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 26.746931528588213
+   "value": 22.92829667454449
   },
   {
    "subject": "N002",
@@ -613,7 +613,7 @@
    "source_row": 60,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 23.46194633416612
+   "value": 19.86180143762865
   },
   {
    "subject": "N002",
@@ -622,7 +622,7 @@
    "source_row": 61,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 17.42645165450771
+   "value": 14.5644217712281
   },
   {
    "subject": "N002",
@@ -631,7 +631,7 @@
    "source_row": 62,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 9.923038416376523
+   "value": 8.076249739904997
   },
   {
    "subject": "N002",
@@ -640,7 +640,7 @@
    "source_row": 63,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 2.8841803662637457
+   "value": 3.3003017481375134
   },
   {
    "subject": "N002",
@@ -649,7 +649,7 @@
    "source_row": 64,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 6.481922502554755
+   "value": 4.8388063295271895
   },
   {
    "subject": "N003",
@@ -682,7 +682,7 @@
    "source_row": 68,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.119461506678237
+   "value": 2.9673517334660073
   },
   {
    "subject": "N003",
@@ -691,7 +691,7 @@
    "source_row": 69,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.342945675793278
+   "value": 3.110981170359934
   },
   {
    "subject": "N003",
@@ -700,7 +700,7 @@
    "source_row": 70,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 2.8990740867083398
+   "value": 2.760673012022729
   },
   {
    "subject": "N003",
@@ -720,7 +720,7 @@
    "source_row": 72,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 10.475517944114392
+   "value": 10.500064666371756
   },
   {
    "subject": "N003",
@@ -729,7 +729,7 @@
    "source_row": 73,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 9.090723392169641
+   "value": 9.102973375044158
   },
   {
    "subject": "N003",
@@ -738,7 +738,7 @@
    "source_row": 74,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 9.707627302325625
+   "value": 9.699934975159415
   },
   {
    "subject": "N003",
@@ -747,7 +747,7 @@
    "source_row": 75,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.0510257228111644
+   "value": 3.053987308899203
   },
   {
    "subject": "N003",
@@ -756,7 +756,7 @@
    "source_row": 76,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 5.8828073270976615
+   "value": 5.849504781956964
   },
   {
    "subject": "N003",
@@ -765,7 +765,7 @@
    "source_row": 77,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 3.4455615979434766
+   "value": 3.406614303020106
   },
   {
    "subject": "N003",
@@ -774,7 +774,7 @@
    "source_row": 78,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 3.0818621497571494
+   "value": 3.027296278556823
   },
   {
    "subject": "N003",
@@ -816,7 +816,7 @@
    "source_row": 82,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.002880816985144
+   "value": 3.1508053390549122
   },
   {
    "subject": "N003",
@@ -858,7 +858,7 @@
    "source_row": 86,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.1037653059747474
+   "value": 3.3938557691912763
   },
   {
    "subject": "N003",
@@ -889,7 +889,7 @@
    "source_row": 89,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 14.659138796912519
+   "value": 12.464265791973876
   },
   {
    "subject": "N003",
@@ -898,7 +898,7 @@
    "source_row": 90,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 15.79181702727381
+   "value": 13.330680848102118
   },
   {
    "subject": "N003",
@@ -907,7 +907,7 @@
    "source_row": 91,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 11.867488080538285
+   "value": 9.872866080334221
   },
   {
    "subject": "N003",
@@ -916,7 +916,7 @@
    "source_row": 92,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 8.293823057485394
+   "value": 6.697758609289957
   },
   {
    "subject": "N003",
@@ -925,7 +925,7 @@
    "source_row": 93,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 8.0318002309409
+   "value": 6.291614436914529
   },
   {
    "subject": "N003",
@@ -934,7 +934,7 @@
    "source_row": 94,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 3.784630968029858
+   "value": 2.873648204562601
   },
   {
    "subject": "N003",
@@ -943,7 +943,7 @@
    "source_row": 95,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 2.9757671205514913
+   "value": 3.4011304601327392
   },
   {
    "subject": "N003",
@@ -952,7 +952,7 @@
    "source_row": 96,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 3.002295320339309
+   "value": 2.137242965736792
   },
   {
    "subject": "N003",
@@ -961,7 +961,7 @@
    "source_row": 97,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 0.276362936379533
+   "value": 0.15944447559473057
   },
   {
    "subject": "N004",
@@ -994,7 +994,7 @@
    "source_row": 101,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 4.462893921440208
+   "value": 4.258535190230218
   },
   {
    "subject": "N004",
@@ -1014,7 +1014,7 @@
    "source_row": 103,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 11.739090405990884
+   "value": 12.661654211874259
   },
   {
    "subject": "N004",
@@ -1023,7 +1023,7 @@
    "source_row": 104,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 13.659753172050651
+   "value": 14.78780055665468
   },
   {
    "subject": "N004",
@@ -1032,7 +1032,7 @@
    "source_row": 105,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 10.860076856846318
+   "value": 11.844107950224034
   },
   {
    "subject": "N004",
@@ -1041,7 +1041,7 @@
    "source_row": 106,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 5.603938053415747
+   "value": 6.202273197670196
   },
   {
    "subject": "N004",
@@ -1050,7 +1050,7 @@
    "source_row": 107,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 4.257563688371526
+   "value": 4.780996141684213
   },
   {
    "subject": "N004",
@@ -1059,7 +1059,7 @@
    "source_row": 108,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 2.583028835660529
+   "value": 2.9419977964944404
   },
   {
    "subject": "N004",
@@ -1079,7 +1079,7 @@
    "source_row": 110,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 4.319922118945076
+   "value": 4.008277922633122
   },
   {
    "subject": "N004",
@@ -1121,7 +1121,7 @@
    "source_row": 114,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 4.359788276759915
+   "value": 4.1728285921154
   },
   {
    "subject": "N004",
@@ -1163,7 +1163,7 @@
    "source_row": 118,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 4.494462509545016
+   "value": 4.49477312857713
   },
   {
    "subject": "N004",
@@ -1183,7 +1183,7 @@
    "source_row": 120,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 20.9885411563864
+   "value": 20.872976319661472
   },
   {
    "subject": "N004",
@@ -1192,7 +1192,7 @@
    "source_row": 121,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 10.96410481718883
+   "value": 10.888535521459909
   },
   {
    "subject": "N004",
@@ -1201,7 +1201,7 @@
    "source_row": 122,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 16.278546271604213
+   "value": 16.119252157601043
   },
   {
    "subject": "N004",
@@ -1210,7 +1210,7 @@
    "source_row": 123,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 7.563171366420333
+   "value": 7.441800303424113
   },
   {
    "subject": "N004",
@@ -1219,7 +1219,7 @@
    "source_row": 124,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 7.730537317627429
+   "value": 7.5532558139240145
   },
   {
    "subject": "N004",
@@ -1228,7 +1228,7 @@
    "source_row": 125,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 4.881589339489124
+   "value": 4.733064924196456
   },
   {
    "subject": "N004",
@@ -1237,7 +1237,7 @@
    "source_row": 126,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 3.1962403637006647
+   "value": 3.045477603614664
   },
   {
    "subject": "N004",
@@ -1246,7 +1246,7 @@
    "source_row": 127,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.9981280200747062
+   "value": 4.189127718857104
   },
   {
    "subject": "N004",
@@ -1255,7 +1255,7 @@
    "source_row": 128,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 0.42249012748822895
+   "value": 0.3759720879900912
   },
   {
    "subject": "N005",
@@ -1288,7 +1288,7 @@
    "source_row": 132,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.446861461599745
+   "value": 3.2810853881222104
   },
   {
    "subject": "N005",
@@ -1297,7 +1297,7 @@
    "source_row": 133,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.465696949432912
+   "value": 3.21289076454005
   },
   {
    "subject": "N005",
@@ -1317,7 +1317,7 @@
    "source_row": 135,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 9.126086189136867
+   "value": 9.732697467289897
   },
   {
    "subject": "N005",
@@ -1326,7 +1326,7 @@
    "source_row": 136,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 11.107862040065477
+   "value": 11.862148026669288
   },
   {
    "subject": "N005",
@@ -1335,7 +1335,7 @@
    "source_row": 137,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 7.536750542845873
+   "value": 8.069230380037226
   },
   {
    "subject": "N005",
@@ -1344,7 +1344,7 @@
    "source_row": 138,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 8.273680695296648
+   "value": 8.899485866430574
   },
   {
    "subject": "N005",
@@ -1353,7 +1353,7 @@
    "source_row": 139,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 6.341865976268902
+   "value": 6.848898265701125
   },
   {
    "subject": "N005",
@@ -1362,7 +1362,7 @@
    "source_row": 140,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.7259657570473785
+   "value": 3.574250606458926
   },
   {
    "subject": "N005",
@@ -1371,7 +1371,7 @@
    "source_row": 141,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 5.089549017753135
+   "value": 5.514954400247352
   },
   {
    "subject": "N005",
@@ -1413,7 +1413,7 @@
    "source_row": 145,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.114898580295862
+   "value": 3.114941252652997
   },
   {
    "subject": "N005",
@@ -1455,7 +1455,7 @@
    "source_row": 149,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.1167374373375685
+   "value": 3.2712172055020483
   },
   {
    "subject": "N005",
@@ -1486,7 +1486,7 @@
    "source_row": 152,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 21.80472511184235
+   "value": 19.992667062662502
   },
   {
    "subject": "N005",
@@ -1495,7 +1495,7 @@
    "source_row": 153,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 23.319824497546275
+   "value": 21.30600016604557
   },
   {
    "subject": "N005",
@@ -1504,7 +1504,7 @@
    "source_row": 154,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 15.614643671355564
+   "value": 14.163614986551647
   },
   {
    "subject": "N005",
@@ -1513,7 +1513,7 @@
    "source_row": 155,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 12.197253441651593
+   "value": 10.90045153744042
   },
   {
    "subject": "N005",
@@ -1522,7 +1522,7 @@
    "source_row": 156,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 8.062773419566932
+   "value": 7.095028222129438
   },
   {
    "subject": "N005",
@@ -1531,7 +1531,7 @@
    "source_row": 157,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 7.273997826997246
+   "value": 6.299088279753605
   },
   {
    "subject": "N005",
@@ -1540,7 +1540,7 @@
    "source_row": 158,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 3.873271671935583
+   "value": 3.242637534715609
   },
   {
    "subject": "N005",
@@ -1549,7 +1549,7 @@
    "source_row": 159,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.0573661340145653
+   "value": 3.3619968820174693
   },
   {
    "subject": "N005",
@@ -1558,7 +1558,7 @@
    "source_row": 160,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 0.7930237232643317
+   "value": 0.5916844404769956
   },
   {
    "subject": "N006",
@@ -1591,7 +1591,7 @@
    "source_row": 164,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 4.501594052102213
+   "value": 4.29634089055326
   },
   {
    "subject": "N006",
@@ -1600,7 +1600,7 @@
    "source_row": 165,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 4.25280166124463
+   "value": 3.9397947291060085
   },
   {
    "subject": "N006",
@@ -1620,7 +1620,7 @@
    "source_row": 167,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 8.005431661799843
+   "value": 8.635738109325217
   },
   {
    "subject": "N006",
@@ -1629,7 +1629,7 @@
    "source_row": 168,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 7.131490536404961
+   "value": 7.714674917094884
   },
   {
    "subject": "N006",
@@ -1638,7 +1638,7 @@
    "source_row": 169,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 6.136631089929968
+   "value": 6.674927329045217
   },
   {
    "subject": "N006",
@@ -1647,7 +1647,7 @@
    "source_row": 170,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 4.131647140768444
+   "value": 4.540804210911469
   },
   {
    "subject": "N006",
@@ -1656,7 +1656,7 @@
    "source_row": 171,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 2.7430438437915865
+   "value": 3.043544857335487
   },
   {
    "subject": "N006",
@@ -1665,7 +1665,7 @@
    "source_row": 172,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 1.5873359741300517
+   "value": 1.77662703981111
   },
   {
    "subject": "N006",
@@ -1685,7 +1685,7 @@
    "source_row": 174,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 4.481358004949376
+   "value": 4.294418544096763
   },
   {
    "subject": "N006",
@@ -1727,7 +1727,7 @@
    "source_row": 178,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 4.165919103897425
+   "value": 4.169206090972966
   },
   {
    "subject": "N006",
@@ -1769,7 +1769,7 @@
    "source_row": 182,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.936912688283081
+   "value": 4.134969178972792
   },
   {
    "subject": "N006",
@@ -1789,7 +1789,7 @@
    "source_row": 184,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 8.000917253970643
+   "value": 7.490129309941657
   },
   {
    "subject": "N006",
@@ -1798,7 +1798,7 @@
    "source_row": 185,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 7.679458219895105
+   "value": 7.16259306055489
   },
   {
    "subject": "N006",
@@ -1807,7 +1807,7 @@
    "source_row": 186,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 8.487781928384697
+   "value": 7.856869157079714
   },
   {
    "subject": "N006",
@@ -1816,7 +1816,7 @@
    "source_row": 187,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 5.024354034389275
+   "value": 4.578342943881651
   },
   {
    "subject": "N006",
@@ -1825,7 +1825,7 @@
    "source_row": 188,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 4.5442633778062005
+   "value": 4.07305715979404
   },
   {
    "subject": "N006",
@@ -1834,7 +1834,7 @@
    "source_row": 189,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 3.2349513326914323
+   "value": 2.849776100756869
   },
   {
    "subject": "N006",
@@ -1843,7 +1843,7 @@
    "source_row": 190,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 1.4248466548607757
+   "value": 1.2096452523093497
   },
   {
    "subject": "N006",
@@ -1852,7 +1852,7 @@
    "source_row": 191,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 4.1299887687513674
+   "value": 4.518724096215276
   },
   {
    "subject": "N006",
@@ -1861,7 +1861,7 @@
    "source_row": 192,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 0.09629378299865955
+   "value": 0.07181299716206777
   },
   {
    "subject": "N007",
@@ -1894,7 +1894,7 @@
    "source_row": 196,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.368546265374773
+   "value": 3.2029925013864795
   },
   {
    "subject": "N007",
@@ -1914,7 +1914,7 @@
    "source_row": 198,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 10.234059764106032
+   "value": 11.088035674845367
   },
   {
    "subject": "N007",
@@ -1923,7 +1923,7 @@
    "source_row": 199,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 8.141929815546389
+   "value": 8.849282026516098
   },
   {
    "subject": "N007",
@@ -1932,7 +1932,7 @@
    "source_row": 200,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 7.857553527786521
+   "value": 8.593918982516003
   },
   {
    "subject": "N007",
@@ -1941,7 +1941,7 @@
    "source_row": 201,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 6.8389093555105225
+   "value": 7.572111436168734
   },
   {
    "subject": "N007",
@@ -1950,7 +1950,7 @@
    "source_row": 202,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 4.47814985709928
+   "value": 5.017174741169125
   },
   {
    "subject": "N007",
@@ -1959,7 +1959,7 @@
    "source_row": 203,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 3.7034023781262944
+   "value": 4.196249577671527
   },
   {
    "subject": "N007",
@@ -1979,7 +1979,7 @@
    "source_row": 205,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.51493015237877
+   "value": 3.2624629863366246
   },
   {
    "subject": "N007",
@@ -2021,7 +2021,7 @@
    "source_row": 209,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.4597178119484666
+   "value": 3.308344280649753
   },
   {
    "subject": "N007",
@@ -2063,7 +2063,7 @@
    "source_row": 213,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.2120164905982667
+   "value": 3.212844923324123
   },
   {
    "subject": "N007",
@@ -2083,7 +2083,7 @@
    "source_row": 215,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 13.681854019219758
+   "value": 13.474628417289178
   },
   {
    "subject": "N007",
@@ -2092,7 +2092,7 @@
    "source_row": 216,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 15.033727239540422
+   "value": 14.782065918495134
   },
   {
    "subject": "N007",
@@ -2101,7 +2101,7 @@
    "source_row": 217,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 15.279274941534336
+   "value": 14.97330568259509
   },
   {
    "subject": "N007",
@@ -2110,7 +2110,7 @@
    "source_row": 218,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 7.548392122964559
+   "value": 7.344725053344609
   },
   {
    "subject": "N007",
@@ -2119,7 +2119,7 @@
    "source_row": 219,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 7.637253751598262
+   "value": 7.374216487895414
   },
   {
    "subject": "N007",
@@ -2128,7 +2128,7 @@
    "source_row": 220,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 4.715635831918399
+   "value": 4.515735855821707
   },
   {
    "subject": "N007",
@@ -2137,7 +2137,7 @@
    "source_row": 221,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 2.9573635902509654
+   "value": 2.7808064818685883
   },
   {
    "subject": "N007",
@@ -2146,7 +2146,7 @@
    "source_row": 222,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.433339544689169
+   "value": 3.5896097541248935
   },
   {
    "subject": "N007",
@@ -2155,7 +2155,7 @@
    "source_row": 223,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 0.6448764980847461
+   "value": 0.5663562811565789
   },
   {
    "subject": "N008",
@@ -2188,7 +2188,7 @@
    "source_row": 227,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.4239996284090712
+   "value": 3.2681223053752295
   },
   {
    "subject": "N008",
@@ -2197,7 +2197,7 @@
    "source_row": 228,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.1007571056147887
+   "value": 2.8630472051385842
   },
   {
    "subject": "N008",
@@ -2217,7 +2217,7 @@
    "source_row": 230,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 10.237665172506116
+   "value": 10.7955068338374
   },
   {
    "subject": "N008",
@@ -2226,7 +2226,7 @@
    "source_row": 231,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 9.946835077128277
+   "value": 10.499094295142475
   },
   {
    "subject": "N008",
@@ -2235,7 +2235,7 @@
    "source_row": 232,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.1661222209440685
+   "value": 3.024017307197634
   },
   {
    "subject": "N008",
@@ -2244,7 +2244,7 @@
    "source_row": 233,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 6.570810350742099
+   "value": 6.948328333192858
   },
   {
    "subject": "N008",
@@ -2253,7 +2253,7 @@
    "source_row": 234,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 5.236182982824787
+   "value": 5.5545042267077775
   },
   {
    "subject": "N008",
@@ -2262,7 +2262,7 @@
    "source_row": 235,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 5.5416251938149035
+   "value": 5.893111589871505
   },
   {
    "subject": "N008",
@@ -2271,7 +2271,7 @@
    "source_row": 236,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 4.238996319916556
+   "value": 4.516028922021032
   },
   {
    "subject": "N008",
@@ -2313,7 +2313,7 @@
    "source_row": 240,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.1860776281129892
+   "value": 3.1880323057315514
   },
   {
    "subject": "N008",
@@ -2355,7 +2355,7 @@
    "source_row": 244,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.1132959725121134
+   "value": 3.262502750590551
   },
   {
    "subject": "N008",
@@ -2386,7 +2386,7 @@
    "source_row": 247,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 18.893052324105888
+   "value": 17.04818253788546
   },
   {
    "subject": "N008",
@@ -2395,7 +2395,7 @@
    "source_row": 248,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 15.383242769440212
+   "value": 13.822874291777655
   },
   {
    "subject": "N008",
@@ -2404,7 +2404,7 @@
    "source_row": 249,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 15.332128872883434
+   "value": 13.660021410817464
   },
   {
    "subject": "N008",
@@ -2413,7 +2413,7 @@
    "source_row": 250,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 8.149766736913353
+   "value": 7.134921063407691
   },
   {
    "subject": "N008",
@@ -2422,7 +2422,7 @@
    "source_row": 251,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 7.2707337078407015
+   "value": 6.250992205920956
   },
   {
    "subject": "N008",
@@ -2431,7 +2431,7 @@
    "source_row": 252,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 5.336987210848657
+   "value": 4.503251461825047
   },
   {
    "subject": "N008",
@@ -2440,7 +2440,7 @@
    "source_row": 253,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 2.87266195202231
+   "value": 3.165754178016328
   },
   {
    "subject": "N008",
@@ -2449,7 +2449,7 @@
    "source_row": 254,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 2.6003566192893692
+   "value": 2.1095185115820994
   },
   {
    "subject": "N008",
@@ -2458,7 +2458,7 @@
    "source_row": 255,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 0.7094322660711698
+   "value": 0.5041004188207985
   }
  ]
 }
