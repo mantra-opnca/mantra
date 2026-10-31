@@ -972,3 +972,157 @@ fn an_unguarded_dose_clock_without_an_anchor_is_refused_at_that_dose() {
         "without a value at event time 0 (in a dose value)",
     );
 }
+
+// --- 6. Two named clocks in one model: postnatal age and time after dose ----------------------
+
+// dA/dt = -K_i (age / TREF) m A, with age = time_since(the BIRTH marker) and m = 2 from 2 h after
+// each dose until the next (1 otherwise, and before the first dose, where the dose clock has no
+// anchor). Born at -30 h (the state start), boluses of 10 at 0 and 12. Each clock keeps its own
+// anchor: the worked example's maturation and dose clocks, side by side.
+const BORN: f64 = -30.0;
+const TREF: f64 = 300.0;
+
+/// Which time the elimination's maturation term reads.
+#[derive(Clone, Copy)]
+enum AgeReads {
+    /// The birth clock: the model as written.
+    Birth,
+    /// The literal event time: a clock re-origined at the first dose.
+    Literal,
+    /// The dose clock: one slot handed to the other clock's read.
+    DoseClock,
+}
+
+/// `A(t)` in closed form: each dose decays by `exp(-int k)`, `k` piecewise linear in time.
+fn two_clock_oracle(t: f64, eta: f64, age: AgeReads) -> f64 {
+    let k = K_DELAYED * math::exp(eta) / TREF;
+    // (start, end, m, last dose) of every interval on which the integrand is one linear piece.
+    let pieces: [(f64, f64, f64, f64); 4] = [
+        (0.0, 2.0, 1.0, 0.0),
+        (2.0, 12.0, 2.0, 0.0),
+        (12.0, 14.0, 1.0, 12.0),
+        (14.0, f64::INFINITY, 2.0, 12.0),
+    ];
+    let exposure = |from: f64| -> f64 {
+        pieces
+            .iter()
+            .map(|&(lo, hi, m, last)| {
+                let (a, b) = (lo.max(from), hi.min(t));
+                if b <= a {
+                    return 0.0;
+                }
+                let shift = match age {
+                    AgeReads::Birth => -BORN,
+                    AgeReads::Literal => 0.0,
+                    AgeReads::DoseClock => -last,
+                };
+                m * k * ((b + shift) * (b + shift) - (a + shift) * (a + shift)) / 2.0
+            })
+            .sum()
+    };
+    [0.0, 12.0]
+        .into_iter()
+        .filter(|&dose| dose <= t)
+        .map(|dose| 10.0 * math::exp(-exposure(dose)))
+        .sum()
+}
+
+fn two_clock_model() -> Value {
+    let mut document: Value = serde_json::from_slice(DELAYED_MODEL).unwrap();
+    let model = &mut document["scientific_model"];
+    let parameters = model["parameters"].as_array_mut().unwrap();
+    parameters.retain(|p| p["id"] != "R" && p["id"] != "C");
+    parameters.push(
+        json!({"id": "TREF", "value": TREF, "unit": h(), "domain": "positive",
+                           "role": "structural"}),
+    );
+    let age = clock(
+        "time_since",
+        json!({"kind": "marker", "series": "BIRTH"}),
+        json!("first"),
+        "after",
+    );
+    let one = json!({"op": "constant", "value": 1.0});
+    let induced = json!({
+        "op": "select", "cmp": "ge",
+        "lhs": {"op": "has_time_anchor", "clock": since_last_dose()},
+        "rhs": one,
+        "then": {
+            "op": "select", "cmp": "ge",
+            "lhs": since_last_dose(),
+            "rhs": {"op": "constant", "value": 2.0},
+            "then": {"op": "constant", "value": 2.0},
+            "otherwise": one
+        },
+        "otherwise": one
+    });
+    set_derivative(
+        &mut document,
+        json!({"op": "negate", "arg": {"op": "multiply", "args": [
+            {"op": "individual", "id": "K_i"},
+            {"op": "divide", "numerator": age, "denominator": {"op": "fixed", "id": "TREF"}},
+            induced,
+            {"op": "state", "id": "A"}]}}),
+    );
+    document
+}
+
+fn two_clock_events() -> Value {
+    let mut document = events(vec![
+        json!({"time": BORN, "order": -1, "kind": "state_start"}),
+        json!({"time": BORN, "order": 0, "kind": "series_event", "series": "BIRTH"}),
+        dose(0.0, 0, 10.0),
+        observation(1.0, 1),
+        observation(3.0, 1),
+        observation(8.0, 1),
+        dose(12.0, 0, 10.0),
+        observation(12.0, 1),
+        observation(13.0, 1),
+        observation(15.0, 1),
+        observation(24.0, 1),
+    ]);
+    document["timeline"] = json!({"origin": {"name": "first_dose"}});
+    document["series"] = json!([{"id": "BIRTH", "value": {"type": "marker"},
+                                 "missingness": {"policy": "forbidden"}}]);
+    document
+}
+
+#[test]
+fn a_maturation_clock_and_a_dose_clock_each_keep_their_own_anchor() {
+    let plan = compile_value(&two_clock_model()).unwrap();
+    let subject = subject_of(&two_clock_events());
+    let eta = 0.1;
+    for method in [
+        GenericOdeSolverMethod::Bdf,
+        GenericOdeSolverMethod::Tsit45,
+        GenericOdeSolverMethod::Rodas4,
+    ] {
+        let rows =
+            simulate_subject_with_sensitivities(&plan, &subject, &[eta], policy(method)).unwrap();
+        assert_eq!(rows.len(), 7);
+        for row in rows {
+            let t = row.prediction.time;
+            let exact = two_clock_oracle(t, eta, AgeReads::Birth);
+            let step = 1e-5;
+            let slope = (two_clock_oracle(t, eta + step, AgeReads::Birth)
+                - two_clock_oracle(t, eta - step, AgeReads::Birth))
+                / (2.0 * step);
+            assert!(
+                relative(row.prediction.prediction, exact) < 2e-6,
+                "{method:?} t={t}: {} against {exact}",
+                row.prediction.prediction
+            );
+            assert!(
+                (row.eta_derivatives[0] - slope).abs() < 2e-5 * exact.abs(),
+                "{method:?} d/deta at t={t}: {} against {slope}",
+                row.eta_derivatives[0]
+            );
+            for wrong in [AgeReads::Literal, AgeReads::DoseClock] {
+                assert!(
+                    relative(two_clock_oracle(t, eta, wrong), exact) > 1e-2,
+                    "t={t}: a wrong clock is not told apart"
+                );
+            }
+        }
+    }
+}
