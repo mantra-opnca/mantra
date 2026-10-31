@@ -507,7 +507,6 @@ REFUSALS = {
     "anchor index 0": "index 0",
     "a previous record in the dynamics": "inside generic_ode dynamics, where it has no value",
     "a clock unit that is not a time": "which is not a time",
-    "an anchored clock in a dose value": "in a dose value",
     "an unguarded read at a record before any anchor": "at event time 1 (at an observation record)",
     "an unguarded read in the dynamics after the last anchor":
         "at event time 12 (inside generic_ode dynamics)",

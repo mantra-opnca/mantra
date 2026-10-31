@@ -918,16 +918,6 @@ fn refusals(root: &Path) -> Result<Value> {
     };
     let mut wrong_unit = clock("time_since", dose.clone(), json!("last"), "after");
     wrong_unit["unit"] = json!({"symbol": "mg"});
-    let mut dose_value = fixture(root, "one_value.model.json");
-    dose_value["scientific_model"]["individual_parameters"]
-        .as_array_mut()
-        .unwrap()
-        .iter_mut()
-        .find(|p| p["id"] == "DOSE_i")
-        .unwrap()["expression"]["args"][1] = guarded(
-        clock("time_since", dose.clone(), json!("last"), "before"),
-        0.0,
-    );
     let unguarded = compile(&record_model(root, since_last_dose(), false))?;
     let mut until = after_dose_model(root);
     set_derivative(
@@ -993,10 +983,6 @@ fn refusals(root: &Path) -> Result<Value> {
         (
             "a clock unit that is not a time",
             message(in_dynamics(wrong_unit)),
-        ),
-        (
-            "an anchored clock in a dose value",
-            message(compile(&dose_value)),
         ),
         (
             "an unguarded read at a record before any anchor",

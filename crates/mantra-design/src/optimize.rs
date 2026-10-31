@@ -858,6 +858,10 @@ struct CostData {
     /// level's including the soft penalties.
     objective_costs: Vec<(usize, f64)>,
     note: Option<String>,
+    /// The evaluation was refused as unsupported (a model this path cannot differentiate, such
+    /// as one whose dynamics read a clock, issue #303): the search fails by name, never records
+    /// the start as a candidate it could not move.
+    refusal: Option<String>,
 }
 
 fn outer(a: &[f64], b: &[f64], scale: f64, into: &mut [Vec<f64>]) {
@@ -886,6 +890,7 @@ impl DesignObjective<'_, '_> {
             objective_metric: None,
             objective_costs: Vec::new(),
             note: Some(note),
+            refusal: None,
         };
         let point = ctx.assignment_of(natural);
         if let Some(message) = ctx.policy_range_violation(&point) {
@@ -893,6 +898,11 @@ impl DesignObjective<'_, '_> {
         }
         let evaluated = match ctx.evaluate_point(&point) {
             Ok(evaluated) => evaluated,
+            Err(MantraError::Unsupported(reason)) => {
+                let mut data = empty(format!("candidate not evaluable: {reason}"), false);
+                data.refusal = Some(reason);
+                return data;
+            }
             Err(error) => return empty(format!("candidate not evaluable: {error}"), false),
         };
         let d = evaluated.dimension;
@@ -1118,6 +1128,7 @@ impl DesignObjective<'_, '_> {
             objective_metric: have_objective_metric.then_some(objective_metric),
             objective_costs,
             note,
+            refusal: None,
         }
     }
 
@@ -1175,6 +1186,11 @@ impl ManifoldObjective for DesignObjective<'_, '_> {
     fn evaluate(&mut self, free_values: &[f64]) -> Result<ObjectiveEvaluation> {
         self.evaluations += 1;
         let data = self.cost_data(&self.expand(free_values));
+        if let Some(reason) = data.refusal {
+            return Err(MantraError::Unsupported(format!(
+                "the continuous decision search cannot evaluate this model: {reason}"
+            )));
+        }
         let free = &self.layout.free;
         let gradient: Vec<f64> = if data.gradient.is_empty() {
             Vec::new()

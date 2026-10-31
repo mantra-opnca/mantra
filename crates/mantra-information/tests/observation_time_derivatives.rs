@@ -317,21 +317,136 @@ fn the_rate_of_a_linear_readout_differentiates_sums_scalings_and_negations() {
         {"op": "add", "args": [readout.clone(), {"op": "constant", "value": 1.0}]}
     ]}});
     let rate = observation_rate_package(&reading(&package, composite)).unwrap();
+    // A sum with one varying term is that term (a one-argument `add` does not evaluate).
     let expected = serde_json::json!({"op": "negate", "arg": {"op": "multiply", "args": [
-        {"op": "constant", "value": 2.0},
-        {"op": "add", "args": [base_rate]}
+        {"op": "constant", "value": 2.0}, base_rate.clone()
     ]}});
     assert_eq!(rate_expression(&rate), expected);
 
-    let product = serde_json::json!({"op": "multiply", "args": [readout.clone(), readout]});
-    let error = observation_rate_package(&reading(&package, product))
+    // A product of two varying factors takes the product rule.
+    let product = serde_json::json!({"op": "multiply", "args": [readout.clone(), readout.clone()]});
+    let rate = observation_rate_package(&reading(&package, product)).unwrap();
+    let expected = serde_json::json!({"op": "add", "args": [
+        {"op": "multiply", "args": [base_rate.clone(), readout.clone()]},
+        {"op": "multiply", "args": [readout.clone(), base_rate]}
+    ]});
+    assert_eq!(rate_expression(&rate), expected);
+
+    let nonlinear = serde_json::json!({"op": "exp", "arg": readout});
+    let error = observation_rate_package(&reading(&package, nonlinear))
         .unwrap_err()
         .to_string();
     assert!(
-        error.contains("endpoint DV's readout is not a linear function of one state")
+        error.contains("endpoint DV's readout is not one whose time derivative this path forms")
             && error.contains("declare time_derivative central_difference"),
         "{error}"
     );
+}
+
+/// Issue #303: a readout that reads a clock varies in time through it, not only through its state.
+/// The eta-zero information's exact time derivative against central differences over moved
+/// records, for a readout scaled by a factor in the literal time and one plus a term in the time
+/// since the last dose (a second dose at 4 h, so that clock is not the literal time). The rewrite
+/// used to treat every term that reads no state as constant, and either dropped the clock's rate
+/// or failed on a one-argument `add`.
+#[test]
+fn a_clock_in_the_readout_contributes_its_own_rate() {
+    let mut value: serde_json::Value = serde_json::from_slice(include_bytes!(
+        "../../../validation/design_information/fixtures/oral_combined.model.json"
+    ))
+    .unwrap();
+    value["scientific_model"]["parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(
+            serde_json::json!({"id": "B", "value": 0.4, "unit": {"symbol": "mg/L/h"},
+                                 "domain": "real", "role": "structural"}),
+        );
+    let base = package(&serde_json::to_vec(&value).unwrap());
+    let lowered = mantra_model::composition::lower::lower_package(&base)
+        .unwrap()
+        .package;
+    let readout = lowered_readout(&lowered);
+    let h = serde_json::json!({"symbol": "h"});
+    let since = serde_json::json!({"op": "time_since", "anchor": {"kind": "dose", "basis": "record"},
+        "select": "last", "side": "after", "unit": h});
+    let guarded = serde_json::json!({"op": "select", "cmp": "ge",
+        "lhs": {"op": "has_time_anchor", "clock": since}, "rhs": {"op": "constant", "value": 1.0},
+        "then": since, "otherwise": {"op": "constant", "value": 0.0}});
+    let readouts = [
+        serde_json::json!({"op": "multiply", "args": [readout.clone(), {"op": "add", "args": [
+            {"op": "constant", "value": 1.0},
+            {"op": "multiply", "args": [{"op": "constant", "value": 0.05},
+                {"op": "fixed", "id": "Ka"}, {"op": "time", "unit": h}]}]}]}),
+        serde_json::json!({"op": "add", "args": [readout.clone(),
+            {"op": "multiply", "args": [{"op": "fixed", "id": "B"}, guarded]}]}),
+    ];
+    let mut events: serde_json::Value = serde_json::from_slice(ORAL_EVENTS).unwrap();
+    let records = events["records"].as_array_mut().unwrap();
+    let subjects: std::collections::BTreeSet<String> = records
+        .iter()
+        .map(|r| r["subject"].as_str().unwrap().to_owned())
+        .collect();
+    for (next, subject) in (records.len()..).zip(subjects) {
+        records.push(serde_json::json!({"subject": subject, "time": 5.0, "order": 0,
+            "source_row": next, "kind": "dose", "administration": "extravascular", "amount": 100.0}));
+    }
+    let population = population(&serde_json::to_vec(&events).unwrap());
+    let policy = RuntimePolicy::default();
+    for (index, expression) in readouts.into_iter().enumerate() {
+        let package = reading(&base, expression);
+        let plan = package.compile().unwrap();
+        let rate = observation_rate_package(&package)
+            .unwrap()
+            .compile()
+            .unwrap();
+        let exact =
+            expected_fim_eta_zero_time_derivatives(&plan, &rate, &population, &policy).unwrap();
+        assert!(!exact.is_empty());
+        for derivative in &exact {
+            let s = population
+                .subjects
+                .iter()
+                .position(|x| x.subject == derivative.subject)
+                .unwrap();
+            let step = 1e-4;
+            let info = |dt: f64| {
+                information_decomposition(
+                    InformationKind::IndividualExpectedFimAtEtaZero,
+                    &plan,
+                    &moved(&single(&population, s), 0, derivative.source_row, dt),
+                    &policy,
+                    1e-6,
+                )
+                .unwrap()
+                .information
+                .values
+            };
+            let (up, down) = (info(step), info(-step));
+            let fd: Vec<Vec<f64>> = up
+                .iter()
+                .zip(&down)
+                .map(|(u, d)| {
+                    u.iter()
+                        .zip(d)
+                        .map(|(a, b)| (a - b) / (2.0 * step))
+                        .collect()
+                })
+                .collect();
+            assert_close(
+                &format!("clock readout {index} row {}", derivative.source_row),
+                &derivative.values,
+                &fd,
+            );
+        }
+    }
+    // A clock this path has no rate for is refused by name.
+    let nominal = serde_json::json!({"op": "multiply", "args": [readout,
+        {"op": "nominal_time", "unit": h}]});
+    let error = observation_rate_package(&reading(&base, nominal))
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("issue #303"), "{error}");
 }
 
 /// What the observation-rate rewrite cannot hold is refused by name: a model reading covariates

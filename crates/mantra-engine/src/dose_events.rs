@@ -232,24 +232,42 @@ impl<T: DualNumber> DoseContext<T> {
     /// `time` (issue #303: a dose value that reads `time` reads its dose's nominal record time).
     /// Used for both event-scoped parameters (real amounts) and ordinary ones (an empty map is
     /// enough for them).
+    ///
+    /// `clocks` holds the anchored clocks' slots at the dose record (issue #303), empty where the
+    /// plan's dose values read none.
     pub fn evaluate(
         &self,
         model: &ExecutableModelPlan,
         id: &SemanticId,
         state: &BTreeMap<SemanticId, T>,
         time: f64,
+        clocks: &BTreeMap<SemanticId, f64>,
     ) -> Result<T> {
         let plan = self.plan.as_ref().unwrap_or(model);
-        if plan.reads_time {
+        if plan.reads_time || !clocks.is_empty() {
             let mut fixed = self.fixed.clone();
             fixed.insert(
                 mantra_model::time_leaf_synthetic_id(),
                 T::constant(time, self.dimension),
             );
+            for (slot, value) in clocks {
+                fixed.insert(slot.clone(), T::constant(*value, self.dimension));
+            }
             plan.evaluate_individual_with_state(id, &fixed, &self.random, state)
         } else {
             plan.evaluate_individual_with_state(id, &self.fixed, &self.random, state)
         }
+    }
+
+    /// The refusal of a dose evaluator that has no record's clocks to give (issue #303).
+    pub(crate) fn refuse_clocks(model: &ExecutableModelPlan, evaluator: &str) -> Result<()> {
+        if model.dose_values_read_clocks() {
+            return Err(MantraError::Unsupported(format!(
+                "a dose value reads a clock other than the literal `time`, which {evaluator} does \
+not resolve at the dose record (issue #303)"
+            )));
+        }
+        Ok(())
     }
 }
 
@@ -465,6 +483,8 @@ pub(crate) struct EventScheduler<'a, T: DualNumber> {
     model: &'a ExecutableModelPlan,
     context: Option<&'a DoseContext<T>>,
     events: &'a SubjectEvents,
+    /// The subject's canonical records, which a clock is resolved against (issue #303).
+    source: &'a SubjectEvents,
     /// Whether a `Dose` record is resolved when the loop reaches it.
     defer: bool,
     /// Indices into `events` in step order (the stream's own, formed once for the stream), and
@@ -482,6 +502,8 @@ pub(crate) struct EventScheduler<'a, T: DualNumber> {
     /// The loop driving this scheduler propagates over fixed data times, so a dose whose stop
     /// time would depend on a model-sourced value cannot be represented (occasion loops).
     fixed_timing: bool,
+    /// The subject's clocks, resolved at the first dose whose value reads one (issue #303).
+    dose_clocks: Option<crate::clocks::SubjectClocks>,
 }
 
 impl<'a, T: DualNumber> EventScheduler<'a, T> {
@@ -518,6 +540,7 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
             model,
             context,
             events,
+            source: events.source(),
             defer: resolves_doses_at_execution(model),
             record_order: &[],
             taken: 0,
@@ -526,6 +549,7 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
             static_values: BTreeMap::new(),
             extra_ids: Vec::new(),
             fixed_timing,
+            dose_clocks: None,
         };
         #[cfg(test)]
         if reference_schedule::in_force() {
@@ -648,7 +672,7 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
 
     /// Records every event-scoped parameter's value at a non-dose event while a trace is active.
     fn trace_event_scoped(
-        &self,
+        &mut self,
         context: Option<&DoseContext<T>>,
         record: &EventRecord,
         state: &mut dyn FnMut() -> BTreeMap<SemanticId, T>,
@@ -671,12 +695,13 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
             return Ok(());
         }
         let amounts = state();
+        let clocks = self.dose_record_clocks(record)?;
         let mut values = BTreeMap::new();
         for id in &self.model.event_scoped_parameters {
             values.insert(
                 id.0.clone(),
                 context
-                    .evaluate(self.model, id, &amounts, record.time)?
+                    .evaluate(self.model, id, &amounts, record.time, &clocks)?
                     .value(),
             );
         }
@@ -707,6 +732,25 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
             sequence,
             slot: Slot::Action(action),
         }));
+    }
+
+    /// The anchored clocks' slots at `record` (issue #303), against the subject's own records:
+    /// empty unless a dose value reads a clock other than the literal `time`.
+    fn dose_record_clocks(&mut self, record: &EventRecord) -> Result<BTreeMap<SemanticId, f64>> {
+        if !self.model.dose_values_read_clocks() {
+            return Ok(BTreeMap::new());
+        }
+        if self.dose_clocks.is_none() {
+            self.dose_clocks = Some(crate::clocks::SubjectClocks::resolve(
+                self.model,
+                self.source,
+            )?);
+        }
+        Ok(self.dose_clocks.as_ref().expect("resolved above").at(
+            self.source,
+            record.time,
+            Some(record.source_row),
+        ))
     }
 
     /// Resolves the `Dose` record `record`, reached at nominal time `time`, against the current
@@ -745,6 +789,7 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
             DoseAdministration::Extravascular => mantra_model::DoseRoute::Extravascular,
         });
         let dimension = context.dimension;
+        let clocks = self.dose_record_clocks(record)?;
         let mut current_state: Option<BTreeMap<SemanticId, T>> = None;
         let mut slot = |name: &'static str,
                         source: &Option<DoseValueSource>,
@@ -762,15 +807,20 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
                     reject_recorded(name, recorded, record)?;
                     if self.model.event_scoped_parameters.contains(id) {
                         let state = current_state.get_or_insert_with(&mut *state);
-                        context.evaluate(self.model, id, state, record.time)?
+                        context.evaluate(self.model, id, state, record.time, &clocks)?
                     } else if self.model.time_scoped_parameters.contains(id) {
                         // Its value moves with the dose's time (issue #303): never cached.
-                        context.evaluate(self.model, id, &BTreeMap::new(), record.time)?
+                        context.evaluate(self.model, id, &BTreeMap::new(), record.time, &clocks)?
                     } else if let Some(cached) = self.static_values.get(&(group, id.clone())) {
                         cached.clone()
                     } else {
-                        let value =
-                            context.evaluate(self.model, id, &BTreeMap::new(), record.time)?;
+                        let value = context.evaluate(
+                            self.model,
+                            id,
+                            &BTreeMap::new(),
+                            record.time,
+                            &clocks,
+                        )?;
                         self.static_values
                             .insert((group, id.clone()), value.clone());
                         value
@@ -795,7 +845,7 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
             let state = current_state.get_or_insert_with(&mut *state);
             extras.insert(
                 id.clone(),
-                context.evaluate(self.model, id, state, record.time)?,
+                context.evaluate(self.model, id, state, record.time, &clocks)?,
             );
         }
 

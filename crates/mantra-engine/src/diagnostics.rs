@@ -594,7 +594,7 @@ at this prediction, so it has no weighted residual (issue #312)";
 fn record_variance(
     residual: &ResidualError,
     pred: f64,
-    lag: Option<mantra_types::ObservedLag>,
+    record: &mantra_model::LikelihoodRecord<'_>,
     endpoint: usize,
     notes: &mut UnavailableNotes,
 ) -> f64 {
@@ -605,7 +605,7 @@ fn record_variance(
             F::BernoulliLogit | F::ExponentialTte | F::HiddenMarkovLikelihood
         ) && custom.aggregate.is_none()
         {
-            match ObservationLaw::new(residual, pred, lag).variance() {
+            match ObservationLaw::at_record(residual, pred, record).variance() {
                 Ok(v) => return v,
                 Err(reason) => notes.note(
                     endpoint,
@@ -615,7 +615,7 @@ fn record_variance(
             }
         }
     }
-    residual.variance(pred, lag)
+    residual.variance_for_record(pred, record)
 }
 
 /// The generalized residuals of one observed record.
@@ -632,7 +632,7 @@ fn generalized_residuals(
     ipred_raw: f64,
     ipred: f64,
     y: f64,
-    lag: Option<mantra_types::ObservedLag>,
+    record: &mantra_model::LikelihoodRecord<'_>,
     endpoint: usize,
     keyed: (u64, &SubjectId, usize),
     notes: &mut UnavailableNotes,
@@ -648,7 +648,7 @@ fn generalized_residuals(
             {
                 return out;
             }
-            let law = ObservationLaw::new(residual, ipred_raw, lag);
+            let law = ObservationLaw::at_record(residual, ipred_raw, record);
             match law.unit_deviance(y) {
                 Ok(d) => out.dev_res = Some(sign * d.sqrt()),
                 Err(reason) => notes.note(endpoint, "dev_res", reason),
@@ -688,7 +688,7 @@ fn generalized_residuals(
             }
         }
         gaussian => {
-            let sd = gaussian.variance(ipred_raw, lag).sqrt();
+            let sd = gaussian.variance_for_record(ipred_raw, record).sqrt();
             if sd > 0.0 {
                 let z = (y - ipred) / sd;
                 out.dev_res = Some(z);
@@ -1115,10 +1115,11 @@ pub fn compute_population_diagnostics(
                     // no-op clone when the endpoint has no binding.
                     let residual =
                         model.resolved_endpoint_residual(row.prediction.endpoint, eta_hat, &[])?;
-                    let ipred_val = residual.expected_observation(pred_raw, row.prediction.lag);
+                    let record = row.prediction.likelihood_record();
+                    let ipred_val = residual.expected_observation_for_record(pred_raw, &record);
                     ipred_obs.push(ipred_val);
                     let d_mu_d_pred =
-                        residual.expected_observation_derivative(pred_raw, row.prediction.lag);
+                        residual.expected_observation_derivative_for_record(pred_raw, &record);
                     let eta_sens: Vec<f64> = row
                         .eta_derivatives
                         .iter()
@@ -1128,15 +1129,14 @@ pub fn compute_population_diagnostics(
                     let v = record_variance(
                         &residual,
                         pred_raw,
-                        row.prediction.lag,
+                        &record,
                         row.prediction.endpoint,
                         &mut notes,
                     );
                     var_obs.push(v);
                     discrete_obs.push(
                         matches!(&residual, ResidualError::Custom(_))
-                            && ObservationLaw::new(&residual, pred_raw, row.prediction.lag)
-                                .support()
+                            && ObservationLaw::at_record(&residual, pred_raw, &record).support()
                                 == Ok(Support::Discrete),
                     );
                     source_rows_obs.push(row.prediction.source_row);
@@ -1263,9 +1263,11 @@ pub fn compute_population_diagnostics(
             let residual = model.endpoint_residual(ip_row.prediction.endpoint);
             let resolved_residual =
                 model.resolved_endpoint_residual(ip_row.prediction.endpoint, eta_hat, &[])?;
-            let pred_val = residual.expected_observation(pred_raw, p_row.lag);
+            let p_record = p_row.likelihood_record();
+            let ip_record = ip_row.prediction.likelihood_record();
+            let pred_val = residual.expected_observation_for_record(pred_raw, &p_record);
             let ipred_val =
-                resolved_residual.expected_observation(ipred_raw, ip_row.prediction.lag);
+                resolved_residual.expected_observation_for_record(ipred_raw, &ip_record);
             let state = ip_row.prediction.record_state;
             let obs = ip_row.prediction.observation;
 
@@ -1279,11 +1281,11 @@ pub fn compute_population_diagnostics(
                     let ires_val = y - ipred_val;
                     let endpoint = ip_row.prediction.endpoint;
                     let pred_sd =
-                        record_variance(residual, pred_raw, p_row.lag, endpoint, &mut notes).sqrt();
+                        record_variance(residual, pred_raw, &p_record, endpoint, &mut notes).sqrt();
                     let ipred_sd = record_variance(
                         &resolved_residual,
                         ipred_raw,
-                        ip_row.prediction.lag,
+                        &ip_record,
                         endpoint,
                         &mut notes,
                     )
@@ -1327,7 +1329,7 @@ pub fn compute_population_diagnostics(
                         ipred_raw,
                         ipred_val,
                         y,
-                        ip_row.prediction.lag,
+                        &ip_record,
                         endpoint,
                         (
                             base_seed,

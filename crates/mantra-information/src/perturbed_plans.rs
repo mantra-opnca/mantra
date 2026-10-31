@@ -358,8 +358,7 @@ mod tests {
             crate::fisher_weight(
                 &plan.resolved_endpoint_residual(0, &eta, &[])?,
                 predictions[row],
-                None,
-                None,
+                &mantra_model::RecordData::default(),
             )
         };
         let perturbed = PerturbedPlans::new(

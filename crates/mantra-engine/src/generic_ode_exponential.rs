@@ -148,18 +148,23 @@ impl LinearSystem for AffineOde<'_> {
         fixed: &BTreeMap<SemanticId, T>,
         random: &BTreeMap<SemanticId, T>,
         time: f64,
+        clocks: &BTreeMap<SemanticId, f64>,
     ) -> Result<T> {
+        if !model.reads_time && clocks.is_empty() {
+            return ode::endpoint_prediction(model, endpoint, amounts, fixed, random);
+        }
+        let mut at = fixed.clone();
+        let dimension = amounts.first().map_or(0, DualNumber::dimension);
         if model.reads_time {
-            let mut at = fixed.clone();
-            let dimension = amounts.first().map_or(0, DualNumber::dimension);
             at.insert(
                 mantra_model::time_leaf_synthetic_id(),
                 T::constant(time, dimension),
             );
-            ode::endpoint_prediction(model, endpoint, amounts, &at, random)
-        } else {
-            ode::endpoint_prediction(model, endpoint, amounts, fixed, random)
         }
+        for (id, value) in clocks {
+            at.insert(id.clone(), T::constant(*value, dimension));
+        }
+        ode::endpoint_prediction(model, endpoint, amounts, &at, random)
     }
 }
 

@@ -1186,3 +1186,56 @@ def test_a_frem_package_is_refused_by_name():
     package = json.loads((root / "fixtures/frem/one_compartment_oral_frem.model.json").read_text())
     with pytest.raises(ValueError, match="FREM model package"):
         to_pharmpy(package)
+
+
+def _with_time_in_clearance(unit):
+    """The bounded oral fixture exported to PharmPy, with `CL_i` scaled by `1 + 0.01 TIME` and the
+    dataset's time column given `unit` (none when `unit` is None)."""
+    import sympy
+    from pharmpy.model import Assignment
+
+    root = Path(__file__).parents[3]
+    package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
+    model = to_pharmpy(package)
+    model = model[0] if isinstance(model, tuple) else model
+    statements = []
+    for statement in model.statements:
+        if isinstance(statement, Assignment) and statement.symbol.name == "CL_i":
+            statement = Assignment.create(
+                statement.symbol, statement.expression * (1 + 0.01 * sympy.Symbol("TIME"))
+            )
+        statements.append(statement)
+    model = model.replace(statements=model.statements.__class__(statements))
+    if unit is not None:
+        datainfo = model.datainfo
+        column = datainfo.idv_column
+        column = column.replace(variable_mapping=column.variable.set_property("unit", unit))
+        model = model.replace(datainfo=datainfo.set_column(column))
+    return model
+
+
+def test_nonmem_time_imports_as_the_literal_event_time_in_its_declared_unit():
+    """Issue #303: `TIME` used to become `fixed(TIME)`, a parameter that does not exist."""
+    package, certificate = from_pharmpy(_with_time_in_clearance("h"))
+    clearance = next(
+        p for p in package["scientific_model"]["individual_parameters"] if p["id"] == "CL_i"
+    )
+    text = json.dumps(clearance["expression"])
+    assert '{"op": "time", "unit": {"symbol": "h"}}' in text
+    assert '"id": "TIME"' not in text
+    assert any(entry["construct"] == "statements.CL_i.time" for entry in certificate["entries"])
+
+
+def test_a_time_read_without_a_declared_unit_stops_import():
+    with pytest.raises(ValueError, match="declares no unit for its time column"):
+        from_pharmpy(_with_time_in_clearance(None))
+
+
+def test_an_unknown_symbol_stops_translation_instead_of_becoming_a_parameter():
+    import sympy
+    from mantra_pharmpy.expr import KnownSymbols, sympy_to_mantra_ast
+
+    known = KnownSymbols({"CL": "fixed"})
+    assert sympy_to_mantra_ast(sympy.Symbol("CL"), known) == {"op": "fixed", "id": "CL"}
+    with pytest.raises(ValueError, match="symbol WGT is not a parameter"):
+        sympy_to_mantra_ast(sympy.Symbol("CL") * sympy.Symbol("WGT"), known)

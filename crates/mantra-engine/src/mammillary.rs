@@ -2600,6 +2600,10 @@ fn resolve_history_entry<T: DualNumber>(
         let context = context.ok_or_else(|| {
             MantraError::Unsupported("dose resolution requires a dose context".into())
         })?;
+        crate::dose_events::DoseContext::<T>::refuse_clocks(
+            model,
+            "the mammillary complex-dosing split",
+        )?;
         if amounts.is_none() {
             amounts = Some(pre_dose_amounts(
                 absorption,
@@ -2615,6 +2619,7 @@ fn resolve_history_entry<T: DualNumber>(
             id,
             amounts.as_ref().expect("computed above"),
             record.time,
+            &std::collections::BTreeMap::new(),
         )
     };
     let mut cursor = SourceCursor {

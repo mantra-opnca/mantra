@@ -279,11 +279,11 @@ pub fn sample_aggregate_summary(
     // Fisher-weight variance (the behaviour this path has always had).
     if let ResidualError::Custom(custom) = value_residual {
         if matches!(custom.family, LikelihoodFamily::UserDefined) {
-            let variance = value_residual.variance(prediction, record.lag);
+            let variance = value_residual.variance_for_record(prediction, record);
             return Ok(prediction + variance.sqrt() * rng.sample_standard_normal());
         }
     }
-    sample_observation_noise_at(value_residual, prediction, record.lag, record.time, rng)
+    sample_observation_noise_at(value_residual, prediction, record, rng)
 }
 
 /// [`sample_observation_noise`] for a record that may carry an observed lag (issue #82, stage 6):
@@ -294,18 +294,24 @@ pub fn sample_observation_noise_with_lag(
     lag: Option<ObservedLag>,
     rng: &mut KeyedRng,
 ) -> Result<f64> {
-    sample_observation_noise_at(residual, prediction, lag, None, rng)
+    sample_observation_noise_at(
+        residual,
+        prediction,
+        &LikelihoodRecord::new(None, mantra_types::CensoringLimits::NONE).with_lag(lag),
+        rng,
+    )
 }
 
-/// [`sample_observation_noise_with_lag`] for a record whose actual event time is known (issue
-/// #303): a user-authored density that reads `time` is drawn at the record's own time.
+/// [`sample_observation_noise_with_lag`] at a record (issue #303): a user-authored density that
+/// reads `time` or a clock is drawn at the record's own time and clocks. The record's observation
+/// is never read.
 pub fn sample_observation_noise_at(
     residual: &ResidualError,
     prediction: f64,
-    lag: Option<ObservedLag>,
-    time: Option<f64>,
+    record: &LikelihoodRecord<'_>,
     rng: &mut KeyedRng,
 ) -> Result<f64> {
+    let lag = record.lag;
     match residual {
         ResidualError::Additive { sigma_add } => {
             let z = rng.sample_standard_normal();
@@ -393,8 +399,7 @@ record at a time"
             // density is an explicit error, never a Gaussian stand-in.
             LikelihoodFamily::UserDefined => {
                 let u = rng.sample_uniform().clamp(1e-12, 1.0 - 1e-12);
-                crate::observation_law::ObservationLaw::new(residual, prediction, lag)
-                    .with_time(time)
+                crate::observation_law::ObservationLaw::at_record(residual, prediction, record)
                     .quantile(u)
                     .map_err(|reason| {
                         MantraError::Unsupported(format!(
@@ -741,8 +746,7 @@ fn add_residual_noise(
                     let noisy = sample_observation_noise_at(
                         &residual,
                         pred.prediction,
-                        pred.lag,
-                        Some(pred.time),
+                        &pred.likelihood_record(),
                         rng,
                     )?;
                     if is_censored(pred.censoring(), noisy) {

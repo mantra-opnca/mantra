@@ -4057,27 +4057,42 @@ pub enum ResidualError {
 }
 
 impl CompiledCustomLikelihood {
+    fn parameter_map<T>(&self, value: impl Fn(f64) -> T) -> BTreeMap<SemanticId, T> {
+        self.parameter_ids
+            .iter()
+            .zip(&self.parameter_values)
+            .map(|(id, v)| (id.clone(), value(*v)))
+            .collect()
+    }
+
     /// Computes the expected observation value E[Y | pred, sigma, lag] for diagnostics (PRED / IPRED).
     pub fn expected_observation(&self, prediction: f64, lag: Option<ObservedLag>) -> f64 {
-        if let Some(expr) = &self.expected_observation {
-            let mut params = BTreeMap::new();
-            for (id, val) in self.parameter_ids.iter().zip(&self.parameter_values) {
-                params.insert(id.clone(), *val);
-            }
-            let defs = BTreeMap::new();
-            evaluate_likelihood_expression_with_lag(
-                expr,
-                &defs,
-                &params,
-                prediction,
-                None,
-                CensoringLimits::NONE,
-                lag,
-            )
-            .unwrap_or(prediction)
-        } else {
-            prediction
-        }
+        self.expected_observation_for_record(
+            prediction,
+            &LikelihoodRecord::new(None, CensoringLimits::NONE).with_lag(lag),
+        )
+    }
+
+    /// [`Self::expected_observation`] reading the record's own data (its lag, summary statistics,
+    /// time and clocks; issue #303). An expression that cannot be evaluated gives `NaN`, never a
+    /// stand-in value: a clock read with no record time in scope is not the prediction.
+    pub fn expected_observation_for_record(
+        &self,
+        prediction: f64,
+        record: &LikelihoodRecord<'_>,
+    ) -> f64 {
+        let Some(expr) = &self.expected_observation else {
+            return prediction;
+        };
+        let record = Self::data_only(record);
+        evaluate_likelihood_expression_for_record(
+            expr,
+            &BTreeMap::new(),
+            &self.parameter_map(|v| v),
+            prediction,
+            &record,
+        )
+        .unwrap_or(f64::NAN)
     }
 
     /// Computes d(E[Y])/d(pred) via 1st-order forward AD.
@@ -4086,28 +4101,53 @@ impl CompiledCustomLikelihood {
         prediction: f64,
         lag: Option<ObservedLag>,
     ) -> f64 {
-        if let Some(expr) = &self.expected_observation {
-            let mut params = BTreeMap::new();
-            for (id, val) in self.parameter_ids.iter().zip(&self.parameter_values) {
-                params.insert(id.clone(), SecondOrderDual::constant(*val, 1));
-            }
-            let mut pred_dual = SecondOrderDual::constant(prediction, 1);
-            pred_dual.gradient[0] = 1.0;
-            let defs = BTreeMap::new();
-            evaluate_likelihood_expression_forward_with_lag(
-                expr,
-                &defs,
-                &params,
-                &pred_dual,
-                None,
-                CensoringLimits::NONE,
-                lag,
-            )
-            .map(|d| d.gradient[0])
-            .unwrap_or(1.0)
-        } else {
-            1.0
-        }
+        self.expected_observation_derivative_for_record(
+            prediction,
+            &LikelihoodRecord::new(None, CensoringLimits::NONE).with_lag(lag),
+        )
+    }
+
+    /// [`Self::expected_observation_derivative`] reading the record's own data (issue #303).
+    pub fn expected_observation_derivative_for_record(
+        &self,
+        prediction: f64,
+        record: &LikelihoodRecord<'_>,
+    ) -> f64 {
+        let Some(expr) = &self.expected_observation else {
+            return 1.0;
+        };
+        let mut pred_dual = SecondOrderDual::constant(prediction, 1);
+        pred_dual.gradient[0] = 1.0;
+        let record = Self::data_only(record);
+        evaluate_likelihood_expression_forward_for_record(
+            expr,
+            &BTreeMap::new(),
+            &self.parameter_map(|v| SecondOrderDual::constant(v, 1)),
+            &pred_dual,
+            &record,
+        )
+        .map(|d| d.gradient[0])
+        .unwrap_or(f64::NAN)
+    }
+
+    /// The record's data an expectation over `Y` may read: its lag, summary statistics, time and
+    /// clocks, never its observation or censoring limits.
+    fn data_only<'a>(record: &LikelihoodRecord<'a>) -> LikelihoodRecord<'a> {
+        LikelihoodRecord::new(None, CensoringLimits::NONE)
+            .with_lag(record.lag)
+            .with_summary(record.summary)
+            .with_time(record.time)
+            .with_clocks(record.clocks)
+    }
+
+    /// True when an expression this likelihood evaluates as an expectation over `Y` (its declared
+    /// `fisher_weight` or `expected_observation`) reads the event time or a clock (issue #303):
+    /// it then has a value only at a record, never at a bare prediction.
+    pub fn expectation_reads_clocks(&self) -> bool {
+        [&self.fisher_weight, &self.expected_observation]
+            .into_iter()
+            .flatten()
+            .any(expression_reads_time)
     }
 }
 
@@ -4123,6 +4163,56 @@ impl ResidualError {
             | Self::LogNormal { .. } => prediction,
             Self::Custom(custom) => custom.expected_observation(prediction, lag),
         }
+    }
+
+    /// [`Self::expected_observation`] reading the record's own data (issue #303).
+    pub fn expected_observation_for_record(
+        &self,
+        prediction: f64,
+        record: &LikelihoodRecord<'_>,
+    ) -> f64 {
+        match self {
+            Self::Custom(custom) => custom.expected_observation_for_record(prediction, record),
+            _ => prediction,
+        }
+    }
+
+    /// [`Self::expected_observation_derivative`] reading the record's own data (issue #303).
+    pub fn expected_observation_derivative_for_record(
+        &self,
+        prediction: f64,
+        record: &LikelihoodRecord<'_>,
+    ) -> f64 {
+        match self {
+            Self::Custom(custom) => {
+                custom.expected_observation_derivative_for_record(prediction, record)
+            }
+            _ => self.expected_observation_derivative(prediction, record.lag),
+        }
+    }
+
+    /// True when this likelihood's expectation over `Y` (its Fisher weight, variance or expected
+    /// observation) reads the event time or a clock (issue #303), so it has a value only at a
+    /// record: a consumer that evaluates it at a bare prediction refuses such a model by name.
+    pub fn expectation_reads_clocks(&self) -> bool {
+        match self {
+            Self::Custom(custom) => custom.expectation_reads_clocks(),
+            _ => false,
+        }
+    }
+
+    /// The refusal of a consumer that evaluates this likelihood's expectation at a bare
+    /// prediction, with no record time in scope (issue #303), or `Ok` when it reads no clock.
+    pub fn require_expectation_without_clocks(&self, consumer: &str) -> Result<()> {
+        if self.expectation_reads_clocks() {
+            return Err(MantraError::Unsupported(format!(
+                "{consumer} evaluates the likelihood's Fisher weight, variance or expected \
+observation at a prediction with no record, but this likelihood's declared fisher_weight or \
+expected_observation reads the event time or a clock (issue #303), which has a value only at a \
+record"
+            )));
+        }
+        Ok(())
     }
 
     /// Whether expected (Fisher) information exists for this error model (the Gaussian kinds
@@ -4230,6 +4320,46 @@ impl ResidualError {
             return Some(variance);
         }
         (variance > 0.0 && variance.is_finite()).then_some(variance)
+    }
+
+    /// [`Self::scorable_variance`] reading the record's own data (issue #303).
+    pub fn scorable_variance_for_record(
+        &self,
+        prediction: f64,
+        record: &LikelihoodRecord<'_>,
+    ) -> Option<f64> {
+        if let Self::LogNormal { sigma_log } = self {
+            let variance = sigma_log.powi(2);
+            return (variance > 0.0 && variance.is_finite()).then_some(variance);
+        }
+        let variance = self.variance_for_record(prediction, record);
+        if !prediction.is_finite() {
+            return Some(variance);
+        }
+        (variance > 0.0 && variance.is_finite()).then_some(variance)
+    }
+
+    /// [`Self::variance`] reading the record's own data (its lag, summary statistics, time and
+    /// clocks; issue #303), which a declared Fisher weight may read.
+    pub fn variance_for_record(&self, prediction: f64, record: &LikelihoodRecord<'_>) -> f64 {
+        match self {
+            Self::Custom(custom)
+                if !matches!(
+                    custom.family,
+                    LikelihoodFamily::BernoulliLogit
+                        | LikelihoodFamily::ExponentialTte
+                        | LikelihoodFamily::HiddenMarkovLikelihood
+                ) =>
+            {
+                let fw = self.fisher_weight_inner(prediction, record);
+                if fw > 0.0 && fw.is_finite() {
+                    1.0 / fw
+                } else {
+                    f64::NAN
+                }
+            }
+            _ => self.variance(prediction, record.lag),
+        }
     }
 
     pub fn variance(&self, prediction: f64, lag: Option<ObservedLag>) -> f64 {
@@ -4382,6 +4512,40 @@ phase 1 compile-time validation should have already rejected as out of range or 
         self.fisher_weight_inner(prediction, record)
     }
 
+    /// [`Self::fisher_weight_for_record`] that reports why a declared weight could not be
+    /// evaluated (issue #303: a clock read with no record time in scope) instead of `NaN`.
+    pub fn try_fisher_weight_for_record(
+        &self,
+        prediction: f64,
+        record: &LikelihoodRecord<'_>,
+    ) -> Result<f64> {
+        if let Self::Custom(custom) = self {
+            if let (Some(expression), false) = (
+                &custom.fisher_weight,
+                matches!(
+                    custom.family,
+                    LikelihoodFamily::MixedLikelihood | LikelihoodFamily::HiddenMarkovLikelihood
+                ),
+            ) {
+                let weight = evaluate_likelihood_expression_for_record(
+                    expression,
+                    &BTreeMap::new(),
+                    &custom.parameter_map(|v| v),
+                    prediction,
+                    &CompiledCustomLikelihood::data_only(record),
+                )
+                .map_err(|error| {
+                    MantraError::Validation(format!(
+                        "the likelihood's declared fisher_weight could not be evaluated at \
+prediction {prediction}: {error}"
+                    ))
+                })?;
+                return Ok(weight.max(0.0));
+            }
+        }
+        Ok(self.fisher_weight_inner(prediction, record))
+    }
+
     pub fn fisher_weight(&self, prediction: f64, lag: Option<ObservedLag>) -> f64 {
         self.fisher_weight_inner(
             prediction,
@@ -4445,10 +4609,10 @@ phase 1 compile-time validation should have already rejected as out of range or 
                     // The weight sees the record's own data (its summary statistics and lag), but
                     // never its observation or censoring limits: it is an expectation over `Y`,
                     // not an evaluation at the realised one.
-                    let weight_record = LikelihoodRecord::new(None, CensoringLimits::NONE)
-                        .with_lag(lag)
-                        .with_summary(record.summary)
-                        .with_time(record.time);
+                    let weight_record = CompiledCustomLikelihood::data_only(record);
+                    // A weight that cannot be evaluated is not a weight: `NaN`, which every
+                    // consumer refuses, never the unit stand-in (issue #303: a clock read with no
+                    // record in scope used to become a weight of one).
                     evaluate_likelihood_expression_for_record(
                         fw_expr,
                         &defs,
@@ -4456,8 +4620,7 @@ phase 1 compile-time validation should have already rejected as out of range or 
                         prediction,
                         &weight_record,
                     )
-                    .unwrap_or(1.0)
-                    .max(0.0)
+                    .map_or(f64::NAN, |w| w.max(0.0))
                 } else {
                     1.0
                 }
@@ -7911,6 +8074,36 @@ changes within the subject, so the instant would move with it (issue #303)",
     pub fn has_moving_switches(&self) -> bool {
         matches!(&self.kernel, CompiledComponent::GenericOde(ode)
             if ode.clock_switches.iter().any(|switch| switch.moving))
+    }
+
+    /// Whether this plan's `generic_ode` dynamics read the event time (issue #303): a right-hand
+    /// side that reads `time` or a clock, directly or through an individual parameter, a switch in
+    /// time, or a spread dose's input. Only then is the event time a continuous input of the solve;
+    /// a model that reads a clock only at records (an output, a likelihood, a dose value) keeps
+    /// the solve it would have without one.
+    pub fn dynamics_read_time(&self) -> bool {
+        if !self.reads_time {
+            return false;
+        }
+        let CompiledComponent::GenericOde(ode) = &self.kernel else {
+            return false;
+        };
+        self.model.has_lag_spread()
+            || !ode.clock_switches.is_empty()
+            || ode.derivatives.iter().any(|derivative| {
+                expression_reads_time(derivative)
+                    || expression_leaf_ids(derivative, "individual")
+                        .iter()
+                        .any(|id| self.time_scoped_parameters.contains(id))
+            })
+    }
+
+    /// Whether a dose value reads a clock other than the literal `time` (issue #303): the dose
+    /// is then evaluated with the clocks resolved at its own record.
+    pub fn dose_values_read_clocks(&self) -> bool {
+        self.clocks
+            .iter()
+            .any(|clock| clock.contexts.contains(&clocks::ClockContext::Dose))
     }
 
     /// Evaluates all declared individual parameter expressions in the model graph for a given eta vector.
@@ -15123,6 +15316,28 @@ pub struct LikelihoodRecord<'a> {
     pub time: Option<f64>,
     /// The record's anchored-clock slots (issue #303), for a clock leaf in a likelihood.
     pub clocks: Option<&'a BTreeMap<SemanticId, f64>>,
+}
+
+/// A record's own data beyond its observation, owned (issue #303): what an expectation over `Y`
+/// (a Fisher weight, a variance, an expected observation) may read. A linearization keeps one per
+/// included record and lends it as a [`LikelihoodRecord`].
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RecordData {
+    pub lag: Option<ObservedLag>,
+    pub summary: Option<BTreeMap<SemanticId, f64>>,
+    pub time: Option<f64>,
+    pub clocks: Option<BTreeMap<SemanticId, f64>>,
+}
+
+impl RecordData {
+    /// The data as a likelihood evaluation context with no observation and no censoring limits.
+    pub fn record(&self) -> LikelihoodRecord<'_> {
+        LikelihoodRecord::new(None, CensoringLimits::NONE)
+            .with_lag(self.lag)
+            .with_summary(self.summary.as_ref())
+            .with_time(self.time)
+            .with_clocks(self.clocks.as_ref())
+    }
 }
 
 impl<'a> LikelihoodRecord<'a> {

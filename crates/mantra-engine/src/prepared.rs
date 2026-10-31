@@ -74,6 +74,12 @@ impl<'a> ExecutionStream<'a> {
         &self.kept.order
     }
 
+    /// The subject's own canonical records, which the stream was built from: what a clock is
+    /// resolved against (issue #303), never a lowered copy.
+    pub(crate) fn source(&self) -> &'a SubjectEvents {
+        self.subject
+    }
+
     /// Whether the stream is the subject's own records, with no copy held.
     #[cfg(test)]
     pub(crate) fn is_the_subjects_records(&self) -> bool {

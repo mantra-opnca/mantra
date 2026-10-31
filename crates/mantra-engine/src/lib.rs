@@ -237,7 +237,18 @@ impl Prediction {
     /// (issue #312), never weighted against a floor.
     pub fn fisher_weight(&self, residual: &ResidualError) -> Result<f64> {
         zero_variance::require_positive_variance(self, residual)?;
-        Ok(residual.fisher_weight_for_record(self.prediction, &self.likelihood_record()))
+        residual.try_fisher_weight_for_record(self.prediction, &self.likelihood_record())
+    }
+
+    /// This record's data beyond its observation (lag, summary statistics, time and clocks;
+    /// issue #303), owned, for a consumer that keeps it beside the prediction.
+    pub fn record_data(&self) -> mantra_model::RecordData {
+        mantra_model::RecordData {
+            lag: self.lag,
+            summary: self.summary.clone(),
+            time: Some(self.time),
+            clocks: self.clocks.clone(),
+        }
     }
 }
 
@@ -805,7 +816,11 @@ pub fn reject_leaf_reads_without_derivative_support(
 /// decision probes solve every segment with the subject's initial `fixed` map, so such a plan would
 /// silently read its first values throughout. An explicit, path-named error instead.
 pub fn reject_time_varying_inputs(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
-    let what = if model.reads_time {
+    let clocks;
+    let what = if let Some(clock) = model.clocks.first() {
+        clocks = format!("a clock (`{}`, issue #303)", clock.describe());
+        Some(clocks.as_str())
+    } else if model.reads_time {
         Some("the event time (`time`, issue #303)")
     } else if !model.series_backed_covariates.is_empty()
         || !model.series_backed_categorical_covariates.is_empty()

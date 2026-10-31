@@ -809,19 +809,6 @@ fn a_clock_that_cannot_mean_one_thing_is_refused_by_name() {
                 {"op": "individual", "id": "K_i"}, {"op": "state", "id": "A"}]}}),
     );
     assert_err(compile_value(&document), "`has_time_anchor` takes a clock");
-    // A dose value may read the literal time, not yet an anchored clock.
-    let mut document: Value = serde_json::from_slice(ONE_VALUE_MODEL).unwrap();
-    let dose_i = document["scientific_model"]["individual_parameters"]
-        .as_array_mut()
-        .unwrap()
-        .iter_mut()
-        .find(|p| p["id"] == "DOSE_i")
-        .unwrap();
-    dose_i["expression"]["args"][1] = guarded(
-        clock("time_since", dose_anchor.clone(), json!("last"), "before"),
-        0.0,
-    );
-    assert_err(compile_value(&document), "in a dose value");
 
     // At binding: a reset of a compartment the model does not declare.
     let mut document = after_dose_model();
@@ -887,4 +874,101 @@ fn a_clock_that_cannot_mean_one_thing_is_refused_by_name() {
         .unwrap_err()
         .to_string();
     assert!(refused.contains("units.time"), "{refused}");
+}
+
+// --- Clocks in a dose value (Stage 6) ---------------------------------------------------------
+
+/// The one-value fixture with its dose amount `DRATE * x`, `x` the given expression.
+fn dose_value_model(x: Value) -> Value {
+    let mut document: Value = serde_json::from_slice(ONE_VALUE_MODEL).unwrap();
+    let dose_i = document["scientific_model"]["individual_parameters"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|p| p["id"] == "DOSE_i")
+        .unwrap();
+    dose_i["expression"]["args"][1] = x;
+    document
+}
+
+fn since_previous_dose() -> Value {
+    clock(
+        "time_since",
+        json!({"kind": "dose", "basis": "record"}),
+        json!("last"),
+        "before",
+    )
+}
+
+#[test]
+fn a_dose_value_reads_its_clock_at_its_own_dose_record() {
+    // Each amount is DRATE (10 mg/h) times the interval since the previous dose, the first dose
+    // (none before it) 10 mg: 10, 40 and 60 mg at 0, 4 and 10 h.
+    let plan = compile_value(&dose_value_model(guarded(since_previous_dose(), 1.0))).unwrap();
+    assert!(plan.dose_values_read_clocks());
+    let doses = [(0.0, 10.0), (4.0, 40.0), (10.0, 60.0)];
+    let subject = subject_of(&events(vec![
+        json!({"time": 0.0, "order": 0, "kind": "dose", "administration": "iv"}),
+        json!({"time": 2.0, "order": 1, "kind": "observation", "endpoint": "DV", "value": 1.0}),
+        json!({"time": 4.0, "order": 0, "kind": "dose", "administration": "iv"}),
+        json!({"time": 6.0, "order": 1, "kind": "observation", "endpoint": "DV", "value": 1.0}),
+        json!({"time": 10.0, "order": 0, "kind": "dose", "administration": "iv"}),
+        json!({"time": 12.0, "order": 1, "kind": "observation", "endpoint": "DV", "value": 1.0}),
+    ]));
+    let eta = 0.2;
+    let k = 0.2 * math::exp(eta);
+    let oracle = |t: f64, amounts: &[(f64, f64)]| -> (f64, f64) {
+        amounts
+            .iter()
+            .filter(|(at, _)| *at <= t)
+            .fold((0.0, 0.0), |(a, d), (at, amount)| {
+                let decay = amount * math::exp(-k * (t - at));
+                (a + decay, d - k * (t - at) * decay)
+            })
+    };
+    // The plausible wrong clocks: the literal time (0, 40, 100 mg) and the dose's own instant
+    // counted as its previous dose (10 mg each).
+    let literal = [(0.0, 0.0), (4.0, 40.0), (10.0, 100.0)];
+    let own_instant = [(0.0, 10.0), (4.0, 10.0), (10.0, 10.0)];
+    let rows = simulate_subject_with_sensitivities(
+        &plan,
+        &subject,
+        &[eta],
+        policy(GenericOdeSolverMethod::Bdf),
+    )
+    .unwrap();
+    let dv: Vec<_> = rows.iter().filter(|r| r.prediction.endpoint == 0).collect();
+    assert_eq!(dv.len(), 3);
+    for row in dv {
+        let t = row.prediction.time;
+        let (value, derivative) = oracle(t, &doses);
+        assert!(relative(row.prediction.prediction, value) < 1e-6, "t={t}");
+        assert!(
+            (row.eta_derivatives[0] - derivative).abs() < 1e-5 * value,
+            "d/deta at t={t}: {} against {derivative}",
+            row.eta_derivatives[0]
+        );
+        if t > 4.0 {
+            assert!(relative(oracle(t, &literal).0, value) > 1e-3);
+            assert!(relative(oracle(t, &own_instant).0, value) > 1e-3);
+        }
+    }
+    let plain =
+        simulate_subject(&plan, &subject, &[eta], GenericOdeSolverPolicy::default()).unwrap();
+    for row in plain.iter().filter(|r| r.endpoint == 0) {
+        assert!(relative(row.prediction, oracle(row.time, &doses).0) < 1e-6);
+    }
+}
+
+#[test]
+fn an_unguarded_dose_clock_without_an_anchor_is_refused_at_that_dose() {
+    let plan = compile_value(&dose_value_model(since_previous_dose())).unwrap();
+    let subject = subject_of(&events(vec![
+        json!({"time": 0.0, "order": 0, "kind": "dose", "administration": "iv"}),
+        json!({"time": 2.0, "order": 1, "kind": "observation", "endpoint": "DV", "value": 1.0}),
+    ]));
+    assert_err(
+        simulate_subject(&plan, &subject, &[0.0], GenericOdeSolverPolicy::default()),
+        "without a value at event time 0 (in a dose value)",
+    );
 }

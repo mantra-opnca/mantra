@@ -837,8 +837,9 @@ pub fn resolve_subject_smooth_covariates(
             );
         }
     }
-    // Issue #303: the event time is a continuous input of the same kind.
-    if plan.reads_time {
+    // Issue #303: the event time is a continuous input of the same kind, where the dynamics read
+    // it; a record reads its own time (`ode::fixed_at_record`).
+    if plan.dynamics_read_time() {
         interpolators.insert(
             mantra_model::time_leaf_synthetic_id(),
             SeriesInterpolator::event_time(),

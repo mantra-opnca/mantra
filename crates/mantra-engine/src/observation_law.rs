@@ -23,7 +23,7 @@ use mantra_model::{
     evaluate_likelihood_expression_for_record, CompiledCustomLikelihood, LikelihoodFamily,
     LikelihoodRecord, ResidualError,
 };
-use mantra_types::{CensoringLimits, ObservedLag};
+use mantra_types::{CensoringLimits, ObservedLag, SemanticId};
 
 /// Whether a record's observation is integer-valued or continuous.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -96,6 +96,8 @@ pub struct ObservationLaw<'a> {
     lag: Option<ObservedLag>,
     /// The record's actual event time (issue #303), for a density that reads `time`.
     time: Option<f64>,
+    /// The record's anchored-clock slots (issue #303), for a density that reads a clock.
+    clocks: Option<&'a BTreeMap<SemanticId, f64>>,
 }
 
 fn is_discrete_family(family: &LikelihoodFamily) -> Option<bool> {
@@ -120,6 +122,7 @@ impl<'a> ObservationLaw<'a> {
             prediction,
             lag,
             time: None,
+            clocks: None,
         }
     }
 
@@ -127,6 +130,29 @@ impl<'a> ObservationLaw<'a> {
     pub fn with_time(mut self, time: Option<f64>) -> Self {
         self.time = time;
         self
+    }
+
+    /// The law at a record, reading its lag, time and clocks (issue #303), never its observation.
+    pub fn at_record(
+        residual: &'a ResidualError,
+        prediction: f64,
+        record: &LikelihoodRecord<'a>,
+    ) -> Self {
+        Self {
+            residual,
+            prediction,
+            lag: record.lag,
+            time: record.time,
+            clocks: record.clocks,
+        }
+    }
+
+    /// This law's record data as a likelihood evaluation context with observation `y`.
+    fn record(&self, y: Option<f64>) -> LikelihoodRecord<'a> {
+        LikelihoodRecord::new(y, CensoringLimits::NONE)
+            .with_lag(self.lag)
+            .with_time(self.time)
+            .with_clocks(self.clocks)
     }
 
     fn custom(&self) -> Result<&'a CompiledCustomLikelihood, Unavailable> {
@@ -158,9 +184,7 @@ impl<'a> ObservationLaw<'a> {
             .cloned()
             .zip(custom.parameter_values.iter().copied())
             .collect();
-        let record = LikelihoodRecord::new(Some(y), CensoringLimits::NONE)
-            .with_lag(self.lag)
-            .with_time(self.time);
+        let record = self.record(Some(y));
         let nll = evaluate_likelihood_expression_for_record(
             &custom.observed_nll,
             &BTreeMap::new(),
@@ -314,7 +338,7 @@ impl<'a> ObservationLaw<'a> {
     fn expected_at(&self, prediction: f64) -> Option<f64> {
         let custom = self.custom().ok()?;
         custom.expected_observation.as_ref()?;
-        let value = custom.expected_observation(prediction, self.lag);
+        let value = custom.expected_observation_for_record(prediction, &self.record(None));
         value.is_finite().then_some(value)
     }
 

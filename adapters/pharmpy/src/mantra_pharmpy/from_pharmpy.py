@@ -10,7 +10,7 @@ import sympy
 from pharmpy.model import JointNormalDistribution, Model, NormalDistribution
 
 from . import units
-from .expr import sympy_to_mantra_ast
+from .expr import KnownSymbols, sympy_to_mantra_ast
 from .ir import (
     ComponentIR,
     EndpointIR,
@@ -22,6 +22,34 @@ from .ir import (
     dump_mantra_ir,
     held_parameter_request_from_ir,
 )
+
+
+def _time_symbols(model: Model) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
+    """The model's event-time symbols as MANTRA's literal `time` leaf (issue #303): the dataset's
+    independent-variable column (NONMEM's `TIME`) and the ODE system's `t`, in the unit the dataset
+    declares for that column. A time read without a declared unit is refused, never assumed."""
+    names: list[str] = []
+    unit = None
+    datainfo = getattr(model, "datainfo", None)
+    if datainfo is not None:
+        try:
+            column = datainfo.idv_column
+        except (IndexError, KeyError, ValueError):
+            column = None
+        if column is not None:
+            names.append(column.name)
+            unit = column.variable.properties.get("unit")
+    ode = getattr(model.statements, "ode_system", None)
+    if ode is not None and getattr(ode, "t", None) is not None:
+        names.append(str(ode.t))
+    if unit is None or str(unit) in ("", "1"):
+        refusal = (
+            "the model reads the event time, but the dataset declares no unit for its time "
+            "column; MANTRA's `time` leaf needs one (issue #303)"
+        )
+        return {}, {name: refusal for name in names}
+    leaf = {"op": "time", "unit": {"symbol": str(unit)}}
+    return {name: dict(leaf) for name in names}, {}
 
 
 def _omega_leaf(block: str, row: str, col: str) -> dict[str, str]:
@@ -260,6 +288,7 @@ def from_pharmpy(
     # dependent variable's `Y_k`/`IPRED_k`, issue #46) are endpoints, not individual parameters.
     output_names = {"Y", "IPRED", "PRED"} | dependent_names
     output_names |= {f"IPRED_{k}" for k in range(2, len(dependent_names) + 1)}
+    time_symbols, time_refusals = _time_symbols(model)
     for s in model.statements:
         if hasattr(s, "symbol") and s.symbol.name not in output_names and hasattr(s, "expression") and s != cs_statement:
             ip_id = s.symbol.name
@@ -268,14 +297,27 @@ def from_pharmpy(
             # derivative (issue #97).
             ast_expr = sympy_to_mantra_ast(
                 s.expression,
-                {
-                    **symbol_types,
-                    **{
-                        name: {"op": "sigma", "id": name, "form": "scale"}
-                        for name in residual_parameter_ids
+                KnownSymbols(
+                    {
+                        **time_symbols,
+                        **symbol_types,
+                        **{
+                            name: {"op": "sigma", "id": name, "form": "scale"}
+                            for name in residual_parameter_ids
+                        },
                     },
-                },
+                    time_refusals,
+                ),
             )
+            if any(name in time_symbols for name in (str(x) for x in s.expression.free_symbols)):
+                certificate_entries.append(
+                    {
+                        "construct": f"statements.{ip_id}.time",
+                        "class": "exact",
+                        "explanation": "the dataset's time column and the ODE time read as "
+                        "MANTRA's literal event time, in the unit the dataset declares (issue #303)",
+                    }
+                )
             indiv_params.append(
                 IndividualParameterIR(
                     id=ip_id,

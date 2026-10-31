@@ -512,8 +512,10 @@ pub(crate) trait LinearSystem {
     /// The rate in force after a recorded infusion stop of `rate` where `active` was running.
     fn stopped_rate(&self, active: f64, rate: f64) -> Result<f64>;
 
-    /// What endpoint `endpoint` observes at these amounts, at the record's event `time` (issue
-    /// #303: an output that reads `time` reads the record's own).
+    /// What endpoint `endpoint` observes at these amounts, at the record's event `time` and with
+    /// the record's own clock values `clocks` (issue #303: an output that reads `time` or a clock
+    /// reads the record's own).
+    #[allow(clippy::too_many_arguments)]
     fn read<T: DualNumber>(
         &self,
         model: &ExecutableModelPlan,
@@ -522,6 +524,7 @@ pub(crate) trait LinearSystem {
         fixed: &BTreeMap<SemanticId, T>,
         random: &BTreeMap<SemanticId, T>,
         time: f64,
+        clocks: &BTreeMap<SemanticId, f64>,
     ) -> Result<T>;
 }
 
@@ -596,6 +599,7 @@ impl LinearSystem for AuthoredRates {
         _fixed: &BTreeMap<SemanticId, T>,
         _random: &BTreeMap<SemanticId, T>,
         _time: f64,
+        _clocks: &BTreeMap<SemanticId, f64>,
     ) -> Result<T> {
         Ok(amounts[self.observed[endpoint]].clone())
     }
@@ -702,6 +706,12 @@ pub(crate) fn simulate_linear_system<T: DualNumber, S: LinearSystem>(
     let dim = width(fixed);
     let mut fixed = fixed.clone();
     let mut random = random.clone();
+    // Issue #303: a record reads each clock at its own instant and side of an anchor.
+    let record_clocks = if model.clocks.is_empty() {
+        None
+    } else {
+        Some(crate::clocks::SubjectClocks::resolve(model, subject)?)
+    };
 
     // Declared baseline (issue #105), one slot per compartment in declared order; the same values
     // reseed a reset event, so a parameter-valued baseline is evaluated once at this seeding.
@@ -862,8 +872,17 @@ pub(crate) fn simulate_linear_system<T: DualNumber, S: LinearSystem>(
             // Issue #64 stage 1: the exact same readout `EventKind::Observation` uses below.
             EventKind::AnalysisProbe { side } => {
                 let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
-                let observed =
-                    system.read(model, endpoint, &amounts, &fixed, &random, record.time)?;
+                let observed = system.read(
+                    model,
+                    endpoint,
+                    &amounts,
+                    &fixed,
+                    &random,
+                    record.time,
+                    &record_clocks.as_ref().map_or_else(BTreeMap::new, |clocks| {
+                        clocks.at(subject, record.time, Some(record.source_row))
+                    }),
+                )?;
                 if let Some(sink) = probes.as_mut() {
                     sink.push(crate::derived_metrics::probe::TrajectoryPoint {
                         time: record.time,
@@ -920,8 +939,17 @@ pub(crate) fn simulate_linear_system<T: DualNumber, S: LinearSystem>(
             | EventKind::MissingObservation
             | EventKind::ExcludedObservation { .. } => {
                 let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
-                let pred_dual =
-                    system.read(model, endpoint, &amounts, &fixed, &random, record.time)?;
+                let pred_dual = system.read(
+                    model,
+                    endpoint,
+                    &amounts,
+                    &fixed,
+                    &random,
+                    record.time,
+                    &record_clocks.as_ref().map_or_else(BTreeMap::new, |clocks| {
+                        clocks.at(subject, record.time, Some(record.source_row))
+                    }),
+                )?;
                 let prediction =
                     crate::observation_class_prediction(model, subject, record, pred_dual.value())?
                         .expect("an observation-class record");

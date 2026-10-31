@@ -12069,10 +12069,6 @@
       "message": "validation error: unit check, generic_ode PK: d(A)/dt: `time_since` declares unit `mg`, which is not a time"
     },
     {
-      "case": "an anchored clock in a dose value",
-      "message": "unsupported feature: `time_since {\"anchor\":{\"kind\":\"dose\",\"basis\":\"record\"},\"select\":\"last\",\"side\":\"before\",\"unit\":{\"symbol\":\"h\"}}` is read in a dose value; a clock other than the literal `time` in a dose value is not yet supported (issue #303)"
-    },
-    {
       "case": "an unguarded read at a record before any anchor",
       "message": "validation error: subject 1 reads `time_since {\"anchor\":{\"kind\":\"dose\",\"basis\":\"record\"},\"select\":\"last\",\"side\":\"after\",\"unit\":{\"symbol\":\"h\"}}` without a value at event time 1 (at an observation record); read it inside a `select` on its `has_time_anchor`, or supply the anchor (issue #303)"
     },

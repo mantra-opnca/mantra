@@ -155,7 +155,6 @@ Refused, each by name (the messages as the engine gives them):
 | anchor index 0 | validation error: `time_since` with anchor `dose` selects index 0; anchors are counted from 1 (issue #303) |
 | a previous record in the dynamics | unsupported feature: `time_since {"anchor":{"kind":"previous_record"},"select":"last","side":"after","unit":{"symbol":"h"}}` is read inside generic_ode dynamics, where it has no value: it is defined only at a record (issue #303) |
 | a clock unit that is not a time | validation error: unit check, generic_ode PK: d(A)/dt: `time_since` declares unit `mg`, which is not a time |
-| an anchored clock in a dose value | unsupported feature: `time_since {"anchor":{"kind":"dose","basis":"record"},"select":"last","side":"before","unit":{"symbol":"h"}}` is read in a dose value; a clock other than the literal `time` in a dose value is not yet supported (issue #303) |
 | an unguarded read at a record before any anchor | validation error: subject 1 reads `time_since {"anchor":{"kind":"dose","basis":"record"},"select":"last","side":"after","unit":{"symbol":"h"}}` without a value at event time 1 (at an observation record); read it inside a `select` on its `has_time_anchor`, or supply the anchor (issue #303) |
 | an unguarded read in the dynamics after the last anchor | validation error: subject 1 reads `time_until {"anchor":{"kind":"dose","basis":"record"},"select":"next","side":"before","unit":{"symbol":"h"}}` without a value at event time 12 (inside generic_ode dynamics); read it inside a `select` on its `has_time_anchor`, or supply the anchor (issue #303) |
 | a reset of an undeclared compartment | validation error: `time_since` anchors on a reset of compartment GUT, which the model does not declare (issue #303) |
@@ -381,7 +380,9 @@ and the module's own tests of the flow.
 The tests are `crates/mantra-engine/tests/clocks_anchored.rs` (the same systems, the
 record clocks, an initial value re-evaluated at a reset, the refusals) and the text form in
 `crates/mantra-authoring/src/expression_text.rs`. Two probes, a dynamics anchor never moved past
-the state start and a side ignored at an anchor's own instant, each fail them. Not yet supported:
-an anchored clock in a dose value (refused by name; the literal `time` is accepted), and a dose
-anchor whose instant the model's own dose `lag`, `rate` or `duration` would move with the
+the state start and a side ignored at an anchor's own instant, each fail them. An anchored clock in
+a dose value reads it at the dose's own record (Stage 6;
+`a_dose_value_reads_its_clock_at_its_own_dose_record`, with a wrong-clock control); the transit
+absorption history and the mammillary complex-dosing split refuse one by name. Not yet supported: a
+dose anchor whose instant the model's own dose `lag`, `rate` or `duration` would move with the
 parameters (refused by name).

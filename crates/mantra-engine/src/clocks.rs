@@ -18,7 +18,9 @@
 use std::collections::BTreeMap;
 
 use mantra_data::calendar::{Calendar, Projection};
-use mantra_data::{DoseTagValue, EventKind, EventRecord, SeriesValue, SubjectEvents};
+use mantra_data::{
+    AnalysisProbeSide, DoseTagValue, EventKind, EventRecord, SeriesValue, SubjectEvents,
+};
 use mantra_model::clocks::{
     AnchorAdministration, AnchorSelect, AnchorSelectName, AnchorSide, CalendarProjection,
     ClockContext, ClockDirection, ClockInstant, ClockLeaf, ClockPiece, CompiledClock,
@@ -308,13 +310,26 @@ impl SubjectClocks {
     /// The subject's spans between consecutive instants where some clock changes inside
     /// `(start, end)`, each with its clocks' slots: what the dynamics read between two stops.
     pub fn pieces(&self) -> Vec<ClockPiece> {
-        if self.clocks.is_empty() {
+        self.pieces_of(|clock| !clock.compiled.leaf.records_only())
+    }
+
+    /// The pieces of the clocks the dynamics read, and only their slots: a clock read only at
+    /// records (an output, a likelihood, a dose value) never stops the solve.
+    fn dynamics_pieces(&self) -> Vec<ClockPiece> {
+        self.pieces_of(|clock| {
+            !clock.compiled.leaf.records_only()
+                && clock.compiled.contexts.contains(&ClockContext::Dynamics)
+        })
+    }
+
+    fn pieces_of(&self, keep: impl Fn(&ResolvedClock) -> bool) -> Vec<ClockPiece> {
+        if !self.clocks.iter().any(&keep) {
             return Vec::new();
         }
         let mut cuts: Vec<f64> = self
             .clocks
             .iter()
-            .filter(|clock| !clock.compiled.leaf.records_only())
+            .filter(|clock| keep(clock))
             .flat_map(|clock| {
                 // Resolution checked every clock's cuts already.
                 clock.source.cuts(self.start, self.end).unwrap_or_default()
@@ -332,7 +347,7 @@ impl SubjectClocks {
                 ClockPiece {
                     start: from,
                     end: to,
-                    slots: self.slots(At::Piece(0.5 * (from + to)), from, true),
+                    slots: self.slots_of(At::Piece(0.5 * (from + to)), from, &keep),
                 }
             })
             .collect()
@@ -342,7 +357,7 @@ impl SubjectClocks {
     /// later piece's at its own start. The solve stops at each and enters its values.
     pub fn dynamics_breakpoints(&self) -> Vec<SeriesCovariateBreakpoint> {
         let mut out = Vec::new();
-        for piece in self.pieces() {
+        for piece in self.dynamics_pieces() {
             for (id, value) in piece.slots {
                 out.push(SeriesCovariateBreakpoint {
                     time: piece.start,
@@ -383,9 +398,37 @@ impl SubjectClocks {
                 .iter()
                 .position(|record| record.source_row == row && record.time == time)
         }) {
+            if let EventKind::AnalysisProbe { side } = &subject.events[index].event {
+                return self.at_probe(time, *side);
+            }
             return self.at_record(subject, index);
         }
         self.at_instant(time)
+    }
+
+    /// The clock slots a trajectory read sees at `time` (issue #64's analysis probe): a limit of
+    /// the trajectory, not a record, so the probe's own side decides, never the clock's. `After`
+    /// is the piece starting at `time` (every anchor at `time` has passed, a wrap has happened);
+    /// `Before` is the piece ending at `time`, read at its interior.
+    fn at_probe(&self, time: f64, side: AnalysisProbeSide) -> BTreeMap<SemanticId, f64> {
+        let inside = match side {
+            AnalysisProbeSide::After => time,
+            AnalysisProbeSide::Before => {
+                let left = self
+                    .clocks
+                    .iter()
+                    .filter(|clock| !clock.compiled.leaf.records_only())
+                    .flat_map(|clock| clock.source.cuts(self.start, self.end).unwrap_or_default())
+                    .filter(|&cut| cut < time)
+                    .fold(self.start, f64::max);
+                if left < time {
+                    0.5 * (left + time)
+                } else {
+                    time
+                }
+            }
+        };
+        self.slots(At::Piece(inside), time, false)
     }
 
     /// The clock slots at `time` outside any record: an initial value at the state start or a
@@ -406,9 +449,20 @@ impl SubjectClocks {
     /// read: a guarded branch is not taken there, and an unguarded read is refused before
     /// execution). `dynamics` leaves out the clocks defined only at a record.
     fn slots(&self, at: At<'_>, fallback: f64, dynamics: bool) -> BTreeMap<SemanticId, f64> {
+        self.slots_of(at, fallback, |clock| {
+            !(dynamics && clock.compiled.leaf.records_only())
+        })
+    }
+
+    fn slots_of(
+        &self,
+        at: At<'_>,
+        fallback: f64,
+        keep: impl Fn(&ResolvedClock) -> bool,
+    ) -> BTreeMap<SemanticId, f64> {
         let mut slots = BTreeMap::new();
         for clock in &self.clocks {
-            if dynamics && clock.compiled.leaf.records_only() {
+            if !keep(clock) {
                 continue;
             }
             let (offset, defined) = clock
@@ -869,7 +923,9 @@ fn data_lag(
 fn model_sourced(compiled: &CompiledClock, field: &str, what: &str) -> MantraError {
     MantraError::Unsupported(format!(
         "`{}` needs {what}, which the model's dose `{field}` may supply: an anchor that moves with \
-the parameters is not yet supported (issue #303)",
+the parameters is not supported (an estimated anchor is outside issue #303); read the dose's \
+record-basis clock and compare it with the model's own `{field}` instead, a switch whose instant \
+moves with the parameters",
         compiled.describe()
     ))
 }

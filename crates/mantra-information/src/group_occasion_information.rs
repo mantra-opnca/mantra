@@ -59,8 +59,8 @@ use mantra_engine::group_occasion_execution::{
 use mantra_engine::occasion_execution::simulate_subject_occasion_aware_with_joint_sensitivities_and_group;
 use mantra_engine::occasions::{build_subject_schedules_with_period, SubjectPeriodSchedule};
 use mantra_engine::PredictionRecordState;
-use mantra_model::{ExecutableModelPlan, RuntimePolicy};
-use mantra_types::{MantraError, ObservedLag, Result, SemanticId, SubjectId};
+use mantra_model::{ExecutableModelPlan, RecordData, RuntimePolicy};
+use mantra_types::{MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
 
 use crate::{add_matrix, fisher_weight, variance_component_information_contribution, zero_matrix};
@@ -104,8 +104,7 @@ fn member_latent_width(model: &ExecutableModelPlan, schedule: &MemberSchedule) -
 struct GroupOccasionLinearization {
     included_predictions: Vec<f64>,
     included_endpoints: Vec<usize>,
-    included_lags: Vec<Option<ObservedLag>>,
-    included_summaries: Vec<Option<BTreeMap<SemanticId, f64>>>,
+    included_records: Vec<RecordData>,
     /// records x `(group_dim + sum(width_i))`, `[kappa_g; latent_1; ...; latent_m]` order.
     latent_jacobian: Vec<Vec<f64>>,
     /// `V = J_group * Sigma_latent * J_group^T + R`.
@@ -185,8 +184,7 @@ fn group_occasion_linearization_at_conditional_mode(
 
     let mut included_predictions = Vec::new();
     let mut included_endpoints = Vec::new();
-    let mut included_lags = Vec::new();
-    let mut included_summaries = Vec::new();
+    let mut included_records = Vec::new();
     let mut included_occasion_groups = Vec::new();
     let mut included_period_groups = Vec::new();
     let mut member_of_row = Vec::new();
@@ -228,8 +226,7 @@ fn group_occasion_linearization_at_conditional_mode(
             let position = position_of_source_row[&sensitivity.prediction.source_row];
             included_predictions.push(sensitivity.prediction.prediction);
             included_endpoints.push(sensitivity.prediction.endpoint);
-            included_lags.push(sensitivity.prediction.lag);
-            included_summaries.push(sensitivity.prediction.summary.clone());
+            included_records.push(sensitivity.prediction.record_data());
             included_occasion_groups.push(occasion_schedule.record_group[position]);
             included_period_groups.push(
                 period_schedule
@@ -330,12 +327,7 @@ fn group_occasion_linearization_at_conditional_mode(
                     included_period_groups[row],
                 )?;
                 value += 1.0
-                    / fisher_weight(
-                        &resolved,
-                        included_predictions[row],
-                        included_lags[row],
-                        included_summaries[row].as_ref(),
-                    )?;
+                    / fisher_weight(&resolved, included_predictions[row], &included_records[row])?;
             }
             covariance[row][col] = value;
         }
@@ -344,8 +336,7 @@ fn group_occasion_linearization_at_conditional_mode(
     Ok(GroupOccasionLinearization {
         included_predictions,
         included_endpoints,
-        included_lags,
-        included_summaries,
+        included_records,
         included_occasion_groups,
         included_period_groups,
         latent_jacobian,
@@ -978,8 +969,7 @@ fn group_occasion_expected_information_blocks_cached_in_region(
                             linearization.included_period_groups[row],
                         )?,
                         linearization.included_predictions[row],
-                        linearization.included_lags[row],
-                        linearization.included_summaries[row].as_ref(),
+                        &linearization.included_records[row],
                     )
                 },
             )?);
@@ -1094,6 +1084,7 @@ mod tests {
         EventRecord, MissingnessDeclaration, SeriesValue,
     };
     use mantra_model::load_model_package;
+    use mantra_types::SemanticId;
     use mantra_types::SubjectId as TypesSubjectId;
     use serde_json::json;
 
@@ -1695,8 +1686,7 @@ mod tests {
                     / fisher_weight(
                         &expected,
                         linearization.included_predictions[row],
-                        linearization.included_lags[row],
-                        linearization.included_summaries[row].as_ref(),
+                        &linearization.included_records[row],
                     )
                     .unwrap();
                 let observed = linearization.covariance[row][row] - structural_only;

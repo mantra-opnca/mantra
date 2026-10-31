@@ -160,7 +160,7 @@ fn prediction_map(
     plan: &ExecutableModelPlan,
     design: &Design,
     policy: &RuntimePolicy,
-) -> Result<Vec<(f64, usize, usize)>> {
+) -> Result<Vec<(f64, usize, usize, f64)>> {
     let zero = vec![0.0; plan.eta_dimension()];
     let mut out = Vec::new();
     for (subject, weight) in &design.subjects {
@@ -171,7 +171,12 @@ fn prediction_map(
                     | PredictionRecordState::Censored
                     | PredictionRecordState::Aggregate
             ) {
-                out.push((p.prediction, p.endpoint, *weight));
+                // The declared residual variance at the record, read with its own data (its time
+                // and clocks, which a declared Fisher weight may read; issue #303).
+                let variance = plan
+                    .endpoint_residual(p.endpoint)
+                    .variance_for_record(p.prediction, &p.likelihood_record());
+                out.push((p.prediction, p.endpoint, *weight, variance));
             }
         }
     }
@@ -179,7 +184,7 @@ fn prediction_map(
 }
 
 struct Reference {
-    predictions: Vec<(f64, usize, usize)>,
+    predictions: Vec<(f64, usize, usize, f64)>,
     /// Declared residual SD at the reference prediction, per record.
     scale: Vec<f64>,
 }
@@ -191,10 +196,7 @@ fn reference_of(
 ) -> Result<Reference> {
     let predictions = prediction_map(plan, design, policy)?;
     let mut scale = Vec::with_capacity(predictions.len());
-    for (prediction, endpoint, row) in &predictions {
-        let variance = plan
-            .endpoint_residual(*endpoint)
-            .variance(*prediction, None);
+    for &(prediction, _, row, variance) in &predictions {
         if !variance.is_finite() || variance <= 0.0 {
             return Err(MantraError::Numerical(format!(
                 "zero_residual_variance: the declared residual variance at the reference \
@@ -231,7 +233,7 @@ fn standardized_differences(
     predictions
         .iter()
         .zip(reference.predictions.iter().zip(&reference.scale))
-        .map(|((p, _, weight), ((p0, _, _), scale))| {
+        .map(|((p, _, weight, _), ((p0, _, _, _), scale))| {
             let z = (p - p0) / scale;
             if !z.is_finite() {
                 return Err(MantraError::Numerical(

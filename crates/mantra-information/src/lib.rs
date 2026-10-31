@@ -203,13 +203,12 @@ use mantra_manifolds::CovarianceChart;
 #[cfg(test)]
 use mantra_manifolds::SpdPoint;
 use mantra_model::{
-    cholesky, CensoringLimits, ExecutableModelPlan, GenericOdeSolverPolicy, LaplaceGradientBackend,
-    LikelihoodRecord, ResidualError, RuntimePolicy,
+    cholesky, ExecutableModelPlan, GenericOdeSolverPolicy, LaplaceGradientBackend, RecordData,
+    ResidualError, RuntimePolicy,
 };
-use mantra_types::{MantraError, ObservedLag, Result, SemanticId, SubjectId};
+use mantra_types::{MantraError, Result, SemanticId, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
 /// Dispatches to the masked-eta sibling for a model with one or more `iov_lumped` declarations
 /// (issue #183 round 3), otherwise the ordinary first-order-only
@@ -479,16 +478,13 @@ pub fn fixed_log_coordinates(model: &ExecutableModelPlan) -> Vec<f64> {
 }
 
 /// A record's Fisher weight, reading the record's own data: its observed lag (issue #82, stage 6)
-/// and its declared summary statistics (issue #206), both of which a weight may be conditional on.
+/// its declared summary statistics (issue #206), and its time and clocks (issue #303), any of
+/// which a weight may be conditional on.
 ///
 /// A record at zero residual variance has no Fisher weight and is refused by name (issue #312),
 /// never weighted against a floor.
-fn fisher_weight(
-    error: &ResidualError,
-    prediction: f64,
-    lag: Option<ObservedLag>,
-    summary: Option<&BTreeMap<SemanticId, f64>>,
-) -> Result<f64> {
+fn fisher_weight(error: &ResidualError, prediction: f64, record: &RecordData) -> Result<f64> {
+    let lag = record.lag;
     if matches!(
         error,
         ResidualError::Additive { .. }
@@ -505,12 +501,7 @@ weight (issue #312)",
             error.variance(prediction, lag)
         )));
     }
-    Ok(error.fisher_weight_for_record(
-        prediction,
-        &LikelihoodRecord::new(None, CensoringLimits::NONE)
-            .with_lag(lag)
-            .with_summary(summary),
-    ))
+    error.try_fisher_weight_for_record(prediction, &record.record())
 }
 
 /// The observation-model label of a plan: the single endpoint's error model name, or one
@@ -612,8 +603,7 @@ pub(crate) fn fixed_effect_subject_record_decomposition(
                 let weight = fisher_weight(
                     model.endpoint_residual(prediction.endpoint),
                     prediction.prediction,
-                    prediction.lag,
-                    prediction.summary.as_ref(),
+                    &prediction.record_data(),
                 )?;
                 for a in 0..p {
                     for b in 0..p {
@@ -837,8 +827,7 @@ where
                     let weight = fisher_weight(
                         &model.resolved_endpoint_residual(base[row].endpoint, &eta, &[])?,
                         base[row].prediction,
-                        base[row].lag,
-                        base[row].summary.as_ref(),
+                        &base[row].record_data(),
                     )?;
                     let derivatives = &sensitivities[row].fixed_log_derivatives;
                     for (values_row, &fi) in record_values.iter_mut().zip(&free_indices) {
@@ -1521,10 +1510,7 @@ struct SubjectLinearization {
     included_endpoints: Vec<usize>,
     /// Each included record's observed lag (issue #82, stage 6), which a lagged likelihood's
     /// weight is conditional on.
-    included_lags: Vec<Option<ObservedLag>>,
-    /// Each included record's declared summary statistics (issue #206), which an aggregate
-    /// likelihood's weight is conditional on.
-    included_summaries: Vec<Option<BTreeMap<SemanticId, f64>>>,
+    included_records: Vec<RecordData>,
     jacobian: Vec<Vec<f64>>,
     covariance: Vec<Vec<f64>>,
 }
@@ -1556,11 +1542,9 @@ fn subject_linearization(
         .collect();
     let included_predictions: Vec<f64> = included.iter().map(|&row| base[row].prediction).collect();
     let included_endpoints: Vec<usize> = included.iter().map(|&row| base[row].endpoint).collect();
-    let included_lags: Vec<Option<ObservedLag>> =
-        included.iter().map(|&row| base[row].lag).collect();
-    let included_summaries: Vec<Option<BTreeMap<SemanticId, f64>>> = included
+    let included_records: Vec<RecordData> = included
         .iter()
-        .map(|&row| base[row].summary.clone())
+        .map(|&row| base[row].record_data())
         .collect();
     let jacobian: Vec<Vec<f64>> = included
         .iter()
@@ -1580,8 +1564,7 @@ fn subject_linearization(
             1.0 / fisher_weight(
                 &model.resolved_endpoint_residual(included_endpoints[r], eta, &[])?,
                 included_predictions[r],
-                included_lags[r],
-                included_summaries[r].as_ref(),
+                &included_records[r],
             )?,
         );
     }
@@ -1591,8 +1574,7 @@ fn subject_linearization(
         eta: eta.to_vec(),
         included_predictions,
         included_endpoints,
-        included_lags,
-        included_summaries,
+        included_records,
         jacobian,
         covariance,
     })
@@ -2014,8 +1996,7 @@ fn expected_information_residual_log_positive_decomposition_impl(
                         &[],
                     )?,
                     linearization.included_predictions[row],
-                    linearization.included_lags[row],
-                    linearization.included_summaries[row].as_ref(),
+                    &linearization.included_records[row],
                 )
             },
         )?;
@@ -2950,15 +2931,14 @@ mod tests {
 
         let endpoint = linearization.included_endpoints[0];
         let prediction = linearization.included_predictions[0];
-        let lag = linearization.included_lags[0];
-        let summary = linearization.included_summaries[0].as_ref();
+        let record = &linearization.included_records[0];
 
         let resolved = model
             .resolved_endpoint_residual(endpoint, &eta, &[])
             .unwrap();
-        let expected_r = 1.0 / fisher_weight(&resolved, prediction, lag, summary).unwrap();
-        let naive_r = 1.0
-            / fisher_weight(model.endpoint_residual(endpoint), prediction, lag, summary).unwrap();
+        let expected_r = 1.0 / fisher_weight(&resolved, prediction, record).unwrap();
+        let naive_r =
+            1.0 / fisher_weight(model.endpoint_residual(endpoint), prediction, record).unwrap();
         assert_ne!(
             expected_r, naive_r,
             "the binding must actually change the residual scale at eta=0.3, or this test cannot \
@@ -4885,22 +4865,19 @@ mod tests {
                     for (row, &prediction) in linearization.included_predictions.iter().enumerate()
                     {
                         let endpoint = linearization.included_endpoints[row];
-                        let lag = linearization.included_lags[row];
-                        let summary = linearization.included_summaries[row].as_ref();
+                        let record = &linearization.included_records[row];
                         let r_plus = 1.0
                             / fisher_weight(
                                 model_plus.endpoint_residual(endpoint),
                                 prediction,
-                                lag,
-                                summary,
+                                record,
                             )
                             .unwrap();
                         let r_minus = 1.0
                             / fisher_weight(
                                 model_minus.endpoint_residual(endpoint),
                                 prediction,
-                                lag,
-                                summary,
+                                record,
                             )
                             .unwrap();
                         derivative[row][row] = (r_plus - r_minus) / (2.0 * step);

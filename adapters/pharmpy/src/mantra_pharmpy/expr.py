@@ -115,14 +115,40 @@ def _mantra_ast_to_sympy(
     raise ValueError(f"unsupported MANTRA expression operator: {op}")
 
 
+class UnknownSymbolError(ValueError):
+    """A symbol the translation cannot identify (issue #303)."""
+
+
+class KnownSymbols(dict):
+    """A `symbol_types` map that refuses a symbol it does not name, instead of the default reading
+    as a fixed parameter (issue #303): a NONMEM data item such as `TIME` read as `fixed(TIME)`
+    would compile against a parameter that does not exist, or worse, one that does."""
+
+    def __init__(self, known: dict[str, Any], refusals: dict[str, str] | None = None) -> None:
+        super().__init__(known)
+        self.refusals = dict(refusals or {})
+
+    def get(self, key: Any, default: Any = None) -> Any:
+        if key in self.refusals:
+            raise UnknownSymbolError(self.refusals[key])
+        if key not in self:
+            raise UnknownSymbolError(
+                f"symbol {key} is not a parameter, random effect, individual parameter, state or "
+                "the event time of the model, so it cannot be translated; a data item other than "
+                "the time is not read by the import (issue #303)"
+            )
+        return super().get(key)
+
+
 def sympy_to_mantra_ast(expr: Any, symbol_types: dict[str, str] | None = None) -> dict[str, Any]:
     """Convert a SymPy expression back into a MANTRA JSON expression AST node.
 
     symbol_types maps symbol name -> 'fixed' | 'random_effect' | 'individual' | 'state', or to a
     complete leaf node (a dict, copied per occurrence) for a symbol that reads the model's own
     variability: `{"op": "omega", "block", "row", "col", "form"}` for a covariance parameter and
-    `{"op": "sigma", "id", "form"}` for a residual parameter (issue #97). Defaults to 'fixed' if
-    unspecified.
+    `{"op": "sigma", "id", "form"}` for a residual parameter (issue #97), such as a `time` leaf.
+    Defaults to 'fixed' if unspecified, unless `symbol_types` is a `KnownSymbols`, which refuses a
+    symbol it does not name.
     """
     if symbol_types is None:
         symbol_types = {}

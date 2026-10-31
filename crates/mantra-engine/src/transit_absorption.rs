@@ -977,6 +977,12 @@ impl<T: DualNumber> DoseEvaluator<'_, T> {
         let context = self.context.ok_or_else(|| {
             MantraError::Unsupported("dose resolution requires a dose context".into())
         })?;
+        crate::dose_events::DoseContext::<T>::refuse_clocks(
+            self.model,
+            "the transit absorption history",
+        )?;
+        let none = std::collections::BTreeMap::new();
+        let no_clocks = std::collections::BTreeMap::new();
         if self.model.event_scoped_parameters.contains(id) {
             if self.cache.is_none() {
                 self.cache = Some((self.amounts)()?);
@@ -986,9 +992,10 @@ impl<T: DualNumber> DoseEvaluator<'_, T> {
                 id,
                 self.cache.as_ref().expect("computed above"),
                 time,
+                &no_clocks,
             )
         } else {
-            context.evaluate(self.model, id, &std::collections::BTreeMap::new(), time)
+            context.evaluate(self.model, id, &none, time, &no_clocks)
         }
     }
 

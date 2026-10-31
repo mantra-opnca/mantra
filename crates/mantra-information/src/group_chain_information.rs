@@ -39,8 +39,8 @@ use mantra_engine::group_membership::{
 use mantra_engine::{
     simulate_subject_with_joint_second_order_sensitivities_with_group, PredictionRecordState,
 };
-use mantra_model::{ExecutableModelPlan, RuntimePolicy};
-use mantra_types::{MantraError, ObservedLag, Result, SemanticId, SubjectId};
+use mantra_model::{ExecutableModelPlan, RecordData, RuntimePolicy};
+use mantra_types::{MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
 
 use crate::{add_matrix, fisher_weight, variance_component_information_contribution, zero_matrix};
@@ -66,8 +66,7 @@ fn require_group_chain_hub_scope(model: &ExecutableModelPlan, entry_point: &str)
 struct GroupChainLinearization {
     included_predictions: Vec<f64>,
     included_endpoints: Vec<usize>,
-    included_lags: Vec<Option<ObservedLag>>,
-    included_summaries: Vec<Option<BTreeMap<SemanticId, f64>>>,
+    included_records: Vec<RecordData>,
     /// records x `(hub_dim + m*q)`, `[hub; eta_1; ...; eta_m]` order.
     latent_jacobian: Vec<Vec<f64>>,
     covariance: Vec<Vec<f64>>,
@@ -94,8 +93,7 @@ fn group_chain_linearization_at_conditional_mode(
 
     let mut included_predictions = Vec::new();
     let mut included_endpoints = Vec::new();
-    let mut included_lags = Vec::new();
-    let mut included_summaries = Vec::new();
+    let mut included_records = Vec::new();
     let mut member_of_row = Vec::new();
     let mut hub_columns: Vec<Vec<f64>> = Vec::new();
     let mut eta_columns: Vec<Vec<f64>> = Vec::new();
@@ -131,8 +129,7 @@ fn group_chain_linearization_at_conditional_mode(
             }
             included_predictions.push(sensitivity.prediction.prediction);
             included_endpoints.push(sensitivity.prediction.endpoint);
-            included_lags.push(sensitivity.prediction.lag);
-            included_summaries.push(sensitivity.prediction.summary.clone());
+            included_records.push(sensitivity.prediction.record_data());
             member_of_row.push(member_index);
             let p = model.fixed_parameter_ids.len();
             let group_gradient = &sensitivity.gradient[p + q..p + q + group_dim];
@@ -193,12 +190,7 @@ fn group_chain_linearization_at_conditional_mode(
                     &member_group[member],
                 )?;
                 value += 1.0
-                    / fisher_weight(
-                        &resolved,
-                        included_predictions[row],
-                        included_lags[row],
-                        included_summaries[row].as_ref(),
-                    )?;
+                    / fisher_weight(&resolved, included_predictions[row], &included_records[row])?;
             }
             covariance[row][col] = value;
         }
@@ -207,8 +199,7 @@ fn group_chain_linearization_at_conditional_mode(
     Ok(GroupChainLinearization {
         included_predictions,
         included_endpoints,
-        included_lags,
-        included_summaries,
+        included_records,
         latent_jacobian,
         covariance,
         member_of_row,
@@ -687,8 +678,7 @@ fn group_chain_expected_information_blocks_cached_in_region(
                             &linearization.member_group[member],
                         )?,
                         linearization.included_predictions[row],
-                        linearization.included_lags[row],
-                        linearization.included_summaries[row].as_ref(),
+                        &linearization.included_records[row],
                     )
                 },
             )?);

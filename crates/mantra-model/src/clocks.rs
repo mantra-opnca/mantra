@@ -561,6 +561,8 @@ pub struct CompiledClock {
     pub defined_id: SemanticId,
     /// The contexts with a read of this clock outside a branch its `has_time_anchor` guards.
     pub unguarded: BTreeSet<ClockContext>,
+    /// Every context with a read of this clock, guarded or not.
+    pub contexts: BTreeSet<ClockContext>,
 }
 
 impl CompiledClock {
@@ -740,6 +742,7 @@ pub(crate) fn compile_clocks(
                 defined_id: leaf.defined_id(),
                 leaf,
                 unguarded: BTreeSet::new(),
+                contexts: BTreeSet::new(),
             });
         }
     }
@@ -747,6 +750,7 @@ pub(crate) fn compile_clocks(
         definitions,
         visited: BTreeSet::new(),
         unguarded: BTreeSet::new(),
+        read: BTreeSet::new(),
     };
     for (context, root) in roots {
         walker.walk(root, *context, &BTreeSet::new())?;
@@ -754,6 +758,11 @@ pub(crate) fn compile_clocks(
     for (context, id) in walker.unguarded {
         for clock in clocks.iter_mut().filter(|c| c.defined_id == id) {
             clock.unguarded.insert(context);
+        }
+    }
+    for (context, id) in walker.read {
+        for clock in clocks.iter_mut().filter(|c| c.offset_id == id) {
+            clock.contexts.insert(context);
         }
     }
     Ok(clocks)
@@ -793,6 +802,8 @@ struct GuardWalk<'a> {
     visited: BTreeSet<(ClockContext, SemanticId, Vec<SemanticId>)>,
     /// `(context, definedness slot)` of every unguarded read.
     unguarded: BTreeSet<(ClockContext, SemanticId)>,
+    /// `(context, offset slot)` of every read.
+    read: BTreeSet<(ClockContext, SemanticId)>,
 }
 
 impl GuardWalk<'_> {
@@ -810,14 +821,8 @@ defined only at a record (issue #303)",
                     leaf.describe()
                 )));
             }
-            if context == ClockContext::Dose {
-                return Err(MantraError::Unsupported(format!(
-                    "`{}` is read in a dose value; a clock other than the literal `time` in a dose \
-value is not yet supported (issue #303)",
-                    leaf.describe()
-                )));
-            }
             let id = leaf.defined_id();
+            self.read.insert((context, leaf.offset_id()));
             if leaf.may_be_undefined() && !guards.contains(&id) {
                 self.unguarded.insert((context, id));
             }

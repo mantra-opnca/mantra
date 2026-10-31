@@ -59,10 +59,9 @@ use mantra_engine::occasions::{
 };
 use mantra_engine::PredictionRecordState;
 use mantra_manifolds::CovarianceChart;
-use mantra_model::{ExecutableModelPlan, RuntimePolicy};
-use mantra_types::{MantraError, ObservedLag, Result, SemanticId};
+use mantra_model::{ExecutableModelPlan, RecordData, RuntimePolicy};
+use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
 use crate::{add_matrix, fisher_weight, variance_component_information_contribution, zero_matrix};
 
@@ -74,9 +73,7 @@ struct OccasionSubjectLinearization {
     /// Endpoint index of each included record (issue #46).
     included_endpoints: Vec<usize>,
     /// Each included record's observed lag (issue #82, stage 6).
-    included_lags: Vec<Option<ObservedLag>>,
-    /// Each included record's declared summary statistics (issue #206).
-    included_summaries: Vec<Option<BTreeMap<SemanticId, f64>>>,
+    included_records: Vec<RecordData>,
     /// Each included record's own active occasion group / (if any) global period group (issue #81
     /// axis 3 phase 8d) — needed to resolve an Occasion-/Period-level residual-effect binding at
     /// *that* record's own segment of `mode`, not group 0 regardless of which group is active.
@@ -123,11 +120,9 @@ fn occasion_linearization_from_sensitivities(
         .collect();
     let included_predictions: Vec<f64> = included.iter().map(|s| s.prediction.prediction).collect();
     let included_endpoints: Vec<usize> = included.iter().map(|s| s.prediction.endpoint).collect();
-    let included_lags: Vec<Option<ObservedLag>> =
-        included.iter().map(|s| s.prediction.lag).collect();
-    let included_summaries: Vec<Option<BTreeMap<SemanticId, f64>>> = included
+    let included_records: Vec<RecordData> = included
         .iter()
-        .map(|s| s.prediction.summary.clone())
+        .map(|s| s.prediction.record_data())
         .collect();
     // Issue #81 axis 3 phase 8d: `record_group`/`record_period_group` are indexed by a record's
     // *position* in `subject.events`, not by its own `source_row` field value (an opaque, caller-
@@ -203,12 +198,7 @@ fn occasion_linearization_from_sensitivities(
                     included_period_groups[row],
                 )?;
                 value += 1.0
-                    / fisher_weight(
-                        &resolved,
-                        included_predictions[row],
-                        included_lags[row],
-                        included_summaries[row].as_ref(),
-                    )?;
+                    / fisher_weight(&resolved, included_predictions[row], &included_records[row])?;
             }
             covariance[row][col] = value;
         }
@@ -216,8 +206,7 @@ fn occasion_linearization_from_sensitivities(
     Ok(OccasionSubjectLinearization {
         included_predictions,
         included_endpoints,
-        included_lags,
-        included_summaries,
+        included_records,
         included_occasion_groups,
         included_period_groups,
         mode: mode.to_vec(),
@@ -719,8 +708,7 @@ pub fn occasion_expected_information_blocks_cached(
                         linearization.included_period_groups[row],
                     )?,
                     linearization.included_predictions[row],
-                    linearization.included_lags[row],
-                    linearization.included_summaries[row].as_ref(),
+                    &linearization.included_records[row],
                 )
             },
         )?);
@@ -931,8 +919,7 @@ mod tests {
                 / fisher_weight(
                     &expected,
                     linearization.included_predictions[row],
-                    linearization.included_lags[row],
-                    linearization.included_summaries[row].as_ref(),
+                    &linearization.included_records[row],
                 )
                 .unwrap();
             // Isolate the residual contribution by re-deriving the Omega/Pi structural sandwich

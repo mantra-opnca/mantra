@@ -452,7 +452,6 @@
     "anchor index 0": true,
     "a previous record in the dynamics": true,
     "a clock unit that is not a time": true,
-    "an anchored clock in a dose value": true,
     "an unguarded read at a record before any anchor": true,
     "an unguarded read in the dynamics after the last anchor": true,
     "a reset of an undeclared compartment": true,

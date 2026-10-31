@@ -4436,17 +4436,26 @@ fn smooth_covariate_fixed_map<T: DualNumber>(
 /// covariate (through an individual parameter, a concentration `A / V_i` with `V_i` a function of
 /// weight), which only the right-hand side's own closures otherwise evaluate. Borrowed, at no
 /// cost, when the subject has none.
+#[allow(clippy::too_many_arguments)]
 fn fixed_at_record<'a, T: DualNumber>(
     fixed: &'a BTreeMap<SemanticId, T>,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
     clocks: &BTreeMap<SemanticId, f64>,
+    reads_time: bool,
     t: f64,
     dimension: usize,
 ) -> std::borrow::Cow<'a, BTreeMap<SemanticId, T>> {
-    if smooth.is_empty() && clocks.is_empty() {
+    if smooth.is_empty() && clocks.is_empty() && !reads_time {
         return std::borrow::Cow::Borrowed(fixed);
     }
     let mut map = smooth_covariate_fixed_map(fixed, smooth, t, dimension);
+    // Issue #303: a record reads its own event time, whether or not the dynamics read it.
+    if reads_time {
+        map.insert(
+            mantra_model::time_leaf_synthetic_id(),
+            T::constant(t, dimension),
+        );
+    }
     // Issue #303: a record reads each anchored clock with its own side of an anchor at its
     // instant, which the dynamics' piecewise slots do not encode.
     for (id, value) in clocks {
@@ -4677,7 +4686,14 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                         record,
                         &state,
                         model,
-                        &fixed,
+                        &fixed_at_record(
+                            &fixed,
+                            &smooth,
+                            &subject_clocks.at(subject, record.time, Some(record.source_row)),
+                            model.reads_time,
+                            record.time,
+                            dimension,
+                        ),
                         random,
                     )?;
                 }
@@ -4754,6 +4770,7 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                     &fixed,
                     &smooth,
                     &subject_clocks.at(subject, record.time, Some(record.source_row)),
+                    model.reads_time,
                     record.time,
                     dimension,
                 ),
@@ -4811,7 +4828,14 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                     record,
                     &state,
                     model,
-                    &fixed,
+                    &fixed_at_record(
+                        &fixed,
+                        &smooth,
+                        &subject_clocks.at(subject, record.time, Some(record.source_row)),
+                        model.reads_time,
+                        record.time,
+                        dimension,
+                    ),
                     random,
                 )?;
             }
@@ -4893,6 +4917,7 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                 &fixed,
                 &smooth,
                 &subject_clocks.at(subject, record.time, Some(record.source_row)),
+                model.reads_time,
                 record.time,
                 dimension,
             ),
@@ -5180,7 +5205,14 @@ per occasion group, not per (occasion, period) pair"
                     record,
                     &state,
                     model,
-                    &fixed,
+                    &fixed_at_record(
+                        &fixed,
+                        &smooth,
+                        &subject_clocks.at(subject, record.time, Some(record.source_row)),
+                        model.reads_time,
+                        record.time,
+                        0,
+                    ),
                     &random,
                 )?;
             }
@@ -5232,6 +5264,7 @@ per occasion group, not per (occasion, period) pair"
                     &fixed,
                     &smooth,
                     &subject_clocks.at(subject, record.time, Some(record.source_row)),
+                    model.reads_time,
                     record.time,
                     0,
                 ),
@@ -9173,7 +9206,14 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
                     record,
                     &state,
                     model,
-                    &fixed,
+                    &fixed_at_record(
+                        &fixed,
+                        &smooth,
+                        &subject_clocks.at(subject, record.time, Some(record.source_row)),
+                        model.reads_time,
+                        record.time,
+                        dimension,
+                    ),
                     random,
                 )?;
             }
@@ -9340,6 +9380,7 @@ compartment (no compartment names): absorption-history state cannot be partially
                         &fixed,
                         &smooth,
                         &subject_clocks.at(subject, record.time, Some(record.source_row)),
+                        model.reads_time,
                         record.time,
                         dimension,
                     ),
@@ -10102,7 +10143,14 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
                     record,
                     &state,
                     model,
-                    &fixed,
+                    &fixed_at_record(
+                        &fixed,
+                        &smooth,
+                        &subject_clocks.at(subject, record.time, Some(record.source_row)),
+                        model.reads_time,
+                        record.time,
+                        width,
+                    ),
                     &random,
                 )? {
                     continue;
@@ -10222,6 +10270,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
                         &fixed,
                         &smooth,
                         &subject_clocks.at(subject, record.time, Some(record.source_row)),
+                        model.reads_time,
                         record.time,
                         width,
                     ),
@@ -11765,7 +11814,14 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                     record,
                     model,
                     &state.compartments,
-                    &fixed,
+                    &fixed_at_record(
+                        &fixed,
+                        &smooth,
+                        &subject_clocks.at(subject, record.time, Some(record.source_row)),
+                        model.reads_time,
+                        record.time,
+                        dimension,
+                    ),
                     random,
                 )?;
             }
@@ -11932,6 +11988,7 @@ compartment (no compartment names): absorption-history state cannot be partially
                         &fixed,
                         &smooth,
                         &subject_clocks.at(subject, record.time, Some(record.source_row)),
+                        model.reads_time,
                         record.time,
                         dimension,
                     ),

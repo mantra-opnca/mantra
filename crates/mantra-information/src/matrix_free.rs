@@ -126,8 +126,7 @@ where
                 let weight = fisher_weight(
                     model.endpoint_residual(base[row].endpoint),
                     base[row].prediction,
-                    base[row].lag,
-                    base[row].summary.as_ref(),
+                    &base[row].record_data(),
                 )?;
                 records.push(WeightedRecordSensitivity {
                     weight,

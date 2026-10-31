@@ -1461,53 +1461,155 @@ pub struct RecordTimeDerivative {
 /// The time derivative of a linear readout of one state: the expression with the state replaced by
 /// its right-hand side. `None` where the readout is not of that form (then no exact time
 /// derivative is defined here).
-fn rate_of(
-    expression: &mantra_model::Expression,
-    rhs: &std::collections::BTreeMap<String, mantra_model::Expression>,
-) -> Option<mantra_model::Expression> {
-    use mantra_model::Expression as E;
-    fn mentions_state(v: &serde_json::Value) -> bool {
-        match v {
-            serde_json::Value::Object(map) => {
-                map.get("op").and_then(|o| o.as_str()) == Some("state")
-                    || map.values().any(mentions_state)
+/// What a readout's time derivative is formed against: each state's right-hand side and the
+/// individual parameters, so a parameter that reads a clock is known to vary (issue #303).
+struct RateContext<'a> {
+    rhs: &'a std::collections::BTreeMap<String, mantra_model::Expression>,
+    individual: &'a std::collections::BTreeMap<String, mantra_model::Expression>,
+}
+
+impl RateContext<'_> {
+    /// Whether `expression` varies with the observation time: it reads a state or a clock,
+    /// directly or through an individual parameter.
+    fn varies(&self, expression: &mantra_model::Expression) -> bool {
+        fn walk(
+            v: &serde_json::Value,
+            individual: &std::collections::BTreeMap<String, mantra_model::Expression>,
+            seen: &mut std::collections::BTreeSet<String>,
+        ) -> bool {
+            match v {
+                serde_json::Value::Object(map) => {
+                    let op = map.get("op").and_then(|o| o.as_str());
+                    if matches!(
+                        op,
+                        Some(
+                            "state"
+                                | "time"
+                                | "time_since"
+                                | "time_until"
+                                | "nominal_time"
+                                | "regimen_cycle_time"
+                                | "calendar"
+                                | "phase"
+                        )
+                    ) {
+                        return true;
+                    }
+                    if op == Some("individual") {
+                        if let Some(id) = map.get("id").and_then(|i| i.as_str()) {
+                            if seen.insert(id.to_owned()) {
+                                if let Some(definition) = individual.get(id) {
+                                    if serde_json::to_value(definition)
+                                        .is_ok_and(|d| walk(&d, individual, seen))
+                                    {
+                                        return true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    map.values().any(|child| walk(child, individual, seen))
+                }
+                serde_json::Value::Array(items) => {
+                    items.iter().any(|child| walk(child, individual, seen))
+                }
+                _ => false,
             }
-            serde_json::Value::Array(items) => items.iter().any(mentions_state),
-            _ => false,
+        }
+        serde_json::to_value(expression).is_ok_and(|value| {
+            walk(
+                &value,
+                self.individual,
+                &mut std::collections::BTreeSet::new(),
+            )
+        })
+    }
+
+    /// The time derivative of `expression`, or `None` where this exact path does not form one.
+    /// A term that does not vary has rate zero; a state's rate is its right-hand side; a clock's
+    /// is its own (issue #303): 1 for the literal time and an elapsed time since an anchor, -1 for
+    /// a time until one, a phase's clock's over its period. `has_time_anchor` is constant between
+    /// anchors. Sums, products (by the product rule), quotients by a time-invariant denominator,
+    /// negation, and a `select` whose condition reads no state are differentiated; anything else
+    /// that varies is not, and the caller refuses it by name.
+    fn rate(&self, expression: &mantra_model::Expression) -> Option<mantra_model::Expression> {
+        use mantra_model::Expression as E;
+        let constant = |value: f64| E::Constant { value };
+        if !self.varies(expression) {
+            return Some(constant(0.0));
+        }
+        let sum = |mut terms: Vec<E>| match terms.len() {
+            0 => constant(0.0),
+            1 => terms.pop().expect("one term"),
+            _ => E::Add { args: terms },
+        };
+        match expression {
+            E::State { id } => self.rhs.get(&id.0).cloned(),
+            E::Time { .. } | E::TimeSince(_) => Some(constant(1.0)),
+            E::TimeUntil(_) => Some(constant(-1.0)),
+            E::Phase {
+                clock,
+                period,
+                range,
+                ..
+            } => Some(E::Multiply {
+                args: vec![self.rate(clock)?, constant(range.turn() / period)],
+            }),
+            E::Add { args } => {
+                let terms: Option<Vec<E>> = args
+                    .iter()
+                    .filter(|a| self.varies(a))
+                    .map(|a| self.rate(a))
+                    .collect();
+                Some(sum(terms?))
+            }
+            E::Subtract { left, right } => Some(E::Subtract {
+                left: Box::new(self.rate(left)?),
+                right: Box::new(self.rate(right)?),
+            }),
+            E::Multiply { args } => {
+                let mut terms = Vec::new();
+                for (i, arg) in args.iter().enumerate() {
+                    if self.varies(arg) {
+                        let mut factors = args.clone();
+                        factors[i] = self.rate(arg)?;
+                        terms.push(E::Multiply { args: factors });
+                    }
+                }
+                Some(sum(terms))
+            }
+            E::Divide {
+                numerator,
+                denominator,
+            } if !self.varies(denominator) => Some(E::Divide {
+                numerator: Box::new(self.rate(numerator)?),
+                denominator: denominator.clone(),
+            }),
+            E::Negate { arg } => Some(E::Negate {
+                arg: Box::new(self.rate(arg)?),
+            }),
+            E::Select {
+                cmp,
+                lhs,
+                rhs,
+                then,
+                otherwise,
+                smoothing: None,
+            } if !self.reads_state(lhs) && !self.reads_state(rhs) => Some(E::Select {
+                cmp: *cmp,
+                lhs: lhs.clone(),
+                rhs: rhs.clone(),
+                then: Box::new(self.rate(then)?),
+                otherwise: Box::new(self.rate(otherwise)?),
+                smoothing: None,
+            }),
+            _ => None,
         }
     }
-    let reads_state = |e: &E| serde_json::to_value(e).is_ok_and(|value| mentions_state(&value));
-    match expression {
-        E::State { id } => rhs.get(&id.0).cloned(),
-        E::Divide {
-            numerator,
-            denominator,
-        } if !reads_state(denominator) => Some(E::Divide {
-            numerator: Box::new(rate_of(numerator, rhs)?),
-            denominator: denominator.clone(),
-        }),
-        E::Multiply { args } => {
-            let reading: Vec<usize> = (0..args.len()).filter(|&i| reads_state(&args[i])).collect();
-            if reading.len() != 1 {
-                return None;
-            }
-            let mut args = args.clone();
-            args[reading[0]] = rate_of(&args[reading[0]], rhs)?;
-            Some(E::Multiply { args })
-        }
-        E::Add { args } => {
-            let rates: Option<Vec<E>> = args
-                .iter()
-                .filter(|a| reads_state(a))
-                .map(|a| rate_of(a, rhs))
-                .collect();
-            let rates = rates?;
-            (args.iter().all(reads_state) || !rates.is_empty()).then_some(E::Add { args: rates })
-        }
-        E::Negate { arg } => Some(E::Negate {
-            arg: Box::new(rate_of(arg, rhs)?),
-        }),
-        _ => None,
+
+    fn reads_state(&self, expression: &mantra_model::Expression) -> bool {
+        serde_json::to_value(expression)
+            .is_ok_and(|value| value.to_string().contains("\"op\":\"state\""))
     }
 }
 
@@ -1517,9 +1619,11 @@ fn rate_of(
 /// whose expression is its readout with the observed state replaced by that state's right-hand
 /// side. Its predictions, at every derivative order the engine carries, are the exact time
 /// derivatives of the original's at the same records (the right-hand side evaluated on the state's
-/// jets). Refused by name where that is not so: a readout that is not linear in one state, a model
-/// with covariates (a time-varying covariate moves an individual parameter between records), a
-/// component that does not lower.
+/// jets), a clock it reads contributing its own rate (issue #303). Refused by name where that is
+/// not so: a readout this rewrite does not differentiate (anything beyond sums, products and
+/// time-invariant quotients of states, clocks and constants, or a clock with no rate here), a
+/// model with covariates (a time-varying covariate moves an individual parameter between records),
+/// a component that does not lower.
 pub fn observation_rate_package(
     package: &mantra_model::ModelPackage,
 ) -> Result<mantra_model::ModelPackage> {
@@ -1560,6 +1664,15 @@ pub fn observation_rate_package(
         .map(|i| i.outputs.clone())
         .unwrap_or_default();
     let mut new_outputs = outputs.clone();
+    let individual: std::collections::BTreeMap<String, mantra_model::Expression> = model
+        .individual_parameters
+        .iter()
+        .map(|p| (p.id.0.clone(), p.expression.clone()))
+        .collect();
+    let context = RateContext {
+        rhs: &rhs,
+        individual: &individual,
+    };
     for endpoint in &mut model.endpoints {
         let readout = match &endpoint.prediction {
             PredictionSource::Compartment { id } => {
@@ -1578,9 +1691,10 @@ pub fn observation_rate_package(
                 return refuse("a lowered endpoint still reads central_concentration".into())
             }
         };
-        let Some(expression) = rate_of(&readout, &rhs) else {
+        let Some(expression) = context.rate(&readout) else {
             return refuse(format!(
-                "endpoint {}'s readout is not a linear function of one state",
+                "endpoint {}'s readout is not one whose time derivative this path forms (sums, \
+products and time-invariant quotients of states, clocks and constants; issue #303)",
                 endpoint.id.0
             ));
         };
