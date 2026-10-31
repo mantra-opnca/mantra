@@ -13,8 +13,8 @@
     "role": "structural"
    },
    {
-    "id": "wt.KIN",
-    "value": 0.0085,
+    "id": "wt.KINBASE",
+    "value": 0.00173,
     "unit": {
      "symbol": "kg/h"
     },
@@ -22,8 +22,8 @@
     "role": "structural"
    },
    {
-    "id": "wt.KOUT",
-    "value": 0.002,
+    "id": "wt.KINPNA",
+    "value": 0.00479,
     "unit": {
      "symbol": "1/h"
     },
@@ -31,8 +31,62 @@
     "role": "structural"
    },
    {
+    "id": "wt.KOUTMAX",
+    "value": 0.00199,
+    "unit": {
+     "symbol": "1/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "wt.KOUTBASE",
+    "value": 4.82e-07,
+    "unit": {
+     "symbol": "1/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "wt.KOUTPNA",
+    "value": 0.0448,
+    "unit": {
+     "symbol": "1/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "wt.T50",
+    "value": 46.3,
+    "unit": {
+     "symbol": "h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "wt.HILL",
+    "value": 5.98,
+    "unit": {
+     "symbol": "1"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "wt.TLAGV",
+    "value": 48.0,
+    "unit": {
+     "symbol": "h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
     "id": "wt.SIGMA_BW",
-    "value": 0.135,
+    "value": 0.1345,
     "unit": {
      "symbol": "kg"
     },
@@ -100,6 +154,7 @@
     "effects": [
      "wt.ETA_BW0",
      "wt.ETA_KIN",
+     "wt.ETA_TLAG",
      "pk.ETA_CL",
      "pk.ETA_V"
     ],
@@ -108,21 +163,32 @@
       0.00962,
       0.0,
       0.0,
+      0.0,
       0.0
      ],
      [
       0.0,
       0.0841,
       0.0,
+      0.0,
       0.0
      ],
      [
+      0.0,
+      0.0,
+      0.01,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
       0.0,
       0.0,
       0.0925,
       0.0
      ],
      [
+      0.0,
       0.0,
       0.0,
       0.0,
@@ -137,6 +203,9 @@
       ],
       [
        "wt.ETA_KIN"
+      ],
+      [
+       "wt.ETA_TLAG"
       ],
       [
        "pk.ETA_CL"
@@ -172,7 +241,7 @@
     }
    },
    {
-    "id": "wt.KIN_i",
+    "id": "wt.KINBASE_i",
     "unit": {
      "symbol": "kg/h"
     },
@@ -181,13 +250,35 @@
      "args": [
       {
        "op": "fixed",
-       "id": "wt.KIN"
+       "id": "wt.KINBASE"
       },
       {
        "op": "exp",
        "arg": {
         "op": "random_effect",
         "id": "wt.ETA_KIN"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "wt.TLAG_i",
+    "unit": {
+     "symbol": "h"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "wt.TLAGV"
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "wt.ETA_TLAG"
        }
       }
      ]
@@ -206,15 +297,181 @@
      {
       "op": "subtract",
       "left": {
-       "op": "individual",
-       "id": "wt.KIN_i"
+       "op": "select",
+       "cmp": "ge",
+       "lhs": {
+        "op": "time_since",
+        "anchor": {
+         "kind": "marker",
+         "series": "BIRTH"
+        },
+        "select": "first",
+        "side": "after",
+        "unit": {
+         "symbol": "h"
+        }
+       },
+       "rhs": {
+        "op": "individual",
+        "id": "wt.TLAG_i"
+       },
+       "then": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "individual",
+          "id": "wt.KINBASE_i"
+         },
+         {
+          "op": "exp",
+          "arg": {
+           "op": "multiply",
+           "args": [
+            {
+             "op": "fixed",
+             "id": "wt.KINPNA"
+            },
+            {
+             "op": "time_since",
+             "anchor": {
+              "kind": "marker",
+              "series": "BIRTH"
+             },
+             "select": "first",
+             "side": "after",
+             "unit": {
+              "symbol": "h"
+             }
+            }
+           ]
+          }
+         }
+        ]
+       },
+       "otherwise": {
+        "op": "constant",
+        "value": 0.0
+       },
+       "smoothing": {
+        "width": 6.0,
+        "unit": {
+         "symbol": "h"
+        }
+       }
       },
       "right": {
        "op": "multiply",
        "args": [
         {
-         "op": "fixed",
-         "id": "wt.KOUT"
+         "op": "add",
+         "args": [
+          {
+           "op": "multiply",
+           "args": [
+            {
+             "op": "fixed",
+             "id": "wt.KOUTMAX"
+            },
+            {
+             "op": "divide",
+             "numerator": {
+              "op": "pow",
+              "base": {
+               "op": "divide",
+               "numerator": {
+                "op": "time_since",
+                "anchor": {
+                 "kind": "marker",
+                 "series": "BIRTH"
+                },
+                "select": "first",
+                "side": "after",
+                "unit": {
+                 "symbol": "h"
+                }
+               },
+               "denominator": {
+                "op": "fixed",
+                "id": "wt.T50"
+               }
+              },
+              "exponent": {
+               "op": "fixed",
+               "id": "wt.HILL"
+              }
+             },
+             "denominator": {
+              "op": "add",
+              "args": [
+               {
+                "op": "constant",
+                "value": 1.0
+               },
+               {
+                "op": "pow",
+                "base": {
+                 "op": "divide",
+                 "numerator": {
+                  "op": "time_since",
+                  "anchor": {
+                   "kind": "marker",
+                   "series": "BIRTH"
+                  },
+                  "select": "first",
+                  "side": "after",
+                  "unit": {
+                   "symbol": "h"
+                  }
+                 },
+                 "denominator": {
+                  "op": "fixed",
+                  "id": "wt.T50"
+                 }
+                },
+                "exponent": {
+                 "op": "fixed",
+                 "id": "wt.HILL"
+                }
+               }
+              ]
+             }
+            }
+           ]
+          },
+          {
+           "op": "multiply",
+           "args": [
+            {
+             "op": "fixed",
+             "id": "wt.KOUTBASE"
+            },
+            {
+             "op": "exp",
+             "arg": {
+              "op": "multiply",
+              "args": [
+               {
+                "op": "fixed",
+                "id": "wt.KOUTPNA"
+               },
+               {
+                "op": "time_since",
+                "anchor": {
+                 "kind": "marker",
+                 "series": "BIRTH"
+                },
+                "select": "first",
+                "side": "after",
+                "unit": {
+                 "symbol": "h"
+                }
+               }
+              ]
+             }
+            }
+           ]
+          }
+         ]
         },
         {
          "op": "state",
@@ -420,7 +677,8 @@
      "domain": "positive",
      "effects": [
       "wt.ETA_BW0",
-      "wt.ETA_KIN"
+      "wt.ETA_KIN",
+      "wt.ETA_TLAG"
      ],
      "associated_effects": [],
      "structural": true,
@@ -428,10 +686,12 @@
       "pk.BWCL",
       "pk.BWV"
      ],
-     "time_origin": 0.0,
+     "time_origin": {
+      "anchor": "state_start"
+     },
      "window": {
-      "start": 0.0,
-      "end": 400.0
+      "start": -100.0,
+      "end": 300.0
      }
     }
    ]

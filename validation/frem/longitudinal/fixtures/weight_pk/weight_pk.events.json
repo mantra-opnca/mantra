@@ -1,10 +1,27 @@
 {
  "schema_version": "mantra.events/v1alpha5",
+ "timeline": {
+  "origin": {
+   "name": "first_dose",
+   "description": "the first paracetamol infusion; birth is a BIRTH marker 24 to 96 h earlier, where the state starts"
+  }
+ },
  "units": {
   "time": "h",
   "amount": "mg",
   "concentration": "mg/L"
  },
+ "series": [
+  {
+   "id": "BIRTH",
+   "value": {
+    "type": "marker"
+   },
+   "missingness": {
+    "policy": "forbidden"
+   }
+  }
+ ],
  "measured_covariates": [
   {
    "id": "BW",
@@ -21,45 +38,60 @@
  "records": [
   {
    "subject": "N001",
-   "time": 0.0,
-   "order": null,
+   "time": -78.65,
+   "order": -4,
    "source_row": 0,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.614788276385546
+   "kind": "state_start"
   },
   {
    "subject": "N001",
-   "time": 24.0,
-   "order": null,
+   "time": -78.65,
+   "order": -3,
    "source_row": 1,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.653108207212449
+   "kind": "series_event",
+   "series": "BIRTH"
   },
   {
    "subject": "N001",
-   "time": 48.0,
-   "order": null,
+   "time": -78.65,
+   "order": -2,
    "source_row": 2,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.7336831407416624
+   "value": 3.712831202206121
   },
   {
    "subject": "N001",
-   "time": 72.0,
+   "time": -54.65,
    "order": null,
    "source_row": 3,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.785392617086091
+   "value": 3.6923823624903176
   },
   {
    "subject": "N001",
-   "time": 78.6,
-   "order": 0,
+   "time": -30.65,
+   "order": null,
    "source_row": 4,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.6107518225001174
+  },
+  {
+   "subject": "N001",
+   "time": -6.65,
+   "order": null,
+   "source_row": 5,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.4640900841433133
+  },
+  {
+   "subject": "N001",
+   "time": 0.0,
+   "order": null,
+   "source_row": 6,
    "kind": "dose",
    "administration": "iv",
    "amount": 40.0,
@@ -68,93 +100,73 @@
   },
   {
    "subject": "N001",
-   "time": 79.1,
-   "order": null,
-   "source_row": 5,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 6.746100060975947
-  },
-  {
-   "subject": "N001",
-   "time": 79.6,
-   "order": null,
-   "source_row": 6,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 7.7824935167485725
-  },
-  {
-   "subject": "N001",
-   "time": 80.6,
+   "time": 0.5,
    "order": null,
    "source_row": 7,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 6.831941331023998
+   "value": 9.124320540239822
   },
   {
    "subject": "N001",
-   "time": 82.6,
+   "time": 1.0,
    "order": null,
    "source_row": 8,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 3.1910101222434757
+   "value": 8.637243452821124
   },
   {
    "subject": "N001",
-   "time": 84.6,
+   "time": 2.0,
    "order": null,
    "source_row": 9,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 4.083534391889318
+   "value": 4.692225458421017
   },
   {
    "subject": "N001",
-   "time": 86.6,
-   "order": -1,
+   "time": 4.0,
+   "order": null,
    "source_row": 10,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 3.368241660009352
+   "value": 6.110221358251011
   },
   {
    "subject": "N001",
-   "time": 86.6,
-   "order": 0,
-   "source_row": 11,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N001",
-   "time": 94.6,
-   "order": 0,
-   "source_row": 12,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N001",
-   "time": 96.0,
+   "time": 6.0,
    "order": null,
-   "source_row": 13,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.7941488956427123
+   "source_row": 11,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 5.131551035822649
   },
   {
    "subject": "N001",
-   "time": 102.6,
+   "time": 8.0,
+   "order": -1,
+   "source_row": 12,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 3.4334908193705003
+  },
+  {
+   "subject": "N001",
+   "time": 8.0,
    "order": 0,
+   "source_row": 13,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N001",
+   "time": 16.0,
+   "order": null,
    "source_row": 14,
    "kind": "dose",
    "administration": "iv",
@@ -164,19 +176,17 @@
   },
   {
    "subject": "N001",
-   "time": 110.6,
-   "order": 0,
+   "time": 17.35,
+   "order": null,
    "source_row": 15,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.267513134299454
   },
   {
    "subject": "N001",
-   "time": 118.6,
-   "order": 0,
+   "time": 24.0,
+   "order": null,
    "source_row": 16,
    "kind": "dose",
    "administration": "iv",
@@ -186,17 +196,19 @@
   },
   {
    "subject": "N001",
-   "time": 120.0,
+   "time": 32.0,
    "order": null,
    "source_row": 17,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.767026186938966
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
   },
   {
    "subject": "N001",
-   "time": 126.6,
-   "order": 0,
+   "time": 40.0,
+   "order": null,
    "source_row": 18,
    "kind": "dose",
    "administration": "iv",
@@ -206,19 +218,17 @@
   },
   {
    "subject": "N001",
-   "time": 134.6,
-   "order": 0,
+   "time": 41.35,
+   "order": null,
    "source_row": 19,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.3942312631843357
   },
   {
    "subject": "N001",
-   "time": 142.6,
-   "order": 0,
+   "time": 48.0,
+   "order": null,
    "source_row": 20,
    "kind": "dose",
    "administration": "iv",
@@ -228,108 +238,163 @@
   },
   {
    "subject": "N001",
-   "time": 143.1,
+   "time": 56.0,
    "order": null,
    "source_row": 21,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 11.705565774560606
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
   },
   {
    "subject": "N001",
-   "time": 143.6,
+   "time": 64.0,
    "order": null,
    "source_row": 22,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 11.51605949298152
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
   },
   {
    "subject": "N001",
-   "time": 144.0,
+   "time": 64.5,
    "order": null,
    "source_row": 23,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 4.053868261445065
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 16.290684528340336
   },
   {
    "subject": "N001",
-   "time": 144.6,
+   "time": 65.0,
    "order": null,
    "source_row": 24,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 6.8751406425774135
+   "value": 10.556418285837315
   },
   {
    "subject": "N001",
-   "time": 146.6,
+   "time": 65.35,
    "order": null,
    "source_row": 25,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 7.957354881090124
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.2545698500537767
   },
   {
    "subject": "N001",
-   "time": 148.6,
+   "time": 66.0,
    "order": null,
    "source_row": 26,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 5.179302705344683
+   "value": 14.398261355962013
   },
   {
    "subject": "N001",
-   "time": 150.6,
+   "time": 68.0,
    "order": null,
    "source_row": 27,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 4.62134495976027
+   "value": 9.702907519922075
   },
   {
    "subject": "N001",
-   "time": 154.6,
+   "time": 70.0,
    "order": null,
    "source_row": 28,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 1.9748350937741317
+   "value": 8.968717179239071
   },
   {
    "subject": "N001",
-   "time": 166.6,
+   "time": 72.0,
    "order": null,
    "source_row": 29,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 0.4542239571813249
+   "value": 5.336314370397015
+  },
+  {
+   "subject": "N001",
+   "time": 76.0,
+   "order": null,
+   "source_row": 30,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 4.322532516186261
+  },
+  {
+   "subject": "N001",
+   "time": 88.0,
+   "order": null,
+   "source_row": 31,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 0.6638559838570401
+  },
+  {
+   "subject": "N002",
+   "time": -80.15,
+   "order": -4,
+   "source_row": 32,
+   "kind": "state_start"
+  },
+  {
+   "subject": "N002",
+   "time": -80.15,
+   "order": -3,
+   "source_row": 33,
+   "kind": "series_event",
+   "series": "BIRTH"
+  },
+  {
+   "subject": "N002",
+   "time": -80.15,
+   "order": -2,
+   "source_row": 34,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.1857927823025176
+  },
+  {
+   "subject": "N002",
+   "time": -56.15,
+   "order": null,
+   "source_row": 35,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.396618478794404
+  },
+  {
+   "subject": "N002",
+   "time": -32.15,
+   "order": null,
+   "source_row": 36,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.2331574287863645
+  },
+  {
+   "subject": "N002",
+   "time": -8.15,
+   "order": null,
+   "source_row": 37,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.1782314180491515
   },
   {
    "subject": "N002",
    "time": 0.0,
    "order": null,
-   "source_row": 30,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.5581418475498467
-  },
-  {
-   "subject": "N002",
-   "time": 24.0,
-   "order": null,
-   "source_row": 31,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.3100468966140033
-  },
-  {
-   "subject": "N002",
-   "time": 43.8,
-   "order": 0,
-   "source_row": 32,
+   "source_row": 38,
    "kind": "dose",
    "administration": "iv",
    "amount": 40.0,
@@ -338,123 +403,61 @@
   },
   {
    "subject": "N002",
-   "time": 44.3,
+   "time": 0.5,
    "order": null,
-   "source_row": 33,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 13.19168093833923
-  },
-  {
-   "subject": "N002",
-   "time": 44.8,
-   "order": null,
-   "source_row": 34,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 9.633288017981155
-  },
-  {
-   "subject": "N002",
-   "time": 45.8,
-   "order": null,
-   "source_row": 35,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 9.321684040007332
-  },
-  {
-   "subject": "N002",
-   "time": 47.8,
-   "order": null,
-   "source_row": 36,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 7.397546729089598
-  },
-  {
-   "subject": "N002",
-   "time": 48.0,
-   "order": null,
-   "source_row": 37,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.228505426202307
-  },
-  {
-   "subject": "N002",
-   "time": 49.8,
-   "order": null,
-   "source_row": 38,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 5.422260026636109
-  },
-  {
-   "subject": "N002",
-   "time": 51.8,
-   "order": -1,
    "source_row": 39,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 2.472795847542131
+   "value": 13.187470532375867
   },
   {
    "subject": "N002",
-   "time": 51.8,
-   "order": 0,
+   "time": 1.0,
+   "order": null,
    "source_row": 40,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 7.939794672315294
   },
   {
    "subject": "N002",
-   "time": 59.8,
-   "order": 0,
+   "time": 2.0,
+   "order": null,
    "source_row": 41,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 8.122628746576813
   },
   {
    "subject": "N002",
-   "time": 67.8,
-   "order": 0,
+   "time": 4.0,
+   "order": null,
    "source_row": 42,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 10.226553678942652
   },
   {
    "subject": "N002",
-   "time": 72.0,
+   "time": 6.0,
    "order": null,
    "source_row": 43,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.3755127026637455
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 8.556727795948772
   },
   {
    "subject": "N002",
-   "time": 75.8,
-   "order": 0,
+   "time": 8.0,
+   "order": -1,
    "source_row": 44,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 9.176000643164056
   },
   {
    "subject": "N002",
-   "time": 83.8,
+   "time": 8.0,
    "order": 0,
    "source_row": 45,
    "kind": "dose",
@@ -465,9 +468,18 @@
   },
   {
    "subject": "N002",
-   "time": 91.8,
-   "order": 0,
+   "time": 15.85,
+   "order": null,
    "source_row": 46,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.1950467353175727
+  },
+  {
+   "subject": "N002",
+   "time": 16.0,
+   "order": null,
+   "source_row": 47,
    "kind": "dose",
    "administration": "iv",
    "amount": 40.0,
@@ -476,17 +488,8 @@
   },
   {
    "subject": "N002",
-   "time": 96.0,
+   "time": 24.0,
    "order": null,
-   "source_row": 47,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.184471397244243
-  },
-  {
-   "subject": "N002",
-   "time": 99.8,
-   "order": 0,
    "source_row": 48,
    "kind": "dose",
    "administration": "iv",
@@ -496,8 +499,8 @@
   },
   {
    "subject": "N002",
-   "time": 107.8,
-   "order": 0,
+   "time": 32.0,
+   "order": null,
    "source_row": 49,
    "kind": "dose",
    "administration": "iv",
@@ -507,203 +510,202 @@
   },
   {
    "subject": "N002",
-   "time": 108.3,
+   "time": 39.85,
    "order": null,
    "source_row": 50,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 13.213162103235728
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 2.912585930461937
   },
   {
    "subject": "N002",
-   "time": 108.8,
+   "time": 40.0,
    "order": null,
    "source_row": 51,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 17.812233616971767
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
   },
   {
    "subject": "N002",
-   "time": 109.8,
+   "time": 48.0,
    "order": null,
    "source_row": 52,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 14.779631287556134
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
   },
   {
    "subject": "N002",
-   "time": 111.8,
+   "time": 56.0,
    "order": null,
    "source_row": 53,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 13.48683319596695
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
   },
   {
    "subject": "N002",
-   "time": 113.8,
+   "time": 63.85,
    "order": null,
    "source_row": 54,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 6.77471455205691
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 2.9166680336719906
   },
   {
    "subject": "N002",
-   "time": 115.8,
+   "time": 64.0,
    "order": null,
    "source_row": 55,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 5.233832087174634
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
   },
   {
    "subject": "N002",
-   "time": 119.8,
+   "time": 64.5,
    "order": null,
    "source_row": 56,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 2.8634474847235807
+   "value": 26.955938983218235
   },
   {
    "subject": "N002",
-   "time": 120.0,
+   "time": 65.0,
    "order": null,
    "source_row": 57,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.1530192848095093
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 27.3000799348995
   },
   {
    "subject": "N002",
-   "time": 131.8,
+   "time": 66.0,
    "order": null,
    "source_row": 58,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 0.5534615694153717
+   "value": 25.649534486022464
+  },
+  {
+   "subject": "N002",
+   "time": 68.0,
+   "order": null,
+   "source_row": 59,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 26.746931528588213
+  },
+  {
+   "subject": "N002",
+   "time": 70.0,
+   "order": null,
+   "source_row": 60,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 23.46194633416612
+  },
+  {
+   "subject": "N002",
+   "time": 72.0,
+   "order": null,
+   "source_row": 61,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 17.42645165450771
+  },
+  {
+   "subject": "N002",
+   "time": 76.0,
+   "order": null,
+   "source_row": 62,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 9.923038416376523
+  },
+  {
+   "subject": "N002",
+   "time": 87.85,
+   "order": null,
+   "source_row": 63,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 2.8841803662637457
+  },
+  {
+   "subject": "N002",
+   "time": 88.0,
+   "order": null,
+   "source_row": 64,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 6.481922502554755
+  },
+  {
+   "subject": "N003",
+   "time": -93.95,
+   "order": -4,
+   "source_row": 65,
+   "kind": "state_start"
+  },
+  {
+   "subject": "N003",
+   "time": -93.95,
+   "order": -3,
+   "source_row": 66,
+   "kind": "series_event",
+   "series": "BIRTH"
+  },
+  {
+   "subject": "N003",
+   "time": -93.95,
+   "order": -2,
+   "source_row": 67,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.36587688025061
+  },
+  {
+   "subject": "N003",
+   "time": -69.95,
+   "order": null,
+   "source_row": 68,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.119461506678237
+  },
+  {
+   "subject": "N003",
+   "time": -45.95,
+   "order": null,
+   "source_row": 69,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.342945675793278
+  },
+  {
+   "subject": "N003",
+   "time": -21.95,
+   "order": null,
+   "source_row": 70,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 2.8990740867083398
   },
   {
    "subject": "N003",
    "time": 0.0,
    "order": null,
-   "source_row": 59,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.570263216816597
-  },
-  {
-   "subject": "N003",
-   "time": 24.0,
-   "order": null,
-   "source_row": 60,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.516653945684082
-  },
-  {
-   "subject": "N003",
-   "time": 37.2,
-   "order": 0,
-   "source_row": 61,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N003",
-   "time": 37.7,
-   "order": null,
-   "source_row": 62,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 7.664023142422726
-  },
-  {
-   "subject": "N003",
-   "time": 38.2,
-   "order": null,
-   "source_row": 63,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 9.854042317908583
-  },
-  {
-   "subject": "N003",
-   "time": 39.2,
-   "order": null,
-   "source_row": 64,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 4.898550576773867
-  },
-  {
-   "subject": "N003",
-   "time": 41.2,
-   "order": null,
-   "source_row": 65,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 5.322201696803798
-  },
-  {
-   "subject": "N003",
-   "time": 43.2,
-   "order": null,
-   "source_row": 66,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 4.129733343442234
-  },
-  {
-   "subject": "N003",
-   "time": 45.2,
-   "order": -1,
-   "source_row": 67,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 3.790633726721098
-  },
-  {
-   "subject": "N003",
-   "time": 45.2,
-   "order": 0,
-   "source_row": 68,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N003",
-   "time": 48.0,
-   "order": null,
-   "source_row": 69,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.4077764492887375
-  },
-  {
-   "subject": "N003",
-   "time": 53.2,
-   "order": 0,
-   "source_row": 70,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N003",
-   "time": 61.2,
-   "order": 0,
    "source_row": 71,
    "kind": "dose",
    "administration": "iv",
@@ -713,296 +715,291 @@
   },
   {
    "subject": "N003",
-   "time": 69.2,
-   "order": 0,
+   "time": 0.5,
+   "order": null,
    "source_row": 72,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 10.475517944114392
+  },
+  {
+   "subject": "N003",
+   "time": 1.0,
+   "order": null,
+   "source_row": 73,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 9.090723392169641
+  },
+  {
+   "subject": "N003",
+   "time": 2.0,
+   "order": null,
+   "source_row": 74,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 9.707627302325625
+  },
+  {
+   "subject": "N003",
+   "time": 2.05,
+   "order": null,
+   "source_row": 75,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.0510257228111644
+  },
+  {
+   "subject": "N003",
+   "time": 4.0,
+   "order": null,
+   "source_row": 76,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 5.8828073270976615
+  },
+  {
+   "subject": "N003",
+   "time": 6.0,
+   "order": null,
+   "source_row": 77,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 3.4455615979434766
+  },
+  {
+   "subject": "N003",
+   "time": 8.0,
+   "order": -1,
+   "source_row": 78,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 3.0818621497571494
+  },
+  {
+   "subject": "N003",
+   "time": 8.0,
+   "order": 0,
+   "source_row": 79,
    "kind": "dose",
    "administration": "iv",
    "amount": 40.0,
    "rate": 80.0,
    "duration": 0.5
+  },
+  {
+   "subject": "N003",
+   "time": 16.0,
+   "order": null,
+   "source_row": 80,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N003",
+   "time": 24.0,
+   "order": null,
+   "source_row": 81,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N003",
+   "time": 26.05,
+   "order": null,
+   "source_row": 82,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.002880816985144
+  },
+  {
+   "subject": "N003",
+   "time": 32.0,
+   "order": null,
+   "source_row": 83,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N003",
+   "time": 40.0,
+   "order": null,
+   "source_row": 84,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N003",
+   "time": 48.0,
+   "order": null,
+   "source_row": 85,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N003",
+   "time": 50.05,
+   "order": null,
+   "source_row": 86,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.1037653059747474
+  },
+  {
+   "subject": "N003",
+   "time": 56.0,
+   "order": null,
+   "source_row": 87,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N003",
+   "time": 64.0,
+   "order": null,
+   "source_row": 88,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N003",
+   "time": 64.5,
+   "order": null,
+   "source_row": 89,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 14.659138796912519
+  },
+  {
+   "subject": "N003",
+   "time": 65.0,
+   "order": null,
+   "source_row": 90,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 15.79181702727381
+  },
+  {
+   "subject": "N003",
+   "time": 66.0,
+   "order": null,
+   "source_row": 91,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 11.867488080538285
+  },
+  {
+   "subject": "N003",
+   "time": 68.0,
+   "order": null,
+   "source_row": 92,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 8.293823057485394
+  },
+  {
+   "subject": "N003",
+   "time": 70.0,
+   "order": null,
+   "source_row": 93,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 8.0318002309409
   },
   {
    "subject": "N003",
    "time": 72.0,
    "order": null,
-   "source_row": 73,
+   "source_row": 94,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 3.784630968029858
+  },
+  {
+   "subject": "N003",
+   "time": 74.05,
+   "order": null,
+   "source_row": 95,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.2564028283452684
+   "value": 2.9757671205514913
   },
   {
    "subject": "N003",
-   "time": 77.2,
-   "order": 0,
-   "source_row": 74,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N003",
-   "time": 85.2,
-   "order": 0,
-   "source_row": 75,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N003",
-   "time": 93.2,
-   "order": 0,
-   "source_row": 76,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N003",
-   "time": 96.0,
+   "time": 76.0,
    "order": null,
-   "source_row": 77,
+   "source_row": 96,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 3.002295320339309
+  },
+  {
+   "subject": "N003",
+   "time": 88.0,
+   "order": null,
+   "source_row": 97,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 0.276362936379533
+  },
+  {
+   "subject": "N004",
+   "time": -34.95,
+   "order": -4,
+   "source_row": 98,
+   "kind": "state_start"
+  },
+  {
+   "subject": "N004",
+   "time": -34.95,
+   "order": -3,
+   "source_row": 99,
+   "kind": "series_event",
+   "series": "BIRTH"
+  },
+  {
+   "subject": "N004",
+   "time": -34.95,
+   "order": -2,
+   "source_row": 100,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.2142170190322346
+   "value": 4.378860239419181
   },
   {
-   "subject": "N003",
-   "time": 101.2,
-   "order": 0,
-   "source_row": 78,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N003",
-   "time": 101.7,
+   "subject": "N004",
+   "time": -10.95,
    "order": null,
-   "source_row": 79,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 15.98942061093889
-  },
-  {
-   "subject": "N003",
-   "time": 102.2,
-   "order": null,
-   "source_row": 80,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 12.414602416722648
-  },
-  {
-   "subject": "N003",
-   "time": 103.2,
-   "order": null,
-   "source_row": 81,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 10.262762317166489
-  },
-  {
-   "subject": "N003",
-   "time": 105.2,
-   "order": null,
-   "source_row": 82,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 9.945030631622563
-  },
-  {
-   "subject": "N003",
-   "time": 107.2,
-   "order": null,
-   "source_row": 83,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 6.570717263133944
-  },
-  {
-   "subject": "N003",
-   "time": 109.2,
-   "order": null,
-   "source_row": 84,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 4.194751607642504
-  },
-  {
-   "subject": "N003",
-   "time": 113.2,
-   "order": null,
-   "source_row": 85,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 3.0891237426989533
-  },
-  {
-   "subject": "N003",
-   "time": 120.0,
-   "order": null,
-   "source_row": 86,
+   "source_row": 101,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.39840879735062
-  },
-  {
-   "subject": "N003",
-   "time": 125.2,
-   "order": null,
-   "source_row": 87,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 0.4912192397883646
+   "value": 4.462893921440208
   },
   {
    "subject": "N004",
    "time": 0.0,
    "order": null,
-   "source_row": 88,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.70087053910218
-  },
-  {
-   "subject": "N004",
-   "time": 24.0,
-   "order": null,
-   "source_row": 89,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.4337726932597983
-  },
-  {
-   "subject": "N004",
-   "time": 48.0,
-   "order": null,
-   "source_row": 90,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.48137558372683
-  },
-  {
-   "subject": "N004",
-   "time": 53.5,
-   "order": 0,
-   "source_row": 91,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N004",
-   "time": 54.0,
-   "order": null,
-   "source_row": 92,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 8.210656181313293
-  },
-  {
-   "subject": "N004",
-   "time": 54.5,
-   "order": null,
-   "source_row": 93,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 9.403878423567837
-  },
-  {
-   "subject": "N004",
-   "time": 55.5,
-   "order": null,
-   "source_row": 94,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 6.0924875986993845
-  },
-  {
-   "subject": "N004",
-   "time": 57.5,
-   "order": null,
-   "source_row": 95,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 5.433691209101458
-  },
-  {
-   "subject": "N004",
-   "time": 59.5,
-   "order": null,
-   "source_row": 96,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 3.8859493916994876
-  },
-  {
-   "subject": "N004",
-   "time": 61.5,
-   "order": -1,
-   "source_row": 97,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 3.7496434059727752
-  },
-  {
-   "subject": "N004",
-   "time": 61.5,
-   "order": 0,
-   "source_row": 98,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N004",
-   "time": 69.5,
-   "order": 0,
-   "source_row": 99,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N004",
-   "time": 72.0,
-   "order": null,
-   "source_row": 100,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.2157626724382427
-  },
-  {
-   "subject": "N004",
-   "time": 77.5,
-   "order": 0,
-   "source_row": 101,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N004",
-   "time": 85.5,
-   "order": 0,
    "source_row": 102,
    "kind": "dose",
    "administration": "iv",
@@ -1012,179 +1009,167 @@
   },
   {
    "subject": "N004",
-   "time": 93.5,
-   "order": 0,
+   "time": 0.5,
+   "order": null,
    "source_row": 103,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 11.739090405990884
   },
   {
    "subject": "N004",
-   "time": 96.0,
+   "time": 1.0,
    "order": null,
    "source_row": 104,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.484764275524113
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 13.659753172050651
   },
   {
    "subject": "N004",
-   "time": 101.5,
-   "order": 0,
-   "source_row": 105,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N004",
-   "time": 109.5,
-   "order": 0,
-   "source_row": 106,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N004",
-   "time": 117.5,
-   "order": 0,
-   "source_row": 107,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N004",
-   "time": 118.0,
+   "time": 2.0,
    "order": null,
+   "source_row": 105,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 10.860076856846318
+  },
+  {
+   "subject": "N004",
+   "time": 4.0,
+   "order": null,
+   "source_row": 106,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 5.603938053415747
+  },
+  {
+   "subject": "N004",
+   "time": 6.0,
+   "order": null,
+   "source_row": 107,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 4.257563688371526
+  },
+  {
+   "subject": "N004",
+   "time": 8.0,
+   "order": -1,
    "source_row": 108,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 18.34374424256576
+   "value": 2.583028835660529
   },
   {
    "subject": "N004",
-   "time": 118.5,
-   "order": null,
+   "time": 8.0,
+   "order": 0,
    "source_row": 109,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 11.946586288305651
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
   },
   {
    "subject": "N004",
-   "time": 119.5,
+   "time": 13.05,
    "order": null,
    "source_row": 110,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 11.321901008610718
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 4.319922118945076
   },
   {
    "subject": "N004",
-   "time": 120.0,
+   "time": 16.0,
    "order": null,
    "source_row": 111,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.2184603128282574
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
   },
   {
    "subject": "N004",
-   "time": 121.5,
+   "time": 24.0,
    "order": null,
    "source_row": 112,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 11.466893980662043
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
   },
   {
    "subject": "N004",
-   "time": 123.5,
+   "time": 32.0,
    "order": null,
    "source_row": 113,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 8.598527207637188
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
   },
   {
    "subject": "N004",
-   "time": 125.5,
+   "time": 37.05,
    "order": null,
    "source_row": 114,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 4.912909548645439
-  },
-  {
-   "subject": "N004",
-   "time": 129.5,
-   "order": null,
-   "source_row": 115,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 3.316898352149806
-  },
-  {
-   "subject": "N004",
-   "time": 141.5,
-   "order": null,
-   "source_row": 116,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 0.7420401624306913
-  },
-  {
-   "subject": "N005",
-   "time": 0.0,
-   "order": null,
-   "source_row": 117,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.706063230342259
+   "value": 4.359788276759915
   },
   {
-   "subject": "N005",
-   "time": 24.0,
+   "subject": "N004",
+   "time": 40.0,
+   "order": null,
+   "source_row": 115,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N004",
+   "time": 48.0,
+   "order": null,
+   "source_row": 116,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N004",
+   "time": 56.0,
+   "order": null,
+   "source_row": 117,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N004",
+   "time": 61.05,
    "order": null,
    "source_row": 118,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.9780212249285327
+   "value": 4.494462509545016
   },
   {
-   "subject": "N005",
-   "time": 48.0,
+   "subject": "N004",
+   "time": 64.0,
    "order": null,
    "source_row": 119,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.9242941947284624
-  },
-  {
-   "subject": "N005",
-   "time": 72.0,
-   "order": null,
-   "source_row": 120,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.9859547164249056
-  },
-  {
-   "subject": "N005",
-   "time": 77.4,
-   "order": 0,
-   "source_row": 121,
    "kind": "dose",
    "administration": "iv",
    "amount": 40.0,
@@ -1192,286 +1177,301 @@
    "duration": 0.5
   },
   {
-   "subject": "N005",
-   "time": 77.9,
+   "subject": "N004",
+   "time": 64.5,
+   "order": null,
+   "source_row": 120,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 20.9885411563864
+  },
+  {
+   "subject": "N004",
+   "time": 65.0,
+   "order": null,
+   "source_row": 121,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 10.96410481718883
+  },
+  {
+   "subject": "N004",
+   "time": 66.0,
    "order": null,
    "source_row": 122,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 11.999974280159794
+   "value": 16.278546271604213
   },
   {
-   "subject": "N005",
-   "time": 78.4,
+   "subject": "N004",
+   "time": 68.0,
    "order": null,
    "source_row": 123,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 9.781015200481185
+   "value": 7.563171366420333
   },
   {
-   "subject": "N005",
-   "time": 79.4,
+   "subject": "N004",
+   "time": 70.0,
    "order": null,
    "source_row": 124,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 7.535490547964695
+   "value": 7.730537317627429
   },
   {
-   "subject": "N005",
-   "time": 81.4,
+   "subject": "N004",
+   "time": 72.0,
    "order": null,
    "source_row": 125,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 5.557261618826281
+   "value": 4.881589339489124
   },
   {
-   "subject": "N005",
-   "time": 83.4,
+   "subject": "N004",
+   "time": 76.0,
    "order": null,
    "source_row": 126,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 4.571905314104517
+   "value": 3.1962403637006647
   },
   {
-   "subject": "N005",
-   "time": 85.4,
-   "order": -1,
+   "subject": "N004",
+   "time": 85.05,
+   "order": null,
    "source_row": 127,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.9981280200747062
+  },
+  {
+   "subject": "N004",
+   "time": 88.0,
+   "order": null,
+   "source_row": 128,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 5.139967947702578
+   "value": 0.42249012748822895
   },
   {
    "subject": "N005",
-   "time": 85.4,
-   "order": 0,
-   "source_row": 128,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N005",
-   "time": 93.4,
-   "order": 0,
+   "time": -64.35,
+   "order": -4,
    "source_row": 129,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
+   "kind": "state_start"
   },
   {
    "subject": "N005",
-   "time": 96.0,
-   "order": null,
+   "time": -64.35,
+   "order": -3,
    "source_row": 130,
+   "kind": "series_event",
+   "series": "BIRTH"
+  },
+  {
+   "subject": "N005",
+   "time": -64.35,
+   "order": -2,
+   "source_row": 131,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 4.092912214262636
+   "value": 3.468312772360031
   },
   {
    "subject": "N005",
-   "time": 101.4,
-   "order": 0,
-   "source_row": 131,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N005",
-   "time": 109.4,
-   "order": 0,
+   "time": -40.35,
+   "order": null,
    "source_row": 132,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.446861461599745
   },
   {
    "subject": "N005",
-   "time": 117.4,
-   "order": 0,
+   "time": -16.35,
+   "order": null,
    "source_row": 133,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.465696949432912
   },
   {
    "subject": "N005",
-   "time": 120.0,
+   "time": 0.0,
    "order": null,
    "source_row": 134,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 4.218957386233364
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
   },
   {
    "subject": "N005",
-   "time": 125.4,
-   "order": 0,
+   "time": 0.5,
+   "order": null,
    "source_row": 135,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 9.126086189136867
   },
   {
    "subject": "N005",
-   "time": 133.4,
-   "order": 0,
+   "time": 1.0,
+   "order": null,
    "source_row": 136,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 11.107862040065477
   },
   {
    "subject": "N005",
-   "time": 141.4,
-   "order": 0,
+   "time": 2.0,
+   "order": null,
    "source_row": 137,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 7.536750542845873
   },
   {
    "subject": "N005",
-   "time": 141.9,
+   "time": 4.0,
    "order": null,
    "source_row": 138,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 10.766303405787827
+   "value": 8.273680695296648
   },
   {
    "subject": "N005",
-   "time": 142.4,
+   "time": 6.0,
    "order": null,
    "source_row": 139,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 11.81804523701691
+   "value": 6.341865976268902
   },
   {
    "subject": "N005",
-   "time": 143.4,
+   "time": 7.65,
    "order": null,
    "source_row": 140,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 10.880388601326583
-  },
-  {
-   "subject": "N005",
-   "time": 144.0,
-   "order": null,
-   "source_row": 141,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 4.3134265043200815
+   "value": 3.7259657570473785
   },
   {
    "subject": "N005",
-   "time": 145.4,
-   "order": null,
-   "source_row": 142,
+   "time": 8.0,
+   "order": -1,
+   "source_row": 141,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 7.182318309969817
+   "value": 5.089549017753135
   },
   {
    "subject": "N005",
-   "time": 147.4,
+   "time": 8.0,
+   "order": 0,
+   "source_row": 142,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N005",
+   "time": 16.0,
    "order": null,
    "source_row": 143,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 7.062383524557079
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
   },
   {
    "subject": "N005",
-   "time": 149.4,
-   "order": null,
-   "source_row": 144,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 4.15160075334486
-  },
-  {
-   "subject": "N005",
-   "time": 153.4,
-   "order": null,
-   "source_row": 145,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 3.417195017275285
-  },
-  {
-   "subject": "N005",
-   "time": 165.4,
-   "order": null,
-   "source_row": 146,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 0.6258336986464038
-  },
-  {
-   "subject": "N006",
-   "time": 0.0,
-   "order": null,
-   "source_row": 147,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.58384122884424
-  },
-  {
-   "subject": "N006",
    "time": 24.0,
    "order": null,
-   "source_row": 148,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.887387246636555
+   "source_row": 144,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
   },
   {
-   "subject": "N006",
+   "subject": "N005",
+   "time": 31.65,
+   "order": null,
+   "source_row": 145,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.114898580295862
+  },
+  {
+   "subject": "N005",
+   "time": 32.0,
+   "order": null,
+   "source_row": 146,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N005",
+   "time": 40.0,
+   "order": null,
+   "source_row": 147,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N005",
    "time": 48.0,
+   "order": null,
+   "source_row": 148,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N005",
+   "time": 55.65,
    "order": null,
    "source_row": 149,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.9744333616791665
+   "value": 3.1167374373375685
   },
   {
-   "subject": "N006",
-   "time": 72.0,
+   "subject": "N005",
+   "time": 56.0,
    "order": null,
    "source_row": 150,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 4.132401750300259
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
   },
   {
-   "subject": "N006",
-   "time": 93.3,
-   "order": 0,
+   "subject": "N005",
+   "time": 64.0,
+   "order": null,
    "source_row": 151,
    "kind": "dose",
    "administration": "iv",
@@ -1480,444 +1480,426 @@
    "duration": 0.5
   },
   {
-   "subject": "N006",
-   "time": 93.8,
+   "subject": "N005",
+   "time": 64.5,
    "order": null,
    "source_row": 152,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 6.722858956975079
+   "value": 21.80472511184235
   },
   {
-   "subject": "N006",
-   "time": 94.3,
+   "subject": "N005",
+   "time": 65.0,
    "order": null,
    "source_row": 153,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 9.154567764177797
+   "value": 23.319824497546275
   },
   {
-   "subject": "N006",
-   "time": 95.3,
+   "subject": "N005",
+   "time": 66.0,
    "order": null,
    "source_row": 154,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 5.898224468427061
+   "value": 15.614643671355564
   },
   {
-   "subject": "N006",
-   "time": 96.0,
+   "subject": "N005",
+   "time": 68.0,
    "order": null,
    "source_row": 155,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 4.066760249820164
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 12.197253441651593
   },
   {
-   "subject": "N006",
-   "time": 97.3,
+   "subject": "N005",
+   "time": 70.0,
    "order": null,
    "source_row": 156,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 3.5599781438255604
+   "value": 8.062773419566932
   },
   {
-   "subject": "N006",
-   "time": 99.3,
+   "subject": "N005",
+   "time": 72.0,
    "order": null,
    "source_row": 157,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 1.6518647809210152
+   "value": 7.273997826997246
   },
   {
-   "subject": "N006",
-   "time": 101.3,
-   "order": -1,
+   "subject": "N005",
+   "time": 76.0,
+   "order": null,
    "source_row": 158,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 1.4808129027275012
+   "value": 3.873271671935583
   },
   {
-   "subject": "N006",
-   "time": 101.3,
-   "order": 0,
-   "source_row": 159,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N006",
-   "time": 109.3,
-   "order": 0,
-   "source_row": 160,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N006",
-   "time": 117.3,
-   "order": 0,
-   "source_row": 161,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N006",
-   "time": 120.0,
+   "subject": "N005",
+   "time": 79.65,
    "order": null,
-   "source_row": 162,
+   "source_row": 159,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 4.500982286433392
+   "value": 3.0573661340145653
+  },
+  {
+   "subject": "N005",
+   "time": 88.0,
+   "order": null,
+   "source_row": 160,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 0.7930237232643317
   },
   {
    "subject": "N006",
-   "time": 125.3,
-   "order": 0,
+   "time": -56.95,
+   "order": -4,
+   "source_row": 161,
+   "kind": "state_start"
+  },
+  {
+   "subject": "N006",
+   "time": -56.95,
+   "order": -3,
+   "source_row": 162,
+   "kind": "series_event",
+   "series": "BIRTH"
+  },
+  {
+   "subject": "N006",
+   "time": -56.95,
+   "order": -2,
    "source_row": 163,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 4.513360855285997
   },
   {
    "subject": "N006",
-   "time": 133.3,
-   "order": 0,
+   "time": -32.95,
+   "order": null,
    "source_row": 164,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 4.501594052102213
   },
   {
    "subject": "N006",
-   "time": 141.3,
-   "order": 0,
+   "time": -8.95,
+   "order": null,
    "source_row": 165,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 4.25280166124463
   },
   {
    "subject": "N006",
-   "time": 144.0,
+   "time": 0.0,
    "order": null,
    "source_row": 166,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 4.772915977949109
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
   },
   {
    "subject": "N006",
-   "time": 149.3,
-   "order": 0,
+   "time": 0.5,
+   "order": null,
    "source_row": 167,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 8.005431661799843
   },
   {
    "subject": "N006",
-   "time": 157.3,
-   "order": 0,
+   "time": 1.0,
+   "order": null,
    "source_row": 168,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 7.131490536404961
   },
   {
    "subject": "N006",
-   "time": 157.8,
+   "time": 2.0,
    "order": null,
    "source_row": 169,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 7.796256937986477
+   "value": 6.136631089929968
   },
   {
    "subject": "N006",
-   "time": 158.3,
+   "time": 4.0,
    "order": null,
    "source_row": 170,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 5.759229389570796
+   "value": 4.131647140768444
   },
   {
    "subject": "N006",
-   "time": 159.3,
+   "time": 6.0,
    "order": null,
    "source_row": 171,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 6.4286466239797235
+   "value": 2.7430438437915865
   },
   {
    "subject": "N006",
-   "time": 161.3,
-   "order": null,
+   "time": 8.0,
+   "order": -1,
    "source_row": 172,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 3.544915454007483
+   "value": 1.5873359741300517
   },
   {
    "subject": "N006",
-   "time": 163.3,
-   "order": null,
+   "time": 8.0,
+   "order": 0,
    "source_row": 173,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 2.0735380907131815
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
   },
   {
    "subject": "N006",
-   "time": 165.3,
+   "time": 15.05,
    "order": null,
    "source_row": 174,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 1.287224785118706
-  },
-  {
-   "subject": "N006",
-   "time": 168.0,
-   "order": null,
-   "source_row": 175,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 4.778841630868468
+   "value": 4.481358004949376
   },
   {
    "subject": "N006",
-   "time": 169.3,
+   "time": 16.0,
+   "order": null,
+   "source_row": 175,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N006",
+   "time": 24.0,
    "order": null,
    "source_row": 176,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 0.4500316522411224
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
   },
   {
    "subject": "N006",
-   "time": 181.3,
+   "time": 32.0,
    "order": null,
    "source_row": 177,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N006",
+   "time": 39.05,
+   "order": null,
+   "source_row": 178,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 4.165919103897425
+  },
+  {
+   "subject": "N006",
+   "time": 40.0,
+   "order": null,
+   "source_row": 179,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N006",
+   "time": 48.0,
+   "order": null,
+   "source_row": 180,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N006",
+   "time": 56.0,
+   "order": null,
+   "source_row": 181,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N006",
+   "time": 63.05,
+   "order": null,
+   "source_row": 182,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.936912688283081
+  },
+  {
+   "subject": "N006",
+   "time": 64.0,
+   "order": null,
+   "source_row": 183,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N006",
+   "time": 64.5,
+   "order": null,
+   "source_row": 184,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 0.019304541912688974
+   "value": 8.000917253970643
+  },
+  {
+   "subject": "N006",
+   "time": 65.0,
+   "order": null,
+   "source_row": 185,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 7.679458219895105
+  },
+  {
+   "subject": "N006",
+   "time": 66.0,
+   "order": null,
+   "source_row": 186,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 8.487781928384697
+  },
+  {
+   "subject": "N006",
+   "time": 68.0,
+   "order": null,
+   "source_row": 187,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 5.024354034389275
+  },
+  {
+   "subject": "N006",
+   "time": 70.0,
+   "order": null,
+   "source_row": 188,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 4.5442633778062005
+  },
+  {
+   "subject": "N006",
+   "time": 72.0,
+   "order": null,
+   "source_row": 189,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 3.2349513326914323
+  },
+  {
+   "subject": "N006",
+   "time": 76.0,
+   "order": null,
+   "source_row": 190,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 1.4248466548607757
+  },
+  {
+   "subject": "N006",
+   "time": 87.05,
+   "order": null,
+   "source_row": 191,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 4.1299887687513674
+  },
+  {
+   "subject": "N006",
+   "time": 88.0,
+   "order": null,
+   "source_row": 192,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 0.09629378299865955
+  },
+  {
+   "subject": "N007",
+   "time": -38.65,
+   "order": -4,
+   "source_row": 193,
+   "kind": "state_start"
+  },
+  {
+   "subject": "N007",
+   "time": -38.65,
+   "order": -3,
+   "source_row": 194,
+   "kind": "series_event",
+   "series": "BIRTH"
+  },
+  {
+   "subject": "N007",
+   "time": -38.65,
+   "order": -2,
+   "source_row": 195,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.403769011842399
+  },
+  {
+   "subject": "N007",
+   "time": -14.65,
+   "order": null,
+   "source_row": 196,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.368546265374773
   },
   {
    "subject": "N007",
    "time": 0.0,
    "order": null,
-   "source_row": 178,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.606904094665585
-  },
-  {
-   "subject": "N007",
-   "time": 24.0,
-   "order": null,
-   "source_row": 179,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.6131054142964367
-  },
-  {
-   "subject": "N007",
-   "time": 48.0,
-   "order": null,
-   "source_row": 180,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.5072538146837786
-  },
-  {
-   "subject": "N007",
-   "time": 72.0,
-   "order": null,
-   "source_row": 181,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.1195780557088737
-  },
-  {
-   "subject": "N007",
-   "time": 81.0,
-   "order": 0,
-   "source_row": 182,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N007",
-   "time": 81.5,
-   "order": null,
-   "source_row": 183,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 10.836515366984365
-  },
-  {
-   "subject": "N007",
-   "time": 82.0,
-   "order": null,
-   "source_row": 184,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 9.02009830229443
-  },
-  {
-   "subject": "N007",
-   "time": 83.0,
-   "order": null,
-   "source_row": 185,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 6.62388543006359
-  },
-  {
-   "subject": "N007",
-   "time": 85.0,
-   "order": null,
-   "source_row": 186,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 5.145344502962507
-  },
-  {
-   "subject": "N007",
-   "time": 87.0,
-   "order": null,
-   "source_row": 187,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 5.499668304676942
-  },
-  {
-   "subject": "N007",
-   "time": 89.0,
-   "order": -1,
-   "source_row": 188,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 4.688934847984047
-  },
-  {
-   "subject": "N007",
-   "time": 89.0,
-   "order": 0,
-   "source_row": 189,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N007",
-   "time": 96.0,
-   "order": null,
-   "source_row": 190,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.179878807803441
-  },
-  {
-   "subject": "N007",
-   "time": 97.0,
-   "order": 0,
-   "source_row": 191,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N007",
-   "time": 105.0,
-   "order": 0,
-   "source_row": 192,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N007",
-   "time": 113.0,
-   "order": 0,
-   "source_row": 193,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N007",
-   "time": 120.0,
-   "order": null,
-   "source_row": 194,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.2999528803121483
-  },
-  {
-   "subject": "N007",
-   "time": 121.0,
-   "order": 0,
-   "source_row": 195,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N007",
-   "time": 129.0,
-   "order": 0,
-   "source_row": 196,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N007",
-   "time": 137.0,
-   "order": 0,
    "source_row": 197,
    "kind": "dose",
    "administration": "iv",
@@ -1927,18 +1909,63 @@
   },
   {
    "subject": "N007",
-   "time": 144.0,
+   "time": 0.5,
    "order": null,
    "source_row": 198,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.355411916559677
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 10.234059764106032
   },
   {
    "subject": "N007",
-   "time": 145.0,
-   "order": 0,
+   "time": 1.0,
+   "order": null,
    "source_row": 199,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 8.141929815546389
+  },
+  {
+   "subject": "N007",
+   "time": 2.0,
+   "order": null,
+   "source_row": 200,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 7.857553527786521
+  },
+  {
+   "subject": "N007",
+   "time": 4.0,
+   "order": null,
+   "source_row": 201,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 6.8389093555105225
+  },
+  {
+   "subject": "N007",
+   "time": 6.0,
+   "order": null,
+   "source_row": 202,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 4.47814985709928
+  },
+  {
+   "subject": "N007",
+   "time": 8.0,
+   "order": -1,
+   "source_row": 203,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 3.7034023781262944
+  },
+  {
+   "subject": "N007",
+   "time": 8.0,
+   "order": 0,
+   "source_row": 204,
    "kind": "dose",
    "administration": "iv",
    "amount": 40.0,
@@ -1947,107 +1974,70 @@
   },
   {
    "subject": "N007",
-   "time": 145.5,
-   "order": null,
-   "source_row": 200,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 14.899508969460582
-  },
-  {
-   "subject": "N007",
-   "time": 146.0,
-   "order": null,
-   "source_row": 201,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 20.78450042062487
-  },
-  {
-   "subject": "N007",
-   "time": 147.0,
-   "order": null,
-   "source_row": 202,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 16.953605182839592
-  },
-  {
-   "subject": "N007",
-   "time": 149.0,
-   "order": null,
-   "source_row": 203,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 11.865547203386086
-  },
-  {
-   "subject": "N007",
-   "time": 151.0,
-   "order": null,
-   "source_row": 204,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 10.781342080956113
-  },
-  {
-   "subject": "N007",
-   "time": 153.0,
+   "time": 9.35,
    "order": null,
    "source_row": 205,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 10.11624456922533
-  },
-  {
-   "subject": "N007",
-   "time": 157.0,
-   "order": null,
-   "source_row": 206,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 5.8677596951856525
-  },
-  {
-   "subject": "N007",
-   "time": 168.0,
-   "order": null,
-   "source_row": 207,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.381147452074301
+   "value": 3.51493015237877
   },
   {
    "subject": "N007",
-   "time": 169.0,
+   "time": 16.0,
    "order": null,
-   "source_row": 208,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 1.9634646246208962
+   "source_row": 206,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
   },
   {
-   "subject": "N008",
-   "time": 0.0,
+   "subject": "N007",
+   "time": 24.0,
+   "order": null,
+   "source_row": 207,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N007",
+   "time": 32.0,
+   "order": null,
+   "source_row": 208,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N007",
+   "time": 33.35,
    "order": null,
    "source_row": 209,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.4671752631242128
+   "value": 3.4597178119484666
   },
   {
-   "subject": "N008",
-   "time": 24.0,
+   "subject": "N007",
+   "time": 40.0,
    "order": null,
    "source_row": 210,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 3.6131960089262143
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
   },
   {
-   "subject": "N008",
-   "time": 28.4,
-   "order": 0,
+   "subject": "N007",
+   "time": 48.0,
+   "order": null,
    "source_row": 211,
    "kind": "dose",
    "administration": "iv",
@@ -2056,64 +2046,164 @@
    "duration": 0.5
   },
   {
-   "subject": "N008",
-   "time": 28.9,
+   "subject": "N007",
+   "time": 56.0,
    "order": null,
    "source_row": 212,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 11.589796369768033
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
   },
   {
-   "subject": "N008",
-   "time": 29.4,
+   "subject": "N007",
+   "time": 57.35,
    "order": null,
    "source_row": 213,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 10.072026131638278
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.2120164905982667
   },
   {
-   "subject": "N008",
-   "time": 30.4,
+   "subject": "N007",
+   "time": 64.0,
    "order": null,
    "source_row": 214,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 7.306314069835795
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
   },
   {
-   "subject": "N008",
-   "time": 32.4,
+   "subject": "N007",
+   "time": 64.5,
    "order": null,
    "source_row": 215,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 4.444381725824837
+   "value": 13.681854019219758
   },
   {
-   "subject": "N008",
-   "time": 34.4,
+   "subject": "N007",
+   "time": 65.0,
    "order": null,
    "source_row": 216,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 3.2212228305543684
+   "value": 15.033727239540422
   },
   {
-   "subject": "N008",
-   "time": 36.4,
-   "order": -1,
+   "subject": "N007",
+   "time": 66.0,
+   "order": null,
    "source_row": 217,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 2.100431659755316
+   "value": 15.279274941534336
+  },
+  {
+   "subject": "N007",
+   "time": 68.0,
+   "order": null,
+   "source_row": 218,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 7.548392122964559
+  },
+  {
+   "subject": "N007",
+   "time": 70.0,
+   "order": null,
+   "source_row": 219,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 7.637253751598262
+  },
+  {
+   "subject": "N007",
+   "time": 72.0,
+   "order": null,
+   "source_row": 220,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 4.715635831918399
+  },
+  {
+   "subject": "N007",
+   "time": 76.0,
+   "order": null,
+   "source_row": 221,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 2.9573635902509654
+  },
+  {
+   "subject": "N007",
+   "time": 81.35,
+   "order": null,
+   "source_row": 222,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.433339544689169
+  },
+  {
+   "subject": "N007",
+   "time": 88.0,
+   "order": null,
+   "source_row": 223,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 0.6448764980847461
   },
   {
    "subject": "N008",
-   "time": 36.4,
-   "order": 0,
-   "source_row": 218,
+   "time": -70.15,
+   "order": -4,
+   "source_row": 224,
+   "kind": "state_start"
+  },
+  {
+   "subject": "N008",
+   "time": -70.15,
+   "order": -3,
+   "source_row": 225,
+   "kind": "series_event",
+   "series": "BIRTH"
+  },
+  {
+   "subject": "N008",
+   "time": -70.15,
+   "order": -2,
+   "source_row": 226,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.382304563522736
+  },
+  {
+   "subject": "N008",
+   "time": -46.15,
+   "order": null,
+   "source_row": 227,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.4239996284090712
+  },
+  {
+   "subject": "N008",
+   "time": -22.15,
+   "order": null,
+   "source_row": 228,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.1007571056147887
+  },
+  {
+   "subject": "N008",
+   "time": 0.0,
+   "order": null,
+   "source_row": 229,
    "kind": "dose",
    "administration": "iv",
    "amount": 40.0,
@@ -2122,9 +2212,125 @@
   },
   {
    "subject": "N008",
-   "time": 44.4,
+   "time": 0.5,
+   "order": null,
+   "source_row": 230,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 10.237665172506116
+  },
+  {
+   "subject": "N008",
+   "time": 1.0,
+   "order": null,
+   "source_row": 231,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 9.946835077128277
+  },
+  {
+   "subject": "N008",
+   "time": 1.85,
+   "order": null,
+   "source_row": 232,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.1661222209440685
+  },
+  {
+   "subject": "N008",
+   "time": 2.0,
+   "order": null,
+   "source_row": 233,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 6.570810350742099
+  },
+  {
+   "subject": "N008",
+   "time": 4.0,
+   "order": null,
+   "source_row": 234,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 5.236182982824787
+  },
+  {
+   "subject": "N008",
+   "time": 6.0,
+   "order": null,
+   "source_row": 235,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 5.5416251938149035
+  },
+  {
+   "subject": "N008",
+   "time": 8.0,
+   "order": -1,
+   "source_row": 236,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 4.238996319916556
+  },
+  {
+   "subject": "N008",
+   "time": 8.0,
    "order": 0,
-   "source_row": 219,
+   "source_row": 237,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N008",
+   "time": 16.0,
+   "order": null,
+   "source_row": 238,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N008",
+   "time": 24.0,
+   "order": null,
+   "source_row": 239,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N008",
+   "time": 25.85,
+   "order": null,
+   "source_row": 240,
+   "kind": "covariate_measurement",
+   "covariate": "BW",
+   "value": 3.1860776281129892
+  },
+  {
+   "subject": "N008",
+   "time": 32.0,
+   "order": null,
+   "source_row": 241,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N008",
+   "time": 40.0,
+   "order": null,
+   "source_row": 242,
    "kind": "dose",
    "administration": "iv",
    "amount": 40.0,
@@ -2135,16 +2341,27 @@
    "subject": "N008",
    "time": 48.0,
    "order": null,
-   "source_row": 220,
+   "source_row": 243,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 40.0,
+   "rate": 80.0,
+   "duration": 0.5
+  },
+  {
+   "subject": "N008",
+   "time": 49.85,
+   "order": null,
+   "source_row": 244,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.7341578419669026
+   "value": 3.1132959725121134
   },
   {
    "subject": "N008",
-   "time": 52.4,
-   "order": 0,
-   "source_row": 221,
+   "time": 56.0,
+   "order": null,
+   "source_row": 245,
    "kind": "dose",
    "administration": "iv",
    "amount": 40.0,
@@ -2153,9 +2370,9 @@
   },
   {
    "subject": "N008",
-   "time": 60.4,
-   "order": 0,
-   "source_row": 222,
+   "time": 64.0,
+   "order": null,
+   "source_row": 246,
    "kind": "dose",
    "administration": "iv",
    "amount": 40.0,
@@ -2164,137 +2381,84 @@
   },
   {
    "subject": "N008",
-   "time": 68.4,
-   "order": 0,
-   "source_row": 223,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
+   "time": 64.5,
+   "order": null,
+   "source_row": 247,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 18.893052324105888
+  },
+  {
+   "subject": "N008",
+   "time": 65.0,
+   "order": null,
+   "source_row": 248,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 15.383242769440212
+  },
+  {
+   "subject": "N008",
+   "time": 66.0,
+   "order": null,
+   "source_row": 249,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 15.332128872883434
+  },
+  {
+   "subject": "N008",
+   "time": 68.0,
+   "order": null,
+   "source_row": 250,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 8.149766736913353
+  },
+  {
+   "subject": "N008",
+   "time": 70.0,
+   "order": null,
+   "source_row": 251,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 7.2707337078407015
   },
   {
    "subject": "N008",
    "time": 72.0,
    "order": null,
-   "source_row": 224,
+   "source_row": 252,
+   "kind": "observation",
+   "endpoint": "pk.CONC",
+   "value": 5.336987210848657
+  },
+  {
+   "subject": "N008",
+   "time": 73.85,
+   "order": null,
+   "source_row": 253,
    "kind": "covariate_measurement",
    "covariate": "BW",
-   "value": 3.9306970341619043
+   "value": 2.87266195202231
   },
   {
    "subject": "N008",
-   "time": 76.4,
-   "order": 0,
-   "source_row": 225,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N008",
-   "time": 84.4,
-   "order": 0,
-   "source_row": 226,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N008",
-   "time": 92.4,
-   "order": 0,
-   "source_row": 227,
-   "kind": "dose",
-   "administration": "iv",
-   "amount": 40.0,
-   "rate": 80.0,
-   "duration": 0.5
-  },
-  {
-   "subject": "N008",
-   "time": 92.9,
+   "time": 76.0,
    "order": null,
-   "source_row": 228,
+   "source_row": 254,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 8.939072716745907
+   "value": 2.6003566192893692
   },
   {
    "subject": "N008",
-   "time": 93.4,
+   "time": 88.0,
    "order": null,
-   "source_row": 229,
+   "source_row": 255,
    "kind": "observation",
    "endpoint": "pk.CONC",
-   "value": 9.760760825987438
-  },
-  {
-   "subject": "N008",
-   "time": 94.4,
-   "order": null,
-   "source_row": 230,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 8.781573029309184
-  },
-  {
-   "subject": "N008",
-   "time": 96.0,
-   "order": null,
-   "source_row": 231,
-   "kind": "covariate_measurement",
-   "covariate": "BW",
-   "value": 4.007878848336268
-  },
-  {
-   "subject": "N008",
-   "time": 96.4,
-   "order": null,
-   "source_row": 232,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 5.429679302357672
-  },
-  {
-   "subject": "N008",
-   "time": 98.4,
-   "order": null,
-   "source_row": 233,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 2.6789094493989403
-  },
-  {
-   "subject": "N008",
-   "time": 100.4,
-   "order": null,
-   "source_row": 234,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 1.8023908039350969
-  },
-  {
-   "subject": "N008",
-   "time": 104.4,
-   "order": null,
-   "source_row": 235,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 0.7000078257034837
-  },
-  {
-   "subject": "N008",
-   "time": 116.4,
-   "order": null,
-   "source_row": 236,
-   "kind": "observation",
-   "endpoint": "pk.CONC",
-   "value": 0.027066359362874853
+   "value": 0.7094322660711698
   }
  ]
 }

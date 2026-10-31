@@ -11,8 +11,15 @@ solve and its derivatives, overlapping pathways, sparse-design identification an
 Krzyzanski et al. (2019, AAPS J 21:68) model paracetamol in neonates with body weight both a
 measured covariate and a dynamic process. This example follows its joint construction:
 
-- **Weight:** `dBW/dt = KIN_i - KOUT BW`, `BW(0) = BW0_i`, with log-normal random effects on the
-  birth weight and on the input rate, measured with additive error.
+- **Weight:** the paper's turnover model with rates that vary with postnatal age `t`:
+  `dBW/dt = kin(t) - kout(t) BW` from `BW(0) = BW0_i` at birth, with
+  `kin(t) = H(t - TLAG_i) KINBASE_i exp(KINPNA t)` and
+  `kout(t) = KOUTMAX t^HILL / (T50^HILL + t^HILL) + KOUTBASE exp(KOUTPNA t)`. Log-normal random
+  effects act on the birth weight, the input rate and the lag `TLAG_i = TLAGV exp(ETA_TLAG)`;
+  weight is measured with additive error.
+- **Time:** each subject's own axis starts at the first dose. Birth is a `BIRTH` marker 24 to 96 h
+  earlier, where the subject's state starts (issue #303's signed timeline), and the weight child
+  reads its age as `time_since` that marker.
 - **PK:** one compartment, `dA/dt = I(t) - CL(t)/V(t) A`, with
   `CL(t) = CL0 (BW(t)/3.226)^BWCL exp(eta_CL)` and `V(t) = V0 (BW(t)/3.226)^BWV exp(eta_V)`,
   proportional error.
@@ -20,43 +27,58 @@ measured covariate and a dynamic process. This example follows its joint constru
   birth.
 - **Sampling:** concentrations at 0.5 to 8 h after the first dose and at 0.5 to 24 h after the
   last.
-- **Values:** CL0, V0, BWCL, BWV, the PK variances and both errors are the paper's estimates; W0
-  and the birth-weight variance are its weight model's; Omega is diagonal, as in the paper.
+- **Values:** CL0, V0, BWCL, BWV, the PK variances and both errors are the paper's estimates; the
+  weight model's values and its birth-weight, input-rate and lag variances are its Table III; Omega
+  is diagonal, as in the paper.
 
 The model is a composition (`fixtures/weight_pk/weight_pk.composition.json`, issue #34). A weight
 child's output drives the PK child's weight input, and `mantra compose` flattens the two into one
 `generic_ode`. Its `frem` trajectory declares the weight state, its measurement endpoint, its
-random effects, its window and the structural pathway (`pk.BWCL`, `pk.BWV`). The PK child alone,
-reading weight as data, is the control.
+random effects, its time origin (each subject's state start, `{"anchor": "state_start"}`), its
+window and the structural pathway (`pk.BWCL`, `pk.BWV`). The PK child alone, reading weight as
+data, is the control.
+
+The input's switch at `TLAG_i` is a jump in the dynamics whose instant moves with `ETA_TLAG`. A
+weight's prediction then has a kink in that instant where it crosses the weight's time, and the
+daily weights sit at 24 and 48 h, next to the paper's 48 h lag: a subject's conditional mode can
+sit at that kink with a one-sided curvature. The FREM package therefore declares the switch's
+smoothing (`"smoothing": {"width": 6, "unit": "h"}`, issue #303), the step averaged over a 6-hour
+window, an approximation of the paper's model. The simulator uses the paper's exact switch, and the
+same package without the smoothing is fitted beside it as a control. Smoothing moves a weight by
+under 0.1%, against a measurement error SD of `0.1345` kg ([exactness](exactness/README.md)).
 
 **Simplified:**
 
-- **Constant rates.** The paper's input and loss rates vary with time (a delayed, exponentially
-  growing `k_in(t)` and a saturating `k_out(t)`, giving the postnatal weight dip and regain).
-  Here they are constant: the grammar has no time leaf (issue #303 adds one), and a clock state
-  would be another state the trajectory reads, which a trajectory may not. `KIN` and `KOUT` are chosen for a gain of
-  about 30 g a day.
 - **No covariates on the weight model.** The paper's gestational age, sex and delivery mode are
-  left out.
-- **Time from birth.** The paper's time-since-dose with postnatal age is replaced by time from
-  birth.
-- **Held parameters.** `KOUT` is held, as the paper fixed most of its weight model: over a week the
-  weight is nearly linear, and `KIN` and `KOUT` are hardly told apart. The reference weight is
-  held.
+  left out; every subject has the vaginal-delivery lag.
+- **Fewer weight random effects.** The paper's random effects on `KOUTMAX`, `KOUTBASE` and `T50`
+  are left out.
+- **Held parameters.** As in the paper, which took its weight model from an earlier study, the
+  rates' shape parameters (`KINPNA`, `KOUTMAX`, `KOUTBASE`, `KOUTPNA`, `T50`, `HILL`, `TLAGV`), the
+  lag's variance and the input rate's variance are held. Under the paper's rates the input is zero
+  for the first two days and small after them, so the weights carry little information about its
+  variance. The reference weight is held. Held parameters are left out of every
+  derivative (issue #320).
+- **`KOUTBASE`.** The paper's Table III prints `koutbase` as `4.82e-7 1/h`, with a footnote that
+  its code carried it as `0.0001 theta`. This example uses the printed value. The two readings put a
+  weight within 2% of each other over this design ([exactness](exactness/README.md); they part
+  after about a week, where `exp(KOUTPNA t)` takes over); under neither does the weight regain its birth value within the sampling window, so
+  the paper's dip and regain is not reproduced here.
 
-The data are synthetic, from `validation/scripts/frem_weight_pk.py`. Weight comes from its closed
-form; the concentrations come from scipy's DOP853 method at a relative tolerance of `1e-12`. No
-code is shared with the engine. The full run on this page (at `e2b496ae`) integrated them with
-scipy's Radau method at `1e-10`, which moved its results in the last digits from one process to
-the next; the two agree to about `1e-10` relative.
+The data are synthetic, from `validation/scripts/frem_weight_pk.py`: weight and concentration
+integrated together by scipy's DOP853 method at a relative tolerance of `1e-12`, piece by piece
+between birth, the switch, each infusion's start and end, and each record. No code is shared with
+the engine. The same script writes the fixtures the exactness checks read (`--check` fails when a
+committed one differs).
 
 ## The arms
 
-Every replicate is fitted four ways with the default `Rtr` and its default uncertainty:
+Every replicate is fitted five ways with the default `Rtr` and its default uncertainty:
 
 | arm | model | weight is |
 |---|---|---|
-| joint (FREM) | the composition with its `frem` trajectory | a trajectory measured with error, fitted with the PK |
+| joint (FREM) | the composition with its `frem` trajectory, switch smoothed | a trajectory measured with error, fitted with the PK |
+| joint, exact switch | the same package without the smoothing, on the first 20 replicates of each scenario | the same, with the data's own switch (a control) |
 | baseline only | the PK child | the last weight at or before the first dose, constant |
 | interpolation | the PK child, `smooth` linear imputation | the measured weights, interpolated and read as known |
 | plug-in (ipp) | `mantra compose-stage ipp` | each subject's weight trajectory at its empirical Bayes modes from a weight-only fit, frozen |
@@ -65,8 +87,7 @@ Scenarios:
 - **rich:** a weight every day from birth.
 - **sparse:** birth and the first dose, the paper's design. With two weights per subject, the
   weight variances and the measurement error are not identified apart (the exactness page's
-  identification section). The sparse scenario therefore holds the input rate's variance at its
-  value, as the paper did. Its interpolation arm is its baseline arm: with no weight after the
+  identification section); the input rate's variance is held in both scenarios. Its interpolation arm is its baseline arm: with no weight after the
   first dose, the interpolated weight is the first-dose weight over every concentration. The two
   arms fit the same model by different paths (a constant against a series), and their mean
   estimates agree to within `1e-5`, relative.
@@ -314,8 +335,8 @@ No fit failed.
 
 ## What is not here
 
-- No time-varying rates (above), and no treatment-driven weight change or feedback from the
-  response: compilation refuses both by name.
+- No treatment-driven weight change or feedback from the response: compilation refuses both by
+  name.
 - Not a comparison with the paper's estimates: its data are not public.
 - No claim that the joint model estimates better than a two-stage plug-in in general: here it
   does not. The baseline and interpolation controls show where measured-with-error weights bias

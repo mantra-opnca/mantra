@@ -140,7 +140,7 @@ part of a signature.
 |---|---|---:|---:|---:|---:|
 | exact | same times, kinds and endpoints | 83% | 81% | 78% | 88 of 116 |
 | topology | same kinds and endpoints | 96% | 95% | 90% | 104 of 116 |
-| length | same lowered record count | 99% | 98% | 94% | 110 of 116 |
+| length | same lowered record count | 99% | 98% | 94% | 111 of 116 |
 <!-- generated:census-summary:end -->
 
 ![Share of subjects in whole 4-lane groups, by bucket level](assets/shape_census_coverage.svg)
@@ -1744,8 +1744,8 @@ The subjects of the 219 checked-in event fixtures that load, as compiled from th
 
 | Stream | Asked for by | Subjects that are it as they stand | Their records | Fixtures where every subject is |
 |---|---|---:|---:|---:|
-| every dose lowered | every kernel but those below | 261 of 5,313 | 3,392 of 107,895 | 11 of 219 |
-| doses kept whole | a model that resolves doses at execution; an absorption history | 4,026 of 5,313 | 98,124 of 107,895 | 192 of 219 |
+| every dose lowered | every kernel but those below | 261 of 5,313 | 3,392 of 107,914 | 11 of 219 |
+| doses kept whole | a model that resolves doses at execution; an absorption history | 4,018 of 5,313 | 97,887 of 107,914 | 191 of 219 |
 <!-- generated:streams-in-place:end -->
 
 How to read it:
@@ -1764,7 +1764,7 @@ How to read it:
   kernel that reads an absorption history step through the document's own records, and a subject
   with no declared-value record is that stream as it stands. The row counts every subject that would
   be, whichever model it is fitted with, and most are fitted with a model that asks for the lowered
-  stream. It is 192 of 219 fixtures and 4,026 of 5,313 subjects; of the 1,287 subjects that are not,
+  stream. It is 191 of 219 fixtures and 4,018 of 5,313 subjects; of the 1,295 subjects that are not,
   600 are the virtual population of `validation/pediatric_ads`, each subject of which carries
   covariate values.
 <!-- r-pediatric:end -->
@@ -1976,8 +1976,8 @@ The table `lane_passes::LANE_CAPABILITIES`, which the dispatch reads, with the 3
 | `one_compartment_zero_order_elimination` | all | runs on the lane loop | `bolus_dose` | 2 |
 | `transit_absorption_linear` | all | no lane form: each read-out sums over a dose history | none | 5 |
 | `matrix_exponential` | all | runs on the lane loop; a closure takes its fourth-order pass in lanes and not its second-order pass, which was measured slower in lanes (section 11) | `bolus_dose`, `extravascular_dose`, `infusion_start`, `infusion_stop`, `extravascular_infusion_start`, `extravascular_infusion_stop` | 8 |
-| `generic_ode` | integrated (not proved affine in its state, or kept on the integrator) | no lane form yet: an adaptive integrator (stage 5) | none | 57 |
-| `generic_ode` | proved affine in its state (the matrix-exponential backend, issue #139) | no lane form: a backend compilation infers (the matrix exponential past three peripherals, issue #92, or for a generic_ode proved affine, issue #139) runs the scalar loop | none | 35 |
+| `generic_ode` | integrated (not proved affine in its state, or kept on the integrator) | no lane form yet: an adaptive integrator (stage 5) | none | 58 |
+| `generic_ode` | proved affine in its state (the matrix-exponential backend, issue #139) | no lane form: a backend compilation infers (the matrix exponential past three peripherals, issue #92, or for a generic_ode proved affine, issue #139) runs the scalar loop | none | 34 |
 
 For a kernel on the lane loop:
 

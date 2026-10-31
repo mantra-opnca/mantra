@@ -9,8 +9,9 @@ The exactness page (`validation/frem/longitudinal/exactness/README.md`, every co
 oracle subject's term within `1e-10`, its mode within `1e-8` and its posterior covariance within
 `1e-9`; both prediction modes' means within `1e-8` of the oracle's posterior predictive and their
 variances within the 10% Monte Carlo tolerance; the prospective report unchanged by moving every
-later value and the retrospective one changed; the engine's weight within `1e-8` and its
-concentration within `1e-5` of the independent integration; the closure's gradient and Hessian
+later value and the retrospective one changed; each weight package's weight within `1e-6` and
+its concentration within `1e-5` of the independent integration, the smoothed package against the
+simulator's smoothed switch and the exact one against its exact switch; the closure's gradient and Hessian
 within `1e-4` of central differences; the flat trajectory's pathways a null and refused, the
 sloped one's separable; the one-time and two-time measurement designs not identified, the repeated
 and three-time ones identified; and every refusal named.
@@ -38,7 +39,8 @@ from readme_blocks import table as aligned_table  # noqa: E402
 
 TITLE = "Longitudinal FREM: the weight/paracetamol example (issue #212, Stage 2)"
 FULL_RECIPE = "frem-longitudinal-recovery"
-ARM_LABELS = {"joint": "joint (FREM)", "baseline": "baseline only", "interpolation": "interpolation",
+ARM_LABELS = {"joint": "joint (FREM)", "joint_exact": "joint, exact switch",
+              "baseline": "baseline only", "interpolation": "interpolation",
               "plug_in": "plug-in (ipp)"}
 
 
@@ -90,21 +92,47 @@ def exactness_blocks(r):
         f"**{'yes' if p['prospective_unchanged_by_later_values'] else 'no'}**. The same change moves "
         f"the retrospective report: **{'yes' if p['retrospective_changed_by_later_values'] else 'no'}**.")
     i = r["integration"]
-    need(i["largest_weight_relative_error"] <= 1e-8, "the engine's weight is off the closed form")
-    need(i["largest_concentration_relative_error"] <= 1e-5, "the engine's concentration is off Radau")
+    x = i["exact_switch"]
+    for label, w, c in [("smoothed", i["largest_weight_relative_error"],
+                         i["largest_concentration_relative_error"]),
+                        ("exact-switch", x["largest_weight_relative_error"],
+                         x["largest_concentration_relative_error"])]:
+        need(w <= 1e-6, f"the {label} package's weight is off the independent integration")
+        need(c <= 1e-5, f"the {label} package's concentration is off the independent integration")
     d = r["derivatives"]
     need(d["largest_gradient_relative_error"] <= 1e-4, "the closure's gradient is off")
     need(d["largest_hessian_error_over_scale"] <= 1e-4, "the closure's Hessian is off")
     blocks["integration"] = table(
         ["check", "subjects", "records or coordinates", "largest error"],
-        [["weight against its closed form (relative)", str(i["subjects"]), str(i["records"]),
-          g(i["largest_weight_relative_error"], ".2g")],
-         ["concentration against scipy Radau, rtol 1e-10 (relative)", str(i["subjects"]),
+        [["weight, smoothed switch, against scipy DOP853 (relative)", str(i["subjects"]),
+          str(i["records"]), g(i["largest_weight_relative_error"], ".2g")],
+         ["concentration, smoothed switch, against scipy DOP853 (relative)", str(i["subjects"]),
           str(i["records"]), g(i["largest_concentration_relative_error"], ".2g")],
+         ["weight, exact switch, against scipy DOP853 (relative)", str(i["subjects"]),
+          str(i["records"]), g(x["largest_weight_relative_error"], ".2g")],
+         ["concentration, exact switch, against scipy DOP853 (relative)", str(i["subjects"]),
+          str(i["records"]), g(x["largest_concentration_relative_error"], ".2g")],
          ["closure gradient against central differences (relative)", str(d["subjects"]),
           str(len(d["coordinates"])), g(d["largest_gradient_relative_error"], ".2g")],
          ["closure Hessian against differences of the gradient (over its largest entry)",
           str(d["subjects"]), str(len(d["coordinates"])), g(d["largest_hessian_error_over_scale"], ".2g")]])
+    sim = r["simulator"]
+    need(sim["smoothing"]["relative"] <= 1e-3,
+         "the page states the declared smoothing moves a weight by under 0.1%")
+    need(sim["koutbase"]["relative"] <= 0.02,
+         "the page states the two koutbase readings put a weight within 2%")
+    need(sim["no_regain"]["printed"] and sim["no_regain"]["scaled"],
+         "the page states the weight regains its birth value under neither reading")
+    blocks["simulator"] = table(
+        ["the simulator's weight, at the truth", "largest difference (kg)",
+         "largest difference (relative)"],
+        [[f"declared smoothing of the switch ({sim['smoothing_width_h']:g} h) against the exact "
+          "switch", g(sim["smoothing"]["kg"], ".2g"), g(sim["smoothing"]["relative"], ".2g")],
+         [f"`koutbase` {sim['koutbase_readings']['scaled']:g} against "
+          f"{sim['koutbase_readings']['printed']:g} 1/h", g(sim["koutbase"]["kg"], ".2g"),
+          g(sim["koutbase"]["relative"], ".2g")]]) + (
+        "\n\nUnder either reading every subject's lightest weight is its last one: the weight "
+        "does not regain its birth value within the sampling window.")
     o = r["overlap"]["trajectories"]
     need(o[0]["outcome"] == "null" and o[0]["refusal"], "the flat trajectory is not refused")
     need(o[1]["outcome"] == "separable" and not o[1]["refusal"], "the sloped trajectory is refused")

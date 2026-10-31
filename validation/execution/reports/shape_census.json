@@ -10271,63 +10271,64 @@
       "fixture": "validation/frem/longitudinal/fixtures/weight_pk/weight_pk.events.json",
       "in_place": {
         "doses_whole": {
-          "records": 237,
-          "subjects": 8
+          "records": 0,
+          "subjects": 0
         },
         "lowered": {
           "records": 0,
           "subjects": 0
         },
-        "source_records": 237
+        "source_records": 256
       },
       "kind_counts": {
         "infusion_start": 72,
         "infusion_stop": 72,
-        "observation": 165
+        "observation": 168,
+        "state_start": 8
       },
       "length": {
-        "buckets": 4,
+        "buckets": 3,
         "coverage": {
           "lanes_2": {
-            "record_share": 0.7572815533980582,
-            "subject_share": 0.75
+            "record_share": 1.0,
+            "subject_share": 1.0
           },
           "lanes_4": {
-            "record_share": 0.0,
-            "subject_share": 0.0
+            "record_share": 0.5,
+            "subject_share": 0.5
           },
           "lanes_8": {
             "record_share": 0.0,
             "subject_share": 0.0
           }
         },
-        "largest_bucket": 3,
-        "singleton_buckets": 1
+        "largest_bucket": 4,
+        "singleton_buckets": 0
       },
-      "lowered_records": 309,
+      "lowered_records": 320,
       "records_per_subject": {
-        "max": 40,
-        "mean": 38.625,
-        "min": 37
+        "max": 41,
+        "mean": 40.0,
+        "min": 39
       },
       "sorted_packing": {
         "lanes_2": {
-          "padding_per_record": 0.003236245954692557
+          "padding_per_record": 0.0
         },
         "lanes_4": {
-          "padding_per_record": 0.009708737864077669
+          "padding_per_record": 0.0125
         },
         "lanes_8": {
-          "padding_per_record": 0.03559870550161812
+          "padding_per_record": 0.025
         }
       },
       "subjects": 8,
       "topology": {
-        "buckets": 8,
+        "buckets": 7,
         "coverage": {
           "lanes_2": {
-            "record_share": 0.0,
-            "subject_share": 0.0
+            "record_share": 0.24375,
+            "subject_share": 0.25
           },
           "lanes_4": {
             "record_share": 0.0,
@@ -10338,8 +10339,8 @@
             "subject_share": 0.0
           }
         },
-        "largest_bucket": 1,
-        "singleton_buckets": 8
+        "largest_bucket": 2,
+        "singleton_buckets": 6
       }
     },
     {

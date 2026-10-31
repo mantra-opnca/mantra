@@ -1,0 +1,699 @@
+{
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": {
+  "id": "neonate-weight-paracetamol-frem-exact-switch",
+  "parameters": [
+   {
+    "id": "wt.W0",
+    "value": 3.61,
+    "unit": {
+     "symbol": "kg"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "wt.KINBASE",
+    "value": 0.00173,
+    "unit": {
+     "symbol": "kg/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "wt.KINPNA",
+    "value": 0.00479,
+    "unit": {
+     "symbol": "1/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "wt.KOUTMAX",
+    "value": 0.00199,
+    "unit": {
+     "symbol": "1/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "wt.KOUTBASE",
+    "value": 4.82e-07,
+    "unit": {
+     "symbol": "1/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "wt.KOUTPNA",
+    "value": 0.0448,
+    "unit": {
+     "symbol": "1/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "wt.T50",
+    "value": 46.3,
+    "unit": {
+     "symbol": "h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "wt.HILL",
+    "value": 5.98,
+    "unit": {
+     "symbol": "1"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "wt.TLAGV",
+    "value": 48.0,
+    "unit": {
+     "symbol": "h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "wt.SIGMA_BW",
+    "value": 0.1345,
+    "unit": {
+     "symbol": "kg"
+    },
+    "domain": "positive",
+    "role": "residual"
+   },
+   {
+    "id": "pk.CL0",
+    "value": 0.556,
+    "unit": {
+     "symbol": "L/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "pk.V0",
+    "value": 3.51,
+    "unit": {
+     "symbol": "L"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "pk.BWCL",
+    "value": 1.67,
+    "unit": {
+     "symbol": "1"
+    },
+    "domain": "real",
+    "role": "structural"
+   },
+   {
+    "id": "pk.BWV",
+    "value": 1.11,
+    "unit": {
+     "symbol": "1"
+    },
+    "domain": "real",
+    "role": "structural"
+   },
+   {
+    "id": "pk.BWREF",
+    "value": 3.226,
+    "unit": {
+     "symbol": "kg"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "pk.SIGMA_PROP",
+    "value": 0.166,
+    "unit": {
+     "symbol": "1"
+    },
+    "domain": "positive",
+    "role": "residual"
+   }
+  ],
+  "random_effects": [
+   {
+    "id": "IIV",
+    "effects": [
+     "wt.ETA_BW0",
+     "wt.ETA_KIN",
+     "wt.ETA_TLAG",
+     "pk.ETA_CL",
+     "pk.ETA_V"
+    ],
+    "covariance": [
+     [
+      0.00962,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0841,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.01,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0925,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0315
+     ]
+    ],
+    "structure": {
+     "kind": "block_diagonal",
+     "blocks": [
+      [
+       "wt.ETA_BW0"
+      ],
+      [
+       "wt.ETA_KIN"
+      ],
+      [
+       "wt.ETA_TLAG"
+      ],
+      [
+       "pk.ETA_CL"
+      ],
+      [
+       "pk.ETA_V"
+      ]
+     ]
+    }
+   }
+  ],
+  "individual_parameters": [
+   {
+    "id": "wt.BW0_i",
+    "unit": {
+     "symbol": "kg"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "wt.W0"
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "wt.ETA_BW0"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "wt.KINBASE_i",
+    "unit": {
+     "symbol": "kg/h"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "wt.KINBASE"
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "wt.ETA_KIN"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "wt.TLAG_i",
+    "unit": {
+     "symbol": "h"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "wt.TLAGV"
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "wt.ETA_TLAG"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "components": [
+   {
+    "kind": "generic_ode",
+    "id": "neonate-weight-paracetamol",
+    "compartments": [
+     "wt.BW",
+     "pk.A"
+    ],
+    "derivatives": [
+     {
+      "op": "subtract",
+      "left": {
+       "op": "select",
+       "cmp": "ge",
+       "lhs": {
+        "op": "time_since",
+        "anchor": {
+         "kind": "marker",
+         "series": "BIRTH"
+        },
+        "select": "first",
+        "side": "after",
+        "unit": {
+         "symbol": "h"
+        }
+       },
+       "rhs": {
+        "op": "individual",
+        "id": "wt.TLAG_i"
+       },
+       "then": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "individual",
+          "id": "wt.KINBASE_i"
+         },
+         {
+          "op": "exp",
+          "arg": {
+           "op": "multiply",
+           "args": [
+            {
+             "op": "fixed",
+             "id": "wt.KINPNA"
+            },
+            {
+             "op": "time_since",
+             "anchor": {
+              "kind": "marker",
+              "series": "BIRTH"
+             },
+             "select": "first",
+             "side": "after",
+             "unit": {
+              "symbol": "h"
+             }
+            }
+           ]
+          }
+         }
+        ]
+       },
+       "otherwise": {
+        "op": "constant",
+        "value": 0.0
+       }
+      },
+      "right": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "add",
+         "args": [
+          {
+           "op": "multiply",
+           "args": [
+            {
+             "op": "fixed",
+             "id": "wt.KOUTMAX"
+            },
+            {
+             "op": "divide",
+             "numerator": {
+              "op": "pow",
+              "base": {
+               "op": "divide",
+               "numerator": {
+                "op": "time_since",
+                "anchor": {
+                 "kind": "marker",
+                 "series": "BIRTH"
+                },
+                "select": "first",
+                "side": "after",
+                "unit": {
+                 "symbol": "h"
+                }
+               },
+               "denominator": {
+                "op": "fixed",
+                "id": "wt.T50"
+               }
+              },
+              "exponent": {
+               "op": "fixed",
+               "id": "wt.HILL"
+              }
+             },
+             "denominator": {
+              "op": "add",
+              "args": [
+               {
+                "op": "constant",
+                "value": 1.0
+               },
+               {
+                "op": "pow",
+                "base": {
+                 "op": "divide",
+                 "numerator": {
+                  "op": "time_since",
+                  "anchor": {
+                   "kind": "marker",
+                   "series": "BIRTH"
+                  },
+                  "select": "first",
+                  "side": "after",
+                  "unit": {
+                   "symbol": "h"
+                  }
+                 },
+                 "denominator": {
+                  "op": "fixed",
+                  "id": "wt.T50"
+                 }
+                },
+                "exponent": {
+                 "op": "fixed",
+                 "id": "wt.HILL"
+                }
+               }
+              ]
+             }
+            }
+           ]
+          },
+          {
+           "op": "multiply",
+           "args": [
+            {
+             "op": "fixed",
+             "id": "wt.KOUTBASE"
+            },
+            {
+             "op": "exp",
+             "arg": {
+              "op": "multiply",
+              "args": [
+               {
+                "op": "fixed",
+                "id": "wt.KOUTPNA"
+               },
+               {
+                "op": "time_since",
+                "anchor": {
+                 "kind": "marker",
+                 "series": "BIRTH"
+                },
+                "select": "first",
+                "side": "after",
+                "unit": {
+                 "symbol": "h"
+                }
+               }
+              ]
+             }
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "op": "state",
+         "id": "wt.BW"
+        }
+       ]
+      }
+     },
+     {
+      "op": "negate",
+      "arg": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "divide",
+         "numerator": {
+          "op": "multiply",
+          "args": [
+           {
+            "op": "fixed",
+            "id": "pk.CL0"
+           },
+           {
+            "op": "pow",
+            "base": {
+             "op": "divide",
+             "numerator": {
+              "op": "state",
+              "id": "wt.BW"
+             },
+             "denominator": {
+              "op": "fixed",
+              "id": "pk.BWREF"
+             }
+            },
+            "exponent": {
+             "op": "fixed",
+             "id": "pk.BWCL"
+            }
+           },
+           {
+            "op": "exp",
+            "arg": {
+             "op": "random_effect",
+             "id": "pk.ETA_CL"
+            }
+           }
+          ]
+         },
+         "denominator": {
+          "op": "multiply",
+          "args": [
+           {
+            "op": "fixed",
+            "id": "pk.V0"
+           },
+           {
+            "op": "pow",
+            "base": {
+             "op": "divide",
+             "numerator": {
+              "op": "state",
+              "id": "wt.BW"
+             },
+             "denominator": {
+              "op": "fixed",
+              "id": "pk.BWREF"
+             }
+            },
+            "exponent": {
+             "op": "fixed",
+             "id": "pk.BWV"
+            }
+           },
+           {
+            "op": "exp",
+            "arg": {
+             "op": "random_effect",
+             "id": "pk.ETA_V"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "op": "state",
+         "id": "pk.A"
+        }
+       ]
+      }
+     }
+    ],
+    "dosing": {
+     "mode": "routes",
+     "iv": {
+      "compartment": "pk.A"
+     }
+    },
+    "initial_state": {
+     "wt.BW": {
+      "source": "individual",
+      "id": "wt.BW0_i"
+     }
+    }
+   }
+  ],
+  "endpoints": [
+   {
+    "id": "wt.BW_OBS",
+    "component": "neonate-weight-paracetamol",
+    "prediction": {
+     "compartment": {
+      "id": "wt.BW"
+     }
+    },
+    "likelihood": {
+     "kind": "additive_normal",
+     "sigma_add": "wt.SIGMA_BW"
+    }
+   },
+   {
+    "id": "pk.CONC",
+    "component": "neonate-weight-paracetamol",
+    "prediction": {
+     "output": {
+      "id": "pk.CP"
+     }
+    },
+    "likelihood": {
+     "kind": "proportional_normal",
+     "sigma_prop": "pk.SIGMA_PROP"
+    }
+   }
+  ],
+  "interface": {
+   "outputs": [
+    {
+     "id": "wt.BWO",
+     "unit": {
+      "symbol": "kg"
+     },
+     "expression": {
+      "op": "state",
+      "id": "wt.BW"
+     }
+    },
+    {
+     "id": "pk.CP",
+     "unit": {
+      "symbol": "mg/L"
+     },
+     "expression": {
+      "op": "divide",
+      "numerator": {
+       "op": "state",
+       "id": "pk.A"
+      },
+      "denominator": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "pk.V0"
+        },
+        {
+         "op": "pow",
+         "base": {
+          "op": "divide",
+          "numerator": {
+           "op": "state",
+           "id": "wt.BW"
+          },
+          "denominator": {
+           "op": "fixed",
+           "id": "pk.BWREF"
+          }
+         },
+         "exponent": {
+          "op": "fixed",
+          "id": "pk.BWV"
+         }
+        },
+        {
+         "op": "exp",
+         "arg": {
+          "op": "random_effect",
+          "id": "pk.ETA_V"
+         }
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  "frem": {
+   "trajectories": [
+    {
+     "covariate": "BW",
+     "state": "wt.BW",
+     "endpoint": "wt.BW_OBS",
+     "scale": "identity",
+     "domain": "positive",
+     "effects": [
+      "wt.ETA_BW0",
+      "wt.ETA_KIN",
+      "wt.ETA_TLAG"
+     ],
+     "associated_effects": [],
+     "structural": true,
+     "structural_parameters": [
+      "pk.BWCL",
+      "pk.BWV"
+     ],
+     "time_origin": {
+      "anchor": "state_start"
+     },
+     "window": {
+      "start": -100.0,
+      "end": 300.0
+     }
+    }
+   ]
+  }
+ },
+ "data_bindings": [],
+ "capability_requirements": [
+  "pk.generic_ode"
+ ],
+ "extensions": {}
+}

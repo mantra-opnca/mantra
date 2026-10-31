@@ -1182,17 +1182,20 @@ frem-longitudinal-exactness:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/frem_longitudinal_exactness_evidence.py .
     python3 validation/scripts/render_frem_longitudinal.py . --page exactness
 
-# Longitudinal FREM recovery (issue #212, Stage 2), the every-commit slice: two replicates of 24
-# subjects of the weight/paracetamol example on rich weights, every arm; writes
+# Longitudinal FREM recovery (issue #212, Stage 2; the paper's time-varying weight rates since
+# issue #303), the every-commit slice: the fixtures are what `frem_weight_pk.py` writes, then two
+# replicates of 12 subjects of the weight/paracetamol example on rich weights, every arm but the
+# exact-switch control (full tier only); writes
 # validation/frem/longitudinal/README.smoke.md. The full study is `just frem-longitudinal-recovery`
-# (on demand). About 110 s.
+# (on demand).
 frem-longitudinal-recovery-smoke:
     cargo build --release -p mantra-cli
+    python3 validation/scripts/frem_weight_pk.py . --check
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/frem_longitudinal_evidence.py . --mode smoke
     python3 validation/scripts/render_frem_longitudinal.py . --page recovery --mode smoke
 
 # On demand (issue #212, Stage 2): longitudinal FREM recovery, the full tier (100 replicates of 60
-# subjects on rich and sparse weights, four arms each), validation/frem/longitudinal/README.md.
+# subjects on rich and sparse weights, five arms each), validation/frem/longitudinal/README.md.
 # Several hours. Run it on a clean tree (`just on-demand frem-longitudinal-recovery`) and commit the
 # reports.
 frem-longitudinal-recovery:

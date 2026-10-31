@@ -32,11 +32,44 @@ subprocess.run(
 )
 report = json.loads(REPORT.read_text())
 
+# What the simulator alone says about the model's two approximations (issue #303, Stage 8): how
+# far the declared smoothing of the input's switch moves a weight, and how far apart the paper's
+# two readings of `koutbase` put one, on the reference population at its true random effects.
+import frem_weight_pk as wpk  # noqa: E402
+
+
+def largest_weight_difference(**changes):
+    theta = changes.pop("theta", None)
+    base = wpk.simulate(wpk.REFERENCE_SEED, wpk.REFERENCE_SUBJECTS, "rich")
+    other = wpk.simulate(wpk.REFERENCE_SEED, wpk.REFERENCE_SUBJECTS, "rich", theta=theta, **changes)
+    pairs = [(a, b) for s, t in zip(base, other) for a, b in zip(s["true_wt"], t["true_wt"])]
+    return {"kg": max(abs(a - b) for a, b in pairs),
+            "relative": max(abs(a - b) / abs(a) for a, b in pairs)}
+
+
+def still_falling(theta=None):
+    """Whether every reference subject's lightest weight is its last one: no regain in the window."""
+    population = wpk.simulate(wpk.REFERENCE_SEED, wpk.REFERENCE_SUBJECTS, "rich", theta=theta)
+    return all(min(s["true_wt"]) == s["true_wt"][-1] for s in population)
+
+
+scaled = dict(wpk.TRUTH, **{"wt.KOUTBASE": wpk.KOUTBASE_READINGS["scaled"]})
+report["simulator"] = {
+    "subjects": wpk.REFERENCE_SUBJECTS,
+    "smoothing_width_h": wpk.SMOOTHING_WIDTH_H,
+    "smoothing": largest_weight_difference(width=wpk.SMOOTHING_WIDTH_H),
+    "koutbase_readings": wpk.KOUTBASE_READINGS,
+    "koutbase": largest_weight_difference(theta=scaled),
+    "no_regain": {"printed": still_falling(), "scaled": still_falling(scaled)},
+}
+REPORT.write_bytes((json.dumps(report, indent=2) + "\n").encode())
+
 # The checks and the tolerance each is held to (verify_frem_longitudinal.py asserts the same).
 TOLERANCES = {
     "oracle: objective": 1e-10, "oracle: mode": 1e-8, "oracle: posterior covariance": 1e-9,
     "prediction: mean": 1e-8, "prediction: variance (4000 draws)": 0.1,
-    "integration: weight": 1e-8, "integration: concentration": 1e-5,
+    "integration: weight": 1e-6, "integration: concentration": 1e-5,
+    "integration: weight, exact switch": 1e-6, "integration: concentration, exact switch": 1e-5,
     "derivatives: gradient": 1e-4, "derivatives: Hessian": 1e-4,
 }
 
@@ -52,6 +85,10 @@ def checks(r):
         "prediction: variance (4000 draws)": max(m["largest_relative_variance_error"] for m in modes),
         "integration: weight": r["integration"]["largest_weight_relative_error"],
         "integration: concentration": r["integration"]["largest_concentration_relative_error"],
+        "integration: weight, exact switch":
+            r["integration"]["exact_switch"]["largest_weight_relative_error"],
+        "integration: concentration, exact switch":
+            r["integration"]["exact_switch"]["largest_concentration_relative_error"],
         "derivatives: gradient": r["derivatives"]["largest_gradient_relative_error"],
         "derivatives: Hessian": r["derivatives"]["largest_hessian_error_over_scale"],
     }

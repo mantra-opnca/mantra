@@ -3,43 +3,42 @@
 > **Smoke slice.** This page is the reduced run of this study at the current tree, rewritten by `just validation`. The full study is [`README.md`](README.md), regenerated on demand by `just frem-longitudinal-recovery`; a smoke run never writes it.
 
 <!-- recovery:start -->
-**rich** (2 replicates of 24 subjects)
+**rich** (2 replicates of 12 subjects)
 
 | arm | estimand | truth | mean | relative bias | RMSE | 95% coverage | failed / unconverged |
 |---|---|---:|---:|---:|---:|---:|---:|
-| joint (FREM) | CL0 | 0.556 | 0.5355 | -3.7% | 0.0351 | 1.00 | 0 / 0 |
-| joint (FREM) | V0 | 3.51 | 3.301 | -5.9% | 0.226 | 1.00 | 0 / 0 |
-| joint (FREM) | BWCL | 1.67 | 1.752 | +4.9% | 0.0831 | 1.00 | 0 / 0 |
-| joint (FREM) | BWV | 1.11 | 1.287 | +16.0% | 0.262 | 1.00 | 0 / 0 |
-| joint (FREM) | SIGMA_PROP | 0.166 | 0.1705 | +2.7% | 0.00781 | 1.00 | 0 / 0 |
-| joint (FREM) | omega_variance[ETA_CL] | 0.0925 | 0.1009 | +9.1% | 0.0244 | 1.00 | 0 / 0 |
-| joint (FREM) | omega_variance[ETA_V] | 0.0315 | 0.0247 | -21.6% | 0.0101 | 0.50 | 0 / 0 |
-| joint (FREM) | W0 | 3.61 | 3.607 | -0.1% | 0.047 | 1.00 | 0 / 0 |
-| joint (FREM) | KIN | 0.0085 | 0.008045 | -5.4% | 0.00061 | 1.00 | 0 / 0 |
-| joint (FREM) | SIGMA_BW | 0.135 | 0.1191 | -11.8% | 0.0179 | 0.50 | 0 / 0 |
-| joint (FREM) | omega_variance[ETA_BW0] | 0.00962 | 0.004339 | -54.9% | 0.00566 | 0.50 | 0 / 0 |
-| joint (FREM) | omega_variance[ETA_KIN] | 0.0841 | 0.1751 | +108.3% | 0.0914 | 1.00 | 0 / 0 |
-| baseline only | CL0 | 0.556 | 0.5762 | +3.6% | 0.0297 | 1.00 | 0 / 0 |
-| baseline only | V0 | 3.51 | 3.435 | -2.1% | 0.169 | 1.00 | 0 / 0 |
-| baseline only | BWCL | 1.67 | 1.43 | -14.4% | 0.328 | 1.00 | 0 / 0 |
-| baseline only | BWV | 1.11 | 1.078 | -2.9% | 0.331 | 1.00 | 0 / 0 |
-| baseline only | SIGMA_PROP | 0.166 | 0.1747 | +5.2% | 0.0106 | 0.50 | 0 / 0 |
-| baseline only | omega_variance[ETA_CL] | 0.0925 | 0.1168 | +26.2% | 0.0392 | 1.00 | 0 / 0 |
-| baseline only | omega_variance[ETA_V] | 0.0315 | 0.0283 | -10.2% | 0.00812 | 1.00 | 0 / 0 |
-| interpolation | CL0 | 0.556 | 0.5802 | +4.3% | 0.0615 | 1.00 | 0 / 0 |
-| interpolation | V0 | 3.51 | 3.382 | -3.7% | 0.182 | 1.00 | 0 / 0 |
-| interpolation | BWCL | 1.67 | 1.225 | -26.6% | 0.531 | 0.50 | 0 / 0 |
-| interpolation | BWV | 1.11 | 1.095 | -1.3% | 0.239 | 1.00 | 0 / 0 |
-| interpolation | SIGMA_PROP | 0.166 | 0.1724 | +3.9% | 0.0083 | 1.00 | 0 / 0 |
-| interpolation | omega_variance[ETA_CL] | 0.0925 | 0.1035 | +11.8% | 0.0216 | 1.00 | 0 / 0 |
-| interpolation | omega_variance[ETA_V] | 0.0315 | 0.02528 | -19.7% | 0.00922 | 0.50 | 0 / 0 |
-| plug-in (ipp) | CL0 | 0.556 | 0.5386 | -3.1% | 0.0305 | 1.00 | 0 / 0 |
-| plug-in (ipp) | V0 | 3.51 | 3.295 | -6.1% | 0.232 | 1.00 | 0 / 0 |
-| plug-in (ipp) | BWCL | 1.67 | 1.692 | +1.3% | 0.0348 | 1.00 | 0 / 0 |
-| plug-in (ipp) | BWV | 1.11 | 1.294 | +16.6% | 0.264 | 1.00 | 0 / 0 |
-| plug-in (ipp) | SIGMA_PROP | 0.166 | 0.1711 | +3.1% | 0.00834 | 1.00 | 0 / 0 |
-| plug-in (ipp) | omega_variance[ETA_CL] | 0.0925 | 0.1015 | +9.7% | 0.0243 | 1.00 | 0 / 0 |
-| plug-in (ipp) | omega_variance[ETA_V] | 0.0315 | 0.02501 | -20.6% | 0.00997 | 0.50 | 0 / 0 |
+| joint (FREM) | CL0 | 0.556 | 0.4938 | -11.2% | 0.0698 | 0.50 | 0 / 0 |
+| joint (FREM) | V0 | 3.51 | 3.399 | -3.2% | 0.114 | 1.00 | 0 / 0 |
+| joint (FREM) | BWCL | 1.67 | 1.422 | -14.8% | 0.248 | 1.00 | 0 / 0 |
+| joint (FREM) | BWV | 1.11 | 0.9681 | -12.8% | 0.351 | 1.00 | 0 / 0 |
+| joint (FREM) | SIGMA_PROP | 0.166 | 0.1612 | -2.9% | 0.0117 | 1.00 | 0 / 0 |
+| joint (FREM) | omega_variance[ETA_CL] | 0.0925 | 0.06449 | -30.3% | 0.0282 | 1.00 | 0 / 0 |
+| joint (FREM) | omega_variance[ETA_V] | 0.0315 | 0.0136 | -56.8% | 0.0179 | 0.00 | 0 / 0 |
+| joint (FREM) | W0 | 3.61 | 3.582 | -0.8% | 0.106 | 1.00 | 0 / 0 |
+| joint (FREM) | KINBASE | 0.00173 | 0.002132 | +23.2% | 0.000429 | 1.00 | 0 / 0 |
+| joint (FREM) | SIGMA_BW | 0.1345 | 0.136 | +1.1% | 0.00726 | 1.00 | 0 / 0 |
+| joint (FREM) | omega_variance[ETA_BW0] | 0.00962 | 0.01868 | +94.2% | 0.00916 | 1.00 | 0 / 0 |
+| baseline only | CL0 | 0.556 | 0.4752 | -14.5% | 0.085 | 0.50 | 0 / 0 |
+| baseline only | V0 | 3.51 | 3.403 | -3.0% | 0.172 | 1.00 | 0 / 0 |
+| baseline only | BWCL | 1.67 | 1.254 | -24.9% | 0.416 | 1.00 | 0 / 0 |
+| baseline only | BWV | 1.11 | 0.944 | -15.0% | 0.463 | 0.50 | 0 / 0 |
+| baseline only | SIGMA_PROP | 0.166 | 0.1634 | -1.6% | 0.0106 | 1.00 | 0 / 0 |
+| baseline only | omega_variance[ETA_CL] | 0.0925 | 0.07575 | -18.1% | 0.0168 | 1.00 | 0 / 0 |
+| baseline only | omega_variance[ETA_V] | 0.0315 | 0.0156 | -50.5% | 0.0159 | 0.50 | 0 / 0 |
+| interpolation | CL0 | 0.556 | 0.5039 | -9.4% | 0.0565 | 1.00 | 0 / 0 |
+| interpolation | V0 | 3.51 | 3.456 | -1.6% | 0.0732 | 1.00 | 0 / 0 |
+| interpolation | BWCL | 1.67 | 0.9668 | -42.1% | 0.732 | 0.50 | 0 / 0 |
+| interpolation | BWV | 1.11 | 0.8803 | -20.7% | 0.377 | 0.50 | 0 / 0 |
+| interpolation | SIGMA_PROP | 0.166 | 0.1633 | -1.6% | 0.0116 | 1.00 | 0 / 0 |
+| interpolation | omega_variance[ETA_CL] | 0.0925 | 0.07695 | -16.8% | 0.0156 | 1.00 | 0 / 0 |
+| interpolation | omega_variance[ETA_V] | 0.0315 | 0.01508 | -52.1% | 0.0165 | 0.50 | 0 / 0 |
+| plug-in (ipp) | CL0 | 0.556 | 0.4931 | -11.3% | 0.0703 | 0.50 | 0 / 0 |
+| plug-in (ipp) | V0 | 3.51 | 3.396 | -3.3% | 0.117 | 1.00 | 0 / 0 |
+| plug-in (ipp) | BWCL | 1.67 | 1.433 | -14.2% | 0.237 | 1.00 | 0 / 0 |
+| plug-in (ipp) | BWV | 1.11 | 0.9732 | -12.3% | 0.35 | 1.00 | 0 / 0 |
+| plug-in (ipp) | SIGMA_PROP | 0.166 | 0.1613 | -2.8% | 0.0118 | 1.00 | 0 / 0 |
+| plug-in (ipp) | omega_variance[ETA_CL] | 0.0925 | 0.06462 | -30.1% | 0.028 | 1.00 | 0 / 0 |
+| plug-in (ipp) | omega_variance[ETA_V] | 0.0315 | 0.01378 | -56.2% | 0.0177 | 0.00 | 0 / 0 |
 <!-- recovery:end -->
 
 <!-- uncertainty:start -->
@@ -47,46 +46,45 @@
 
 | arm | estimand | mean reported SE | empirical SD | ratio |
 |---|---|---:|---:|---:|
-| joint (FREM) | CL0 | 0.0448 | 0.0403 | 1.11 |
-| joint (FREM) | V0 | 0.178 | 0.124 | 1.44 |
-| joint (FREM) | BWCL | 0.37 | 0.0206 | 17.99 |
-| joint (FREM) | BWV | 0.288 | 0.273 | 1.05 |
-| baseline only | CL0 | 0.0676 | 0.0308 | 2.20 |
-| baseline only | V0 | 0.212 | 0.215 | 0.98 |
-| baseline only | BWCL | 0.766 | 0.317 | 2.42 |
-| baseline only | BWV | 0.403 | 0.466 | 0.87 |
-| interpolation | CL0 | 0.0449 | 0.08 | 0.56 |
-| interpolation | V0 | 0.17 | 0.183 | 0.93 |
-| interpolation | BWCL | 0.294 | 0.409 | 0.72 |
-| interpolation | BWV | 0.256 | 0.337 | 0.76 |
-| plug-in (ipp) | CL0 | 0.0447 | 0.0354 | 1.26 |
-| plug-in (ipp) | V0 | 0.179 | 0.123 | 1.45 |
-| plug-in (ipp) | BWCL | 0.357 | 0.0383 | 9.32 |
-| plug-in (ipp) | BWV | 0.289 | 0.267 | 1.08 |
+| joint (FREM) | CL0 | 0.0381 | 0.0447 | 0.85 |
+| joint (FREM) | V0 | 0.144 | 0.036 | 4.01 |
+| joint (FREM) | BWCL | 0.382 | 0.00715 | 53.47 |
+| joint (FREM) | BWV | 0.257 | 0.453 | 0.57 |
+| baseline only | CL0 | 0.0439 | 0.0373 | 1.18 |
+| baseline only | V0 | 0.16 | 0.191 | 0.84 |
+| baseline only | BWCL | 0.552 | 0.0291 | 18.99 |
+| baseline only | BWV | 0.278 | 0.612 | 0.45 |
+| interpolation | CL0 | 0.0416 | 0.031 | 1.34 |
+| interpolation | V0 | 0.15 | 0.0693 | 2.16 |
+| interpolation | BWCL | 0.355 | 0.287 | 1.24 |
+| interpolation | BWV | 0.258 | 0.422 | 0.61 |
+| plug-in (ipp) | CL0 | 0.0377 | 0.0446 | 0.85 |
+| plug-in (ipp) | V0 | 0.144 | 0.0352 | 4.08 |
+| plug-in (ipp) | BWCL | 0.374 | 0.00128 | 293.00 |
+| plug-in (ipp) | BWV | 0.254 | 0.456 | 0.56 |
 <!-- uncertainty:end -->
 
 <!-- variance_coverage:start -->
 | scenario | arm | estimand | natural scale (declared) | chart |
 |---|---|---|---:|---:|
 | rich | joint (FREM) | omega_variance[ETA_CL] | 1.00 | 1.00 |
-| rich | joint (FREM) | omega_variance[ETA_V] | 0.50 | 1.00 |
-| rich | joint (FREM) | omega_variance[ETA_BW0] | 0.50 | 0.50 |
-| rich | joint (FREM) | omega_variance[ETA_KIN] | 1.00 | 0.00 |
+| rich | joint (FREM) | omega_variance[ETA_V] | 0.00 | 1.00 |
+| rich | joint (FREM) | omega_variance[ETA_BW0] | 1.00 | 1.00 |
 | rich | baseline only | omega_variance[ETA_CL] | 1.00 | 1.00 |
-| rich | baseline only | omega_variance[ETA_V] | 1.00 | 1.00 |
+| rich | baseline only | omega_variance[ETA_V] | 0.50 | 1.00 |
 | rich | interpolation | omega_variance[ETA_CL] | 1.00 | 1.00 |
 | rich | interpolation | omega_variance[ETA_V] | 0.50 | 1.00 |
 | rich | plug-in (ipp) | omega_variance[ETA_CL] | 1.00 | 1.00 |
-| rich | plug-in (ipp) | omega_variance[ETA_V] | 0.50 | 1.00 |
+| rich | plug-in (ipp) | omega_variance[ETA_V] | 0.00 | 1.00 |
 <!-- variance_coverage:end -->
 
 <!-- runtime:start -->
 | scenario | arm | median wall seconds | median peak RSS (MiB) |
 |---|---|---:|---:|
-| rich | joint (FREM) | 71.4 | 30 |
-| rich | baseline only | 0.898 | 24 |
-| rich | interpolation | 24 | 24 |
-| rich | plug-in (ipp) | 17.9 | 25 |
+| rich | joint (FREM) | 53.5 | 173 |
+| rich | baseline only | 0.255 | 31 |
+| rich | interpolation | 4.79 | 31 |
+| rich | plug-in (ipp) | 16.6 | 51 |
 <!-- runtime:end -->
 
 <!-- failures:start -->

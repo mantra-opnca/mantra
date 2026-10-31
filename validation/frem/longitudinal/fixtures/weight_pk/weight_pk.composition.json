@@ -4,7 +4,7 @@
   "children": [
     {
       "namespace": "wt",
-      "semantic_hash": "ffbf42c8d749942797ae94e2292b42bfa96806a718bb76f2ae20125f160d329c",
+      "semantic_hash": "7877bcc925e60d5dcb0ccc93d44a7c7ab01110447a5bf427ee12c1366e41e6d0",
       "source": "validation/frem/longitudinal/fixtures/weight_pk/weight.model.json"
     },
     {

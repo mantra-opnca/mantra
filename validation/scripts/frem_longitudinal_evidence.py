@@ -3,13 +3,18 @@
 controls, uncertainty propagation, history-conditioned prediction and runtime.
 
 `python3 validation/scripts/frem_longitudinal_evidence.py . --mode smoke|full` simulates
-populations with `frem_weight_pk.py` (closed-form weight, scipy DOP853 for the concentrations;
-nothing of the engine generates data) and fits each replicate four ways, as a user would:
+populations with `frem_weight_pk.py` (the paper's time-varying weight rates with their exact
+switch, weight and concentration integrated together by scipy's DOP853; nothing of the engine
+generates data) and fits each replicate five ways, as a user would:
 
 - **joint**: the FREM package (`fixtures/weight_pk/weight_pk_frem.model.json`, the composition of
   the weight and PK children flattened by `mantra compose`, with a `frem` trajectory), on a
   document whose weights are `covariate_measurement` records: the trajectory, its random effects
-  and the PK fitted together by `LaplaceContinuous`;
+  and the PK fitted together by `LaplaceContinuous`. Its weight input switches on at
+  `TLAG_i = TLAGV exp(ETA_TLAG)` under the declared smoothing (issue #303), an approximation of
+  the data's exact switch;
+- **joint, exact switch**: the same package with the smoothing removed, the data's own model (a
+  control: a mode whose switch instant sits at a weight's time has a one-sided curvature there);
 - **baseline only**: the PK child alone, weight a time-invariant covariate (the last weight at or
   before the first dose);
 - **interpolation**: the PK child with weight a `smooth` (linear) series through the measured
@@ -31,7 +36,7 @@ not identified apart (`exactness.json`'s identification section), so the sparse 
 input rate's variance at its value, as the paper fixed its weight model.
 
 The full tier (`just frem-longitudinal-recovery`, on demand) runs 100 replicates of 60 subjects
-per scenario; the smoke tier (`just validation`) runs 2 replicates of 24 subjects on `rich` and
+per scenario; the smoke tier (`just validation`) runs 2 replicates of 12 subjects on `rich` and
 writes only smoke-marked files.
 """
 import argparse
@@ -73,20 +78,31 @@ REP = LAYER / "reports"
 ASSETS = LAYER / "assets"
 WORK = ROOT / "target/frem-longitudinal" / MODE
 MANTRA = ROOT / "target/release/mantra"
-SUBJECTS = 24 if SMOKE else 60
+SUBJECTS = 12 if SMOKE else 60
 REPLICATES = 2 if SMOKE else 100
 SCENARIOS = ["rich"] if SMOKE else ["rich", "sparse"]
-ARMS = ["joint", "baseline", "interpolation", "plug_in"]
-ARM_LABELS = {"joint": "joint (FREM)", "baseline": "baseline only", "interpolation": "interpolation",
+# The exact-switch control runs in the full tier only: it is the slowest arm, and the every-commit
+# slice exercises the switch through the joint arm.
+ARMS = [arm for arm in ["joint", "joint_exact", "baseline", "interpolation", "plug_in"]
+        if not (SMOKE and arm == "joint_exact")]
+JOINT_ARMS = ("joint", "joint_exact")
+# The paper's weight constants (its Table III, from an earlier study), held in every fit.
+HELD_WEIGHT = ["KINPNA", "KOUTMAX", "KOUTBASE", "KOUTPNA", "T50", "HILL", "TLAGV"]
+ARM_LABELS = {"joint": "joint (FREM)", "joint_exact": "joint, exact switch",
+              "baseline": "baseline only", "interpolation": "interpolation",
               "plug_in": "plug-in (ipp)"}
 
 PK = ["CL0", "V0", "BWCL", "BWV", "SIGMA_PROP", "omega_variance[ETA_CL]", "omega_variance[ETA_V]"]
-WEIGHT = ["W0", "KIN", "SIGMA_BW", "omega_variance[ETA_BW0]", "omega_variance[ETA_KIN]"]
+WEIGHT = ["W0", "KINBASE", "SIGMA_BW", "omega_variance[ETA_BW0]"]
+# The exact-switch control is fitted on the first replicates of each scenario only: it costs about
+# 2.4 times a joint fit, and a control needs fewer replicates than the verdicts do.
+EXACT_REPLICATES = 20
 TRUTH = {
     "CL0": wpk.TRUTH["pk.CL0"], "V0": wpk.TRUTH["pk.V0"], "BWCL": wpk.TRUTH["pk.BWCL"],
     "BWV": wpk.TRUTH["pk.BWV"], "SIGMA_PROP": wpk.TRUTH["pk.SIGMA_PROP"],
-    "omega_variance[ETA_CL]": float(wpk.OMEGA[2, 2]), "omega_variance[ETA_V]": float(wpk.OMEGA[3, 3]),
-    "W0": wpk.TRUTH["wt.W0"], "KIN": wpk.TRUTH["wt.KIN"], "SIGMA_BW": wpk.TRUTH["wt.SIGMA_BW"],
+    "omega_variance[ETA_CL]": float(wpk.OMEGA[3, 3]), "omega_variance[ETA_V]": float(wpk.OMEGA[4, 4]),
+    "W0": wpk.TRUTH["wt.W0"], "KINBASE": wpk.TRUTH["wt.KINBASE"],
+    "SIGMA_BW": wpk.TRUTH["wt.SIGMA_BW"],
     "omega_variance[ETA_BW0]": float(wpk.OMEGA[0, 0]), "omega_variance[ETA_KIN]": float(wpk.OMEGA[1, 1]),
 }
 # Declared before the first run; they apply to the joint arm.
@@ -195,15 +211,22 @@ def replicate(scenario, index):
                  "weight": wpk.weight_events(population)}
     for name, document in documents.items():
         write_json(work / f"{name}.events.json", document)
-    kin_group = ["wt.ETA_KIN"] if scenario == "sparse" else []
-    write_json(work / "held_joint.json", held("pk.BWREF", "wt.KOUT", groups=kin_group))
+    # The switch instant's and the input rate's variances are held, as the paper fixed them: under
+    # the paper's rates the input is zero for two days and small after, and the weights carry little
+    # information about its variance (and in the sparse design, two weights per subject none).
+    groups = ["ETA_TLAG", "ETA_KIN"]
+    write_json(work / "held_joint.json",
+               held("pk.BWREF", *[f"wt.{p}" for p in HELD_WEIGHT], groups=[f"wt.{g}" for g in groups]))
     write_json(work / "held_pk.json", held("BWREF"))
-    write_json(work / "held_weight.json",
-               held("KOUT", groups=["ETA_KIN"] if scenario == "sparse" else []))
+    write_json(work / "held_weight.json", held(*HELD_WEIGHT, groups=groups))
     outcome = {"replicate": index, "seed": seed, "arms": {}}
     arms = outcome["arms"]
     arms["joint"] = fit(FIX / "weight_pk_frem.model.json", work / "joint.events.json",
                         work / "held_joint.json", work / "fit_joint.json")
+    if "joint_exact" in ARMS and index < EXACT_REPLICATES:
+        arms["joint_exact"] = fit(FIX / "weight_pk_frem_exact_switch.model.json",
+                                  work / "joint.events.json", work / "held_joint.json",
+                                  work / "fit_joint_exact.json")
     arms["baseline"] = fit(FIX / "pk.model.json", work / "baseline.events.json",
                            work / "held_pk.json", work / "fit_baseline.json")
     arms["interpolation"] = fit(FIX / "pk_interpolated.model.json", work / "interpolation.events.json",
@@ -237,8 +260,8 @@ def replicate(scenario, index):
             fit_json = arm.pop("fit")
             arm["converged"] = fit_json["converged"]
             arm["iterations"] = len(fit_json["iterations"])
-            arm["estimates"] = estimates(fit_json, "pk." if name in ("joint", "plug_in") else "")
-            if name == "joint":
+            arm["estimates"] = estimates(fit_json, "pk." if name in JOINT_ARMS + ("plug_in",) else "")
+            if name in JOINT_ARMS:
                 arm["estimates"].update({k: v for k, v in estimates(fit_json, "wt.").items()
                                          if k in WEIGHT})
     return outcome
@@ -247,8 +270,9 @@ def replicate(scenario, index):
 def summarize(scenario, outcomes):
     rows = []
     for arm in ARMS:
-        estimands = PK + (WEIGHT if arm == "joint" else [])
-        fits = [o["arms"][arm] for o in outcomes]
+        estimands = PK + (WEIGHT if arm in JOINT_ARMS else [])
+        # Every replicate the arm was fitted on (the exact-switch control: the first ones).
+        fits = [o["arms"][arm] for o in outcomes if arm in o["arms"]]
         failed = sum(f["status"] != "ok" for f in fits)
         unconverged = sum(f["status"] == "ok" and not f["converged"] for f in fits)
         for estimand in estimands:
@@ -297,7 +321,8 @@ def summarize(scenario, outcomes):
             rows.append(row)
     runtime = {}
     for arm in ARMS:
-        fits = [o["arms"][arm] for o in outcomes if o["arms"][arm].get("seconds") is not None]
+        fits = [o["arms"][arm] for o in outcomes
+                if arm in o["arms"] and o["arms"][arm].get("seconds") is not None]
         runtime[arm] = {
             "median_seconds": float(np.median([f["seconds"] for f in fits])) if fits else None,
             "median_peak_rss_mib": float(np.median([f["peak_rss_bytes"] for f in fits
@@ -305,7 +330,8 @@ def summarize(scenario, outcomes):
             if any(f.get("peak_rss_bytes") for f in fits) else None,
         }
     failures = [{"replicate": o["replicate"], "arm": arm, "error": o["arms"][arm].get("error")}
-                for o in outcomes for arm in ARMS if o["arms"][arm]["status"] != "ok"]
+                for o in outcomes for arm in ARMS
+                if arm in o["arms"] and o["arms"][arm]["status"] != "ok"]
     return {"scenario": scenario, "rows": rows, "runtime": runtime, "failures": failures}
 
 
@@ -317,18 +343,23 @@ def prediction_example(scenario):
     population = wpk.simulate((20261024 + (0 if scenario == "rich" else 104729)) % (2 ** 32),
                               SUBJECTS, scenario)
     subject = population[0]
-    # Every 4 h from birth, every 15 minutes through the dosing (the infusion peaks).
+    # On the event axis: every 4 h from birth, every 15 minutes through the dosing (the infusion
+    # peaks), the first dose at 0.
     end = subject["pk_times"][-1]
-    grid = sorted(set(np.round(np.arange(0.0, end + 1e-9, 4.0), 2).tolist()
-                      + np.round(np.arange(subject["first_dose"], end + 1e-9, 0.25), 2).tolist()
+    grid = sorted(set(np.round(np.arange(subject["birth"], end + 1e-9, 4.0), 2).tolist()
+                      + np.round(np.arange(0.0, end + 1e-9, 0.25), 2).tolist()
                       + subject["pk_times"]))
-    out = {"subject": subject["id"], "first_dose": subject["first_dose"], "grid": grid,
+    true_weight, _ = wpk.subject_solution(
+        wpk.TRUTH, subject["bw0"], subject["kinbase"], subject["tlag"], subject["eta"][3],
+        subject["eta"][4], subject["first_dose_age"],
+        [round(t - subject["birth"], 10) for t in grid])
+    out = {"subject": subject["id"], "birth": subject["birth"], "first_dose": 0.0, "grid": grid,
            "weights": list(zip(subject["wt_times"], subject["wt"])),
            "concentrations": list(zip(subject["pk_times"], subject["conc"])),
-           "true_weight": wpk.weight(grid, subject["bw0"], subject["kin"], wpk.TRUTH["wt.KOUT"]).tolist()}
+           "true_weight": true_weight.tolist()}
     if not (work / "fit_joint.json").exists():
         return out
-    for mode, cutoff in [("prospective", subject["first_dose"]), ("retrospective", None)]:
+    for mode, cutoff in [("prospective", 0.0), ("retrospective", None)]:
         request = {"schema_version": "mantra.frem-prediction-request/v1alpha1", "mode": mode,
                    "times": grid, "subjects": [subject["id"]], "replicates": 200,
                    "seed": 20261024, "quantile_probabilities": [0.05, 0.5, 0.95]}
@@ -356,16 +387,16 @@ def figures(report):
     style.use()
     ASSETS.mkdir(parents=True, exist_ok=True)
     estimands = ["CL0", "V0", "BWCL", "BWV"]
-    colors = {"joint": style.TEAL, "baseline": style.ORANGE, "interpolation": style.BLUE,
-              "plug_in": style.PURPLE}
+    colors = {"joint": style.TEAL, "joint_exact": style.PINK, "baseline": style.ORANGE,
+              "interpolation": style.BLUE, "plug_in": style.PURPLE}
     scenarios = report["scenarios"]
     fig, axes = plt.subplots(1, len(scenarios), figsize=(5.2 * len(scenarios), 3.6), squeeze=False)
     for ax, scenario in zip(axes[0], scenarios):
-        width = 0.2
+        width = 0.16
         for k, arm in enumerate(ARMS):
             rows = {r["estimand"]: r for r in scenario["rows"] if r["arm"] == arm}
             values = [100 * rows[e].get("relative_bias", np.nan) for e in estimands]
-            ax.bar(np.arange(len(estimands)) + (k - 1.5) * width, values, width,
+            ax.bar(np.arange(len(estimands)) + (k - (len(ARMS) - 1) / 2) * width, values, width,
                    color=colors[arm], label=ARM_LABELS[arm])
         ax.axhline(0, color=style.TEXT_LIGHT, lw=0.8)
         ax.set_xticks(range(len(estimands)), estimands)
@@ -378,12 +409,12 @@ def figures(report):
 
     fig, axes = plt.subplots(1, len(scenarios), figsize=(5.2 * len(scenarios), 3.6), squeeze=False)
     for ax, scenario in zip(axes[0], scenarios):
-        width = 0.2
+        width = 0.16
         for k, arm in enumerate(ARMS):
             rows = {r["estimand"]: r for r in scenario["rows"] if r["arm"] == arm}
             ratio = [(rows[e].get("mean_standard_error") or np.nan) / (rows[e].get("empirical_sd") or np.nan)
                      for e in estimands]
-            ax.bar(np.arange(len(estimands)) + (k - 1.5) * width, ratio, width, color=colors[arm],
+            ax.bar(np.arange(len(estimands)) + (k - (len(ARMS) - 1) / 2) * width, ratio, width, color=colors[arm],
                    label=ARM_LABELS[arm])
         ax.axhline(1, color=style.TEXT_LIGHT, lw=0.8)
         ax.set_xticks(range(len(estimands)), estimands)
@@ -413,7 +444,7 @@ def figures(report):
             ax.axvline(example["first_dose"], color=style.TEXT_MUTED, lw=0.8, ls=":")
             if endpoint == "pk.CONC":
                 ax.set_xlim(example["first_dose"] - 2.0, example["grid"][-1] + 1.0)
-            ax.set_xlabel("hours since birth")
+            ax.set_xlabel("hours from the first dose")
             ax.set_ylabel(label)
         axes[0].legend(fontsize=7)
         axes[0].set_title(f"{example['subject']}: prospective from the first dose vs retrospective")
@@ -434,7 +465,10 @@ def main():
         "subjects": SUBJECTS,
         "replicates": REPLICATES,
         "truth": TRUTH,
-        "held": {"rich": ["pk.BWREF", "wt.KOUT"], "sparse": ["pk.BWREF", "wt.KOUT", "omega[wt.ETA_KIN]"]},
+        "held": ["pk.BWREF"] + [f"wt.{p}" for p in HELD_WEIGHT]
+        + ["omega[wt.ETA_TLAG]", "omega[wt.ETA_KIN]"],
+        "exact_switch_replicates": min(EXACT_REPLICATES, REPLICATES),
+        "smoothing_width_h": wpk.SMOOTHING_WIDTH_H,
         "tolerances": TOLERANCES,
         "design": {"dose_mg": wpk.DOSE_MG, "infusion_h": wpk.INFUSION_H, "interval_h": wpk.INTERVAL_H,
                    "doses": wpk.DOSES, "pk_after_first": wpk.PK_AFTER_FIRST,

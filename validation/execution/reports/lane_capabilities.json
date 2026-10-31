@@ -144,7 +144,7 @@
       "second_order_in_lanes": false
     },
     {
-      "checked_in_models": 57,
+      "checked_in_models": 58,
       "doses_in_lanes": [],
       "kernel": "generic_ode",
       "plans": "integrated (not proved affine in its state, or kept on the integrator)",
@@ -152,7 +152,7 @@
       "second_order_in_lanes": false
     },
     {
-      "checked_in_models": 35,
+      "checked_in_models": 34,
       "doses_in_lanes": [],
       "kernel": "generic_ode",
       "plans": "proved affine in its state (the matrix-exponential backend, issue #139)",

@@ -63,12 +63,19 @@ Moving every measurement and response after the cutoff by 30% leaves the prospec
 
 The weight/paracetamol example (`fixtures/weight_pk/`, after Krzyzanski et al. 2019) couples a
 weight turnover trajectory to a one-compartment PK model with nine 30-minute infusions. Clearance
-and volume are powers of the current weight, so the PK is nonlinear in the trajectory state.
+and volume are powers of the current weight, so the PK is nonlinear in the trajectory state. The
+weight's input and loss rates are the paper's and vary with postnatal age, which the model reads as
+a clock from each subject's birth (issue #303); the input switches on at a lag that moves with a
+random effect.
 
 - **The solve.** The engine's predictions at the true random effects are compared with
-  `validation/scripts/frem_weight_pk.py`, which shares no code with it: the closed-form weight
-  and a scipy Radau integration of the concentration. Weights are asynchronous with the
-  concentration samples, and every infusion boundary is a breakpoint.
+  `validation/scripts/frem_weight_pk.py`, which shares no code with it: weight and concentration
+  integrated together by scipy's DOP853 at a relative tolerance of `1e-12`. The FREM package
+  declares a smoothing of the switch and is compared with the simulator's smoothed switch; its
+  exact-switch twin is compared with the exact switch. Both are held to `1e-6` in weight, where the
+  engine's default relative tolerance of `1e-8` accumulates over a week of integration, and to
+  `1e-5` in concentration. Weights are asynchronous with the concentration samples, and every
+  infusion boundary is a breakpoint.
 - **The derivatives.** The dense Laplace closure's gradient and Hessian over every chart
   coordinate are compared with central differences of the engine's own objective and gradient,
   at a step of `1e-5`. These derivatives pass through the coupled dynamics, the measurement-error
@@ -77,11 +84,26 @@ and volume are powers of the current weight, so the PK is nonlinear in the traje
 <!-- integration:start -->
 | check | subjects | records or coordinates | largest error |
 |---|---:|---:|---:|
-| weight against its closed form (relative) | 8 | 165 | 1.4e-10 |
-| concentration against scipy Radau, rtol 1e-10 (relative) | 8 | 165 | 1.2e-06 |
-| closure gradient against central differences (relative) | 8 | 14 | 3.8e-06 |
-| closure Hessian against differences of the gradient (over its largest entry) | 8 | 14 | 7.4e-07 |
+| weight, smoothed switch, against scipy DOP853 (relative) | 8 | 168 | 2.2e-07 |
+| concentration, smoothed switch, against scipy DOP853 (relative) | 8 | 168 | 8.6e-07 |
+| weight, exact switch, against scipy DOP853 (relative) | 8 | 168 | 2.5e-07 |
+| concentration, exact switch, against scipy DOP853 (relative) | 8 | 168 | 9.4e-07 |
+| closure gradient against central differences (relative) | 8 | 21 | 1.1e-05 |
+| closure Hessian against differences of the gradient (over its largest entry) | 8 | 21 | 2.1e-06 |
 <!-- integration:end -->
+
+The model makes two approximations of the paper, which the simulator measures on the same eight
+subjects: the switch's declared smoothing, and the printed value of `koutbase` where the paper's
+footnote says its code carried `0.0001` times it (the worked example's page, "Simplified").
+
+<!-- simulator:start -->
+| the simulator's weight, at the truth | largest difference (kg) | largest difference (relative) |
+|---|---:|---:|
+| declared smoothing of the switch (6 h) against the exact switch | 0.0015 | 0.00039 |
+| `koutbase` 4.82e-11 against 4.82e-07 1/h | 0.057 | 0.02 |
+
+Under either reading every subject's lightest weight is its last one: the weight does not regain its birth value within the sampling window.
+<!-- simulator:end -->
 
 ## Overlapping pathways
 

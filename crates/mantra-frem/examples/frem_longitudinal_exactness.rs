@@ -14,10 +14,13 @@
 //! - **prediction**: `frem predict`'s retrospective and prospective predictions against the
 //!   oracle's posterior predictive mean and variance, and whether moving every value after the
 //!   cutoff leaves the prospective report bit-identical (and moves the retrospective one);
-//! - **integration**: on the weight/paracetamol example, the engine's predictions at the true
-//!   random effects against the independent closed-form weight and Radau concentration of
-//!   `validation/scripts/frem_weight_pk.py` (`fixtures/weight_pk/reference.json`), across nine
-//!   infusion boundaries and weights asynchronous with the samples;
+//! - **integration**: on the weight/paracetamol example (the paper's time-varying weight rates,
+//!   issue #303), the engine's predictions at the true random effects against the weight and
+//!   concentration `validation/scripts/frem_weight_pk.py` integrates independently
+//!   (`fixtures/weight_pk/reference.json`): the FREM package, which smooths the input's switch,
+//!   against the simulator's smoothed switch, and its exact-switch twin against the exact switch,
+//!   across nine infusion boundaries and weights asynchronous with the samples; and how far the
+//!   smoothing moves the simulator's own truth;
 //! - **derivatives**: the dense Laplace closure's gradient and Hessian on the coupled nonlinear
 //!   weight/PK model against central differences of the engine's objective;
 //! - **overlap**: the pathway-overlap statistic of a flat trajectory (an exact null) and of one
@@ -55,6 +58,9 @@ const FLAT: &str =
     include_str!("../../../validation/frem/longitudinal/fixtures/flat_trajectory.model.json");
 const WEIGHT_PK: &str = include_str!(
     "../../../validation/frem/longitudinal/fixtures/weight_pk/weight_pk_frem.model.json"
+);
+const WEIGHT_PK_EXACT: &str = include_str!(
+    "../../../validation/frem/longitudinal/fixtures/weight_pk/weight_pk_frem_exact_switch.model.json"
 );
 const WEIGHT_PK_EVENTS: &str =
     include_str!("../../../validation/frem/longitudinal/fixtures/weight_pk/weight_pk.events.json");
@@ -249,8 +255,11 @@ fn prediction_section() -> Value {
     })
 }
 
-fn integration_section() -> Value {
-    let document: Value = serde_json::from_str(WEIGHT_PK).unwrap();
+/// The engine's predictions of one package at each reference subject's true random effects, against
+/// the reference's `{prefix}_wt` and `{prefix}_conc`: `(subjects, records, largest weight error,
+/// largest concentration error)`, both relative.
+fn against_reference(model: &str, prefix: &str) -> (usize, usize, f64, f64) {
+    let document: Value = serde_json::from_str(model).unwrap();
     let pop = population(WEIGHT_PK_EVENTS);
     let plan = bound(&document, &pop);
     let reference: Value = serde_json::from_str(REFERENCE).unwrap();
@@ -275,12 +284,12 @@ fn integration_section() -> Value {
         for prediction in &predictions {
             let (want, error) = if prediction.endpoint == concentration {
                 (
-                    lookup("pk_times", "true_conc", prediction.time),
+                    lookup("pk_times", &format!("{prefix}_conc"), prediction.time),
                     &mut concentration_error,
                 )
             } else {
                 (
-                    lookup("wt_times", "true_wt", prediction.time),
+                    lookup("wt_times", &format!("{prefix}_wt"), prediction.time),
                     &mut weight_error,
                 )
             };
@@ -288,9 +297,53 @@ fn integration_section() -> Value {
             records += 1;
         }
     }
-    json!({"subjects": pop.subjects.len(), "records": records,
+    (
+        pop.subjects.len(),
+        records,
+        weight_error,
+        concentration_error,
+    )
+}
+
+/// The largest relative difference between the reference's smoothed and exact truths: how far the
+/// declared smoothing moves what the model predicts, from the independent simulator alone.
+fn smoothing_effect() -> (f64, f64) {
+    let reference: Value = serde_json::from_str(REFERENCE).unwrap();
+    let largest = |exact: &str, smoothed: &str| {
+        let mut out = 0.0f64;
+        for subject in reference["subjects"].as_array().unwrap() {
+            for (a, b) in subject[exact]
+                .as_array()
+                .unwrap()
+                .iter()
+                .zip(subject[smoothed].as_array().unwrap())
+            {
+                let (a, b) = (a.as_f64().unwrap(), b.as_f64().unwrap());
+                out = out.max((a - b).abs() / a.abs());
+            }
+        }
+        out
+    };
+    (
+        largest("true_wt", "smoothed_wt"),
+        largest("true_conc", "smoothed_conc"),
+    )
+}
+
+fn integration_section() -> Value {
+    let (subjects, records, weight_error, concentration_error) =
+        against_reference(WEIGHT_PK, "smoothed");
+    let (_, _, exact_weight_error, exact_concentration_error) =
+        against_reference(WEIGHT_PK_EXACT, "true");
+    let (smoothing_weight, smoothing_concentration) = smoothing_effect();
+    json!({"subjects": subjects, "records": records,
            "largest_weight_relative_error": weight_error,
-           "largest_concentration_relative_error": concentration_error})
+           "largest_concentration_relative_error": concentration_error,
+           "exact_switch": {"largest_weight_relative_error": exact_weight_error,
+                            "largest_concentration_relative_error": exact_concentration_error},
+           "smoothing_effect": {"largest_weight_relative_difference": smoothing_weight,
+                                "largest_concentration_relative_difference":
+                                    smoothing_concentration}})
 }
 
 fn derivatives_section() -> Value {

@@ -779,9 +779,15 @@
       "model": "neonate-weight-turnover",
       "compartments": 1,
       "compiles": true,
-      "affine": true,
-      "nonzero_rates": 1,
-      "constant_terms": 1
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "BW",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        }
+      ]
     },
     {
       "path": "validation/frem/longitudinal/fixtures/weight_pk/weight_pk.composed.model.json",
@@ -791,10 +797,9 @@
       "affine": false,
       "reasons": [
         {
-          "compartment": "pk.A",
+          "compartment": "wt.BW",
           "reason": {
-            "kind": "nonlinear_operation",
-            "op": "pow"
+            "kind": "time_coefficient"
           }
         }
       ]
@@ -807,10 +812,24 @@
       "affine": false,
       "reasons": [
         {
-          "compartment": "pk.A",
+          "compartment": "wt.BW",
           "reason": {
-            "kind": "nonlinear_operation",
-            "op": "pow"
+            "kind": "time_coefficient"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/frem/longitudinal/fixtures/weight_pk/weight_pk_frem_exact_switch.model.json",
+      "model": "neonate-weight-paracetamol-frem-exact-switch",
+      "compartments": 2,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "wt.BW",
+          "reason": {
+            "kind": "time_coefficient"
           }
         }
       ]

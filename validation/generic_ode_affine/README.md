@@ -56,10 +56,10 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | verdict | packages |
 |:--|--:|
 | affine | 14 |
-| affine, with constant input | 25 |
-| not affine | 59 |
+| affine, with constant input | 24 |
+| not affine | 61 |
 | does not compile | 2 |
-| **total** | 100 |
+| **total** | 101 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
@@ -67,10 +67,10 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 |:--|--:|
 | product of state-reading factors | 9 |
 | state in a denominator | 26 |
-| nonlinear operation on the state | 4 |
+| nonlinear operation on the state | 2 |
 | coefficient reads a smooth covariate | 5 |
 | transit input | 9 |
-| term reads the event time | 9 |
+| term reads the event time | 13 |
 <!-- generated:affine-survey-reasons:end -->
 
 ![Survey of checked-in generic_ode packages](assets/affine_survey.svg)
@@ -136,9 +136,10 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `validation/frem/longitudinal/fixtures/linear_trajectory.model.json` | 2 | affine, with constant input | 0 rates, 2 constant terms |
 | `validation/frem/longitudinal/fixtures/weight_pk/pk.model.json` | 1 | affine | 1 rates, 0 constant terms |
 | `validation/frem/longitudinal/fixtures/weight_pk/pk_interpolated.model.json` | 1 | not affine | coefficient reads a smooth covariate (`CL_i`) in dA/dt; coefficient reads a smooth covariate (`V_i`) in dA/dt |
-| `validation/frem/longitudinal/fixtures/weight_pk/weight.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
-| `validation/frem/longitudinal/fixtures/weight_pk/weight_pk.composed.model.json` | 2 | not affine | `pow` of the state in dpk.A/dt |
-| `validation/frem/longitudinal/fixtures/weight_pk/weight_pk_frem.model.json` | 2 | not affine | `pow` of the state in dpk.A/dt |
+| `validation/frem/longitudinal/fixtures/weight_pk/weight.model.json` | 1 | not affine | term reads the event time in dBW/dt |
+| `validation/frem/longitudinal/fixtures/weight_pk/weight_pk.composed.model.json` | 2 | not affine | term reads the event time in dwt.BW/dt |
+| `validation/frem/longitudinal/fixtures/weight_pk/weight_pk_frem.model.json` | 2 | not affine | term reads the event time in dwt.BW/dt |
+| `validation/frem/longitudinal/fixtures/weight_pk/weight_pk_frem_exact_switch.model.json` | 2 | not affine | term reads the event time in dwt.BW/dt |
 | `validation/global_start/fixtures/emax_turnover.model.json` | 3 | not affine | state in a denominator in dRESPONSE/dt |
 | `validation/global_start/fixtures/full_tmdd.model.json` | 3 | not affine | product of state-reading factors in dC/dt; product of state-reading factors in dR/dt; product of state-reading factors in dRC/dt |
 | `validation/global_start/fixtures/tcl_viral.model.json` | 3 | not affine | `exp` of the state in dTAU/dt; `exp` of the state in dIOTA/dt; `exp` of the state in dW/dt |
