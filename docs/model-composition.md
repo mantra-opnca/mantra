@@ -180,6 +180,16 @@ run.
 A sequential stage is refused where the upstream child reads a downstream signal (feedback): its
 own fit is not then the model the composition describes.
 
+**Clocks (issue #303).** One flattened `generic_ode` has one time axis, so every child that reads
+`time` or an anchored clock reads the same event time. A clock names no model id at its top level and
+is not namespaced; the data it reads stays the data's (a `marker` anchor keeps its series' bare name,
+as a covariate does), and a reset anchor's named compartments are checked against the flattened model
+when a subject resolves its clocks. A sequential stage keeps every record the upstream child may read
+besides its own observations: the subjects' state starts, the anchors and series, in its re-reading of
+the upstream fit and in each `replay` probe, whose grid starts at the subject's state start.
+`validation/frem/longitudinal` is the evidence: its weight child reads its age as `time_since` the
+`BIRTH` marker, composed with a PK child that reads no clock.
+
 ## Random effects of composed children: block-diagonal Omega
 
 Each child brings its own random effects and their covariance. MANTRA executes one subject-level

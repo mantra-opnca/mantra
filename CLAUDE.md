@@ -518,6 +518,25 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   f64; three or more refused), where Laplace is no longer exact. A cell table's metric is the
   complete-data information over the cells (`mantra-fit`'s `frem_cells.rs`); sparse cells are refused
   by `minimum_cell_subjects`, never pooled. `validation/frem/categorical/` is the evidence.
+- A model reads time only by naming a **clock** (#303, `docs/model-ir.md` "Clocks"): the literal
+  signed event time `{"op": "time", "unit": U}`, anchored `time_since`/`time_until` (a typed
+  anchor, `select`, `side`), `nominal_time`, `regimen_cycle_time`, `phase` and `calendar` (the
+  binding's timestamps, zone and fold rule, converted by exact instant arithmetic before any float).
+  Every clock's `unit` is mandatory and must equal the events' time unit in scale (refused by name,
+  never converted at run time); a read where an anchored clock has no anchor is refused per subject
+  unless guarded by its own `has_time_anchor`, never 0. Each clock is a synthetic `fixed` slot
+  (`scale * (a * time + b * offset)`; `mantra-model`'s and `mantra-engine`'s `clocks.rs`) resolved
+  per subject from the canonical events, never from a kernel stream, solver segment or adjoint
+  chunk, and every solve stops where its offset changes. A time-reading `generic_ode` stays on the
+  integrator (`NotAffineReason::TimeCoefficient`), skips run batching and estimates its first step
+  inside the solve (`keep_first_probe_inside`); closed-form kernels refuse a clock by name. Events
+  may declare a signed `timeline` and a per-subject `state_start` (a negative time is refused
+  without them; the initial state is evaluated there and at each reset). A `select` comparing a
+  clock with a parameter in `generic_ode` dynamics is a moving switch instant, exact at every
+  derivative order by flow composition, optionally under the model's declared `smoothing {width,
+  unit}`; it is refused for a subject where it falls on a dose or reset, and in pointwise contexts.
+  `inspect-model` lists `reads.time` and `reads.clocks`. `validation/clocks/` is the evidence, and
+  the #212 worked example reads postnatal age from a `BIRTH` marker under the paper's rates.
 - Lua model-structure macros (#19) and arbitrary user-supplied code remain explicit
   unsupported cases. Do not add partial shortcuts: implement the full capability and
   derivative contract or preserve the rejection.

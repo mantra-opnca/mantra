@@ -2043,6 +2043,22 @@ width) is refused by name for that subject, and occasion-level or lumped random 
 spread. Both declarations are part of the model package and its hash, so simulation, estimation and
 prediction use the same model.
 
+**Solving.** A `generic_ode` whose right-hand side reads time (the event time, a clock, a smooth
+covariate) is solved one segment at a time between records, never as a batched run of records,
+since a run's closures see no time-varying input. Each segment's first step is estimated inside the
+segment: diffsol's estimate probes the right-hand side a hundredth of the state's time constant past
+the start, which, where the state barely moves (a newborn's weight before its input begins), lies far
+past the segment, under clocks and inputs that are not the segment's; there the estimate is made
+again with its probe at the segment's end (`ode.rs`'s `keep_first_probe_inside`), as the Rosenbrock
+steppers' own estimate always takes it. A right-hand side that reads no time keeps diffsol's first
+step bit for bit (`crates/mantra-engine/tests/clocks_first_step.rs`).
+
+**What a model reads of time.** `mantra inspect-model` reports it under `reads`: `time` says whether
+the model reads the literal event time and in which units, and `clocks` lists every distinct clock as
+authored (its unit included), the contexts a read of it is evaluated in (`dynamics`, `record`,
+`dose`, `initial_state`) and those where a read is not guarded by its own `has_time_anchor`, which are
+where a subject without an anchor is refused (`crates/mantra-cli/tests/clocks_inspect_cli.rs`).
+
 **Paths that refuse it.** The directional and checkpointed-adjoint research primitives and the
 decision probes solve every segment with the subject's first input values, so they refuse a model
 that reads `time`, a series-backed covariate or a marker by name. A likelihood expression reads the
