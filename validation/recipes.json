@@ -175,6 +175,13 @@
    ],
    "seconds": 142.0
   },
+  "clocks-replicates": {
+   "head": "029223d964ba224acfad5ee9f2ae4b9aff7591d7",
+   "reports": [
+    "validation/clocks/replicates/reports/switch_replicates.json"
+   ],
+   "seconds": 1218.0
+  },
   "closure-step-size-grids-full": {
    "head": "481abee47e03ce715093116454c278642b030291",
    "reports": [

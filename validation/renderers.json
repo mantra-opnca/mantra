@@ -780,5 +780,16 @@
    "smoke"
   ],
   "write": true
+ },
+ {
+  "script": "render_clocks_replicates.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/clocks/replicates/reports/switch_replicates.json"
+  ]
  }
 ]

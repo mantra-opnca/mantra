@@ -110,6 +110,36 @@ def verdict_block(report):
                  ["---", "---:", "---"], rows) + f"\n\n{held} of {len(rows)} criteria hold."
 
 
+def param(arm, name):
+    return next(p for p in arm["parameters"] if p["parameter"] == name)
+
+
+def findings_block(report):
+    """What the full run shows, every number read from the report: the criteria hold at a
+    coverage below the nominal 0.95, and how much of the shortfall the unusable fits make."""
+    kink = next(a for a in report["arms"] if a["arm"] == "kink")
+    smooth = next(a for a in report["arms"] if a["arm"] == "smoothed_jump")
+    cov = [p["coverage"] for p in kink["parameters"]]
+    usable = [p["covered"] / kink["usable"] for p in kink["parameters"]]
+    sd = [p["sd_z"] for p in kink["parameters"]]
+    worst = min(smooth["parameters"], key=lambda p: p["coverage"])
+    return "\n".join([
+        f"- **Well specified (`kink`).** Every criterion holds, but no parameter reaches the nominal "
+        f"0.95: coverage over all {kink['replicates']} replicates is {min(cov):.2f} to "
+        f"{max(cov):.2f}. The {kink['replicates'] - kink['usable']} unusable fits count as misses; "
+        f"over the {kink['usable']} usable fits it is {min(usable):.2f} to {max(usable):.2f}. The SD "
+        f"of z is {min(sd):.2f} to {max(sd):.2f}, so the Wald intervals are slightly narrow at 40 "
+        "subjects, most of all for the variances.",
+        f"- **Declared approximation (`smoothed_jump`).** Smoothing a jump the data do have moves "
+        f"`{worst['parameter']}` by {worst['relative_bias']:+.1%} (mean z "
+        f"{worst['mean_z']:+.2f}) and its coverage to {worst['coverage']:.2f}, and `C` by "
+        f"{param(smooth, 'C')['relative_bias']:+.1%}. The switch instant itself is not where the "
+        f"approximation shows: `TLAG` is within {param(smooth, 'TLAG')['relative_bias']:+.1%} of "
+        f"its truth with coverage {param(smooth, 'TLAG')['coverage']:.2f}, against "
+        f"{param(kink, 'TLAG')['relative_bias']:+.1%} and {param(kink, 'TLAG')['coverage']:.2f} "
+        "in the well-specified arm."])
+
+
 def figure_block(report, mode):
     return (f"![Each parameter's (estimate - truth) / SE over the replicates, by arm]"
             f"(assets/{asset_name('switch_replicates', 'svg', mode)})")
@@ -143,6 +173,7 @@ def blocks(report, mode):
            "replicates-figure": figure_block(report, mode)}
     if mode == "full":
         out["replicates-verdicts"] = verdict_block(report)
+        out["replicates-findings"] = findings_block(report)
     return out
 
 
