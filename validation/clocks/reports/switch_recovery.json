@@ -23,13 +23,13 @@
  ],
  "fit": {
   "converged": true,
-  "objective": 586.2469729500383,
+  "objective": 586.246972950038,
   "iterations": [
    {
     "iteration": 0,
-    "objective": 710.3694799910749,
-    "gradient_norm": 11.480448591285137,
-    "step": 0.9999999999999999,
+    "objective": 710.3694799909587,
+    "gradient_norm": 11.480448591391049,
+    "step": 1.0,
     "trust_region_radius": 1.0,
     "used_curvature_fallback": false,
     "evaluations": {
@@ -41,9 +41,9 @@
    },
    {
     "iteration": 1,
-    "objective": 688.2642857555246,
-    "gradient_norm": 10.449653048924553,
-    "step": 1.9999999999999998,
+    "objective": 688.2642857552339,
+    "gradient_norm": 10.449653048989022,
+    "step": 2.0,
     "trust_region_radius": 2.0,
     "used_curvature_fallback": false,
     "evaluations": {
@@ -55,9 +55,9 @@
    },
    {
     "iteration": 2,
-    "objective": 650.3525445844239,
-    "gradient_norm": 8.20832685905224,
-    "step": 4.000000000000001,
+    "objective": 650.352544584005,
+    "gradient_norm": 8.20832685906671,
+    "step": 4.0,
     "trust_region_radius": 4.0,
     "used_curvature_fallback": false,
     "evaluations": {
@@ -69,8 +69,8 @@
    },
    {
     "iteration": 3,
-    "objective": 606.171329383087,
-    "gradient_norm": 2.4826784560322177,
+    "objective": 606.1713293829515,
+    "gradient_norm": 2.4826784560358885,
     "step": 8.0,
     "trust_region_radius": 8.0,
     "used_curvature_fallback": false,
@@ -83,9 +83,9 @@
    },
    {
     "iteration": 4,
-    "objective": 599.2802965587191,
-    "gradient_norm": 0.5146034524856732,
-    "step": 16.000000000000004,
+    "objective": 599.280296558582,
+    "gradient_norm": 0.5146034524513999,
+    "step": 15.999999999999998,
     "trust_region_radius": 16.0,
     "used_curvature_fallback": false,
     "evaluations": {
@@ -97,8 +97,8 @@
    },
    {
     "iteration": 5,
-    "objective": 593.4986892326872,
-    "gradient_norm": 1.242219569750708,
+    "objective": 593.4986892332537,
+    "gradient_norm": 1.2422195704584322,
     "step": 31.999999999999996,
     "trust_region_radius": 32.0,
     "used_curvature_fallback": false,
@@ -111,9 +111,9 @@
    },
    {
     "iteration": 6,
-    "objective": 588.8811545472868,
-    "gradient_norm": 2.34536706331518,
-    "step": 64.0,
+    "objective": 588.8811545503033,
+    "gradient_norm": 2.34536706558989,
+    "step": 63.99999999999999,
     "trust_region_radius": 64.0,
     "used_curvature_fallback": false,
     "evaluations": {
@@ -125,9 +125,9 @@
    },
    {
     "iteration": 7,
-    "objective": 586.6602428233018,
-    "gradient_norm": 0.47488661667910465,
-    "step": 1.8445941798239436,
+    "objective": 586.6602428228996,
+    "gradient_norm": 0.47488661745244964,
+    "step": 1.844594180956873,
     "trust_region_radius": 64.0,
     "used_curvature_fallback": false,
     "evaluations": {
@@ -139,9 +139,9 @@
    },
    {
     "iteration": 8,
-    "objective": 586.2520463119929,
-    "gradient_norm": 0.075371709046646,
-    "step": 7.509990534619496,
+    "objective": 586.2520463119877,
+    "gradient_norm": 0.07537170890085258,
+    "step": 7.50999052417323,
     "trust_region_radius": 64.0,
     "used_curvature_fallback": false,
     "evaluations": {
@@ -154,8 +154,8 @@
    {
     "iteration": 9,
     "objective": 586.2469732337637,
-    "gradient_norm": 0.0008409331763514265,
-    "step": 1.2591250413485735,
+    "gradient_norm": 0.0008409331633880817,
+    "step": 1.2591250431702898,
     "trust_region_radius": 64.0,
     "used_curvature_fallback": false,
     "evaluations": {
@@ -167,9 +167,9 @@
    },
    {
     "iteration": 10,
-    "objective": 586.2469729500383,
-    "gradient_norm": 4.363599587031515e-07,
-    "step": 0.008467850608372686,
+    "objective": 586.246972950038,
+    "gradient_norm": 4.363652632963972e-07,
+    "step": 0.008467850629076982,
     "trust_region_radius": 64.0,
     "used_curvature_fallback": false,
     "evaluations": {
@@ -184,57 +184,57 @@
  },
  "control": {
   "converged": true,
-  "objective": 1105.546514322529,
-  "omega_ETA_K": 0.09984432748947604
+  "objective": 1105.5465143225297,
+  "omega_ETA_K": 0.09984432748948187
  },
  "rows": [
   {
    "parameter": "K",
    "truth": 0.3,
    "start": 0.24,
-   "estimate": 0.330722535398473,
-   "standard_error": 0.01599868810415679,
-   "z": 1.920315915808789
+   "estimate": 0.33072253539848406,
+   "standard_error": 0.015998688104158002,
+   "z": 1.9203159158093341
   },
   {
    "parameter": "R",
    "truth": 5.0,
    "start": 4.0,
-   "estimate": 4.94988504278938,
-   "standard_error": 0.1536661810465502,
-   "z": -0.32612873482837784
+   "estimate": 4.949885042789257,
+   "standard_error": 0.15366618104633298,
+   "z": -0.3261287348296423
   },
   {
    "parameter": "TLAG",
    "truth": 6.0,
    "start": 5.2,
-   "estimate": 5.867491972285455,
-   "standard_error": 0.17193865453403184,
-   "z": -0.7706703770228562
+   "estimate": 5.86749197228539,
+   "standard_error": 0.17193865453376025,
+   "z": -0.7706703770244506
   },
   {
    "parameter": "SIGMA_PROP",
    "truth": 0.1,
    "start": 0.15,
-   "estimate": 0.09703252556317452,
-   "standard_error": 0.0027266412936087104,
-   "z": -1.0883259355681645
+   "estimate": 0.09703252556318356,
+   "standard_error": 0.002726641293609205,
+   "z": -1.0883259355646486
   },
   {
    "parameter": "omega_ETA_K",
    "truth": 0.09,
    "start": 0.15,
-   "estimate": 0.09277184215503663,
-   "standard_error": 0.020929425869704525,
-   "z": 0.13243756289793365
+   "estimate": 0.09277184215504505,
+   "standard_error": 0.020929425869705604,
+   "z": 0.1324375628983293
   },
   {
    "parameter": "omega_ETA_T",
    "truth": 0.04,
    "start": 0.08,
-   "estimate": 0.03379369503423486,
-   "standard_error": 0.0076566966449689595,
-   "z": -0.8105721375083034
+   "estimate": 0.03379369503412641,
+   "standard_error": 0.007656696644931736,
+   "z": -0.8105721375264078
   }
  ],
  "jump": {
@@ -252,64 +252,64 @@
   "smoothed": {
    "width": 0.5,
    "converged": true,
-   "objective": 1049.352860285859,
+   "objective": 1049.3528602858592,
    "qualified": true,
    "rows": [
     {
      "parameter": "K",
      "truth": 0.3,
      "start": 0.24,
-     "estimate": 0.3308082626134331,
-     "standard_error": 0.01614406080077858,
-     "z": 1.9083341541892187
+     "estimate": 0.3308082626134318,
+     "standard_error": 0.016144060800782074,
+     "z": 1.9083341541887267
     },
     {
      "parameter": "R",
      "truth": 5.0,
      "start": 4.0,
      "estimate": 5.0584571954973585,
-     "standard_error": 0.0733239658037732,
-     "z": 0.7972454143274167
+     "standard_error": 0.07332396580377219,
+     "z": 0.7972454143274278
     },
     {
      "parameter": "C",
      "truth": 0.05,
      "start": 0.04,
-     "estimate": 0.049340116123411264,
-     "standard_error": 0.0011193242821480635,
-     "z": -0.5895377122725995
+     "estimate": 0.04934011612341133,
+     "standard_error": 0.0011193242821480485,
+     "z": -0.5895377122725455
     },
     {
      "parameter": "TLAG",
      "truth": 6.0,
      "start": 5.2,
-     "estimate": 5.849123996285108,
-     "standard_error": 0.1742870475819658,
-     "z": -0.8656753660591786
+     "estimate": 5.849123996284861,
+     "standard_error": 0.17428704758191954,
+     "z": -0.8656753660608252
     },
     {
      "parameter": "SIGMA_PROP",
      "truth": 0.1,
      "start": 0.15,
-     "estimate": 0.09837108153946805,
-     "standard_error": 0.0027652210472105146,
-     "z": -0.5890735072247352
+     "estimate": 0.09837108153946665,
+     "standard_error": 0.0027652210472104326,
+     "z": -0.5890735072252595
     },
     {
      "parameter": "omega_ETA_K",
      "truth": 0.09,
      "start": 0.15,
-     "estimate": 0.09400542680377101,
-     "standard_error": 0.021249744358015372,
-     "z": 0.18849294072849274
+     "estimate": 0.0940054268038134,
+     "standard_error": 0.02124974435803079,
+     "z": 0.18849294073035047
     },
     {
      "parameter": "omega_ETA_T",
      "truth": 0.04,
      "start": 0.08,
-     "estimate": 0.03537667333284548,
-     "standard_error": 0.007947523372062462,
-     "z": -0.5817317484597373
+     "estimate": 0.03537667333283252,
+     "standard_error": 0.00794752337205775,
+     "z": -0.5817317484617122
     }
    ]
   }

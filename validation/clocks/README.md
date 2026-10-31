@@ -35,12 +35,12 @@ within `1e-2` of the closed form. Both run under `just validation`.
 |---|---|---:|---:|---:|---|
 | `sine` | `dA/dt = -k (1 + a sin(w time)) A` | 1.5e-10 / 4.0e-13 / 2.7e-10 / 2.7e-10 | 2.3e-10 / 1.8e-12 / 4.1e-08 / 5.5e-10 | 9.8e-10 / 2.8e-10 / 5.2e-10 | time re-origined at each dose: 2.1e-01 |
 | `delayed` | `dA/dt = H(time - 6) R exp(c time) - k A` | 1.8e-10 / 6.0e-13 / 3.1e-10 / 3.1e-10 | 5.0e-09 / 8.5e-13 / 1.3e-08 / 5.1e-10 | 1.3e-09 / 1.5e-10 / 9.4e-10 | — |
-| `after_dose` | `dA/dt = R H(time_since(last dose) - 2) - k A` | 5.0e-09 / 1.0e-08 / 1.0e-09 / 1.0e-09 | 1.8e-09 / 3.8e-09 / 2.2e-08 / 1.1e-09 | 5.8e-09 / 2.7e-08 / 7.1e-08 | the literal `time` in its place: 3.0e-01 |
+| `after_dose` | `dA/dt = R H(time_since(last dose) - 2) - k A` | 5.0e-09 / 1.0e-08 / 1.0e-09 / 1.0e-09 | 2.1e-09 / 3.8e-09 / 2.2e-08 / 1.1e-09 | 5.8e-09 / 2.7e-08 / 7.1e-08 | the literal `time` in its place: 3.0e-01 |
 | `redosed` | `dA/dt = -k (1 + a sin(w time_since(last dose))) A` | 1.7e-10 / 3.6e-13 / 3.1e-10 / 3.1e-10 | 2.1e-10 / 1.6e-12 / 3.8e-08 / 6.4e-10 | 2.3e-10 / 1.8e-10 / 7.7e-10 | the literal `time` in its place: 2.2e-01 |
-| `phase_input` | `dA/dt = R e^eta phase(time, 6, 1)` | 1.4e-09 / 7.8e-15 / 1.0e-14 / 1.1e-14 | 4.6e-10 / 9.7e-15 / 1.1e-14 / 1.1e-14 | 2.1e-09 / 4.2e-09 / 4.2e-09 | the same ramp never wrapped: 2.3e+00 |
-| `regimen_input` | `dA/dt = R e^eta c regimen_cycle_time(MAINT)` | 2.8e-09 / 7.4e-15 / 3.0e-15 / 1.7e-15 | 9.4e-10 / 8.2e-15 / 4.5e-15 / 3.5e-15 | 2.2e-09 / 3.2e-09 / 3.2e-09 | `time mod 6` from the first start: 1.3e-01 |
+| `phase_input` | `dA/dt = R e^eta phase(time, 6, 1)` | 2.4e-09 / 7.8e-15 / 1.0e-14 / 1.1e-14 | 1.4e-09 / 9.7e-15 / 1.1e-14 / 1.1e-14 | 2.1e-09 / 4.2e-09 / 4.2e-09 | the same ramp never wrapped: 2.3e+00 |
+| `regimen_input` | `dA/dt = R e^eta c regimen_cycle_time(MAINT)` | 3.9e-09 / 7.4e-15 / 3.0e-15 / 1.7e-15 | 1.8e-09 / 8.2e-15 / 4.5e-15 / 3.5e-15 | 2.2e-09 / 3.2e-09 / 3.2e-09 | `time mod 6` from the first start: 1.3e-01 |
 | `age_input` | `dA/dt = R e^eta c time_since(first BIRTH)` | 2.4e-09 / 1.2e-14 / 5.4e-15 / 5.2e-15 | 2.4e-09 / 1.3e-14 / 4.7e-15 / 4.2e-15 | 1.4e-09 / 2.2e-09 / 2.2e-09 | the literal `time` in its place: 5.5e-01 |
-| `calendar_input` | `dA/dt = R e^eta c calendar(time_of_day)` | 2.9e-09 / 1.5e-14 / 5.5e-15 / 3.4e-15 | 2.7e-09 / 1.5e-14 / 5.5e-15 / 3.5e-15 | 3.7e-09 / 5.9e-09 / 5.9e-09 | `(20 + time) mod 24`, no zone: 5.0e-02 |
+| `calendar_input` | `dA/dt = R e^eta c calendar(time_of_day)` | 3.5e-09 / 1.5e-14 / 5.5e-15 / 3.4e-15 | 3.2e-09 / 1.5e-14 / 5.5e-15 / 3.5e-15 | 3.7e-09 / 5.9e-09 / 5.9e-09 | `(20 + time) mod 24`, no zone: 5.0e-02 |
 | `prehistory` | `dA/dt = -(CL / V) F(GA + time_since(birth)) A`, from a state start at -60 d | 6.6e-10 / 1.6e-13 / 1.1e-10 / 1.1e-10 | 4.3e-10 / 7.3e-13 / 3.5e-09 / 4.1e-10 | 1.3e-09 / 5.7e-10 / 2.6e-09 | the age counted from the origin: 2.1e-01 |
 <!-- generated:clocks-agreement:end -->
 
@@ -436,11 +436,11 @@ which is the segment-local coordinate an integrator restarts from:
 <!-- generated:clocks-invariance:begin -->
 | System | Change to the execution | Clock stops | Records | Largest change of the value | of d/d eta |
 |---|---|---:|---:|---:|---:|
-| `sine` | 40 more records | 0 → 0 | 96 → 135 | 1.0e-10 | 2.4e-10 |
+| `sine` | 40 more records | 0 → 0 | 96 → 135 | 1.7e-10 | 3.4e-10 |
 | `sine` | an inert clock with 7 anchors | 0 → 7 | 96 → 96 | 2.8e-11 | 8.5e-11 |
-| `sine` | both | 0 → 7 | 96 → 135 | 1.2e-10 | 2.7e-10 |
-| `prehistory` | 144 more records | 0 → 0 | 176 → 320 | 5.5e-10 | 5.7e-10 |
-| `prehistory` | an inert clock with 6 anchors | 0 → 6 | 176 → 176 | 3.8e-11 | 5.0e-11 |
+| `sine` | both | 0 → 7 | 96 → 135 | 1.9e-10 | 3.9e-10 |
+| `prehistory` | 144 more records | 0 → 0 | 176 → 320 | 6.1e-10 | 6.3e-10 |
+| `prehistory` | an inert clock with 6 anchors | 0 → 6 | 176 → 176 | 3.8e-11 | 4.8e-11 |
 | `one_value` | the integrator in place of the matrix exponential | 0 → 0 | 16 → 16 | 8.4e-09 | 6.5e-08 |
 | `one_value` | 78 more records (matrix exponential) | 0 → 0 | 16 → 94 | 4.4e-16 | 8.4e-16 |
 | `one_value` | 78 more records (integrator) | 0 → 0 | 16 → 94 | 8.5e-09 | 6.5e-08 |
