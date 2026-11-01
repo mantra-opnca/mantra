@@ -70,6 +70,15 @@ pub enum NaturalParameterKind {
     /// A `population_mixture` class's mixing probability, under `MixtureWeights::Fit` (issue
     /// #175). On the additive-log-ratio simplex chart (`mantra_manifolds::ProbabilitySimplexPoint`).
     MixtureWeight,
+    /// An occasion-level effect's variance, a diagonal cell of Pi (issue #319: a first-order law
+    /// fit on an occasion-level plan reports it).
+    PiVariance,
+    /// An off-diagonal cell of Pi (issue #319).
+    PiCovariance,
+    /// A period-level effect's variance, a diagonal cell of Rho (issue #319).
+    RhoVariance,
+    /// An off-diagonal cell of Rho (issue #319).
+    RhoCovariance,
 }
 
 /// Whether a natural parameter is independently estimated, or derived from another declared
@@ -267,6 +276,14 @@ pub(crate) fn coordinates_of(model: &ExecutableModelPlan) -> Result<Vec<f64>> {
     values.extend(model.free_omega_chart_point()?.coordinates()?);
     // A FREM plan's covariate block (issue #212), after Omega as in the closures' theta.
     values.extend(model.frem_coordinates());
+    // The occasion and period tiers' free sub-blocks (issue #319), after FREM as in the closures'
+    // theta and the first-order law's layout.
+    if let Some(point) = crate::chart::pi_chart_point(model)? {
+        values.extend(point.coordinates()?);
+    }
+    if let Some(point) = crate::chart::rho_chart_point(model)? {
+        values.extend(point.coordinates()?);
+    }
     if let Some(point) = crate::mixture_weight_chart_point(model)? {
         values.extend(point.coordinates()?);
     }
@@ -284,7 +301,11 @@ pub(crate) fn apply_coordinates_of(
     let r = model.free_residual_parameter_ids().len();
     let omega_count = model.omega_coordinate_dimension();
     // A FREM plan's covariate block (issue #212).
-    let o = omega_count + model.frem_coordinate_dimension();
+    let frem_end = omega_count + model.frem_coordinate_dimension();
+    // The occasion and period tiers' free sub-blocks (issue #319), after FREM; zero without them.
+    let pi_count = model.pi_coordinate_dimension();
+    let rho_count = model.rho_coordinate_dimension();
+    let o = frem_end + pi_count + rho_count;
     // Issue #175: `w` is 0 for every non-mixture/`MixtureWeights::Fixed` plan, matching
     // `coordinates()`'s own trailing block.
     let w = crate::mixture_weight_chart_point(model)?
@@ -301,10 +322,22 @@ pub(crate) fn apply_coordinates_of(
     let with_residual = with_fixed.with_free_residual_log_coordinates(&coordinates[p..p + r])?;
     let with_omega =
         with_residual.with_free_omega_coordinates(&coordinates[p + r..p + r + omega_count])?;
-    let with_omega = if o == omega_count {
+    let with_omega = if frem_end == omega_count {
         with_omega
     } else {
-        with_omega.with_frem_coordinates(&coordinates[p + r + omega_count..p + r + o])?
+        with_omega.with_frem_coordinates(&coordinates[p + r + omega_count..p + r + frem_end])?
+    };
+    let pi_start = p + r + frem_end;
+    let with_omega = if pi_count == 0 {
+        with_omega
+    } else {
+        with_omega.with_free_pi_coordinates(&coordinates[pi_start..pi_start + pi_count])?
+    };
+    let rho_start = pi_start + pi_count;
+    let with_omega = if rho_count == 0 {
+        with_omega
+    } else {
+        with_omega.with_free_rho_coordinates(&coordinates[rho_start..rho_start + rho_count])?
     };
     if w == 0 {
         Ok(with_omega)
@@ -571,6 +604,10 @@ pub(crate) fn natural_parameter_descriptors_of(
     if let Some(block) = model.frem() {
         descriptors.extend(frem_natural_descriptors(model, block));
     }
+    // The occasion and period tiers (issue #319), after FREM as their coordinates are.
+    for tier in covariance_tiers(model) {
+        descriptors.extend(tier.descriptors());
+    }
     // Issue #175: `MixtureWeights::Fit`'s simplex block. `ProbabilitySimplexPoint`'s own chart
     // convention holds the *last* class out as the reference (`K - 1` free coordinates) — the
     // first `K - 1` classes each own their own `mixture_weight_phi_<a>` coordinate
@@ -679,8 +716,16 @@ pub(crate) fn parameter_point_at_of(
     // coordinates after Omega's.
     let frem_natural_count = candidate.frem().map_or(0, frem_natural_count);
     let frem_coordinate_dim = candidate.frem_coordinate_dimension();
-    let natural_count =
-        p_full + r_full + full_omega_natural_count + frem_natural_count + mixture_weight_count;
+    // The occasion and period tiers (issue #319): every cell a natural entry, the free ones'
+    // coordinates after FREM's.
+    let tiers = covariance_tiers(&candidate);
+    let tier_natural_count: usize = tiers.iter().map(CovarianceTier::natural_count).sum();
+    let natural_count = p_full
+        + r_full
+        + full_omega_natural_count
+        + frem_natural_count
+        + tier_natural_count
+        + mixture_weight_count;
     let omega_coord_offset = free_p + free_r;
     let omega_natural_offset = p_full + r_full;
     let mut natural_values = Vec::with_capacity(natural_count);
@@ -794,9 +839,22 @@ pub(crate) fn parameter_point_at_of(
             square_jacobian[frem_coord_offset + k].clone_from(&jacobian[frem_natural_offset + row]);
         }
     }
-    let weight_coord_offset = omega_coord_offset + omega_coordinate_dim + frem_coordinate_dim;
-    let weight_natural_offset =
+    let mut tier_coord_offset = omega_coord_offset + omega_coordinate_dim + frem_coordinate_dim;
+    let mut tier_natural_offset =
         omega_natural_offset + full_omega_natural_count + frem_natural_count;
+    for tier in &tiers {
+        tier.place(
+            tier_coord_offset,
+            tier_natural_offset,
+            &mut natural_values,
+            &mut jacobian,
+            &mut square_jacobian,
+        )?;
+        tier_coord_offset += tier.coordinate_count();
+        tier_natural_offset += tier.natural_count();
+    }
+    let weight_coord_offset = tier_coord_offset;
+    let weight_natural_offset = tier_natural_offset;
     if mixture_weight_count > 0 {
         let mixture = candidate
             .population_mixture
@@ -2056,6 +2114,166 @@ crate::uncertainty_pipeline::impl_metric_field_adapter!(
 /// The number of natural entries a FREM block reports (issue #212): each covariate's mean, each
 /// categorical level's shift of a covariate coordinate (issue #302), then the lower triangle of
 /// each covariate row of the joint block.
+/// An occasion- or period-level covariance tier of a plan's chart (issue #319): Pi or Rho, whole
+/// as natural entries, its free sub-block as log-Cholesky coordinates. `same` never reaches these
+/// tiers, so a cell is either free or held (it touches a held index).
+struct CovarianceTier<'a> {
+    plan: &'a ExecutableModelPlan,
+    /// `pi` or `rho`: the natural label's and the coordinate's prefix.
+    name: &'static str,
+    variance: NaturalParameterKind,
+    covariance: NaturalParameterKind,
+    ids: Vec<String>,
+    matrix: Vec<Vec<f64>>,
+    free: Vec<usize>,
+    /// The free sub-block's chart point; `None` where every index is held.
+    point: Option<SpdPoint>,
+}
+
+/// The plan's occasion tier, then its period tier, where it has them.
+fn covariance_tiers(model: &ExecutableModelPlan) -> Vec<CovarianceTier<'_>> {
+    let mut tiers = Vec::new();
+    let free_point = |free: &[usize], point: Result<SpdPoint>| -> Option<SpdPoint> {
+        if free.is_empty() {
+            None
+        } else {
+            point.ok()
+        }
+    };
+    if let Some(block) = &model.occasion_block {
+        let free = model.pi_free_indices();
+        tiers.push(CovarianceTier {
+            plan: model,
+            name: "pi",
+            variance: NaturalParameterKind::PiVariance,
+            covariance: NaturalParameterKind::PiCovariance,
+            ids: block.kappa_ids.iter().map(|id| id.0.clone()).collect(),
+            matrix: block.pi.clone(),
+            point: free_point(&free, model.free_pi_chart_point()),
+            free,
+        });
+    }
+    if let Some(block) = &model.period_block {
+        let free = model.rho_free_indices();
+        tiers.push(CovarianceTier {
+            plan: model,
+            name: "rho",
+            variance: NaturalParameterKind::RhoVariance,
+            covariance: NaturalParameterKind::RhoCovariance,
+            ids: block.kappa_ids.iter().map(|id| id.0.clone()).collect(),
+            matrix: block.rho.clone(),
+            point: free_point(&free, model.free_rho_chart_point()),
+            free,
+        });
+    }
+    tiers
+}
+
+impl CovarianceTier<'_> {
+    fn natural_count(&self) -> usize {
+        let n = self.ids.len();
+        n * (n + 1) / 2
+    }
+
+    fn coordinate_count(&self) -> usize {
+        let n = self.free.len();
+        n * (n + 1) / 2
+    }
+
+    fn descriptors(&self) -> Vec<NaturalParameterDescriptor> {
+        let mut descriptors = Vec::with_capacity(self.natural_count());
+        for i in 0..self.ids.len() {
+            for j in 0..=i {
+                let (parameter, kind) = if i == j {
+                    (
+                        format!("{}_variance[{}]", self.name, self.ids[i]),
+                        self.variance,
+                    )
+                } else {
+                    (
+                        format!("{}_covariance[{},{}]", self.name, self.ids[i], self.ids[j]),
+                        self.covariance,
+                    )
+                };
+                let derivation = if self.free.contains(&i) && self.free.contains(&j) {
+                    ParameterDerivation::Independent
+                } else {
+                    ParameterDerivation::HeldFixed {
+                        declared_value: self.matrix[i][j],
+                    }
+                };
+                descriptors.push(NaturalParameterDescriptor {
+                    parameter,
+                    coordinate_parameter: format!("{}_log_cholesky_{i}_{j}", self.name),
+                    kind,
+                    chart: format!("row_major_log_cholesky_to_{}_lower_triangle", self.name),
+                    derivation,
+                    lower_bound: (i == j).then_some(0.0),
+                    upper_bound: None,
+                    percent_rse_meaningful: i == j,
+                    endpoint: None,
+                });
+            }
+        }
+        descriptors
+    }
+
+    /// Appends the tier's natural values and writes its columns of the rectangular Jacobian and
+    /// its free entries' rows of the square one, as Omega's block does.
+    #[allow(clippy::needless_range_loop)] // symmetric lower-triangle reconstruction needs two indices
+    fn place(
+        &self,
+        coord_offset: usize,
+        natural_offset: usize,
+        natural_values: &mut Vec<f64>,
+        jacobian: &mut [Vec<f64>],
+        square_jacobian: &mut [Vec<f64>],
+    ) -> Result<()> {
+        let n = self.ids.len();
+        for i in 0..n {
+            for j in 0..=i {
+                natural_values.push(self.matrix[i][j]);
+            }
+        }
+        let Some(point) = &self.point else {
+            return Ok(());
+        };
+        let free_dim = self.free.len();
+        let (_, free_jacobian) = point.natural_lower_triangle_and_coordinate_jacobian()?;
+        // Free coordinate `k` is the free sub-block's lower cell `k` in row-major order.
+        for (k, row) in free_jacobian.iter().enumerate() {
+            for (c, value) in row.iter().enumerate() {
+                square_jacobian[coord_offset + k][coord_offset + c] = *value;
+            }
+        }
+        for c in 0..self.coordinate_count() {
+            let mut column = vec![vec![0.0; free_dim]; free_dim];
+            let mut row = 0;
+            for i in 0..free_dim {
+                for j in 0..=i {
+                    column[i][j] = free_jacobian[row][c];
+                    column[j][i] = free_jacobian[row][c];
+                    row += 1;
+                }
+            }
+            // A free-shaped matrix to the whole tier, held cells zero.
+            let expanded = if self.variance == NaturalParameterKind::PiVariance {
+                self.plan.expand_pi_derivative_like(&column)
+            } else {
+                self.plan.expand_rho_derivative_like(&column)
+            };
+            let mut out_row = 0;
+            for i in 0..n {
+                for j in 0..=i {
+                    jacobian[natural_offset + out_row][coord_offset + c] = expanded[i][j];
+                    out_row += 1;
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
 fn frem_natural_count(block: &mantra_model::frem::CompiledFremBlock) -> usize {
     let q = block.response_dimension;
     let k = block.dimension();
@@ -3115,6 +3333,143 @@ mod tests {
             .unwrap();
         for (actual, expected) in recovered.iter().zip(&coordinates) {
             assert!((actual - expected).abs() < 1e-9);
+        }
+    }
+
+    /// Issue #319: the plan-only chart covers the occasion and period tiers after FREM's place,
+    /// as the first-order law's layout does. A correlated Pi with one held effect and a
+    /// correlated Rho: the coordinates round-trip, the free cells are `Independent` in coordinate
+    /// order and the held ones `HeldFixed`, and every natural row of the rectangular Jacobian
+    /// matches central differences of the recompiled plan's own cells (a held row is zero).
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn occasion_and_period_tiers_are_in_the_plan_chart_and_their_jacobian_matches_differences() {
+        let iov = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let mut value = serde_json::to_value(&iov.model).unwrap();
+        let blocks = value["random_effects"].as_array_mut().unwrap();
+        blocks[1]["effects"] = serde_json::json!(["KAPPA_CL", "KAPPA_A", "KAPPA_B"]);
+        blocks[1]["covariance"] =
+            serde_json::json!([[0.04, 0.01, 0.0], [0.01, 0.06, 0.0], [0.0, 0.0, 0.03]]);
+        blocks.push(serde_json::json!({
+            "id": "IOP",
+            "effects": ["KAPPA_P1", "KAPPA_P2"],
+            "covariance": [[0.05, 0.02], [0.02, 0.07]],
+            "level": {"period": {
+                "trigger": {"kind": "dose"},
+                "sharing": {"mode": "independent"},
+                "before_first_boundary": "own_occasion"
+            }}
+        }));
+        let model: mantra_model::ScientificModel = serde_json::from_value(value).unwrap();
+        let request = mantra_model::held::HeldParameterRequest::new(vec![
+            mantra_model::held::HeldTarget::RandomEffectGroup {
+                block: mantra_types::SemanticId("IOV".into()),
+                effects: vec![mantra_types::SemanticId("KAPPA_B".into())],
+            },
+        ]);
+        let held = mantra_model::held::resolve_held_parameters(&model, &request).unwrap();
+        let plan = model
+            .compile()
+            .unwrap()
+            .with_held_parameters(&held)
+            .unwrap();
+
+        let coordinates = coordinates_of(&plan).unwrap();
+        let base = plan.free_fixed_coordinates().len()
+            + plan.free_residual_log_coordinates().len()
+            + plan.omega_coordinate_dimension();
+        // 3 free Pi cells (KAPPA_CL, KAPPA_A), then 3 Rho cells.
+        assert_eq!(coordinates.len(), base + 3 + 3);
+        let round_trip =
+            coordinates_of(&apply_coordinates_of(&plan, &coordinates).unwrap()).unwrap();
+        for (a, b) in round_trip.iter().zip(&coordinates) {
+            assert!((a - b).abs() <= 1e-12 * b.abs().max(1.0));
+        }
+
+        let descriptors = natural_parameter_descriptors_of(&plan).unwrap();
+        let tier: Vec<&NaturalParameterDescriptor> = descriptors
+            .iter()
+            .filter(|d| d.parameter.starts_with("pi_") || d.parameter.starts_with("rho_"))
+            .collect();
+        let names: Vec<&str> = tier.iter().map(|d| d.parameter.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "pi_variance[KAPPA_CL]",
+                "pi_covariance[KAPPA_A,KAPPA_CL]",
+                "pi_variance[KAPPA_A]",
+                "pi_covariance[KAPPA_B,KAPPA_CL]",
+                "pi_covariance[KAPPA_B,KAPPA_A]",
+                "pi_variance[KAPPA_B]",
+                "rho_variance[KAPPA_P1]",
+                "rho_covariance[KAPPA_P2,KAPPA_P1]",
+                "rho_variance[KAPPA_P2]",
+            ]
+        );
+        let held_cells: Vec<&str> = tier
+            .iter()
+            .filter(|d| matches!(d.derivation, ParameterDerivation::HeldFixed { .. }))
+            .map(|d| d.parameter.as_str())
+            .collect();
+        assert_eq!(
+            held_cells,
+            [
+                "pi_covariance[KAPPA_B,KAPPA_CL]",
+                "pi_covariance[KAPPA_B,KAPPA_A]",
+                "pi_variance[KAPPA_B]"
+            ]
+        );
+        assert_eq!(tier[2].kind, NaturalParameterKind::PiVariance);
+        assert_eq!(tier[7].kind, NaturalParameterKind::RhoCovariance);
+        assert_eq!(
+            tier[6].chart,
+            "row_major_log_cholesky_to_rho_lower_triangle"
+        );
+
+        let point = parameter_point_at_of(&plan, &coordinates).unwrap();
+        assert_eq!(point.natural_values.len(), descriptors.len());
+        let row_of = |name: &str| {
+            descriptors
+                .iter()
+                .position(|d| d.parameter == name)
+                .unwrap()
+        };
+        assert_eq!(
+            point.natural_values[row_of("pi_covariance[KAPPA_A,KAPPA_CL]")],
+            0.01
+        );
+        assert_eq!(point.natural_values[row_of("pi_variance[KAPPA_B]")], 0.03);
+        assert_eq!(
+            point.natural_values[row_of("rho_covariance[KAPPA_P2,KAPPA_P1]")],
+            0.02
+        );
+        assert!(point.natural_jacobian[row_of("pi_variance[KAPPA_B]")]
+            .iter()
+            .all(|value| *value == 0.0));
+        let h = 1e-6;
+        for column in 0..coordinates.len() {
+            let mut plus = coordinates.clone();
+            let mut minus = coordinates.clone();
+            plus[column] += h;
+            minus[column] -= h;
+            let plus = parameter_point_at_of(&plan, &plus).unwrap();
+            let minus = parameter_point_at_of(&plan, &minus).unwrap();
+            for row in 0..point.natural_values.len() {
+                let finite_difference =
+                    (plus.natural_values[row] - minus.natural_values[row]) / (2.0 * h);
+                assert!(
+                    (finite_difference - point.natural_jacobian[row][column]).abs() < 2e-7,
+                    "Jacobian mismatch at {} column {column}: {finite_difference} vs {}",
+                    descriptors[row].parameter,
+                    point.natural_jacobian[row][column]
+                );
+            }
         }
     }
 }

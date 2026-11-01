@@ -1029,6 +1029,26 @@
           "const": "mixture_weight",
           "description": "A `population_mixture` class's mixing probability, under `MixtureWeights::Fit` (issue\n#175). On the additive-log-ratio simplex chart (`mantra_manifolds::ProbabilitySimplexPoint`).",
           "type": "string"
+        },
+        {
+          "const": "pi_variance",
+          "description": "An occasion-level effect's variance, a diagonal cell of Pi (issue #319: a first-order law\nfit on an occasion-level plan reports it).",
+          "type": "string"
+        },
+        {
+          "const": "pi_covariance",
+          "description": "An off-diagonal cell of Pi (issue #319).",
+          "type": "string"
+        },
+        {
+          "const": "rho_variance",
+          "description": "A period-level effect's variance, a diagonal cell of Rho (issue #319).",
+          "type": "string"
+        },
+        {
+          "const": "rho_covariance",
+          "description": "An off-diagonal cell of Rho (issue #319).",
+          "type": "string"
         }
       ]
     },

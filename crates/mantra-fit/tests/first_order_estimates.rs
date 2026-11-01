@@ -6,12 +6,18 @@
 //! - The law linearized at the conditional mode is fitted by the same trust-region fitter; on a
 //!   linear Gaussian model it is the FO law, so the two fits agree; its result reports every
 //!   subject's conditional mode and the objective's own name.
+//! - Issue #319: on an occasion-level plan, and on one with a period level under it, the
+//!   covariance covers every coordinate of the law, Pi's and Rho's included, and each scalar
+//!   variance's natural standard error is the delta method through `v = exp(2 c)`.
 
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
 use mantra_fit::{fit_first_order_gaussian, FitConfig, PopulationObjective};
 use mantra_information::FirstOrderInformationVariant;
 use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
 use std::path::PathBuf;
+
+#[path = "support/nested_period_recovery.rs"]
+mod nested_period;
 
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -217,4 +223,99 @@ fn the_prior_moment_law_fit_is_its_own_estimate_and_on_a_linear_model_is_the_fo_
     );
     assert_eq!(stage.header.population_objective, objective);
     stage.verified().unwrap();
+}
+
+/// Issue #319: the law's covariance over every coordinate, checked against the law's own Fisher
+/// information, and the scalar variance `label` (coordinate `coordinate`, `v = exp(2 c)`) read at
+/// its fitted value with natural standard error `2 v sd(c)`. A tier left out of the chart, or put
+/// at another offset, fails one of the three.
+fn assert_tier_uncertainty(
+    result: &mantra_fit::FirstOrderFitResult,
+    coordinate: &str,
+    label: &str,
+    fitted: f64,
+) {
+    assert!(
+        !result
+            .boundary_diagnostics
+            .iter()
+            .any(|line| line.contains("uncertainty could not")),
+        "{:?}",
+        result.boundary_diagnostics
+    );
+    let uncertainty = result
+        .uncertainty
+        .as_ref()
+        .expect("a complete fitted point");
+    let fisher = &result.evaluation.fisher.as_ref().unwrap().values;
+    let covariance = uncertainty
+        .coordinate_matrix_summary
+        .covariance
+        .as_ref()
+        .unwrap();
+    assert_eq!(covariance.len(), fisher.len());
+    assert!(uncertainty.qualified);
+    assert_eq!(uncertainty.effective_relative_ridge, 0.0);
+    let want = inverse(fisher);
+    for (i, row) in want.iter().enumerate() {
+        for (j, value) in row.iter().enumerate() {
+            let scale = (want[i][i] * want[j][j]).sqrt();
+            assert!(
+                (covariance[i][j] - value).abs() <= 1e-9 * scale,
+                "[{i}][{j}]: {} vs {value}",
+                covariance[i][j]
+            );
+        }
+    }
+    let c = uncertainty
+        .coordinate_matrix_summary
+        .parameters
+        .iter()
+        .position(|name| name == coordinate)
+        .unwrap_or_else(|| panic!("no coordinate {coordinate}"));
+    let summary = uncertainty
+        .parameter_summaries
+        .iter()
+        .find(|summary| summary.descriptor.parameter == label)
+        .unwrap_or_else(|| panic!("no natural parameter {label}"));
+    assert_eq!(summary.descriptor.coordinate_parameter, coordinate);
+    assert!((summary.natural.estimate - fitted).abs() <= 1e-12 * fitted);
+    let sd = summary.natural.standard_deviation.unwrap();
+    let want = 2.0 * fitted * covariance[c][c].sqrt();
+    assert!((sd - want).abs() <= 1e-9 * want, "{sd} vs {want}");
+}
+
+#[test]
+fn an_occasion_level_fit_reports_pis_uncertainty() {
+    use nested_period::{cohort, naive_plan, truth_plan, START, TRUTH};
+    let truth = truth_plan(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4, TRUTH.5);
+    let population = cohort(&truth, 319, 40, 2);
+    let start = naive_plan(START.0, START.1, START.2, START.3, START.5);
+    let result =
+        fit_first_order_gaussian(&start, &population, &RuntimePolicy::default(), &config(FO))
+            .unwrap();
+    assert!(result.converged, "{:?}", result.stop);
+    let pi = result.model.random_effects[1].covariance[0][0];
+    assert_tier_uncertainty(&result, "pi_log_cholesky_0_0", "pi_variance[KAPPA_CL]", pi);
+}
+
+#[test]
+fn a_period_level_fit_reports_pis_and_rhos_uncertainty() {
+    use nested_period::{cohort, truth_plan, START, TRUTH};
+    let truth = truth_plan(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4, TRUTH.5);
+    let population = cohort(&truth, 319, 40, 2);
+    let start = truth_plan(START.0, START.1, START.2, START.3, START.4, START.5);
+    let result =
+        fit_first_order_gaussian(&start, &population, &RuntimePolicy::default(), &config(FO))
+            .unwrap();
+    assert!(result.converged, "{:?}", result.stop);
+    let pi = result.model.random_effects[1].covariance[0][0];
+    let rho = result.model.random_effects[2].covariance[0][0];
+    assert_tier_uncertainty(&result, "pi_log_cholesky_0_0", "pi_variance[KAPPA_CL]", pi);
+    assert_tier_uncertainty(
+        &result,
+        "rho_log_cholesky_0_0",
+        "rho_variance[KAPPA_PERIOD]",
+        rho,
+    );
 }

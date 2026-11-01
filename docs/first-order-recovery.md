@@ -161,7 +161,9 @@ convergence.
 
 The result (`FirstOrderFitResult`) has no conditional modes and no conditional-Hessian audit (the
 objective has no Laplace blocks; the declaration says so). Since issue #222 it carries the
-estimate's uncertainty from the law's own Fisher information (`docs/lower-laplace.md`); `mantra fit`
+estimate's uncertainty from the law's own Fisher information (`docs/lower-laplace.md`), over every
+coordinate of the law: on an occasion- or period-level plan Pi's and Rho's log-Cholesky coordinates
+too, after Omega's, with each Pi and Rho cell summarized on its natural scale (issue #319); `mantra fit`
 refuses a marginal fit's uncertainty options (request, draws, dOFV) on it. It still carries boundary diagnostics: Omega near singular, pivot-floor
 refusals, and a variance or residual scale whose coordinate the Fisher does not inform in chart
 units, which is collapsed.

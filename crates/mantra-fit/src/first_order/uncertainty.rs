@@ -12,7 +12,10 @@
 //! any other takes the uncertainty pipeline's ridge schedule
 //! (`MetricRegularizationPolicy::default`) and says so. Natural-scale standard errors are the delta
 //! method through the chart the Laplace reports use (`geometric_uncertainty::parameter_point_at_of`),
-//! summarized by the shared `build_parameter_summaries` and `covariance_summary`.
+//! summarized by the shared `build_parameter_summaries` and `covariance_summary`. That chart covers
+//! every coordinate of the law: on an occasion- or period-level plan, Pi's and Rho's free cells
+//! after Omega's, as the law's layout puts them, and every Pi and Rho cell as a natural entry
+//! (issue #319).
 
 use mantra_information::{FirstOrderEvaluation, FirstOrderParameterLayout};
 use mantra_model::ExecutableModelPlan;
