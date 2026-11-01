@@ -89,7 +89,41 @@ fn metric_unit(
             .map(|u| u.signature().map_err(|e| invalid(e.to_string())))
             .transpose()
     };
+    // A metric on a derived series is in the series' unit, which the engine derives and checks
+    // (issue #255); it is not re-derived here.
+    if metric.metric_series.is_some() {
+        return Ok(None);
+    }
+    let dimensionless = || parse("1", "dimensionless").map(Some);
     Ok(match &metric.metric {
+        MetricKind::ChangeFromReferenceAtTime { .. } => endpoint_unit()?,
+        MetricKind::PercentChangeFromReferenceAtTime { .. } => Some(parse("%", "percent")?),
+        MetricKind::ProbabilityOfCondition { .. }
+        | MetricKind::ConditionFraction { .. }
+        | MetricKind::ConditionDurationFraction { .. } => dimensionless()?,
+        MetricKind::RestrictedEventFreeTime { .. }
+        | MetricKind::TimeOfNthCrossing { .. }
+        | MetricKind::LastCrossing { .. } => events.map(|e| e.time),
+        MetricKind::ExcessIntegral { .. } | MetricKind::DeficitIntegral { .. } => {
+            match (endpoint_unit()?, events) {
+                (Some(value), Some(events)) => Some(
+                    value
+                        .mul(&events.time)
+                        .map_err(|e| invalid(e.to_string()))?,
+                ),
+                _ => None,
+            }
+        }
+        MetricKind::SlopeAtTime { .. }
+        | MetricKind::MaximumRateOfChange
+        | MetricKind::MinimumRateOfChange => match (endpoint_unit()?, events) {
+            (Some(value), Some(events)) => Some(
+                value
+                    .div(&events.time)
+                    .map_err(|e| invalid(e.to_string()))?,
+            ),
+            _ => None,
+        },
         MetricKind::Maximum
         | MetricKind::Minimum
         | MetricKind::ValueAtTime { .. }
@@ -107,6 +141,18 @@ fn metric_unit(
         | MetricKind::FirstCrossing { .. }
         | MetricKind::DurationAbove { .. }
         | MetricKind::DurationBelow { .. } => events.map(|e| e.time),
+        // An indicator, count, event time, series or episode list is not compared with a unit:
+        // criteria reduce it by rate, count or censored event-time statistics.
+        MetricKind::ConditionAtTime { .. }
+        | MetricKind::AnyCondition { .. }
+        | MetricKind::AllCondition { .. }
+        | MetricKind::FirstAttainment { .. }
+        | MetricKind::FirstSustainedAttainment { .. }
+        | MetricKind::TimeToCondition { .. }
+        | MetricKind::CrossingCount { .. }
+        | MetricKind::EpisodeCount { .. }
+        | MetricKind::Episodes { .. }
+        | MetricKind::SeriesValues { .. } => None,
     })
 }
 

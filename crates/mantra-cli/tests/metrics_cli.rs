@@ -64,9 +64,10 @@ fn writes_a_typed_report_with_provenance() {
         String::from_utf8_lossy(&result.stderr)
     );
     let report = read(&path);
+    // A v1alpha1 request is read losslessly and answered by the one v1alpha2 report (#255).
     assert_eq!(
         report["schema_version"],
-        "mantra.derived-metric-report/v1alpha1"
+        "mantra.derived-metric-report/v1alpha2"
     );
     assert_eq!(report["endpoint_id"], "DV");
     assert_eq!(report["results"].as_array().unwrap().len(), 2);
@@ -249,4 +250,74 @@ fn a_periodic_regimen_reports_steady_state_evidence_per_realisation() {
     );
     assert!(!result.status.success());
     assert!(String::from_utf8_lossy(&result.stderr).contains("replaces the scenario's dosing"));
+}
+
+#[test]
+fn an_ebe_source_is_read_relative_to_the_request_and_bundled_with_the_report() {
+    // Issue #255: evaluate the population, point a request at its evaluation by a relative path,
+    // and write a run bundle: it verifies, and it holds the request, the report and the artifact
+    // the effects were read from.
+    let directory = std::env::temp_dir().join(format!("mantra-metrics-ebe-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&directory);
+    fs::create_dir_all(&directory).unwrap();
+    let evaluation = directory.join("evaluation.json");
+    let status = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args(["evaluate-population", ORAL_MODEL, ORAL_EVENTS, "--output"])
+        .arg(&evaluation)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let request = directory.join("request.json");
+    fs::write(
+        &request,
+        serde_json::to_vec(&serde_json::json!({
+            "schema_version": "mantra.derived-metric-request/v1alpha2",
+            "target": {"endpoint": "DV"},
+            "trajectory": {"kind": "continuous_prediction", "window": {"start": 0.0, "end": 24.0},
+                           "event_side": "after"},
+            "population": {"kind": "individual",
+                           "source": {"kind": "ebe", "artifact": "evaluation.json",
+                                      "subject": "subject-1"}},
+            "metrics": [{"id": "auc", "kind": "integral"}]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let bundle = directory.join("bundle");
+    let result = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args(["metrics", ORAL_MODEL, ORAL_EVENTS])
+        .arg(&request)
+        .arg("--bundle")
+        .arg(&bundle)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let verified = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .arg("verify-bundle")
+        .arg(&bundle)
+        .status()
+        .unwrap();
+    assert!(verified.success());
+    let report: Value =
+        serde_json::from_slice(&fs::read(bundle.join("derived-metric-report.json")).unwrap())
+            .unwrap();
+    assert_eq!(report["results"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        report["provenance"]["individual_effects"]["subject"],
+        "subject-1"
+    );
+    assert_eq!(
+        report["provenance"]["individual_effects"]["artifact_kind"],
+        "population_evaluation"
+    );
+    assert!(bundle.join("individual-effects-source.json").exists());
+    assert!(bundle.join("derived-metric-request.json").exists());
+    fs::remove_dir_all(&directory).unwrap();
 }

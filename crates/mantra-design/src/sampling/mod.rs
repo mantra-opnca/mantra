@@ -1627,9 +1627,12 @@ fn metric_value(
         .ok_or_else(|| {
             MantraError::Validation(format!("the derived-metric request has no metric {metric}"))
         })?;
+    // Issue #255: only a real-valued output is an estimand; an indicator, count or event time is
+    // not a contrast of an information criterion (refused when the contrast is resolved).
     result
-        .time
-        .or(result.value)
+        .output
+        .as_ref()
+        .and_then(|output| output.real())
         .filter(|v| v.is_finite())
         .ok_or_else(|| {
             MantraError::Numerical(format!(
@@ -1664,6 +1667,20 @@ fn derived_metric_contrast(
             "an estimand is a typical-subject metric: its request's population must be `typical`"
                 .into(),
         ));
+    }
+    if let Some(spec) = request.metrics.iter().find(|m| m.id == metric) {
+        use mantra_engine::derived_metrics::OutputKind;
+        if !matches!(
+            spec.kind.output_kind(),
+            OutputKind::Scalar | OutputKind::Time | OutputKind::Fraction
+        ) {
+            return Err(MantraError::Validation(format!(
+                "estimand metric {metric} is a {} output: a responder indicator, count or censored \
+                 event time is not a smooth scalar estimand, so it is no c-criterion contrast (a \
+                 design for detecting an event declares its own visit-censoring criterion)",
+                spec.kind.output_kind().quantity()
+            )));
+        }
     }
     let mut document = template.clone();
     document.records.retain(|r| r.subject.0 == subject);

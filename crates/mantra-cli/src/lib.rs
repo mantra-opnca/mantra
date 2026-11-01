@@ -822,14 +822,22 @@ enum Command {
         overwrite: bool,
     },
     /// Apply a derived-metric request (AUC, extrema and their times, threshold crossings and
-    /// durations, ...) to the residual-free endpoint trajectory of every subject's scenario
-    /// (issue #64). The request is a separate artifact from the model: it never changes the model
-    /// hash. Observation records in EVENTS are ignored — only doses, resets and covariates define
-    /// the scenario.
+    /// durations, responders, censored times to a condition, crossing and episode counts, running
+    /// averages, ...) to the endpoint trajectory of every subject's scenario (issues #64 and #255).
+    /// The request is a separate artifact from the model: it never changes the model hash.
+    /// Observation records in EVENTS are ignored — only doses, resets and covariates define the
+    /// scenario. An `individual` population with an `ebe` source reads its artifact (a
+    /// diagnostics report, a population evaluation or a fit's estimates) relative to REQUEST.
     Metrics {
         model: PathBuf,
         events: PathBuf,
         request: PathBuf,
+        /// Write a hash-verified run bundle (the request, the report and the EBE artifact read,
+        /// if any) to this directory.
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
         /// The outer parameter-draw axis of a `parameter_uncertainty` request: a supported
         /// parameter-uncertainty report (`mantra uncertainty`), whose draws become the replicate
         /// plans (issue #24). Required by, and only valid with, that population layer.
@@ -2211,10 +2219,20 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
         ),
         (
             "derived-metric-request.schema.json",
-            contract_schema::<engine::derived_metrics::DerivedMetricRequest>(
-                engine::derived_metrics::DERIVED_METRIC_REQUEST_SCHEMA,
-                "MANTRA derived-metric analysis request (issue #64)",
-            )?,
+            {
+                // Issue #255: the request reads its issue #64 version losslessly, so the schema
+                // admits exactly the two versions (the engine refuses a v1alpha1 document that uses
+                // a v1alpha2 field).
+                let mut schema = contract_schema::<engine::derived_metrics::DerivedMetricRequest>(
+                    engine::derived_metrics::DERIVED_METRIC_REQUEST_SCHEMA,
+                    "MANTRA derived-metric analysis request (issues #64 and #255)",
+                )?;
+                schema["properties"]["schema_version"] = json!({"enum": [
+                    engine::derived_metrics::DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA1,
+                    engine::derived_metrics::DERIVED_METRIC_REQUEST_SCHEMA,
+                ]});
+                schema
+            },
         ),
         (
             "derived-metric-report.schema.json",
@@ -4418,6 +4436,8 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             model: source,
             events,
             request,
+            bundle,
+            overwrite,
             parameter_uncertainty_report,
             allow_unqualified_parameter_uncertainty,
             threads,
@@ -4443,6 +4463,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 generic_ode_solver,
                 ..model::RuntimePolicy::default()
             };
+            let mut ebe_artifact: Option<(Vec<u8>, String)> = None;
             let report = if let Some(uncertainty_path) = parameter_uncertainty_report {
                 let uncertainty: fit::ParameterUncertaintyReport = read_json(&uncertainty_path)?;
                 let draws = fit::parameter_draws_from_uncertainty_report(
@@ -4459,6 +4480,25 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     &policy,
                     &model_hash,
                 )
+            } else if let engine::derived_metrics::PopulationSpec::Individual {
+                source: engine::derived_metrics::IndividualEffectSource::Ebe { artifact, subject },
+            } = &metric_request.population
+            {
+                let path = request
+                    .parent()
+                    .map_or_else(|| artifact.clone(), |dir| dir.join(artifact));
+                let bytes = fs::read(&path)
+                    .with_context(|| format!("read EBE artifact {}", path.display()))?;
+                let effects = ebe_effects(&bytes, &plan, &model_hash, subject)?;
+                ebe_artifact = Some((bytes, effects.provenance.artifact_kind.clone()));
+                engine::derived_metrics::compute_derived_metrics_with_individual_effects(
+                    &plan,
+                    &population,
+                    &metric_request,
+                    &policy,
+                    &model_hash,
+                    &effects,
+                )
             } else {
                 engine::derived_metrics::compute_derived_metrics(
                     &plan,
@@ -4469,7 +4509,56 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 )
             }
             .map_err(anyhow::Error::msg)?;
-            ctx.write_json(&report, output.as_deref())?;
+            if output.is_some() || bundle.is_none() {
+                ctx.write_json(&report, output.as_deref())?;
+            }
+            if let Some(bundle_dir) = bundle {
+                let failures = report.failures.len();
+                let status = if failures == 0 {
+                    bundle::RunBundleStatus::Success
+                } else {
+                    bundle::RunBundleStatus::Partial
+                };
+                let mut builder = bundle::RunBundleBuilder::new(
+                    format!(
+                        "run-{}",
+                        bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                            .replace(['-', ':', 'T', 'Z'], "")
+                    ),
+                    "metrics",
+                    status,
+                    ctx.frontend.environment(),
+                    fs::read(&source)?,
+                    fs::read(&events)?,
+                    serde_json::to_vec_pretty(&policy)?,
+                )
+                .with_artifact(
+                    "request",
+                    "derived-metric-request.json",
+                    "analysis_request",
+                    fs::read(&request)?,
+                )
+                .with_artifact(
+                    "metrics",
+                    "derived-metric-report.json",
+                    "derived_metric_report",
+                    serde_json::to_vec_pretty(&report)?,
+                );
+                if let Some((bytes, _)) = ebe_artifact {
+                    builder = builder.with_artifact(
+                        "individual_effects_source",
+                        "individual-effects-source.json",
+                        "individual_effects_source",
+                        bytes,
+                    );
+                }
+                let builder = builder.with_counts(0, failures);
+                let manifest = ctx.write_bundle(builder, &bundle_dir, overwrite)?;
+                if output.is_none() {
+                    ctx.frontend
+                        .stdout(&serde_json::to_string_pretty(&manifest)?);
+                }
+            }
         }
         Command::Outputs {
             model: source,
@@ -7096,6 +7185,68 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
 /// what the submitter fingerprints an analysis with. Each arm below is the construction its
 /// command's arm makes, and `the_resolved_runtime_policy_is_what_each_bundle_writing_command_records`
 /// holds the two together. `None` for a command that records no policy.
+/// A subject's empirical Bayes estimates from an artifact (issue #255), told apart by what the
+/// document is: a diagnostics report (its `schema_version`), a fit's estimates (its
+/// `latent_structure` tag; the fitted package's hash is computed from the fit's own model), or a
+/// population evaluation (its `objective_name`).
+fn ebe_effects(
+    bytes: &[u8],
+    plan: &model::ExecutableModelPlan,
+    model_hash: &str,
+    subject: &str,
+) -> Result<engine::derived_metrics::IndividualEffects> {
+    let sha = bundle::compute_sha256(bytes);
+    let value: Value = serde_json::from_slice(bytes).context("parse EBE artifact")?;
+    let effects = if value.get("schema_version").and_then(Value::as_str)
+        == Some(engine::DIAGNOSTICS_REPORT_SCHEMA)
+    {
+        let report: engine::PopulationDiagnostics =
+            serde_json::from_value(value).context("parse diagnostics report")?;
+        engine::derived_metrics::individual_effects_from_diagnostics(
+            &report, plan, model_hash, subject, &sha,
+        )
+    } else if value.get("latent_structure").is_some()
+        || value.get("population_evaluation").is_some()
+    {
+        let fit = fit::AnyFitResult::from_json(bytes).map_err(anyhow::Error::msg)?;
+        let fit::AnyFitResult::SingleLevel(fit) = fit else {
+            anyhow::bail!(
+                "an EBE source must be a single-level fit: an occasion or group fit's modes are \
+                 per level, which derived metrics do not run"
+            );
+        };
+        let fitted =
+            model::scientific_model_semantic_hash(&fit.model).map_err(anyhow::Error::msg)?;
+        engine::derived_metrics::individual_effects_from_evaluation(
+            &fit.population_evaluation,
+            Some(&fitted),
+            plan,
+            model_hash,
+            subject,
+            "fit_result",
+            &sha,
+        )
+    } else if value.get("objective_name").is_some() {
+        let evaluation: engine::PopulationEvaluation =
+            serde_json::from_value(value).context("parse population evaluation")?;
+        engine::derived_metrics::individual_effects_from_evaluation(
+            &evaluation,
+            None,
+            plan,
+            model_hash,
+            subject,
+            "population_evaluation",
+            &sha,
+        )
+    } else {
+        anyhow::bail!(
+            "the EBE artifact is not a diagnostics report, a population evaluation or a fit's \
+             estimates"
+        );
+    };
+    effects.map_err(anyhow::Error::msg)
+}
+
 pub fn runtime_policy_of(cli: &Cli) -> Result<Option<model::RuntimePolicy>> {
     let generic_ode_solver = generic_ode_solver_policy_from_cli(cli)?;
     let threads_and_failures =
@@ -7112,6 +7263,11 @@ pub fn runtime_policy_of(cli: &Cli) -> Result<Option<model::RuntimePolicy>> {
     };
     Ok(match &cli.command {
         Command::Simulate {
+            threads,
+            capture_failures,
+            ..
+        }
+        | Command::Metrics {
             threads,
             capture_failures,
             ..

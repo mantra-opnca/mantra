@@ -571,7 +571,10 @@ crates/
                        project revision, `Load` for a file edit, which reports whether the result
                        compiles instead of refusing it), the structural diff and RFC 6902
   mantra-data          canonical event/data types built on mantra-types
-  mantra-engine        analytical/matrix/ODE kernels, likelihood, modes, simulation, diagnostics
+  mantra-engine        analytical/matrix/ODE kernels, likelihood, modes, simulation, diagnostics;
+                       `derived_metrics` (#64, #255; docs/derived-metrics.md): request v1alpha2 (v1alpha1
+                       read losslessly), declared series, typed outputs (indicator, count, censored event
+                       time, series, episodes), exact tails, EBE sources; `validation/derived_events`
   mantra-reference     independent scientific oracles; shares contracts, not algorithms
   mantra-manifolds     parameter charts, retractions, transports, manifold primitives
   mantra-information   declared dense/Monte Carlo/matrix-free information operators

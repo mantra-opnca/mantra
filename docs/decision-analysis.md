@@ -2,7 +2,7 @@
 
 `mantra design MODEL EVENTS REQUEST` chooses an intervention — dose amount, interval, lag, or a
 banded dosing policy — against declared exposure/response criteria. It is a downstream layer over
-the derived-metric substrate (issue #64, `docs/` and `validation/derived_metrics/README.md`).
+the derived-metric substrate (issues #64 and #255, `docs/derived-metrics.md`).
 
 ## The contract: choose a decision, do not refit the model
 
@@ -45,6 +45,16 @@ evaluation error for that scenario, never a silent coercion to a declared route.
   *every* listed condition holds — a joint rate is evaluated per realisation, never inferred from
   marginals). Roles: `objective`, `hard_constraint`, `soft_constraint` (explicit penalty weight and
   scale), `report`. Combination: `constrained_objective`, `weighted`, `lexicographic`. `pareto` (stage 6, below).
+* Issue #255 outputs are reduced explicitly: `indicator_rate` (a responder rate; failed, non-ok and
+  unknown realisations count as not holding, as for `attainment`), `expected_count`,
+  `zero_event_probability`, `count_quantile`, `event_probability { time }` (not evaluable where
+  censoring leaves it undecided, never dropped) and `restricted_mean_event_time` (a non-event
+  contributes its follow-up). `target_loss`, `metric_summary` and `attainment` read only real-valued
+  outputs, so a mean of event times is refused by name. A criterion's metric may declare derived
+  `series` and the `metric_series` a #64 primitive reduces. These rates and counts are piecewise
+  constant: `--sensitivities` reports them `non_differentiable` and `optimize` stops at its start
+  with `reason: not_differentiable` (unconverged, named), while enumeration and scans search them. `metric_summary` of `probability_of_condition`,
+  `excess_integral` or `restricted_event_free_time` carries an exact gradient.
 * Every metric is a #64 primitive on the candidate's own scenario; criteria sharing a trajectory
   share one evaluation. Population reduction is applied to per-realisation errors — never to a
   mean curve. Failed and not-ok realisations stay in the denominators; a loss or summary that

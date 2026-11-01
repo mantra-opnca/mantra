@@ -393,6 +393,13 @@ pub struct Criterion {
 pub struct MetricRef {
     pub target: EndpointTarget,
     pub trajectory: TrajectorySpec,
+    /// Issue #255: the derived series the metric's request declares (a change from a baseline, a
+    /// running average, ...); a condition metric names one inside its condition.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub series: Vec<mantra_engine::derived_metrics::SeriesSpec>,
+    /// Issue #255: the declared series an issue #64 metric reduces instead of the endpoint.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metric_series: Option<String>,
     pub metric: MetricKind,
     /// Repeated-dosing steady-state cycle (#64 stage 3). It *replaces* the scenario's dosing, so a
     /// decision cannot bind to dose records of a scenario that carries none; it binds to the
@@ -469,6 +476,57 @@ pub enum Statistic {
     Attainment {
         conditions: Vec<Condition>,
     },
+    /// Issue #255: the fraction of scope realisations whose indicator metric (a responder
+    /// condition) holds. A failed, non-ok or unknown realisation stays in the denominator as not
+    /// holding, as for `attainment`. Piecewise constant in a decision: searched by enumeration or
+    /// scan, never optimized; `metric_summary` of a `probability_of_condition` is the smooth
+    /// responder probability.
+    IndicatorRate {
+        metric: MetricRef,
+    },
+    /// Issue #255: the mean of a count (or an episode list's count) over scope realisations.
+    ExpectedCount {
+        metric: MetricRef,
+    },
+    /// Issue #255: the fraction of scope realisations with a count of zero.
+    ZeroEventProbability {
+        metric: MetricRef,
+    },
+    /// Issue #255: the type-7 `probability` quantile of a count.
+    CountQuantile {
+        metric: MetricRef,
+        probability: f64,
+    },
+    /// Issue #255: `P[T <= time]` (time since the metric's origin) of an event-time metric over
+    /// scope realisations. A right-censored observation counts as no event by `time` only when
+    /// follow-up reached it; one that does not decide it makes the criterion not evaluable, never
+    /// dropped.
+    EventProbability {
+        metric: MetricRef,
+        time: f64,
+    },
+    /// Issue #255: the mean of `min(T, horizon)` of an event-time metric, a non-event
+    /// contributing its follow-up: never the mean of event times after dropping non-events.
+    RestrictedMeanEventTime {
+        metric: MetricRef,
+    },
+}
+
+impl Statistic {
+    /// Every metric the statistic reads.
+    pub fn metrics(&self) -> Vec<&MetricRef> {
+        match self {
+            Self::TargetLoss { metric, .. }
+            | Self::MetricSummary { metric, .. }
+            | Self::IndicatorRate { metric }
+            | Self::ExpectedCount { metric }
+            | Self::ZeroEventProbability { metric }
+            | Self::CountQuantile { metric, .. }
+            | Self::EventProbability { metric, .. }
+            | Self::RestrictedMeanEventTime { metric } => vec![metric],
+            Self::Attainment { conditions } => conditions.iter().map(|c| &c.metric).collect(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]

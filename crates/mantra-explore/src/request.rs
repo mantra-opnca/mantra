@@ -549,9 +549,16 @@ impl ExplorationRequest {
                             .into(),
                     );
                 }
-                if !d.request.metrics.iter().any(|m| m.id == d.metric) {
+                let Some(metric) = d.request.metrics.iter().find(|m| m.id == d.metric) else {
                     return Err(format!(
                         "derived_metric names metric {:?}, which is not in its request",
+                        d.metric
+                    ));
+                };
+                if !smooth_scalar(&metric.kind) {
+                    return Err(format!(
+                        "derived_metric {:?} is not a real-valued metric (an indicator, count, \
+                         event time, series or episode list has no surface of values)",
                         d.metric
                     ));
                 }
@@ -756,4 +763,14 @@ pub struct BootstrapSpec {
 
 fn default_bootstrap_level() -> f64 {
     0.95
+}
+
+/// Whether a derived metric reports one real number (a value or a time) per realisation (issue
+/// #255): the only metrics a surface or a parameter sensitivity reads.
+pub(crate) fn smooth_scalar(kind: &mantra_engine::derived_metrics::MetricKind) -> bool {
+    use mantra_engine::derived_metrics::OutputKind;
+    matches!(
+        kind.output_kind(),
+        OutputKind::Scalar | OutputKind::Time | OutputKind::Fraction
+    )
 }

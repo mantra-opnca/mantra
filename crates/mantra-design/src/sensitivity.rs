@@ -468,7 +468,7 @@ differentiable there"
     ) -> Option<MetricRows> {
         let slot = match &criterion.stat {
             CStat::TargetLoss { slot, .. } | CStat::Summary { slot, .. } => *slot,
-            CStat::Attainment { .. } => return None,
+            _ => return None,
         };
         let mut keys = BTreeSet::new();
         keys.extend(outputs[slot.group].values.keys().cloned());
@@ -619,6 +619,23 @@ order is unchanged; nonsmooth criteria are reported as non_differentiable, never
         match &criterion.stat {
             CStat::Attainment { .. } => nondiff(
                 "an indicator-based target-attainment rate is piecewise constant in the decision"
+                    .into(),
+            ),
+            // Issue #255: rates, counts and censored event-time reductions change only by jumps.
+            CStat::IndicatorRate { .. } => nondiff(
+                "a responder rate is piecewise constant in the decision (a probability_of_condition \
+                 summary is the smooth responder probability)"
+                    .into(),
+            ),
+            CStat::Count { .. } => nondiff(
+                "a count reduction is piecewise constant in the decision".into(),
+            ),
+            CStat::EventProbability { .. } => nondiff(
+                "an event probability by a time is piecewise constant in the decision".into(),
+            ),
+            CStat::RestrictedMean { .. } => nondiff(
+                "a restricted mean of event-time observations is not differentiated here (the \
+                 restricted_event_free_time metric under metric_summary mean is)"
                     .into(),
             ),
             CStat::TargetLoss {

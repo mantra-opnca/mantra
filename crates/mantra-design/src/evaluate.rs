@@ -15,8 +15,8 @@ use mantra_data::{
     SegmentedPopulation,
 };
 use mantra_engine::derived_metrics::{
-    compute_derived_metrics, DerivedMetricRequest, MetricKind, MetricSpec, MetricStatus,
-    DERIVED_METRIC_REQUEST_SCHEMA,
+    compute_derived_metrics, DerivedMetricRequest, EventTimeObservation, IndicatorState,
+    MetricOutput, MetricSpec, MetricStatus, OutputKind, DERIVED_METRIC_REQUEST_SCHEMA,
 };
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
@@ -31,6 +31,8 @@ pub(crate) struct MetricGroup {
     /// The template periodic regimen of the group's metrics (issue #66); a candidate's regimen
     /// decisions are written into a copy of it (`Context::regimens_for`).
     pub regimen: Option<mantra_engine::derived_metrics::PeriodicRegimen>,
+    /// Issue #255: the group's declared derived series.
+    pub series: Vec<mantra_engine::derived_metrics::SeriesSpec>,
     pub specs: Vec<MetricSpec>,
 }
 
@@ -58,6 +60,28 @@ pub(crate) enum CStat {
     Attainment {
         conditions: Vec<(Slot, Relation, f64)>,
     },
+    /// Issue #255.
+    IndicatorRate {
+        slot: Slot,
+    },
+    Count {
+        slot: Slot,
+        reduction: CountReduction,
+    },
+    EventProbability {
+        slot: Slot,
+        time: f64,
+    },
+    RestrictedMean {
+        slot: Slot,
+    },
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum CountReduction {
+    Mean,
+    ZeroFraction,
+    Quantile(f64),
 }
 
 #[derive(Clone)]
@@ -130,8 +154,11 @@ pub(crate) struct RawCriterion {
 
 #[derive(Default)]
 pub(crate) struct GroupOutput {
-    /// metric id -> value when `ok`, `None` otherwise.
+    /// metric id -> value when `ok`, `None` otherwise: a scalar's or fraction's value, a time
+    /// output's time, `1`/`0` for a true/false indicator (`None` when unknown), a count.
     pub values: BTreeMap<Key, BTreeMap<String, Option<f64>>>,
+    /// Issue #255: metric id -> an `ok` event-time observation.
+    pub events: BTreeMap<Key, BTreeMap<String, EventTimeObservation>>,
     pub failed: BTreeSet<Key>,
     /// Decision sensitivities per realisation and metric id, present only when the metrics ran on
     /// a decision-seeded plan (issue #66 stage 3).
@@ -147,14 +174,55 @@ fn invalid(message: impl Into<String>) -> MantraError {
     MantraError::Validation(message.into())
 }
 
-pub(crate) fn uses_time(kind: &MetricKind) -> bool {
-    matches!(
-        kind,
-        MetricKind::TimeOfMaximum { .. }
-            | MetricKind::TimeOfMinimum { .. }
-            | MetricKind::FirstCrossing { .. }
-    )
+/// The real number a criterion reads from a metric's typed output (issue #255): a scalar's or
+/// fraction's value, a time's time, an indicator as `1`/`0` (none when unknown), a count.
+pub(crate) fn reduced_value(output: &MetricOutput) -> Option<f64> {
+    match output {
+        MetricOutput::Scalar { value, .. } | MetricOutput::Fraction { value, .. } => Some(*value),
+        MetricOutput::Time { time, .. } => Some(*time),
+        MetricOutput::Indicator { state, .. } => match state {
+            IndicatorState::True => Some(1.0),
+            IndicatorState::False => Some(0.0),
+            IndicatorState::Unknown => None,
+        },
+        MetricOutput::Count { count, .. } | MetricOutput::Episodes { count, .. } => {
+            Some(*count as f64)
+        }
+        MetricOutput::EventTime { .. } | MetricOutput::TimeSeries { .. } => None,
+    }
 }
+
+/// The output types a statistic reads, by name.
+fn require_output(
+    criterion: &str,
+    metric: &MetricRef,
+    allowed: &[OutputKind],
+    statistic: &str,
+) -> Result<()> {
+    let kind = metric.metric.output_kind();
+    if !allowed.contains(&kind) {
+        let hint = match kind {
+            OutputKind::EventTime => {
+                " (an event time is reduced by event_probability or restricted_mean_event_time: \
+                 a mean or a loss of event times would drop or misplace the censored ones)"
+            }
+            OutputKind::Indicator => " (an indicator is reduced by indicator_rate)",
+            OutputKind::Count | OutputKind::Episodes => {
+                " (a count is reduced by expected_count, zero_event_probability or count_quantile)"
+            }
+            OutputKind::TimeSeries => " (read one time of a series with value_at_time)",
+            _ => "",
+        };
+        return Err(invalid(format!(
+            "criterion `{criterion}`: {statistic} does not read a {} output{hint}",
+            kind.quantity()
+        )));
+    }
+    Ok(())
+}
+
+const SCALAR_OUTPUTS: [OutputKind; 3] =
+    [OutputKind::Scalar, OutputKind::Time, OutputKind::Fraction];
 
 impl<'a> Context<'a> {
     pub fn build(
@@ -266,7 +334,16 @@ enumeration cannot search it (use `optimize`)",
         let mut groups: Vec<MetricGroup> = Vec::new();
         let mut group_keys: Vec<String> = Vec::new();
         let mut slot_for = |metric: &MetricRef| -> Result<Slot> {
-            let key = canonical_hash(&(&metric.target, &metric.trajectory, &metric.regimen))?;
+            let key = if metric.series.is_empty() {
+                canonical_hash(&(&metric.target, &metric.trajectory, &metric.regimen))?
+            } else {
+                canonical_hash(&(
+                    &metric.target,
+                    &metric.trajectory,
+                    &metric.regimen,
+                    &metric.series,
+                ))?
+            };
             let group = match group_keys.iter().position(|k| *k == key) {
                 Some(g) => g,
                 None => {
@@ -274,6 +351,7 @@ enumeration cannot search it (use `optimize`)",
                         target: metric.target.clone(),
                         trajectory: metric.trajectory.clone(),
                         regimen: metric.regimen.clone(),
+                        series: metric.series.clone(),
                         specs: Vec::new(),
                     });
                     group_keys.push(key);
@@ -281,10 +359,9 @@ enumeration cannot search it (use `optimize`)",
                 }
             };
             let index = groups[group].specs.len();
-            groups[group].specs.push(MetricSpec {
-                id: format!("m{index}"),
-                kind: metric.metric.clone(),
-            });
+            let mut spec = MetricSpec::new(format!("m{index}"), metric.metric.clone());
+            spec.series = metric.metric_series.clone();
+            groups[group].specs.push(spec);
             Ok(Slot { group, index })
         };
 
@@ -321,6 +398,7 @@ enumeration cannot search it (use `optimize`)",
                             spec.id
                         )));
                     }
+                    require_output(&spec.id, metric, &SCALAR_OUTPUTS, "target_loss")?;
                     CStat::TargetLoss {
                         slot: slot_for(metric)?,
                         error: *error,
@@ -328,10 +406,76 @@ enumeration cannot search it (use `optimize`)",
                         reduction: *reduction,
                     }
                 }
-                Statistic::MetricSummary { metric, summary } => CStat::Summary {
-                    slot: slot_for(metric)?,
-                    summary: *summary,
-                },
+                Statistic::MetricSummary { metric, summary } => {
+                    require_output(&spec.id, metric, &SCALAR_OUTPUTS, "metric_summary")?;
+                    CStat::Summary {
+                        slot: slot_for(metric)?,
+                        summary: *summary,
+                    }
+                }
+                Statistic::IndicatorRate { metric } => {
+                    require_output(&spec.id, metric, &[OutputKind::Indicator], "indicator_rate")?;
+                    CStat::IndicatorRate {
+                        slot: slot_for(metric)?,
+                    }
+                }
+                Statistic::ExpectedCount { metric }
+                | Statistic::ZeroEventProbability { metric }
+                | Statistic::CountQuantile { metric, .. } => {
+                    require_output(
+                        &spec.id,
+                        metric,
+                        &[OutputKind::Count, OutputKind::Episodes],
+                        "a count reduction",
+                    )?;
+                    let reduction = match &spec.statistic {
+                        Statistic::ExpectedCount { .. } => CountReduction::Mean,
+                        Statistic::ZeroEventProbability { .. } => CountReduction::ZeroFraction,
+                        Statistic::CountQuantile { probability, .. } => {
+                            if !(0.0..=1.0).contains(probability) {
+                                return Err(invalid(format!(
+                                    "criterion `{}`: a count quantile's probability lies in [0, 1]",
+                                    spec.id
+                                )));
+                            }
+                            CountReduction::Quantile(*probability)
+                        }
+                        _ => unreachable!(),
+                    };
+                    CStat::Count {
+                        slot: slot_for(metric)?,
+                        reduction,
+                    }
+                }
+                Statistic::EventProbability { metric, time } => {
+                    require_output(
+                        &spec.id,
+                        metric,
+                        &[OutputKind::EventTime],
+                        "event_probability",
+                    )?;
+                    if !(time.is_finite() && *time >= 0.0) {
+                        return Err(invalid(format!(
+                            "criterion `{}`: event_probability's time is a finite time since origin",
+                            spec.id
+                        )));
+                    }
+                    CStat::EventProbability {
+                        slot: slot_for(metric)?,
+                        time: *time,
+                    }
+                }
+                Statistic::RestrictedMeanEventTime { metric } => {
+                    require_output(
+                        &spec.id,
+                        metric,
+                        &[OutputKind::EventTime],
+                        "restricted_mean_event_time",
+                    )?;
+                    CStat::RestrictedMean {
+                        slot: slot_for(metric)?,
+                    }
+                }
                 Statistic::Attainment { conditions } => {
                     if conditions.is_empty() {
                         return Err(invalid(format!(
@@ -341,6 +485,7 @@ enumeration cannot search it (use `optimize`)",
                     }
                     let mut compiled = Vec::new();
                     for condition in conditions {
+                        require_output(&spec.id, &condition.metric, &SCALAR_OUTPUTS, "attainment")?;
                         compiled.push((
                             slot_for(&condition.metric)?,
                             condition.relation,
@@ -485,9 +630,11 @@ scenarios needs `enumerate` or `optimize`",
                 schema_version: DERIVED_METRIC_REQUEST_SCHEMA.to_string(),
                 target: group.target.clone(),
                 trajectory: group.trajectory.clone(),
+                series: group.series.clone(),
                 metrics: group.specs.clone(),
                 population: self.inner_population(),
                 numerics: self.request.numerics,
+                summary: None,
                 regimen: regimen.clone(),
             };
             let report =
@@ -501,17 +648,21 @@ scenarios needs `enumerate` or `optimize`",
                     result.noise_draw,
                 );
                 let mut metrics = BTreeMap::new();
-                for (index, spec) in group.specs.iter().enumerate() {
+                for spec in &group.specs {
                     let found = result.metrics.iter().find(|m| m.id == spec.id);
-                    let value = found.and_then(|metric| {
-                        if metric.status != MetricStatus::Ok {
-                            None
-                        } else if uses_time(&group.specs[index].kind) {
-                            metric.time
-                        } else {
-                            metric.value
-                        }
-                    });
+                    let ok = found.filter(|metric| metric.status == MetricStatus::Ok);
+                    let value = ok
+                        .and_then(|metric| metric.output.as_ref())
+                        .and_then(reduced_value);
+                    if let Some(MetricOutput::EventTime { observation, .. }) =
+                        ok.and_then(|metric| metric.output.as_ref())
+                    {
+                        output
+                            .events
+                            .entry(key.clone())
+                            .or_default()
+                            .insert(spec.id.clone(), *observation);
+                    }
                     metrics.insert(spec.id.clone(), value.filter(|v| v.is_finite()));
                     if let Some(sensitivity) = found.and_then(|m| m.sensitivity.clone()) {
                         output
@@ -534,6 +685,24 @@ scenarios needs `enumerate` or `optimize`",
             outputs.push(output);
         }
         Ok(outputs)
+    }
+
+    /// A realisation's event-time observation for an event-time metric.
+    pub fn event_at(
+        &self,
+        outputs: &[GroupOutput],
+        slot: Slot,
+        key: &Key,
+    ) -> Option<EventTimeObservation> {
+        let group = &outputs[slot.group];
+        if group.failed.contains(key) {
+            return None;
+        }
+        group
+            .events
+            .get(key)?
+            .get(&self.groups[slot.group].specs[slot.index].id)
+            .copied()
     }
 
     pub fn slot_value(&self, outputs: &[GroupOutput], slot: Slot, key: &Key) -> Option<f64> {
@@ -561,7 +730,12 @@ scenarios needs `enumerate` or `optimize`",
 
     pub fn criterion_slots(criterion: &CCriterion) -> Vec<Slot> {
         match &criterion.stat {
-            CStat::TargetLoss { slot, .. } | CStat::Summary { slot, .. } => vec![*slot],
+            CStat::TargetLoss { slot, .. }
+            | CStat::Summary { slot, .. }
+            | CStat::IndicatorRate { slot }
+            | CStat::Count { slot, .. }
+            | CStat::EventProbability { slot, .. }
+            | CStat::RestrictedMean { slot } => vec![*slot],
             CStat::Attainment { conditions } => conditions.iter().map(|c| c.0).collect(),
         }
     }
@@ -673,6 +847,115 @@ over a partial set would silently drop them"
                     value = Some(summarise(*summary, &mut values));
                 }
             }
+            CStat::IndicatorRate { slot } => {
+                // As for attainment: a failed, non-ok or unknown realisation is not holding.
+                for key in &keys {
+                    match self.slot_value(outputs, *slot, key) {
+                        Some(v) => {
+                            if v == 1.0 {
+                                attained += 1;
+                            }
+                        }
+                        None => {
+                            if !outputs[slot.group].failed.contains(key) {
+                                not_ok += 1;
+                            }
+                        }
+                    }
+                }
+                if requested == 0 {
+                    not_evaluable = Some("the scope has no realisations".into());
+                } else {
+                    value = Some(attained as f64 / requested as f64);
+                }
+            }
+            CStat::Count { slot, reduction } => {
+                for key in &keys {
+                    if outputs[slot.group].failed.contains(key) {
+                        continue;
+                    }
+                    match self.slot_value(outputs, *slot, key) {
+                        Some(m) => values.push(m),
+                        None => not_ok += 1,
+                    }
+                }
+                if requested == 0 {
+                    not_evaluable = Some("the scope has no realisations".into());
+                } else if failed + not_ok > 0 {
+                    not_evaluable = Some(format!(
+                        "{failed} failed and {not_ok} not-ok realisation(s) of {requested}"
+                    ));
+                } else {
+                    values.sort_by(f64::total_cmp);
+                    value = Some(match reduction {
+                        CountReduction::Mean => values.iter().sum::<f64>() / values.len() as f64,
+                        CountReduction::ZeroFraction => {
+                            values.iter().filter(|v| **v == 0.0).count() as f64
+                                / values.len() as f64
+                        }
+                        CountReduction::Quantile(p) => {
+                            let position = p * (values.len() - 1) as f64;
+                            let (lo, hi) = (position.floor() as usize, position.ceil() as usize);
+                            values[lo] + (position - lo as f64) * (values[hi] - values[lo])
+                        }
+                    });
+                }
+            }
+            CStat::EventProbability { slot, time } => {
+                let mut undecided = 0usize;
+                for key in &keys {
+                    if outputs[slot.group].failed.contains(key) {
+                        continue;
+                    }
+                    match self.event_at(outputs, *slot, key) {
+                        Some(observation) => match event_by(&observation, *time) {
+                            Some(true) => {
+                                attained += 1;
+                                values.push(1.0);
+                            }
+                            Some(false) => values.push(0.0),
+                            None => undecided += 1,
+                        },
+                        None => not_ok += 1,
+                    }
+                }
+                if requested == 0 {
+                    not_evaluable = Some("the scope has no realisations".into());
+                } else if failed + not_ok + undecided > 0 {
+                    not_evaluable = Some(format!(
+                        "{failed} failed, {not_ok} not-ok and {undecided} censored realisation(s) \
+                         of {requested} do not decide whether the event happened by {time}"
+                    ));
+                } else {
+                    value = Some(attained as f64 / requested as f64);
+                }
+            }
+            CStat::RestrictedMean { slot } => {
+                let mut undecided = 0usize;
+                for key in &keys {
+                    if outputs[slot.group].failed.contains(key) {
+                        continue;
+                    }
+                    match self.event_at(outputs, *slot, key) {
+                        Some(observation) => match restricted_time(&observation) {
+                            Some(v) => values.push(v),
+                            None => undecided += 1,
+                        },
+                        None => not_ok += 1,
+                    }
+                }
+                if requested == 0 {
+                    not_evaluable = Some("the scope has no realisations".into());
+                } else if failed + not_ok + undecided > 0 {
+                    not_evaluable = Some(format!(
+                        "{failed} failed, {not_ok} not-ok and {undecided} interval- or \
+                         left-censored realisation(s) of {requested}: the restricted time is \
+                         not determined"
+                    ));
+                } else {
+                    value = Some(values.iter().sum::<f64>() / values.len() as f64);
+                }
+            }
         }
         RawCriterion {
             value,
@@ -681,7 +964,10 @@ over a partial set would silently drop them"
                 evaluated: requested - failed,
                 failed,
                 not_ok,
-                summarised: if matches!(criterion.stat, CStat::Attainment { .. }) {
+                summarised: if matches!(
+                    criterion.stat,
+                    CStat::Attainment { .. } | CStat::IndicatorRate { .. }
+                ) {
                     requested
                 } else {
                     values.len()
@@ -1429,3 +1715,38 @@ fn lex_less(a: &[f64], b: &[f64]) -> bool {
 }
 
 pub(crate) const DECISION_REQUEST_SCHEMA_ID: &str = crate::request::DECISION_REQUEST_SCHEMA;
+
+/// Whether an observation's event happened by `time` since origin, `None` when its censoring
+/// leaves that undecided.
+pub(crate) fn event_by(observation: &EventTimeObservation, time: f64) -> Option<bool> {
+    match *observation {
+        EventTimeObservation::ExactEvent { time: t }
+        | EventTimeObservation::DetectedAtVisit { time: t }
+        | EventTimeObservation::Interpolated { time: t } => Some(t <= time),
+        EventTimeObservation::AlreadyMetAtStart => Some(true),
+        EventTimeObservation::IntervalCensored { lower, upper } => {
+            if upper <= time {
+                Some(true)
+            } else if lower >= time {
+                Some(false)
+            } else {
+                None
+            }
+        }
+        EventTimeObservation::RightCensored { time: c } => (c >= time).then_some(false),
+        EventTimeObservation::LeftCensored { upper } => (upper <= time).then_some(true),
+    }
+}
+
+/// `min(T, censoring time)` of an observation, `None` when censoring leaves it undetermined.
+pub(crate) fn restricted_time(observation: &EventTimeObservation) -> Option<f64> {
+    match *observation {
+        EventTimeObservation::ExactEvent { time }
+        | EventTimeObservation::DetectedAtVisit { time }
+        | EventTimeObservation::Interpolated { time }
+        | EventTimeObservation::RightCensored { time } => Some(time),
+        EventTimeObservation::AlreadyMetAtStart => Some(0.0),
+        EventTimeObservation::IntervalCensored { .. }
+        | EventTimeObservation::LeftCensored { .. } => None,
+    }
+}

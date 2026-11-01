@@ -56,7 +56,7 @@ pub enum SensitivityTarget {
     /// `population` must be `typical`). Sensitivities are central differences in the model chart
     /// with step `finite_difference_step` (a coordinate step, required, never defaulted).
     DerivedMetrics {
-        request: DerivedMetricRequest,
+        request: Box<DerivedMetricRequest>,
         finite_difference_step: f64,
     },
 }
@@ -228,6 +228,17 @@ impl SensitivityRequest {
             } => {
                 if !matches!(request.population, PopulationSpec::Typical) {
                     return Err("derived-metric sensitivities are defined for `population: typical` only (one deterministic realisation); individual and stochastic layers are rejected, not approximated".into());
+                }
+                if let Some(metric) = request
+                    .metrics
+                    .iter()
+                    .find(|m| !crate::request::smooth_scalar(&m.kind))
+                {
+                    return Err(format!(
+                        "metric {} is not a real-valued metric (an indicator, count, event time, \
+                         series or episode list): a parameter sensitivity reads a value or a time",
+                        metric.id
+                    ));
                 }
                 if !(finite_difference_step.is_finite() && *finite_difference_step > 0.0) {
                     return Err("`finite_difference_step` must be finite and positive".into());
