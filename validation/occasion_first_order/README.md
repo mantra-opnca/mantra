@@ -31,7 +31,7 @@ arms per start, each one `run_pipeline` request (`crates/mantra-fit/examples/occ
   residual SD and Omega, so Pi starts the occasion fit at its declared value.
 
 <!-- kernels:start -->
-Computed at `86f876975c` (clean tree); 36 subjects per kernel, true `pi^2 = 0.09`, staged Laplace stage faster than direct on 10 of 10 cases.
+Computed at `b60f7bfde6` (clean tree); 36 subjects per kernel, true `pi^2 = 0.09`, staged Laplace stage faster than direct on 10 of 10 cases.
 
 | kernel | start | direct: converged, iterations | direct: objective | first-order: iterations, pi^2 | staged: converged, iterations | staged: objective - direct | staged: pi^2 | Pi kept declared: converged, iterations | Pi kept declared: objective - direct | Pi kept declared: pi^2 |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
