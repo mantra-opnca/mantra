@@ -104,42 +104,43 @@ coverage.
 ## Verdicts
 
 <!-- verdicts:start -->
-22 of 23 joint-arm verdicts hold.
+22 of 22 joint-arm verdicts hold.
 
 | scenario | estimand | relative bias | tolerance | coverage | tolerance | verdict |
 |---|---|---:|---:|---:|---:|---:|
-| rich | CL0 | +0.3% | ±10% | 0.97 | [0.88, 0.99] | holds |
-| rich | V0 | +0.3% | ±10% | 0.99 | [0.88, 0.99] | holds |
-| rich | BWCL | +1.0% | ±10% | 0.98 | [0.88, 0.99] | holds |
-| rich | BWV | +1.0% | ±10% | 0.93 | [0.88, 0.99] | holds |
-| rich | SIGMA_PROP | -0.2% | ±10% | 0.96 | [0.88, 0.99] | holds |
-| rich | omega_variance[ETA_CL] | -4.2% | ±25% | 0.92 | [0.88, 0.99] | holds |
-| rich | omega_variance[ETA_V] | -7.8% | ±25% | 0.90 | [0.88, 0.99] | holds |
-| rich | W0 | -0.1% | ±10% | 0.93 | [0.88, 0.99] | holds |
-| rich | KIN | -0.3% | ±10% | 0.97 | [0.88, 0.99] | holds |
-| rich | SIGMA_BW | +0.6% | ±10% | 0.93 | [0.88, 0.99] | holds |
-| rich | omega_variance[ETA_BW0] | -3.7% | ±25% | 0.93 | [0.88, 0.99] | holds |
-| rich | omega_variance[ETA_KIN] | -2.8% | ±25% | 0.84 | [0.88, 0.99] | **misses** |
-| sparse | CL0 | +0.3% | ±15% | 0.95 | [0.85, 0.99] | holds |
-| sparse | V0 | -0.3% | ±15% | 0.97 | [0.85, 0.99] | holds |
-| sparse | BWCL | -1.4% | ±15% | 0.93 | [0.85, 0.99] | holds |
-| sparse | BWV | +1.9% | ±15% | 0.97 | [0.85, 0.99] | holds |
-| sparse | SIGMA_PROP | -0.4% | ±15% | 0.94 | [0.85, 0.99] | holds |
-| sparse | omega_variance[ETA_CL] | -1.9% | ±30% | 0.92 | [0.85, 0.99] | holds |
-| sparse | omega_variance[ETA_V] | -3.7% | ±30% | 0.94 | [0.85, 0.99] | holds |
-| sparse | W0 | +0.1% | ±15% | 0.94 | [0.85, 0.99] | holds |
-| sparse | KIN | -0.6% | ±15% | 0.93 | [0.85, 0.99] | holds |
-| sparse | SIGMA_BW | -2.5% | ±15% | 0.98 | [0.85, 0.99] | holds |
-| sparse | omega_variance[ETA_BW0] | -2.9% | ±30% | 0.91 | [0.85, 0.99] | holds |
+| rich | CL0 | +0.4% | ±10% | 0.96 | [0.88, 0.99] | holds |
+| rich | V0 | -0.6% | ±10% | 0.94 | [0.88, 0.99] | holds |
+| rich | BWCL | -0.4% | ±10% | 0.94 | [0.88, 0.99] | holds |
+| rich | BWV | +2.9% | ±10% | 0.96 | [0.88, 0.99] | holds |
+| rich | SIGMA_PROP | -0.2% | ±10% | 0.98 | [0.88, 0.99] | holds |
+| rich | omega_variance[ETA_CL] | -1.5% | ±25% | 0.95 | [0.88, 0.99] | holds |
+| rich | omega_variance[ETA_V] | +1.8% | ±25% | 0.95 | [0.88, 0.99] | holds |
+| rich | W0 | +0.0% | ±10% | 0.93 | [0.88, 0.99] | holds |
+| rich | KINBASE | -0.0% | ±10% | 0.96 | [0.88, 0.99] | holds |
+| rich | SIGMA_BW | -0.2% | ±10% | 0.92 | [0.88, 0.99] | holds |
+| rich | omega_variance[ETA_BW0] | -2.3% | ±25% | 0.92 | [0.88, 0.99] | holds |
+| sparse | CL0 | +0.1% | ±15% | 0.96 | [0.85, 0.99] | holds |
+| sparse | V0 | +0.7% | ±15% | 0.91 | [0.85, 0.99] | holds |
+| sparse | BWCL | +3.6% | ±15% | 0.90 | [0.85, 0.99] | holds |
+| sparse | BWV | +0.9% | ±15% | 0.92 | [0.85, 0.99] | holds |
+| sparse | SIGMA_PROP | -0.3% | ±15% | 0.99 | [0.85, 0.99] | holds |
+| sparse | omega_variance[ETA_CL] | -3.9% | ±30% | 0.87 | [0.85, 0.99] | holds |
+| sparse | omega_variance[ETA_V] | -5.5% | ±30% | 0.90 | [0.85, 0.99] | holds |
+| sparse | W0 | +0.0% | ±15% | 0.92 | [0.85, 0.99] | holds |
+| sparse | KINBASE | +0.9% | ±15% | 0.95 | [0.85, 0.99] | holds |
+| sparse | SIGMA_BW | -0.4% | ±15% | 0.92 | [0.85, 0.99] | holds |
+| sparse | omega_variance[ETA_BW0] | -2.1% | ±30% | 0.90 | [0.85, 0.99] | holds |
 <!-- verdicts:end -->
 
 ## What the run shows
 
 <!-- findings:start -->
-- **Joint (FREM).** 22 of 23 verdicts hold, and every PK fixed effect is within 1.9% of its truth in both designs. The one miss is the coverage of the rich design's input-rate variance by the declared natural-scale interval (0.84); its interval on the chart covers 0.90.
-- **Baseline weight** understates both weight exponents in both designs (relative bias -14% to -10%): the baseline is one weight measured with error, and the weight keeps changing after it.
-- **Interpolated weight** reads measurement error as weight. In the rich design it attenuates the clearance exponent by 35%, and its interval covers the truth in 0.18 of replicates.
-- **The frozen plug-in matches the joint model on this design.** Its PK fixed effects are within 0.9%, its standard errors are 0.90 to 1.11 of the estimates' spread, and its coverage is at least 0.91. Weight is measured precisely here (an error SD of 0.135 kg on a birth weight of 3.61 kg), so each subject's weight curve is well determined from the weights alone and freezing it costs little. On this design the joint model's gain over a two-stage plug-in is one fit and history-conditioned prediction, not better PK estimates.
+- **Joint (FREM).** All 22 verdicts hold, and every PK fixed effect is within 3.6% of its truth in both designs.
+- **Baseline weight** understates both weight exponents in both designs (relative bias -18% to -14%): the baseline is one weight measured with error, and the weight keeps changing after it.
+- **Interpolated weight** reads measurement error as weight. In the rich design it attenuates the clearance exponent by 40%, and its interval covers the truth in 0.11 of replicates.
+- **The frozen plug-in matches the joint model in the rich design.** Its PK fixed effects are within 2.9%, its standard errors are 0.93 to 1.02 of the estimates' spread, and its coverage is at least 0.92: with a weight every day, each subject's weight curve is well determined from the weights alone and freezing it costs little.
+- **In the sparse design, the paper's, the plug-in's intervals are too narrow.** Its clearance exponent is unbiased (-1.9%), but its standard error is 0.61 of the estimates' spread and its interval covers the truth in 0.79 of replicates, against the joint model's 1.00 and 0.90. With two weights per subject, the weight curve after the first dose is uncertain, and freezing it drops that uncertainty from the PK estimates.
+- **The exact switch does not converge where a weight sits on it.** None of the 20 rich-design fits of the package without the smoothing converged, and 2 of 20 sparse ones did not. The rich design weighs every subject at 48 h, the population lag: a subject whose lag the data barely inform has its switch there, on the kink in the weight's prediction, and the trust region shrinks to nothing before the gradient test is met. Its PK fixed effects stay within 3.2% in the rich design. This is why the package declares the smoothing.
 <!-- findings:end -->
 
 ## Recovery
@@ -149,76 +150,97 @@ coverage.
 
 | arm | estimand | truth | mean | relative bias | RMSE | 95% coverage | failed / unconverged |
 |---|---|---:|---:|---:|---:|---:|---:|
-| joint (FREM) | CL0 | 0.556 | 0.5574 | +0.3% | 0.0295 | 0.97 | 0 / 0 |
-| joint (FREM) | V0 | 3.51 | 3.52 | +0.3% | 0.13 | 0.99 | 0 / 0 |
-| joint (FREM) | BWCL | 1.67 | 1.686 | +1.0% | 0.23 | 0.98 | 0 / 0 |
-| joint (FREM) | BWV | 1.11 | 1.121 | +1.0% | 0.223 | 0.93 | 0 / 0 |
-| joint (FREM) | SIGMA_PROP | 0.166 | 0.1657 | -0.2% | 0.00429 | 0.96 | 0 / 0 |
-| joint (FREM) | omega_variance[ETA_CL] | 0.0925 | 0.0886 | -4.2% | 0.0162 | 0.92 | 0 / 0 |
-| joint (FREM) | omega_variance[ETA_V] | 0.0315 | 0.02904 | -7.8% | 0.0068 | 0.90 | 0 / 0 |
-| joint (FREM) | W0 | 3.61 | 3.608 | -0.1% | 0.0428 | 0.93 | 0 / 0 |
-| joint (FREM) | KIN | 0.0085 | 0.008478 | -0.3% | 0.000349 | 0.97 | 0 / 0 |
-| joint (FREM) | SIGMA_BW | 0.135 | 0.1358 | +0.6% | 0.00623 | 0.93 | 0 / 0 |
-| joint (FREM) | omega_variance[ETA_BW0] | 0.00962 | 0.00926 | -3.7% | 0.00166 | 0.93 | 0 / 0 |
-| joint (FREM) | omega_variance[ETA_KIN] | 0.0841 | 0.08176 | -2.8% | 0.0199 | 0.84 | 0 / 0 |
-| baseline only | CL0 | 0.556 | 0.5946 | +6.9% | 0.056 | 0.80 | 0 / 4 |
-| baseline only | V0 | 3.51 | 3.622 | +3.2% | 0.166 | 0.89 | 0 / 4 |
-| baseline only | BWCL | 1.67 | 1.437 | -14.0% | 0.468 | 0.91 | 0 / 4 |
-| baseline only | BWV | 1.11 | 0.9625 | -13.3% | 0.29 | 0.90 | 0 / 4 |
-| baseline only | SIGMA_PROP | 0.166 | 0.1687 | +1.6% | 0.00516 | 0.90 | 0 / 4 |
-| baseline only | omega_variance[ETA_CL] | 0.0925 | 0.09174 | -0.8% | 0.0165 | 0.91 | 0 / 4 |
-| baseline only | omega_variance[ETA_V] | 0.0315 | 0.03016 | -4.3% | 0.00636 | 0.94 | 0 / 4 |
-| interpolation | CL0 | 0.556 | 0.6099 | +9.7% | 0.0637 | 0.48 | 0 / 0 |
-| interpolation | V0 | 3.51 | 3.65 | +4.0% | 0.184 | 0.81 | 0 / 0 |
-| interpolation | BWCL | 1.67 | 1.093 | -34.6% | 0.623 | 0.18 | 0 / 0 |
-| interpolation | BWV | 1.11 | 0.8486 | -23.5% | 0.318 | 0.67 | 0 / 0 |
-| interpolation | SIGMA_PROP | 0.166 | 0.1673 | +0.8% | 0.00447 | 0.95 | 0 / 0 |
-| interpolation | omega_variance[ETA_CL] | 0.0925 | 0.09193 | -0.6% | 0.0162 | 0.92 | 0 / 0 |
-| interpolation | omega_variance[ETA_V] | 0.0315 | 0.03 | -4.8% | 0.00649 | 0.93 | 0 / 0 |
-| plug-in (ipp) | CL0 | 0.556 | 0.5566 | +0.1% | 0.0299 | 0.95 | 0 / 0 |
-| plug-in (ipp) | V0 | 3.51 | 3.523 | +0.4% | 0.13 | 0.99 | 0 / 0 |
-| plug-in (ipp) | BWCL | 1.67 | 1.684 | +0.8% | 0.232 | 0.97 | 0 / 0 |
-| plug-in (ipp) | BWV | 1.11 | 1.112 | +0.2% | 0.221 | 0.94 | 0 / 0 |
-| plug-in (ipp) | SIGMA_PROP | 0.166 | 0.1661 | +0.1% | 0.00427 | 0.97 | 0 / 0 |
-| plug-in (ipp) | omega_variance[ETA_CL] | 0.0925 | 0.08945 | -3.3% | 0.0161 | 0.92 | 0 / 0 |
-| plug-in (ipp) | omega_variance[ETA_V] | 0.0315 | 0.02931 | -6.9% | 0.0067 | 0.90 | 0 / 0 |
+| joint (FREM) | CL0 | 0.556 | 0.558 | +0.4% | 0.0242 | 0.96 | 0 / 0 |
+| joint (FREM) | V0 | 3.51 | 3.49 | -0.6% | 0.0987 | 0.94 | 0 / 0 |
+| joint (FREM) | BWCL | 1.67 | 1.663 | -0.4% | 0.264 | 0.94 | 0 / 0 |
+| joint (FREM) | BWV | 1.11 | 1.142 | +2.9% | 0.214 | 0.96 | 0 / 0 |
+| joint (FREM) | SIGMA_PROP | 0.166 | 0.1657 | -0.2% | 0.00417 | 0.98 | 0 / 0 |
+| joint (FREM) | omega_variance[ETA_CL] | 0.0925 | 0.09111 | -1.5% | 0.0164 | 0.95 | 0 / 0 |
+| joint (FREM) | omega_variance[ETA_V] | 0.0315 | 0.03207 | +1.8% | 0.00653 | 0.95 | 0 / 0 |
+| joint (FREM) | W0 | 3.61 | 3.61 | +0.0% | 0.047 | 0.93 | 0 / 0 |
+| joint (FREM) | KINBASE | 0.00173 | 0.00173 | -0.0% | 0.000127 | 0.96 | 0 / 0 |
+| joint (FREM) | SIGMA_BW | 0.1345 | 0.1342 | -0.2% | 0.00515 | 0.92 | 0 / 0 |
+| joint (FREM) | omega_variance[ETA_BW0] | 0.00962 | 0.009403 | -2.3% | 0.0019 | 0.92 | 0 / 0 |
+| joint, exact switch | CL0 | 0.556 | 0.5594 | +0.6% | 0.0269 | 0.90 | 0 / 20 |
+| joint, exact switch | V0 | 3.51 | 3.518 | +0.2% | 0.103 | 0.95 | 0 / 20 |
+| joint, exact switch | BWCL | 1.67 | 1.648 | -1.3% | 0.261 | 0.90 | 0 / 20 |
+| joint, exact switch | BWV | 1.11 | 1.146 | +3.2% | 0.226 | 0.95 | 0 / 20 |
+| joint, exact switch | SIGMA_PROP | 0.166 | 0.1658 | -0.1% | 0.00393 | 0.95 | 0 / 20 |
+| joint, exact switch | omega_variance[ETA_CL] | 0.0925 | 0.0865 | -6.5% | 0.0165 | 0.95 | 0 / 20 |
+| joint, exact switch | omega_variance[ETA_V] | 0.0315 | 0.0318 | +1.0% | 0.00741 | 0.90 | 0 / 20 |
+| joint, exact switch | W0 | 3.61 | 3.605 | -0.1% | 0.0431 | 1.00 | 0 / 20 |
+| joint, exact switch | KINBASE | 0.00173 | 0.001755 | +1.4% | 0.000104 | 1.00 | 0 / 20 |
+| joint, exact switch | SIGMA_BW | 0.1345 | 0.1355 | +0.8% | 0.00588 | 0.90 | 0 / 20 |
+| joint, exact switch | omega_variance[ETA_BW0] | 0.00962 | 0.01019 | +6.0% | 0.00203 | 0.95 | 0 / 20 |
+| baseline only | CL0 | 0.556 | 0.5834 | +4.9% | 0.037 | 0.80 | 0 / 5 |
+| baseline only | V0 | 3.51 | 3.517 | +0.2% | 0.0963 | 0.95 | 0 / 5 |
+| baseline only | BWCL | 1.67 | 1.363 | -18.4% | 0.478 | 0.91 | 0 / 5 |
+| baseline only | BWV | 1.11 | 0.9084 | -18.2% | 0.308 | 0.88 | 0 / 5 |
+| baseline only | SIGMA_PROP | 0.166 | 0.1687 | +1.6% | 0.00521 | 0.92 | 0 / 5 |
+| baseline only | omega_variance[ETA_CL] | 0.0925 | 0.0925 | -0.0% | 0.0157 | 0.97 | 0 / 5 |
+| baseline only | omega_variance[ETA_V] | 0.0315 | 0.03384 | +7.4% | 0.0071 | 0.97 | 0 / 5 |
+| interpolation | CL0 | 0.556 | 0.5816 | +4.6% | 0.035 | 0.85 | 0 / 0 |
+| interpolation | V0 | 3.51 | 3.513 | +0.1% | 0.0966 | 0.96 | 0 / 0 |
+| interpolation | BWCL | 1.67 | 0.9995 | -40.2% | 0.705 | 0.11 | 0 / 0 |
+| interpolation | BWV | 1.11 | 0.8374 | -24.6% | 0.331 | 0.66 | 0 / 0 |
+| interpolation | SIGMA_PROP | 0.166 | 0.1676 | +1.0% | 0.00451 | 0.96 | 0 / 0 |
+| interpolation | omega_variance[ETA_CL] | 0.0925 | 0.09488 | +2.6% | 0.0177 | 0.96 | 0 / 0 |
+| interpolation | omega_variance[ETA_V] | 0.0315 | 0.03344 | +6.2% | 0.00698 | 0.96 | 0 / 0 |
+| plug-in (ipp) | CL0 | 0.556 | 0.5571 | +0.2% | 0.0242 | 0.96 | 0 / 0 |
+| plug-in (ipp) | V0 | 3.51 | 3.488 | -0.6% | 0.0993 | 0.94 | 0 / 0 |
+| plug-in (ipp) | BWCL | 1.67 | 1.676 | +0.4% | 0.276 | 0.92 | 0 / 0 |
+| plug-in (ipp) | BWV | 1.11 | 1.142 | +2.9% | 0.214 | 0.97 | 0 / 0 |
+| plug-in (ipp) | SIGMA_PROP | 0.166 | 0.166 | -0.0% | 0.00418 | 0.98 | 0 / 0 |
+| plug-in (ipp) | omega_variance[ETA_CL] | 0.0925 | 0.09179 | -0.8% | 0.0164 | 0.95 | 0 / 0 |
+| plug-in (ipp) | omega_variance[ETA_V] | 0.0315 | 0.0324 | +2.9% | 0.00656 | 0.96 | 0 / 0 |
 
 **sparse** (100 replicates of 60 subjects)
 
 | arm | estimand | truth | mean | relative bias | RMSE | 95% coverage | failed / unconverged |
 |---|---|---:|---:|---:|---:|---:|---:|
-| joint (FREM) | CL0 | 0.556 | 0.5579 | +0.3% | 0.0328 | 0.95 | 0 / 1 |
-| joint (FREM) | V0 | 3.51 | 3.501 | -0.3% | 0.141 | 0.97 | 0 / 1 |
-| joint (FREM) | BWCL | 1.67 | 1.647 | -1.4% | 0.308 | 0.93 | 0 / 1 |
-| joint (FREM) | BWV | 1.11 | 1.131 | +1.9% | 0.23 | 0.97 | 0 / 1 |
-| joint (FREM) | SIGMA_PROP | 0.166 | 0.1654 | -0.4% | 0.00436 | 0.94 | 0 / 1 |
-| joint (FREM) | omega_variance[ETA_CL] | 0.0925 | 0.09075 | -1.9% | 0.0195 | 0.92 | 0 / 1 |
-| joint (FREM) | omega_variance[ETA_V] | 0.0315 | 0.03033 | -3.7% | 0.00668 | 0.94 | 0 / 1 |
-| joint (FREM) | W0 | 3.61 | 3.612 | +0.1% | 0.0464 | 0.94 | 0 / 1 |
-| joint (FREM) | KIN | 0.0085 | 0.008446 | -0.6% | 0.000496 | 0.93 | 0 / 1 |
-| joint (FREM) | SIGMA_BW | 0.135 | 0.1316 | -2.5% | 0.016 | 0.98 | 0 / 1 |
-| joint (FREM) | omega_variance[ETA_BW0] | 0.00962 | 0.00934 | -2.9% | 0.00194 | 0.91 | 0 / 1 |
-| baseline only | CL0 | 0.556 | 0.5877 | +5.7% | 0.0516 | 0.83 | 0 / 2 |
-| baseline only | V0 | 3.51 | 3.58 | +2.0% | 0.15 | 0.94 | 0 / 2 |
-| baseline only | BWCL | 1.67 | 1.43 | -14.3% | 0.516 | 0.85 | 0 / 2 |
-| baseline only | BWV | 1.11 | 0.9961 | -10.3% | 0.244 | 0.95 | 0 / 2 |
-| baseline only | SIGMA_PROP | 0.166 | 0.1683 | +1.4% | 0.00508 | 0.93 | 0 / 2 |
-| baseline only | omega_variance[ETA_CL] | 0.0925 | 0.09292 | +0.4% | 0.0188 | 0.93 | 0 / 2 |
-| baseline only | omega_variance[ETA_V] | 0.0315 | 0.03154 | +0.1% | 0.00654 | 0.95 | 0 / 2 |
-| interpolation | CL0 | 0.556 | 0.5877 | +5.7% | 0.0516 | 0.83 | 0 / 0 |
-| interpolation | V0 | 3.51 | 3.58 | +2.0% | 0.15 | 0.94 | 0 / 0 |
-| interpolation | BWCL | 1.67 | 1.43 | -14.3% | 0.516 | 0.85 | 0 / 0 |
-| interpolation | BWV | 1.11 | 0.9961 | -10.3% | 0.244 | 0.95 | 0 / 0 |
-| interpolation | SIGMA_PROP | 0.166 | 0.1683 | +1.4% | 0.00508 | 0.93 | 0 / 0 |
-| interpolation | omega_variance[ETA_CL] | 0.0925 | 0.09292 | +0.4% | 0.0188 | 0.93 | 0 / 0 |
-| interpolation | omega_variance[ETA_V] | 0.0315 | 0.03154 | +0.1% | 0.00654 | 0.95 | 0 / 0 |
-| plug-in (ipp) | CL0 | 0.556 | 0.5564 | +0.1% | 0.0341 | 0.95 | 0 / 0 |
-| plug-in (ipp) | V0 | 3.51 | 3.506 | -0.1% | 0.144 | 0.96 | 0 / 0 |
-| plug-in (ipp) | BWCL | 1.67 | 1.654 | -0.9% | 0.334 | 0.91 | 0 / 0 |
-| plug-in (ipp) | BWV | 1.11 | 1.117 | +0.6% | 0.232 | 0.98 | 0 / 0 |
-| plug-in (ipp) | SIGMA_PROP | 0.166 | 0.1667 | +0.4% | 0.00452 | 0.94 | 0 / 0 |
-| plug-in (ipp) | omega_variance[ETA_CL] | 0.0925 | 0.09567 | +3.4% | 0.0195 | 0.96 | 0 / 0 |
-| plug-in (ipp) | omega_variance[ETA_V] | 0.0315 | 0.03151 | +0.0% | 0.00656 | 0.94 | 0 / 0 |
+| joint (FREM) | CL0 | 0.556 | 0.5568 | +0.1% | 0.0236 | 0.96 | 0 / 0 |
+| joint (FREM) | V0 | 3.51 | 3.535 | +0.7% | 0.107 | 0.91 | 0 / 0 |
+| joint (FREM) | BWCL | 1.67 | 1.73 | +3.6% | 0.341 | 0.90 | 0 / 0 |
+| joint (FREM) | BWV | 1.11 | 1.121 | +0.9% | 0.232 | 0.92 | 0 / 0 |
+| joint (FREM) | SIGMA_PROP | 0.166 | 0.1654 | -0.3% | 0.00377 | 0.99 | 0 / 0 |
+| joint (FREM) | omega_variance[ETA_CL] | 0.0925 | 0.08892 | -3.9% | 0.0201 | 0.87 | 0 / 0 |
+| joint (FREM) | omega_variance[ETA_V] | 0.0315 | 0.02977 | -5.5% | 0.0066 | 0.90 | 0 / 0 |
+| joint (FREM) | W0 | 3.61 | 3.612 | +0.0% | 0.0508 | 0.92 | 0 / 0 |
+| joint (FREM) | KINBASE | 0.00173 | 0.001746 | +0.9% | 0.000391 | 0.95 | 0 / 0 |
+| joint (FREM) | SIGMA_BW | 0.1345 | 0.1339 | -0.4% | 0.0128 | 0.92 | 0 / 0 |
+| joint (FREM) | omega_variance[ETA_BW0] | 0.00962 | 0.009423 | -2.1% | 0.00195 | 0.90 | 0 / 0 |
+| joint, exact switch | CL0 | 0.556 | 0.5572 | +0.2% | 0.0202 | 1.00 | 0 / 2 |
+| joint, exact switch | V0 | 3.51 | 3.537 | +0.8% | 0.084 | 0.95 | 0 / 2 |
+| joint, exact switch | BWCL | 1.67 | 1.852 | +10.9% | 0.359 | 0.95 | 0 / 2 |
+| joint, exact switch | BWV | 1.11 | 1.11 | +0.0% | 0.201 | 0.90 | 0 / 2 |
+| joint, exact switch | SIGMA_PROP | 0.166 | 0.1649 | -0.6% | 0.00418 | 1.00 | 0 / 2 |
+| joint, exact switch | omega_variance[ETA_CL] | 0.0925 | 0.08874 | -4.1% | 0.0228 | 0.80 | 0 / 2 |
+| joint, exact switch | omega_variance[ETA_V] | 0.0315 | 0.03171 | +0.7% | 0.00626 | 1.00 | 0 / 2 |
+| joint, exact switch | W0 | 3.61 | 3.599 | -0.3% | 0.038 | 1.00 | 0 / 2 |
+| joint, exact switch | KINBASE | 0.00173 | 0.001592 | -8.0% | 0.000426 | 0.90 | 0 / 2 |
+| joint, exact switch | SIGMA_BW | 0.1345 | 0.1346 | +0.0% | 0.0112 | 0.95 | 0 / 2 |
+| joint, exact switch | omega_variance[ETA_BW0] | 0.00962 | 0.009886 | +2.8% | 0.0027 | 0.80 | 0 / 2 |
+| baseline only | CL0 | 0.556 | 0.5862 | +5.4% | 0.0388 | 0.73 | 0 / 2 |
+| baseline only | V0 | 3.51 | 3.565 | +1.6% | 0.116 | 0.89 | 0 / 2 |
+| baseline only | BWCL | 1.67 | 1.434 | -14.1% | 0.476 | 0.86 | 0 / 2 |
+| baseline only | BWV | 1.11 | 0.9419 | -15.1% | 0.31 | 0.85 | 0 / 2 |
+| baseline only | SIGMA_PROP | 0.166 | 0.1686 | +1.5% | 0.00461 | 0.97 | 0 / 2 |
+| baseline only | omega_variance[ETA_CL] | 0.0925 | 0.09 | -2.7% | 0.0198 | 0.89 | 0 / 2 |
+| baseline only | omega_variance[ETA_V] | 0.0315 | 0.03104 | -1.5% | 0.00672 | 0.92 | 0 / 2 |
+| interpolation | CL0 | 0.556 | 0.5862 | +5.4% | 0.0388 | 0.73 | 0 / 0 |
+| interpolation | V0 | 3.51 | 3.565 | +1.6% | 0.116 | 0.89 | 0 / 0 |
+| interpolation | BWCL | 1.67 | 1.434 | -14.1% | 0.476 | 0.86 | 0 / 0 |
+| interpolation | BWV | 1.11 | 0.9419 | -15.1% | 0.31 | 0.85 | 0 / 0 |
+| interpolation | SIGMA_PROP | 0.166 | 0.1686 | +1.5% | 0.00461 | 0.97 | 0 / 0 |
+| interpolation | omega_variance[ETA_CL] | 0.0925 | 0.09 | -2.7% | 0.0198 | 0.89 | 0 / 0 |
+| interpolation | omega_variance[ETA_V] | 0.0315 | 0.03104 | -1.5% | 0.00672 | 0.92 | 0 / 0 |
+| plug-in (ipp) | CL0 | 0.556 | 0.5604 | +0.8% | 0.027 | 0.93 | 0 / 0 |
+| plug-in (ipp) | V0 | 3.51 | 3.537 | +0.8% | 0.108 | 0.92 | 0 / 0 |
+| plug-in (ipp) | BWCL | 1.67 | 1.638 | -1.9% | 0.45 | 0.79 | 0 / 0 |
+| plug-in (ipp) | BWV | 1.11 | 1.082 | -2.5% | 0.251 | 0.90 | 0 / 0 |
+| plug-in (ipp) | SIGMA_PROP | 0.166 | 0.1662 | +0.1% | 0.00373 | 0.98 | 0 / 0 |
+| plug-in (ipp) | omega_variance[ETA_CL] | 0.0925 | 0.09215 | -0.4% | 0.0197 | 0.92 | 0 / 0 |
+| plug-in (ipp) | omega_variance[ETA_V] | 0.0315 | 0.03072 | -2.5% | 0.00655 | 0.90 | 0 / 0 |
 <!-- recovery:end -->
 
 ## Is the uncertainty carried?
@@ -232,43 +254,51 @@ deviation of the estimates shows whether the interval carries the trajectory's u
 
 | arm | estimand | mean reported SE | empirical SD | ratio |
 |---|---|---:|---:|---:|
-| joint (FREM) | CL0 | 0.0309 | 0.0296 | 1.04 |
-| joint (FREM) | V0 | 0.138 | 0.13 | 1.06 |
-| joint (FREM) | BWCL | 0.261 | 0.231 | 1.13 |
-| joint (FREM) | BWV | 0.211 | 0.224 | 0.94 |
-| baseline only | CL0 | 0.0391 | 0.0407 | 0.96 |
-| baseline only | V0 | 0.144 | 0.122 | 1.18 |
-| baseline only | BWCL | 0.398 | 0.408 | 0.98 |
-| baseline only | BWV | 0.241 | 0.251 | 0.96 |
-| interpolation | CL0 | 0.0299 | 0.0341 | 0.88 |
-| interpolation | V0 | 0.13 | 0.12 | 1.08 |
-| interpolation | BWCL | 0.193 | 0.236 | 0.81 |
-| interpolation | BWV | 0.179 | 0.183 | 0.98 |
-| plug-in (ipp) | CL0 | 0.0308 | 0.03 | 1.03 |
-| plug-in (ipp) | V0 | 0.138 | 0.13 | 1.07 |
-| plug-in (ipp) | BWCL | 0.258 | 0.233 | 1.11 |
-| plug-in (ipp) | BWV | 0.21 | 0.223 | 0.94 |
+| joint (FREM) | CL0 | 0.024 | 0.0243 | 0.99 |
+| joint (FREM) | V0 | 0.0981 | 0.097 | 1.01 |
+| joint (FREM) | BWCL | 0.264 | 0.265 | 1.00 |
+| joint (FREM) | BWV | 0.218 | 0.213 | 1.03 |
+| joint, exact switch | CL0 | 0.0234 | 0.0274 | 0.85 |
+| joint, exact switch | V0 | 0.0976 | 0.105 | 0.93 |
+| joint, exact switch | BWCL | 0.254 | 0.266 | 0.95 |
+| joint, exact switch | BWV | 0.211 | 0.229 | 0.92 |
+| baseline only | CL0 | 0.0251 | 0.025 | 1.00 |
+| baseline only | V0 | 0.0961 | 0.0965 | 1.00 |
+| baseline only | BWCL | 0.381 | 0.368 | 1.04 |
+| baseline only | BWV | 0.242 | 0.234 | 1.03 |
+| interpolation | CL0 | 0.0245 | 0.024 | 1.02 |
+| interpolation | V0 | 0.0964 | 0.0971 | 0.99 |
+| interpolation | BWCL | 0.194 | 0.22 | 0.88 |
+| interpolation | BWV | 0.184 | 0.189 | 0.97 |
+| plug-in (ipp) | CL0 | 0.0239 | 0.0243 | 0.98 |
+| plug-in (ipp) | V0 | 0.0982 | 0.0973 | 1.01 |
+| plug-in (ipp) | BWCL | 0.259 | 0.278 | 0.93 |
+| plug-in (ipp) | BWV | 0.218 | 0.213 | 1.02 |
 
 **sparse**
 
 | arm | estimand | mean reported SE | empirical SD | ratio |
 |---|---|---:|---:|---:|
-| joint (FREM) | CL0 | 0.0329 | 0.0329 | 1.00 |
-| joint (FREM) | V0 | 0.149 | 0.142 | 1.05 |
-| joint (FREM) | BWCL | 0.299 | 0.309 | 0.97 |
-| joint (FREM) | BWV | 0.236 | 0.23 | 1.03 |
-| baseline only | CL0 | 0.0396 | 0.0409 | 0.97 |
-| baseline only | V0 | 0.148 | 0.133 | 1.11 |
-| baseline only | BWCL | 0.399 | 0.459 | 0.87 |
-| baseline only | BWV | 0.245 | 0.217 | 1.13 |
-| interpolation | CL0 | 0.0396 | 0.0409 | 0.97 |
-| interpolation | V0 | 0.148 | 0.133 | 1.11 |
-| interpolation | BWCL | 0.399 | 0.459 | 0.87 |
-| interpolation | BWV | 0.245 | 0.217 | 1.13 |
-| plug-in (ipp) | CL0 | 0.034 | 0.0342 | 0.99 |
-| plug-in (ipp) | V0 | 0.151 | 0.145 | 1.04 |
-| plug-in (ipp) | BWCL | 0.302 | 0.335 | 0.90 |
-| plug-in (ipp) | BWV | 0.238 | 0.233 | 1.02 |
+| joint (FREM) | CL0 | 0.024 | 0.0237 | 1.01 |
+| joint (FREM) | V0 | 0.0985 | 0.105 | 0.94 |
+| joint (FREM) | BWCL | 0.338 | 0.337 | 1.00 |
+| joint (FREM) | BWV | 0.231 | 0.233 | 0.99 |
+| joint, exact switch | CL0 | 0.0237 | 0.0207 | 1.14 |
+| joint, exact switch | V0 | 0.099 | 0.0815 | 1.21 |
+| joint, exact switch | BWCL | 0.354 | 0.317 | 1.12 |
+| joint, exact switch | BWV | 0.238 | 0.207 | 1.15 |
+| baseline only | CL0 | 0.0246 | 0.0245 | 1.00 |
+| baseline only | V0 | 0.0928 | 0.102 | 0.91 |
+| baseline only | BWCL | 0.378 | 0.415 | 0.91 |
+| baseline only | BWV | 0.234 | 0.262 | 0.89 |
+| interpolation | CL0 | 0.0246 | 0.0245 | 1.00 |
+| interpolation | V0 | 0.0928 | 0.102 | 0.91 |
+| interpolation | BWCL | 0.378 | 0.415 | 0.91 |
+| interpolation | BWV | 0.234 | 0.262 | 0.89 |
+| plug-in (ipp) | CL0 | 0.0241 | 0.0268 | 0.90 |
+| plug-in (ipp) | V0 | 0.0977 | 0.106 | 0.93 |
+| plug-in (ipp) | BWCL | 0.273 | 0.451 | 0.61 |
+| plug-in (ipp) | BWV | 0.217 | 0.251 | 0.87 |
 <!-- uncertainty:end -->
 
 ## Variance intervals
@@ -280,25 +310,30 @@ diagonal) are reported beside it. They do not enter a verdict.
 <!-- variance_coverage:start -->
 | scenario | arm | estimand | natural scale (declared) | chart |
 |---|---|---|---:|---:|
-| rich | joint (FREM) | omega_variance[ETA_CL] | 0.92 | 0.92 |
-| rich | joint (FREM) | omega_variance[ETA_V] | 0.90 | 0.96 |
-| rich | joint (FREM) | omega_variance[ETA_BW0] | 0.93 | 0.98 |
-| rich | joint (FREM) | omega_variance[ETA_KIN] | 0.84 | 0.90 |
-| rich | baseline only | omega_variance[ETA_CL] | 0.91 | 0.92 |
-| rich | baseline only | omega_variance[ETA_V] | 0.94 | 0.97 |
-| rich | interpolation | omega_variance[ETA_CL] | 0.92 | 0.92 |
-| rich | interpolation | omega_variance[ETA_V] | 0.93 | 0.96 |
-| rich | plug-in (ipp) | omega_variance[ETA_CL] | 0.92 | 0.91 |
-| rich | plug-in (ipp) | omega_variance[ETA_V] | 0.90 | 0.96 |
-| sparse | joint (FREM) | omega_variance[ETA_CL] | 0.92 | 0.92 |
-| sparse | joint (FREM) | omega_variance[ETA_V] | 0.94 | 0.94 |
-| sparse | joint (FREM) | omega_variance[ETA_BW0] | 0.91 | 0.95 |
-| sparse | baseline only | omega_variance[ETA_CL] | 0.93 | 0.93 |
-| sparse | baseline only | omega_variance[ETA_V] | 0.95 | 0.95 |
-| sparse | interpolation | omega_variance[ETA_CL] | 0.93 | 0.93 |
-| sparse | interpolation | omega_variance[ETA_V] | 0.95 | 0.95 |
-| sparse | plug-in (ipp) | omega_variance[ETA_CL] | 0.96 | 0.95 |
-| sparse | plug-in (ipp) | omega_variance[ETA_V] | 0.94 | 0.96 |
+| rich | joint (FREM) | omega_variance[ETA_CL] | 0.95 | 0.96 |
+| rich | joint (FREM) | omega_variance[ETA_V] | 0.95 | 0.97 |
+| rich | joint (FREM) | omega_variance[ETA_BW0] | 0.92 | 0.92 |
+| rich | joint, exact switch | omega_variance[ETA_CL] | 0.95 | 0.95 |
+| rich | joint, exact switch | omega_variance[ETA_V] | 0.90 | 0.95 |
+| rich | joint, exact switch | omega_variance[ETA_BW0] | 0.95 | 0.95 |
+| rich | baseline only | omega_variance[ETA_CL] | 0.97 | 0.98 |
+| rich | baseline only | omega_variance[ETA_V] | 0.97 | 0.97 |
+| rich | interpolation | omega_variance[ETA_CL] | 0.96 | 0.97 |
+| rich | interpolation | omega_variance[ETA_V] | 0.96 | 0.96 |
+| rich | plug-in (ipp) | omega_variance[ETA_CL] | 0.95 | 0.95 |
+| rich | plug-in (ipp) | omega_variance[ETA_V] | 0.96 | 0.97 |
+| sparse | joint (FREM) | omega_variance[ETA_CL] | 0.87 | 0.90 |
+| sparse | joint (FREM) | omega_variance[ETA_V] | 0.90 | 0.92 |
+| sparse | joint (FREM) | omega_variance[ETA_BW0] | 0.90 | 0.92 |
+| sparse | joint, exact switch | omega_variance[ETA_CL] | 0.80 | 0.85 |
+| sparse | joint, exact switch | omega_variance[ETA_V] | 1.00 | 1.00 |
+| sparse | joint, exact switch | omega_variance[ETA_BW0] | 0.80 | 0.85 |
+| sparse | baseline only | omega_variance[ETA_CL] | 0.89 | 0.92 |
+| sparse | baseline only | omega_variance[ETA_V] | 0.92 | 0.93 |
+| sparse | interpolation | omega_variance[ETA_CL] | 0.89 | 0.92 |
+| sparse | interpolation | omega_variance[ETA_V] | 0.92 | 0.93 |
+| sparse | plug-in (ipp) | omega_variance[ETA_CL] | 0.92 | 0.91 |
+| sparse | plug-in (ipp) | omega_variance[ETA_V] | 0.90 | 0.95 |
 <!-- variance_coverage:end -->
 
 <!-- figures:start -->
@@ -317,17 +352,21 @@ diagonal) are reported beside it. They do not enter a verdict.
 
 ## Runtime and memory
 
+Two fits run at a time (the study's `--workers 2`), each with every thread the machine has.
+
 <!-- runtime:start -->
 | scenario | arm | median wall seconds | median peak RSS (MiB) |
 |---|---|---:|---:|
-| rich | joint (FREM) | 72.1 | 71 |
-| rich | baseline only | 1.44 | 37 |
-| rich | interpolation | 26.2 | 40 |
-| rich | plug-in (ipp) | 41.3 | 50 |
-| sparse | joint (FREM) | 68.6 | 68 |
-| sparse | baseline only | 1.39 | 37 |
-| sparse | interpolation | 22 | 40 |
-| sparse | plug-in (ipp) | 36.9 | 49 |
+| rich | joint (FREM) | 244 | 158 |
+| rich | joint, exact switch | 423 | 118 |
+| rich | baseline only | 1.42 | 37 |
+| rich | interpolation | 22.5 | 39 |
+| rich | plug-in (ipp) | 81.1 | 77 |
+| sparse | joint (FREM) | 221 | 149 |
+| sparse | joint, exact switch | 176 | 109 |
+| sparse | baseline only | 1.55 | 37 |
+| sparse | interpolation | 18.9 | 38 |
+| sparse | plug-in (ipp) | 72 | 68 |
 <!-- runtime:end -->
 
 ## Failures
@@ -341,8 +380,9 @@ No fit failed.
 - No treatment-driven weight change or feedback from the response: compilation refuses both by
   name.
 - Not a comparison with the paper's estimates: its data are not public.
-- No claim that the joint model estimates better than a two-stage plug-in in general: here it
-  does not. The baseline and interpolation controls show where measured-with-error weights bias
+- No claim that the joint model estimates better than a two-stage plug-in in general. Here the
+  two agree on the estimates in both designs, and the plug-in's intervals are too narrow only in the
+  sparse one. The baseline and interpolation controls show where measured-with-error weights bias
   the PK estimates, or overstate their certainty, on this design.
 
 <!-- evidence-tier: full -->

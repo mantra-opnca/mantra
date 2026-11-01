@@ -174,49 +174,67 @@ def findings(report):
     rows = {(s["scenario"], r["arm"], r["estimand"]): r for s in report["scenarios"] for r in s["rows"]}
     exponents = ("BWCL", "BWV")
     fixed = ("CL0", "V0", "BWCL", "BWV")
+    designs = ("rich", "sparse")
 
     def ratio(r):
         return r["mean_standard_error"] / r["empirical_sd"]
 
-    verdicts = [(s, e, r) for (s, a, e), r in rows.items() if a == "joint"]
-    misses = [(s, e, r) for s, e, r in verdicts
-              if not (r["verdict"]["relative_bias_ok"] and r["verdict"]["coverage_ok"])]
-    need(len(misses) == 1 and misses[0][:2] == ("rich", "omega_variance[ETA_KIN]")
-         and misses[0][2]["verdict"]["relative_bias_ok"],
-         "the page states the one joint-arm miss is the rich input-rate variance's coverage")
-    miss = misses[0][2]
-    low = miss["verdict"]["coverage_within"][0]
-    need(miss["chart_coverage"] >= low, "the page states that variance's chart interval covers")
-    joint_bias = max(abs(rows[(s, "joint", e)]["relative_bias"]) for s in ("rich", "sparse") for e in fixed)
-    need(joint_bias <= 0.02, "the page states the joint arm's PK fixed effects are within 2%")
-    baseline = [rows[(s, "baseline", e)]["relative_bias"] for s in ("rich", "sparse") for e in exponents]
+    verdicts = [r for (s, a, e), r in rows.items() if a == "joint"]
+    held = sum(r["verdict"]["relative_bias_ok"] and r["verdict"]["coverage_ok"] for r in verdicts)
+    need(held == len(verdicts), "the page states every joint-arm verdict holds")
+    joint_bias = max(abs(rows[(s, "joint", e)]["relative_bias"]) for s in designs for e in fixed)
+    need(joint_bias <= 0.04, "the page states the joint arm's PK fixed effects are within 4%")
+    baseline = [rows[(s, "baseline", e)]["relative_bias"] for s in designs for e in exponents]
     need(all(b <= -0.10 for b in baseline), "the page states baseline weight understates both exponents by 10% or more")
     interp = rows[("rich", "interpolation", "BWCL")]
     need(interp["relative_bias"] <= -0.30 and interp["coverage"] <= 0.25,
          "the page states rich interpolation attenuates BWCL by 30% or more and covers it at most 0.25")
-    plug_bias = max(abs(rows[(s, "plug_in", e)]["relative_bias"]) for s in ("rich", "sparse") for e in fixed)
-    plug_ratio = [ratio(rows[(s, "plug_in", e)]) for s in ("rich", "sparse") for e in fixed]
-    plug_cover = [rows[(s, "plug_in", e)]["coverage"] for s in ("rich", "sparse") for e in fixed]
-    need(plug_bias <= 0.01 and all(0.85 <= x <= 1.15 for x in plug_ratio) and min(plug_cover) >= 0.88,
-         "the page states the plug-in arm matches the joint arm on this design")
+    plug_bias = max(abs(rows[("rich", "plug_in", e)]["relative_bias"]) for e in fixed)
+    plug_ratio = [ratio(rows[("rich", "plug_in", e)]) for e in fixed]
+    plug_cover = [rows[("rich", "plug_in", e)]["coverage"] for e in fixed]
+    need(plug_bias <= 0.03 and all(0.85 <= x <= 1.15 for x in plug_ratio) and min(plug_cover) >= 0.88,
+         "the page states the plug-in arm matches the joint arm on the rich design")
+    sparse_plug = rows[("sparse", "plug_in", "BWCL")]
+    sparse_joint = rows[("sparse", "joint", "BWCL")]
+    need(abs(sparse_plug["relative_bias"]) <= 0.03 and ratio(sparse_plug) <= 0.70
+         and sparse_plug["coverage"] < 0.85 and ratio(sparse_joint) >= 0.90
+         and sparse_joint["coverage"] >= 0.85,
+         "the page states the sparse plug-in understates the clearance exponent's uncertainty and the joint arm does not")
+    exact_n = report["exact_switch_replicates"]
+    exact = {s: rows[(s, "joint_exact", "CL0")]["unconverged"] for s in designs}
+    exact_bias = max(abs(rows[("rich", "joint_exact", e)]["relative_bias"]) for e in fixed)
+    need(exact["rich"] == exact_n and exact["sparse"] <= exact_n // 5 and exact_bias <= 0.05,
+         "the page states no rich exact-switch fit converged, few sparse ones failed to, and the rich "
+         "exact-switch PK fixed effects are within 5%")
     return "\n".join([
-        f"- **Joint (FREM).** {len(verdicts) - 1} of {len(verdicts)} verdicts hold, and every PK fixed "
-        f"effect is within {100 * joint_bias:.1f}% of its truth in both designs. The one miss is the "
-        f"coverage of the rich design's input-rate variance by the declared natural-scale interval "
-        f"({miss['coverage']:.2f}); its interval on the chart covers {miss['chart_coverage']:.2f}.",
+        f"- **Joint (FREM).** All {len(verdicts)} verdicts hold, and every PK fixed effect is within "
+        f"{100 * joint_bias:.1f}% of its truth in both designs.",
         f"- **Baseline weight** understates both weight exponents in both designs (relative bias "
         f"{100 * min(baseline):+.0f}% to {100 * max(baseline):+.0f}%): the baseline is one weight "
         f"measured with error, and the weight keeps changing after it.",
         f"- **Interpolated weight** reads measurement error as weight. In the rich design it "
         f"attenuates the clearance exponent by {-100 * interp['relative_bias']:.0f}%, and its interval "
         f"covers the truth in {interp['coverage']:.2f} of replicates.",
-        f"- **The frozen plug-in matches the joint model on this design.** Its PK fixed effects are "
+        f"- **The frozen plug-in matches the joint model in the rich design.** Its PK fixed effects are "
         f"within {100 * plug_bias:.1f}%, its standard errors are {min(plug_ratio):.2f} to "
         f"{max(plug_ratio):.2f} of the estimates' spread, and its coverage is at least "
-        f"{min(plug_cover):.2f}. Weight is measured precisely here (an error SD of "
-        f"{report['truth']['SIGMA_BW']:g} kg on a birth weight of {report['truth']['W0']:g} kg), so each subject's weight curve is well determined from the weights alone and "
-        f"freezing it costs little. On this design the joint model's gain over a two-stage plug-in is "
-        f"one fit and history-conditioned prediction, not better PK estimates.",
+        f"{min(plug_cover):.2f}: with a weight every day, each subject's weight curve is well "
+        f"determined from the weights alone and freezing it costs little.",
+        f"- **In the sparse design, the paper's, the plug-in's intervals are too narrow.** Its "
+        f"clearance exponent is unbiased ({100 * sparse_plug['relative_bias']:+.1f}%), but its "
+        f"standard error is {ratio(sparse_plug):.2f} of the estimates' spread and its interval covers "
+        f"the truth in {sparse_plug['coverage']:.2f} of replicates, against the joint model's "
+        f"{ratio(sparse_joint):.2f} and {sparse_joint['coverage']:.2f}. With two weights per subject, "
+        f"the weight curve after the first dose is uncertain, and freezing it drops that uncertainty "
+        f"from the PK estimates.",
+        f"- **The exact switch does not converge where a weight sits on it.** None of the "
+        f"{exact_n} rich-design fits of the package without the smoothing converged, and "
+        f"{exact['sparse']} of {exact_n} sparse ones did not. The rich design weighs every subject "
+        f"at 48 h, the population lag: a subject whose lag the data barely inform has its switch "
+        f"there, on the kink in the weight's prediction, and the trust region shrinks to nothing "
+        f"before the gradient test is met. Its PK fixed effects stay within "
+        f"{100 * exact_bias:.1f}% in the rich design. This is why the package declares the "
+        f"smoothing.",
     ])
 
 
