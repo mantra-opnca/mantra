@@ -583,11 +583,11 @@ impl<T: DualNumber> Sides<'_, T> {
 }
 
 /// A right-hand side `rhs(state, time)`.
-type Rhs<'a, T> = dyn FnMut(&[T], &T) -> Result<Vec<T>> + 'a;
+pub(crate) type Rhs<'a, T> = dyn FnMut(&[T], &T) -> Result<Vec<T>> + 'a;
 
 /// The flow of `y' = rhs(y, t)` from `x` at time `start` for the time `duration`, exact in the
 /// algebra of a carrier of order `order` when `duration` has value zero (module docs).
-fn flow<T: DualNumber>(
+pub(crate) fn flow<T: DualNumber>(
     x: &[T],
     start: &T,
     duration: &T,

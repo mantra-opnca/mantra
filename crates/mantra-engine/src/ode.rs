@@ -4803,6 +4803,30 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
     // record boundary a genuine value change, not just a state-continuous waypoint, so a run must
     // never span more than one record while it varies.
     let smooth = crate::covariates::resolve_subject_smooth_covariates(model, subject)?;
+    // A branch at this solve's own derivative order, for the carriers of a processed value.
+    let mut carrier_branch = |snapshot: &crate::processed::Snapshot<ForwardValue>,
+                              target: f64|
+     -> Result<Vec<ForwardValue>> {
+        let state = OdeState {
+            compartments: snapshot.compartments.clone(),
+            infusion_rates: snapshot.infusion_rates.clone(),
+            transit_history: snapshot.transit_history.clone(),
+            time: snapshot.time,
+        };
+        Ok(solve_ode_segment(
+            ode,
+            &plan,
+            &state,
+            target,
+            &snapshot.fixed,
+            random,
+            &coordinate_of,
+            solver.first_order,
+            solver.tolerances,
+            &smooth,
+        )?
+        .compartments)
+    };
     let subject_clocks = crate::clocks::SubjectClocks::resolve(model, subject)?;
     let mut predictions = Vec::new();
     // A model with `dose_values` keeps nominal doses and resolves each bolus against the pre-dose
@@ -4834,7 +4858,9 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                         subject,
                         &state.compartments,
                         &processed_random,
+                        random,
                         &mut branch,
+                        &mut carrier_branch,
                         &mut fixed,
                     )?;
                 }
@@ -4932,7 +4958,9 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                             subject,
                             &state.compartments,
                             &processed_random,
+                            random,
                             &mut branch,
+                            &mut carrier_branch,
                             &mut fixed,
                         )?;
                     }
@@ -5014,7 +5042,9 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                     subject,
                     &state.compartments,
                     &processed_random,
+                    random,
                     &mut branch,
+                    &mut carrier_branch,
                     &mut fixed,
                 )?;
             }
@@ -5111,7 +5141,9 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                         subject,
                         &state.compartments,
                         &processed_random,
+                        random,
                         &mut branch,
+                        &mut carrier_branch,
                         &mut fixed,
                     )?;
                 }
@@ -9415,6 +9447,30 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
     // `simulate_subject_ode_forward`'s identical precedent — only `solve_ode_segment_second_order`
     // gets the interpolator threaded in, not the batched `solve_ode_run_second_order`.
     let smooth = crate::covariates::resolve_subject_smooth_covariates(model, subject)?;
+    // A branch at this solve's own derivative order, for the carriers of a processed value.
+    let mut carrier_branch = |snapshot: &crate::processed::Snapshot<SecondOrderDual>,
+                              target: f64|
+     -> Result<Vec<SecondOrderDual>> {
+        let state = OdeStateSecondOrder {
+            compartments: snapshot.compartments.clone(),
+            infusion_rates: snapshot.infusion_rates.clone(),
+            transit_history: snapshot.transit_history.clone(),
+            time: snapshot.time,
+        };
+        Ok(solve_ode_segment_second_order(
+            ode,
+            &plan,
+            &state,
+            target,
+            &snapshot.fixed,
+            random,
+            solver.second_order,
+            solver.tolerances,
+            order,
+            &smooth,
+        )?
+        .compartments)
+    };
     let subject_clocks = crate::clocks::SubjectClocks::resolve(model, subject)?;
     let mut predictions = Vec::new();
     let lowered = crate::dose_events::events_for_execution(model, subject)?;
@@ -9444,7 +9500,9 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
                     subject,
                     &state.compartments,
                     &processed_random,
+                    random,
                     &mut branch,
+                    &mut carrier_branch,
                     &mut fixed,
                 )?;
             }
@@ -9536,7 +9594,9 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
                         subject,
                         &state.compartments,
                         &processed_random,
+                        random,
                         &mut branch,
+                        &mut carrier_branch,
                         &mut fixed,
                     )?;
                 }
@@ -12089,6 +12149,29 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
     // only `solve_ode_segment_higher_order` gets the interpolator threaded in, not the batched
     // `solve_ode_run_higher_order`.
     let smooth = crate::covariates::resolve_subject_smooth_covariates(model, subject)?;
+    // A branch at this solve's own derivative order, for the carriers of a processed value.
+    let mut carrier_branch = |snapshot: &crate::processed::Snapshot<HigherOrderDual>,
+                              target: f64|
+     -> Result<Vec<HigherOrderDual>> {
+        let state = OdeStateHigherOrder {
+            compartments: snapshot.compartments.clone(),
+            infusion_rates: snapshot.infusion_rates.clone(),
+            transit_history: snapshot.transit_history.clone(),
+            time: snapshot.time,
+        };
+        Ok(solve_ode_segment_higher_order(
+            ode,
+            &plan,
+            &state,
+            target,
+            &snapshot.fixed,
+            random,
+            solver.higher_order,
+            solver.tolerances,
+            &smooth,
+        )?
+        .compartments)
+    };
     let subject_clocks = crate::clocks::SubjectClocks::resolve(model, subject)?;
     let mut predictions = Vec::new();
     let lowered = crate::dose_events::events_for_execution(model, subject)?;
@@ -12109,7 +12192,9 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                     subject,
                     &state.compartments,
                     &processed_random,
+                    random,
                     &mut branch,
+                    &mut carrier_branch,
                     &mut fixed,
                 )?;
             }
@@ -12203,7 +12288,9 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                         subject,
                         &state.compartments,
                         &processed_random,
+                        random,
                         &mut branch,
+                        &mut carrier_branch,
                         &mut fixed,
                     )?;
                 }

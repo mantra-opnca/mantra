@@ -35,6 +35,7 @@ pub mod mu_reference;
 mod positive_zero;
 mod prior_factors;
 pub mod processed_values;
+pub mod tangent;
 pub use prior_factors::{min_pivot_fraction_of_factor, principal_sub_block_factor};
 pub mod composition;
 pub mod quadrature;

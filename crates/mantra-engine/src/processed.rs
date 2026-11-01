@@ -25,15 +25,18 @@ use std::collections::BTreeMap;
 
 use mantra_data::{AnalysisProbeSide, EventKind, SeriesValue, SubjectEvents};
 use mantra_model::clocks::{AnchorSelect, AnchorSelectName};
-use mantra_model::metric_contract::{EventSide, MetricKind, MetricSpec, ReferenceSpec};
+use mantra_model::metric_contract::{
+    Comparison, CrossingDirection, EventSide, MetricKind, MetricSpec, ReferenceSpec,
+};
 use mantra_model::processed_values::{
     self as pv, Availability, CompiledProcessedValue, MetricClass, ProcessedWindow,
 };
+use mantra_model::tangent::Tangent;
 use mantra_model::{DualNumber, ExecutableModelPlan, ForwardValue, SemanticId};
 use mantra_types::{MantraError, Result};
 
 use crate::covariates::SeriesCovariateBreakpoint;
-use crate::derived_metrics::primitives::{Outcome, Sampler, Segment};
+use crate::derived_metrics::primitives::{self, Detail, Outcome, Sampler, Segment};
 use crate::derived_metrics::report::{MetricOutput, MetricStatus};
 use crate::derived_metrics::request::NumericsPolicy;
 use crate::derived_metrics::trajectory::{build_segments, reduce_metric, ReduceSampler};
@@ -483,7 +486,9 @@ impl<T: DualNumber> SubjectProcessed<T> {
         subject: &SubjectEvents,
         state: &[T],
         random: &BTreeMap<SemanticId, ForwardValue>,
+        carrier_random: &BTreeMap<SemanticId, T>,
         branch: &mut ValueBranch<'_>,
+        carrier_branch: &mut CarrierBranch<'_, T>,
         fixed: &mut BTreeMap<SemanticId, T>,
     ) -> Result<()> {
         let tracked = &mut self.tracked[k];
@@ -503,25 +508,76 @@ impl<T: DualNumber> SubjectProcessed<T> {
             (MetricClass::Integral, Some(q)) => state[q].clone(),
             (MetricClass::TimeWeightedAverage, Some(q)) => state[q].scale(1.0 / length),
             _ => {
-                let reduced = reduce(
+                let before_start = tracked.before_start.clone();
+                let boundaries = tracked.boundaries.clone();
+                let (reduced, outcome) = reduce(
                     &label,
                     model,
                     tracked.index,
                     subject,
                     window,
-                    tracked.before_start.as_ref().map(Snapshot::values),
-                    tracked.boundaries.iter().map(Snapshot::values).collect(),
+                    before_start.as_ref().map(Snapshot::values),
+                    boundaries.iter().map(Snapshot::values).collect(),
                     random,
                     branch,
                 )?;
                 if self.carriers {
-                    return Err(MantraError::Unsupported(format!(
-                        "{label}: the derivatives of metric `{}` as a processed value are not \
-                         carried yet (issue #317)",
-                        pv::metric_name(&value.declaration.metric)
-                    )));
+                    let mut points = Points {
+                        model,
+                        index: tracked.index,
+                        window,
+                        before_start: before_start.as_ref(),
+                        boundaries: &boundaries,
+                        random: carrier_random,
+                        random_values: random,
+                        carriers: carrier_branch,
+                        values: branch,
+                        label: &label,
+                    };
+                    points.carrier(value, outcome.as_ref(), reduced, state)?
+                } else {
+                    // The same construction on values alone: a located instant is refined to
+                    // the solver's own precision, so the value is as smooth in the parameters as
+                    // its derivatives say. Where the construction has no derivative (a count, a
+                    // tangential crossing) the reducer's value stands: a simulation reads it.
+                    let before: Option<Snapshot<ForwardValue>> =
+                        before_start.as_ref().map(Snapshot::values);
+                    let values: Vec<Snapshot<ForwardValue>> =
+                        boundaries.iter().map(Snapshot::values).collect();
+                    let plain: Vec<ForwardValue> = state
+                        .iter()
+                        .map(|v| ForwardValue::constant(v.value(), 0))
+                        .collect();
+                    // The two reads never nest, so they share the one value branch.
+                    let shared = std::cell::RefCell::new(branch);
+                    let mut value_branch_ref = |snapshot: &Snapshot<ForwardValue>, time: f64| {
+                        Ok((shared.borrow_mut())(snapshot, &[time])?
+                            .remove(0)
+                            .into_iter()
+                            .map(|v| ForwardValue::constant(v, 0))
+                            .collect())
+                    };
+                    let mut second = |snapshot: &Snapshot<ForwardValue>, targets: &[f64]| {
+                        (shared.borrow_mut())(snapshot, targets)
+                    };
+                    let mut points = Points {
+                        model,
+                        index: tracked.index,
+                        window,
+                        before_start: before.as_ref(),
+                        boundaries: &values,
+                        random,
+                        random_values: random,
+                        carriers: &mut value_branch_ref,
+                        values: &mut second,
+                        label: &label,
+                    };
+                    match points.carrier(value, outcome.as_ref(), reduced, &plain) {
+                        Ok(located) => T::constant(located.value(), self.dimension),
+                        Err(MantraError::Unsupported(_)) => T::constant(reduced, self.dimension),
+                        Err(other) => return Err(other),
+                    }
                 }
-                T::constant(reduced, self.dimension)
             }
         };
         if !carrier.value().is_finite() {
@@ -606,7 +662,7 @@ fn reduce(
     boundaries: Vec<Snapshot<ForwardValue>>,
     random: &BTreeMap<SemanticId, ForwardValue>,
     branch: &mut ValueBranch<'_>,
-) -> Result<f64> {
+) -> Result<(f64, Option<Outcome>)> {
     let value = &model.processed[index];
     let cuts: Vec<f64> = boundaries
         .iter()
@@ -636,7 +692,7 @@ fn reduce(
         absolute(&value.declaration.metric, window.start),
     );
     let inside: Vec<f64> = cuts.clone();
-    let (result, _) = reduce_metric(
+    let (result, outcome) = reduce_metric(
         &mut sampler,
         &spec,
         &[],
@@ -659,16 +715,19 @@ fn reduce(
             result.status
         )));
     }
-    match result.output {
-        Some(MetricOutput::Scalar { value, .. }) => Ok(value),
-        Some(MetricOutput::Time { time, .. }) => Ok(time - window.start),
-        Some(MetricOutput::Fraction { value, .. }) => Ok(value),
-        Some(MetricOutput::Count { count, .. }) => Ok(count as f64),
-        other => Err(MantraError::Unsupported(format!(
-            "{label}: metric `{}` reported {other:?}, which no model input reads",
-            pv::metric_name(&value.declaration.metric)
-        ))),
-    }
+    let reduced = match result.output {
+        Some(MetricOutput::Scalar { value, .. }) => value,
+        Some(MetricOutput::Time { time, .. }) => time - window.start,
+        Some(MetricOutput::Fraction { value, .. }) => value,
+        Some(MetricOutput::Count { count, .. }) => count as f64,
+        other => {
+            return Err(MantraError::Unsupported(format!(
+                "{label}: metric `{}` reported {other:?}, which no model input reads",
+                pv::metric_name(&value.declaration.metric)
+            )))
+        }
+    };
+    Ok((reduced, outcome))
 }
 
 /// Reads the source over a window through branch solves from the snapshots the solve handed
@@ -788,5 +847,714 @@ impl ReduceSampler for BranchSampler<'_, '_> {
              integral"
                 .into(),
         ))
+    }
+}
+
+/// A branch of the solve at the loop's own derivative order: the compartments' carriers at a
+/// time, restarted from a snapshot.
+pub(crate) type CarrierBranch<'a, T> = dyn FnMut(&Snapshot<T>, f64) -> Result<Vec<T>> + 'a;
+
+/// The right-hand side of the dynamics at `state` and `time`, with a snapshot's data slots and
+/// infusion rates (the piece's own dynamics), in any carrier.
+fn rhs<U: DualNumber>(
+    model: &ExecutableModelPlan,
+    fixed: &BTreeMap<SemanticId, U>,
+    random: &BTreeMap<SemanticId, U>,
+    infusion_rates: &[f64],
+    state: &[U],
+    time: &U,
+) -> Result<Vec<U>> {
+    let ode = crate::ode::generic_ode_kernel(model)?;
+    let dimension = time.dimension();
+    let mut at = fixed.clone();
+    at.insert(mantra_model::time_leaf_synthetic_id(), time.clone());
+    let named: BTreeMap<SemanticId, U> = ode
+        .compartments
+        .iter()
+        .cloned()
+        .zip(state.iter().cloned())
+        .collect();
+    let mut scratch = Vec::new();
+    model.ode_tape_forward(&at, random, &named, &mut scratch)?;
+    let mut values = (0..state.len())
+        .map(|index| model.ode_tape_compartment(&scratch, index).cloned())
+        .collect::<Result<Vec<_>>>()?;
+    for (value, rate) in values.iter_mut().zip(infusion_rates) {
+        if *rate != 0.0 {
+            *value = value.add(&U::constant(*rate, dimension));
+        }
+    }
+    Ok(values)
+}
+
+/// The source of processed value `index` at `state` and `time`, in any carrier.
+fn source<U: DualNumber>(
+    model: &ExecutableModelPlan,
+    index: usize,
+    fixed: &BTreeMap<SemanticId, U>,
+    random: &BTreeMap<SemanticId, U>,
+    state: &[U],
+    time: &U,
+) -> Result<U> {
+    let ode = crate::ode::generic_ode_kernel(model)?;
+    let named: BTreeMap<SemanticId, U> = ode
+        .compartments
+        .iter()
+        .cloned()
+        .zip(state.iter().cloned())
+        .collect();
+    let mut at = fixed.clone();
+    at.insert(mantra_model::time_leaf_synthetic_id(), time.clone());
+    model.evaluate_processed_source(index, &at, random, &named)
+}
+
+fn lift<U: DualNumber>(map: &BTreeMap<SemanticId, U>) -> BTreeMap<SemanticId, Tangent<U>> {
+    map.iter()
+        .map(|(id, v)| (id.clone(), Tangent::fixed(v.clone())))
+        .collect()
+}
+
+/// The source and its time derivative along the flow at `state`: `(y, dy/dt)`, carriers both.
+fn source_and_rate<U: DualNumber>(
+    model: &ExecutableModelPlan,
+    index: usize,
+    fixed: &BTreeMap<SemanticId, U>,
+    random: &BTreeMap<SemanticId, U>,
+    infusion_rates: &[f64],
+    state: &[U],
+    time: &U,
+) -> Result<(U, U)> {
+    let rates = rhs(model, fixed, random, infusion_rates, state, time)?;
+    let lifted: Vec<Tangent<U>> = state
+        .iter()
+        .cloned()
+        .zip(rates)
+        .map(|(x, f)| Tangent::new(x, f))
+        .collect();
+    let clock = Tangent::new(time.clone(), U::constant(1.0, time.dimension()));
+    let y = source(model, index, &lift(fixed), &lift(random), &lifted, &clock)?;
+    Ok((y.value, y.tangent))
+}
+
+/// `(dy/dt, d2y/dt2)` along the flow at a value state: the location of an extremum or a
+/// crossing refines on them, and the derivative parts' Newton step divides by the second.
+fn rate_and_curvature(
+    model: &ExecutableModelPlan,
+    index: usize,
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+    infusion_rates: &[f64],
+    state: &[f64],
+    time: f64,
+) -> Result<(f64, f64)> {
+    type V = ForwardValue;
+    let x: Vec<V> = state.iter().map(|v| V::constant(*v, 0)).collect();
+    let t = V::constant(time, 0);
+    // The state with its rate, `x + f eps`, and that rate's own rate `J f`.
+    let f = rhs(model, fixed, random, infusion_rates, &x, &t)?;
+    let lifted: Vec<Tangent<V>> = x
+        .iter()
+        .cloned()
+        .zip(f.iter().cloned())
+        .map(|(x, f)| Tangent::new(x, f))
+        .collect();
+    let clock = Tangent::new(t.clone(), V::constant(1.0, 0));
+    let jf = rhs(
+        model,
+        &lift(fixed),
+        &lift(random),
+        infusion_rates,
+        &lifted,
+        &clock,
+    )?;
+    let twice: Vec<Tangent<Tangent<V>>> = lifted
+        .into_iter()
+        .zip(jf)
+        .map(|(x, f)| Tangent::new(x, f))
+        .collect();
+    let clock2 = Tangent::new(
+        clock,
+        Tangent::new(V::constant(1.0, 0), V::constant(0.0, 0)),
+    );
+    let y = source(
+        model,
+        index,
+        &lift(&lift(fixed)),
+        &lift(&lift(random)),
+        &twice,
+        &clock2,
+    )?;
+    Ok((y.value.tangent.value(), y.tangent.tangent.value()))
+}
+
+/// One edge of a stretch: its instant (a carrier) and the state there.
+type Edge<T> = (T, Vec<T>);
+
+/// A stretch of a window on one side of a threshold: its entry and its exit.
+type Stretch<T> = [Edge<T>; 2];
+
+/// What a located instant is the root of.
+#[derive(Debug, Clone, Copy)]
+enum Root {
+    /// An interior extremum: the source's rate.
+    Extremum,
+    /// A crossing of a threshold by the source.
+    Crossing(f64),
+}
+
+/// The closing window of one value, read at the loop's derivative order: every carrier a
+/// processed value is built from.
+struct Points<'a, 'b, T> {
+    model: &'a ExecutableModelPlan,
+    index: usize,
+    window: Window,
+    before_start: Option<&'a Snapshot<T>>,
+    boundaries: &'a [Snapshot<T>],
+    random: &'a BTreeMap<SemanticId, T>,
+    random_values: &'a BTreeMap<SemanticId, ForwardValue>,
+    carriers: &'a mut CarrierBranch<'b, T>,
+    values: &'a mut ValueBranch<'b>,
+    label: &'a str,
+}
+
+impl<T: DualNumber> Points<'_, '_, T> {
+    fn refuse(&self, why: impl std::fmt::Display) -> MantraError {
+        MantraError::Unsupported(format!(
+            "{}: {why}; its derivative is not defined there, and a processed value is never \
+             given a chosen branch or a smoothed one (issue #317)",
+            self.label
+        ))
+    }
+
+    /// The snapshot whose dynamics hold at `(time, side)`, and whether the point sits on it.
+    fn piece(&self, time: f64, side: AnalysisProbeSide) -> Result<(Snapshot<T>, bool)> {
+        if side == AnalysisProbeSide::Before {
+            if let Some(before) = self.before_start.filter(|b| b.time == time) {
+                return Ok((before.clone(), true));
+            }
+        }
+        if side == AnalysisProbeSide::After {
+            if let Some(boundary) = self.boundaries.iter().find(|b| b.time == time) {
+                return Ok((boundary.clone(), true));
+            }
+        }
+        self.boundaries
+            .iter()
+            .rev()
+            .find(|b| b.time < time)
+            .cloned()
+            .map(|b| (b, false))
+            .ok_or_else(|| {
+                MantraError::Numerical(format!(
+                    "{}: the window was read at {time}, before its first state",
+                    self.label
+                ))
+            })
+    }
+
+    /// The compartments' carriers at `(time, side)`, with the snapshot whose dynamics hold.
+    fn state(&mut self, time: f64, side: AnalysisProbeSide) -> Result<(Snapshot<T>, Vec<T>)> {
+        let (snapshot, on) = self.piece(time, side)?;
+        if on {
+            let state = snapshot.compartments.clone();
+            return Ok((snapshot, state));
+        }
+        let state = (self.carriers)(&snapshot, time)?;
+        Ok((snapshot, state))
+    }
+
+    /// The compartments' values at an interior `time`, with the snapshot's values.
+    fn value_state(&mut self, time: f64) -> Result<(Snapshot<ForwardValue>, Vec<f64>)> {
+        let (snapshot, _) = self.piece(time, AnalysisProbeSide::After)?;
+        let snapshot = snapshot.values();
+        let state = (self.values)(&snapshot, &[time])?.remove(0);
+        Ok((snapshot, state))
+    }
+
+    fn clock(&self, time: f64, dimension: usize) -> T {
+        T::constant(time, dimension)
+    }
+
+    /// The source's carrier at `(time, side)`.
+    fn source_at(&mut self, time: f64, side: AnalysisProbeSide) -> Result<T> {
+        let (snapshot, state) = self.state(time, side)?;
+        let dimension = state[0].dimension();
+        source(
+            self.model,
+            self.index,
+            &snapshot.fixed,
+            self.random,
+            &state,
+            &self.clock(time, dimension),
+        )
+    }
+
+    /// The source's rate at `(time, side)`, a carrier.
+    fn rate_at(&mut self, time: f64, side: AnalysisProbeSide) -> Result<(T, T)> {
+        let (snapshot, state) = self.state(time, side)?;
+        let dimension = state[0].dimension();
+        source_and_rate(
+            self.model,
+            self.index,
+            &snapshot.fixed,
+            self.random,
+            &snapshot.infusion_rates,
+            &state,
+            &self.clock(time, dimension),
+        )
+    }
+
+    /// A time the value reduction located as a root, refined on values by Newton steps and then
+    /// carried exactly: `t + delta` with `delta` of value zero and every derivative of the
+    /// moving instant, from a Newton solve in the carrier algebra along the flow (each step
+    /// fixes one more order), the state at `t + delta` with it.
+    fn located(&mut self, time: f64, root: Root) -> Result<(f64, T, Vec<T>, Snapshot<T>)> {
+        let mut t = time;
+        let mut slope = 0.0;
+        let length = self.window.end - self.window.start;
+        for _ in 0..6 {
+            let (snapshot, state) = self.value_state(t)?;
+            let (rate, curvature) = rate_and_curvature(
+                self.model,
+                self.index,
+                &snapshot.fixed,
+                self.random_values,
+                &snapshot.infusion_rates,
+                &state,
+                t,
+            )?;
+            let (residual, derivative) = match root {
+                Root::Extremum => (rate, curvature),
+                Root::Crossing(threshold) => {
+                    let x: Vec<ForwardValue> = state
+                        .iter()
+                        .map(|v| ForwardValue::constant(*v, 0))
+                        .collect();
+                    let y = source(
+                        self.model,
+                        self.index,
+                        &snapshot.fixed,
+                        self.random_values,
+                        &x,
+                        &ForwardValue::constant(t, 0),
+                    )?
+                    .value();
+                    (y - threshold, rate)
+                }
+            };
+            if !(derivative.is_finite() && derivative != 0.0) {
+                return Err(self.refuse(match root {
+                    Root::Extremum => format!("the extremum at {t} has no curvature"),
+                    Root::Crossing(c) => format!("the crossing of {c} at {t} is tangential"),
+                }));
+            }
+            slope = derivative;
+            let step = residual / derivative;
+            t -= step;
+            if step.abs() <= 1e-14 * (1.0 + t.abs()) {
+                break;
+            }
+        }
+        let tolerance = 1e-9 * length;
+        let (piece, _) = self.piece(t, AnalysisProbeSide::After)?;
+        let next = self
+            .boundaries
+            .iter()
+            .find(|b| b.time > piece.time)
+            .map_or(self.window.end, |b| b.time);
+        if t - piece.time <= tolerance || next - t <= tolerance {
+            return Err(self.refuse(format!(
+                "the located instant {t} sits on a discontinuity or the window's edge"
+            )));
+        }
+        // How flat a crossing may be before its time is tangential: a rate small against the
+        // source's scale over the window.
+        if let Root::Crossing(_) = root {
+            let scale = self
+                .source_at(t, AnalysisProbeSide::After)?
+                .value()
+                .abs()
+                .max(1e-300);
+            if slope.abs() * length <= 1e-6 * scale {
+                return Err(self.refuse(format!("the crossing at {t} is tangential")));
+            }
+        }
+        let (snapshot, x0) = self.state(t, AnalysisProbeSide::After)?;
+        let dimension = x0[0].dimension();
+        let order = x0[0].derivative_order();
+        let start = self.clock(t, dimension);
+        let mut delta = T::constant(0.0, dimension);
+        let model = self.model;
+        let random = self.random;
+        let mut rhs_of = |y: &[T], at: &T| {
+            rhs(
+                model,
+                &snapshot.fixed,
+                random,
+                &snapshot.infusion_rates,
+                y,
+                at,
+            )
+        };
+        for _ in 0..=order.max(1) {
+            let shifted = crate::switch_jumps::flow(&x0, &start, &delta, order, &mut rhs_of)?;
+            let at = start.add(&delta);
+            let residual = match root {
+                Root::Extremum => {
+                    source_and_rate(
+                        model,
+                        self.index,
+                        &snapshot.fixed,
+                        random,
+                        &snapshot.infusion_rates,
+                        &shifted,
+                        &at,
+                    )?
+                    .1
+                }
+                Root::Crossing(threshold) => {
+                    source(model, self.index, &snapshot.fixed, random, &shifted, &at)?
+                        .add(&T::constant(-threshold, dimension))
+                }
+            };
+            delta = delta.subtract(&residual.scale(1.0 / slope));
+            delta = delta.add(&T::constant(-delta.value(), dimension));
+        }
+        let shifted = crate::switch_jumps::flow(&x0, &start, &delta, order, &mut rhs_of)?;
+        Ok((t, delta, shifted, snapshot))
+    }
+
+    /// Every crossing of `threshold` on the window, by the reducer that measured the value.
+    fn crossings(&mut self, threshold: f64) -> Result<Vec<primitives::Crossing>> {
+        let before = self.before_start.map(Snapshot::values);
+        let boundaries: Vec<Snapshot<ForwardValue>> =
+            self.boundaries.iter().map(Snapshot::values).collect();
+        let cuts: Vec<f64> = boundaries
+            .iter()
+            .map(|b| b.time)
+            .filter(|&t| t > self.window.start && t < self.window.end)
+            .chain([self.window.start, self.window.end])
+            .collect();
+        let segments = build_segments(
+            self.window.start,
+            self.window.end,
+            &cuts,
+            Some(self.window.start_side),
+            Some(self.window.end_side),
+        )?;
+        let mut sampler = BranchSampler {
+            model: self.model,
+            index: self.index,
+            before_start: before,
+            boundaries,
+            random: self.random_values,
+            branch: self.values,
+            segments,
+            evaluations: 0,
+        };
+        primitives::crossings_of(&mut sampler, threshold, &NumericsPolicy::default())?.ok_or_else(
+            || {
+                MantraError::Numerical(format!(
+                    "{}: the source is not finite over the window",
+                    self.label
+                ))
+            },
+        )
+    }
+
+    /// The carrier of one crossing's time: its own where it is a root, a data time where the
+    /// trajectory jumps across the threshold at a discontinuity.
+    fn crossing_time(&mut self, crossing: &primitives::Crossing, threshold: f64) -> Result<T> {
+        let dimension = self.boundaries[0].compartments[0].dimension();
+        if crossing.from_flat {
+            return Err(self.refuse(format!(
+                "the source sits on the threshold {threshold} before crossing it at {}",
+                crossing.time
+            )));
+        }
+        if crossing.at_jump {
+            return Ok(T::constant(crossing.time, dimension));
+        }
+        let (t, delta, _, _) = self.located(crossing.time, Root::Crossing(threshold))?;
+        Ok(T::constant(t, dimension).add(&delta))
+    }
+
+    /// The carrier of `value`'s metric (issue #317): its value is replaced by the reducer's by
+    /// the caller, so only its derivatives matter here.
+    fn carrier(
+        &mut self,
+        value: &CompiledProcessedValue,
+        outcome: Option<&Outcome>,
+        reduced: f64,
+        state: &[T],
+    ) -> Result<T> {
+        let dimension = state[0].dimension();
+        let start = self.window.start;
+        let length = self.window.end - start;
+        let edges = |t: f64, boundaries: &[Snapshot<T>]| {
+            t == self.window.start || t == self.window.end || boundaries.iter().any(|b| b.time == t)
+        };
+        let metric = absolute(&value.declaration.metric, start);
+        let class = value.class;
+        match (&metric, class) {
+            (_, MetricClass::Extremum { time, .. }) => {
+                let Some(Detail::Extremum {
+                    time: at,
+                    side,
+                    tied_locations,
+                    plateau,
+                    ..
+                }) = outcome.and_then(|o| o.detail.clone())
+                else {
+                    return Err(self.refuse("the extremum has no location"));
+                };
+                if plateau || tied_locations > 1 {
+                    return Err(self.refuse(format!(
+                        "the extremum is a plateau or is attained at {tied_locations} places"
+                    )));
+                }
+                if edges(at, self.boundaries) {
+                    let (y, rate) = self.rate_at(at, side)?;
+                    if rate.value().abs() * length <= 1e-6 * y.value().abs().max(1e-300) {
+                        return Err(self.refuse(format!(
+                            "the extremum at {at} is stationary on a discontinuity or the \
+                             window's edge"
+                        )));
+                    }
+                    return Ok(if time {
+                        T::constant(at - start, dimension)
+                    } else {
+                        y
+                    });
+                }
+                let (t, delta, shifted, snapshot) = self.located(at, Root::Extremum)?;
+                let clock = T::constant(t, dimension).add(&delta);
+                if time {
+                    Ok(clock.add(&T::constant(-start, dimension)))
+                } else {
+                    source(
+                        self.model,
+                        self.index,
+                        &snapshot.fixed,
+                        self.random,
+                        &shifted,
+                        &clock,
+                    )
+                }
+            }
+            (MetricKind::ValueAtTime { time, event_side }, _) => {
+                let side = match event_side {
+                    Some(EventSide::Before) => AnalysisProbeSide::Before,
+                    _ => AnalysisProbeSide::After,
+                };
+                self.source_at(*time, side)
+            }
+            (MetricKind::SlopeAtTime { time, side }, _) => {
+                let side = match side {
+                    EventSide::Before => AnalysisProbeSide::Before,
+                    EventSide::After => AnalysisProbeSide::After,
+                };
+                Ok(self.rate_at(*time, side)?.1)
+            }
+            (
+                MetricKind::FirstCrossing {
+                    threshold,
+                    direction,
+                }
+                | MetricKind::TimeOfNthCrossing {
+                    threshold,
+                    direction,
+                    ..
+                }
+                | MetricKind::LastCrossing {
+                    threshold,
+                    direction,
+                },
+                _,
+            ) => {
+                let matching: Vec<primitives::Crossing> = self
+                    .crossings(*threshold)?
+                    .into_iter()
+                    .filter(|c| match direction {
+                        CrossingDirection::Rising => c.rising,
+                        CrossingDirection::Falling => !c.rising,
+                        CrossingDirection::Either => true,
+                    })
+                    .collect();
+                let chosen = match &metric {
+                    MetricKind::FirstCrossing { .. } => matching.first(),
+                    MetricKind::LastCrossing { .. } => matching.last(),
+                    MetricKind::TimeOfNthCrossing { n, .. } => matching.get(n - 1),
+                    _ => unreachable!(),
+                }
+                .cloned()
+                .ok_or_else(|| self.refuse("the crossing the value reduced is not found again"))?;
+                Ok(self
+                    .crossing_time(&chosen, *threshold)?
+                    .add(&T::constant(-start, dimension)))
+            }
+            (
+                MetricKind::DurationAbove { threshold, .. }
+                | MetricKind::DurationBelow { threshold, .. },
+                _,
+            ) => {
+                let above = matches!(metric, MetricKind::DurationAbove { .. });
+                self.duration(*threshold, above, state)
+            }
+            (MetricKind::ConditionDurationFraction { condition }, _) => {
+                let above = matches!(
+                    condition.comparison,
+                    Comparison::GreaterThan | Comparison::GreaterThanOrEqual
+                );
+                Ok(self
+                    .duration(condition.threshold, above, state)?
+                    .scale(1.0 / length))
+            }
+            (
+                MetricKind::ExcessIntegral { threshold }
+                | MetricKind::DeficitIntegral { threshold },
+                _,
+            ) => {
+                let excess = matches!(metric, MetricKind::ExcessIntegral { .. });
+                self.clipped_integral(value, *threshold, excess, state)
+            }
+            (
+                MetricKind::ChangeFromReferenceAtTime {
+                    reference,
+                    direction,
+                    time,
+                    event_side,
+                }
+                | MetricKind::PercentChangeFromReferenceAtTime {
+                    reference,
+                    direction,
+                    time,
+                    event_side,
+                },
+                _,
+            ) => {
+                let side = |s: &Option<EventSide>| match s {
+                    Some(EventSide::Before) => AnalysisProbeSide::Before,
+                    _ => AnalysisProbeSide::After,
+                };
+                let y = self.source_at(*time, side(event_side))?;
+                let percent = matches!(metric, MetricKind::PercentChangeFromReferenceAtTime { .. });
+                let r = match reference {
+                    ReferenceSpec::TrajectoryValue { time, event_side } => {
+                        self.source_at(*time, side(event_side))?
+                    }
+                    // A declared covariate or series is data: it carries no derivative. Its
+                    // value is what makes the reducer's value, so solve it from that value.
+                    _ => {
+                        let sign = match direction {
+                            mantra_model::metric_contract::ChangeDirection::Increase => 1.0,
+                            mantra_model::metric_contract::ChangeDirection::Decrease => -1.0,
+                        };
+                        let r = if percent {
+                            y.value() / (1.0 + sign * reduced / 100.0)
+                        } else {
+                            y.value() - sign * reduced
+                        };
+                        T::constant(r, dimension)
+                    }
+                };
+                let change = match direction {
+                    mantra_model::metric_contract::ChangeDirection::Increase => y.subtract(&r),
+                    mantra_model::metric_contract::ChangeDirection::Decrease => r.subtract(&y),
+                };
+                Ok(if percent {
+                    change.divide(&r).scale(100.0)
+                } else {
+                    change
+                })
+            }
+            _ => Err(MantraError::Unsupported(format!(
+                "{}: metric `{}` has a value as a processed value but no derivative a fit could \
+                 use ({}); it can drive a simulation, not an estimation (issue #317)",
+                self.label,
+                pv::metric_name(&value.declaration.metric),
+                class
+                    .non_differentiable()
+                    .unwrap_or("its event time depends on a sustained or detected condition")
+            ))),
+        }
+    }
+
+    /// The stretches of the window on one side of `threshold` (above for `above`), each as its
+    /// entry and exit: an instant (a carrier, a data time at the window's edges and at a jump)
+    /// with the state there.
+    fn stretches(&mut self, threshold: f64, above: bool, state: &[T]) -> Result<Vec<Stretch<T>>> {
+        let dimension = state[0].dimension();
+        let (start, end) = (self.window.start, self.window.end);
+        let start_side = match self.window.start_side {
+            EventSide::Before => AnalysisProbeSide::Before,
+            EventSide::After => AnalysisProbeSide::After,
+        };
+        let (_, at_start) = self.state(start, start_side)?;
+        let y = self.source_at(start, start_side)?.value();
+        let mut edges: Vec<(T, Vec<T>)> = Vec::new();
+        if (above && y > threshold) || (!above && y < threshold) {
+            edges.push((T::constant(start, dimension), at_start));
+        }
+        for crossing in self.crossings(threshold)? {
+            if crossing.from_flat {
+                return Err(self.refuse(format!(
+                    "the source sits on the threshold {threshold} before crossing it at {}",
+                    crossing.time
+                )));
+            }
+            if crossing.at_jump {
+                let (_, at) = self.state(crossing.time, AnalysisProbeSide::After)?;
+                edges.push((T::constant(crossing.time, dimension), at));
+                continue;
+            }
+            let (t, delta, shifted, _) = self.located(crossing.time, Root::Crossing(threshold))?;
+            edges.push((T::constant(t, dimension).add(&delta), shifted));
+        }
+        if edges.len() % 2 == 1 {
+            edges.push((T::constant(end, dimension), state.to_vec()));
+        }
+        Ok(edges
+            .chunks(2)
+            .map(|pair| [pair[0].clone(), pair[1].clone()])
+            .collect())
+    }
+
+    /// The time the source spends above (or below) `threshold`: the stretches' lengths, each
+    /// bounded by crossing times that carry their own derivatives.
+    fn duration(&mut self, threshold: f64, above: bool, state: &[T]) -> Result<T> {
+        let dimension = state[0].dimension();
+        let mut total = T::constant(0.0, dimension);
+        for [(t_in, _), (t_out, _)] in self.stretches(threshold, above, state)? {
+            total = total.add(&t_out.subtract(&t_in));
+        }
+        Ok(total)
+    }
+
+    /// `integral max(y - c, 0)` (or `max(c - y, 0)`) over the window: on each stretch where the
+    /// source is on that side, the running quadrature's change minus the threshold times the
+    /// stretch's length, with the quadrature read at each crossing's carried instant.
+    fn clipped_integral(
+        &mut self,
+        value: &CompiledProcessedValue,
+        threshold: f64,
+        excess: bool,
+        state: &[T],
+    ) -> Result<T> {
+        let q = value
+            .quadrature
+            .ok_or_else(|| self.refuse("the clipped integral has no quadrature"))?;
+        let dimension = state[0].dimension();
+        let mut total = T::constant(0.0, dimension);
+        for [(t_in, x_in), (t_out, x_out)] in self.stretches(threshold, excess, state)? {
+            let area = x_out[q].subtract(&x_in[q]);
+            let band = t_out.subtract(&t_in).scale(threshold);
+            total = total.add(&if excess {
+                area.subtract(&band)
+            } else {
+                band.subtract(&area)
+            });
+        }
+        Ok(total)
     }
 }
