@@ -369,6 +369,10 @@ COMPOSITION_LABELS = {
     "chain_three": "chain of three",
     "chain_four": "chain of four",
     "auc_driven": "processing: AUC drives a response",
+    "auc_window_driven": "processed: AUC over the first 24 h drives a response",
+    "cmax_driven": "processed: the first interval's Cmax drives a response",
+    "cavg_ss_driven": "processed: a reference steady-state Cavg drives a response",
+    "biomarker_duration_er": "nested: a flattened PKPD's time below a threshold drives a score",
 }
 
 
@@ -489,7 +493,9 @@ def composition_figure(plt, style):
             ax.add_patch(FancyBboxPatch((x - 0.75, -0.05), 1.5, 0.45, boxstyle="round,pad=0.05",
                                         facecolor=style.BG_DARK, edgecolor=style.TEXT_MUTED,
                                         linestyle="--"))
-            ax.text(x, 0.17, f"integral {node['id']}", ha="center", va="center", fontsize=8,
+            what = ("integral" if node["kind"] == "integral"
+                    else node["metric"]["kind"].replace("_", " "))
+            ax.text(x, 0.17, f"{what} {node['id']}", ha="center", va="center", fontsize=8,
                     color=style.TEXT_LIGHT)
             arrow((source + 0.4, row - 0.6), (x - 0.75, 0.25), style.TEXT_MUTED, dashed=True)
             ax.text((source + x) / 2 - 0.3, 0.75, f"{node['from']['port']}", fontsize=7,
@@ -843,6 +849,111 @@ def sequential_figures(report, plt, style):
 # --- Driver ---------------------------------------------------------------------------------
 
 
+# --- Processed composition endpoints (issue #317) ------------------------------------------------
+
+PROCESSED_LABELS = {
+    "auc_window_driven": "AUC over the first 24 h after the first dose",
+    "cmax_driven": "peak of the first dose interval",
+    "cavg_ss_driven": "reference steady-state average (certified)",
+    "biomarker_duration_er": "time a nested PKPD's response is below 16 in 72 h",
+}
+
+
+def processed_blocks(oracle, reference):
+    by_name = {row["composition"]: row for row in reference["rows"]}
+    rows = []
+    for case in oracle["cases"]:
+        gap = by_name[case["composition"]]["max_relative_gap"]
+        typical = [v["typical"] for v in case["values"]]
+        rows.append([
+            PROCESSED_LABELS[case["composition"]], f"`{case['processed']}`",
+            f"`{case['unit']['symbol']}`", len(case["values"]),
+            sig(typical[0]),
+            sig(gap["typical"]), sig(gap["at_point"]), sig(gap["derivative"]),
+            sig(gap["prediction"]),
+            "yes" if case["objective"]["bitwise_equal"] else "no",
+        ])
+    oracle_table = table(
+        ["processed value", "id", "unit", "subjects", "value at the typical effects",
+         "value gap (typical)",
+         "value gap (moved effects)", "derivative gap", "prediction gap",
+         "objective bitwise equal at 1 and 8 threads"],
+        ["---", "---", "---", "---:", "---", "---:", "---:", "---:", "---:", "---"],
+        rows,
+    )
+    clock = oracle["clock_monolith"]
+    agreement = max(r["relative_gap"] for r in oracle["report_agreement"])
+    checks = table(
+        ["check", "result"],
+        ["---", "---:"],
+        [["windowed AUC against the clock-written monolith: population objective, relative gap",
+          sig(clock["objective_relative_gap"])],
+         ["the same: largest per-subject conditional NLL relative gap",
+          sig(clock["max_conditional_nll_relative_gap"])],
+         [f"processed Cmax against a `mantra metrics` report of the same window, largest relative "
+          f"gap over {len(oracle['report_agreement'])} subjects", sig(agreement)]],
+    )
+    control = oracle["control"]
+    final = control["time"][-1]
+    passed = sum(row["passed"] for row in reference["rows"])
+    bitwise = sum(case["objective"]["bitwise_equal"] for case in oracle["cases"])
+    headline = (
+        f"{passed} of {len(reference['rows'])} processed compositions agree with the scipy oracle "
+        f"within its tolerances (values and predictions {reference['tolerances']['value']:.0e}, "
+        f"derivatives {reference['tolerances']['derivative']:.0e}), and {bitwise} of "
+        f"{len(oracle['cases'])} population objectives are bitwise equal at one thread and at "
+        f"eight. On the same six doses the `v1alpha1` cumulative AUC reaches "
+        f"{sig(control['cumulative_auc'][-1])} mg.h/L by {final:g} h while the windowed AUC holds "
+        f"at {sig(control['window_auc'][-1])} mg.h/L from 24 h on."
+    )
+    return {"processed-headline": headline, "processed-oracle": oracle_table,
+            "processed-checks": checks}
+
+
+def processed_figures(oracle, reference, plt, style):
+    control = oracle["control"]
+    fig, ax = plt.subplots(figsize=(9, 4.2))
+    ax.plot(control["time"], control["cumulative_auc"], color=style.PINK, linewidth=2,
+            label="v1alpha1 `integral`: cumulative from the state start")
+    ax.plot(control["time"], control["window_auc"], color=style.TEAL, linewidth=2,
+            label="v1alpha2 `processed`: AUC over the first 24 h, 0 before")
+    for dose in (0, 12, 24, 36, 48, 60):
+        ax.axvline(dose, color=style.TEXT_MUTED, linewidth=0.6, linestyle=":")
+    ax.set_xlabel("time (h); doses dotted")
+    ax.set_ylabel("exposure the response reads (mg.h/L)")
+    ax.set_title("The control: the cumulative integral grows with every dose; the window value is "
+                 "bounded", fontsize=10, loc="left")
+    ax.legend(fontsize=8, loc="upper left")
+    fig.savefig(ASSETS / "processed_control.png", dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+    fig, axes = plt.subplots(1, len(oracle["cases"]), figsize=(15, 3.6))
+    scipy = {row["composition"]: row["sweep"] for row in reference["rows"]}
+    for ax, case, color in zip(axes, oracle["cases"], style.SERIES):
+        sweep = case["sweep"]
+        etas = [p["eta"] for p in sweep]
+        ax.plot(etas, [p["value"] for p in sweep], color=color, linewidth=1.8,
+                label="MANTRA value")
+        for p in sweep:
+            half = 0.04
+            ax.plot([p["eta"] - half, p["eta"] + half],
+                    [p["value"] - half * p["slope"], p["value"] + half * p["slope"]],
+                    color=style.TEXT_LIGHT, linewidth=1.2)
+        ax.scatter([p["eta"] for p in scipy[case["composition"]]],
+                   [p["scipy"] for p in scipy[case["composition"]]], s=22, facecolors="none",
+                   edgecolors=style.ORANGE, label="scipy value", zorder=3)
+        ax.set_title(PROCESSED_LABELS[case["composition"]], fontsize=8, loc="left")
+        ax.set_xlabel(case["eta_ids"][0], fontsize=8)
+        ax.set_ylabel(f"value ({case['unit']['symbol']})", fontsize=8)
+    axes[0].legend(fontsize=7)
+    fig.suptitle("The first subject's processed value along its clearance effect: MANTRA's value, "
+                 "scipy's, and MANTRA's exact slope as short tangents", fontsize=10, x=0.01,
+                 ha="left")
+    fig.tight_layout()
+    fig.savefig(ASSETS / "processed_values.png", dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+
 def main():
     reports = {"omega": load("omega_structure.json"), "lowering": load("lowering_oracle.json"),
                "flatten": load("flatten_oracle.json"), "errors": load("error_matrix.json"),
@@ -852,6 +963,9 @@ def main():
     blocks.update(lowering_blocks(reports["lowering"]))
     blocks.update(flatten_blocks(reports["flatten"], reports["errors"]))
     blocks.update(step_blocks(reports["steps"]))
+    reports["processed"] = load("processed_oracle.json")
+    reports["processed_reference"] = load("processed_reference.json")
+    blocks.update(processed_blocks(reports["processed"], reports["processed_reference"]))
     sequential = REPORTS / "sequential_recovery.json"
     if sequential.exists():
         reports["sequential"] = json.loads(sequential.read_text())
@@ -881,6 +995,7 @@ def main():
     composition_figure(plt, style)
     flatten_fit_figure(reports["flatten"], plt, style)
     step_figures(reports["steps"], plt, style)
+    processed_figures(reports["processed"], reports["processed_reference"], plt, style)
     if "sequential" in reports:
         sequential_figures(reports["sequential"], plt, style)
 

@@ -31,14 +31,14 @@
           "converged": true,
           "iterations": 7,
           "objective": 1065.0515758596734,
-          "seconds": 2.403116375
+          "seconds": 0.595239292
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 7,
           "objective": 1065.0515758596734,
-          "seconds": 2.4644945
+          "seconds": 0.56026075
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -124,7 +124,7 @@
           }
         ]
       },
-      "flatten_seconds": 0.002913042,
+      "flatten_seconds": 0.004255083,
       "links": [],
       "max_relative_gap": {
         "conditional_nll": 0.0,
@@ -169,14 +169,14 @@
           "converged": true,
           "iterations": 6,
           "objective": 506.6189748783265,
-          "seconds": 2.626212666
+          "seconds": 0.582789334
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 6,
           "objective": 506.6189748783265,
-          "seconds": 2.6845046249999998
+          "seconds": 0.578412625
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -257,7 +257,7 @@
           }
         ]
       },
-      "flatten_seconds": 0.001825833,
+      "flatten_seconds": 0.003209625,
       "links": [
         {
           "from": "pk.CP",
@@ -307,14 +307,14 @@
           "converged": true,
           "iterations": 6,
           "objective": 404.3362997868183,
-          "seconds": 8.6067675
+          "seconds": 1.8800920840000002
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 6,
           "objective": 404.3362997868183,
-          "seconds": 7.542270834
+          "seconds": 1.688863875
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -395,7 +395,7 @@
           }
         ]
       },
-      "flatten_seconds": 0.001934125,
+      "flatten_seconds": 0.003796833,
       "links": [
         {
           "from": "pk.CP",
@@ -452,14 +452,14 @@
           "converged": true,
           "iterations": 9,
           "objective": -1292.5818918264633,
-          "seconds": 10.36855725
+          "seconds": 2.37624225
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 9,
           "objective": -1292.5818918264633,
-          "seconds": 9.438785542
+          "seconds": 2.133484625
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -535,7 +535,7 @@
           }
         ]
       },
-      "flatten_seconds": 0.001891,
+      "flatten_seconds": 0.003418166,
       "links": [
         {
           "from": "pk.CP",
@@ -591,7 +591,7 @@
       "endpoints": 3,
       "feedback": [],
       "fit": null,
-      "flatten_seconds": 0.002570042,
+      "flatten_seconds": 0.004580791,
       "links": [
         {
           "from": "pk.CP",
@@ -653,7 +653,7 @@
       "endpoints": 4,
       "feedback": [],
       "fit": null,
-      "flatten_seconds": 0.002925709,
+      "flatten_seconds": 0.005750042,
       "links": [
         {
           "from": "pk.CP",
@@ -702,9 +702,7 @@
         }
       ],
       "composition": "auc_driven",
-      "disconnected": [
-        "pk"
-      ],
+      "disconnected": [],
       "dose_owner": "pk",
       "endpoints": 2,
       "feedback": [],
@@ -713,14 +711,14 @@
           "converged": true,
           "iterations": 8,
           "objective": -78.75706409348608,
-          "seconds": 8.510260833
+          "seconds": 1.8934627499999999
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 8,
           "objective": -78.75706409348608,
-          "seconds": 8.415125208
+          "seconds": 1.899704042
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -796,7 +794,7 @@
           }
         ]
       },
-      "flatten_seconds": 0.001544375,
+      "flatten_seconds": 0.002830125,
       "links": [
         {
           "from": "processing.AUC",
@@ -820,6 +818,198 @@
         "processing.AUC"
       ],
       "random_effects": 3,
+      "states": 4,
+      "subjects": 30
+    },
+    {
+      "children": [
+        {
+          "dosing_dropped": false,
+          "inlined_individual_parameters": [],
+          "kind": "one_compartment_linear",
+          "namespace": "pk"
+        },
+        {
+          "dosing_dropped": true,
+          "inlined_individual_parameters": [],
+          "kind": "generic_ode",
+          "namespace": "tox"
+        }
+      ],
+      "composition": "auc_window_driven",
+      "disconnected": [],
+      "dose_owner": "pk",
+      "endpoints": 2,
+      "feedback": [],
+      "fit": null,
+      "flatten_seconds": 0.003805458,
+      "links": [
+        {
+          "from": "processing.AUC24",
+          "to": "tox.AUC_IN"
+        }
+      ],
+      "max_relative_gap": {
+        "conditional_nll": 0.0,
+        "gradient": 0.0,
+        "hessian": 0.0
+      },
+      "monolith": "auc-window-driven",
+      "objective": {
+        "flattened": 272.27781865686416,
+        "monolith": 272.27781865686416,
+        "relative_gap": 0.0
+      },
+      "omega_groups": 2,
+      "parameters": 8,
+      "processing": [
+        "processing.AUC24"
+      ],
+      "random_effects": 3,
+      "states": 3,
+      "subjects": 30
+    },
+    {
+      "children": [
+        {
+          "dosing_dropped": false,
+          "inlined_individual_parameters": [],
+          "kind": "one_compartment_linear",
+          "namespace": "pk"
+        },
+        {
+          "dosing_dropped": true,
+          "inlined_individual_parameters": [],
+          "kind": "generic_ode",
+          "namespace": "er"
+        }
+      ],
+      "composition": "cmax_driven",
+      "disconnected": [],
+      "dose_owner": "pk",
+      "endpoints": 2,
+      "feedback": [],
+      "fit": null,
+      "flatten_seconds": 0.003734584,
+      "links": [
+        {
+          "from": "processing.CMAX1",
+          "to": "er.EXPO_IN"
+        }
+      ],
+      "max_relative_gap": {
+        "conditional_nll": 0.0,
+        "gradient": 0.0,
+        "hessian": 0.0
+      },
+      "monolith": "cmax-driven",
+      "objective": {
+        "flattened": 509.31350329728866,
+        "monolith": 509.31350329728866,
+        "relative_gap": 0.0
+      },
+      "omega_groups": 2,
+      "parameters": 9,
+      "processing": [
+        "processing.CMAX1"
+      ],
+      "random_effects": 3,
+      "states": 3,
+      "subjects": 30
+    },
+    {
+      "children": [
+        {
+          "dosing_dropped": false,
+          "inlined_individual_parameters": [],
+          "kind": "one_compartment_linear",
+          "namespace": "pk"
+        },
+        {
+          "dosing_dropped": true,
+          "inlined_individual_parameters": [],
+          "kind": "generic_ode",
+          "namespace": "er"
+        }
+      ],
+      "composition": "cavg_ss_driven",
+      "disconnected": [],
+      "dose_owner": "pk",
+      "endpoints": 2,
+      "feedback": [],
+      "fit": null,
+      "flatten_seconds": 0.004405875,
+      "links": [
+        {
+          "from": "processing.CAVGSS",
+          "to": "er.EXPO_IN"
+        }
+      ],
+      "max_relative_gap": {
+        "conditional_nll": 0.0,
+        "gradient": 0.0,
+        "hessian": 0.0
+      },
+      "monolith": "cavg-ss-driven",
+      "objective": {
+        "flattened": 407.5094775230719,
+        "monolith": 407.5094775230719,
+        "relative_gap": 0.0
+      },
+      "omega_groups": 2,
+      "parameters": 9,
+      "processing": [
+        "processing.CAVGSS"
+      ],
+      "random_effects": 3,
+      "states": 3,
+      "subjects": 30
+    },
+    {
+      "children": [
+        {
+          "dosing_dropped": false,
+          "inlined_individual_parameters": [],
+          "kind": "generic_ode",
+          "namespace": "inner"
+        },
+        {
+          "dosing_dropped": true,
+          "inlined_individual_parameters": [],
+          "kind": "generic_ode",
+          "namespace": "clinical"
+        }
+      ],
+      "composition": "biomarker_duration_er",
+      "disconnected": [],
+      "dose_owner": "inner",
+      "endpoints": 3,
+      "feedback": [],
+      "fit": null,
+      "flatten_seconds": 0.0064615,
+      "links": [
+        {
+          "from": "processing.TBELOW",
+          "to": "clinical.TB_IN"
+        }
+      ],
+      "max_relative_gap": {
+        "conditional_nll": 0.0,
+        "gradient": 0.0,
+        "hessian": 0.0
+      },
+      "monolith": "biomarker-duration-er",
+      "objective": {
+        "flattened": 271.27948561252424,
+        "monolith": 271.27948561252424,
+        "relative_gap": 0.0
+      },
+      "omega_groups": 3,
+      "parameters": 13,
+      "processing": [
+        "processing.TBELOW"
+      ],
+      "random_effects": 4,
       "states": 4,
       "subjects": 30
     }

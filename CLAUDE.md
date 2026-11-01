@@ -465,7 +465,18 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   unit is refused, a link's scale must be the conversion its unit states (`1000 ug/mg`), an
   integral is its source's unit times a time, one `generic_ode` has one time axis, and an input
   port is checked against the unit the events declare for its covariate.
-  `validation/model_composition/` is the evidence.
+  `validation/model_composition/` is the evidence. Issue #317 made `v1alpha2` (`v1alpha1` still read,
+  its cumulative `integral` with its old meaning and hash; `v1alpha2` refuses one): a `processed` node is
+  one `mantra metrics` metric (`mantra_model::metric_contract`, shared) of a child's output over a
+  declared finite window (literal, anchored on a #303 anchor, the interval to the next anchor, a
+  certified regimen cycle), available after the window closes or as a `reference` regimen solved for the
+  source's states alone from the state start (dependency cycles refused). Flattened it is a
+  `processed_values` entry of the v1alpha5 package (`processed_values.rs`, read by `processed`/
+  `has_processed`, unguarded early reads refused), evaluated inside each subject's solve
+  (`mantra-engine`'s `processed.rs`): integrals by hidden quadrature compartments, every other metric by
+  the report path's reducer (`trajectory::reduce_metric`) over branch solves, located instants carried
+  exactly through the flow (`tangent.rs`); a moving window edge and nondifferentiable cases are
+  refused by name. Section 6 of the same evidence.
 - Authoring is a command surface over the file, never a second model object (#59,
   `docs/model-authoring.md`): `mantra model` (and `mantra_model_*()` in R, which pipe) applies
   `mantra-authoring`'s typed operation vocabulary — the one `mantra project transform` records —

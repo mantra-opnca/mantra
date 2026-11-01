@@ -95,7 +95,7 @@ def lowering_claims(report, name):
 
 def flatten_claims(report, name):
     rows = report["rows"]
-    check(len(rows) == 7, f"{name}: seven compositions")
+    check(len(rows) == 11, f"{name}: eleven compositions, four of them processed (issue #317)")
     for row in rows:
         label = f"{name}, {row['composition']}"
         check(row["objective"]["relative_gap"] == 0.0, f"{label}: the objective equals the monolith's")
@@ -202,6 +202,28 @@ def sequential_claims(report, name):
               f"{name}: replay's Emax median rose from 2.4 s to 3.7 s")
 
 
+def processed_claims(oracle, reference):
+    """Section 6 (issue #317)."""
+    name = "processed_oracle.json"
+    check(len(oracle["cases"]) == 4 and all(r["passed"] for r in reference["rows"]),
+          f"{name}: the four processed compositions agree with the scipy oracle")
+    check(all(c["objective"]["bitwise_equal"] for c in oracle["cases"]),
+          f"{name}: every population objective is bitwise equal at one and eight threads")
+    clock = oracle["clock_monolith"]
+    check(clock["objective_relative_gap"] < 1e-8 and clock["max_conditional_nll_relative_gap"] < 1e-7,
+          f"{name}: the windowed AUC agrees with the clock-written monolith")
+    check(max(r["relative_gap"] for r in oracle["report_agreement"]) < 1e-12,
+          f"{name}: the processed Cmax is the metrics report's")
+    control = oracle["control"]
+    window = control["window_auc"]
+    after = [w for t, w in zip(control["time"], window) if t >= 24]
+    check(max(after) - min(after) == 0.0 and all(w == 0.0 for t, w in zip(control["time"], window)
+                                                 if t < 24),
+          f"{name}: the windowed AUC reads 0 before 24 h and one value from then on")
+    check(control["cumulative_auc"][-1] > 3 * window[-1],
+          f"{name}: the cumulative AUC grows past three times the window's on the same doses")
+
+
 def main():
     found = False
     for file, claims in [("omega_structure", omega_claims), ("lowering_oracle", lowering_claims),
@@ -215,6 +237,10 @@ def main():
     sequential = REPORTS / "sequential_recovery.json"
     if sequential.exists():
         sequential_claims(json.loads(sequential.read_text()), sequential.name)
+    processed = REPORTS / "processed_oracle.json"
+    if processed.exists():
+        processed_claims(json.loads(processed.read_text()),
+                         json.loads((REPORTS / "processed_reference.json").read_text()))
     check(found, "no model-composition report found")
     if FAILURES:
         raise SystemExit("validation/model_composition/README.md claims what its reports do not:\n- "

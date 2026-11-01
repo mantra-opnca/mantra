@@ -1,0 +1,68 @@
+{
+  "schema_version": "mantra.model-composition/v1alpha2",
+  "id": "biomarker-duration-er",
+  "children": [
+    {
+      "namespace": "inner",
+      "semantic_hash": "5648db201291106680558ca29fced10ba4dc31f51330f6eaf75f8936895cfd41",
+      "source": "validation/model_composition/flattened/pkpd_biomarker.model.json"
+    },
+    {
+      "namespace": "clinical",
+      "semantic_hash": "ebd053d2b1f48db84b8ba9d9ae3575d0d68baf3c1540633b9ac2935e99f74e94",
+      "source": "validation/model_composition/fixtures/clinical_score.model.json"
+    }
+  ],
+  "processing": [
+    {
+      "kind": "processed",
+      "id": "TBELOW",
+      "from": {
+        "child": "inner",
+        "port": "pd.RESPONSE"
+      },
+      "metric": {
+        "kind": "duration_below",
+        "threshold": 16.0,
+        "boundary": "strict"
+      },
+      "window": {
+        "kind": "anchored",
+        "anchor": {
+          "kind": "dose",
+          "basis": "record"
+        },
+        "select": "first",
+        "start_offset": 0.0,
+        "end_offset": 72.0,
+        "start_side": "after",
+        "end_side": "before"
+      },
+      "availability": {
+        "kind": "after_window",
+        "before": {
+          "kind": "value",
+          "value": 0.0
+        }
+      },
+      "unit": {
+        "symbol": "h"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "child": "processing",
+        "port": "TBELOW"
+      },
+      "to": {
+        "child": "clinical",
+        "port": "TB_IN"
+      }
+    }
+  ],
+  "dosing": {
+    "child": "inner"
+  }
+}

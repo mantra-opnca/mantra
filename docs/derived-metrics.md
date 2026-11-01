@@ -9,6 +9,11 @@ observation records are ignored). The same request type is what `mantra design` 
 This page is the reference for the contract. The evidence is in `validation/derived_metrics/`
 (#64) and `validation/derived_events/` (#255).
 
+The metric vocabulary (`MetricKind` and the types it names) is `mantra_model::metric_contract`,
+shared with a model's processed values (issue #317): a processed value is reduced by the same
+algorithm (`trajectory::reduce_metric`) over its own window, and a metric added here is classified
+there (`processed_values::metric_class`) before a model can select it.
+
 ## Versions
 
 | request | report | status |

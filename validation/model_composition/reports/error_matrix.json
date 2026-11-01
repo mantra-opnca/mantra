@@ -179,6 +179,110 @@
       "matched": true,
       "message": "validation error: a link reads processing node AUC2, which the composition does not declare",
       "refused": true
+    },
+    {
+      "case": "a cumulative integral in a v1alpha2 composition",
+      "expected": [
+        "cumulative `integral`",
+        "declare a `processed` node"
+      ],
+      "matched": true,
+      "message": "validation error: processing node AUC24 is a cumulative `integral`, which mantra.model-composition/v1alpha2 does not have: it grows from the state start with every dose; declare a `processed` node with the `integral` metric over a finite window instead (issue #317)",
+      "refused": true
+    },
+    {
+      "case": "a processed node in a v1alpha1 composition",
+      "expected": [
+        "`processed`",
+        "v1alpha1 does not have"
+      ],
+      "matched": true,
+      "message": "validation error: processing node AUC24 is `processed`, which mantra.model-composition/v1alpha1 does not have; declare the document mantra.model-composition/v1alpha2",
+      "refused": true
+    },
+    {
+      "case": "a processed value whose unit is not its metric's",
+      "expected": [
+        "processing node CMAX1",
+        "in the source's unit"
+      ],
+      "matched": true,
+      "message": "validation error: processing node CMAX1 (of pk.CP): declared in `mg.h/L`, but metric `maximum` of a source in `mg/L` is in the source's unit",
+      "refused": true
+    },
+    {
+      "case": "a reversed window",
+      "expected": [
+        "empty or reversed"
+      ],
+      "matched": true,
+      "message": "validation error: processing node AUC24: the window's offsets [0, -24] from its anchor are empty or reversed",
+      "refused": true
+    },
+    {
+      "case": "a window anchored on a moving selection",
+      "expected": [
+        "`last` moves with the time it is read at"
+      ],
+      "matched": true,
+      "message": "validation error: processing node CMAX1: a window's anchor is selected as `first` or `{index: n}`, a fixed record of the subject; `last` moves with the time it is read at",
+      "refused": true
+    },
+    {
+      "case": "a window anchored on a record-only anchor",
+      "expected": [
+        "has a value only at a record"
+      ],
+      "matched": true,
+      "message": "validation error: processing node CMAX1: a window cannot be anchored on `previous_record`, which has a value only at a record",
+      "refused": true
+    },
+    {
+      "case": "a metric whose output no model input reads",
+      "expected": [
+        "an indicator",
+        "no model input reads"
+      ],
+      "matched": true,
+      "message": "unsupported feature: processing node CMAX1: metric `condition_at_time` cannot be a processed value: its output is an indicator, which no model input reads without a declared typed mapping (none is defined)",
+      "refused": true
+    },
+    {
+      "case": "a noisy or sampled estimand",
+      "expected": [
+        "different estimand"
+      ],
+      "matched": true,
+      "message": "unsupported feature: processing node CMAX1: a processed value reduces the residual-free continuous prediction; a sampled prediction or a drawn observation is a different estimand, not supported as a model input (issue #317)",
+      "refused": true
+    },
+    {
+      "case": "a value read in the dynamics before its window closes",
+      "expected": [
+        "read inside generic_ode dynamics without a guard"
+      ],
+      "matched": true,
+      "message": "validation error: the flattened composition cmax-driven does not compile: validation error: processed value processing.CMAX1 is read inside generic_ode dynamics without a guard, where it has no value before its window closes: read it inside the branch of a `select` on its own `has_processed`, or declare the value read before (`availability.before`) (issue #317)",
+      "refused": true
+    },
+    {
+      "case": "a processing node declared twice",
+      "expected": [
+        "processing node CMAX1 more than once"
+      ],
+      "matched": true,
+      "message": "validation error: the composition declares processing node CMAX1 more than once",
+      "refused": true
+    },
+    {
+      "case": "a reference value whose source depends on its reader",
+      "expected": [
+        "dependency cycle",
+        "processing.CMAX"
+      ],
+      "matched": true,
+      "message": "validation error: the flattened composition autoinduction does not compile: validation error: processed value processing.CMAX: a reference value is solved before the subject's own trajectory, but its source depends on processed value processing.CMAX through the dynamics of the states it reads, a dependency cycle (issue #317)",
+      "refused": true
     }
   ],
   "description": "Invalid compositions and how flattening refuses them",

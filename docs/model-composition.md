@@ -9,11 +9,11 @@ Neither child package is rewritten. Only declared interfaces connect them.
 
 Composition is **compile-time graph construction**, not one model executor calling another at run
 time. The pieces are:
-- a composition document, `mantra.model-composition/v1alpha1`, which names child packages by
+- a composition document, `mantra.model-composition/v1alpha2` (`v1alpha1` still read), which names child packages by
   semantic hash, namespaces them and links a declared output port to a declared input port;
 - `mantra compose`, which flattens the document into an ordinary self-contained
   `mantra.model-package/v1alpha5` package with one `generic_ode` component, plus a provenance record,
-  `mantra.composition-record/v1alpha1`.
+  `mantra.composition-record/v1alpha2`.
 
 Every existing algorithm then runs on the flattened package unchanged: simulation, `LaplaceContinuous`
 and its exact derivatives, information, every fitter, geometry and the adapters. The package
@@ -68,19 +68,83 @@ Three kinds, each with one home, and no callbacks:
 
 - **A pointwise function of a signal is an output port** of the child that has the signal: an
   unbound concentration `fu * CP`, a log, an Emax. It is an expression, differentiated exactly.
-- **A history-dependent quantity is a state.** A composition's processing node
-  `{"kind": "integral", "id": "AUC", "from": {"child": "pk", "port": "CP"}, "unit": ...}` adds the
-  state `processing.AUC` with `d(AUC)/dt = CP`, starting at zero. A link reads it like an output
-  (`{"child": "processing", "port": "AUC"}`), so cumulative exposure can drive a downstream model.
-  As a state it takes part in the solver's error control and in every derivative order.
-  - **Its unit** is its source's unit times a time (`mg.h/L` for a concentration in `mg/L`), or
-    it is refused. The state carries that unit.
-  - **Which time unit** is the model's to say. One solve has one time axis, so where the source's
-    unit is known, an integral in minutes over a model whose rates are per hour is refused. The
-    time unit is then also compared with the events'.
-- **A summary reported after the fact is not part of the model.** An AUC over a dosing interval,
-  a Cmax or a time above threshold is a `mantra metrics` request (issue #64) on the flattened model,
-  like any other.
+- **A summary over a finite window is a processed node** (`mantra.model-composition/v1alpha2`,
+  issue #317), below.
+- **A summary reported after the fact is not part of the model**: a `mantra metrics` request
+  (issue #64) on the flattened model, like any other.
+
+### Processed nodes (issue #317)
+
+```json
+{"kind": "processed", "id": "AUC24", "from": {"child": "pk", "port": "CP"},
+ "metric": {"kind": "integral"},
+ "window": {"kind": "anchored", "anchor": {"kind": "dose", "basis": "administration"},
+            "select": "first", "start_offset": 0, "end_offset": 24,
+            "start_side": "after", "end_side": "before"},
+ "availability": {"kind": "after_window", "before": {"kind": "value", "value": 0}},
+ "unit": {"symbol": "mg.h/L"}}
+```
+
+A link reads it as `{"child": "processing", "port": "AUC24"}`. Flattened, it is a **processed
+value** of the composite package (`processed_values`, `docs/model-ir.md`), carrying the source
+output's expression, its unit and where it came from, so a flattened package composes again with the
+value renamed under its namespace and its meaning intact.
+
+- **The metric** is the `mantra metrics` vocabulary itself (`metric_contract::MetricKind`, shared
+  with the report path): every kind is classified (`processed_values::metric_class`). A numeric one
+  is a value: integral, time-weighted average, maximum, minimum and their times, value or slope at a
+  time, first, `n`-th or last crossing, duration above or below a threshold, excess or deficit
+  integral, the fraction of the window a condition holds, change or percent change from a
+  reference, restricted event-free time, and counts. A count or a fraction of assessments has a
+  value but no derivative a fit could use, and refuses one by name. An indicator, a censored event
+  time, an episode list, a series, a probability of an observation and a rate-of-change extremum
+  are refused by name. Every time inside a metric, and a time it reports, is relative to the
+  window's start; a threshold is in the source's unit.
+- **The window** is `literal` (`[start, end]` in event time), `anchored` (offsets from the `first`
+  or `{index: n}` matching anchor, the #303 anchors: a dose by record time or administration
+  instant, of one route or tag, an infusion's start or end, a reset, a marker, the state start),
+  `anchor_interval` (from the selected anchor to the next one that matches: the interval after
+  dose `n`), or `regimen_cycle` (cycle `k` of a declared regimen series, optionally certified by
+  the #64 complete-state test at the cycle starts before it, failing by name). Both edges name the
+  side of a discontinuity they sit on. `first` is the first matching record in canonical order,
+  never a row position. A window cut at the administration instant of a dose whose lag, rate or
+  duration the model supplies would move with the parameters; it is refused by name.
+- **Availability.** `after_window`: the subject's realized metric, held from the instant the window
+  closes (before every record at its end on its `before` side, after them on its `after` side).
+  Before that it has no value: a read in the dynamics, a dose or an initial value is refused at
+  compilation, and a read at a record before the close is refused per subject, unless the read is
+  guarded by `has_processed` or the node declares the value read before (`before: {kind: value}`,
+  which flattening writes as that guard). `reference`: the metric of the source alone under a
+  declared regimen (each dose stated, or taken from a selected dose record of the subject), run for
+  `fixed_cycles`, or for `maximum_cycles` with the complete-state certificate checked over the
+  final cycle starts (a fixed count, so the value is one smooth function of the parameters), read in
+  the final cycle; available from the state start. It is a model-based reference predictor, not a
+  summary of the subject's future trajectory. A reference whose source depends, through the
+  dynamics, on a processed value is a dependency cycle, refused by name.
+- **Units.** Checked by the metric's output: an integral is the source's unit times a time, an
+  average, extremum or value the source's, a duration or time a time, a slope the source's per
+  time, a fraction or count `1`. Any time a unit implies must be the events' time unit in scale,
+  checked where the model meets an event document, never converted.
+- **The estimand** is the residual-free continuous prediction; a sampled schedule or a drawn
+  observation is refused by name.
+
+**How it is evaluated.** Inside each subject's own solve, at the solve's derivative order: an
+integral-family metric reads a hidden quadrature compartment the plan integrates over the window;
+every other metric is reduced by the same algorithm the report path uses, over branch solves from
+the states the solve passes through, its located instants (a peak, a crossing) refined by Newton
+steps and carried exactly through the flow in the derivative algebra (`Tangent` for the source's
+time derivative). Ties, plateaus, tangential crossings and an extremum stationary on an edge have
+no derivative and refuse one by name. Occasion, group and adjoint paths, and the matrix-exponential
+backend, refuse a processed value by name. The evidence is section 6 of
+[`validation/model_composition/`](../validation/model_composition/).
+
+### The `v1alpha1` integral
+
+`mantra.model-composition/v1alpha1` is read with its own meaning, unchanged: its
+`{"kind": "integral", ...}` node adds the state `processing.AUC` with `d(AUC)/dt = CP`, starting at
+zero, cumulative from the state start, so on repeated doses it keeps growing. Its unit is its
+source's unit times a time, on the model's one time axis. `v1alpha2` has no cumulative integral and
+refuses one by name; neither version is rewritten into the other.
 
 ## How the solver's step size sees an analytical PK child
 
@@ -178,7 +242,9 @@ the parameters and stalled the trust region in about half the replay fits of the
 run.
 
 A sequential stage is refused where the upstream child reads a downstream signal (feedback): its
-own fit is not then the model the composition describes.
+own fit is not then the model the composition describes. A `replay` stage is refused where the composition
+has a processing node: replay replaces the upstream child by a stored trajectory, so there is no
+upstream solve for the node to reduce (issue #317).
 
 **Clocks (issue #303).** One flattened `generic_ode` has one time axis, so every child that reads
 `time` or an anchored clock reads the same event time. A clock names no model id at its top level and

@@ -1489,6 +1489,9 @@ validation-serial:
     ./target/release/examples/model_composition_flatten_oracle --mode smoke
     ./target/release/examples/model_composition_step_traces
     ./target/release/examples/model_composition_sequential_recovery --mode smoke
+    # Issue #317: processed composition endpoints against scipy, the control, report agreement.
+    ./target/release/examples/model_composition_processed_oracle
+    python3 validation/scripts/model_composition_processed_oracle.py . --check
     python3 validation/scripts/verify_model_composition.py .
     python3 validation/derivatives/scripts/validate_omega_derivatives_external_oracle.py
     ./target/release/examples/ift_tensor_contraction_benchmark

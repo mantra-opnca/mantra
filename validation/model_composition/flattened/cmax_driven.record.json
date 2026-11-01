@@ -1,0 +1,133 @@
+{
+  "schema_version": "mantra.composition-record/v1alpha2",
+  "composition": "cmax-driven",
+  "composition_hash": "7267fb2bd88c476a0a88bba728c7a3006f000c3a3b795db44fdc58f2d4fec095",
+  "flattened_hash": "03181cac77af7be33264342038be5a02ed921c2510822050066f3dc1aad40e3d",
+  "children": [
+    {
+      "namespace": "pk",
+      "semantic_hash": "2f1f60dec303cd9b37273d22ad8262e2ea35e5965fe126110b8859fd8fa116f6",
+      "lowering": {
+        "kind": "one_compartment_linear",
+        "compartments": [
+          "central",
+          "depot"
+        ],
+        "concentration_output": "central_concentration",
+        "accepted_shapes": [
+          "extravascular instantaneous"
+        ]
+      },
+      "ids": {
+        "CL": "pk.CL",
+        "CL_i": "pk.CL_i",
+        "CONC": "pk.CONC",
+        "CP": "pk.CP",
+        "ETA_CL": "pk.ETA_CL",
+        "ETA_V": "pk.ETA_V",
+        "IIV": "pk.IIV",
+        "KA": "pk.KA",
+        "KA_i": "pk.KA_i",
+        "SIGMA_CONC": "pk.SIGMA_CONC",
+        "V": "pk.V",
+        "V_i": "pk.V_i",
+        "central": "pk.central",
+        "central_concentration": "pk.central_concentration",
+        "depot": "pk.depot"
+      },
+      "inlined_individual_parameters": [],
+      "dosing_dropped": false,
+      "data_bindings_dropped": 0
+    },
+    {
+      "namespace": "er",
+      "semantic_hash": "44bd7f1237f9a590b7de0260453fee543a4852b6b71a383bfcbea391c776f424",
+      "lowering": {
+        "kind": "generic_ode",
+        "compartments": [
+          "R"
+        ],
+        "accepted_shapes": [
+          "intravenous bolus",
+          "intravenous finite-duration"
+        ]
+      },
+      "ids": {
+        "E0R": "er.E0R",
+        "EC50R": "er.EC50R",
+        "EC50R_i": "er.EC50R_i",
+        "EMAXR": "er.EMAXR",
+        "ETA_EC50R": "er.ETA_EC50R",
+        "EXPO_IN": "er.EXPO_IN",
+        "IIV": "er.IIV",
+        "KR": "er.KR",
+        "R": "er.R",
+        "R0_i": "er.R0_i",
+        "RESPONSE": "er.RESPONSE",
+        "SIGMA_R": "er.SIGMA_R"
+      },
+      "inlined_individual_parameters": [],
+      "dosing_dropped": true,
+      "data_bindings_dropped": 0
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "child": "processing",
+        "port": "CMAX1"
+      },
+      "to": {
+        "child": "er",
+        "port": "EXPO_IN"
+      },
+      "covariate": "EXPO"
+    }
+  ],
+  "dose_owner": "pk",
+  "disconnected": [],
+  "feedback": [],
+  "processing": [
+    {
+      "id": "processing.CMAX1",
+      "kind": "processed",
+      "from": {
+        "child": "pk",
+        "port": "CP"
+      },
+      "source_unit": {
+        "symbol": "mg/L"
+      },
+      "unit": {
+        "symbol": "mg/L"
+      },
+      "meaning": "the maximum of pk.CP over its window, available from the instant the window closes",
+      "metric": {
+        "kind": "maximum"
+      },
+      "window": {
+        "kind": "anchor_interval",
+        "anchor": {
+          "kind": "dose",
+          "basis": "record"
+        },
+        "select": "first",
+        "start_side": "after",
+        "end_side": "before"
+      },
+      "availability": {
+        "kind": "after_window",
+        "before": {
+          "kind": "value",
+          "value": 0.0
+        }
+      },
+      "consumers": [
+        {
+          "child": "er",
+          "port": "EXPO_IN"
+        }
+      ]
+    }
+  ]
+}

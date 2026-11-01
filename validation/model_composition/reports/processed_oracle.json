@@ -1,0 +1,2953 @@
+{
+  "cases": [
+    {
+      "composition": "auc_window_driven",
+      "eta_ids": [
+        "pk.ETA_CL",
+        "pk.ETA_V",
+        "tox.ETA_AUC50"
+      ],
+      "eta_point": [
+        0.08414709848078966,
+        0.09092974268256818,
+        0.014112000805986721
+      ],
+      "first_subject": {
+        "at_point": [
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 3.758396176813995,
+            "time": 1.0
+          },
+          {
+            "endpoint": "tox.TOX",
+            "prediction": 0.0,
+            "time": 1.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 3.989511016328034,
+            "time": 4.0
+          },
+          {
+            "endpoint": "tox.TOX",
+            "prediction": 0.0,
+            "time": 4.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 2.397865051917056,
+            "time": 8.0
+          },
+          {
+            "endpoint": "tox.TOX",
+            "prediction": 0.0,
+            "time": 8.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 1.4599205378327524,
+            "time": 11.75
+          },
+          {
+            "endpoint": "tox.TOX",
+            "prediction": 0.0,
+            "time": 11.75
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 2.887462977978995,
+            "time": 20.0
+          },
+          {
+            "endpoint": "tox.TOX",
+            "prediction": 0.0,
+            "time": 20.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 4.990794806096442,
+            "time": 28.0
+          },
+          {
+            "endpoint": "tox.TOX",
+            "prediction": 4.618816555724897,
+            "time": 28.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 1.818693613779738,
+            "time": 35.75
+          },
+          {
+            "endpoint": "tox.TOX",
+            "prediction": 6.414921194037531,
+            "time": 35.75
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 1.8311047650875425,
+            "time": 47.75
+          },
+          {
+            "endpoint": "tox.TOX",
+            "prediction": 6.604266479668662,
+            "time": 47.75
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 1.8336377815705514,
+            "time": 59.75
+          },
+          {
+            "endpoint": "tox.TOX",
+            "prediction": 6.609440097709551,
+            "time": 59.75
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 1.7744272832845633,
+            "time": 72.0
+          },
+          {
+            "endpoint": "tox.TOX",
+            "prediction": 6.609581747147717,
+            "time": 72.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 0.07391173658608122,
+            "time": 96.0
+          },
+          {
+            "endpoint": "tox.TOX",
+            "prediction": 6.609585428516321,
+            "time": 96.0
+          }
+        ],
+        "typical": [
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 4.11401683712361,
+            "time": 1.0
+          },
+          {
+            "endpoint": "tox.TOX",
+            "prediction": 0.0,
+            "time": 1.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 4.35728109474706,
+            "time": 4.0
+          },
+          {
+            "endpoint": "tox.TOX",
+            "prediction": 0.0,
+            "time": 4.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 2.609678337404068,
+            "time": 8.0
+          },
+          {
+            "endpoint": "tox.TOX",
+            "prediction": 0.0,
+            "time": 8.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 1.5835250048908198,
+            "time": 11.75
+          },
+          {
+            "endpoint": "tox.TOX",
+            "prediction": 0.0,
+            "time": 11.75
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 3.136794171999533,
+            "time": 20.0
+          },
+          {
+            "endpoint": "tox.TOX",
+            "prediction": 0.0,
+            "time": 20.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 5.43721405203523,
+            "time": 28.0
+          },
+          {
+            "endpoint": "tox.TOX",
+            "prediction": 4.773029657120089,
+            "time": 28.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 1.967785643806113,
+            "time": 35.75
+          },
+          {
+            "endpoint": "tox.TOX",
+            "prediction": 6.629102658179885,
+            "time": 35.75
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 1.980817806155144,
+            "time": 47.75
+          },
+          {
+            "endpoint": "tox.TOX",
+            "prediction": 6.824769806431117,
+            "time": 47.75
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 1.9834489543577325,
+            "time": 59.75
+          },
+          {
+            "endpoint": "tox.TOX",
+            "prediction": 6.830116161292007,
+            "time": 59.75
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 1.9189414052122773,
+            "time": 72.0
+          },
+          {
+            "endpoint": "tox.TOX",
+            "prediction": 6.83026254012328,
+            "time": 72.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 0.07822088346269213,
+            "time": 96.0
+          },
+          {
+            "endpoint": "tox.TOX",
+            "prediction": 6.830266344405469,
+            "time": 96.0
+          }
+        ]
+      },
+      "objective": {
+        "bitwise_equal": true,
+        "eight_threads": 272.27781865686416,
+        "one_thread": 272.27781865686416
+      },
+      "processed": "processing.AUC24",
+      "sweep": [
+        {
+          "eta": -0.5,
+          "slope": -64.55817260977493,
+          "value": 118.38243164564142
+        },
+        {
+          "eta": -0.4,
+          "slope": -65.01769834456151,
+          "value": 111.8999679469215
+        },
+        {
+          "eta": -0.30000000000000004,
+          "slope": -65.02651869494089,
+          "value": 105.39392946066238
+        },
+        {
+          "eta": -0.2,
+          "slope": -64.57233681314958,
+          "value": 98.91011337290057
+        },
+        {
+          "eta": -0.1,
+          "slope": -63.656922246224404,
+          "value": 92.4948530852711
+        },
+        {
+          "eta": 0.0,
+          "slope": -62.296813556269875,
+          "value": 86.19356823658373
+        },
+        {
+          "eta": 0.1,
+          "slope": -60.52295846947946,
+          "value": 80.04929642591975
+        },
+        {
+          "eta": 0.2,
+          "slope": -58.37922015944754,
+          "value": 74.10131763068001
+        },
+        {
+          "eta": 0.30000000000000004,
+          "slope": -55.91983556790297,
+          "value": 68.38398182543509
+        },
+        {
+          "eta": 0.4,
+          "slope": -53.20608139567116,
+          "value": 62.92583318553425
+        },
+        {
+          "eta": 0.5,
+          "slope": -50.30254654480414,
+          "value": 57.74909113621497
+        }
+      ],
+      "unit": {
+        "symbol": "mg.h/L"
+      },
+      "values": [
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S01",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S02",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S03",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S04",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S05",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S06",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S07",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S08",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S09",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S10",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S11",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S12",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S13",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S14",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S15",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S16",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S17",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S18",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S19",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S20",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S21",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S22",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S23",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S24",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S25",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S26",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S27",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S28",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S29",
+          "typical": 86.19356823647098
+        },
+        {
+          "at_point": 79.0879229887738,
+          "eta_derivatives": [
+            -56.97865252721906,
+            -22.10927052872012,
+            0.0
+          ],
+          "subject": "S30",
+          "typical": 86.19356823647098
+        }
+      ]
+    },
+    {
+      "composition": "cmax_driven",
+      "eta_ids": [
+        "pk.ETA_CL",
+        "pk.ETA_V",
+        "er.ETA_EC50R"
+      ],
+      "eta_point": [
+        0.08414709848078966,
+        0.09092974268256818,
+        0.014112000805986721
+      ],
+      "first_subject": {
+        "at_point": [
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 3.7583961031133786,
+            "time": 1.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 10.0,
+            "time": 1.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 4.396180851182743,
+            "time": 3.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 10.0,
+            "time": 3.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 3.116972002497818,
+            "time": 6.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 10.0,
+            "time": 6.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 1.6123515862158275,
+            "time": 11.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 10.0,
+            "time": 11.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 5.627017597649529,
+            "time": 14.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 18.167642042885124,
+            "time": 14.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 1.7578820565610145,
+            "time": 23.75
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 29.657879486761466,
+            "time": 23.75
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 3.8852674076571243,
+            "time": 30.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 30.527413216495425,
+            "time": 30.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 1.771476624066042,
+            "time": 48.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 30.75545217901608,
+            "time": 48.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 0.36154681450214954,
+            "time": 60.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 30.757886379380707,
+            "time": 60.0
+          }
+        ],
+        "typical": [
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 4.1140167556270715,
+            "time": 1.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 10.0,
+            "time": 1.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 4.805383075522835,
+            "time": 3.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 10.0,
+            "time": 3.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 3.3983824407599768,
+            "time": 6.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 10.0,
+            "time": 6.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 1.750044034475201,
+            "time": 11.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 10.0,
+            "time": 11.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 6.143031226911982,
+            "time": 14.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 18.423333074170493,
+            "time": 14.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 1.9032369211537983,
+            "time": 23.75
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 30.27327661759684,
+            "time": 23.75
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 4.225533811558142,
+            "time": 30.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 31.170031419811313,
+            "time": 30.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 1.9158827121018236,
+            "time": 48.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 31.405209225731216,
+            "time": 48.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 0.3868129081197519,
+            "time": 60.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 31.40771962965157,
+            "time": 60.0
+          }
+        ]
+      },
+      "objective": {
+        "bitwise_equal": true,
+        "eight_threads": 509.31350329728866,
+        "one_thread": 509.31350329728866
+      },
+      "processed": "processing.CMAX1",
+      "sweep": [
+        {
+          "eta": -0.5,
+          "slope": -0.7815431717721856,
+          "value": 5.419438778768599
+        },
+        {
+          "eta": -0.4,
+          "slope": -0.817954419029617,
+          "value": 5.339465819984452
+        },
+        {
+          "eta": -0.30000000000000004,
+          "slope": -0.854509209651035,
+          "value": 5.255843100479816
+        },
+        {
+          "eta": -0.2,
+          "slope": -0.8910247622641199,
+          "value": 5.168565277327317
+        },
+        {
+          "eta": -0.1,
+          "slope": -0.9273037324398935,
+          "value": 5.077646025379708
+        },
+        {
+          "eta": 0.0,
+          "slope": -0.9631353710710454,
+          "value": 4.983119434288315
+        },
+        {
+          "eta": 0.1,
+          "slope": -0.9982970346495047,
+          "value": 4.885041278147942
+        },
+        {
+          "eta": 0.2,
+          "slope": -1.0325560630808024,
+          "value": 4.783490112966328
+        },
+        {
+          "eta": 0.30000000000000004,
+          "slope": -1.065672020342639,
+          "value": 4.678568168766717
+        },
+        {
+          "eta": 0.4,
+          "slope": -1.0973992823024832,
+          "value": 4.570402003422413
+        },
+        {
+          "eta": 0.5,
+          "slope": -1.1274899566214647,
+          "value": 4.45914287420113
+        }
+      ],
+      "unit": {
+        "symbol": "mg/L"
+      },
+      "values": [
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S01",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S02",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S03",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S04",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S05",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S06",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S07",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S08",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S09",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S10",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S11",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S12",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S13",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S14",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S15",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S16",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S17",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S18",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S19",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S20",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S21",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S22",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S23",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S24",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S25",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S26",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S27",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S28",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S29",
+          "typical": 4.983119257871489
+        },
+        {
+          "at_point": 4.5559531411261895,
+          "eta_derivatives": [
+            -0.8772193406428368,
+            -3.6787339534864136,
+            0.0
+          ],
+          "subject": "S30",
+          "typical": 4.983119257871489
+        }
+      ]
+    },
+    {
+      "composition": "cavg_ss_driven",
+      "eta_ids": [
+        "pk.ETA_CL",
+        "pk.ETA_V",
+        "er.ETA_EC50R"
+      ],
+      "eta_point": [
+        0.08414709848078966,
+        0.09092974268256818,
+        0.014112000805986721
+      ],
+      "first_subject": {
+        "at_point": [
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 3.758396102661243,
+            "time": 1.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 13.222726623350143,
+            "time": 1.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 4.396180849351709,
+            "time": 3.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 17.687271146008083,
+            "time": 3.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 3.116972002542295,
+            "time": 6.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 21.318480917387312,
+            "time": 6.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 1.4123803596335034,
+            "time": 12.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 23.84397537725899,
+            "time": 12.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 0.2979615359008345,
+            "time": 23.75
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 24.53089707466837,
+            "time": 23.75
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 3.247197058493162,
+            "time": 30.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 24.561282011899774,
+            "time": 30.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 0.31037268845350224,
+            "time": 47.75
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 24.569244818794154,
+            "time": 47.75
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 1.4736620614702887,
+            "time": 60.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 24.569335653006434,
+            "time": 60.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 0.3007652464899285,
+            "time": 72.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 24.569339887934575,
+            "time": 72.0
+          }
+        ],
+        "typical": [
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 4.11401675562711,
+            "time": 1.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 13.38570230107115,
+            "time": 1.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 4.805383075522905,
+            "time": 3.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 18.07602215447663,
+            "time": 3.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 3.3983824407600127,
+            "time": 6.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 21.890864899608495,
+            "time": 6.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 1.531614718105748,
+            "time": 12.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 24.544075489106273,
+            "time": 12.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 0.31971193513207935,
+            "time": 23.75
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 25.26573532885534,
+            "time": 23.75
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 3.5373286753724034,
+            "time": 30.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 25.297656853205233,
+            "time": 30.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 0.33274409854280085,
+            "time": 47.75
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 25.306022344714375,
+            "time": 47.75
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 1.5965921747283567,
+            "time": 60.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 25.306117772467186,
+            "time": 60.0
+          },
+          {
+            "endpoint": "pk.CONC",
+            "prediction": 0.3223492561645537,
+            "time": 72.0
+          },
+          {
+            "endpoint": "er.RESPONSE",
+            "prediction": 25.306122221558333,
+            "time": 72.0
+          }
+        ]
+      },
+      "objective": {
+        "bitwise_equal": true,
+        "eight_threads": 407.5094775230719,
+        "one_thread": 407.5094775230719
+      },
+      "processed": "processing.CAVGSS",
+      "sweep": [
+        {
+          "eta": -0.5,
+          "slope": -3.4348359817735767,
+          "value": 3.434835980661669
+        },
+        {
+          "eta": -0.4,
+          "slope": -3.1079681211233035,
+          "value": 3.1079681201525613
+        },
+        {
+          "eta": -0.30000000000000004,
+          "slope": -2.8122058500855127,
+          "value": 2.8122058492342803
+        },
+        {
+          "eta": -0.2,
+          "slope": -2.5445890804907894,
+          "value": 2.544589079610022
+        },
+        {
+          "eta": -0.1,
+          "slope": -2.3024394136130137,
+          "value": 2.302439412765541
+        },
+        {
+          "eta": 0.0,
+          "slope": -2.0833333341045983,
+          "value": 2.083333333517859
+        },
+        {
+          "eta": 0.1,
+          "slope": -1.8850779543858587,
+          "value": 1.8850779547414236
+        },
+        {
+          "eta": 0.2,
+          "slope": -1.7056890686031636,
+          "value": 1.705689069704467
+        },
+        {
+          "eta": 0.30000000000000004,
+          "slope": -1.5433712929780437,
+          "value": 1.543371293901211
+        },
+        {
+          "eta": 0.4,
+          "slope": -1.396500096401128,
+          "value": 1.3965000963937606
+        },
+        {
+          "eta": 0.5,
+          "slope": -1.2636055420069092,
+          "value": 1.2636055414378857
+        }
+      ],
+      "unit": {
+        "symbol": "mg/L"
+      },
+      "values": [
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S01",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S02",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S03",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S04",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S05",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S06",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S07",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S08",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S09",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S10",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S11",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S12",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S13",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S14",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S15",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S16",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S17",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S18",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S19",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S20",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S21",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S22",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S23",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S24",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S25",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S26",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S27",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S28",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S29",
+          "typical": 2.0833333349153076
+        },
+        {
+          "at_point": 1.9152000412629446,
+          "eta_derivatives": [
+            -1.915200040072973,
+            -9.719500644137882e-10,
+            0.0
+          ],
+          "subject": "S30",
+          "typical": 2.0833333349153076
+        }
+      ]
+    },
+    {
+      "composition": "biomarker_duration_er",
+      "eta_ids": [
+        "inner.pk.ETA_CL",
+        "inner.pk.ETA_V",
+        "inner.pd.ETA_IC50",
+        "clinical.ETA_TB50"
+      ],
+      "eta_point": [
+        0.08414709848078966,
+        0.09092974268256818,
+        0.014112000805986721,
+        -0.07568024953079283
+      ],
+      "first_subject": {
+        "at_point": [
+          {
+            "endpoint": "inner.pk.CONC",
+            "prediction": 4.543275382940204,
+            "time": 2.0
+          },
+          {
+            "endpoint": "inner.pd.RESP",
+            "prediction": 19.877283916066794,
+            "time": 2.0
+          },
+          {
+            "endpoint": "clinical.SCORE",
+            "prediction": 0.0,
+            "time": 2.0
+          },
+          {
+            "endpoint": "inner.pk.CONC",
+            "prediction": 3.1169720056965233,
+            "time": 6.0
+          },
+          {
+            "endpoint": "inner.pd.RESP",
+            "prediction": 12.590205298797429,
+            "time": 6.0
+          },
+          {
+            "endpoint": "clinical.SCORE",
+            "prediction": 0.0,
+            "time": 6.0
+          },
+          {
+            "endpoint": "inner.pk.CONC",
+            "prediction": 1.4123803596345184,
+            "time": 12.0
+          },
+          {
+            "endpoint": "inner.pd.RESP",
+            "prediction": 13.930030079354466,
+            "time": 12.0
+          },
+          {
+            "endpoint": "clinical.SCORE",
+            "prediction": 0.0,
+            "time": 12.0
+          },
+          {
+            "endpoint": "inner.pk.CONC",
+            "prediction": 0.29796153846519197,
+            "time": 23.75
+          },
+          {
+            "endpoint": "inner.pd.RESP",
+            "prediction": 22.42352252377512,
+            "time": 23.75
+          },
+          {
+            "endpoint": "clinical.SCORE",
+            "prediction": 0.0,
+            "time": 23.75
+          },
+          {
+            "endpoint": "inner.pk.CONC",
+            "prediction": 1.4712115353029531,
+            "time": 36.0
+          },
+          {
+            "endpoint": "inner.pd.RESP",
+            "prediction": 13.657549441023269,
+            "time": 36.0
+          },
+          {
+            "endpoint": "clinical.SCORE",
+            "prediction": 0.0,
+            "time": 36.0
+          },
+          {
+            "endpoint": "inner.pk.CONC",
+            "prediction": 0.31037268861747586,
+            "time": 47.75
+          },
+          {
+            "endpoint": "inner.pd.RESP",
+            "prediction": 22.21534840577801,
+            "time": 47.75
+          },
+          {
+            "endpoint": "clinical.SCORE",
+            "prediction": 0.0,
+            "time": 47.75
+          },
+          {
+            "endpoint": "inner.pk.CONC",
+            "prediction": 1.473662061498564,
+            "time": 60.0
+          },
+          {
+            "endpoint": "inner.pd.RESP",
+            "prediction": 13.647311587391055,
+            "time": 60.0
+          },
+          {
+            "endpoint": "clinical.SCORE",
+            "prediction": 0.0,
+            "time": 60.0
+          },
+          {
+            "endpoint": "inner.pk.CONC",
+            "prediction": 0.3007652486143418,
+            "time": 72.0
+          },
+          {
+            "endpoint": "inner.pd.RESP",
+            "prediction": 22.375418231616802,
+            "time": 72.0
+          },
+          {
+            "endpoint": "clinical.SCORE",
+            "prediction": 0.0,
+            "time": 72.0
+          },
+          {
+            "endpoint": "inner.pk.CONC",
+            "prediction": 0.01252794460661134,
+            "time": 96.0
+          },
+          {
+            "endpoint": "inner.pd.RESP",
+            "prediction": 29.520184342155716,
+            "time": 96.0
+          },
+          {
+            "endpoint": "clinical.SCORE",
+            "prediction": 4.9079533955302885,
+            "time": 96.0
+          },
+          {
+            "endpoint": "inner.pk.CONC",
+            "prediction": 0.0005218335955409707,
+            "time": 120.0
+          },
+          {
+            "endpoint": "inner.pd.RESP",
+            "prediction": 29.979511603340512,
+            "time": 120.0
+          },
+          {
+            "endpoint": "clinical.SCORE",
+            "prediction": 5.353192932775222,
+            "time": 120.0
+          }
+        ],
+        "typical": [
+          {
+            "endpoint": "inner.pk.CONC",
+            "prediction": 4.9699150247151636,
+            "time": 2.0
+          },
+          {
+            "endpoint": "inner.pd.RESP",
+            "prediction": 19.65726638806403,
+            "time": 2.0
+          },
+          {
+            "endpoint": "clinical.SCORE",
+            "prediction": 0.0,
+            "time": 2.0
+          },
+          {
+            "endpoint": "inner.pk.CONC",
+            "prediction": 3.3983824435350467,
+            "time": 6.0
+          },
+          {
+            "endpoint": "inner.pd.RESP",
+            "prediction": 12.246585015030897,
+            "time": 6.0
+          },
+          {
+            "endpoint": "clinical.SCORE",
+            "prediction": 0.0,
+            "time": 6.0
+          },
+          {
+            "endpoint": "inner.pk.CONC",
+            "prediction": 1.531614718104709,
+            "time": 12.0
+          },
+          {
+            "endpoint": "inner.pd.RESP",
+            "prediction": 13.4392064161478,
+            "time": 12.0
+          },
+          {
+            "endpoint": "clinical.SCORE",
+            "prediction": 0.0,
+            "time": 12.0
+          },
+          {
+            "endpoint": "inner.pk.CONC",
+            "prediction": 0.31971193406431575,
+            "time": 23.75
+          },
+          {
+            "endpoint": "inner.pd.RESP",
+            "prediction": 21.977673140925884,
+            "time": 23.75
+          },
+          {
+            "endpoint": "clinical.SCORE",
+            "prediction": 0.0,
+            "time": 23.75
+          },
+          {
+            "endpoint": "inner.pk.CONC",
+            "prediction": 1.594047285407878,
+            "time": 36.0
+          },
+          {
+            "endpoint": "inner.pd.RESP",
+            "prediction": 13.17471401406645,
+            "time": 36.0
+          },
+          {
+            "endpoint": "clinical.SCORE",
+            "prediction": 0.0,
+            "time": 36.0
+          },
+          {
+            "endpoint": "inner.pk.CONC",
+            "prediction": 0.3327440976446352,
+            "time": 47.75
+          },
+          {
+            "endpoint": "inner.pd.RESP",
+            "prediction": 21.767979604406264,
+            "time": 47.75
+          },
+          {
+            "endpoint": "clinical.SCORE",
+            "prediction": 0.0,
+            "time": 47.75
+          },
+          {
+            "endpoint": "inner.pk.CONC",
+            "prediction": 1.5965921745511704,
+            "time": 60.0
+          },
+          {
+            "endpoint": "inner.pd.RESP",
+            "prediction": 13.16510672693017,
+            "time": 60.0
+          },
+          {
+            "endpoint": "clinical.SCORE",
+            "prediction": 0.0,
+            "time": 60.0
+          },
+          {
+            "endpoint": "inner.pk.CONC",
+            "prediction": 0.32234925962678307,
+            "time": 72.0
+          },
+          {
+            "endpoint": "inner.pd.RESP",
+            "prediction": 21.934142684091082,
+            "time": 72.0
+          },
+          {
+            "endpoint": "clinical.SCORE",
+            "prediction": 0.0,
+            "time": 72.0
+          },
+          {
+            "endpoint": "inner.pk.CONC",
+            "prediction": 0.013139674804514447,
+            "time": 96.0
+          },
+          {
+            "endpoint": "inner.pd.RESP",
+            "prediction": 29.48880966751812,
+            "time": 96.0
+          },
+          {
+            "endpoint": "clinical.SCORE",
+            "prediction": 4.891030063333272,
+            "time": 96.0
+          },
+          {
+            "endpoint": "inner.pk.CONC",
+            "prediction": 0.0005356025044839816,
+            "time": 120.0
+          },
+          {
+            "endpoint": "inner.pd.RESP",
+            "prediction": 29.978601287815284,
+            "time": 120.0
+          },
+          {
+            "endpoint": "clinical.SCORE",
+            "prediction": 5.334734348897088,
+            "time": 120.0
+          }
+        ]
+      },
+      "objective": {
+        "bitwise_equal": true,
+        "eight_threads": 271.27948561252424,
+        "one_thread": 271.27948561252424
+      },
+      "processed": "processing.TBELOW",
+      "sweep": [
+        {
+          "eta": -0.5,
+          "slope": -39.17603874634264,
+          "value": 68.81662814530546
+        },
+        {
+          "eta": -0.4,
+          "slope": -74.67915808782166,
+          "value": 64.58992641246785
+        },
+        {
+          "eta": -0.30000000000000004,
+          "slope": -65.18736001003955,
+          "value": 57.63833183968515
+        },
+        {
+          "eta": -0.2,
+          "slope": -58.122736116277984,
+          "value": 51.48307876843064
+        },
+        {
+          "eta": -0.1,
+          "slope": -52.06173850596754,
+          "value": 45.98086751999631
+        },
+        {
+          "eta": 0.0,
+          "slope": -46.76231705809441,
+          "value": 41.04545336723461
+        },
+        {
+          "eta": 0.1,
+          "slope": -42.11205280409653,
+          "value": 36.60680508524076
+        },
+        {
+          "eta": 0.2,
+          "slope": -38.03912601892305,
+          "value": 32.60382042482122
+        },
+        {
+          "eta": 0.30000000000000004,
+          "slope": -34.49290384257657,
+          "value": 28.98143906877225
+        },
+        {
+          "eta": 0.4,
+          "slope": -31.43766950350045,
+          "value": 25.688886641051933
+        },
+        {
+          "eta": 0.5,
+          "slope": -28.850032186393875,
+          "value": 22.678332053032975
+        }
+      ],
+      "unit": {
+        "symbol": "h"
+      },
+      "values": [
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S01",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S02",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S03",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S04",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S05",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S06",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S07",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S08",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S09",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S10",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S11",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S12",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S13",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S14",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S15",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S16",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S17",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S18",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S19",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S20",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S21",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S22",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S23",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S24",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S25",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S26",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S27",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S28",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S29",
+          "typical": 41.04545345263821
+        },
+        {
+          "at_point": 38.45852077612946,
+          "eta_derivatives": [
+            -44.73255571591706,
+            16.836389141795454,
+            -27.896166576337862,
+            0.0
+          ],
+          "subject": "S30",
+          "typical": 41.04545345263821
+        }
+      ]
+    }
+  ],
+  "clock_monolith": {
+    "clock_objective": 272.2778186245633,
+    "max_conditional_nll_relative_gap": 5.386043011296718e-9,
+    "objective_relative_gap": 1.1863204657309613e-10,
+    "processed_objective": 272.27781865686416
+  },
+  "control": {
+    "cumulative_auc": [
+      0.0,
+      2.5013186981419566,
+      7.185478512268641,
+      12.115467603942237,
+      16.706524392829806,
+      20.816520986842555,
+      24.44411321118572,
+      27.629081935427745,
+      30.4198758046249,
+      32.86343397579601,
+      35.00234698118659,
+      36.87439176490405,
+      38.512797083477736,
+      42.44801846891701,
+      48.38709604234815,
+      54.41535716911405,
+      59.96759290846951,
+      64.91878786172947,
+      69.2825745073095,
+      73.11184096676553,
+      76.4665070299426,
+      79.40355110282071,
+      81.97434980338274,
+      84.22436942462859,
+      86.19356823629401,
+      90.41829127737864,
+      96.61073295785447,
+      102.8607315877077,
+      108.60702607612212,
+      113.72805606986496,
+      118.24047781232483,
+      122.1998257432101,
+      125.66833563962723,
+      128.70501279794163,
+      131.36300771661504,
+      133.68933914147632,
+      135.72532400758612,
+      140.00849642548692,
+      146.25209143722404,
+      152.54685809609043,
+      158.33233237008716,
+      163.48765146720453,
+      168.03008211819426,
+      172.01569304520467,
+      175.50718761514386,
+      178.56398034649084,
+      181.23957987798116,
+      183.5813183902742,
+      185.6307871282281,
+      189.92576027171594,
+      196.17968296297317,
+      202.48348813121737,
+      208.27687266734813,
+      213.43911461501065,
+      217.98760396014458,
+      221.97851729463028,
+      225.47465239012195,
+      228.53550638562157,
+      231.21466022713983,
+      233.55950937673813,
+      235.61170046146384,
+      239.90905613035784,
+      246.16506394439347,
+      252.4706939559799,
+      258.26567554646175,
+      263.42931519356165,
+      267.97902776794274,
+      271.97101164003305,
+      275.46808364147563,
+      278.5297575920652,
+      281.20962903640356,
+      283.5551062128423,
+      285.60784693015285,
+      287.40436470821095,
+      288.9766337519915,
+      290.3526432062129,
+      291.5568904782209,
+      292.61081572914327,
+      293.5331830442357,
+      294.3404143227663,
+      295.04688159706046,
+      295.66516290055296,
+      296.20626618407874,
+      296.6798252899296,
+      297.0942716054881,
+      297.4569839682324,
+      297.77442016000356,
+      298.052231853616,
+      298.29536524177394,
+      298.50814910248397,
+      298.6943718652203,
+      298.8573490621121,
+      298.99998235962505,
+      299.12481121930415,
+      299.23405810964704,
+      299.32966807582045,
+      299.41334337408654
+    ],
+    "time": [
+      0.0,
+      1.0,
+      2.0,
+      3.0,
+      4.0,
+      5.0,
+      6.0,
+      7.0,
+      8.0,
+      9.0,
+      10.0,
+      11.0,
+      12.0,
+      13.0,
+      14.0,
+      15.0,
+      16.0,
+      17.0,
+      18.0,
+      19.0,
+      20.0,
+      21.0,
+      22.0,
+      23.0,
+      24.0,
+      25.0,
+      26.0,
+      27.0,
+      28.0,
+      29.0,
+      30.0,
+      31.0,
+      32.0,
+      33.0,
+      34.0,
+      35.0,
+      36.0,
+      37.0,
+      38.0,
+      39.0,
+      40.0,
+      41.0,
+      42.0,
+      43.0,
+      44.0,
+      45.0,
+      46.0,
+      47.0,
+      48.0,
+      49.0,
+      50.0,
+      51.0,
+      52.0,
+      53.0,
+      54.0,
+      55.0,
+      56.0,
+      57.0,
+      58.0,
+      59.0,
+      60.0,
+      61.0,
+      62.0,
+      63.0,
+      64.0,
+      65.0,
+      66.0,
+      67.0,
+      68.0,
+      69.0,
+      70.0,
+      71.0,
+      72.0,
+      73.0,
+      74.0,
+      75.0,
+      76.0,
+      77.0,
+      78.0,
+      79.0,
+      80.0,
+      81.0,
+      82.0,
+      83.0,
+      84.0,
+      85.0,
+      86.0,
+      87.0,
+      88.0,
+      89.0,
+      90.0,
+      91.0,
+      92.0,
+      93.0,
+      94.0,
+      95.0,
+      96.0
+    ],
+    "window_auc": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952,
+      86.19356823628952
+    ]
+  },
+  "description": "Processed composition endpoints: values, derivatives and predictions for the scipy oracle, an independent clock-written AUC, the cumulative control, report agreement and thread invariance",
+  "issue": 317,
+  "report_agreement": [
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S01"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S02"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S03"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S04"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S05"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S06"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S07"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S08"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S09"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S10"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S11"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S12"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S13"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S14"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S15"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S16"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S17"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S18"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S19"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S20"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S21"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S22"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S23"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S24"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S25"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S26"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S27"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S28"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S29"
+    },
+    {
+      "processed": 4.983119257871489,
+      "relative_gap": 3.5647487998491344e-16,
+      "report": 4.983119257871491,
+      "subject": "S30"
+    }
+  ]
+}

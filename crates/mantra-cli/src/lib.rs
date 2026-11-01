@@ -579,10 +579,34 @@ impl StoppingArgs {
 /// time and in which units, and every distinct clock it reads, as authored, with the contexts it
 /// is read in and those where a read is unguarded.
 fn clock_reads(plan: &model::ExecutableModelPlan) -> serde_json::Value {
-    json!({
+    let mut reads = json!({
         "time": {"read": plan.reads_time, "units": plan.time_leaf_units},
         "clocks": plan.clocks.iter().map(|clock| clock.report()).collect::<Vec<_>>(),
-    })
+    });
+    // Issue #317: the processed values the model declares, as compiled (only where it has one,
+    // so every other model's report is unchanged).
+    if !plan.processed.is_empty() {
+        reads["processed"] = json!(plan
+            .processed
+            .iter()
+            .map(|value| {
+                let declaration = &value.declaration;
+                let kind = |v: serde_json::Value| v.get("kind").cloned().unwrap_or_default();
+                json!({
+                    "id": declaration.id,
+                    "source": declaration.source.label,
+                    "source_unit": declaration.source.unit,
+                    "metric": declaration.metric,
+                    "window": kind(json!(declaration.window)),
+                    "availability": kind(json!(declaration.availability)),
+                    "unit": declaration.unit,
+                    "differentiable": value.class.non_differentiable().is_none(),
+                    "reference_cycles": value.reference.as_ref().map(|r| r.cycles),
+                })
+            })
+            .collect::<Vec<_>>());
+    }
+    reads
 }
 
 /// Parses one `--generic-ode-solver-*` CLI value into a `GenericOdeSolverMethod` (issue #137).
@@ -3955,7 +3979,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 }
                 let matches: Vec<&String> = names
                     .iter()
-                    .filter(|n| n.split_once('.').map(|(_, id)| id) == Some(bare))
+                    .filter(|n| n.rsplit_once('.').map(|(_, id)| id) == Some(bare))
                     .collect();
                 match matches.as_slice() {
                     [one] => Ok((*one).clone()),

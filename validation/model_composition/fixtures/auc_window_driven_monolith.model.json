@@ -1,0 +1,472 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "auc-window-driven",
+    "parameters": [
+      {
+        "id": "pk.CL",
+        "value": 4.0,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "pk.V",
+        "value": 30.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "pk.KA",
+        "value": 1.1,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "pk.SIGMA_CONC",
+        "value": 0.1,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "residual"
+      },
+      {
+        "id": "tox.KM",
+        "value": 0.3,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "tox.EMAX_T",
+        "value": 10.0,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "tox.AUC50",
+        "value": 40.0,
+        "unit": {
+          "symbol": "mg.h/L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "tox.SIGMA_TOX",
+        "value": 0.5,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "pk.ETA_CL",
+          "pk.ETA_V",
+          "tox.ETA_AUC50"
+        ],
+        "covariance": [
+          [
+            0.09,
+            0.03,
+            0.0
+          ],
+          [
+            0.03,
+            0.06,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.08
+          ]
+        ],
+        "structure": {
+          "kind": "block_diagonal",
+          "blocks": [
+            [
+              "pk.ETA_CL",
+              "pk.ETA_V"
+            ],
+            [
+              "tox.ETA_AUC50"
+            ]
+          ]
+        }
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "pk.CL_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "pk.CL"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "pk.ETA_CL"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "pk.V_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "pk.V"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "pk.ETA_V"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "pk.KA_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "pk.KA"
+        }
+      },
+      {
+        "id": "tox.AUC50_i",
+        "unit": {
+          "symbol": "mg.h/L"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "tox.AUC50"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "tox.ETA_AUC50"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "auc-window-driven",
+        "compartments": [
+          "pk.central",
+          "pk.depot",
+          "tox.Y"
+        ],
+        "derivatives": [
+          {
+            "op": "subtract",
+            "left": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "individual",
+                  "id": "pk.KA_i"
+                },
+                {
+                  "op": "state",
+                  "id": "pk.depot"
+                }
+              ]
+            },
+            "right": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "divide",
+                  "numerator": {
+                    "op": "individual",
+                    "id": "pk.CL_i"
+                  },
+                  "denominator": {
+                    "op": "individual",
+                    "id": "pk.V_i"
+                  }
+                },
+                {
+                  "op": "state",
+                  "id": "pk.central"
+                }
+              ]
+            }
+          },
+          {
+            "op": "negate",
+            "arg": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "individual",
+                  "id": "pk.KA_i"
+                },
+                {
+                  "op": "state",
+                  "id": "pk.depot"
+                }
+              ]
+            }
+          },
+          {
+            "op": "multiply",
+            "args": [
+              {
+                "op": "fixed",
+                "id": "tox.KM"
+              },
+              {
+                "op": "subtract",
+                "left": {
+                  "op": "divide",
+                  "numerator": {
+                    "op": "multiply",
+                    "args": [
+                      {
+                        "op": "fixed",
+                        "id": "tox.EMAX_T"
+                      },
+                      {
+                        "op": "select",
+                        "cmp": "gt",
+                        "lhs": {
+                          "op": "has_processed",
+                          "id": "processing.AUC24"
+                        },
+                        "rhs": {
+                          "op": "constant",
+                          "value": 0.5
+                        },
+                        "then": {
+                          "op": "processed",
+                          "id": "processing.AUC24"
+                        },
+                        "otherwise": {
+                          "op": "constant",
+                          "value": 0.0
+                        }
+                      }
+                    ]
+                  },
+                  "denominator": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "individual",
+                        "id": "tox.AUC50_i"
+                      },
+                      {
+                        "op": "select",
+                        "cmp": "gt",
+                        "lhs": {
+                          "op": "has_processed",
+                          "id": "processing.AUC24"
+                        },
+                        "rhs": {
+                          "op": "constant",
+                          "value": 0.5
+                        },
+                        "then": {
+                          "op": "processed",
+                          "id": "processing.AUC24"
+                        },
+                        "otherwise": {
+                          "op": "constant",
+                          "value": 0.0
+                        }
+                      }
+                    ]
+                  }
+                },
+                "right": {
+                  "op": "state",
+                  "id": "tox.Y"
+                }
+              }
+            ]
+          }
+        ],
+        "dosing": {
+          "mode": "routes",
+          "extravascular": {
+            "kind": "direct",
+            "compartment": "pk.depot",
+            "shapes": {
+              "instantaneous": true,
+              "finite": false
+            }
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "pk.CONC",
+        "component": "auc-window-driven",
+        "prediction": {
+          "output": {
+            "id": "pk.CP"
+          }
+        },
+        "likelihood": {
+          "kind": "proportional_normal",
+          "sigma_prop": "pk.SIGMA_CONC"
+        }
+      },
+      {
+        "id": "tox.TOX",
+        "prediction": {
+          "compartment": {
+            "id": "tox.Y"
+          }
+        },
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "tox.SIGMA_TOX"
+        },
+        "component": "auc-window-driven"
+      }
+    ],
+    "interface": {
+      "outputs": [
+        {
+          "id": "pk.CP",
+          "unit": {
+            "symbol": "mg/L"
+          },
+          "expression": {
+            "op": "divide",
+            "numerator": {
+              "op": "state",
+              "id": "pk.central"
+            },
+            "denominator": {
+              "op": "individual",
+              "id": "pk.V_i"
+            }
+          }
+        },
+        {
+          "id": "tox.TOX",
+          "unit": {
+            "symbol": "1"
+          },
+          "expression": {
+            "op": "state",
+            "id": "tox.Y"
+          }
+        },
+        {
+          "id": "processing.AUC24",
+          "unit": {
+            "symbol": "mg.h/L"
+          },
+          "expression": {
+            "op": "processed",
+            "id": "processing.AUC24"
+          }
+        }
+      ]
+    },
+    "processed_values": [
+      {
+        "id": "processing.AUC24",
+        "source": {
+          "expression": {
+            "op": "divide",
+            "numerator": {
+              "op": "state",
+              "id": "pk.central"
+            },
+            "denominator": {
+              "op": "individual",
+              "id": "pk.V_i"
+            }
+          },
+          "unit": {
+            "symbol": "mg/L"
+          },
+          "estimand": "continuous_prediction",
+          "label": "pk.CP"
+        },
+        "metric": {
+          "kind": "integral"
+        },
+        "window": {
+          "kind": "anchored",
+          "anchor": {
+            "kind": "dose",
+            "basis": "record"
+          },
+          "select": "first",
+          "start_offset": 0.0,
+          "end_offset": 24.0,
+          "start_side": "after",
+          "end_side": "before"
+        },
+        "availability": {
+          "kind": "after_window",
+          "before": {
+            "kind": "value",
+            "value": 0.0
+          }
+        },
+        "unit": {
+          "symbol": "mg.h/L"
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.generic_ode"
+  ],
+  "extensions": {}
+}

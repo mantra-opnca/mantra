@@ -1,0 +1,64 @@
+{
+  "schema_version": "mantra.model-composition/v1alpha2",
+  "id": "cmax-driven",
+  "children": [
+    {
+      "namespace": "pk",
+      "semantic_hash": "2f1f60dec303cd9b37273d22ad8262e2ea35e5965fe126110b8859fd8fa116f6",
+      "source": "validation/model_composition/fixtures/pk_oral_concentration.model.json"
+    },
+    {
+      "namespace": "er",
+      "semantic_hash": "44bd7f1237f9a590b7de0260453fee543a4852b6b71a383bfcbea391c776f424",
+      "source": "validation/model_composition/fixtures/exposure_response.model.json"
+    }
+  ],
+  "processing": [
+    {
+      "kind": "processed",
+      "id": "CMAX1",
+      "from": {
+        "child": "pk",
+        "port": "CP"
+      },
+      "metric": {
+        "kind": "maximum"
+      },
+      "window": {
+        "kind": "anchor_interval",
+        "anchor": {
+          "kind": "dose",
+          "basis": "record"
+        },
+        "select": "first",
+        "start_side": "after",
+        "end_side": "before"
+      },
+      "availability": {
+        "kind": "after_window",
+        "before": {
+          "kind": "value",
+          "value": 0.0
+        }
+      },
+      "unit": {
+        "symbol": "mg/L"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "child": "processing",
+        "port": "CMAX1"
+      },
+      "to": {
+        "child": "er",
+        "port": "EXPO_IN"
+      }
+    }
+  ],
+  "dosing": {
+    "child": "pk"
+  }
+}

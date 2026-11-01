@@ -574,6 +574,20 @@
    ]
   },
   {
+   "command": "./target/release/examples/model_composition_processed_oracle",
+   "seconds": 90.0,
+   "after": [
+    85
+   ]
+  },
+  {
+   "command": "python3 validation/scripts/model_composition_processed_oracle.py . --check",
+   "seconds": 15.0,
+   "after": [
+    86
+   ]
+  },
+  {
    "command": "python3 validation/scripts/verify_model_composition.py .",
    "seconds": 0.0,
    "after": []
@@ -589,7 +603,7 @@
    "command": "./target/release/examples/ift_tensor_contraction_benchmark",
    "seconds": 5.2,
    "after": [
-    87
+    89
    ]
   },
   {
@@ -611,7 +625,7 @@
    "command": "python3 validation/scripts/plot_ift_contraction_optimization.py .",
    "seconds": 0.5,
    "after": [
-    88
+    90
    ]
   },
   {
@@ -623,7 +637,7 @@
    "command": "python3 validation/scripts/plot_parameter_domain_diagnostics.py .",
    "seconds": 0.9,
    "after": [
-    93
+    95
    ]
   },
   {
@@ -635,21 +649,21 @@
    "command": "./target/release/examples/custom_likelihood_step_size_grid",
    "seconds": 0.0,
    "after": [
-    95
+    97
    ]
   },
   {
    "command": "./target/release/examples/custom_likelihood_benchmark",
    "seconds": 0.5,
    "after": [
-    96
+    98
    ]
   },
   {
    "command": "python3 validation/scripts/plot_custom_likelihood_diagnostics.py .",
    "seconds": 0.9,
    "after": [
-    97
+    99
    ]
   },
   {
@@ -661,14 +675,14 @@
    "command": "./target/release/examples/likelihood_library_evidence --mode smoke",
    "seconds": 126.4,
    "after": [
-    99
+    101
    ]
   },
   {
    "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_likelihood_library.py . --mode smoke",
    "seconds": 2.3,
    "after": [
-    100
+    102
    ]
   },
   {
@@ -680,7 +694,7 @@
    "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_tte.py .",
    "seconds": 0.8,
    "after": [
-    102
+    104
    ]
   },
   {
@@ -692,21 +706,21 @@
    "command": "python3 validation/scripts/generate_mixed_likelihood_fixtures.py .",
    "seconds": 0.1,
    "after": [
-    104
+    106
    ]
   },
   {
    "command": "./target/release/examples/mixed_likelihood_evidence",
    "seconds": 152.6,
    "after": [
-    105
+    107
    ]
   },
   {
    "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_mixed_likelihoods.py .",
    "seconds": 1.1,
    "after": [
-    106
+    108
    ]
   },
   {
@@ -718,21 +732,21 @@
    "command": "python3 validation/scripts/generate_observed_lag_fixtures.py .",
    "seconds": 0.1,
    "after": [
-    108
+    110
    ]
   },
   {
    "command": "./target/release/examples/observed_lag_evidence",
    "seconds": 167.8,
    "after": [
-    109
+    111
    ]
   },
   {
    "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_observed_lag_likelihoods.py .",
    "seconds": 0.6,
    "after": [
-    110
+    112
    ]
   },
   {
@@ -744,7 +758,7 @@
    "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_tbs_likelihoods.py .",
    "seconds": 0.4,
    "after": [
-    112
+    114
    ]
   },
   {
@@ -756,21 +770,21 @@
    "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_residual_models.py .",
    "seconds": 0.3,
    "after": [
-    114
+    116
    ]
   },
   {
    "command": "./target/release/mantra simulate validation/tbs_likelihoods/fixtures/one_compartment_tbs_box_cox.model.json validation/tbs_likelihoods/fixtures/one_compartment_tbs_box_cox.events.json --output validation/tbs_likelihoods/reports/box_cox_predictions.json",
    "seconds": 0.0,
    "after": [
-    113
+    115
    ]
   },
   {
    "command": "./target/release/mantra evaluate-population validation/tbs_likelihoods/fixtures/one_compartment_tbs_box_cox.model.json validation/tbs_likelihoods/fixtures/one_compartment_tbs_box_cox.events.json --output validation/tbs_likelihoods/reports/box_cox_laplace_objective.json",
    "seconds": 0.0,
    "after": [
-    116
+    118
    ]
   },
   {
@@ -782,49 +796,49 @@
    "command": "./target/release/mantra evaluate-population validation/mbma/fixtures/one_compartment_sample_size_scaled.model.json validation/mbma/fixtures/one_compartment_sample_size_scaled.events.json --output validation/mbma/reports/sample_size_scaled_laplace_objective.json",
    "seconds": 0.0,
    "after": [
-    118
+    120
    ]
   },
   {
    "command": "./target/release/mantra simulate validation/mbma/fixtures/one_compartment_mbma_truncated_summary.model.json validation/mbma/fixtures/one_compartment_mbma_truncated_summary.events.json --output validation/mbma/reports/mbma_truncated_summary_predictions.json",
    "seconds": 0.0,
    "after": [
-    119
+    121
    ]
   },
   {
    "command": "./target/release/mantra evaluate-population validation/mbma/fixtures/one_compartment_mbma_truncated_summary.model.json validation/mbma/fixtures/one_compartment_mbma_truncated_summary.events.json --output validation/mbma/reports/mbma_truncated_summary_laplace_objective.json",
    "seconds": 0.0,
    "after": [
-    120
+    122
    ]
   },
   {
    "command": "./target/release/mantra diagnostics validation/mbma/fixtures/one_compartment_mbma_truncated_summary.model.json validation/mbma/fixtures/one_compartment_mbma_truncated_summary.events.json --output validation/mbma/reports/mbma_truncated_summary_diagnostics.json",
    "seconds": 0.0,
    "after": [
-    121
+    123
    ]
   },
   {
    "command": "./target/release/mantra simulate validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.model.json validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.events.json --output validation/mbma/reports/mbma_order_statistic_summary_predictions.json",
    "seconds": 0.0,
    "after": [
-    122
+    124
    ]
   },
   {
    "command": "./target/release/mantra evaluate-population validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.model.json validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.events.json --output validation/mbma/reports/mbma_order_statistic_summary_laplace_objective.json",
    "seconds": 0.0,
    "after": [
-    123
+    125
    ]
   },
   {
    "command": "python3 validation/scripts/generate_mbma_clt_grid.py .",
    "seconds": 5.2,
    "after": [
-    124
+    126
    ]
   },
   {
@@ -871,7 +885,7 @@
    "after": [
     2,
     4,
-    130
+    132
    ]
   },
   {
@@ -890,7 +904,7 @@
    "after": [
     2,
     4,
-    130
+    132
    ]
   },
   {
@@ -932,14 +946,14 @@
    "seconds": 7.5,
    "after": [
     9,
-    142
+    144
    ]
   },
   {
    "command": "just omega-sigma-leaves",
    "seconds": 4.5,
    "after": [
-    143
+    145
    ]
   },
   {
@@ -1011,7 +1025,7 @@
    "command": "just explore",
    "seconds": 88.5,
    "after": [
-    142
+    144
    ]
   },
   {
@@ -1038,21 +1052,21 @@
    "command": "./target/release/mantra simulate validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_predictions.json",
    "seconds": 0.0,
    "after": [
-    98
+    100
    ]
   },
   {
    "command": "./target/release/mantra evaluate-population validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_laplace_objective.json",
    "seconds": 0.0,
    "after": [
-    163
+    165
    ]
   },
   {
    "command": "./target/release/mantra information validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_expected_information.json",
    "seconds": 0.0,
    "after": [
-    164
+    166
    ]
   },
   {
@@ -1074,14 +1088,14 @@
    "command": "python3 validation/scripts/verify_optimizer_oracles.py .",
    "seconds": 0.1,
    "after": [
-    168
+    170
    ]
   },
   {
    "command": "python3 validation/scripts/plot_optimizer_diagnostics.py . --mode smoke",
    "seconds": 0.8,
    "after": [
-    169
+    171
    ]
   },
   {
@@ -1098,7 +1112,7 @@
    "command": "python3 validation/scripts/plot_optimizer_scaling.py . --mode smoke",
    "seconds": 0.8,
    "after": [
-    171
+    173
    ]
   },
   {
@@ -1123,7 +1137,7 @@
    "seconds": 0.0,
    "after": [
     6,
-    176
+    178
    ]
   },
   {
@@ -1131,7 +1145,7 @@
    "seconds": 0.0,
    "after": [
     6,
-    177
+    179
    ]
   },
   {
@@ -1139,7 +1153,7 @@
    "seconds": 0.0,
    "after": [
     6,
-    178
+    180
    ]
   },
   {
@@ -1147,7 +1161,7 @@
    "seconds": 0.0,
    "after": [
     6,
-    179
+    181
    ]
   },
   {
@@ -1155,7 +1169,7 @@
    "seconds": 0.0,
    "after": [
     6,
-    180
+    182
    ]
   },
   {
@@ -1163,8 +1177,8 @@
    "seconds": 0.0,
    "after": [
     6,
-    91,
-    181
+    93,
+    183
    ]
   },
   {
@@ -1178,7 +1192,7 @@
    "command": "./target/release/mantra geometry fixtures/one_compartment_michaelis_menten_multi_dose.model.json fixtures/one_compartment_michaelis_menten_multi_dose.events.json --request validation/curvature_geometry/fixtures/mm.curvature-request.json --output validation/curvature_geometry/reports/mm_curvature_report.json",
    "seconds": 0.2,
    "after": [
-    183
+    185
    ]
   },
   {
@@ -1186,21 +1200,21 @@
    "seconds": 0.0,
    "after": [
     6,
-    184
+    186
    ]
   },
   {
    "command": "cargo run -q --release -p mantra-manifolds --example curvature_evidence > validation/curvature_geometry/reports/analytic_fixtures.json",
    "seconds": 0.1,
    "after": [
-    185
+    187
    ]
   },
   {
    "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/curvature_geometry_evidence.py .",
    "seconds": 1.1,
    "after": [
-    186
+    188
    ]
   },
   {
@@ -1212,7 +1226,7 @@
    "command": "python3 validation/scripts/plot_adjoint_laplace.py . --mode smoke",
    "seconds": 0.6,
    "after": [
-    182
+    184
    ]
   },
   {
@@ -1220,29 +1234,29 @@
    "seconds": 0.0,
    "after": [
     9,
-    142,
-    143
+    144,
+    145
    ]
   },
   {
    "command": "./target/release/mantra uncertainty validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --fit-result validation/basic/reports/simple_population_fit.json --output validation/basic/reports/simple_parameter_uncertainty.json",
    "seconds": 0.0,
    "after": [
-    190
+    192
    ]
   },
   {
    "command": "python3 validation/scripts/plot_simple_diagnostics.py .",
    "seconds": 0.0,
    "after": [
-    191
+    193
    ]
   },
   {
    "command": "python3 validation/scripts/render_basic.py .",
    "seconds": 0.0,
    "after": [
-    192
+    194
    ]
   },
   {
@@ -1252,30 +1266,30 @@
     2,
     3,
     4,
-    130,
-    133,
-    136
+    132,
+    135,
+    138
    ]
   },
   {
    "command": "./target/release/mantra uncertainty validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --fit-result validation/geometric_uncertainty/reports/positive_fit.json --request validation/geometric_uncertainty/fixtures/observed_affine.uncertainty-request.json --output validation/geometric_uncertainty/reports/positive_observed_affine.json",
    "seconds": 0.2,
    "after": [
-    194
+    196
    ]
   },
   {
    "command": "python3 validation/scripts/verify_geometric_uncertainty_oracle.py . --mode smoke",
    "seconds": 0.3,
    "after": [
-    195
+    197
    ]
   },
   {
    "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_geometric_uncertainty.py . --mode smoke",
    "seconds": 0.8,
    "after": [
-    196
+    198
    ]
   },
   {
@@ -1287,24 +1301,24 @@
    "command": "./target/release/mantra sir validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --fit-result validation/geometric_uncertainty/reports/positive_fit.json --request validation/sir/fixtures/conventional.sir-request.json --output validation/sir/reports/sir_report.json --uncertainty-output validation/sir/reports/sir_uncertainty.json",
    "seconds": 0.2,
    "after": [
-    197,
-    198
+    199,
+    200
    ]
   },
   {
    "command": "./target/release/mantra simulate validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --replicates 100 --seed 20260901 --parameter-uncertainty-report validation/sir/reports/sir_uncertainty.json --allow-unqualified-parameter-uncertainty --output validation/sir/reports/sir_simulation.json",
    "seconds": 0.1,
    "after": [
-    197,
-    199
+    199,
+    201
    ]
   },
   {
    "command": "./target/release/mantra sir validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --fit-result validation/geometric_uncertainty/reports/positive_fit.json --request validation/sir/fixtures/simulation.sir-request.json --uncertainty-output validation/sir/reports/sir_uncertainty_parity.json",
    "seconds": 0.3,
    "after": [
-    197,
-    200
+    199,
+    202
    ]
   },
   {
@@ -1312,29 +1326,29 @@
    "seconds": 0.0,
    "after": [
     6,
-    197,
-    201
+    199,
+    203
    ]
   },
   {
    "command": "python3 validation/scripts/verify_sir_simulation_parity.py .",
    "seconds": 0.1,
    "after": [
-    202
+    204
    ]
   },
   {
    "command": "python3 validation/scripts/verify_sir_oracle.py . --mode smoke",
    "seconds": 0.6,
    "after": [
-    203
+    205
    ]
   },
   {
    "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_sir.py . --mode smoke",
    "seconds": 1.3,
    "after": [
-    204
+    206
    ]
   },
   {
@@ -1359,31 +1373,31 @@
     7,
     8,
     9,
-    111,
-    146,
-    147,
+    113,
     148,
-    159,
-    160,
+    149,
+    150,
     161,
-    176,
-    177,
+    162,
+    163,
     178,
     179,
     180,
     181,
     182,
     183,
+    184,
     185,
-    202,
-    206
+    187,
+    204,
+    208
    ]
   },
   {
    "command": "python3 validation/scripts/plot_simulation_diagnostics.py .",
    "seconds": 0.6,
    "after": [
-    206
+    208
    ]
   },
   {
@@ -1397,35 +1411,35 @@
    "command": "./target/release/examples/diagnostics_independent_oracle_validation --npde-replicates 100",
    "seconds": 0.1,
    "after": [
-    210
+    212
    ]
   },
   {
    "command": "python3 validation/scripts/verify_diagnostics_oracle.py .",
    "seconds": 0.3,
    "after": [
-    211
+    213
    ]
   },
   {
    "command": "python3 validation/scripts/plot_diagnostics.py .",
    "seconds": 1.0,
    "after": [
-    212
+    214
    ]
   },
   {
    "command": "./target/release/examples/generalized_residuals_evidence",
    "seconds": 1.1,
    "after": [
-    213
+    215
    ]
   },
   {
    "command": "python3 validation/scripts/plot_generalized_residuals.py .",
    "seconds": 0.8,
    "after": [
-    214
+    216
    ]
   },
   {
@@ -1437,105 +1451,105 @@
    "command": "./target/release/mantra inspect-occasions fixtures/one_compartment_oral_iov_formulation.model.json fixtures/one_compartment_oral_iov.events.json --output validation/iov/reports/formulation_occasion_schedule.json",
    "seconds": 0.0,
    "after": [
-    216
+    218
    ]
   },
   {
    "command": "./target/release/examples/iov_occasion_gallery",
    "seconds": 0.1,
    "after": [
-    217
+    219
    ]
   },
   {
    "command": "python3 validation/scripts/verify_iov_occasion_oracle.py .",
    "seconds": 0.1,
    "after": [
-    218
+    220
    ]
   },
   {
    "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_occasions.py .",
    "seconds": 0.8,
    "after": [
-    219
+    221
    ]
   },
   {
    "command": "./target/release/examples/iov_joint_laplace_evidence",
    "seconds": 5.9,
    "after": [
-    220
+    222
    ]
   },
   {
    "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_joint_laplace.py .",
    "seconds": 0.4,
    "after": [
-    221
+    223
    ]
   },
   {
    "command": "./target/release/examples/iov_structural_marginalization_evidence",
    "seconds": 0.2,
    "after": [
-    222
+    224
    ]
   },
   {
    "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_structural_marginalization.py .",
    "seconds": 0.5,
    "after": [
-    223
+    225
    ]
   },
   {
    "command": "./target/release/examples/iov_latent_treatment_comparison",
    "seconds": 8.6,
    "after": [
-    224
+    226
    ]
   },
   {
    "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_latent_treatments.py .",
    "seconds": 1.3,
    "after": [
-    225
+    227
    ]
   },
   {
    "command": "./target/release/examples/iov_composed_latent_treatment_evidence",
    "seconds": 0.4,
    "after": [
-    226
+    228
    ]
   },
   {
    "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_composed_latent_treatment.py .",
    "seconds": 1.8,
    "after": [
-    227
+    229
    ]
   },
   {
    "command": "./target/release/examples/iov_large_scale_ka_evidence --mode smoke --output validation/iov/reports/large_scale_ka_smoke.json",
    "seconds": 3.5,
    "after": [
-    228
+    230
    ]
   },
   {
    "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_large_scale_ka.py . --mode smoke",
    "seconds": 0.4,
    "after": [
-    229
+    231
    ]
   },
   {
    "command": "./target/release/examples/iov_variance_component_evidence --mode smoke --output validation/iov/reports/variance_components_smoke.json",
    "seconds": 4.1,
    "after": [
-    230
+    232
    ]
   },
   {
@@ -1547,14 +1561,14 @@
    "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_variance_components.py . --mode smoke",
    "seconds": 1.2,
    "after": [
-    231
+    233
    ]
   },
   {
    "command": "./target/release/examples/iov_shrinkage_evidence --mode smoke --output validation/iov/reports/shrinkage_smoke.json",
    "seconds": 0.2,
    "after": [
-    233
+    235
    ]
   },
   {
@@ -1566,15 +1580,15 @@
    "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_shrinkage.py . --mode smoke",
    "seconds": 0.5,
    "after": [
-    234
+    236
    ]
   },
   {
    "command": "./target/release/mantra diagnostics fixtures/one_compartment_oral_iov_formulation.model.json fixtures/one_compartment_oral_iov.events.json --output validation/iov/reports/kappa_shrinkage_diagnostics_smoke.json",
    "seconds": 0.0,
    "after": [
-    216,
-    236
+    218,
+    238
    ]
   },
   {
@@ -1596,7 +1610,7 @@
    "command": "./target/release/examples/group_hub_mbma_recovery_evidence --mode smoke",
    "seconds": 0.2,
    "after": [
-    239
+    241
    ]
   },
   {
@@ -1608,7 +1622,7 @@
    "command": "./target/release/examples/group_occasion_recovery_evidence --mode smoke",
    "seconds": 1.8,
    "after": [
-    241
+    243
    ]
   },
   {
@@ -1620,42 +1634,42 @@
    "command": "./target/release/mantra inspect-model validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json --output validation/nested_random_effects/reports/period_recovery_model.json",
    "seconds": 0.0,
    "after": [
-    243
+    245
    ]
   },
   {
    "command": "./target/release/mantra simulate validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json --output validation/nested_random_effects/reports/period_recovery_predictions.json",
    "seconds": 0.0,
    "after": [
-    245
+    247
    ]
   },
   {
    "command": "./target/release/mantra inspect-occasions validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json --output validation/nested_random_effects/reports/period_recovery_occasions.json",
    "seconds": 0.0,
    "after": [
-    246
+    248
    ]
   },
   {
    "command": "./target/release/mantra diagnostics validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json --output validation/nested_random_effects/reports/period_recovery_diagnostics.json",
    "seconds": 0.0,
    "after": [
-    247
+    249
    ]
   },
   {
    "command": "./target/release/mantra fit validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json --max-iterations 300 --no-uncertainty --output validation/nested_random_effects/reports/period_recovery_fit.json",
    "seconds": 0.1,
    "after": [
-    248
+    250
    ]
   },
   {
    "command": "./target/release/mantra fit validation/nested_random_effects/fixtures/one_compartment_period_recovery.naive.model.json validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json --max-iterations 300 --no-uncertainty --output validation/nested_random_effects/reports/period_recovery_naive_fit.json",
    "seconds": 0.1,
    "after": [
-    249
+    251
    ]
   },
   {
@@ -1669,14 +1683,14 @@
    "command": "python3 validation/scripts/verify_bounded_variability_oracle.py .",
    "seconds": 0.3,
    "after": [
-    251
+    253
    ]
   },
   {
    "command": "python3 validation/scripts/plot_bounded_variability.py .",
    "seconds": 1.1,
    "after": [
-    252
+    254
    ]
   },
   {
@@ -1688,21 +1702,21 @@
    "command": "python3 validation/scripts/verify_random_effect_transforms_oracle.py .",
    "seconds": 0.1,
    "after": [
-    254
+    256
    ]
   },
   {
    "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_random_effect_transforms.py .",
    "seconds": 0.6,
    "after": [
-    255
+    257
    ]
   },
   {
    "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_kappa_transforms.py .",
    "seconds": 0.6,
    "after": [
-    256
+    258
    ]
   },
   {
@@ -1714,21 +1728,21 @@
    "command": "./target/release/mantra evaluate-population validation/error-handling/fixtures/oral_lognormal.model.json validation/error-handling/fixtures/all_adversarial_population.events.json --capture-failures --output validation/error-handling/reports/evaluation_total_failure.json",
    "seconds": 0.0,
    "after": [
-    258
+    260
    ]
   },
   {
    "command": "./target/release/mantra simulate validation/error-handling/fixtures/oral_lognormal.model.json validation/error-handling/fixtures/mixed_population.events.json --with-variability --capture-failures --output validation/error-handling/reports/simulation_partial_success.json",
    "seconds": 0.0,
    "after": [
-    259
+    261
    ]
   },
   {
    "command": "./target/release/mantra simulate validation/error-handling/fixtures/oral_lognormal.model.json validation/error-handling/fixtures/all_adversarial_population.events.json --with-variability --capture-failures --output validation/error-handling/reports/simulation_total_failure.json",
    "seconds": 0.0,
    "after": [
-    260
+    262
    ]
   },
   {
@@ -1740,74 +1754,74 @@
    "command": "./target/release/mantra evaluate-population validation/identifiability/fixtures/sparse_trough_population.model.json validation/identifiability/fixtures/sparse_trough_population.events.json --unidentifiable-eta-policy strict-error --capture-failures --output validation/identifiability/reports/strict_error_evaluation.json",
    "seconds": 0.0,
    "after": [
-    262
+    264
    ]
   },
   {
    "command": "./target/release/mantra evaluate-population validation/identifiability/fixtures/sparse_trough_population.model.json validation/identifiability/fixtures/sparse_trough_population.events.json --unidentifiable-eta-policy ignore --output validation/identifiability/reports/ignore_policy_evaluation.json",
    "seconds": 0.0,
    "after": [
-    263
+    265
    ]
   },
   {
    "command": "./target/release/examples/identifiability_oracle_validation",
    "seconds": 0.0,
    "after": [
-    264
+    266
    ]
   },
   {
    "command": "python3 validation/scripts/plot_identifiability_diagnostics.py .",
    "seconds": 0.8,
    "after": [
-    264
+    266
    ]
   },
   {
    "command": "./target/release/mantra fit validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --max-iterations 30 --overwrite --bundle validation/run-bundle/golden_bundle",
    "seconds": 0.1,
    "after": [
-    193
+    195
    ]
   },
   {
    "command": "./target/release/mantra verify-bundle validation/run-bundle/golden_bundle",
    "seconds": 0.0,
    "after": [
-    267
+    269
    ]
   },
   {
    "command": "./target/release/mantra fit validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --max-iterations 5 --overwrite --bundle validation/run-bundle/golden_bundle_b",
    "seconds": 0.1,
    "after": [
-    193,
-    267,
-    268
+    195,
+    269,
+    270
    ]
   },
   {
    "command": "./target/release/mantra verify-bundle validation/run-bundle/golden_bundle_b",
    "seconds": 0.0,
    "after": [
-    269
+    271
    ]
   },
   {
    "command": "./target/release/mantra fit validation/basic/fixtures/simple_truth.model.json validation/basic/fixtures/simple_population.events.json --max-iterations 30 --overwrite --bundle validation/run-bundle/golden_bundle_c",
    "seconds": 0.1,
    "after": [
-    193,
-    269,
-    270
+    195,
+    271,
+    272
    ]
   },
   {
    "command": "./target/release/mantra verify-bundle validation/run-bundle/golden_bundle_c",
    "seconds": 0.0,
    "after": [
-    271
+    273
    ]
   },
   {
@@ -1884,15 +1898,15 @@
    "command": "./target/release/examples/execution_shape_census",
    "seconds": 0.3,
    "after": [
-    130,
-    133
+    132,
+    135
    ]
   },
   {
    "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .",
    "seconds": 2.6,
    "after": [
-    287
+    289
    ]
   },
   {
@@ -1904,14 +1918,14 @@
    "command": "./target/release/examples/population_mixture_evidence --mode smoke",
    "seconds": 3.8,
    "after": [
-    142
+    144
    ]
   },
   {
    "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_population_mixture.py . --mode smoke",
    "seconds": 0.4,
    "after": [
-    290
+    292
    ]
   },
   {
@@ -1923,7 +1937,7 @@
    "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_mixture_geometry.py .",
    "seconds": 0.5,
    "after": [
-    292
+    294
    ]
   },
   {
@@ -1935,14 +1949,14 @@
    "command": "python3 validation/scripts/project_example.py .",
    "seconds": 8.1,
    "after": [
-    294
+    296
    ]
   },
   {
    "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_project_example.py .",
    "seconds": 0.3,
    "after": [
-    295
+    297
    ]
   },
   {
@@ -1959,47 +1973,47 @@
    "command": "just frem-recovery-smoke",
    "seconds": 2.5,
    "after": [
-    298
+    300
    ]
   },
   {
    "command": "just frem-longitudinal-exactness",
    "seconds": 22.5,
    "after": [
-    299
+    301
    ]
   },
   {
    "command": "just frem-longitudinal-recovery-smoke",
    "seconds": 76.5,
    "after": [
-    300
+    302
    ]
   },
   {
    "command": "just frem-categorical-exactness",
    "seconds": 1.5,
    "after": [
-    301
+    303
    ]
   },
   {
    "command": "just frem-categorical-recovery-smoke",
    "seconds": 14.2,
    "after": [
-    302
+    304
    ]
   },
   {
    "after": [
-    150
+    152
    ],
    "command": "just first-order-gaussian",
    "seconds": 45.0
   },
   {
    "after": [
-    304
+    306
    ],
    "command": "just first-order-recovery-smoke",
    "seconds": 5.0
@@ -2021,35 +2035,35 @@
    "command": "python3 validation/scripts/generate_mammillary_complex_population.py .",
    "seconds": 9.3,
    "after": [
-    307
+    309
    ]
   },
   {
    "command": "./target/release/mantra fit validation/mammillary/fixtures/complex_recovery_start.model.json validation/mammillary/fixtures/complex_population.events.json --max-iterations 300 --output validation/mammillary/reports/complex_recovery_fit.json",
    "seconds": 19.4,
    "after": [
-    308
+    310
    ]
   },
   {
    "command": "./target/release/mantra fit validation/mammillary/fixtures/complex_control_no_transit.model.json validation/mammillary/fixtures/complex_population.events.json --max-iterations 300 --output validation/mammillary/reports/complex_control_no_transit_fit.json",
    "seconds": 10.9,
    "after": [
-    309
+    311
    ]
   },
   {
    "command": "./target/release/mantra fit validation/mammillary/fixtures/complex_control_no_release.model.json validation/mammillary/fixtures/complex_population.events.json --max-iterations 300 --output validation/mammillary/reports/complex_control_no_release_fit.json",
    "seconds": 32.7,
    "after": [
-    310
+    312
    ]
   },
   {
    "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/mammillary_complex_evidence.py .",
    "seconds": 1.0,
    "after": [
-    311
+    313
    ]
   },
   {
@@ -2069,14 +2083,14 @@
   },
   {
    "after": [
-    315
+    317
    ],
    "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/clocks_evidence.py .",
    "seconds": 3.0
   },
   {
    "after": [
-    316
+    318
    ],
    "command": "python3 validation/scripts/clocks_switch_recovery.py .",
    "seconds": 60.0
@@ -2085,7 +2099,7 @@
    "command": "just clocks-replicates-smoke",
    "seconds": 70.0,
    "after": [
-    317
+    319
    ]
   }
  ],

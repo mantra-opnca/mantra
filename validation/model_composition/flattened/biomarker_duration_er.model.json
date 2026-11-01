@@ -1,0 +1,707 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "biomarker-duration-er",
+    "parameters": [
+      {
+        "id": "inner.pk.CL",
+        "value": 4.0,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "inner.pk.V",
+        "value": 30.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "inner.pk.KA",
+        "value": 1.1,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "inner.pk.SIGMA_CONC",
+        "value": 0.1,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "residual"
+      },
+      {
+        "id": "inner.pd.KIN",
+        "value": 12.0,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "inner.pd.KOUT",
+        "value": 0.4,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "inner.pd.IMAX",
+        "value": 0.8,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "inner.pd.IC50",
+        "value": 0.9,
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "inner.pd.SIGMA_RESP",
+        "value": 1.0,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "residual"
+      },
+      {
+        "id": "clinical.KS",
+        "value": 0.1,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "clinical.SMAX",
+        "value": 8.0,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "clinical.TB50",
+        "value": 20.0,
+        "unit": {
+          "symbol": "h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "clinical.SIGMA_S",
+        "value": 0.5,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "inner.pk.ETA_CL",
+          "inner.pk.ETA_V",
+          "inner.pd.ETA_IC50",
+          "clinical.ETA_TB50"
+        ],
+        "covariance": [
+          [
+            0.09,
+            0.03,
+            0.0,
+            0.0
+          ],
+          [
+            0.03,
+            0.06,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.08,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.08
+          ]
+        ],
+        "structure": {
+          "kind": "block_diagonal",
+          "blocks": [
+            [
+              "inner.pk.ETA_CL",
+              "inner.pk.ETA_V"
+            ],
+            [
+              "inner.pd.ETA_IC50"
+            ],
+            [
+              "clinical.ETA_TB50"
+            ]
+          ]
+        }
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "inner.pk.CL_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "inner.pk.CL"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "inner.pk.ETA_CL"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "inner.pk.V_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "inner.pk.V"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "inner.pk.ETA_V"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "inner.pk.KA_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "inner.pk.KA"
+        }
+      },
+      {
+        "id": "inner.pd.IC50_i",
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "inner.pd.IC50"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "inner.pd.ETA_IC50"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "inner.pd.R0_i",
+        "unit": {
+          "symbol": "1"
+        },
+        "expression": {
+          "op": "divide",
+          "numerator": {
+            "op": "fixed",
+            "id": "inner.pd.KIN"
+          },
+          "denominator": {
+            "op": "fixed",
+            "id": "inner.pd.KOUT"
+          }
+        }
+      },
+      {
+        "id": "clinical.TB50_i",
+        "unit": {
+          "symbol": "h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "clinical.TB50"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "clinical.ETA_TB50"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "biomarker-duration-er",
+        "compartments": [
+          "inner.pk.central",
+          "inner.pk.depot",
+          "inner.pd.R",
+          "clinical.S"
+        ],
+        "derivatives": [
+          {
+            "op": "subtract",
+            "left": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "individual",
+                  "id": "inner.pk.KA_i"
+                },
+                {
+                  "op": "state",
+                  "id": "inner.pk.depot"
+                }
+              ]
+            },
+            "right": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "divide",
+                  "numerator": {
+                    "op": "individual",
+                    "id": "inner.pk.CL_i"
+                  },
+                  "denominator": {
+                    "op": "individual",
+                    "id": "inner.pk.V_i"
+                  }
+                },
+                {
+                  "op": "state",
+                  "id": "inner.pk.central"
+                }
+              ]
+            }
+          },
+          {
+            "op": "negate",
+            "arg": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "individual",
+                  "id": "inner.pk.KA_i"
+                },
+                {
+                  "op": "state",
+                  "id": "inner.pk.depot"
+                }
+              ]
+            }
+          },
+          {
+            "op": "subtract",
+            "left": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "inner.pd.KIN"
+                },
+                {
+                  "op": "subtract",
+                  "left": {
+                    "op": "constant",
+                    "value": 1.0
+                  },
+                  "right": {
+                    "op": "divide",
+                    "numerator": {
+                      "op": "multiply",
+                      "args": [
+                        {
+                          "op": "fixed",
+                          "id": "inner.pd.IMAX"
+                        },
+                        {
+                          "op": "divide",
+                          "numerator": {
+                            "op": "state",
+                            "id": "inner.pk.central"
+                          },
+                          "denominator": {
+                            "op": "multiply",
+                            "args": [
+                              {
+                                "op": "fixed",
+                                "id": "inner.pk.V"
+                              },
+                              {
+                                "op": "exp",
+                                "arg": {
+                                  "op": "random_effect",
+                                  "id": "inner.pk.ETA_V"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    "denominator": {
+                      "op": "add",
+                      "args": [
+                        {
+                          "op": "individual",
+                          "id": "inner.pd.IC50_i"
+                        },
+                        {
+                          "op": "divide",
+                          "numerator": {
+                            "op": "state",
+                            "id": "inner.pk.central"
+                          },
+                          "denominator": {
+                            "op": "multiply",
+                            "args": [
+                              {
+                                "op": "fixed",
+                                "id": "inner.pk.V"
+                              },
+                              {
+                                "op": "exp",
+                                "arg": {
+                                  "op": "random_effect",
+                                  "id": "inner.pk.ETA_V"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            "right": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "inner.pd.KOUT"
+                },
+                {
+                  "op": "state",
+                  "id": "inner.pd.R"
+                }
+              ]
+            }
+          },
+          {
+            "op": "multiply",
+            "args": [
+              {
+                "op": "fixed",
+                "id": "clinical.KS"
+              },
+              {
+                "op": "subtract",
+                "left": {
+                  "op": "divide",
+                  "numerator": {
+                    "op": "multiply",
+                    "args": [
+                      {
+                        "op": "fixed",
+                        "id": "clinical.SMAX"
+                      },
+                      {
+                        "op": "select",
+                        "cmp": "gt",
+                        "lhs": {
+                          "op": "has_processed",
+                          "id": "processing.TBELOW"
+                        },
+                        "rhs": {
+                          "op": "constant",
+                          "value": 0.5
+                        },
+                        "then": {
+                          "op": "processed",
+                          "id": "processing.TBELOW"
+                        },
+                        "otherwise": {
+                          "op": "constant",
+                          "value": 0.0
+                        }
+                      }
+                    ]
+                  },
+                  "denominator": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "individual",
+                        "id": "clinical.TB50_i"
+                      },
+                      {
+                        "op": "select",
+                        "cmp": "gt",
+                        "lhs": {
+                          "op": "has_processed",
+                          "id": "processing.TBELOW"
+                        },
+                        "rhs": {
+                          "op": "constant",
+                          "value": 0.5
+                        },
+                        "then": {
+                          "op": "processed",
+                          "id": "processing.TBELOW"
+                        },
+                        "otherwise": {
+                          "op": "constant",
+                          "value": 0.0
+                        }
+                      }
+                    ]
+                  }
+                },
+                "right": {
+                  "op": "state",
+                  "id": "clinical.S"
+                }
+              }
+            ]
+          }
+        ],
+        "dosing": {
+          "mode": "routes",
+          "extravascular": {
+            "kind": "direct",
+            "compartment": "inner.pk.depot",
+            "shapes": {
+              "instantaneous": true,
+              "finite": false
+            }
+          }
+        },
+        "initial_state": {
+          "inner.pd.R": {
+            "source": "individual",
+            "id": "inner.pd.R0_i"
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "inner.pk.CONC",
+        "component": "biomarker-duration-er",
+        "prediction": {
+          "output": {
+            "id": "inner.pk.central_concentration"
+          }
+        },
+        "likelihood": {
+          "kind": "proportional_normal",
+          "sigma_prop": "inner.pk.SIGMA_CONC"
+        }
+      },
+      {
+        "id": "inner.pd.RESP",
+        "component": "biomarker-duration-er",
+        "prediction": {
+          "compartment": {
+            "id": "inner.pd.R"
+          }
+        },
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "inner.pd.SIGMA_RESP"
+        }
+      },
+      {
+        "id": "clinical.SCORE",
+        "component": "biomarker-duration-er",
+        "prediction": {
+          "compartment": {
+            "id": "clinical.S"
+          }
+        },
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "clinical.SIGMA_S"
+        }
+      }
+    ],
+    "interface": {
+      "outputs": [
+        {
+          "id": "inner.pk.CP",
+          "unit": {
+            "symbol": "mg/L"
+          },
+          "expression": {
+            "op": "divide",
+            "numerator": {
+              "op": "state",
+              "id": "inner.pk.central"
+            },
+            "denominator": {
+              "op": "individual",
+              "id": "inner.pk.V_i"
+            }
+          }
+        },
+        {
+          "id": "inner.pk.central_concentration",
+          "expression": {
+            "op": "divide",
+            "numerator": {
+              "op": "state",
+              "id": "inner.pk.central"
+            },
+            "denominator": {
+              "op": "individual",
+              "id": "inner.pk.V_i"
+            }
+          }
+        },
+        {
+          "id": "inner.pd.RESPONSE",
+          "unit": {
+            "symbol": "1"
+          },
+          "expression": {
+            "op": "state",
+            "id": "inner.pd.R"
+          }
+        },
+        {
+          "id": "clinical.SCORE",
+          "unit": {
+            "symbol": "1"
+          },
+          "expression": {
+            "op": "state",
+            "id": "clinical.S"
+          }
+        },
+        {
+          "id": "processing.TBELOW",
+          "unit": {
+            "symbol": "h"
+          },
+          "expression": {
+            "op": "processed",
+            "id": "processing.TBELOW"
+          }
+        }
+      ]
+    },
+    "processed_values": [
+      {
+        "id": "processing.TBELOW",
+        "source": {
+          "expression": {
+            "op": "state",
+            "id": "inner.pd.R"
+          },
+          "unit": {
+            "symbol": "1"
+          },
+          "estimand": "continuous_prediction",
+          "label": "inner.pd.RESPONSE"
+        },
+        "metric": {
+          "kind": "duration_below",
+          "threshold": 16.0,
+          "boundary": "strict"
+        },
+        "window": {
+          "kind": "anchored",
+          "anchor": {
+            "kind": "dose",
+            "basis": "record"
+          },
+          "select": "first",
+          "start_offset": 0.0,
+          "end_offset": 72.0,
+          "start_side": "after",
+          "end_side": "before"
+        },
+        "availability": {
+          "kind": "after_window",
+          "before": {
+            "kind": "value",
+            "value": 0.0
+          }
+        },
+        "unit": {
+          "symbol": "h"
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.generic_ode"
+  ],
+  "extensions": {}
+}

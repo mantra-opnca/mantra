@@ -1,0 +1,147 @@
+{
+  "schema_version": "mantra.composition-record/v1alpha2",
+  "composition": "cavg-ss-driven",
+  "composition_hash": "9eb4ae19d077261dc2f6bd10091dc0d0a228de497eb7e18f5c7bdef419d73a14",
+  "flattened_hash": "0a1a1fdadfa11e4af555028e0ad5b876894609206ae456399586cae47ae3143d",
+  "children": [
+    {
+      "namespace": "pk",
+      "semantic_hash": "2f1f60dec303cd9b37273d22ad8262e2ea35e5965fe126110b8859fd8fa116f6",
+      "lowering": {
+        "kind": "one_compartment_linear",
+        "compartments": [
+          "central",
+          "depot"
+        ],
+        "concentration_output": "central_concentration",
+        "accepted_shapes": [
+          "extravascular instantaneous"
+        ]
+      },
+      "ids": {
+        "CL": "pk.CL",
+        "CL_i": "pk.CL_i",
+        "CONC": "pk.CONC",
+        "CP": "pk.CP",
+        "ETA_CL": "pk.ETA_CL",
+        "ETA_V": "pk.ETA_V",
+        "IIV": "pk.IIV",
+        "KA": "pk.KA",
+        "KA_i": "pk.KA_i",
+        "SIGMA_CONC": "pk.SIGMA_CONC",
+        "V": "pk.V",
+        "V_i": "pk.V_i",
+        "central": "pk.central",
+        "central_concentration": "pk.central_concentration",
+        "depot": "pk.depot"
+      },
+      "inlined_individual_parameters": [],
+      "dosing_dropped": false,
+      "data_bindings_dropped": 0
+    },
+    {
+      "namespace": "er",
+      "semantic_hash": "44bd7f1237f9a590b7de0260453fee543a4852b6b71a383bfcbea391c776f424",
+      "lowering": {
+        "kind": "generic_ode",
+        "compartments": [
+          "R"
+        ],
+        "accepted_shapes": [
+          "intravenous bolus",
+          "intravenous finite-duration"
+        ]
+      },
+      "ids": {
+        "E0R": "er.E0R",
+        "EC50R": "er.EC50R",
+        "EC50R_i": "er.EC50R_i",
+        "EMAXR": "er.EMAXR",
+        "ETA_EC50R": "er.ETA_EC50R",
+        "EXPO_IN": "er.EXPO_IN",
+        "IIV": "er.IIV",
+        "KR": "er.KR",
+        "R": "er.R",
+        "R0_i": "er.R0_i",
+        "RESPONSE": "er.RESPONSE",
+        "SIGMA_R": "er.SIGMA_R"
+      },
+      "inlined_individual_parameters": [],
+      "dosing_dropped": true,
+      "data_bindings_dropped": 0
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "child": "processing",
+        "port": "CAVGSS"
+      },
+      "to": {
+        "child": "er",
+        "port": "EXPO_IN"
+      },
+      "covariate": "EXPO"
+    }
+  ],
+  "dose_owner": "pk",
+  "disconnected": [],
+  "feedback": [],
+  "processing": [
+    {
+      "id": "processing.CAVGSS",
+      "kind": "processed",
+      "from": {
+        "child": "pk",
+        "port": "CP"
+      },
+      "source_unit": {
+        "symbol": "mg/L"
+      },
+      "unit": {
+        "symbol": "mg/L"
+      },
+      "meaning": "the time_weighted_average of pk.CP over its window, a model-based reference predictor from the source alone under the declared regimen, available from the state start",
+      "metric": {
+        "kind": "time_weighted_average"
+      },
+      "window": {
+        "kind": "literal",
+        "start": 0.0,
+        "end": 24.0,
+        "start_side": "after",
+        "end_side": "before"
+      },
+      "availability": {
+        "kind": "reference",
+        "regimen": {
+          "cycle": [
+            {
+              "kind": "from_dose",
+              "offset": 0.0,
+              "anchor": {
+                "kind": "dose",
+                "basis": "record"
+              },
+              "select": "first"
+            }
+          ],
+          "period": 24.0,
+          "burn_in": {
+            "kind": "periodic_convergence",
+            "absolute_tolerance": 1e-8,
+            "relative_tolerance": 1e-8,
+            "consecutive_cycles": 2,
+            "maximum_cycles": 40
+          }
+        }
+      },
+      "consumers": [
+        {
+          "child": "er",
+          "port": "EXPO_IN"
+        }
+      ]
+    }
+  ]
+}

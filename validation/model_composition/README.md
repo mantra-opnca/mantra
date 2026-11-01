@@ -17,6 +17,7 @@ written stage by stage, and a section exists only once its evidence does.
 | 3 | A composition flattened by `mantra compose` is exactly the monolith written by hand, through a fit, for disconnected, linked, feedback, chained and processed compositions; every invalid composition is refused by name | `reports/flatten_oracle.json`, `reports/error_matrix.json` | on demand (`just model-composition-flatten-full`); smoke and error matrix every commit |
 | 4 | One adaptive solve sets its step for the whole coupled state; the PD state adds few steps to the PK's, and the error norm's per-component tolerance holds states of very different size | `reports/step_traces.json` | every commit (`just validation`) |
 | 5 | The sequential methods (PPP&D, PPP, IPP, IPPSE, trajectory replay) against the simultaneous fit, as estimators over replicated data | `reports/sequential_recovery.json` | on demand (`just model-composition-sequential-full`); smoke every commit |
+| 6 | A processed endpoint (issue #317), any supported summary metric of a child's output over a declared finite window, drives a downstream child with the value and derivatives an independent scipy computation gives, is bounded where the old cumulative integral is not, agrees with a `mantra metrics` report, and is thread-count invariant | `reports/processed_oracle.json`, `reports/processed_reference.json` | every commit (`just validation`) |
 
 ## 1. Block-diagonal Omega: one fit of two independent subsystems is two fits
 
@@ -253,8 +254,9 @@ one child to an input port of another. `mantra compose` flattens the composition
 - keeps the declared dose owner's route.
 
 A cycle of links with no state between its ends is an algebraic loop and is refused. A cycle
-through a state is feedback, allowed and recorded. A processing node turns a child's output into a
-history-dependent state, such as `dAUC/dt = CP`, that a link may read like any output.
+through a state is feedback, allowed and recorded. A `v1alpha1` processing node turns a child's
+output into a cumulative state, `dAUC/dt = CP`; a `v1alpha2` `processed` node is a summary metric
+over a finite window (section 6). A link reads either like any output.
 
 **The oracle is a monolith written by hand.** For each composition,
 `validation/scripts/model_composition_generate.py` also writes the same system as one
@@ -267,7 +269,7 @@ those data:
 - an `Rtr` fit of each from the declared point, its objective and every parameter matched by id.
 
 <!-- generated:flatten-headline:begin -->
-Computed at `481abee47e` by `just model-composition-flatten-full`. 7 of 7 compositions agree with their monoliths exactly (a gap of zero) in the objective and the joint derivatives, and 7 of 7 fits reach exactly the monolith's optimum, every parameter included. 19 of 19 invalid compositions are refused with the reason they are invalid for.
+Computed at `481abee47e` by `just model-composition-flatten-full`. 7 of 7 compositions agree with their monoliths exactly (a gap of zero) in the objective and the joint derivatives, and 7 of 7 fits reach exactly the monolith's optimum, every parameter included. 30 of 30 invalid compositions are refused with the reason they are invalid for.
 <!-- generated:flatten-headline:end -->
 
 ![Each composition as the record describes it: children, links, processing nodes, dose owner, feedback](assets/composition_graphs.png)
@@ -342,6 +344,17 @@ with the unit the events declare for its covariate
 | a linked input read in a likelihood | yes | validation error: child pd endpoint pd.EFFECT reads linked input covariate CP in its likelihood, where no state is in scope |
 | a shared parameter that is not a parameter | yes | validation error: the composition shares parameter NOPE of child pk, which declares no such parameter |
 | a link from an undeclared processing node | yes | validation error: a link reads processing node AUC2, which the composition does not declare |
+| a cumulative integral in a v1alpha2 composition | yes | validation error: processing node AUC24 is a cumulative `integral`, which mantra.model-composition/v1alpha2 does not have: it grows from the state start with every dose; declare a `processed` node with the `integral` metric over a finite window instead (issue #317) |
+| a processed node in a v1alpha1 composition | yes | validation error: processing node AUC24 is `processed`, which mantra.model-composition/v1alpha1 does not have; declare the document mantra.model-composition/v1alpha2 |
+| a processed value whose unit is not its metric's | yes | validation error: processing node CMAX1 (of pk.CP): declared in `mg.h/L`, but metric `maximum` of a source in `mg/L` is in the source's unit |
+| a reversed window | yes | validation error: processing node AUC24: the window's offsets [0, -24] from its anchor are empty or reversed |
+| a window anchored on a moving selection | yes | validation error: processing node CMAX1: a window's anchor is selected as `first` or `{index: n}`, a fixed record of the subject; `last` moves with the time it is read at |
+| a window anchored on a record-only anchor | yes | validation error: processing node CMAX1: a window cannot be anchored on `previous_record`, which has a value only at a record |
+| a metric whose output no model input reads | yes | unsupported feature: processing node CMAX1: metric `condition_at_time` cannot be a processed value: its output is an indicator, which no model input reads without a declared typed mapping (none is defined) |
+| a noisy or sampled estimand | yes | unsupported feature: processing node CMAX1: a processed value reduces the residual-free continuous prediction; a sampled prediction or a drawn observation is a different estimand, not supported as a model input (issue #317) |
+| a value read in the dynamics before its window closes | yes | validation error: the flattened composition cmax-driven does not compile: validation error: processed value processing.CMAX1 is read inside generic_ode dynamics without a guard, where it has no value before its window closes: read it inside the branch of a `select` on its own `has_processed`, or declare the value read before (`availability.before`) (issue #317) |
+| a processing node declared twice | yes | validation error: the composition declares processing node CMAX1 more than once |
+| a reference value whose source depends on its reader | yes | validation error: the flattened composition autoinduction does not compile: validation error: processed value processing.CMAX: a reference value is solved before the subject's own trajectory, but its source depends on processed value processing.CMAX through the dynamics of the states it reads, a dependency cycle (issue #317) |
 <!-- generated:error-matrix:end -->
 
 **Every commit.** `validation/scripts/model_composition_compose.py --check` re-flattens every
@@ -599,6 +612,86 @@ causes, each fixed in the code this run used:
   sensitivity system is the smallest. Replay is the most expensive. The stops at every quarter-hour
   point of its series made it more so: on the effect-compartment system its median rose from 2.4 s
   in the first run to 3.7 s here.
+
+## 6. Processed endpoints: a summary metric over a window drives another child
+
+A `mantra.model-composition/v1alpha2` composition may declare a `processed` node: one summary
+metric of a child's output, from the shared `mantra metrics` vocabulary (issues #64 and #255),
+over a declared finite window, and when a reader has it. Flattened, it is a processed value of
+the composite model (`docs/model-composition.md`), evaluated inside each subject's own solve at
+every derivative order the Laplace objective reads. Four compositions cover the window classes
+and the availabilities:
+
+- **`auc_window_driven`**: the concentration's integral over the first 24 h after the first dose
+  (an anchored window) drives the cumulative-exposure child, which reads 0 until the window closes.
+- **`cmax_driven`**: the peak of the first dose interval (the interval from the first dose to the
+  next) drives an exposure-response child.
+- **`cavg_ss_driven`**: the steady-state average of a reference regimen built from the subject's own
+  first dose, every 24 h, certified by the complete-state test, drives the same child from the
+  state start. It is a model-based reference predictor, not a summary of the subject's future.
+- **`biomarker_duration_er`**: a previously flattened PKPD composition is a child; the time its
+  indirect response spends below 16 over the first 72 h drives a clinical-score child.
+
+Each is in section 3's table with a monolith written by hand: the objective, every subject's
+conditional NLL, joint gradient and Hessian, and (in the full tier) a fit agree with a gap of
+exactly zero.
+
+**The oracle is scipy.** `validation/scripts/model_composition_processed_generate.py` writes the
+fixtures and simulates their data with dense `solve_ivp` output, the processed value from that
+output alone (`quad`, `brentq`, `minimize_scalar`), the downstream child switched at the instant the
+value becomes available. `crates/mantra-fit/examples/model_composition_processed_oracle.rs` reads
+every subject's processed value through a probe endpoint, at the typical effects and at one fixed
+nonzero vector, with its exact first-order derivatives, and every prediction of the first subject;
+`validation/scripts/model_composition_processed_oracle.py` recomputes each with scipy (the
+derivatives by a fourth-order central difference of the scipy value) and fails above its tolerance.
+
+<!-- generated:processed-headline:begin -->
+4 of 4 processed compositions agree with the scipy oracle within its tolerances (values and predictions 1e-06, derivatives 1e-05), and 4 of 4 population objectives are bitwise equal at one thread and at eight. On the same six doses the `v1alpha1` cumulative AUC reaches 299 mg.h/L by 96 h while the windowed AUC holds at 86.2 mg.h/L from 24 h on.
+<!-- generated:processed-headline:end -->
+
+<!-- generated:processed-oracle:begin -->
+| processed value | id | unit | subjects | value at the typical effects | value gap (typical) | value gap (moved effects) | derivative gap | prediction gap | objective bitwise equal at 1 and 8 threads |
+|---|---|---|---:|---|---:|---:|---:|---:|---|
+| AUC over the first 24 h after the first dose | `processing.AUC24` | `mg.h/L` | 30 | 86.2 | 6.91e-12 | 3.16e-12 | 7.18e-10 | 3.02e-08 | yes |
+| peak of the first dose interval | `processing.CMAX1` | `mg/L` | 30 | 4.98 | 4.32e-08 | 4.14e-08 | 1.58e-08 | 4.91e-08 | yes |
+| reference steady-state average (certified) | `processing.CAVGSS` | `mg/L` | 30 | 2.08 | 7.60e-10 | 7.67e-10 | 4.23e-10 | 4.91e-08 | yes |
+| time a nested PKPD's response is below 16 in 72 h | `processing.TBELOW` | `h` | 30 | 41.0 | 2.57e-07 | 1.42e-07 | 7.11e-08 | 3.16e-07 | yes |
+<!-- generated:processed-oracle:end -->
+
+The derivatives at higher orders are held by `crates/mantra-engine/tests/processed_derivatives.rs`
+(`just check-heavy`): every differentiable metric (peak and its time, integral, average, value and
+slope at a time, crossing times, time above a threshold, excess integral, change from a trajectory
+reference) on an oral model whose peak and crossings move with both random effects, the gradient
+against a difference of the values, the Hessian against a difference of the gradients, and the
+third and fourth orders against differences of the order below.
+
+**Independence, agreement and threads.** The windowed AUC is also written with no processed value
+at all: a monolith that integrates the concentration as an ordinary state while `time_since` the
+first dose is under 24 h (#303 clocks) and reads it from 24 h on. The processed Cmax is compared
+with a `mantra metrics` report of the same window on the flattened model's concentration
+endpoint: one algorithm computes both.
+
+<!-- generated:processed-checks:begin -->
+| check | result |
+|---|---:|
+| windowed AUC against the clock-written monolith: population objective, relative gap | 1.19e-10 |
+| the same: largest per-subject conditional NLL relative gap | 5.39e-09 |
+| processed Cmax against a `mantra metrics` report of the same window, largest relative gap over 30 subjects | 3.56e-16 |
+<!-- generated:processed-checks:end -->
+
+![The control: the v1alpha1 cumulative AUC and the v1alpha2 windowed AUC on the same doses](assets/processed_control.png)
+
+**The control.** The `v1alpha1` `integral` is cumulative from the state start, so on repeated doses
+the exposure the response reads keeps growing; the windowed value is bounded. `v1alpha1` documents
+are still read with that meaning, flattening to the package they always did.
+
+![Every subject's processed value and its derivative](assets/processed_values.png)
+
+What is refused is section 3's error matrix (`v1alpha2` cumulative integrals, units, windows,
+anchors, estimands, nonnumeric metrics, unguarded reads, duplicates and reference dependency
+cycles), and `crates/mantra-engine/tests/processed_values.rs` per subject: a missing or ambiguous
+anchor, a value read at a record before its window closes, a metric with no value (no crossing), a
+steady state not reached, and a window whose edge moves with a model-supplied dose lag.
 
 ## History
 

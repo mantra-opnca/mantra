@@ -572,3 +572,152 @@ fn a_window_whose_edge_moves_with_a_model_lag_is_refused_by_name() {
         "{error}"
     );
 }
+
+#[test]
+fn a_processed_value_states_its_time_in_the_events_unit() {
+    use mantra_engine::unit_boundary::validate_clock_units;
+    let units = |time: &str| -> mantra_data::CanonicalEventUnits {
+        serde_json::from_value(json!({"time": time, "amount": "mg", "concentration": "mg/L"}))
+            .unwrap()
+    };
+    let window = json!({"kind": "literal", "start": 0.0, "end": 24.0,
+                        "start_side": "after", "end_side": "before"});
+    let hours = compile(&model(vec![processed(
+        "AUC",
+        json!({"kind": "integral"}),
+        window.clone(),
+        "mg.h/L",
+    )]))
+    .unwrap();
+    assert!(validate_clock_units(&hours, Some(&units("h"))).is_ok());
+    let error = validate_clock_units(&hours, Some(&units("min")))
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("never converted at run time"), "{error}");
+    let minutes = compile(&model(vec![processed(
+        "T",
+        json!({"kind": "duration_below",
+        "threshold": 5.0, "boundary": "strict"}),
+        window,
+        "min",
+    )]))
+    .unwrap();
+    assert!(validate_clock_units(&minutes, Some(&units("h"))).is_err());
+    assert!(validate_clock_units(&minutes, None)
+        .unwrap_err()
+        .to_string()
+        .contains("declares no units"));
+}
+
+/// A subject on a declared every-12-h regimen (`regimen_cycle_time`'s series), dosed for `cycles`.
+fn regimen_subject(cycles: usize, endpoint: &str) -> SubjectEvents {
+    let mut records = vec![json!({"time": 0.0, "order": 0, "kind": "series_event",
+                                  "series": "QD", "value": 12.0})];
+    for k in 0..cycles {
+        let mut dose = dose(12.0 * k as f64);
+        dose["order"] = json!(1);
+        records.push(dose);
+    }
+    records.push(observation(12.0 * cycles as f64 + 1.0, endpoint));
+    let records: Vec<Value> = records
+        .into_iter()
+        .enumerate()
+        .map(|(row, mut record)| {
+            record["subject"] = json!("1");
+            record["source_row"] = json!(row);
+            record
+        })
+        .collect();
+    let document: CanonicalEventDocument = serde_json::from_value(json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "series": [{"id": "QD", "value": {"type": "numeric", "unit": "h", "lower": 0.0},
+                    "missingness": {"policy": "forbidden"}}],
+        "records": records
+    }))
+    .unwrap();
+    compile_event_document(&document)
+        .unwrap()
+        .subjects
+        .remove(0)
+}
+
+#[test]
+fn a_realized_steady_state_cycle_is_certified_or_refused_by_name() {
+    let window = |cycle: u32| {
+        json!({"kind": "regimen_cycle", "series": "QD", "cycle": cycle,
+               "steady_state": {"absolute_tolerance": 1e-9, "relative_tolerance": 1e-9,
+                                "consecutive_cycles": 2},
+               "start_side": "after", "end_side": "before"})
+    };
+    // Cycle 70 of the subject's own doses: the complete state has converged.
+    let plan = compile(&model(vec![processed(
+        "CAVG",
+        json!({"kind": "time_weighted_average"}),
+        window(70),
+        "mg/L",
+    )]))
+    .unwrap();
+    let value = predictions(&plan, &regimen_subject(75, "CAVG"))[0];
+    assert_rel(value, 100.0 / (2.0 * 12.0), 1e-7);
+    // Cycle 4: it has not, and the subject is refused by name.
+    let early = compile(&model(vec![processed(
+        "CAVG",
+        json!({"kind": "time_weighted_average"}),
+        window(4),
+        "mg/L",
+    )]))
+    .unwrap();
+    let error = simulate_subject(
+        &early,
+        &regimen_subject(6, "CAVG"),
+        &[0.0],
+        GenericOdeSolverPolicy::default(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("steady_state_not_reached"), "{error}");
+}
+
+#[test]
+fn a_count_drives_a_simulation_but_refuses_a_derivative_by_name() {
+    let values = vec![processed(
+        "CROSSINGS",
+        json!({"kind": "crossing_count", "threshold": 5.0, "direction": "falling"}),
+        json!({"kind": "literal", "start": 0.0, "end": 36.0,
+               "start_side": "after", "end_side": "before"}),
+        "1",
+    )];
+    let plan = compile(&model(values)).unwrap();
+    let subject = subject_of(vec![
+        dose(0.0),
+        dose(12.0),
+        dose(24.0),
+        observation(40.0, "CROSSINGS"),
+    ]);
+    // Each dose interval falls through 5 once.
+    assert_eq!(predictions(&plan, &subject)[0], 3.0);
+    let error = mantra_engine::simulate_subject_with_sensitivities(
+        &plan,
+        &subject,
+        &[0.0],
+        GenericOdeSolverPolicy::default(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("no derivative a fit could use"), "{error}");
+    assert!(error.contains("piecewise constant"), "{error}");
+}
+
+#[test]
+fn a_window_edge_without_its_side_is_refused() {
+    let mut value = processed(
+        "AUC",
+        json!({"kind": "integral"}),
+        json!({"kind": "literal", "start": 0.0, "end": 24.0, "start_side": "after"}),
+        "mg.h/L",
+    );
+    value["window"].as_object_mut().unwrap().remove("end_side");
+    let error = compile(&model(vec![value])).unwrap_err().to_string();
+    assert!(error.contains("end_side"), "{error}");
+}

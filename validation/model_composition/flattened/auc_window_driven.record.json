@@ -1,0 +1,133 @@
+{
+  "schema_version": "mantra.composition-record/v1alpha2",
+  "composition": "auc-window-driven",
+  "composition_hash": "0274052d0c5abc7b9917863e6110bdce23f212f42aad228788362521cb30b10e",
+  "flattened_hash": "8fbb85b1c4f8076a577a347f53914140fa302b2d3b7d56bd328ea98fcb6cc36d",
+  "children": [
+    {
+      "namespace": "pk",
+      "semantic_hash": "2f1f60dec303cd9b37273d22ad8262e2ea35e5965fe126110b8859fd8fa116f6",
+      "lowering": {
+        "kind": "one_compartment_linear",
+        "compartments": [
+          "central",
+          "depot"
+        ],
+        "concentration_output": "central_concentration",
+        "accepted_shapes": [
+          "extravascular instantaneous"
+        ]
+      },
+      "ids": {
+        "CL": "pk.CL",
+        "CL_i": "pk.CL_i",
+        "CONC": "pk.CONC",
+        "CP": "pk.CP",
+        "ETA_CL": "pk.ETA_CL",
+        "ETA_V": "pk.ETA_V",
+        "IIV": "pk.IIV",
+        "KA": "pk.KA",
+        "KA_i": "pk.KA_i",
+        "SIGMA_CONC": "pk.SIGMA_CONC",
+        "V": "pk.V",
+        "V_i": "pk.V_i",
+        "central": "pk.central",
+        "central_concentration": "pk.central_concentration",
+        "depot": "pk.depot"
+      },
+      "inlined_individual_parameters": [],
+      "dosing_dropped": false,
+      "data_bindings_dropped": 0
+    },
+    {
+      "namespace": "tox",
+      "semantic_hash": "0ef07c9ec70629437a47252306b0632e5d6becb2052ee595a7b05500ee877b4e",
+      "lowering": {
+        "kind": "generic_ode",
+        "compartments": [
+          "Y"
+        ],
+        "accepted_shapes": [
+          "intravenous bolus",
+          "intravenous finite-duration"
+        ]
+      },
+      "ids": {
+        "AUC50": "tox.AUC50",
+        "AUC50_i": "tox.AUC50_i",
+        "AUC_IN": "tox.AUC_IN",
+        "EMAX_T": "tox.EMAX_T",
+        "ETA_AUC50": "tox.ETA_AUC50",
+        "IIV": "tox.IIV",
+        "KM": "tox.KM",
+        "SIGMA_TOX": "tox.SIGMA_TOX",
+        "TOX": "tox.TOX",
+        "Y": "tox.Y"
+      },
+      "inlined_individual_parameters": [],
+      "dosing_dropped": true,
+      "data_bindings_dropped": 0
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "child": "processing",
+        "port": "AUC24"
+      },
+      "to": {
+        "child": "tox",
+        "port": "AUC_IN"
+      },
+      "covariate": "AUC"
+    }
+  ],
+  "dose_owner": "pk",
+  "disconnected": [],
+  "feedback": [],
+  "processing": [
+    {
+      "id": "processing.AUC24",
+      "kind": "processed",
+      "from": {
+        "child": "pk",
+        "port": "CP"
+      },
+      "source_unit": {
+        "symbol": "mg/L"
+      },
+      "unit": {
+        "symbol": "mg.h/L"
+      },
+      "meaning": "the integral of pk.CP over its window, available from the instant the window closes",
+      "metric": {
+        "kind": "integral"
+      },
+      "window": {
+        "kind": "anchored",
+        "anchor": {
+          "kind": "dose",
+          "basis": "record"
+        },
+        "select": "first",
+        "start_offset": 0.0,
+        "end_offset": 24.0,
+        "start_side": "after",
+        "end_side": "before"
+      },
+      "availability": {
+        "kind": "after_window",
+        "before": {
+          "kind": "value",
+          "value": 0.0
+        }
+      },
+      "consumers": [
+        {
+          "child": "tox",
+          "port": "AUC_IN"
+        }
+      ]
+    }
+  ]
+}

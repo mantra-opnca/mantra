@@ -40,7 +40,7 @@ const REPORTS: &str = "validation/model_composition/reports";
 
 /// Composition, monolith, and whether the monolith names its ids without namespaces (section 1's
 /// disconnected pair predates the flattener's naming).
-const CASES: [(&str, &str, bool); 7] = [
+const CASES: [(&str, &str, bool); 11] = [
     (
         "disconnected_pk_biomarker",
         "disconnected_pk_biomarker",
@@ -52,6 +52,23 @@ const CASES: [(&str, &str, bool); 7] = [
     ("chain_three", "chain_three_monolith", false),
     ("chain_four", "chain_four_monolith", false),
     ("auc_driven", "auc_driven_monolith", false),
+    // Issue #317: processed composition endpoints.
+    ("auc_window_driven", "auc_window_driven_monolith", false),
+    ("cmax_driven", "cmax_driven_monolith", false),
+    ("cavg_ss_driven", "cavg_ss_driven_monolith", false),
+    (
+        "biomarker_duration_er",
+        "biomarker_duration_er_monolith",
+        false,
+    ),
+];
+
+/// The processed compositions (issue #317).
+const PROCESSED: [&str; 4] = [
+    "auc_window_driven",
+    "cmax_driven",
+    "cavg_ss_driven",
+    "biomarker_duration_er",
 ];
 
 fn read(path: &str) -> Value {
@@ -99,7 +116,7 @@ fn rebound(events: &Value, flattened: &ModelPackage) -> Value {
         if let Some(endpoint) = record.get("endpoint").and_then(|e| e.as_str()) {
             let matches: Vec<&String> = endpoints
                 .iter()
-                .filter(|e| e.split_once('.').map(|(_, id)| id) == Some(endpoint))
+                .filter(|e| e.rsplit_once('.').map(|(_, id)| id) == Some(endpoint))
                 .collect();
             assert_eq!(matches.len(), 1, "endpoint {endpoint}");
             record["endpoint"] = json!(matches[0]);
@@ -566,6 +583,109 @@ fn errors() -> Vec<Value> {
                 d["links"][0]["from"]["port"] = json!("AUC2");
             },
         ),
+        // Issue #317: processed composition endpoints.
+        error_case(
+            "a cumulative integral in a v1alpha2 composition",
+            &["cumulative `integral`", "declare a `processed` node"],
+            "auc_window_driven",
+            |d, _| {
+                d["processing"][0] = json!({"kind": "integral", "id": "AUC24",
+                    "from": {"child": "pk", "port": "CP"}, "unit": {"symbol": "mg.h/L"}});
+            },
+        ),
+        error_case(
+            "a processed node in a v1alpha1 composition",
+            &["`processed`", "v1alpha1 does not have"],
+            "auc_window_driven",
+            |d, _| {
+                d["schema_version"] = json!("mantra.model-composition/v1alpha1");
+            },
+        ),
+        error_case(
+            "a processed value whose unit is not its metric's",
+            &["processing node CMAX1", "in the source's unit"],
+            "cmax_driven",
+            |d, _| {
+                d["processing"][0]["unit"] = json!({"symbol": "mg.h/L"});
+            },
+        ),
+        error_case(
+            "a reversed window",
+            &["empty or reversed"],
+            "auc_window_driven",
+            |d, _| {
+                d["processing"][0]["window"]["end_offset"] = json!(-24.0);
+            },
+        ),
+        error_case(
+            "a window anchored on a moving selection",
+            &["`last` moves with the time it is read at"],
+            "cmax_driven",
+            |d, _| {
+                d["processing"][0]["window"]["select"] = json!("last");
+            },
+        ),
+        error_case(
+            "a window anchored on a record-only anchor",
+            &["has a value only at a record"],
+            "cmax_driven",
+            |d, _| {
+                d["processing"][0]["window"]["anchor"] = json!({"kind": "previous_record"});
+            },
+        ),
+        error_case(
+            "a metric whose output no model input reads",
+            &["an indicator", "no model input reads"],
+            "cmax_driven",
+            |d, _| {
+                d["processing"][0]["metric"] = json!({"kind": "condition_at_time",
+                    "condition": {"comparison": "greater_than", "threshold": 1.0}, "time": 1.0});
+            },
+        ),
+        error_case(
+            "a noisy or sampled estimand",
+            &["different estimand"],
+            "cmax_driven",
+            |d, _| {
+                d["processing"][0]["source"] = json!("observed_outcome");
+            },
+        ),
+        error_case(
+            "a value read in the dynamics before its window closes",
+            &["read inside generic_ode dynamics without a guard"],
+            "cmax_driven",
+            |d, _| {
+                d["processing"][0]["availability"] = json!({"kind": "after_window",
+                    "before": {"kind": "refused"}});
+            },
+        ),
+        error_case(
+            "a processing node declared twice",
+            &["processing node CMAX1 more than once"],
+            "cmax_driven",
+            |d, _| {
+                let node = d["processing"][0].clone();
+                d["processing"].as_array_mut().unwrap().push(node);
+            },
+        ),
+        error_case(
+            "a reference value whose source depends on its reader",
+            &["dependency cycle", "processing.CMAX"],
+            "autoinduction",
+            |d, _| {
+                d["schema_version"] = json!("mantra.model-composition/v1alpha2");
+                d["processing"] = json!([{"kind": "processed", "id": "CMAX",
+                    "from": {"child": "pk", "port": "CP"}, "metric": {"kind": "maximum"},
+                    "window": {"kind": "literal", "start": 0.0, "end": 24.0,
+                               "start_side": "after", "end_side": "before"},
+                    "availability": {"kind": "reference", "regimen": {
+                        "cycle": [{"kind": "declared", "offset": 0.0,
+                                   "administration": "extravascular", "amount": 100.0}],
+                        "period": 24.0, "burn_in": {"kind": "fixed_cycles", "count": 1}}},
+                    "unit": {"symbol": "mg/L"}}]);
+                d["links"][0]["from"] = json!({"child": "processing", "port": "CMAX"});
+            },
+        ),
     ]
 }
 
@@ -590,7 +710,9 @@ fn main() {
         .iter()
         .map(|(name, monolith, strip)| {
             eprintln!("{name}");
-            row(name, monolith, *strip, full || !name.starts_with("chain"))
+            // The chains' and the processed compositions' fits take most of a run: full only.
+            let slow = name.starts_with("chain") || PROCESSED.contains(name);
+            row(name, monolith, *strip, full || !slow)
         })
         .collect();
     report["rows"] = json!(rows);

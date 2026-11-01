@@ -1,0 +1,146 @@
+{
+  "schema_version": "mantra.composition-record/v1alpha2",
+  "composition": "biomarker-duration-er",
+  "composition_hash": "54638c1d630bd4a42bcf7cebf2be2fa9315c0db03999e5752a51ba613e9f8643",
+  "flattened_hash": "e7ccd6781467e6d56dcf6999a12571611298578866f99914c41decee9d6ae4cd",
+  "children": [
+    {
+      "namespace": "inner",
+      "semantic_hash": "5648db201291106680558ca29fced10ba4dc31f51330f6eaf75f8936895cfd41",
+      "lowering": {
+        "kind": "generic_ode",
+        "compartments": [
+          "pk.central",
+          "pk.depot",
+          "pd.R"
+        ],
+        "accepted_shapes": [
+          "extravascular instantaneous"
+        ]
+      },
+      "ids": {
+        "IIV": "inner.IIV",
+        "pd.ETA_IC50": "inner.pd.ETA_IC50",
+        "pd.IC50": "inner.pd.IC50",
+        "pd.IC50_i": "inner.pd.IC50_i",
+        "pd.IMAX": "inner.pd.IMAX",
+        "pd.KIN": "inner.pd.KIN",
+        "pd.KOUT": "inner.pd.KOUT",
+        "pd.R": "inner.pd.R",
+        "pd.R0_i": "inner.pd.R0_i",
+        "pd.RESP": "inner.pd.RESP",
+        "pd.RESPONSE": "inner.pd.RESPONSE",
+        "pd.SIGMA_RESP": "inner.pd.SIGMA_RESP",
+        "pk.CL": "inner.pk.CL",
+        "pk.CL_i": "inner.pk.CL_i",
+        "pk.CONC": "inner.pk.CONC",
+        "pk.CP": "inner.pk.CP",
+        "pk.ETA_CL": "inner.pk.ETA_CL",
+        "pk.ETA_V": "inner.pk.ETA_V",
+        "pk.KA": "inner.pk.KA",
+        "pk.KA_i": "inner.pk.KA_i",
+        "pk.SIGMA_CONC": "inner.pk.SIGMA_CONC",
+        "pk.V": "inner.pk.V",
+        "pk.V_i": "inner.pk.V_i",
+        "pk.central": "inner.pk.central",
+        "pk.central_concentration": "inner.pk.central_concentration",
+        "pk.depot": "inner.pk.depot"
+      },
+      "inlined_individual_parameters": [],
+      "dosing_dropped": false,
+      "data_bindings_dropped": 0
+    },
+    {
+      "namespace": "clinical",
+      "semantic_hash": "ebd053d2b1f48db84b8ba9d9ae3575d0d68baf3c1540633b9ac2935e99f74e94",
+      "lowering": {
+        "kind": "generic_ode",
+        "compartments": [
+          "S"
+        ],
+        "accepted_shapes": [
+          "intravenous bolus",
+          "intravenous finite-duration"
+        ]
+      },
+      "ids": {
+        "ETA_TB50": "clinical.ETA_TB50",
+        "IIV": "clinical.IIV",
+        "KS": "clinical.KS",
+        "S": "clinical.S",
+        "SCORE": "clinical.SCORE",
+        "SIGMA_S": "clinical.SIGMA_S",
+        "SMAX": "clinical.SMAX",
+        "TB50": "clinical.TB50",
+        "TB50_i": "clinical.TB50_i",
+        "TB_IN": "clinical.TB_IN"
+      },
+      "inlined_individual_parameters": [],
+      "dosing_dropped": true,
+      "data_bindings_dropped": 0
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "child": "processing",
+        "port": "TBELOW"
+      },
+      "to": {
+        "child": "clinical",
+        "port": "TB_IN"
+      },
+      "covariate": "TBELOW"
+    }
+  ],
+  "dose_owner": "inner",
+  "disconnected": [],
+  "feedback": [],
+  "processing": [
+    {
+      "id": "processing.TBELOW",
+      "kind": "processed",
+      "from": {
+        "child": "inner",
+        "port": "pd.RESPONSE"
+      },
+      "source_unit": {
+        "symbol": "1"
+      },
+      "unit": {
+        "symbol": "h"
+      },
+      "meaning": "the duration_below of inner.pd.RESPONSE over its window, available from the instant the window closes",
+      "metric": {
+        "kind": "duration_below",
+        "threshold": 16.0,
+        "boundary": "strict"
+      },
+      "window": {
+        "kind": "anchored",
+        "anchor": {
+          "kind": "dose",
+          "basis": "record"
+        },
+        "select": "first",
+        "start_offset": 0.0,
+        "end_offset": 72.0,
+        "start_side": "after",
+        "end_side": "before"
+      },
+      "availability": {
+        "kind": "after_window",
+        "before": {
+          "kind": "value",
+          "value": 0.0
+        }
+      },
+      "consumers": [
+        {
+          "child": "clinical",
+          "port": "TB_IN"
+        }
+      ]
+    }
+  ]
+}

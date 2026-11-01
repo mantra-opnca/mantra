@@ -341,6 +341,7 @@ pub fn validate_clock_units(
     units: Option<&CanonicalEventUnits>,
 ) -> Result<UnitBoundaryReport> {
     let mut report = UnitBoundaryReport::default();
+    validate_processed_time_units(plan, units, &mut report)?;
     if plan.time_leaf_units.is_empty() {
         return Ok(report);
     }
@@ -464,6 +465,52 @@ pub fn validate_input_ports_against_declarations(
         ));
     }
     Ok(report)
+}
+
+/// A processed value whose unit involves a time (an integral's, a duration's, a rate's, issue
+/// #317) states that time's scale; it must be the events' time unit, never converted at run time.
+fn validate_processed_time_units(
+    plan: &ExecutableModelPlan,
+    units: Option<&CanonicalEventUnits>,
+    report: &mut UnitBoundaryReport,
+) -> Result<()> {
+    let timed: Vec<_> = plan
+        .processed
+        .iter()
+        .filter_map(|value| value.implied_time.map(|time| (value, time)))
+        .collect();
+    if timed.is_empty() {
+        return Ok(());
+    }
+    let Some(units) = units else {
+        return Err(MantraError::Validation(format!(
+            "{} is declared in `{}`, which involves a time, but the event document declares no \
+units, so that time cannot be checked against the events' (issue #317)",
+            timed[0].0.label(),
+            timed[0].0.declaration.unit.symbol
+        )));
+    };
+    let events = signature(&units.time, "time")?;
+    for (value, time) in timed {
+        if !same(&time, &events) {
+            return Err(MantraError::Validation(format!(
+                "{} is declared in `{}`, whose time has scale {:e} s, but the events use `{}` \
+(scale {:e} s); a processed value's unit is never converted at run time (issue #317)",
+                value.label(),
+                value.declaration.unit.symbol,
+                time.scale(),
+                units.time,
+                events.scale()
+            )));
+        }
+        report.verified.push(format!(
+            "{} in `{}` agrees with the events' time `{}`",
+            value.label(),
+            value.declaration.unit.symbol,
+            units.time
+        ));
+    }
+    Ok(())
 }
 
 #[cfg(test)]

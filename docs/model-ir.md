@@ -2066,6 +2066,46 @@ record's time wherever the engine scores a whole record (the objective, its deri
 weight of a record, simulation of a user-defined density); a library likelihood family's bindings
 and the diagnostics' laws do not yet carry it and fail with the named "no value here" error.
 
+## Processed values (issue #317)
+
+`processed_values` declares summary metrics of a model signal over finite windows, held as scalars
+the model reads. A composition's `processed` node flattens to one (`docs/model-composition.md`), and
+a package may declare one directly:
+
+```json
+"processed_values": [{
+  "id": "CMAX1",
+  "source": {"expression": {"op": "divide", "numerator": {"op": "state", "id": "central"},
+                            "denominator": {"op": "individual", "id": "V_i"}},
+             "unit": {"symbol": "mg/L"}, "estimand": "continuous_prediction", "label": "pk.CP"},
+  "metric": {"kind": "maximum"},
+  "window": {"kind": "anchor_interval", "anchor": {"kind": "dose", "basis": "record"},
+             "select": "first", "start_side": "after", "end_side": "before"},
+  "availability": {"kind": "after_window", "before": {"kind": "refused"}},
+  "unit": {"symbol": "mg/L"}
+}]
+```
+
+- `{"op": "processed", "id": ID}` reads the value and `{"op": "has_processed", "id": ID}` is 1
+  where it is available and 0 where it is not. Both resolve through synthetic slots the engine
+  fills per subject (`processed_values::value_slot`, `available_slot`), with the value's
+  derivatives, so every path that reads a data slot reads a processed value. A `select` on
+  `has_processed` against a constant guards the branch where it is 1; a read outside such a guard
+  is refused at compilation in dynamics, a dose value or an initial value (for a value available
+  only after its window) and per subject at a record before the window closes. An individual
+  parameter that reads one varies within a subject, as one that reads the event time does
+  (#303), and is inlined into the dynamics.
+- The metric, window, availability, unit and estimand are the composition node's
+  (`docs/model-composition.md`); `processed_values::validate_declaration`, `check_unit` and
+  `compile` hold them. The source reads states, parameters and covariates, never another processed
+  value. Processed values compile only on a `generic_ode`, which then stays on the integrator
+  (`kept_on_integrator` says why): an integral-family metric adds a hidden quadrature compartment
+  after the model's own, `__processed_quadrature::ID` with `d q/dt = window * source`, which no
+  reset, route, endpoint, compartment listing or steady-state certificate addresses. A reference
+  value compiles a reference model of the source's states alone (`ReferencePlan`).
+- The field is omitted when empty, so every package without one keeps its canonical form and
+  semantic hash; a reader that predates it refuses the field.
+
 ## Linear algebra (issue #68)
 
 `{"op": "linear_algebra", "function": ..., "n": N, "matrix": [...], ...}` computes one **scalar**
