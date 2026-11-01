@@ -282,7 +282,7 @@ fn row(name: &str, monolith: &str, strip: bool, fit_it: bool) -> Value {
             "from": format!("{}.{}", l.from.child, l.from.port.0),
             "to": format!("{}.{}", l.to.child, l.to.port.0),
         })).collect::<Vec<_>>(),
-        "processing": record.processing,
+        "processing": record.processing.iter().map(|p| p.id.clone()).collect::<Vec<_>>(),
         "feedback": record.feedback,
         "disconnected": record.disconnected,
         "dose_owner": record.dose_owner,

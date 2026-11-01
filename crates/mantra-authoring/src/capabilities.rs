@@ -61,6 +61,10 @@ pub fn derived_capability_requirements(package: &ModelPackage) -> Vec<String> {
     {
         out.insert("clock.anchored".to_string());
     }
+    // Issue #317: a summary metric over a finite window, held as a scalar the model reads.
+    if !model.processed_values.is_empty() {
+        out.insert("processed.window_metric".to_string());
+    }
     if reads_op(&value, "nominal_time") {
         out.insert("clock.nominal_time".to_string());
     }

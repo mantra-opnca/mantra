@@ -1675,6 +1675,42 @@
         },
         {
           "additionalProperties": false,
+          "description": "The value of the model's processed value `id` (issue #317, `processed_values.rs`): a\nsummary metric of a model signal over a declared finite window, held as a scalar. It\nresolves through the runtime `fixed` map under `processed_values::value_slot(id)`, which\nthe engine fills per subject with the value and the derivatives its computation gives it.\nWhere the value is not available (before its window closes) a read outside the branch of a\n`select` on its own `has_processed` is refused per subject by name, never given 0 or NaN.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "processed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "1.0 where processed value `id` is available and 0.0 where it is not (issue #317); always\ndefined. A `processed` read inside the branch of a `select` that compares this leaf with a\nconstant, on the side where it is 1, is guarded.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "has_processed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "1.0 from the first declared occurrence of a declared **marker** event series onward, 0.0\nbefore it and for the whole subject if the series never occurs (issue #187 Stage 3's\nmarker item): unlike `categorical_select`, this is a genuine numeric leaf — it resolves\nthrough the exact same runtime `fixed` map as `Covariate`/`Fixed` (see `Covariate`'s own\ndoc comment for why that distinction is grammar-level only), evaluated, tape-lowered, and\nlegal everywhere `Covariate` is legal, with zero new evaluator machinery of its own. `id`\nis resolved against the bound event document's declared **marker** series, never checked by\n`compile()` alone, exactly like `Covariate`'s own id. A `Marker` covariate declaration\nitself stays rejected (`mantra_data::CovariateDeclaration`'s own doc comment: a\ntime-invariant marker is a contradiction) — only a marker *series* has occurrence semantics\nmeaningful enough to read.",
           "properties": {
             "id": {

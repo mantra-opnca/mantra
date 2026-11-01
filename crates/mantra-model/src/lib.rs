@@ -34,6 +34,7 @@ pub mod mu_reference;
 #[cfg(test)]
 mod positive_zero;
 mod prior_factors;
+pub mod processed_values;
 pub use prior_factors::{min_pivot_fraction_of_factor, principal_sub_block_factor};
 pub mod composition;
 pub mod quadrature;
@@ -1282,6 +1283,21 @@ pub enum Expression {
         period: f64,
         origin: f64,
         range: clocks::PhaseRange,
+    },
+    /// The value of the model's processed value `id` (issue #317, `processed_values.rs`): a
+    /// summary metric of a model signal over a declared finite window, held as a scalar. It
+    /// resolves through the runtime `fixed` map under `processed_values::value_slot(id)`, which
+    /// the engine fills per subject with the value and the derivatives its computation gives it.
+    /// Where the value is not available (before its window closes) a read outside the branch of a
+    /// `select` on its own `has_processed` is refused per subject by name, never given 0 or NaN.
+    Processed {
+        id: SemanticId,
+    },
+    /// 1.0 where processed value `id` is available and 0.0 where it is not (issue #317); always
+    /// defined. A `processed` read inside the branch of a `select` that compares this leaf with a
+    /// constant, on the side where it is 1, is guarded.
+    HasProcessed {
+        id: SemanticId,
     },
     /// 1.0 from the first declared occurrence of a declared **marker** event series onward, 0.0
     /// before it and for the whole subject if the series never occurs (issue #187 Stage 3's
@@ -3002,6 +3018,12 @@ pub struct ScientificModel {
     /// semantic hash are unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub frem: Option<frem::FremDeclaration>,
+    /// Summary metrics of a model signal over declared finite windows, held as scalars the model
+    /// reads through `processed`/`has_processed` (issue #317, [`processed_values`]). Omitted by
+    /// every package without one, whose canonical form and semantic hash are unchanged; a reader
+    /// that predates them refuses the field.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub processed_values: Vec<processed_values::ProcessedValue>,
 }
 
 /// A model package's interface (issue #34): what a composition (`mantra.model-composition`) may
@@ -5682,6 +5704,9 @@ pub struct PlanBody {
     /// `clocks.rs`), with its slots and the contexts in which a read of it is not guarded by its
     /// own `has_time_anchor`. Empty for every model that reads none.
     pub clocks: Vec<clocks::CompiledClock>,
+    /// The model's processed values (issue #317, [`processed_values`]), compiled. Empty for every
+    /// model that declares none.
+    pub processed: Vec<processed_values::CompiledProcessedValue>,
     /// Analysis-only decision-coordinate seeds (issue #66 stage 3); `None` for every plan
     /// `compile()` produces. Set only by `with_decision_seeds`.
     pub decision_seeds: Option<DecisionSeedLayout>,
@@ -13535,6 +13560,21 @@ parameters they reference"
                 slot
             }
         }
+        // Issue #317: a processed value and its availability are slots the engine fills per
+        // subject, the value with the derivatives its computation gives it.
+        Expression::Processed { id } | Expression::HasProcessed { id } => {
+            let synthetic = match expression {
+                Expression::Processed { .. } => processed_values::value_slot(id),
+                _ => processed_values::available_slot(id),
+            };
+            if let Some(&slot) = fixed_slot.get(&synthetic) {
+                slot
+            } else {
+                let slot = push!(TapeOp::Fixed(synthetic.clone(), 0));
+                fixed_slot.insert(synthetic, slot);
+                slot
+            }
+        }
         // Issue #303: a clock is `scale * (a * time + b * offset)`, the offset a slot the engine
         // fills per subject, constant between the clock's own instants.
         Expression::TimeSince(_)
@@ -14327,6 +14367,18 @@ fn evaluate_expression_forward<T: DualNumber>(
                 .cloned()
                 .ok_or_else(no_time_in_scope)?,
         },
+        // Issue #317: a record's slots first, then the ones the engine put in scope.
+        Expression::Processed { id } | Expression::HasProcessed { id } => {
+            let synthetic = match expression {
+                Expression::Processed { .. } => processed_values::value_slot(id),
+                _ => processed_values::available_slot(id),
+            };
+            leaves
+                .and_then(|l| l.clocks.get(&synthetic))
+                .or_else(|| fixed.get(&synthetic))
+                .cloned()
+                .ok_or_else(|| processed_values::not_in_scope(id))?
+        }
         Expression::TimeSince(_)
         | Expression::TimeUntil(_)
         | Expression::NominalTime { .. }
@@ -14843,6 +14895,18 @@ fn evaluate_expression(
                 .get(&time_leaf_synthetic_id())
                 .ok_or_else(no_time_in_scope)?,
         },
+        // Issue #317: a record's slots first, then the ones the engine put in scope.
+        Expression::Processed { id } | Expression::HasProcessed { id } => {
+            let synthetic = match expression {
+                Expression::Processed { .. } => processed_values::value_slot(id),
+                _ => processed_values::available_slot(id),
+            };
+            leaves
+                .and_then(|l| l.clocks.get(&synthetic))
+                .or_else(|| fixed.get(&synthetic))
+                .cloned()
+                .ok_or_else(|| processed_values::not_in_scope(id))?
+        }
         Expression::TimeSince(_)
         | Expression::TimeUntil(_)
         | Expression::NominalTime { .. }
@@ -18876,6 +18940,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             })?),
             &individual_parameter_definitions,
         )?;
+        let processed = processed_values::compile(self, &individual_parameter_definitions)?;
         let plan = ExecutableModelPlan::from_body(PlanBody {
             model: self.clone(),
             unit_report,
@@ -18908,6 +18973,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
                     .map(|value| CLOCK_OPS.iter().any(|op| json_has_op(&value, op)))
                     .unwrap_or(false),
             time_leaf_units: time_leaf_units(self),
+            processed,
             clocks,
             decision_seeds: None,
             held_fixed_parameter_ids: BTreeSet::new(),
@@ -20154,6 +20220,8 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         | Expression::Calendar { .. }
         | Expression::Phase { .. }
         | Expression::HasTimeAnchor { .. }
+        | Expression::Processed { .. }
+        | Expression::HasProcessed { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
         | Expression::Omega(_)
@@ -20375,6 +20443,8 @@ fn desugar_condition_expression(expression: &Expression) -> Result<Expression> {
         | Expression::Calendar { .. }
         | Expression::Phase { .. }
         | Expression::HasTimeAnchor { .. }
+        | Expression::Processed { .. }
+        | Expression::HasProcessed { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
         | Expression::Omega(_)
@@ -20834,6 +20904,8 @@ fn resolve_categorical_selects(
         | Expression::Calendar { .. }
         | Expression::Phase { .. }
         | Expression::HasTimeAnchor { .. }
+        | Expression::Processed { .. }
+        | Expression::HasProcessed { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
         | Expression::Omega(_)
@@ -21145,6 +21217,8 @@ fn mask_transformed_random_effects(
         | Expression::Calendar { .. }
         | Expression::Phase { .. }
         | Expression::HasTimeAnchor { .. }
+        | Expression::Processed { .. }
+        | Expression::HasProcessed { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
         | Expression::Omega(_)
@@ -21429,6 +21503,8 @@ fn substitute_random_effect_transforms(
         | Expression::Calendar { .. }
         | Expression::Phase { .. }
         | Expression::HasTimeAnchor { .. }
+        | Expression::Processed { .. }
+        | Expression::HasProcessed { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
         | Expression::Omega(_)
@@ -21596,6 +21672,8 @@ fn substitute_fixed_parameters(
         | Expression::Calendar { .. }
         | Expression::Phase { .. }
         | Expression::HasTimeAnchor { .. }
+        | Expression::Processed { .. }
+        | Expression::HasProcessed { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
         | Expression::Omega(_)
@@ -22783,6 +22861,10 @@ pub(crate) fn expression_reads_only_data(expression: &Expression) -> bool {
         | Expression::Calendar { .. }
         | Expression::Phase { .. }
         | Expression::HasTimeAnchor { .. } => true,
+        // Whether a processed value is available is data-determined, a step at its window's
+        // close (issue #317); its value moves with the parameters and may not be compared.
+        Expression::HasProcessed { .. } => true,
+        Expression::Processed { .. } => false,
         // Omega/sigma cells are parameter-dependent (issue #97): a `select` may not compare them.
         Expression::Omega(_)
         | Expression::Sigma { .. }
@@ -22977,6 +23059,9 @@ fn visit_expression_references(
                     .into(),
             )),
         },
+        // A processed value's id is checked against the model's declarations when they compile
+        // (issue #317, `processed_values::compile`).
+        Expression::Processed { .. } | Expression::HasProcessed { .. } => Ok(()),
         // Block/effect names are checked model-wide before desugaring
         // (`validate_omega_sigma_leaves`); `sigma` no longer exists by this point (issue #97).
         Expression::Omega(_) | Expression::Sigma { .. } => Ok(()),
@@ -23526,7 +23611,7 @@ fn validate_expression_references(
 }
 
 /// Ids of `op`-tagged leaves directly inside `expression` (not following `Individual` links).
-fn expression_leaf_ids(expression: &Expression, op: &str) -> BTreeSet<SemanticId> {
+pub(crate) fn expression_leaf_ids(expression: &Expression, op: &str) -> BTreeSet<SemanticId> {
     let mut found = BTreeSet::new();
     if let Ok(value) = serde_json::to_value(expression) {
         let mut raw = BTreeSet::new();
@@ -23590,7 +23675,10 @@ pub(crate) fn time_scoped_parameter_ids<E: std::borrow::Borrow<Expression>>(
             (
                 id,
                 (
-                    expression_reads_time(expression),
+                    // A processed value changes within a subject too, at its window's close
+                    // (issue #317).
+                    expression_reads_time(expression)
+                        || !processed_values::processed_reads(expression).is_empty(),
                     expression_leaf_ids(expression, "individual"),
                 ),
             )
@@ -27393,6 +27481,7 @@ fn migrate_legacy(legacy: LegacyModelPackage) -> Result<ModelPackage> {
             residual_effects: Vec::new(),
             bounded_variability: Vec::new(),
             frem: None,
+            processed_values: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -30097,6 +30186,7 @@ got {a1}"
             residual_effects: Vec::new(),
             bounded_variability: Vec::new(),
             frem: None,
+            processed_values: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -30279,6 +30369,7 @@ got {a1}"
             residual_effects: Vec::new(),
             bounded_variability: Vec::new(),
             frem: None,
+            processed_values: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -31176,6 +31267,7 @@ got {a1}"
             residual_effects: Vec::new(),
             bounded_variability: Vec::new(),
             frem: None,
+            processed_values: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -31404,6 +31496,7 @@ got {a1}"
             residual_effects: Vec::new(),
             bounded_variability: Vec::new(),
             frem: None,
+            processed_values: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -34006,6 +34099,7 @@ got {a1}"
             residual_effects: Vec::new(),
             bounded_variability: Vec::new(),
             frem: None,
+            processed_values: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -37880,6 +37974,7 @@ but the order-{} entry is {}",
             residual_effects: Vec::new(),
             bounded_variability: Vec::new(),
             frem: None,
+            processed_values: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -38743,6 +38838,7 @@ but the order-{} entry is {}",
             residual_effects: Vec::new(),
             bounded_variability: Vec::new(),
             frem: None,
+            processed_values: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -39238,6 +39334,8 @@ but the order-{} entry is {}",
             "regimen_cycle_time",
             "calendar",
             "phase",
+            "processed",
+            "has_processed",
         ];
         covered.extend(leaves.iter().map(|s| s.to_string()));
         let schema = serde_json::to_value(schemars::schema_for!(Expression)).unwrap();

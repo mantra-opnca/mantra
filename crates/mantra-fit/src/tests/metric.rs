@@ -169,6 +169,7 @@ fn omega_metric_is_not_degenerate_for_a_residual_only_random_effect() {
         random_effect_transforms: Vec::new(),
         bounded_variability: Vec::new(),
         frem: None,
+        processed_values: Vec::new(),
         residual_effects: vec![ResidualEffectBinding {
             id: SemanticId("ROG_SIGMA_PROP".into()),
             scale: SemanticId("SIGMA_PROP".into()),

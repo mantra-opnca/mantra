@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.composition-record/v1alpha1",
+  "schema_version": "mantra.composition-record/v1alpha2",
   "composition": "autoinduction",
   "composition_hash": "974165b20dd010690e77e635665df024505c841a33e39cdee96bf237485f3710",
   "flattened_hash": "86a58642954cdb5aba4356cb2d1d0bc984a4ac186708e46d1b19d136052f7673",

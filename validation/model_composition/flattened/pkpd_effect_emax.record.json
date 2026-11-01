@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.composition-record/v1alpha1",
+  "schema_version": "mantra.composition-record/v1alpha2",
   "composition": "pkpd-effect-emax",
   "composition_hash": "a164ed4da9ddd96e7ba342831943c960986a6f4d0e69bf06f2203660fd14269a",
   "flattened_hash": "94552bf319d4ebb07da55d784d7d03a62e8a65217cd8fb11c50fff7e16f1053b",

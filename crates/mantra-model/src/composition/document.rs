@@ -1,11 +1,23 @@
-//! The composition document, `mantra.model-composition/v1alpha1` (issue #34).
+//! The composition document, `mantra.model-composition/v1alpha2` (issues #34 and #317).
+//!
+//! `v1alpha1` is read with its own meaning, unchanged: its one processing kind, `integral`, is the
+//! cumulative integral from the state start, and a `v1alpha1` document flattens to exactly the
+//! package it always did. `v1alpha2` has no cumulative integral. Its processing node is
+//! `processed`: one summary metric of a child's output over a declared finite window
+//! (`crate::processed_values`), and a `v1alpha2` document that declares `integral` is refused by
+//! name. Neither version is rewritten into the other.
 
 use mantra_types::{MantraError, Result, SemanticId, Unit};
+
+use crate::metric_contract::MetricKind;
+use crate::processed_values::{Availability, ProcessedWindow, SourceEstimand};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::Digest;
 
-pub const MODEL_COMPOSITION_SCHEMA: &str = "mantra.model-composition/v1alpha1";
+pub const MODEL_COMPOSITION_SCHEMA: &str = "mantra.model-composition/v1alpha2";
+/// The issue #34 version, still read with its own meaning (a cumulative `integral`).
+pub const MODEL_COMPOSITION_SCHEMA_V1ALPHA1: &str = "mantra.model-composition/v1alpha1";
 
 /// The namespace a link names to read a processing node's output (`{"child": "processing",
 /// "port": "AUC"}`); no child may take it.
@@ -38,8 +50,9 @@ pub struct ModelComposition {
     /// composition's statement, never inferred.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dosing: Option<DoseOwnership>,
-    /// History-dependent quantities computed from the children's outputs (stage S5): each becomes
-    /// a state of the flattened model and an output a link may read.
+    /// Quantities computed from the children's outputs that a link may read like an output:
+    /// `processed` summary metrics over a finite window (`v1alpha2`), or the cumulative
+    /// `integral` of `v1alpha1`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub processing: Vec<ProcessingNode>,
 }
@@ -115,28 +128,99 @@ pub struct DoseOwnership {
     pub child: String,
 }
 
-/// A history-dependent quantity of the flattened model (stage S5).
+/// A quantity computed from a child's output that a link reads like an output.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ProcessingNode {
-    /// `id(t) = integral from 0 to t of from(s) ds`: a state with that derivative, starting at
-    /// zero, exposed as the output port `id` (for example an area under a concentration curve
-    /// that drives a downstream model). Its unit is the source's times time.
+    /// `v1alpha1` only: `id(t) = integral from 0 to t of from(s) ds`, a state with that
+    /// derivative, starting at zero, exposed as the output port `id`. Cumulative from the state
+    /// start, it grows with every dose: not a bounded exposure summary. Its unit is the source's
+    /// times time.
     Integral {
         id: SemanticId,
         from: PortReference,
         unit: Unit,
     },
+    /// `v1alpha2`: one summary metric of the output `from` over a declared finite window, held
+    /// as a scalar a link reads (issue #317, `crate::processed_values`). The metric is the shared
+    /// `mantra metrics` vocabulary; every time inside it (`value_at_time`'s `time`, ...) is
+    /// relative to the window's start, and a threshold is in the output's unit.
+    Processed {
+        id: SemanticId,
+        from: PortReference,
+        metric: Box<MetricKind>,
+        window: Box<ProcessedWindow>,
+        availability: Box<Availability>,
+        unit: Unit,
+        /// The trajectory the metric reduces; only `continuous_prediction` drives a model.
+        #[serde(default = "continuous_prediction")]
+        source: SourceEstimand,
+    },
+}
+
+fn continuous_prediction() -> SourceEstimand {
+    SourceEstimand::ContinuousPrediction
+}
+
+impl ProcessingNode {
+    pub fn id(&self) -> &SemanticId {
+        match self {
+            Self::Integral { id, .. } | Self::Processed { id, .. } => id,
+        }
+    }
+
+    pub fn from(&self) -> &PortReference {
+        match self {
+            Self::Integral { from, .. } | Self::Processed { from, .. } => from,
+        }
+    }
+
+    pub fn unit(&self) -> &Unit {
+        match self {
+            Self::Integral { unit, .. } | Self::Processed { unit, .. } => unit,
+        }
+    }
+
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Integral { .. } => "integral",
+            Self::Processed { .. } => "processed",
+        }
+    }
 }
 
 impl ModelComposition {
     /// The composition's own checks, before any child is read.
     pub fn validate(&self) -> Result<()> {
-        if self.schema_version != MODEL_COMPOSITION_SCHEMA {
+        let legacy = self.schema_version == MODEL_COMPOSITION_SCHEMA_V1ALPHA1;
+        if self.schema_version != MODEL_COMPOSITION_SCHEMA && !legacy {
             return Err(MantraError::Validation(format!(
-                "unsupported model-composition schema {}; expected {MODEL_COMPOSITION_SCHEMA}",
+                "unsupported model-composition schema {}; expected {MODEL_COMPOSITION_SCHEMA} (or \
+                 {MODEL_COMPOSITION_SCHEMA_V1ALPHA1}, read with its own meaning)",
                 self.schema_version
             )));
+        }
+        for node in &self.processing {
+            match (node, legacy) {
+                (ProcessingNode::Integral { id, .. }, false) => {
+                    return Err(MantraError::Validation(format!(
+                        "processing node {} is a cumulative `integral`, which \
+                         {MODEL_COMPOSITION_SCHEMA} does not have: it grows from the state start \
+                         with every dose; declare a `processed` node with the `integral` metric over \
+                         a finite window instead (issue #317)",
+                        id.0
+                    )))
+                }
+                (ProcessingNode::Processed { id, .. }, true) => {
+                    return Err(MantraError::Validation(format!(
+                        "processing node {} is `processed`, which \
+                         {MODEL_COMPOSITION_SCHEMA_V1ALPHA1} does not have; declare the document \
+                         {MODEL_COMPOSITION_SCHEMA}",
+                        id.0
+                    )))
+                }
+                _ => {}
+            }
         }
         if self.children.is_empty() {
             return Err(MantraError::Validation(
@@ -177,14 +261,15 @@ impl ModelComposition {
                 )))
             }
         };
-        let nodes: std::collections::BTreeSet<&SemanticId> = self
-            .processing
-            .iter()
-            .map(|node| {
-                let ProcessingNode::Integral { id, .. } = node;
-                id
-            })
-            .collect();
+        let mut nodes = std::collections::BTreeSet::new();
+        for node in &self.processing {
+            if !nodes.insert(node.id()) {
+                return Err(MantraError::Validation(format!(
+                    "the composition declares processing node {} more than once",
+                    node.id().0
+                )));
+            }
+        }
         for link in &self.links {
             if link.from.child == PROCESSING_NAMESPACE {
                 if !nodes.contains(&link.from.port) {
@@ -231,8 +316,24 @@ impl ModelComposition {
             known(&dosing.child, "the dose ownership")?;
         }
         for node in &self.processing {
-            let ProcessingNode::Integral { from, .. } = node;
-            known(&from.child, "a processing node")?;
+            known(&node.from().child, "a processing node")?;
+            if let ProcessingNode::Processed {
+                id,
+                metric,
+                window,
+                availability,
+                source,
+                ..
+            } = node
+            {
+                crate::processed_values::validate_declaration(
+                    &format!("processing node {}", id.0),
+                    metric,
+                    window,
+                    availability,
+                    *source,
+                )?;
+            }
         }
         Ok(())
     }

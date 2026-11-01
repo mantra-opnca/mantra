@@ -716,6 +716,14 @@ fn replay_stage(
     mut events: Value,
     upstream_fit_record: Value,
 ) -> Result<CompositionStage> {
+    if let Some(node) = composition.processing.first() {
+        return Err(MantraError::Unsupported(format!(
+            "a replay stage replaces the upstream child by a stored trajectory of its output, so \
+             processing node {} has no upstream solve to reduce; use a mode that keeps the \
+             upstream child (simultaneous, ppp_and_d, ppp, ipp or ippse) (issues #34 and #317)",
+            node.id().0
+        )));
+    }
     let downstream: Vec<&String> = fitted.keys().filter(|ns| *ns != upstream).collect();
     let [target] = downstream.as_slice() else {
         return Err(MantraError::Unsupported(

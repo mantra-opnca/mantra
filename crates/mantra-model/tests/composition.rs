@@ -313,10 +313,19 @@ fn shared_parameters_and_shared_data_covariates_agree_on_their_unit_by_the_engin
 fn a_processing_node_is_a_state_a_link_reads() {
     let (document, children) = composition("auc_driven");
     let flattened = run(&document, &children).unwrap();
-    assert_eq!(
-        flattened.record.processing,
-        vec!["processing.AUC".to_string()]
-    );
+    let ids: Vec<&str> = flattened
+        .record
+        .processing
+        .iter()
+        .map(|node| node.id.as_str())
+        .collect();
+    assert_eq!(ids, vec!["processing.AUC"]);
+    assert_eq!(flattened.record.processing[0].kind, "integral");
+    assert!(flattened.record.processing[0]
+        .meaning
+        .contains("cumulative integral from the state start"));
+    // The node's source child drives the child that reads it: neither is disconnected.
+    assert!(flattened.record.disconnected.is_empty());
     let StructuralComponent::GenericOde { compartments, .. } =
         &flattened.package.scientific_model.components[0]
     else {

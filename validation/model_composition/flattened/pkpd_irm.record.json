@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.composition-record/v1alpha1",
+  "schema_version": "mantra.composition-record/v1alpha2",
   "composition": "pkpd-irm",
   "composition_hash": "58864305e71a4ebc257e2fbf741f5e544f024ce8a3b639dc511dc633dc52ced5",
   "flattened_hash": "5b5b5c633009458e17b52c375d06dfc48b69e5f49cf3c8b02ca81d64ff6ab08d",

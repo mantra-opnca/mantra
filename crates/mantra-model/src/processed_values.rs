@@ -1,0 +1,1002 @@
+//! Processed values (issue #317): a summary metric of a model signal over a declared finite
+//! window, held as a scalar that the model's other expressions read.
+//!
+//! A processed value is part of the model. It names its source (an expression over the model's
+//! own states and parameters, with its unit), one metric from the shared vocabulary
+//! (`metric_contract::MetricKind`, the same definitions `mantra metrics` reads), one window and
+//! when the value is available:
+//!
+//! - **after its window** (`after_window`): the realized metric of the subject's own trajectory,
+//!   available from the instant the window closes and held from then on. Before that it has no
+//!   value: a read there is refused per subject, unless the declaration states the value read
+//!   before (`before: {kind: value}`), which is then a declared constant, never an imputation;
+//! - **as a reference** (`reference`): the metric of the source alone under a declared regimen
+//!   (a separate solve of the states the source depends on), available from the state start. It is
+//!   a model-based reference predictor, never a summary of the subject's future trajectory, and a
+//!   source that depends on a reader of the value is refused by name.
+//!
+//! The model reads it through `{"op": "processed", "id": ...}`, and whether it is available
+//! through `{"op": "has_processed", "id": ...}`. Both resolve through synthetic slots the engine
+//! fills per subject ([`value_slot`], [`available_slot`]), so every derivative path that reads a
+//! data slot reads a processed value with the derivatives its computation gives it.
+
+use std::collections::BTreeSet;
+
+use mantra_types::units::UnitSignature;
+use mantra_types::{DoseAdministration, MantraError, Result, SemanticId, Unit};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::clocks::{AnchorSelect, AnchorSelectName, TimeAnchor};
+use crate::metric_contract::{BurnInPolicy, EventSide, MetricKind};
+use crate::Expression;
+
+/// The slot holding a processed value's value.
+pub fn value_slot(id: &SemanticId) -> SemanticId {
+    SemanticId(format!("__processed::{}", id.0))
+}
+
+/// The slot holding 1 where a processed value is available and 0 where it is not.
+pub fn available_slot(id: &SemanticId) -> SemanticId {
+    SemanticId(format!("__processed_available::{}", id.0))
+}
+
+/// True for a processed value's slot.
+pub fn is_processed_slot(id: &SemanticId) -> bool {
+    id.0.starts_with("__processed::") || id.0.starts_with("__processed_available::")
+}
+
+/// One processed value of a model package (issue #317).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ProcessedValue {
+    pub id: SemanticId,
+    pub source: ProcessedSource,
+    pub metric: MetricKind,
+    pub window: ProcessedWindow,
+    pub availability: Availability,
+    /// UCUM; it must be the metric's output unit given the source's (an integral the source's
+    /// unit times a time, an average, extremum or value the source's, a duration or time a time,
+    /// a fraction or count `1`).
+    pub unit: Unit,
+}
+
+/// The signal a processed value reduces.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ProcessedSource {
+    /// An expression over the model's states, parameters and covariates: a composition writes
+    /// here the output port it reads, as flattening resolved it.
+    pub expression: Expression,
+    /// The signal's unit; a threshold of the metric is in this unit.
+    pub unit: Unit,
+    pub estimand: SourceEstimand,
+    /// Where the signal came from, for a reader (`pk.CP`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+}
+
+/// Which trajectory the metric reduces. Only the residual-free continuous prediction drives a
+/// model: a sampled schedule or a drawn observation is a different estimand, refused by name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SourceEstimand {
+    ContinuousPrediction,
+    SampledPrediction,
+    ObservedOutcome,
+}
+
+/// The window a metric reduces, on the event time axis. Both ends name the side of a
+/// discontinuity (a dose, an infusion edge, a reset, a covariate change) they sit on: `after`
+/// reads the trajectory just after one at the instant, `before` just before.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ProcessedWindow {
+    /// `[start, end]` in event time. Under a `reference` availability, the time within the
+    /// analysed (final) cycle of the reference regimen.
+    Literal {
+        start: f64,
+        end: f64,
+        start_side: EventSide,
+        end_side: EventSide,
+    },
+    /// `[anchor + start_offset, anchor + end_offset]` for one selected anchor of the subject's
+    /// records (`first` or `{index: n}`, in canonical order): the first 24 h after the first dose
+    /// is a `dose` anchor, `select: first`, offsets 0 and 24.
+    Anchored {
+        anchor: TimeAnchor,
+        select: AnchorSelect,
+        start_offset: f64,
+        end_offset: f64,
+        start_side: EventSide,
+        end_side: EventSide,
+    },
+    /// From the selected anchor to the next one that matches the same anchor: the interval after
+    /// dose `n` is a `dose` anchor with `select: {index: n}`. A subject without a following anchor
+    /// has no such window and is refused by name.
+    AnchorInterval {
+        anchor: TimeAnchor,
+        select: AnchorSelect,
+        start_side: EventSide,
+        end_side: EventSide,
+    },
+    /// Cycle `cycle` (from 1) of a declared regimen: a numeric event series whose value at each
+    /// occurrence is the period (the series a `regimen_cycle_time` clock reads). With
+    /// `steady_state`, the complete state at the starts of the cycles before it must have
+    /// converged by the declared test, or the subject is refused by name.
+    RegimenCycle {
+        series: String,
+        cycle: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        steady_state: Option<SteadyStateCheck>,
+        start_side: EventSide,
+        end_side: EventSide,
+    },
+}
+
+/// The complete-state convergence test of issue #64 applied to the cycles of a subject's own
+/// regimen: at each of the `consecutive_cycles` cycle starts before the window,
+/// `max_i |s_k,i - s_{k-1},i| / (absolute_tolerance + relative_tolerance |s_k,i|) <= 1`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SteadyStateCheck {
+    pub absolute_tolerance: f64,
+    pub relative_tolerance: f64,
+    pub consecutive_cycles: usize,
+}
+
+/// When a processed value is available.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Availability {
+    /// The realized metric, from the instant its window closes.
+    AfterWindow { before: BeforeAvailable },
+    /// The metric of the source alone under a declared regimen, from the state start: a
+    /// model-based reference predictor.
+    Reference { regimen: ReferenceRegimen },
+}
+
+/// What a read of a processed value is before its window closes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum BeforeAvailable {
+    /// No value: a read there is refused per subject by name.
+    Refused,
+    /// A declared constant, in the value's unit.
+    Value { value: f64 },
+}
+
+/// A periodic regimen solved for the source alone: its cycle repeats every `period`, run as
+/// `burn_in` says (`fixed_cycles`, never called steady state, or `periodic_convergence`, the
+/// complete-state certificate of issue #64), and the window is read in the final cycle.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ReferenceRegimen {
+    pub cycle: Vec<ReferenceDose>,
+    pub period: f64,
+    pub burn_in: BurnInPolicy,
+}
+
+/// One dose of a reference cycle, at `offset` into the cycle.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ReferenceDose {
+    /// The selected dose record of the subject (its amount, route, rate or duration,
+    /// bioavailability and data lag), given again at `offset`: a reference built from the
+    /// subject's own dose, which is data.
+    FromDose {
+        offset: f64,
+        anchor: TimeAnchor,
+        select: AnchorSelect,
+    },
+    /// A dose stated by the model.
+    Declared {
+        offset: f64,
+        administration: DoseAdministration,
+        amount: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rate: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        duration: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lag: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bioavailability: Option<f64>,
+    },
+}
+
+impl ReferenceDose {
+    pub fn offset(&self) -> f64 {
+        match self {
+            Self::FromDose { offset, .. } | Self::Declared { offset, .. } => *offset,
+        }
+    }
+}
+
+/// How a metric's value is reached and differentiated as a processed value. Every
+/// [`MetricKind`] is classified here, exhaustively: a metric the computing layer adds must be
+/// classified before a model can select it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MetricClass {
+    /// `integral` and its normalisations: a running quadrature of the source over the window.
+    Integral,
+    TimeWeightedAverage,
+    /// An extremum's value or its time.
+    Extremum {
+        maximum: bool,
+        time: bool,
+    },
+    ValueAtTime,
+    /// The time of a crossing of the threshold (first, `n`-th or last).
+    CrossingTime,
+    /// The time the source spends above or below a threshold.
+    Duration,
+    /// `integral max(y - c, 0)` or `integral max(c - y, 0)`.
+    ClippedIntegral,
+    ConditionDurationFraction,
+    SlopeAtTime,
+    ChangeFromReference,
+    /// `min(T, horizon) - origin` for the first time a condition holds.
+    RestrictedEventFreeTime,
+    /// A count: a value, piecewise constant in the parameters, so it has no derivative.
+    Count,
+}
+
+impl MetricClass {
+    /// Why this class has no derivative a fit could use, if it has none.
+    pub fn non_differentiable(self) -> Option<&'static str> {
+        match self {
+            Self::Count => Some(
+                "a count is piecewise constant in the parameters: its derivative is zero almost \
+                 everywhere and undefined where the count changes",
+            ),
+            _ => None,
+        }
+    }
+}
+
+/// The class of `metric` as a processed value, or why it cannot be one.
+pub fn metric_class(metric: &MetricKind) -> std::result::Result<MetricClass, String> {
+    use MetricKind as K;
+    let nonnumeric = |output: &str| {
+        Err(format!(
+            "its output is {output}, which no model input reads without a declared typed \
+             mapping (none is defined)"
+        ))
+    };
+    match metric {
+        K::Integral => Ok(MetricClass::Integral),
+        K::TimeWeightedAverage => Ok(MetricClass::TimeWeightedAverage),
+        K::Maximum => Ok(MetricClass::Extremum {
+            maximum: true,
+            time: false,
+        }),
+        K::Minimum => Ok(MetricClass::Extremum {
+            maximum: false,
+            time: false,
+        }),
+        K::TimeOfMaximum { .. } => Ok(MetricClass::Extremum {
+            maximum: true,
+            time: true,
+        }),
+        K::TimeOfMinimum { .. } => Ok(MetricClass::Extremum {
+            maximum: false,
+            time: true,
+        }),
+        K::ValueAtTime { .. } => Ok(MetricClass::ValueAtTime),
+        K::FirstCrossing { .. } | K::TimeOfNthCrossing { .. } | K::LastCrossing { .. } => {
+            Ok(MetricClass::CrossingTime)
+        }
+        K::DurationAbove { .. } | K::DurationBelow { .. } => Ok(MetricClass::Duration),
+        K::ExcessIntegral { .. } | K::DeficitIntegral { .. } => Ok(MetricClass::ClippedIntegral),
+        K::ConditionDurationFraction { .. } => Ok(MetricClass::ConditionDurationFraction),
+        K::SlopeAtTime { .. } => Ok(MetricClass::SlopeAtTime),
+        K::ChangeFromReferenceAtTime { .. } | K::PercentChangeFromReferenceAtTime { .. } => {
+            Ok(MetricClass::ChangeFromReference)
+        }
+        K::CrossingCount { .. } | K::EpisodeCount { .. } | K::ConditionFraction { .. } => {
+            Ok(MetricClass::Count)
+        }
+        K::ConditionAtTime { .. } | K::AnyCondition { .. } | K::AllCondition { .. } => {
+            nonnumeric("an indicator")
+        }
+        K::FirstAttainment { .. }
+        | K::FirstSustainedAttainment { .. }
+        | K::TimeToCondition { .. } => nonnumeric("a censored event time"),
+        K::RestrictedEventFreeTime { .. } => Ok(MetricClass::RestrictedEventFreeTime),
+        K::Episodes { .. } => nonnumeric("a list of episodes"),
+        K::SeriesValues { .. } => nonnumeric("a series of values"),
+        K::ProbabilityOfCondition { .. } => Err(
+            "it reads the endpoint's observation distribution, and a processed value reduces the \
+             residual-free prediction only"
+                .into(),
+        ),
+        K::MaximumRateOfChange | K::MinimumRateOfChange => Err(
+            "its value is an extremum of the time derivative, whose location needs the second \
+             time derivative of the source, which is not derived"
+                .into(),
+        ),
+    }
+}
+
+/// The `kind` a metric is written with (`duration_below`).
+pub fn metric_name(metric: &MetricKind) -> String {
+    serde_json::to_value(metric)
+        .ok()
+        .and_then(|value| value.get("kind").and_then(|k| k.as_str()).map(String::from))
+        .unwrap_or_default()
+}
+
+fn refuse(label: &str, why: impl std::fmt::Display) -> MantraError {
+    MantraError::Validation(format!("{label}: {why}"))
+}
+
+fn finite(label: &str, what: &str, value: f64) -> Result<()> {
+    if value.is_finite() {
+        Ok(())
+    } else {
+        Err(refuse(
+            label,
+            format!("{what} is {value}, not a finite number"),
+        ))
+    }
+}
+
+/// The anchors a window may be cut at: a record the subject's events carry, or the state start.
+/// A record-only anchor (`previous_record`, `previous_observation`) has no fixed instant.
+fn check_anchor(label: &str, anchor: &TimeAnchor, select: &AnchorSelect) -> Result<()> {
+    if anchor.records_only() {
+        return Err(refuse(
+            label,
+            format!(
+                "a window cannot be anchored on `{}`, which has a value only at a record",
+                anchor.kind()
+            ),
+        ));
+    }
+    match select {
+        AnchorSelect::Named(AnchorSelectName::First) => Ok(()),
+        AnchorSelect::Index { index } if *index >= 1 => Ok(()),
+        AnchorSelect::Index { .. } => Err(refuse(label, "an anchor index counts from 1")),
+        AnchorSelect::Named(name) => Err(refuse(
+            label,
+            format!(
+                "a window's anchor is selected as `first` or `{{index: n}}`, a fixed record of the \
+                 subject; `{}` moves with the time it is read at",
+                match name {
+                    AnchorSelectName::Last => "last",
+                    AnchorSelectName::Next => "next",
+                    AnchorSelectName::First => "first",
+                }
+            ),
+        )),
+    }
+}
+
+/// The checks a processed value's declaration passes on its own, before any model or subject:
+/// the estimand, the metric's class and parameters, the window and the availability.
+pub fn validate_declaration(
+    label: &str,
+    metric: &MetricKind,
+    window: &ProcessedWindow,
+    availability: &Availability,
+    source: SourceEstimand,
+) -> Result<()> {
+    if source != SourceEstimand::ContinuousPrediction {
+        return Err(MantraError::Unsupported(format!(
+            "{label}: a processed value reduces the residual-free continuous prediction; a \
+             sampled prediction or a drawn observation is a different estimand, not supported as \
+             a model input (issue #317)"
+        )));
+    }
+    let class = metric_class(metric).map_err(|why| {
+        MantraError::Unsupported(format!(
+            "{label}: metric `{}` cannot be a processed value: {why}",
+            metric_name(metric)
+        ))
+    })?;
+    check_metric(label, metric)?;
+    match window {
+        ProcessedWindow::Literal { start, end, .. } => {
+            finite(label, "the window's start", *start)?;
+            finite(label, "the window's end", *end)?;
+            if end <= start {
+                return Err(refuse(
+                    label,
+                    format!("the window [{start}, {end}] is empty or reversed"),
+                ));
+            }
+        }
+        ProcessedWindow::Anchored {
+            anchor,
+            select,
+            start_offset,
+            end_offset,
+            ..
+        } => {
+            check_anchor(label, anchor, select)?;
+            finite(label, "the window's start offset", *start_offset)?;
+            finite(label, "the window's end offset", *end_offset)?;
+            if end_offset <= start_offset {
+                return Err(refuse(
+                    label,
+                    format!(
+                        "the window's offsets [{start_offset}, {end_offset}] from its anchor are \
+                         empty or reversed"
+                    ),
+                ));
+            }
+        }
+        ProcessedWindow::AnchorInterval { anchor, select, .. } => {
+            check_anchor(label, anchor, select)?;
+        }
+        ProcessedWindow::RegimenCycle {
+            cycle,
+            steady_state,
+            ..
+        } => {
+            if *cycle == 0 {
+                return Err(refuse(label, "a regimen cycle counts from 1"));
+            }
+            if let Some(check) = steady_state {
+                check_steady_state(label, check)?;
+                if check.consecutive_cycles as u64 >= u64::from(*cycle) {
+                    return Err(refuse(
+                        label,
+                        format!(
+                            "a steady-state check over {} consecutive cycle starts needs that many \
+                             cycles before cycle {cycle}",
+                            check.consecutive_cycles
+                        ),
+                    ));
+                }
+            }
+        }
+    }
+    match availability {
+        Availability::AfterWindow { before } => {
+            if let BeforeAvailable::Value { value } = before {
+                finite(label, "the value declared before the window closes", *value)?;
+            }
+        }
+        Availability::Reference { regimen } => {
+            check_regimen(label, regimen)?;
+            let ProcessedWindow::Literal { start, end, .. } = window else {
+                return Err(refuse(
+                    label,
+                    "a reference value's window is a `literal` window in the analysed cycle of its \
+                     regimen; an anchored or regimen-cycle window reads the subject's own records",
+                ));
+            };
+            if *start < 0.0 || *end > regimen.period {
+                return Err(refuse(
+                    label,
+                    format!(
+                        "the window [{start}, {end}] is not inside the reference regimen's cycle \
+                         [0, {}]",
+                        regimen.period
+                    ),
+                ));
+            }
+        }
+    }
+    let _ = class;
+    Ok(())
+}
+
+fn check_steady_state(label: &str, check: &SteadyStateCheck) -> Result<()> {
+    if !(check.absolute_tolerance.is_finite()
+        && check.absolute_tolerance > 0.0
+        && check.relative_tolerance.is_finite()
+        && check.relative_tolerance >= 0.0)
+    {
+        return Err(refuse(
+            label,
+            "a steady-state test needs a positive absolute and a non-negative relative tolerance",
+        ));
+    }
+    if check.consecutive_cycles == 0 {
+        return Err(refuse(
+            label,
+            "a steady-state test compares at least one pair of cycle starts",
+        ));
+    }
+    Ok(())
+}
+
+fn check_regimen(label: &str, regimen: &ReferenceRegimen) -> Result<()> {
+    finite(label, "the reference regimen's period", regimen.period)?;
+    if regimen.period <= 0.0 {
+        return Err(refuse(
+            label,
+            "a reference regimen's period must be positive",
+        ));
+    }
+    if regimen.cycle.is_empty() {
+        return Err(refuse(
+            label,
+            "a reference regimen's cycle needs at least one dose",
+        ));
+    }
+    for dose in &regimen.cycle {
+        let offset = dose.offset();
+        if !(offset.is_finite() && (0.0..regimen.period).contains(&offset)) {
+            return Err(refuse(
+                label,
+                format!(
+                    "a reference dose's offset {offset} is not in the cycle [0, {})",
+                    regimen.period
+                ),
+            ));
+        }
+        match dose {
+            ReferenceDose::FromDose { anchor, select, .. } => {
+                if !matches!(anchor, TimeAnchor::Dose { .. }) {
+                    return Err(refuse(
+                        label,
+                        format!(
+                            "a reference dose is taken from a `dose` record, not a `{}` anchor",
+                            anchor.kind()
+                        ),
+                    ));
+                }
+                check_anchor(label, anchor, select)?;
+            }
+            ReferenceDose::Declared {
+                amount,
+                rate,
+                duration,
+                lag,
+                bioavailability,
+                ..
+            } => {
+                finite(label, "a declared reference dose's amount", *amount)?;
+                for (what, value) in [
+                    ("rate", rate),
+                    ("duration", duration),
+                    ("lag", lag),
+                    ("bioavailability", bioavailability),
+                ] {
+                    if let Some(value) = value {
+                        finite(
+                            label,
+                            &format!("a declared reference dose's {what}"),
+                            *value,
+                        )?;
+                    }
+                }
+            }
+        }
+    }
+    match &regimen.burn_in {
+        BurnInPolicy::FixedCycles { count } if *count == 0 => {
+            Err(refuse(label, "a reference regimen runs at least one cycle"))
+        }
+        BurnInPolicy::PeriodicConvergence {
+            absolute_tolerance,
+            relative_tolerance,
+            consecutive_cycles,
+            maximum_cycles,
+        } => {
+            check_steady_state(
+                label,
+                &SteadyStateCheck {
+                    absolute_tolerance: *absolute_tolerance,
+                    relative_tolerance: *relative_tolerance,
+                    consecutive_cycles: *consecutive_cycles,
+                },
+            )?;
+            if maximum_cycles < consecutive_cycles {
+                return Err(refuse(
+                    label,
+                    "a reference regimen's maximum cycles is fewer than its consecutive cycles",
+                ));
+            }
+            Ok(())
+        }
+        BurnInPolicy::FixedCycles { .. } => Ok(()),
+    }
+}
+
+/// A metric's own parameters as a processed value reads them: finite thresholds and times (each
+/// time relative to the window's start, so not negative), no declared series (a processed value
+/// reduces its source itself), and no observation-scale reference.
+fn check_metric(label: &str, metric: &MetricKind) -> Result<()> {
+    use crate::metric_contract::ReferenceSpec;
+    use MetricKind as K;
+    let time = |what: &str, value: f64| -> Result<()> {
+        finite(label, what, value)?;
+        if value < 0.0 {
+            return Err(refuse(
+                label,
+                format!("{what} {value} is before the window's start (times are relative to it)"),
+            ));
+        }
+        Ok(())
+    };
+    let condition = |condition: &crate::metric_contract::ConditionSpec| -> Result<()> {
+        finite(label, "the condition's threshold", condition.threshold)?;
+        if let Some(series) = &condition.series {
+            return Err(MantraError::Unsupported(format!(
+                "{label}: the condition names declared series `{series}`; a processed value's \
+                 condition is on its source itself"
+            )));
+        }
+        Ok(())
+    };
+    match metric {
+        K::ValueAtTime { time: at, .. } | K::SlopeAtTime { time: at, .. } => time("the time", *at),
+        K::FirstCrossing { threshold, .. }
+        | K::DurationAbove { threshold, .. }
+        | K::DurationBelow { threshold, .. }
+        | K::CrossingCount { threshold, .. }
+        | K::LastCrossing { threshold, .. }
+        | K::ExcessIntegral { threshold }
+        | K::DeficitIntegral { threshold } => finite(label, "the threshold", *threshold),
+        K::TimeOfNthCrossing { threshold, n, .. } => {
+            finite(label, "the threshold", *threshold)?;
+            if *n == 0 {
+                return Err(refuse(label, "a crossing count `n` starts at 1"));
+            }
+            Ok(())
+        }
+        K::ChangeFromReferenceAtTime {
+            reference,
+            time: at,
+            ..
+        }
+        | K::PercentChangeFromReferenceAtTime {
+            reference,
+            time: at,
+            ..
+        } => {
+            time("the time", *at)?;
+            match reference {
+                ReferenceSpec::TrajectoryValue { time: at, .. } => time("the reference time", *at),
+                ReferenceSpec::ObservedScheduleValue { .. } => {
+                    Err(MantraError::Unsupported(format!(
+                        "{label}: an observed-schedule reference is a drawn observation; a \
+                         processed value reads the residual-free prediction"
+                    )))
+                }
+                ReferenceSpec::DeclaredCovariate { .. } | ReferenceSpec::DeclaredSeries { .. } => {
+                    Ok(())
+                }
+            }
+        }
+        K::ConditionDurationFraction { condition: c } => condition(c),
+        K::ConditionFraction {
+            condition: c,
+            times,
+            ..
+        } => {
+            condition(c)?;
+            times
+                .iter()
+                .try_for_each(|at| time("an assessment time", *at))
+        }
+        K::EpisodeCount { condition: c, .. } => condition(c),
+        K::RestrictedEventFreeTime {
+            condition: c,
+            origin,
+            horizon,
+            ..
+        } => {
+            condition(c)?;
+            time("the origin", *origin)?;
+            time("the horizon", *horizon)?;
+            if horizon <= origin {
+                return Err(refuse(label, "the horizon must be after the origin"));
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}
+
+/// What a metric's output unit is, given its source's: the quantity the declared unit must
+/// match, and the time unit the declaration implies (which the events' time unit must equal in
+/// scale, checked where the model meets an event document).
+#[derive(Debug, Clone)]
+pub struct UnitRule {
+    /// The output's signature as the source and a time imply it, up to the time's scale.
+    pub implies_time: bool,
+}
+
+/// Checks `unit` against `metric`'s output for a source in `source`, and returns the time unit
+/// the declaration implies, if its output involves one (an integral's `unit / source`, a
+/// duration's `unit`, a slope's `source / unit`). Which time is the events' to say: the caller
+/// compares this with their time unit in scale.
+pub fn check_unit(
+    label: &str,
+    metric: &MetricKind,
+    source: &Unit,
+    unit: &Unit,
+) -> Result<Option<UnitSignature>> {
+    let signature = |unit: &Unit| {
+        unit.signature()
+            .map_err(|e| refuse(label, format!("unit `{}`: {e}", unit.symbol)))
+    };
+    let declared = signature(unit)?;
+    let source_signature = signature(source)?;
+    let time = signature(&Unit { symbol: "s".into() })?;
+    let same = |a: &UnitSignature, b: &UnitSignature| {
+        a.dimension() == b.dimension() && (a.scale() / b.scale() - 1.0).abs() <= 1e-12
+    };
+    let mismatch = |expected: &str| {
+        refuse(
+            label,
+            format!(
+                "declared in `{}`, but metric `{}` of a source in `{}` is {expected}",
+                unit.symbol,
+                metric_name(metric),
+                source.symbol
+            ),
+        )
+    };
+    let class = metric_class(metric).map_err(|why| refuse(label, why))?;
+    let as_time = |candidate: UnitSignature, expected: &str| -> Result<Option<UnitSignature>> {
+        if candidate.is_commensurable(&time) {
+            Ok(Some(candidate))
+        } else {
+            Err(mismatch(expected))
+        }
+    };
+    match class {
+        MetricClass::Integral | MetricClass::ClippedIntegral => as_time(
+            declared
+                .div(&source_signature)
+                .map_err(|e| refuse(label, e))?,
+            "the source's unit times a time",
+        ),
+        MetricClass::Extremum { time: true, .. }
+        | MetricClass::CrossingTime
+        | MetricClass::Duration
+        | MetricClass::RestrictedEventFreeTime => as_time(declared, "a time"),
+        MetricClass::SlopeAtTime => as_time(
+            source_signature
+                .div(&declared)
+                .map_err(|e| refuse(label, e))?,
+            "the source's unit per time",
+        ),
+        MetricClass::TimeWeightedAverage
+        | MetricClass::Extremum { time: false, .. }
+        | MetricClass::ValueAtTime => {
+            if same(&declared, &source_signature) {
+                Ok(None)
+            } else {
+                Err(mismatch("in the source's unit"))
+            }
+        }
+        MetricClass::ChangeFromReference => {
+            let expected = if matches!(metric, MetricKind::PercentChangeFromReferenceAtTime { .. })
+            {
+                signature(&Unit { symbol: "%".into() })?
+            } else {
+                source_signature
+            };
+            if same(&declared, &expected) {
+                Ok(None)
+            } else {
+                Err(mismatch(
+                    if matches!(metric, MetricKind::PercentChangeFromReferenceAtTime { .. }) {
+                        "a percentage (`%`)"
+                    } else {
+                        "in the source's unit"
+                    },
+                ))
+            }
+        }
+        MetricClass::ConditionDurationFraction | MetricClass::Count => {
+            if same(&declared, &UnitSignature::dimensionless()) {
+                Ok(None)
+            } else {
+                Err(mismatch("dimensionless (`1`)"))
+            }
+        }
+    }
+}
+
+/// The processed values `expression` reads, by id.
+pub fn processed_reads(expression: &Expression) -> BTreeSet<SemanticId> {
+    let mut out = BTreeSet::new();
+    if let Ok(value) = serde_json::to_value(expression) {
+        collect_processed_reads(&value, &mut out);
+    }
+    out
+}
+
+/// The error a read of a processed value gives where the engine put none in scope.
+pub fn not_in_scope(id: &SemanticId) -> MantraError {
+    MantraError::Validation(format!(
+        "processed value {} has no value here: it is in scope inside generic_ode dynamics, an \
+         output or likelihood at a record, a dose value and an initial value, filled by the \
+         engine per subject, never in a subject-level value (issue #317)",
+        id.0
+    ))
+}
+
+/// A processed value as a plan holds it: its declaration, its class, the time unit its
+/// declaration implies (checked against the events' at binding) and the states its source
+/// depends on.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledProcessedValue {
+    pub declaration: ProcessedValue,
+    pub class: MetricClass,
+    /// The time unit the declaration implies (an integral's `unit / source`, a duration's
+    /// `unit`), whose scale the events' time unit must equal.
+    pub implied_time: Option<UnitSignature>,
+    /// The compartments (by index) the source reads, closed under the dynamics: the subsystem a
+    /// reference regimen solves.
+    pub upstream_states: Vec<usize>,
+}
+
+impl CompiledProcessedValue {
+    pub fn id(&self) -> &SemanticId {
+        &self.declaration.id
+    }
+
+    pub fn label(&self) -> String {
+        format!("processed value {}", self.declaration.id.0)
+    }
+}
+
+fn leaf_ids(expression: &Expression, op: &str) -> BTreeSet<SemanticId> {
+    crate::expression_leaf_ids(expression, op)
+}
+
+/// The states and processed values an expression reads, through individual parameters.
+fn reads_through(
+    expression: &Expression,
+    definitions: &std::collections::BTreeMap<SemanticId, Expression>,
+) -> (BTreeSet<SemanticId>, BTreeSet<SemanticId>) {
+    let mut states = BTreeSet::new();
+    let mut processed = BTreeSet::new();
+    let mut stack = vec![expression.clone()];
+    let mut seen = BTreeSet::new();
+    while let Some(expression) = stack.pop() {
+        states.extend(leaf_ids(&expression, "state"));
+        processed.extend(processed_reads(&expression));
+        for id in leaf_ids(&expression, "individual") {
+            if seen.insert(id.clone()) {
+                if let Some(definition) = definitions.get(&id) {
+                    stack.push(definition.clone());
+                }
+            }
+        }
+    }
+    (states, processed)
+}
+
+/// Compiles the model's processed values against its structure (issue #317): every declaration
+/// checked on its own, every read naming a declared value, the units, and the dependency of each
+/// source; a reference value whose source depends on a processed value is a cycle, refused by
+/// name.
+pub fn compile(
+    model: &crate::ScientificModel,
+    definitions: &std::collections::BTreeMap<SemanticId, Expression>,
+) -> Result<Vec<CompiledProcessedValue>> {
+    let declared: BTreeSet<&SemanticId> = model.processed_values.iter().map(|p| &p.id).collect();
+    let model_json = serde_json::to_value(model)
+        .map_err(|e| MantraError::Validation(format!("model does not serialize: {e}")))?;
+    let mut read = BTreeSet::new();
+    collect_processed_reads(&model_json, &mut read);
+    if let Some(unknown) = read.iter().find(|id| !declared.contains(id)) {
+        return Err(MantraError::Validation(format!(
+            "the model reads processed value {}, which it does not declare (issue #317)",
+            unknown.0
+        )));
+    }
+    if model.processed_values.is_empty() {
+        return Ok(Vec::new());
+    }
+    let [crate::StructuralComponent::GenericOde {
+        compartments,
+        derivatives,
+        ..
+    }] = model.components.as_slice()
+    else {
+        return Err(MantraError::Unsupported(
+            "processed values are read by a generic_ode component's dynamics; this model's \
+             component is not one (issue #317)"
+                .into(),
+        ));
+    };
+    let mut seen = BTreeSet::new();
+    let mut compiled = Vec::new();
+    for value in &model.processed_values {
+        let label = format!("processed value {}", value.id.0);
+        if value.id.0.is_empty() || value.id.0.contains("::") {
+            return Err(refuse(&label, "an id is non-empty and has no `::`"));
+        }
+        if !seen.insert(&value.id) {
+            return Err(refuse(&label, "declared more than once"));
+        }
+        validate_declaration(
+            &label,
+            &value.metric,
+            &value.window,
+            &value.availability,
+            value.source.estimand,
+        )?;
+        let class = metric_class(&value.metric).map_err(|why| refuse(&label, why))?;
+        let implied_time = check_unit(&label, &value.metric, &value.source.unit, &value.unit)?;
+        let (source_states, source_processed) =
+            reads_through(&value.source.expression, definitions);
+        if let Some(other) = source_processed.iter().next() {
+            return Err(MantraError::Unsupported(format!(
+                "{label}: its source reads processed value {}; a processed value reduces a signal \
+                 of the model's states, not another processed value (issue #317)",
+                other.0
+            )));
+        }
+        if let Some(unknown) = source_states.iter().find(|s| !compartments.contains(s)) {
+            return Err(refuse(
+                &label,
+                format!(
+                    "its source reads state {}, which the model does not declare",
+                    unknown.0
+                ),
+            ));
+        }
+        // The states the source depends on, closed under the dynamics.
+        let mut upstream: BTreeSet<SemanticId> = source_states;
+        let mut upstream_processed = BTreeSet::new();
+        loop {
+            let before = upstream.len();
+            for (state, derivative) in compartments.iter().zip(derivatives) {
+                if upstream.contains(state) {
+                    let (states, processed) = reads_through(derivative, definitions);
+                    upstream.extend(states);
+                    upstream_processed.extend(processed);
+                }
+            }
+            if upstream.len() == before {
+                break;
+            }
+        }
+        if matches!(value.availability, Availability::Reference { .. }) {
+            if let Some(other) = upstream_processed.iter().next() {
+                return Err(MantraError::Validation(format!(
+                    "{label}: a reference value is solved before the subject's own trajectory, but \
+                     its source depends on processed value {} through the dynamics of the states \
+                     it reads, a dependency cycle (issue #317)",
+                    other.0
+                )));
+            }
+        }
+        compiled.push(CompiledProcessedValue {
+            declaration: value.clone(),
+            class,
+            implied_time,
+            upstream_states: compartments
+                .iter()
+                .enumerate()
+                .filter(|(_, state)| upstream.contains(*state))
+                .map(|(index, _)| index)
+                .collect(),
+        });
+    }
+    Ok(compiled)
+}
+
+fn collect_processed_reads(value: &serde_json::Value, out: &mut BTreeSet<SemanticId>) {
+    match value {
+        serde_json::Value::Object(map) => {
+            if matches!(
+                map.get("op").and_then(serde_json::Value::as_str),
+                Some("processed" | "has_processed")
+            ) {
+                if let Some(id) = map.get("id").and_then(serde_json::Value::as_str) {
+                    out.insert(SemanticId(id.to_string()));
+                }
+            }
+            map.values()
+                .for_each(|child| collect_processed_reads(child, out));
+        }
+        serde_json::Value::Array(items) => items
+            .iter()
+            .for_each(|child| collect_processed_reads(child, out)),
+        _ => {}
+    }
+}

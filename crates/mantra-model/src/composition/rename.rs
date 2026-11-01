@@ -64,6 +64,9 @@ pub(crate) const EXPRESSION_NODES: &[(&str, &[(&str, IdClass)])] = &[
     ("regimen_cycle_time", &[("series", Data)]),
     ("calendar", &[]),
     ("phase", &[]),
+    // A processed value (issue #317) is the child's own, namespaced as its states are.
+    ("processed", &[("id", State)]),
+    ("has_processed", &[("id", State)]),
     ("mixture_class_equals", &[("mixture", Refused)]),
     (
         "omega",

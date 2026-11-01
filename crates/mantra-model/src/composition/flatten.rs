@@ -25,6 +25,10 @@ use super::lower::{lower_package_except, LoweringRecord};
 use super::rename::{
     inline_individuals, reads, rename_declaration, rename_expression, substitute_covariates, Namer,
 };
+use crate::clocks::{ResetCompartments, TimeAnchor};
+use crate::processed_values::{
+    Availability, BeforeAvailable, ProcessedSource, ProcessedValue, ProcessedWindow, ReferenceDose,
+};
 use crate::routes::{CompartmentRouteDeclaration, GenericOdeExtravascularRoute};
 use crate::{
     likelihood_residual_parameter_ids, CovarianceReplicationGroup, CovarianceStructure,
@@ -34,7 +38,7 @@ use crate::{
     ScientificModel, StructuralComponent, TransitShape, MODEL_PACKAGE_SCHEMA,
 };
 
-pub const COMPOSITION_RECORD_SCHEMA: &str = "mantra.composition-record/v1alpha1";
+pub const COMPOSITION_RECORD_SCHEMA: &str = "mantra.composition-record/v1alpha2";
 
 /// What flattening a composition did, beside the flattened package: enough to map every id back
 /// to the child it came from and to see each decision the flattening made.
@@ -53,9 +57,36 @@ pub struct CompositionRecord {
     pub disconnected: Vec<String>,
     /// Cycles of children through links: feedback through a state, which is allowed.
     pub feedback: Vec<Vec<String>>,
-    /// Processing states the composition added (stage S5).
+    /// Every processing node, as the flattened model carries it (issues #34 and #317).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub processing: Vec<String>,
+    pub processing: Vec<ProcessingRecord>,
+}
+
+/// One processing node as flattening wrote it: what it reads, what it computes and when a reader
+/// has it, with every unit resolved.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ProcessingRecord {
+    /// Its id in the flattened model (`processing.AUC`): a state for a `v1alpha1` `integral`, a
+    /// processed value for a `processed` node.
+    pub id: String,
+    pub kind: String,
+    pub from: PortReference,
+    /// The unit the source output declares.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_unit: Option<Unit>,
+    pub unit: Unit,
+    /// What the value is, in words: a cumulative integral from the state start, or the metric
+    /// over its window.
+    pub meaning: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metric: Option<crate::metric_contract::MetricKind>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window: Option<crate::processed_values::ProcessedWindow>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub availability: Option<crate::processed_values::Availability>,
+    /// The inputs that read it.
+    pub consumers: Vec<PortReference>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -174,6 +205,44 @@ struct Child {
     capability_requirements: Vec<String>,
     data_bindings: usize,
     inlined: Vec<String>,
+    /// The child's own processed values (a previously flattened composition's), renamed.
+    processed: Vec<ProcessedValue>,
+}
+
+/// A child's processed value under its namespace: its id, its source and any compartment a reset
+/// anchor names; data names (dose tags, series) keep theirs.
+fn rename_processed(value: &ProcessedValue, namer: &Namer) -> Result<ProcessedValue> {
+    let rename_anchor = |anchor: &mut TimeAnchor| {
+        if let TimeAnchor::Reset {
+            compartments: ResetCompartments::Named(named),
+        } = anchor
+        {
+            for id in named.iter_mut() {
+                *id = namer.qualified(id);
+            }
+        }
+    };
+    let mut renamed = value.clone();
+    renamed.id = namer.qualified(&value.id);
+    renamed.source.expression = rename_expression(&value.source.expression, namer)?;
+    renamed.source.label = Some(format!(
+        "{}.{}",
+        namer.namespace,
+        value.source.label.as_deref().unwrap_or(&value.id.0)
+    ));
+    match &mut renamed.window {
+        ProcessedWindow::Anchored { anchor, .. }
+        | ProcessedWindow::AnchorInterval { anchor, .. } => rename_anchor(anchor),
+        ProcessedWindow::Literal { .. } | ProcessedWindow::RegimenCycle { .. } => {}
+    }
+    if let Availability::Reference { regimen } = &mut renamed.availability {
+        for dose in &mut regimen.cycle {
+            if let ReferenceDose::FromDose { anchor, .. } = dose {
+                rename_anchor(anchor);
+            }
+        }
+    }
+    Ok(renamed)
 }
 
 fn rename_dose_values(values: &DoseValueSources, namer: &Namer) -> Result<DoseValueSources> {
@@ -531,6 +600,11 @@ fn prepare_child(
         capability_requirements: lowered.package.capability_requirements.clone(),
         data_bindings: package.data_bindings.len(),
         inlined: Vec::new(),
+        processed: model
+            .processed_values
+            .iter()
+            .map(|value| rename_processed(value, &namer))
+            .collect::<Result<_>>()?,
     })
 }
 
@@ -654,6 +728,36 @@ pub fn flatten(
         .map(|(i, c)| (c.namespace.clone(), i))
         .collect();
 
+    // A processed node's own unit first: it says more than a link's mismatch would.
+    for node in &composition.processing {
+        if let ProcessingNode::Processed {
+            id,
+            from,
+            metric,
+            unit,
+            ..
+        } = node
+        {
+            let port = SemanticId(format!("{}.{}", from.child, from.port.0));
+            if let Some(source) = children[index[&from.child]]
+                .outputs
+                .iter()
+                .find(|o| o.id == port)
+                .and_then(|o| o.unit.as_ref())
+            {
+                crate::processed_values::check_unit(
+                    &format!(
+                        "processing node {} (of {}.{})",
+                        id.0, from.child, from.port.0
+                    ),
+                    metric,
+                    source,
+                    unit,
+                )?;
+            }
+        }
+    }
+
     // Links: one per input at most, between ports that exist, with agreeing units.
     let qualified = |port: &PortReference| SemanticId(format!("{}.{}", port.child, port.port.0));
     let mut incoming: BTreeMap<(usize, SemanticId), (PortReference, Option<f64>)> = BTreeMap::new();
@@ -661,10 +765,7 @@ pub fn flatten(
     let processing_units: BTreeMap<SemanticId, Unit> = composition
         .processing
         .iter()
-        .map(|node| {
-            let ProcessingNode::Integral { id, unit, .. } = node;
-            (id.clone(), unit.clone())
-        })
+        .map(|node| (node.id().clone(), node.unit().clone()))
         .collect();
     for link in &composition.links {
         let target = &children[index[&link.to.child]];
@@ -746,6 +847,7 @@ pub fn flatten(
         definitions: &[BTreeMap<SemanticId, Expression>],
         incoming: &BTreeMap<(usize, SemanticId), (PortReference, Option<f64>)>,
         index: &BTreeMap<String, usize>,
+        nodes: &[ProcessingNode],
         visiting: &mut Vec<String>,
         memo: &mut BTreeMap<(usize, SemanticId), Expression>,
     ) -> Result<Expression> {
@@ -773,7 +875,10 @@ pub fn flatten(
         for covariate in reads(&expression, "covariate") {
             if let Some((from, scale)) = incoming.get(&(child, covariate.clone())) {
                 if from.child == PROCESSING_NAMESPACE {
-                    values.insert(covariate, scaled(processing_state(&from.port), *scale));
+                    values.insert(
+                        covariate,
+                        scaled(processing_read(nodes, &from.port), *scale),
+                    );
                     continue;
                 }
                 let source = index[&from.child];
@@ -784,6 +889,7 @@ pub fn flatten(
                     definitions,
                     incoming,
                     index,
+                    nodes,
                     visiting,
                     memo,
                 )?;
@@ -810,7 +916,7 @@ pub fn flatten(
         if from.child == PROCESSING_NAMESPACE {
             signals[*target].insert(
                 covariate.clone(),
-                scaled(processing_state(&from.port), *scale),
+                scaled(processing_read(&composition.processing, &from.port), *scale),
             );
             continue;
         }
@@ -823,6 +929,7 @@ pub fn flatten(
             &definitions,
             &incoming,
             &index,
+            &composition.processing,
             &mut visiting,
             &mut memo,
         )?;
@@ -900,11 +1007,119 @@ pub fn flatten(
         }
     }
 
-    // Processing nodes: an integral of an output is a state of its own (stage S5).
+    // Processing nodes: a `v1alpha1` integral of an output is a state of its own (stage S5); a
+    // `processed` node is a processed value of the flattened model (issue #317).
     let mut processing_states = Vec::new();
     let mut processing_outputs = Vec::new();
+    let mut processed_values = Vec::new();
+    let mut processing_records = Vec::new();
     for node in &composition.processing {
-        let ProcessingNode::Integral { id, from, unit } = node;
+        let consumers: Vec<PortReference> = composition
+            .links
+            .iter()
+            .filter(|link| link.from.child == PROCESSING_NAMESPACE && link.from.port == *node.id())
+            .map(|link| link.to.clone())
+            .collect();
+        if let ProcessingNode::Processed {
+            id,
+            from,
+            metric,
+            window,
+            availability,
+            unit,
+            source: estimand,
+        } = node
+        {
+            let port = qualified(from);
+            let output = children[index[&from.child]]
+                .outputs
+                .iter()
+                .find(|o| o.id == port)
+                .ok_or_else(|| {
+                    error(format!(
+                        "processing node {} reads output {}.{}, which child {} does not declare",
+                        id.0, from.child, from.port.0, from.child
+                    ))
+                })?;
+            let label = format!(
+                "processing node {} (of {}.{})",
+                id.0, from.child, from.port.0
+            );
+            let source_unit = output.unit.clone().ok_or_else(|| {
+                error(format!(
+                    "{label}: the output declares no unit, so the metric's unit and threshold \
+                     cannot be checked; declare the output port's unit"
+                ))
+            })?;
+            crate::processed_values::check_unit(&label, metric, &source_unit, unit)?;
+            let flattened = SemanticId(format!("{PROCESSING_NAMESPACE}.{}", id.0));
+            processed_values.push(ProcessedValue {
+                id: flattened.clone(),
+                source: ProcessedSource {
+                    expression: output.expression.clone(),
+                    unit: source_unit.clone(),
+                    estimand: *estimand,
+                    label: Some(port.0.clone()),
+                },
+                metric: (**metric).clone(),
+                window: (**window).clone(),
+                availability: (**availability).clone(),
+                unit: unit.clone(),
+            });
+            processing_outputs.push(OutputPort {
+                id: flattened.clone(),
+                unit: Some(unit.clone()),
+                expression: Expression::Processed {
+                    id: flattened.clone(),
+                },
+            });
+            processing_records.push(ProcessingRecord {
+                id: flattened.0.clone(),
+                kind: node.kind().into(),
+                from: from.clone(),
+                source_unit: Some(source_unit),
+                unit: unit.clone(),
+                meaning: format!(
+                    "the {} of {}.{} over its window, {}",
+                    crate::processed_values::metric_name(metric),
+                    from.child,
+                    from.port.0,
+                    match &**availability {
+                        Availability::AfterWindow { .. } =>
+                            "available from the instant the window closes",
+                        Availability::Reference { .. } =>
+                            "a model-based reference predictor from the source alone under the \
+                             declared regimen, available from the state start",
+                    }
+                ),
+                metric: Some((**metric).clone()),
+                window: Some((**window).clone()),
+                availability: Some((**availability).clone()),
+                consumers,
+            });
+            continue;
+        }
+        let ProcessingNode::Integral { id, from, unit } = node else {
+            continue;
+        };
+        processing_records.push(ProcessingRecord {
+            id: format!("{PROCESSING_NAMESPACE}.{}", id.0),
+            kind: node.kind().into(),
+            from: from.clone(),
+            source_unit: children[index[&from.child]]
+                .outputs
+                .iter()
+                .find(|o| o.id == qualified(from))
+                .and_then(|o| o.unit.clone()),
+            unit: unit.clone(),
+            meaning: "the cumulative integral from the state start, a state that grows with every \
+                      dose (model-composition/v1alpha1)"
+                .into(),
+            metric: None,
+            window: None,
+            availability: None,
+            consumers,
+        });
         let source = index[&from.child];
         let port = qualified(from);
         let output = children[source]
@@ -1185,6 +1400,11 @@ pub fn flatten(
         residual_effects: Vec::new(),
         bounded_variability: Vec::new(),
         frem: None,
+        processed_values: children
+            .iter()
+            .flat_map(|c| c.processed.clone())
+            .chain(processed_values)
+            .collect(),
         interface: (!outputs.is_empty() || !inputs.is_empty())
             .then_some(ModelInterface { inputs, outputs }),
     };
@@ -1202,11 +1422,11 @@ pub fn flatten(
         ))
     })?;
 
-    // Children no link touches, and cycles of children through links (feedback).
-    let linked: BTreeSet<&String> = composition
-        .links
-        .iter()
-        .flat_map(|l| [&l.from.child, &l.to.child])
+    // Children no link touches, and cycles of children through links (feedback). A link from a
+    // processing node starts at the child the node reads.
+    let linked: BTreeSet<String> = child_edges(composition)
+        .into_iter()
+        .flat_map(|(from, to)| [from, to])
         .collect();
     let disconnected = children
         .iter()
@@ -1236,12 +1456,58 @@ pub fn flatten(
         dose_owner: owner,
         disconnected,
         feedback,
-        processing: processing_states
-            .iter()
-            .map(|(s, _, _)| s.0.clone())
-            .collect(),
+        processing: processing_records,
     };
     Ok(FlattenedComposition { package, record })
+}
+
+/// What a link from processing node `id` reads in the flattened model: a `v1alpha1` integral's
+/// state, or a processed value, behind its own availability where the node declares the value
+/// read before its window closes.
+fn processing_read(nodes: &[ProcessingNode], id: &SemanticId) -> Expression {
+    let flattened = SemanticId(format!("{PROCESSING_NAMESPACE}.{}", id.0));
+    match nodes.iter().find(|node| node.id() == id) {
+        Some(ProcessingNode::Processed { availability, .. }) => {
+            let value = Expression::Processed {
+                id: flattened.clone(),
+            };
+            match &**availability {
+                Availability::AfterWindow {
+                    before: BeforeAvailable::Value { value: before },
+                } => Expression::Select {
+                    cmp: crate::SelectComparison::Gt,
+                    lhs: Box::new(Expression::HasProcessed { id: flattened }),
+                    rhs: Box::new(Expression::Constant { value: 0.5 }),
+                    then: Box::new(value),
+                    otherwise: Box::new(Expression::Constant { value: *before }),
+                    smoothing: None,
+                },
+                _ => value,
+            }
+        }
+        _ => processing_state(id),
+    }
+}
+
+/// Each link as an edge between children; a link from a processing node starts at the child
+/// whose output the node reads.
+fn child_edges(composition: &ModelComposition) -> Vec<(String, String)> {
+    composition
+        .links
+        .iter()
+        .map(|link| {
+            let from = if link.from.child == PROCESSING_NAMESPACE {
+                composition
+                    .processing
+                    .iter()
+                    .find(|node| *node.id() == link.from.port)
+                    .map_or_else(|| link.from.child.clone(), |node| node.from().child.clone())
+            } else {
+                link.from.child.clone()
+            };
+            (from, link.to.child.clone())
+        })
+        .collect()
 }
 
 /// The state of processing node `id` in the flattened model.
@@ -1282,13 +1548,14 @@ fn child_cycles(composition: &ModelComposition) -> Vec<Vec<String>> {
         .iter()
         .map(|c| c.namespace.clone())
         .collect();
+    let edges = child_edges(composition);
     let reach = |from: &str| -> BTreeSet<String> {
         let mut seen = BTreeSet::new();
         let mut stack = vec![from.to_string()];
         while let Some(node) = stack.pop() {
-            for link in &composition.links {
-                if link.from.child == node && seen.insert(link.to.child.clone()) {
-                    stack.push(link.to.child.clone());
+            for (source, target) in &edges {
+                if *source == node && seen.insert(target.clone()) {
+                    stack.push(target.clone());
                 }
             }
         }

@@ -51,7 +51,8 @@ fn another_schema_version_is_refused_by_name() {
     let message = rejection(&document);
     assert!(
         message.contains("unsupported model-composition schema mantra.model-composition/v0")
-            && message.contains("expected mantra.model-composition/v1alpha1"),
+            && message.contains("expected mantra.model-composition/v1alpha2")
+            && message.contains("mantra.model-composition/v1alpha1, read with its own meaning"),
         "{message}"
     );
 }

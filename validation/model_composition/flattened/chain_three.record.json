@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.composition-record/v1alpha1",
+  "schema_version": "mantra.composition-record/v1alpha2",
   "composition": "chain-three",
   "composition_hash": "d75167430e9fbf325d74266da2630c871e34eebe088121c3986c7e1ece834c01",
   "flattened_hash": "9189211f5fa10b2b4138b264002421bc0743254bf3a62189777d240b9c5e1344",

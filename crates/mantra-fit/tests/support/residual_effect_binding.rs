@@ -156,6 +156,7 @@ pub fn binding_model(cl: f64, v: f64, sigma_prop: f64, omega_cl: f64) -> Scienti
         random_effect_transforms: Vec::new(),
         bounded_variability: Vec::new(),
         frem: None,
+        processed_values: Vec::new(),
         residual_effects: vec![ResidualEffectBinding {
             id: SemanticId("ROG_SIGMA_PROP".into()),
             scale: SemanticId("SIGMA_PROP".into()),

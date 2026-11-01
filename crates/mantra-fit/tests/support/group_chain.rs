@@ -190,6 +190,7 @@ pub fn group_chain_model(
         residual_effects: Vec::new(),
         bounded_variability: Vec::new(),
         frem: None,
+        processed_values: Vec::new(),
         dose_values: None,
         population_mixture: None,
         gauss_hermite_cohort: None,

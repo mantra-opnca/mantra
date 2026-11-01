@@ -228,6 +228,9 @@ impl Checker<'_> {
                 }
             }
             E::HasTimeAnchor { .. } => dimensionless,
+            // A processed value's unit is its declaration's, checked when it compiles (issue #317).
+            E::Processed { .. } => Ty::Free,
+            E::HasProcessed { .. } => dimensionless,
             E::Dt | E::Summary { .. } | E::Covariate { .. } => {
                 if let E::Covariate { id } = expression {
                     self.notes.insert(format!(

@@ -183,6 +183,9 @@ pub const NODES: &[Node] = &[
         fields: &[("clock", E), ("period", S), ("origin", S), ("range", S)],
     },
     leaf!("has_covariate_occurred"),
+    // A processed value (issue #317), named by its id.
+    leaf!("processed"),
+    leaf!("has_processed"),
     Node {
         op: "categorical_covariate_equals",
         positional: &["id", "value"],

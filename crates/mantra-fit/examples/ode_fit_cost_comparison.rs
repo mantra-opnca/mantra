@@ -68,6 +68,7 @@ fn base_model(cl: f64, omega: f64, sigma_add: f64) -> ScientificModel {
         residual_effects: Vec::new(),
         bounded_variability: Vec::new(),
         frem: None,
+        processed_values: Vec::new(),
         dose_values: None,
         population_mixture: None,
         gauss_hermite_cohort: None,

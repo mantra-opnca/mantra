@@ -244,6 +244,7 @@ fn build_model(group_blocks: Vec<RandomEffectBlock>) -> ExecutableModelPlan {
         residual_effects: Vec::new(),
         bounded_variability: Vec::new(),
         frem: None,
+        processed_values: Vec::new(),
         dose_values: None,
         population_mixture: None,
         gauss_hermite_cohort: None,
