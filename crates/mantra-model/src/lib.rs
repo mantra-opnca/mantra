@@ -29,6 +29,7 @@ pub use mammillary_backend::{
     ANALYTICAL_PERIPHERAL_LIMIT,
 };
 pub mod mbma;
+pub mod metric_contract;
 pub mod mu_reference;
 #[cfg(test)]
 mod positive_zero;

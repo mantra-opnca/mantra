@@ -9,6 +9,16 @@ mod c_runtime_math;
 pub mod math;
 pub mod units;
 
+/// The scientific administration route of a canonical dose. Whether an IV dose is
+/// instantaneous or finite-duration is determined by its common amount/rate/duration
+/// fields, not by a different event kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DoseAdministration {
+    Iv,
+    Extravascular,
+}
+
 #[derive(
     Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
 )]

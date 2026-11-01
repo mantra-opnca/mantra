@@ -1,6 +1,6 @@
 //! Canonical long-form event representation and deterministic compilation.
 
-pub use mantra_types::{CensoringDirection, CensoringLimits};
+pub use mantra_types::{CensoringDirection, CensoringLimits, DoseAdministration};
 use mantra_types::{Diagnostic, MantraError, Result, SemanticId, Status, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -26,16 +26,6 @@ pub const DATA_BINDING_SCHEMA: &str = "mantra.data-binding/v1alpha2";
 /// Read-only binding input: v1alpha2 without series or dose-tag column bindings.
 pub const PREVIOUS_DATA_BINDING_SCHEMA: &str = "mantra.data-binding/v1alpha1";
 pub const DATA_BINDING_REPORT_SCHEMA: &str = "mantra.data-binding-report/v1alpha2";
-
-/// The scientific administration route of a canonical dose. Whether an IV dose is
-/// instantaneous or finite-duration is determined by its common amount/rate/duration
-/// fields, not by a different event kind.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum DoseAdministration {
-    Iv,
-    Extravascular,
-}
 
 fn default_dose_administration_iv() -> DoseAdministration {
     DoseAdministration::Iv
