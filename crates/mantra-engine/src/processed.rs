@@ -80,6 +80,12 @@ impl<T: DualNumber> Snapshot<T> {
     }
 }
 
+/// A reference value's solve at the loop's own derivative order: the predictions' carriers of
+/// a reference model on a synthetic subject, with the subject's own parameter and covariate
+/// slots.
+pub(crate) type ReferenceSolve<'a, T> = dyn FnMut(&ExecutableModelPlan, &SubjectEvents, &BTreeMap<SemanticId, T>) -> Result<Vec<T>>
+    + 'a;
+
 /// A value-only branch: the compartments at each of `targets` (ascending, none before the
 /// snapshot's time) of the solve restarted from a snapshot.
 pub(crate) type ValueBranch<'a> =
@@ -88,6 +94,8 @@ pub(crate) type ValueBranch<'a> =
 #[derive(Debug, Clone)]
 struct Tracked<T> {
     index: usize,
+    /// The model's own compartments, before the hidden quadratures.
+    declared: usize,
     window: Window,
     /// The state at the start before any record there acted on it.
     before_start: Option<Snapshot<T>>,
@@ -186,6 +194,31 @@ pub(crate) fn resolve_window(
     };
     let last = subject.events.last().map_or(f64::NEG_INFINITY, |r| r.time);
     let mut cycle_starts = Vec::new();
+    // A window cut at the administration instant of a dose whose lag the model supplies moves
+    // with the parameters: its edge would need a moving switch of the window. Refused by name.
+    if let ProcessedWindow::Anchored { anchor, .. }
+    | ProcessedWindow::AnchorInterval { anchor, .. } = &value.declaration.window
+    {
+        let administration = matches!(
+            anchor,
+            mantra_model::clocks::TimeAnchor::Dose {
+                basis: mantra_model::clocks::DoseAnchorBasis::Administration,
+                ..
+            } | mantra_model::clocks::TimeAnchor::InfusionStart { .. }
+                | mantra_model::clocks::TimeAnchor::InfusionEnd { .. }
+        );
+        let moving = ["lag", "rate", "duration"]
+            .iter()
+            .any(|field| mantra_model::clocks::model_sources_dose_field(&model.model, field));
+        if administration && moving {
+            return Err(MantraError::Unsupported(format!(
+                "{label}: its window is cut at a dose's administration instant, and the model \
+                 supplies the dose's lag, rate or duration, so the window's edge moves with the \
+                 parameters; a window with a moving edge is not supported (issue #317): anchor it \
+                 on the dose record (`basis: record`) or supply the lag as data"
+            )));
+        }
+    }
     let window = match &value.declaration.window {
         ProcessedWindow::Literal {
             start,
@@ -312,15 +345,38 @@ impl<T: DualNumber> SubjectProcessed<T> {
         breakpoints: &mut Vec<SeriesCovariateBreakpoint>,
         dimension: usize,
         carriers: bool,
+        reference: &mut ReferenceSolve<'_, T>,
     ) -> Result<Self> {
         let mut tracked = Vec::new();
+        let declared = model.kernel.compartment_names().len();
         for (index, value) in model.processed.iter().enumerate() {
             let id = value.id();
-            if let Availability::Reference { .. } = value.declaration.availability {
-                return Err(MantraError::Unsupported(format!(
-                    "{}: a reference value is not evaluated yet (issue #317)",
-                    value.label()
-                )));
+            if let (Availability::Reference { regimen }, Some(plan)) =
+                (&value.declaration.availability, &value.reference)
+            {
+                let events = reference_events(model, subject, value, regimen, plan.cycles)?;
+                let mut slots = fixed.clone();
+                slots.insert(
+                    SemanticId("__reference_sigma".into()),
+                    T::constant(1.0, dimension),
+                );
+                let carriers = reference(&plan.plan, &events, &slots).map_err(|e| {
+                    MantraError::Numerical(format!(
+                        "subject {}: {} (a model-based reference predictor): {e}",
+                        subject.subject.0,
+                        value.label()
+                    ))
+                })?;
+                let carrier = carriers.into_iter().next().ok_or_else(|| {
+                    MantraError::Numerical(format!(
+                        "subject {}: {} has no reference value",
+                        subject.subject.0,
+                        value.label()
+                    ))
+                })?;
+                fixed.insert(pv::value_slot(id), carrier);
+                fixed.insert(pv::available_slot(id), T::constant(1.0, dimension));
+                continue;
             }
             let (window, cycle_starts) = resolve_window(model, subject, value)?;
             fixed.insert(pv::value_slot(id), T::constant(0.0, dimension));
@@ -379,6 +435,7 @@ impl<T: DualNumber> SubjectProcessed<T> {
             });
             tracked.push(Tracked {
                 index,
+                declared,
                 window,
                 before_start: None,
                 boundaries: Vec::new(),
@@ -421,7 +478,10 @@ impl<T: DualNumber> SubjectProcessed<T> {
             if tracked.cycle_starts.contains(&time) {
                 tracked.cycle_states.push((
                     time,
-                    before.compartments.iter().map(DualNumber::value).collect(),
+                    before.compartments[..tracked.declared]
+                        .iter()
+                        .map(DualNumber::value)
+                        .collect(),
                 ));
             }
             if !tracked.open && time == tracked.window.start {
@@ -1557,4 +1617,130 @@ impl<T: DualNumber> Points<'_, '_, T> {
         }
         Ok(total)
     }
+}
+
+/// The synthetic subject a reference value is solved on: `cycles` cycles of its regimen from
+/// time zero, each starting with an occurrence of the reference cycle series (valued with the
+/// period), its doses at their offsets (a `from_dose` dose the subject's selected dose record,
+/// with its amount, route, rate or duration, bioavailability and data lag, untagged), and one
+/// observation of the reference endpoint after the last cycle.
+fn reference_events(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    value: &CompiledProcessedValue,
+    regimen: &pv::ReferenceRegimen,
+    cycles: usize,
+) -> Result<SubjectEvents> {
+    use serde_json::json;
+    let label = value.label();
+    let reader = crate::clocks::AnchorReader {
+        op: "processed".into(),
+        describe: format!("the reference regimen of {label}"),
+    };
+    let mut doses = Vec::new();
+    for dose in &regimen.cycle {
+        let record = match dose {
+            pv::ReferenceDose::Declared {
+                offset,
+                administration,
+                amount,
+                rate,
+                duration,
+                lag,
+                bioavailability,
+            } => {
+                let mut record = json!({"kind": "dose", "administration": administration,
+                                        "amount": amount});
+                for (key, field) in [
+                    ("rate", rate),
+                    ("duration", duration),
+                    ("lag", lag),
+                    ("bioavailability", bioavailability),
+                ] {
+                    if let Some(v) = field {
+                        record[key] = json!(v);
+                    }
+                }
+                (*offset, record)
+            }
+            pv::ReferenceDose::FromDose {
+                offset,
+                anchor,
+                select,
+            } => {
+                // The same selection a window's anchor makes, over the subject's dose records.
+                let instants =
+                    crate::clocks::anchor_instants(model, subject, anchor, *select, &reader)?;
+                let (_, at) = selected(&instants, *select).ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "subject {}: {label}'s reference dose is taken from a dose record the \
+                         subject does not have (it has {} matching) (issue #317)",
+                        subject.subject.0,
+                        instants.len()
+                    ))
+                })?;
+                let record = subject
+                    .events
+                    .iter()
+                    .find(|r| r.time == at && matches!(r.event, EventKind::Dose { .. }))
+                    .ok_or_else(|| {
+                        MantraError::Validation(format!(
+                            "subject {}: {label}'s reference dose at {at} is not a dose record",
+                            subject.subject.0
+                        ))
+                    })?;
+                let mut event = serde_json::to_value(&record.event)
+                    .map_err(|e| MantraError::Serialization(e.to_string()))?;
+                if let Some(map) = event.as_object_mut() {
+                    map.remove("tags");
+                }
+                (*offset, event)
+            }
+        };
+        doses.push(record);
+    }
+    let mut records = Vec::new();
+    for cycle in 0..cycles {
+        let start = cycle as f64 * regimen.period;
+        records.push(json!({"time": start, "order": 0, "kind": "series_event",
+                            "series": pv::REFERENCE_CYCLE_SERIES, "value": regimen.period}));
+        for (offset, dose) in &doses {
+            let mut dose = dose.clone();
+            dose["time"] = json!(start + offset);
+            dose["order"] = json!(1);
+            records.push(dose);
+        }
+    }
+    records.push(
+        json!({"time": (cycles as f64 + 0.5) * regimen.period, "kind": "observation",
+                        "value": 0.0, "endpoint": pv::REFERENCE_ENDPOINT}),
+    );
+    records.sort_by(|a, b| {
+        a["time"]
+            .as_f64()
+            .unwrap_or(0.0)
+            .total_cmp(&b["time"].as_f64().unwrap_or(0.0))
+    });
+    let records: Vec<serde_json::Value> = records
+        .into_iter()
+        .enumerate()
+        .map(|(row, mut record)| {
+            record["subject"] = json!(subject.subject.0);
+            record["source_row"] = json!(row);
+            record
+        })
+        .collect();
+    let document: mantra_data::CanonicalEventDocument = serde_json::from_value(json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "series": [{"id": pv::REFERENCE_CYCLE_SERIES,
+                    "value": {"type": "numeric", "unit": "1", "lower": 0.0},
+                    "missingness": {"policy": "forbidden"}}],
+        "records": records
+    }))
+    .map_err(|e| MantraError::Validation(format!("{label}: the reference regimen: {e}")))?;
+    mantra_data::compile_event_document(&document)?
+        .subjects
+        .into_iter()
+        .next()
+        .ok_or_else(|| MantraError::Validation(format!("{label}: the reference regimen is empty")))
 }

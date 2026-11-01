@@ -4780,6 +4780,18 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
     );
     let mut jumps =
         crate::switch_jumps::Jumps::resolve(model, subject, &mut fixed, random, &mut breakpoints)?;
+    // Issue #317: a reference value is this solve, at this order, of its own model.
+    let mut reference = |plan: &ExecutableModelPlan,
+                         events: &SubjectEvents,
+                         slots: &BTreeMap<SemanticId, ForwardValue>|
+     -> Result<Vec<ForwardValue>> {
+        Ok(simulate_subject_ode_forward_integrating(
+            plan, events, slots, random, value_only, solver, None, None,
+        )?
+        .into_iter()
+        .map(|(_, carrier)| carrier)
+        .collect())
+    };
     // Issue #317: the subject's processed values, evaluated inside this solve.
     let mut processed = crate::processed::SubjectProcessed::resolve(
         model,
@@ -4788,6 +4800,7 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
         &mut breakpoints,
         dimension,
         !value_only,
+        &mut reference,
     )?;
     let processed_random: BTreeMap<SemanticId, ForwardValue> = random
         .iter()
@@ -9427,6 +9440,18 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
     apply_due(&mut breakpoints, &mut fixed, state.time);
     let mut jumps =
         crate::switch_jumps::Jumps::resolve(model, subject, &mut fixed, random, &mut breakpoints)?;
+    // Issue #317: a reference value is this solve, at this order, of its own model.
+    let mut reference = |plan: &ExecutableModelPlan,
+                         events: &SubjectEvents,
+                         slots: &BTreeMap<SemanticId, SecondOrderDual>|
+     -> Result<Vec<SecondOrderDual>> {
+        Ok(simulate_subject_ode_forward_second_order_probing(
+            plan, events, slots, random, solver, order, None,
+        )?
+        .into_iter()
+        .map(|(_, carrier)| carrier)
+        .collect())
+    };
     // Issue #317: the subject's processed values, evaluated inside this solve.
     let mut processed = crate::processed::SubjectProcessed::resolve(
         model,
@@ -9435,6 +9460,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
         &mut breakpoints,
         dimension,
         true,
+        &mut reference,
     )?;
     let processed_random: BTreeMap<SemanticId, ForwardValue> = random
         .iter()
@@ -12127,6 +12153,18 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
     apply_due(&mut breakpoints, &mut fixed, state.time);
     let mut jumps =
         crate::switch_jumps::Jumps::resolve(model, subject, &mut fixed, random, &mut breakpoints)?;
+    // Issue #317: a reference value is this solve, at this order, of its own model.
+    let mut reference = |plan: &ExecutableModelPlan,
+                         events: &SubjectEvents,
+                         slots: &BTreeMap<SemanticId, HigherOrderDual>|
+     -> Result<Vec<HigherOrderDual>> {
+        Ok(
+            simulate_subject_ode_forward_higher_order(plan, events, slots, random, solver)?
+                .into_iter()
+                .map(|(_, carrier)| carrier)
+                .collect(),
+        )
+    };
     // Issue #317: the subject's processed values, evaluated inside this solve.
     let mut processed = crate::processed::SubjectProcessed::resolve(
         model,
@@ -12135,6 +12173,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
         &mut breakpoints,
         dimension,
         true,
+        &mut reference,
     )?;
     let processed_random: BTreeMap<SemanticId, ForwardValue> = random
         .iter()

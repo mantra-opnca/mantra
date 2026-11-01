@@ -421,3 +421,154 @@ fn a_processed_value_agrees_with_the_metrics_report_over_the_same_window() {
         );
     }
 }
+
+fn reference(id: &str, metric: Value, end: f64, regimen: Value, unit: &str) -> Value {
+    let mut value = processed(
+        id,
+        metric,
+        json!({"kind": "literal", "start": 0.0, "end": end,
+               "start_side": "after", "end_side": "before"}),
+        unit,
+    );
+    value["availability"] = json!({"kind": "reference", "regimen": regimen});
+    value
+}
+
+fn steady_state(maximum_cycles: usize) -> Value {
+    json!({"cycle": [{"kind": "declared", "offset": 0.0, "administration": "iv", "amount": 100.0}],
+           "period": 12.0,
+           "burn_in": {"kind": "periodic_convergence", "absolute_tolerance": 1e-9,
+                       "relative_tolerance": 1e-9, "consecutive_cycles": 2,
+                       "maximum_cycles": maximum_cycles}})
+}
+
+#[test]
+fn a_reference_regimen_is_its_steady_state_from_the_state_start() {
+    let values = vec![
+        reference(
+            "CAVGSS",
+            json!({"kind": "time_weighted_average"}),
+            12.0,
+            steady_state(80),
+            "mg/L",
+        ),
+        reference(
+            "CMAXSS",
+            json!({"kind": "maximum"}),
+            12.0,
+            steady_state(80),
+            "mg/L",
+        ),
+        reference(
+            "TROUGHSS",
+            json!({"kind": "value_at_time", "time": 12.0, "event_side": "before"}),
+            12.0,
+            steady_state(80),
+            "mg/L",
+        ),
+        // The subject's own first dose, given once: its AUC over the first 12 h.
+        reference(
+            "AUCFIRST",
+            json!({"kind": "integral"}),
+            12.0,
+            json!({"cycle": [{"kind": "from_dose", "offset": 0.0,
+                              "anchor": {"kind": "dose", "basis": "record"}, "select": "first"}],
+                   "period": 12.0, "burn_in": {"kind": "fixed_cycles", "count": 1}}),
+            "mg.h/L",
+        ),
+    ];
+    let mut document = model(values);
+    // Read unguarded: a reference value is available from the state start.
+    for (k, id) in ["CAVGSS", "CMAXSS", "TROUGHSS", "AUCFIRST"]
+        .iter()
+        .enumerate()
+    {
+        document["scientific_model"]["interface"]["outputs"][k]["expression"] =
+            json!({"op": "processed", "id": id});
+    }
+    let plan = compile(&document).unwrap();
+    let ids = ["CAVGSS", "CMAXSS", "TROUGHSS", "AUCFIRST"];
+    let mut records =
+        vec![json!({"time": 0.0, "kind": "dose", "administration": "iv", "amount": 200.0})];
+    records.extend(ids.iter().map(|id| observation(1.0, id)));
+    let got = predictions(&plan, &subject_of(records.clone()));
+    let accumulation = 1.0 / (1.0 - math::exp(-K * 12.0));
+    let expected = [
+        100.0 / (2.0 * 12.0),
+        C0 * accumulation,
+        C0 * math::exp(-K * 12.0) * accumulation,
+        2.0 * single_integral(0.0, 12.0),
+    ];
+    for ((id, value), want) in ids.iter().zip(&got).zip(expected) {
+        assert_rel(*value, want, 1e-6);
+        let _ = id;
+    }
+    // d Cavg_ss / d eta_CL = -Cavg_ss: the steady state's derivative, not one cycle's.
+    let rows = mantra_engine::simulate_subject_with_sensitivities(
+        &plan,
+        &subject_of(records),
+        &[0.0],
+        GenericOdeSolverPolicy::default(),
+    )
+    .unwrap();
+    assert_rel(rows[0].eta_derivatives[0], -expected[0], 1e-5);
+    assert_rel(
+        rows[3].eta_derivatives[0],
+        {
+            // d/deta of 2 C0/k (1 - exp(-12k)), k = 0.2 exp(eta).
+            let k = K;
+            2.0 * C0 * (-(1.0 - math::exp(-12.0 * k)) / k + 12.0 * math::exp(-12.0 * k))
+        },
+        1e-5,
+    );
+}
+
+#[test]
+fn a_steady_state_that_is_not_reached_is_refused_by_name() {
+    let values = vec![reference(
+        "CAVGSS",
+        json!({"kind": "time_weighted_average"}),
+        12.0,
+        steady_state(3),
+        "mg/L",
+    )];
+    let plan = compile(&model(values)).unwrap();
+    let subject = subject_of(vec![dose(0.0), observation(30.0, "CAVGSS")]);
+    let error = simulate_subject(&plan, &subject, &[0.0], GenericOdeSolverPolicy::default())
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("steady_state_not_reached"), "{error}");
+    assert!(error.contains("model-based reference predictor"), "{error}");
+}
+
+#[test]
+fn a_window_whose_edge_moves_with_a_model_lag_is_refused_by_name() {
+    let values = vec![processed(
+        "AUC24",
+        json!({"kind": "integral"}),
+        json!({"kind": "anchored", "anchor": {"kind": "dose", "basis": "administration"},
+               "select": "first", "start_offset": 0.0, "end_offset": 24.0,
+               "start_side": "after", "end_side": "before"}),
+        "mg.h/L",
+    )];
+    let mut document = model(values);
+    let scientific = &mut document["scientific_model"];
+    scientific["parameters"].as_array_mut().unwrap().push(json!(
+        {"id": "LAG", "value": 0.5, "unit": {"symbol": "h"}, "domain": "positive", "role": "structural"}));
+    scientific["individual_parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!(
+        {"id": "LAG_i", "unit": {"symbol": "h"}, "expression": {"op": "fixed", "id": "LAG"}}));
+    scientific["components"][0]["dosing"]["iv"]["dose_values"] =
+        json!({"lag": {"source": "individual", "id": "LAG_i"}});
+    let plan = compile(&document).unwrap();
+    let subject = subject_of(vec![dose(0.0), observation(30.0, "AUC24")]);
+    let error = simulate_subject(&plan, &subject, &[0.0], GenericOdeSolverPolicy::default())
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("window with a moving edge is not supported"),
+        "{error}"
+    );
+}

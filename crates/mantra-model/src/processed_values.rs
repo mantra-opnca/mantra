@@ -70,6 +70,8 @@ pub fn quadratures(model: &crate::ScientificModel) -> Vec<(SemanticId, Expressio
     model
         .processed_values
         .iter()
+        // A reference value is solved in its own model, which has its own quadrature.
+        .filter(|value| matches!(value.availability, Availability::AfterWindow { .. }))
         .filter(|value| metric_class(&value.metric).is_ok_and(needs_quadrature))
         .map(|value| {
             (
@@ -884,6 +886,250 @@ pub struct CompiledProcessedValue {
     /// value outside a branch on its own `has_processed`: a record of one before the value is
     /// available is refused per subject.
     pub unguarded_endpoints: Vec<usize>,
+    /// A reference value's own model: the source's states alone under its regimen.
+    pub reference: Option<ReferencePlan>,
+}
+
+/// The series whose occurrences start a reference regimen's cycles, each valued with the period.
+pub const REFERENCE_CYCLE_SERIES: &str = "__reference_cycle";
+/// The processed value a reference model computes, over the analysed cycle.
+pub const REFERENCE_VALUE: &str = "__reference";
+/// The steady-state certificate a reference model checks at its final cycle starts.
+pub const REFERENCE_CERTIFICATE: &str = "__reference_certificate";
+/// The endpoint a reference model's value is read through.
+pub const REFERENCE_ENDPOINT: &str = "__reference_endpoint";
+
+/// The model a reference value is solved in (issue #317): the states the source depends on,
+/// their dynamics and dose route, and the value itself as an ordinary processed value of it, over
+/// the analysed cycle of the regimen, with the steady-state certificate where the regimen
+/// declares one. The engine solves it per subject before the subject's own solve, at the same
+/// derivative order, and the value is available from the state start.
+#[derive(Debug, Clone)]
+pub struct ReferencePlan {
+    pub model: crate::ScientificModel,
+    pub plan: std::sync::Arc<crate::ExecutableModelPlan>,
+    /// How many cycles run: a fixed count, or `maximum_cycles` of a convergence test (so the
+    /// value is one smooth function of the parameters, never one that switches cycle where the
+    /// test first passes).
+    pub cycles: usize,
+    pub period: f64,
+}
+
+impl PartialEq for ReferencePlan {
+    fn eq(&self, other: &Self) -> bool {
+        self.model == other.model && self.cycles == other.cycles && self.period == other.period
+    }
+}
+
+/// The reference model of `value` in `model` (issue #317).
+fn reference_plan(
+    model: &crate::ScientificModel,
+    value: &ProcessedValue,
+    regimen: &ReferenceRegimen,
+    upstream: &BTreeSet<SemanticId>,
+    label: &str,
+) -> Result<ReferencePlan> {
+    if model.population_mixture.is_some()
+        || model.frem.is_some()
+        || model
+            .random_effects
+            .iter()
+            .any(|block| !block.level.is_subject())
+    {
+        return Err(MantraError::Unsupported(format!(
+            "{label}: a reference value is solved for a subject-level model without a mixture or \
+             FREM covariates (issue #317)"
+        )));
+    }
+    let crate::StructuralComponent::GenericOde {
+        id,
+        compartments,
+        derivatives,
+        dosing,
+        initial_state,
+        state_units,
+    } = &model.components[0]
+    else {
+        unreachable!("processed values compile on a generic_ode only");
+    };
+    let mut routed = Vec::new();
+    fn collect(value: &serde_json::Value, out: &mut Vec<String>) {
+        match value {
+            serde_json::Value::Object(map) => {
+                for (key, child) in map {
+                    if matches!(
+                        key.as_str(),
+                        "dose_compartment" | "compartment" | "target_compartment"
+                    ) {
+                        if let Some(name) = child.as_str() {
+                            out.push(name.to_string());
+                        }
+                    }
+                    collect(child, out);
+                }
+            }
+            serde_json::Value::Array(items) => items.iter().for_each(|i| collect(i, out)),
+            _ => {}
+        }
+    }
+    collect(
+        &serde_json::to_value(dosing).unwrap_or_default(),
+        &mut routed,
+    );
+    if let Some(outside) = routed
+        .iter()
+        .find(|c| !upstream.contains(&SemanticId((*c).clone())))
+    {
+        return Err(MantraError::Unsupported(format!(
+            "{label}: the reference regimen's doses enter compartment {outside}, which the source \
+             does not depend on, so they would never reach it (issue #317)"
+        )));
+    }
+    let keep: Vec<usize> = compartments
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| upstream.contains(*c))
+        .map(|(k, _)| k)
+        .collect();
+    let mut reduced = model.clone();
+    reduced.components = vec![crate::StructuralComponent::GenericOde {
+        id: id.clone(),
+        compartments: keep.iter().map(|&k| compartments[k].clone()).collect(),
+        derivatives: keep.iter().map(|&k| derivatives[k].clone()).collect(),
+        dosing: dosing.clone(),
+        initial_state: initial_state
+            .iter()
+            .filter(|(c, _)| upstream.contains(*c))
+            .map(|(c, v)| (c.clone(), v.clone()))
+            .collect(),
+        state_units: state_units
+            .iter()
+            .filter(|(c, _)| upstream.contains(*c))
+            .map(|(c, v)| (c.clone(), v.clone()))
+            .collect(),
+    }];
+    // An individual parameter that reads a state outside the subsystem has no value in it.
+    let outside: BTreeSet<SemanticId> = compartments
+        .iter()
+        .filter(|c| !upstream.contains(*c))
+        .cloned()
+        .collect();
+    reduced.individual_parameters.retain(|parameter| {
+        crate::expression_leaf_ids(&parameter.expression, "state")
+            .iter()
+            .all(|state| !outside.contains(state))
+    });
+    let sigma = SemanticId("__reference_sigma".into());
+    reduced
+        .parameters
+        .retain(|p| p.role != crate::ParameterRole::Residual);
+    reduced.parameters.push(crate::PopulationParameter {
+        id: sigma.clone(),
+        value: 1.0,
+        unit: value.unit.clone(),
+        domain: crate::ParameterDomain::Positive,
+        role: crate::ParameterRole::Residual,
+    });
+    let cycles = match regimen.burn_in {
+        BurnInPolicy::FixedCycles { count } => count,
+        BurnInPolicy::PeriodicConvergence { maximum_cycles, .. } => maximum_cycles,
+    };
+    let ProcessedWindow::Literal {
+        start,
+        end,
+        start_side,
+        end_side,
+    } = value.window
+    else {
+        unreachable!("a reference window is literal (validated)");
+    };
+    let mut values = vec![ProcessedValue {
+        id: SemanticId(REFERENCE_VALUE.into()),
+        source: value.source.clone(),
+        metric: value.metric.clone(),
+        window: ProcessedWindow::Anchored {
+            anchor: TimeAnchor::Marker {
+                series: REFERENCE_CYCLE_SERIES.into(),
+            },
+            select: AnchorSelect::Index {
+                index: cycles as u32,
+            },
+            start_offset: start,
+            end_offset: end,
+            start_side,
+            end_side,
+        },
+        availability: Availability::AfterWindow {
+            before: BeforeAvailable::Refused,
+        },
+        unit: value.unit.clone(),
+    }];
+    if let BurnInPolicy::PeriodicConvergence {
+        absolute_tolerance,
+        relative_tolerance,
+        consecutive_cycles,
+        ..
+    } = regimen.burn_in
+    {
+        values.push(ProcessedValue {
+            id: SemanticId(REFERENCE_CERTIFICATE.into()),
+            source: value.source.clone(),
+            // The certificate is the test at the cycle starts; its value is never read.
+            metric: MetricKind::ValueAtTime {
+                time: 0.0,
+                event_side: Some(EventSide::After),
+            },
+            window: ProcessedWindow::RegimenCycle {
+                series: REFERENCE_CYCLE_SERIES.into(),
+                cycle: cycles as u32,
+                steady_state: Some(SteadyStateCheck {
+                    absolute_tolerance,
+                    relative_tolerance,
+                    consecutive_cycles,
+                }),
+                start_side: EventSide::After,
+                end_side: EventSide::Before,
+            },
+            availability: Availability::AfterWindow {
+                before: BeforeAvailable::Refused,
+            },
+            unit: value.source.unit.clone(),
+        });
+    }
+    let output = SemanticId("__reference_out".into());
+    reduced.processed_values = values;
+    reduced.endpoints = vec![crate::Endpoint {
+        id: SemanticId(REFERENCE_ENDPOINT.into()),
+        component: id.clone(),
+        prediction: crate::PredictionSource::Output { id: output.clone() },
+        likelihood: serde_json::from_value(serde_json::json!({
+            "kind": "additive_normal", "sigma_add": sigma.0
+        }))
+        .map_err(|e| MantraError::Validation(e.to_string()))?,
+        unit: None,
+    }];
+    reduced.interface = Some(crate::ModelInterface {
+        inputs: Vec::new(),
+        outputs: vec![crate::OutputPort {
+            id: output,
+            unit: Some(value.unit.clone()),
+            expression: Expression::Processed {
+                id: SemanticId(REFERENCE_VALUE.into()),
+            },
+        }],
+    });
+    let plan = reduced.compile().map_err(|e| {
+        MantraError::Validation(format!(
+            "{label}: its reference model (the source's states alone under the regimen) does \
+             not compile: {e}"
+        ))
+    })?;
+    Ok(ReferencePlan {
+        model: reduced,
+        plan: std::sync::Arc::new(plan),
+        cycles,
+        period: regimen.period,
+    })
 }
 
 impl CompiledProcessedValue {
@@ -1070,7 +1316,8 @@ pub fn compile(
                 break;
             }
         }
-        if matches!(value.availability, Availability::Reference { .. }) {
+        let mut reference = None;
+        if let Availability::Reference { regimen } = &value.availability {
             if let Some(other) = upstream_processed.iter().next() {
                 return Err(MantraError::Validation(format!(
                     "{label}: a reference value is solved before the subject's own trajectory, but \
@@ -1079,6 +1326,7 @@ pub fn compile(
                     other.0
                 )));
             }
+            reference = Some(reference_plan(model, value, regimen, &upstream, &label)?);
         }
         let quadrature = quadrature_ids
             .iter()
@@ -1095,6 +1343,7 @@ pub fn compile(
             class,
             quadrature,
             unguarded_endpoints,
+            reference,
             implied_time,
             upstream_states: compartments
                 .iter()
