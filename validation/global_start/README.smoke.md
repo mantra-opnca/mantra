@@ -3,7 +3,7 @@
 > **Smoke slice.** This page is the reduced run of this study at the current tree, rewritten by `just validation`. The full study is [`README.md`](README.md), regenerated on demand by `just global-start-full`; a smoke run never writes it.
 
 <!-- provenance:start -->
-The study was computed at `dcc9938084` (`smoke` tier).
+The study was computed at a working tree based at `82fd756ff6` with uncommitted changes to the code (`smoke` tier).
 <!-- provenance:end -->
 
 <!-- figure:start -->
@@ -88,9 +88,9 @@ The same searches with no polish: the result is the search's best candidate, and
 <!-- threads:start -->
 | Search (S3: 120 candidates, unpolished; multistart: 5 starts, each fitted) | Threads | Result and archive bitwise equal | SHA-256 (prefix) |
 |---|---|---|---|
-| `cma-es` | 1 vs 4 | yes | `dd1273edde7ec3b7` |
-| `gage` | 1 vs 4 | yes | `c290c013e8e77135` |
-| `multistart` | 1 vs 4 | yes | `ef0d0aec3aad5a69` |
+| `cma-es` | 1 vs 4 | yes | `4320c28a2c70ceed` |
+| `gage` | 1 vs 4 | yes | `552fe9ffeeecc492` |
+| `multistart` | 1 vs 4 | yes | `11bdd2a429888b53` |
 <!-- threads:end -->
 
 <!-- evidence-tier: smoke -->

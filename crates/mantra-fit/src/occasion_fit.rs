@@ -1292,11 +1292,11 @@ default; omega/pi fallback step {fallback_step:e})"
         ),
         &mut boundary_diagnostics,
     );
-    let model_id = model.model.id.0.clone();
+    let fitted_hash = mantra_model::scientific_model_semantic_hash(&model.model)?;
     let diagnostics = mantra_engine::compute_population_diagnostics_for_occasion_block(
         &model,
         population,
-        &model_id,
+        &fitted_hash,
         &current_eval,
         &mantra_engine::OccasionDiagnosticsRequest::default(),
         policy.generic_ode_solver,

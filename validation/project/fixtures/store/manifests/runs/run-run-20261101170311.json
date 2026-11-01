@@ -1,9 +1,9 @@
 {
   "schema_version": "mantra.run-record/v1alpha1",
-  "run_id": "run-run-20261016045547",
-  "attempt_id": "import-20261017-120000-0001",
-  "bundle_id": "run-20261016045547",
-  "created_at": "2026-10-16T04:55:47Z",
+  "run_id": "run-run-20261101170311",
+  "attempt_id": "import-20261017-120000-0004",
+  "bundle_id": "run-20261101170311",
+  "created_at": "2026-11-01T17:03:11Z",
   "engine_version": "0.1.0",
   "command": "fit",
   "status": "success",
@@ -14,24 +14,24 @@
     "cli_args": [
       "./target/release/mantra",
       "fit",
-      "validation/basic/fixtures/simple_initial.model.json",
+      "validation/basic/fixtures/simple_truth.model.json",
       "validation/basic/fixtures/simple_population.events.json",
       "--max-iterations",
       "30",
       "--overwrite",
       "--bundle",
-      "validation/run-bundle/golden_bundle"
+      "validation/run-bundle/golden_bundle_c"
     ]
   },
   "model": {
     "path": "model/package.json",
     "digest": {
       "algorithm": "sha256",
-      "hex": "5cb22e4caa296baf543bf11abb608111ec7c843ac77777fb0abe0a239ae6dbc2",
-      "size_bytes": 3536
+      "hex": "c75aaa3d5dbdd8a9f62bff42f1ff2727e6e40055f216dd4098981963eab70a9a",
+      "size_bytes": 3528
     },
-    "model_id": "simple-population-initial",
-    "semantic_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9"
+    "model_id": "simple-population-truth",
+    "semantic_hash": "a8a98fc26dd75230757c06c85771e1fece269bbd5db185cda3f186ec44b27483"
   },
   "events": {
     "path": "events.json",
@@ -58,8 +58,8 @@
       "kind": "fit_estimates",
       "digest": {
         "algorithm": "sha256",
-        "hex": "5615125d1119f38369c2d7e41aa634f4beefdac5cc3eacf8c993da762fb1c9fa",
-        "size_bytes": 143795
+        "hex": "dbe7a74869e030a234a037a8167c9dcd9546cbe468ebfd5d00a6ba3bbd73ac25",
+        "size_bytes": 144123
       }
     },
     {
@@ -78,8 +78,8 @@
       "kind": "population_evaluation",
       "digest": {
         "algorithm": "sha256",
-        "hex": "0fc913ede3f68086ba035d7105b060b558a3dd262796609f9ac91e749a5394d7",
-        "size_bytes": 21724
+        "hex": "f0d3ea086b39aba0f59608a42f1837237a5709352f0478e75e3f95dd6d768bc1",
+        "size_bytes": 21726
       }
     },
     {
@@ -88,8 +88,8 @@
       "kind": "population_diagnostics",
       "digest": {
         "algorithm": "sha256",
-        "hex": "3cce20c0bab9cca036cb0934234d721629de6db384cb699bb2ab94d8e6fffcdd",
-        "size_bytes": 48285
+        "hex": "93a5f737a83daa1660614a5ab1f0e0b527677ed5651bcca8d0c8ce352533fbdf",
+        "size_bytes": 48276
       }
     },
     {
@@ -108,8 +108,8 @@
       "kind": "parameter_uncertainty_report",
       "digest": {
         "algorithm": "sha256",
-        "hex": "0d0fa2cb853c0c0014ba0d54d58699c7f76d4e821b8682da7be28d197a464232",
-        "size_bytes": 58053
+        "hex": "1639232947ae8a5a4c644a04ab2697283ce0167816f1b0b4fbfecb90cae80aed",
+        "size_bytes": 58052
       }
     }
   ],

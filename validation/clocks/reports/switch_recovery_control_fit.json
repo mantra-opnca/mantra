@@ -1108,7 +1108,7 @@
   "diagnostics": {
     "schema_version": "mantra.diagnostics-report/v1alpha2",
     "model_id": "clocks-moving-switch-no-eta-t",
-    "model_hash": "clocks-moving-switch-no-eta-t",
+    "model_hash": "b4893b1ff23baa22cc7e42028844ebeb9dadab6105349aec4d40d68d7bd80413",
     "eta_shrinkage": [
       {
         "name": "ETA_K",

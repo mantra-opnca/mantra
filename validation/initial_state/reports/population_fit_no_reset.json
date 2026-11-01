@@ -3498,7 +3498,7 @@
   "diagnostics": {
     "schema_version": "mantra.diagnostics-report/v1alpha2",
     "model_id": "initial-state-initial",
-    "model_hash": "initial-state-initial",
+    "model_hash": "8ecd335b34a982c6d6ce1f19fbcc3c096eb0be15bd27b4de2dace3425875d0c7",
     "eta_shrinkage": [
       {
         "name": "ETA_CL",

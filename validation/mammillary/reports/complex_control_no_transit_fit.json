@@ -5940,7 +5940,7 @@
   "diagnostics": {
     "schema_version": "mantra.diagnostics-report/v1alpha2",
     "model_id": "mammillary-complex-control-no-transit",
-    "model_hash": "mammillary-complex-control-no-transit",
+    "model_hash": "fcf01cbcac6a2394def4c12458d2af1706d23a3830464526c2eb93e304619968",
     "eta_shrinkage": [
       {
         "name": "ETA_CL",

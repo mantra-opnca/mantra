@@ -1,7 +1,7 @@
 {
   "schema_version": "mantra.diagnostics-report/v1alpha2",
   "model_id": "simple-population-initial",
-  "model_hash": "simple-population-initial",
+  "model_hash": "424a916eb63cc055aba81739541ad13c5e38366a4efca7249b7e0cfdc70408fd",
   "eta_shrinkage": [
     {
       "name": "ETA_CL",

@@ -404,6 +404,12 @@ fn committed_golden_bundle_matches_a_fresh_fit_under_the_current_policy() {
     let [golden_estimates, fresh_estimates] = [&golden, &fresh].map(|bundle| {
         let mut estimates = read_json(&bundle.join("estimates.json"));
         let hash = estimates["uncertainty"]["fitted_model_hash"].take();
+        // The fit's own diagnostics name the fitted package by the same hash (issue #255).
+        let diagnostics_hash = estimates["diagnostics"]["model_hash"].take();
+        assert_eq!(
+            diagnostics_hash, hash,
+            "the fit's diagnostics do not name the fitted package"
+        );
         (estimates, hash)
     });
     assert_eq!(golden_estimates.1, uncertainty[0].1);

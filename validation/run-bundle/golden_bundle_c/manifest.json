@@ -1,7 +1,7 @@
 {
   "schema_version": "mantra.run-bundle/v1alpha1",
-  "bundle_id": "run-20261018231957",
-  "created_at": "2026-10-18T23:19:57Z",
+  "bundle_id": "run-20261101170311",
+  "created_at": "2026-11-01T17:03:11Z",
   "engine_version": "0.1.0",
   "command": "fit",
   "status": "success",
@@ -45,8 +45,8 @@
       "name": "estimates",
       "path": "estimates.json",
       "kind": "fit_estimates",
-      "sha256": "9080f194dca19881a1543dce30c0070e8ada1b8f656acb1459ebe54f948bce3c",
-      "size_bytes": 144082
+      "sha256": "dbe7a74869e030a234a037a8167c9dcd9546cbe468ebfd5d00a6ba3bbd73ac25",
+      "size_bytes": 144123
     },
     {
       "name": "configuration",
@@ -66,8 +66,8 @@
       "name": "diagnostics",
       "path": "diagnostics.json",
       "kind": "population_diagnostics",
-      "sha256": "1514a6210887d29e507600800e1a9ab501cf640e91821433eda4e68ce9e0b278",
-      "size_bytes": 48235
+      "sha256": "93a5f737a83daa1660614a5ab1f0e0b527677ed5651bcca8d0c8ce352533fbdf",
+      "size_bytes": 48276
     },
     {
       "name": "uncertainty-request",

@@ -6247,7 +6247,7 @@
   "diagnostics": {
     "schema_version": "mantra.diagnostics-report/v1alpha2",
     "model_id": "mammillary-complex-control-no-release",
-    "model_hash": "mammillary-complex-control-no-release",
+    "model_hash": "51505c95c5470c30d2333fdb1dc28f142dd16cc1e0d237dd47f8fed02b860140",
     "eta_shrinkage": [
       {
         "name": "ETA_CL",

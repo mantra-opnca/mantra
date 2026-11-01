@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 
 const RECORDED_AT: &str = "2026-10-19T13:00:00Z";
 /// The golden fit's run record in the committed store.
-const GOLDEN_RUN: &str = "run-run-20261016045547";
+const GOLDEN_RUN: &str = "run-run-20261101170310";
 /// The surface exploration's run record in the committed store: no `fit_estimates`.
 const EXPLORE_RUN: &str = "run-run-20261001035609";
 

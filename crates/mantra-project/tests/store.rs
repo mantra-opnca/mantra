@@ -275,12 +275,12 @@ fn one_byte_tampering_fails_integrity_and_a_materialized_bundle_verifies_before_
     assert_eq!(ingested.attempt.execution.state, JobState::Completed);
     // An ingested bundle keeps its own bundle id, so it materializes byte for byte; the
     // attempt is the import.
-    assert_eq!(ingested.run.bundle_id, "run-20261016045547");
-    assert_eq!(ingested.run.run_id, "run-run-20261016045547");
+    assert_eq!(ingested.run.bundle_id, "run-20261101170310");
+    assert_eq!(ingested.run.run_id, "run-run-20261101170310");
     assert_eq!(ingested.run.attempt_id, attempt.as_str());
     assert_eq!(
         ingested.attempt.run_id.as_deref(),
-        Some("run-run-20261016045547")
+        Some("run-run-20261101170310")
     );
     let out = dir.join("materialized");
     let manifest = materialize_run(&store, &ingested.run.run_id, &out).unwrap();

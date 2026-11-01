@@ -869,11 +869,13 @@ pub(crate) fn finalize_result(
         &mut boundary_diagnostics,
     );
     let diag_config = DiagnosticsConfig::default();
-    let model_id = model.model.id.0.clone();
+    // The fitted model's own semantic hash (issue #255: it was the model id), so a reader of the
+    // fit's diagnostics can check the model it holds is the fitted one.
+    let fitted_hash = mantra_model::scientific_model_semantic_hash(&model.model)?;
     let diagnostics = compute_population_diagnostics(
         &model,
         &active_population,
-        &model_id,
+        &fitted_hash,
         policy,
         &population_evaluation,
         &diag_config,

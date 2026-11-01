@@ -1629,7 +1629,7 @@
   "diagnostics": {
     "schema_version": "mantra.diagnostics-report/v1alpha2",
     "model_id": "geometric-uncertainty-mixed-initial",
-    "model_hash": "geometric-uncertainty-mixed-initial",
+    "model_hash": "c813ffb42e183cd0a27f77df7a1b6283fa85e8898e056f905a34d65beacde8c8",
     "eta_shrinkage": [
       {
         "name": "ETA_CL",

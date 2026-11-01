@@ -1,12 +1,12 @@
 {
   "schema_version": "mantra.run-record/v1alpha1",
-  "run_id": "run-run-20261018190212",
-  "attempt_id": "import-20261017-120000-0002",
-  "bundle_id": "run-20261018190212",
-  "created_at": "2026-10-18T19:02:12Z",
+  "run_id": "run-run-20261101170310",
+  "attempt_id": "import-20261017-120000-0001",
+  "bundle_id": "run-20261101170310",
+  "created_at": "2026-11-01T17:03:10Z",
   "engine_version": "0.1.0",
   "command": "fit",
-  "status": "partial",
+  "status": "success",
   "environment": {
     "os": "macos",
     "arch": "aarch64",
@@ -17,10 +17,10 @@
       "validation/basic/fixtures/simple_initial.model.json",
       "validation/basic/fixtures/simple_population.events.json",
       "--max-iterations",
-      "5",
+      "30",
       "--overwrite",
       "--bundle",
-      "validation/run-bundle/golden_bundle_b"
+      "validation/run-bundle/golden_bundle"
     ]
   },
   "model": {
@@ -58,8 +58,8 @@
       "kind": "fit_estimates",
       "digest": {
         "algorithm": "sha256",
-        "hex": "2877657f88c6b72a49e9e984d5d02b1d4e661e762d64bf858abf08a2c4a2ab11",
-        "size_bytes": 143313
+        "hex": "40f2738e5b1d4f2d247eede35375b013a7ef333866a5ea06220ffe236f0cbf79",
+        "size_bytes": 143834
       }
     },
     {
@@ -68,8 +68,8 @@
       "kind": "fit_configuration",
       "digest": {
         "algorithm": "sha256",
-        "hex": "c9ebdd4c7aecdc69376f1b2ed75e8c66ef9caf547466776dbb02d3390c3cfc44",
-        "size_bytes": 214
+        "hex": "f5eff1f0d56802b66a02071bc7a76c4c0bab8a0f53cd0010876902b14fc479d9",
+        "size_bytes": 215
       }
     },
     {
@@ -78,7 +78,7 @@
       "kind": "population_evaluation",
       "digest": {
         "algorithm": "sha256",
-        "hex": "12bf6d868624d9083d15aa549084a8a8935860f1dd044f23f25feea4924a0ad6",
+        "hex": "0fc913ede3f68086ba035d7105b060b558a3dd262796609f9ac91e749a5394d7",
         "size_bytes": 21724
       }
     },
@@ -88,8 +88,8 @@
       "kind": "population_diagnostics",
       "digest": {
         "algorithm": "sha256",
-        "hex": "2525aa77ffe1fa25ecb54ec74fe95ba34980e4bd064b485de3ad7c02addc2602",
-        "size_bytes": 48269
+        "hex": "14222c025718f787283c13e8e3729ef911d31599eca3d2c078845ba0b9967f66",
+        "size_bytes": 48324
       }
     },
     {
@@ -108,11 +108,11 @@
       "kind": "parameter_uncertainty_report",
       "digest": {
         "algorithm": "sha256",
-        "hex": "c6637cc34a4c869285b29a2a835f9b0d4dd247af86338419e097c9cd77b108ad",
-        "size_bytes": 58268
+        "hex": "0d0fa2cb853c0c0014ba0d54d58699c7f76d4e821b8682da7be28d197a464232",
+        "size_bytes": 58053
       }
     }
   ],
-  "warnings_count": 1,
+  "warnings_count": 0,
   "failures_count": 0
 }

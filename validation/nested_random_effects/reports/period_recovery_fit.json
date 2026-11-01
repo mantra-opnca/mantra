@@ -885,7 +885,7 @@
   "diagnostics": {
     "schema_version": "mantra.diagnostics-report/v1alpha2",
     "model_id": "nested-period-recovery-truth",
-    "model_hash": "nested-period-recovery-truth",
+    "model_hash": "9c2afe0467ec03e7bebf252e6104f23ce472871eee3a249fc46e342cb712f575",
     "eta_shrinkage": [],
     "epsilon_shrinkage": {
       "sd_shrinkage_fraction": null,
@@ -904,7 +904,7 @@
       "geometry_metric": "not computed for an occasion-level model (issue #52 Stage 4)"
     },
     "kappa_shrinkage": {
-      "model_hash": "nested-period-recovery-truth",
+      "model_hash": "9c2afe0467ec03e7bebf252e6104f23ce472871eee3a249fc46e342cb712f575",
       "candidates": [
         "posterior_variance",
         "pooled",

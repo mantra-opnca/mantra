@@ -465,7 +465,7 @@ fn record_attempt_ingests_a_standalone_bundle_and_the_committed_store_opens() {
         .unwrap()
         .starts_with("import-"));
     assert_eq!(attempt["execution"]["state"], "completed");
-    assert_eq!(attempt["run_id"], "run-run-20261016045547");
+    assert_eq!(attempt["run_id"], "run-run-20261101170310");
     assert!(attempt.get("job").is_none());
     let analysis = json(&[
         "project",
