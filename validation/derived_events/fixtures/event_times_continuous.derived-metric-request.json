@@ -1,0 +1,95 @@
+{
+  "schema_version": "mantra.derived-metric-request/v1alpha2",
+  "target": {
+    "endpoint": "DV"
+  },
+  "trajectory": {
+    "kind": "continuous_prediction",
+    "window": {
+      "start": 0.0,
+      "end": 24.0
+    },
+    "event_side": "after"
+  },
+  "metrics": [
+    {
+      "id": "first",
+      "kind": "first_attainment",
+      "condition": {
+        "comparison": "greater_than",
+        "threshold": 2.0
+      }
+    },
+    {
+      "id": "after_6",
+      "kind": "time_to_condition",
+      "origin": 6.0,
+      "horizon": 24.0,
+      "condition": {
+        "comparison": "greater_than",
+        "threshold": 2.0
+      }
+    },
+    {
+      "id": "never",
+      "kind": "time_to_condition",
+      "origin": 0.0,
+      "origin_event_side": "after",
+      "horizon": 24.0,
+      "condition": {
+        "comparison": "greater_than",
+        "threshold": 10.0
+      }
+    },
+    {
+      "id": "restricted_never",
+      "kind": "restricted_event_free_time",
+      "origin": 0.0,
+      "origin_event_side": "after",
+      "horizon": 24.0,
+      "condition": {
+        "comparison": "greater_than",
+        "threshold": 10.0
+      }
+    },
+    {
+      "id": "prevalent",
+      "kind": "time_to_condition",
+      "origin": 2.0,
+      "horizon": 24.0,
+      "condition": {
+        "comparison": "greater_than",
+        "threshold": 2.0
+      }
+    },
+    {
+      "id": "prevalent_incident",
+      "kind": "time_to_condition",
+      "origin": 2.0,
+      "horizon": 24.0,
+      "prevalent": "count_as_incident",
+      "condition": {
+        "comparison": "greater_than",
+        "threshold": 2.0
+      }
+    },
+    {
+      "id": "sustained_3",
+      "kind": "first_sustained_attainment",
+      "sustained_for": 3.0,
+      "condition": {
+        "comparison": "greater_than",
+        "threshold": 2.0
+      }
+    },
+    {
+      "id": "sustained_8",
+      "kind": "first_sustained_attainment",
+      "sustained_for": 8.0,
+      "condition": {
+        "comparison": "greater_than",
+        "threshold": 2.0
+      }
+    }
+  ]
+}

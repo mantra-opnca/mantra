@@ -1,0 +1,804 @@
+{
+  "schema_version": "mantra.decision-report/v1alpha1",
+  "model_id": "decision-oral-allometric",
+  "model_hash": "d8389ffee826e991cf435759c36e9e94cc5ade9aa9fe782eb4cf576283e30431",
+  "template_fingerprint": "a45691eb0b4f3a6314d449539fcf15445eb74f563eaac25b0ba7043c695ad06c",
+  "request_hash": "1295f8227a331cfd36445da625429180dc9e3d5b190c00f1223e983de59f9afd",
+  "request": {
+    "schema_version": "mantra.decision-request/v1alpha1",
+    "decisions": [
+      {
+        "id": "d",
+        "kind": "event_amount",
+        "selector": {
+          "kind": "all_doses"
+        },
+        "domain": {
+          "kind": "discrete",
+          "values": [
+            40.0,
+            80.0,
+            120.0,
+            160.0,
+            240.0
+          ]
+        },
+        "unit": "mg"
+      }
+    ],
+    "criteria": [
+      {
+        "id": "responders",
+        "role": "objective",
+        "scope": {
+          "kind": "all"
+        },
+        "statistic": {
+          "kind": "indicator_rate",
+          "metric": {
+            "target": {
+              "endpoint": "DV"
+            },
+            "trajectory": {
+              "kind": "continuous_prediction",
+              "window": {
+                "start": 0.0,
+                "end": 12.0
+              },
+              "event_side": "after",
+              "end_event_side": "before"
+            },
+            "metric": {
+              "kind": "condition_at_time",
+              "condition": {
+                "comparison": "greater_than_or_equal",
+                "threshold": 2.0
+              },
+              "time": 6.0
+            }
+          }
+        },
+        "direction": "maximize"
+      },
+      {
+        "id": "excess_cap",
+        "role": "hard_constraint",
+        "scope": {
+          "kind": "all"
+        },
+        "statistic": {
+          "kind": "metric_summary",
+          "metric": {
+            "target": {
+              "endpoint": "DV"
+            },
+            "trajectory": {
+              "kind": "continuous_prediction",
+              "window": {
+                "start": 0.0,
+                "end": 12.0
+              },
+              "event_side": "after",
+              "end_event_side": "before"
+            },
+            "metric": {
+              "kind": "excess_integral",
+              "threshold": 3.0
+            }
+          },
+          "summary": "mean"
+        },
+        "relation": "<=",
+        "bound": 30.0
+      },
+      {
+        "id": "crossings",
+        "role": "report",
+        "scope": {
+          "kind": "all"
+        },
+        "statistic": {
+          "kind": "expected_count",
+          "metric": {
+            "target": {
+              "endpoint": "DV"
+            },
+            "trajectory": {
+              "kind": "continuous_prediction",
+              "window": {
+                "start": 0.0,
+                "end": 12.0
+              },
+              "event_side": "after",
+              "end_event_side": "before"
+            },
+            "metric": {
+              "kind": "crossing_count",
+              "threshold": 3.0,
+              "direction": "either"
+            }
+          }
+        }
+      },
+      {
+        "id": "event_by_6",
+        "role": "report",
+        "scope": {
+          "kind": "all"
+        },
+        "statistic": {
+          "kind": "event_probability",
+          "metric": {
+            "target": {
+              "endpoint": "DV"
+            },
+            "trajectory": {
+              "kind": "continuous_prediction",
+              "window": {
+                "start": 0.0,
+                "end": 12.0
+              },
+              "event_side": "after",
+              "end_event_side": "before"
+            },
+            "metric": {
+              "kind": "time_to_condition",
+              "condition": {
+                "comparison": "less_than",
+                "threshold": 2.0
+              },
+              "origin": 2.0,
+              "horizon": 12.0,
+              "horizon_event_side": "before"
+            }
+          },
+          "time": 4.0
+        }
+      },
+      {
+        "id": "restricted_mean",
+        "role": "report",
+        "scope": {
+          "kind": "all"
+        },
+        "statistic": {
+          "kind": "restricted_mean_event_time",
+          "metric": {
+            "target": {
+              "endpoint": "DV"
+            },
+            "trajectory": {
+              "kind": "continuous_prediction",
+              "window": {
+                "start": 0.0,
+                "end": 12.0
+              },
+              "event_side": "after",
+              "end_event_side": "before"
+            },
+            "metric": {
+              "kind": "time_to_condition",
+              "condition": {
+                "comparison": "less_than",
+                "threshold": 2.0
+              },
+              "origin": 2.0,
+              "horizon": 12.0,
+              "horizon_event_side": "before"
+            }
+          }
+        }
+      }
+    ],
+    "population": {
+      "kind": "typical"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "parameter_treatment": "conditional_point_estimate",
+    "combination": {
+      "kind": "constrained_objective"
+    },
+    "strategy": {
+      "kind": "enumerate",
+      "max_candidates": 100000,
+      "separable": false
+    },
+    "sensitivity": {
+      "event_order_margin": 1e-6
+    },
+    "robustness": {
+      "scenario_rule": "weighted_mean",
+      "reoptimize_per_world": false,
+      "decision_covariance": false
+    }
+  },
+  "provenance": {
+    "strategy": "enumerate",
+    "parameter_treatment": "conditional_point_estimate",
+    "combination": "ConstrainedObjective",
+    "population": "Typical",
+    "candidates_attempted": 5,
+    "candidates_failed": 0,
+    "worlds": 1,
+    "aggregation": "weighted_mean",
+    "threads": 0,
+    "note": "Model-informed decision evidence conditional on the fitted point estimate, the declared scenario and the declared population treatment; not a prescribing recommendation."
+  },
+  "candidates": [
+    {
+      "index": 0,
+      "assignment": {
+        "d": [
+          40.0
+        ]
+      },
+      "fingerprint": "5232d29d6f47ce6579cac9405d52fab244354549ae8fbcfa5faae19d10fcf5bd",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "d",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "responders",
+          "role": "objective",
+          "value": 0.3333333333333333,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "excess_cap",
+          "role": "hard_constraint",
+          "value": 6.410914393565901,
+          "relation": "<=",
+          "bound": 30.0,
+          "margin": 23.5890856064341,
+          "satisfied": true,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "crossings",
+          "role": "report",
+          "value": 1.0,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "event_by_6",
+          "role": "report",
+          "value": 0.6666666666666666,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "restricted_mean",
+          "role": "report",
+          "value": 2.318303244795113,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        }
+      ],
+      "feasible": true,
+      "cost": -0.3333333333333333,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 1,
+      "assignment": {
+        "d": [
+          80.0
+        ]
+      },
+      "fingerprint": "593aaa0f8fca44e6234e0f22ab3afa97a4ebb7c005e1feb2532aae3c009b8fc1",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "d",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "responders",
+          "role": "objective",
+          "value": 0.6666666666666666,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "excess_cap",
+          "role": "hard_constraint",
+          "value": 22.18566360680551,
+          "relation": "<=",
+          "bound": 30.0,
+          "margin": 7.814336393194491,
+          "satisfied": true,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "crossings",
+          "role": "report",
+          "value": 1.8333333333333333,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "event_by_6",
+          "role": "report",
+          "value": 0.3333333333333333,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "restricted_mean",
+          "role": "report",
+          "value": 4.993045714308538,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        }
+      ],
+      "feasible": true,
+      "cost": -0.6666666666666666,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 2,
+      "assignment": {
+        "d": [
+          120.0
+        ]
+      },
+      "fingerprint": "954d8e65f2aa7a543b49b865966d374ea138e9ab29e21d695faf3ea908aea171",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "d",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "responders",
+          "role": "objective",
+          "value": 1.0,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "excess_cap",
+          "role": "hard_constraint",
+          "value": 41.79533807218896,
+          "relation": "<=",
+          "bound": 30.0,
+          "margin": -11.795338072188962,
+          "satisfied": false,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "crossings",
+          "role": "report",
+          "value": 2.0,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "event_by_6",
+          "role": "report",
+          "value": 0.0,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "restricted_mean",
+          "role": "report",
+          "value": 6.626958870705469,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        }
+      ],
+      "feasible": false,
+      "cost": -1.0,
+      "relative_violation": 0.39317793573963206
+    },
+    {
+      "index": 3,
+      "assignment": {
+        "d": [
+          160.0
+        ]
+      },
+      "fingerprint": "f78e4b9218035d1c5a18e39a837fc92c96d0b3d70c5450fba92d79b841810722",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "d",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "responders",
+          "role": "objective",
+          "value": 1.0,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "excess_cap",
+          "role": "hard_constraint",
+          "value": 63.04895168722076,
+          "relation": "<=",
+          "bound": 30.0,
+          "margin": -33.04895168722076,
+          "satisfied": false,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "crossings",
+          "role": "report",
+          "value": 2.0,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "event_by_6",
+          "role": "report",
+          "value": 0.0,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "restricted_mean",
+          "role": "report",
+          "value": 7.778304546161158,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        }
+      ],
+      "feasible": false,
+      "cost": -1.0,
+      "relative_violation": 1.1016317229073587
+    },
+    {
+      "index": 4,
+      "assignment": {
+        "d": [
+          240.0
+        ]
+      },
+      "fingerprint": "22f01a8bb2b362e8de46345f8bffb259bb5e96ac0de31eace3b6c6e952427097",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "d",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "responders",
+          "role": "objective",
+          "value": 1.0,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "excess_cap",
+          "role": "hard_constraint",
+          "value": 107.71875013199012,
+          "relation": "<=",
+          "bound": 30.0,
+          "margin": -77.71875013199012,
+          "satisfied": false,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "crossings",
+          "role": "report",
+          "value": 2.0,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "event_by_6",
+          "role": "report",
+          "value": 0.0,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "restricted_mean",
+          "role": "report",
+          "value": 9.26365564075194,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        }
+      ],
+      "feasible": false,
+      "cost": -1.0,
+      "relative_violation": 2.5906250043996706
+    }
+  ],
+  "selection": {
+    "status": "selected",
+    "selected": 1,
+    "tightest_constraint": "excess_cap",
+    "rule": "lowest objective cost (maximised objectives negated) among candidates satisfying every hard constraint; first in enumeration order on an exact tie"
+  }
+}

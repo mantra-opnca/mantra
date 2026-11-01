@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.derived-metric-report/v1alpha1",
+  "schema_version": "mantra.derived-metric-report/v1alpha2",
   "model_id": "oral-one-compartment",
   "model_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
   "scenario_fingerprint": "7ec47417ea8b17cbcc2424573bbc5b929c9649ae346e60494f00dd45f82d488f",
@@ -121,6 +121,10 @@
         {
           "id": "auc_tau",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 24.999999955270848
+          },
           "value": 24.999999955270848,
           "certificate": {
             "evaluations": 178,
@@ -137,6 +141,10 @@
         {
           "id": "cmax_ss",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 1.9582645888447339
+          },
           "value": 1.9582645888447339,
           "certificate": {
             "evaluations": 126,
@@ -152,6 +160,10 @@
         {
           "id": "cmin_ss",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 0.2993046441164854
+          },
           "value": 0.2993046441164854,
           "certificate": {
             "evaluations": 66,
@@ -167,6 +179,11 @@
         {
           "id": "tmax_ss",
           "status": "ok",
+          "output": {
+            "kind": "time",
+            "time": 1.6966601326877537,
+            "value": 1.9582645888447339
+          },
           "value": 1.9582645888447339,
           "time": 1.6966601326877537,
           "certificate": {
@@ -183,6 +200,10 @@
         {
           "id": "trough",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 0.29930464411648616
+          },
           "value": 0.29930464411648616,
           "certificate": {
             "evaluations": 1,
@@ -198,6 +219,10 @@
         {
           "id": "time_above_2",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 0.0
+          },
           "value": 0.0,
           "certificate": {
             "evaluations": 126,

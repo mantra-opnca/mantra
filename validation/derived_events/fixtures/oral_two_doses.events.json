@@ -1,0 +1,101 @@
+{
+  "schema_version": "mantra.events/v1alpha5",
+  "units": {
+    "time": "h",
+    "amount": "mg",
+    "concentration": "mg/L"
+  },
+  "covariates": [
+    {
+      "id": "BASE",
+      "value": {
+        "type": "numeric",
+        "unit": "mg/L"
+      },
+      "missingness": {
+        "policy": "forbidden"
+      }
+    },
+    {
+      "id": "UNMEASURED",
+      "value": {
+        "type": "numeric",
+        "unit": "mg/L"
+      },
+      "missingness": {
+        "policy": "explicit_states",
+        "states": [
+          "not_done"
+        ]
+      }
+    }
+  ],
+  "series": [
+    {
+      "id": "REF",
+      "value": {
+        "type": "numeric",
+        "unit": "mg/L"
+      },
+      "missingness": {
+        "policy": "forbidden"
+      }
+    }
+  ],
+  "records": [
+    {
+      "subject": "s1",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "s1",
+      "time": 8.0,
+      "order": 0,
+      "source_row": 1,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "s1",
+      "time": 0.0,
+      "order": null,
+      "source_row": 2,
+      "kind": "covariate_value",
+      "covariate": "BASE",
+      "value": 3.0
+    },
+    {
+      "subject": "s1",
+      "time": 0.0,
+      "order": null,
+      "source_row": 5,
+      "kind": "covariate_value",
+      "covariate": "UNMEASURED",
+      "missing": "not_done"
+    },
+    {
+      "subject": "s1",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 3,
+      "kind": "series_event",
+      "series": "REF",
+      "value": 2.0
+    },
+    {
+      "subject": "s1",
+      "time": 12.0,
+      "order": null,
+      "source_row": 4,
+      "kind": "series_event",
+      "series": "REF",
+      "value": 1.0
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.derived-metric-report/v1alpha1",
+  "schema_version": "mantra.derived-metric-report/v1alpha2",
   "model_id": "oral-one-compartment",
   "model_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
   "scenario_fingerprint": "0b346d3e66c34115c2bcf2490cf4fc81342df7d81ae3c4678c345e915bcf6a9d",
@@ -90,7 +90,11 @@
         {
           "id": "auc_log_down",
           "status": "ok",
-          "value": 23.842289575154474,
+          "output": {
+            "kind": "scalar",
+            "value": 23.84228957515448
+          },
+          "value": 23.84228957515448,
           "certificate": {
             "evaluations": 7,
             "refinements": 0,
@@ -102,7 +106,11 @@
         {
           "id": "twa_log_down",
           "status": "ok",
-          "value": 1.0145655138363605,
+          "output": {
+            "kind": "scalar",
+            "value": 1.014565513836361
+          },
+          "value": 1.014565513836361,
           "certificate": {
             "evaluations": 7,
             "refinements": 0,
@@ -114,7 +122,11 @@
         {
           "id": "cmax_sampled",
           "status": "ok",
-          "value": 3.47761255647736,
+          "output": {
+            "kind": "scalar",
+            "value": 3.477612556477361
+          },
+          "value": 3.477612556477361,
           "certificate": {
             "evaluations": 7,
             "refinements": 0,
@@ -131,7 +143,11 @@
         {
           "id": "auc_log_down",
           "status": "ok",
-          "value": 23.842289575154474,
+          "output": {
+            "kind": "scalar",
+            "value": 23.84228957515448
+          },
+          "value": 23.84228957515448,
           "certificate": {
             "evaluations": 7,
             "refinements": 0,
@@ -143,7 +159,11 @@
         {
           "id": "twa_log_down",
           "status": "ok",
-          "value": 1.0145655138363605,
+          "output": {
+            "kind": "scalar",
+            "value": 1.014565513836361
+          },
+          "value": 1.014565513836361,
           "certificate": {
             "evaluations": 7,
             "refinements": 0,
@@ -155,7 +175,11 @@
         {
           "id": "cmax_sampled",
           "status": "ok",
-          "value": 3.47761255647736,
+          "output": {
+            "kind": "scalar",
+            "value": 3.477612556477361
+          },
+          "value": 3.477612556477361,
           "certificate": {
             "evaluations": 7,
             "refinements": 0,

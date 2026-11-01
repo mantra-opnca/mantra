@@ -1,0 +1,123 @@
+{
+  "schema_version": "mantra.decision-sensitivity-report/v1alpha1",
+  "model_hash": "d8389ffee826e991cf435759c36e9e94cc5ade9aa9fe782eb4cf576283e30431",
+  "request_hash": "1c9944ce75bd3066669a140f47e61c685e8f53d3b8fb1a9f4539f09b74f921ad",
+  "candidate_fingerprint": "954d8e65f2aa7a543b49b865966d374ea138e9ab29e21d695faf3ea908aea171",
+  "point": {
+    "d": [
+      120.0
+    ]
+  },
+  "coordinates": [
+    {
+      "index": 0,
+      "decision": "d",
+      "component": "value"
+    }
+  ],
+  "topology": [],
+  "criteria": [
+    {
+      "id": "excess",
+      "value": 41.79533807218896,
+      "status": "differentiable",
+      "gradient": [
+        0.5163821164786343
+      ],
+      "denominators": {
+        "requested": 12,
+        "evaluated": 12,
+        "failed": 0,
+        "not_ok": 0,
+        "summarised": 12
+      }
+    },
+    {
+      "id": "probability",
+      "value": 0.9999543026252531,
+      "status": "differentiable",
+      "gradient": [
+        0.00005815793097968694
+      ],
+      "denominators": {
+        "requested": 12,
+        "evaluated": 12,
+        "failed": 0,
+        "not_ok": 0,
+        "summarised": 12
+      }
+    },
+    {
+      "id": "restricted",
+      "value": 6.626958870705469,
+      "status": "differentiable",
+      "gradient": [
+        0.03339137028398946
+      ],
+      "denominators": {
+        "requested": 12,
+        "evaluated": 12,
+        "failed": 0,
+        "not_ok": 0,
+        "summarised": 12
+      }
+    },
+    {
+      "id": "responders",
+      "value": 1.0,
+      "status": "non_differentiable",
+      "gradient": [],
+      "reason": "a responder rate is piecewise constant in the decision (a probability_of_condition summary is the smooth responder probability)",
+      "denominators": {
+        "requested": 12,
+        "evaluated": 12,
+        "failed": 0,
+        "not_ok": 0,
+        "summarised": 12
+      }
+    },
+    {
+      "id": "crossings",
+      "value": 2.0,
+      "status": "non_differentiable",
+      "gradient": [],
+      "reason": "a count reduction is piecewise constant in the decision",
+      "denominators": {
+        "requested": 12,
+        "evaluated": 12,
+        "failed": 0,
+        "not_ok": 0,
+        "summarised": 12
+      }
+    },
+    {
+      "id": "event_by_6",
+      "value": 0.0,
+      "status": "non_differentiable",
+      "gradient": [],
+      "reason": "an event probability by a time is piecewise constant in the decision",
+      "denominators": {
+        "requested": 12,
+        "evaluated": 12,
+        "failed": 0,
+        "not_ok": 0,
+        "summarised": 12
+      }
+    },
+    {
+      "id": "restricted_mean",
+      "value": 6.626958870705469,
+      "status": "non_differentiable",
+      "gradient": [],
+      "reason": "a restricted mean of event-time observations is not differentiated here (the restricted_event_free_time metric under metric_summary mean is)",
+      "denominators": {
+        "requested": 12,
+        "evaluated": 12,
+        "failed": 0,
+        "not_ok": 0,
+        "summarised": 12
+      }
+    }
+  ],
+  "note": "Gradients are exact forward-mode derivatives of the declared criteria with respect to the decision coordinates at the stated point, valid within a neighbourhood whose event order is unchanged; nonsmooth criteria are reported as non_differentiable, never smoothed."
+}

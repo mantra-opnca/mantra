@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.derived-metric-report/v1alpha1",
+  "schema_version": "mantra.derived-metric-report/v1alpha2",
   "model_id": "oral-one-compartment",
   "model_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
   "scenario_fingerprint": "0b346d3e66c34115c2bcf2490cf4fc81342df7d81ae3c4678c345e915bcf6a9d",
@@ -95,11 +95,15 @@
         {
           "id": "auc_0_24",
           "status": "ok",
-          "value": 12.4987300773271,
+          "output": {
+            "kind": "scalar",
+            "value": 12.498730077327094
+          },
+          "value": 12.498730077327094,
           "certificate": {
             "evaluations": 133,
             "refinements": 4,
-            "estimated_error": 2.612268801478023e-6,
+            "estimated_error": 2.612268801502381e-6,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [
@@ -110,6 +114,10 @@
         {
           "id": "cmax",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 2.8867513459480714
+          },
           "value": 2.8867513459480714,
           "certificate": {
             "evaluations": 63,
@@ -124,6 +132,11 @@
         {
           "id": "tmax",
           "status": "ok",
+          "output": {
+            "kind": "time",
+            "time": 1.3732656487334243,
+            "value": 2.8867513459480714
+          },
           "value": 2.8867513459480714,
           "time": 1.3732656487334243,
           "certificate": {
@@ -144,11 +157,15 @@
         {
           "id": "auc_0_24",
           "status": "ok",
-          "value": 12.4987300773271,
+          "output": {
+            "kind": "scalar",
+            "value": 12.498730077327094
+          },
+          "value": 12.498730077327094,
           "certificate": {
             "evaluations": 133,
             "refinements": 4,
-            "estimated_error": 2.612268801478023e-6,
+            "estimated_error": 2.612268801502381e-6,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [
@@ -159,6 +176,10 @@
         {
           "id": "cmax",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 2.8867513459480714
+          },
           "value": 2.8867513459480714,
           "certificate": {
             "evaluations": 63,
@@ -173,6 +194,11 @@
         {
           "id": "tmax",
           "status": "ok",
+          "output": {
+            "kind": "time",
+            "time": 1.3732656487334243,
+            "value": 2.8867513459480714
+          },
           "value": 2.8867513459480714,
           "time": 1.3732656487334243,
           "certificate": {

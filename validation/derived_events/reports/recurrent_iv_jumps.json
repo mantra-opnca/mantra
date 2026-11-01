@@ -1,0 +1,268 @@
+{
+  "schema_version": "mantra.derived-metric-report/v1alpha2",
+  "model_id": "iv-one-compartment",
+  "model_hash": "0642062f3d51f56b5a3352b6092aa9ca3f66f6fbb1fb6063a90d493b3ce6884d",
+  "scenario_fingerprint": "38dfc8fe0ee4d2c49bfd2622c57d3d4249ad95ac7819e561fed33f1b6274848a",
+  "request_hash": "0fe77aed9ccc1471e128a3db104c6196eab6770d196c524f3b544d5e8109c060",
+  "request": {
+    "schema_version": "mantra.derived-metric-request/v1alpha2",
+    "target": {
+      "endpoint": "DV"
+    },
+    "trajectory": {
+      "kind": "continuous_prediction",
+      "window": {
+        "start": 0.0,
+        "end": 24.0
+      },
+      "event_side": "after"
+    },
+    "metrics": [
+      {
+        "id": "count_3",
+        "kind": "crossing_count",
+        "threshold": 3.0,
+        "direction": "either"
+      },
+      {
+        "id": "rising_3",
+        "kind": "crossing_count",
+        "threshold": 3.0,
+        "direction": "rising"
+      },
+      {
+        "id": "episodes_3",
+        "kind": "episodes",
+        "condition": {
+          "comparison": "greater_than",
+          "threshold": 3.0
+        }
+      },
+      {
+        "id": "excess_3",
+        "kind": "excess_integral",
+        "threshold": 3.0
+      }
+    ],
+    "population": {
+      "kind": "typical"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    }
+  },
+  "endpoint_id": "DV",
+  "provenance": {
+    "trajectory_semantics": {
+      "kind": "continuous_prediction",
+      "window": {
+        "start": 0.0,
+        "end": 24.0
+      },
+      "event_side": "after"
+    },
+    "population": {
+      "kind": "typical"
+    },
+    "solver": {
+      "value_only": "bdf",
+      "first_order": "bdf",
+      "second_order": "auto",
+      "higher_order": "bdf",
+      "tolerances": {
+        "rtol": 1e-8,
+        "atol": 1e-10,
+        "deriv_atol_factor": 100.0
+      }
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "threads": 14,
+    "metrics": [
+      {
+        "resolved": {
+          "id": "count_3",
+          "kind": "crossing_count",
+          "threshold": 3.0,
+          "direction": "either"
+        },
+        "output": "count",
+        "estimand": "continuous_prediction"
+      },
+      {
+        "resolved": {
+          "id": "rising_3",
+          "kind": "crossing_count",
+          "threshold": 3.0,
+          "direction": "rising"
+        },
+        "output": "count",
+        "estimand": "continuous_prediction"
+      },
+      {
+        "resolved": {
+          "id": "episodes_3",
+          "kind": "episodes",
+          "condition": {
+            "comparison": "greater_than",
+            "threshold": 3.0
+          },
+          "prevalent": "already_met",
+          "detection": "exact"
+        },
+        "output": "episodes",
+        "estimand": "continuous_prediction"
+      },
+      {
+        "resolved": {
+          "id": "excess_3",
+          "kind": "excess_integral",
+          "threshold": 3.0
+        },
+        "output": "scalar",
+        "estimand": "continuous_prediction"
+      }
+    ]
+  },
+  "results": [
+    {
+      "subject": "s1",
+      "metrics": [
+        {
+          "id": "count_3",
+          "status": "ok",
+          "output": {
+            "kind": "count",
+            "count": 5
+          },
+          "certificate": {
+            "evaluations": 114,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0,
+              8.0,
+              16.0
+            ],
+            "detection": {
+              "method": "exact",
+              "resolution": 0.25,
+              "tangential_contacts": 0
+            }
+          }
+        },
+        {
+          "id": "rising_3",
+          "status": "ok",
+          "output": {
+            "kind": "count",
+            "count": 2
+          },
+          "certificate": {
+            "evaluations": 0,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0,
+              8.0,
+              16.0
+            ],
+            "detection": {
+              "method": "exact",
+              "resolution": 0.25,
+              "tangential_contacts": 0
+            }
+          }
+        },
+        {
+          "id": "episodes_3",
+          "status": "ok",
+          "output": {
+            "kind": "episodes",
+            "episodes": [
+              {
+                "start": 0.0,
+                "end": 2.554128118829953,
+                "span": 2.554128118829953,
+                "time_in_condition": 2.554128118829953,
+                "prevalent": true,
+                "ongoing_at_end": false,
+                "counted": false
+              },
+              {
+                "start": 8.0,
+                "end": 11.473631823271647,
+                "span": 3.4736318232716474,
+                "time_in_condition": 3.4736318232716474,
+                "prevalent": false,
+                "ongoing_at_end": false,
+                "counted": true
+              },
+              {
+                "start": 16.0,
+                "end": 19.64039419319368,
+                "span": 3.6403941931936785,
+                "time_in_condition": 3.6403941931936785,
+                "prevalent": false,
+                "ongoing_at_end": false,
+                "counted": true
+              }
+            ],
+            "count": 2,
+            "total_time_in_condition": 7.114026016465326,
+            "longest_span": 3.6403941931936785
+          },
+          "certificate": {
+            "evaluations": 0,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0,
+              8.0,
+              16.0
+            ],
+            "detection": {
+              "method": "exact",
+              "resolution": 0.25,
+              "tangential_contacts": 0
+            }
+          }
+        },
+        {
+          "id": "excess_3",
+          "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 12.109418593306223
+          },
+          "value": 12.109418593306223,
+          "certificate": {
+            "evaluations": 381,
+            "refinements": 1,
+            "estimated_error": 2.8810168989785964e-9,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0,
+              8.0,
+              16.0
+            ],
+            "detection": {
+              "method": "exact",
+              "resolution": 0.17018349628656398,
+              "tangential_contacts": 0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

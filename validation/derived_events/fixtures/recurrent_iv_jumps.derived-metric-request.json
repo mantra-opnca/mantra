@@ -1,0 +1,41 @@
+{
+  "schema_version": "mantra.derived-metric-request/v1alpha2",
+  "target": {
+    "endpoint": "DV"
+  },
+  "trajectory": {
+    "kind": "continuous_prediction",
+    "window": {
+      "start": 0.0,
+      "end": 24.0
+    },
+    "event_side": "after"
+  },
+  "metrics": [
+    {
+      "id": "count_3",
+      "kind": "crossing_count",
+      "threshold": 3.0,
+      "direction": "either"
+    },
+    {
+      "id": "rising_3",
+      "kind": "crossing_count",
+      "threshold": 3.0,
+      "direction": "rising"
+    },
+    {
+      "id": "episodes_3",
+      "kind": "episodes",
+      "condition": {
+        "comparison": "greater_than",
+        "threshold": 3.0
+      }
+    },
+    {
+      "id": "excess_3",
+      "kind": "excess_integral",
+      "threshold": 3.0
+    }
+  ]
+}

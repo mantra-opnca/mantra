@@ -1,0 +1,28 @@
+{
+  "schema_version": "mantra.derived-metric-request/v1alpha2",
+  "target": {
+    "endpoint": "SEIZURES"
+  },
+  "trajectory": {
+    "kind": "observed_outcome",
+    "times": [
+      1.0,
+      2.0,
+      3.0
+    ],
+    "interpolation": "linear_trapezoid",
+    "noise_draws": 2,
+    "seed": 1
+  },
+  "metrics": [
+    {
+      "id": "m",
+      "kind": "condition_at_time",
+      "time": 2.0,
+      "condition": {
+        "comparison": "greater_than",
+        "threshold": 1.0
+      }
+    }
+  ]
+}

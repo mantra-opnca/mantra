@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.derived-metric-report/v1alpha1",
+  "schema_version": "mantra.derived-metric-report/v1alpha2",
   "model_id": "oral-one-compartment",
   "model_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
   "scenario_fingerprint": "0b346d3e66c34115c2bcf2490cf4fc81342df7d81ae3c4678c345e915bcf6a9d",
@@ -119,6 +119,10 @@
         {
           "id": "auc_0_24",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 24.753107515252015
+          },
           "value": 24.753107515252015,
           "certificate": {
             "evaluations": 117,
@@ -134,6 +138,10 @@
         {
           "id": "cmax",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 3.4941355938578647
+          },
           "value": 3.4941355938578647,
           "certificate": {
             "evaluations": 63,
@@ -148,6 +156,11 @@
         {
           "id": "tmax",
           "status": "ok",
+          "output": {
+            "kind": "time",
+            "time": 1.7917591956326382,
+            "value": 3.4941355938578647
+          },
           "value": 3.4941355938578647,
           "time": 1.7917591956326382,
           "certificate": {
@@ -163,6 +176,10 @@
         {
           "id": "twa_0_24",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 1.0313794798021674
+          },
           "value": 1.0313794798021674,
           "certificate": {
             "evaluations": 117,
@@ -178,6 +195,10 @@
         {
           "id": "c_at_6",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 1.8026857566229524
+          },
           "value": 1.8026857566229524,
           "certificate": {
             "evaluations": 1,
@@ -192,6 +213,10 @@
         {
           "id": "rise_through_2",
           "status": "ok",
+          "output": {
+            "kind": "time",
+            "time": 0.45417684546233233
+          },
           "time": 0.45417684546233233,
           "certificate": {
             "evaluations": 76,
@@ -206,6 +231,10 @@
         {
           "id": "fall_through_2",
           "status": "ok",
+          "output": {
+            "kind": "time",
+            "time": 5.472003135638299
+          },
           "time": 5.472003135638299,
           "certificate": {
             "evaluations": 76,
@@ -220,6 +249,10 @@
         {
           "id": "time_above_2",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 5.017826290175966
+          },
           "value": 5.017826290175966,
           "certificate": {
             "evaluations": 76,
@@ -234,6 +267,10 @@
         {
           "id": "time_below_2",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 18.982173709824032
+          },
           "value": 18.982173709824032,
           "certificate": {
             "evaluations": 76,
@@ -266,6 +303,10 @@
         {
           "id": "auc_0_24",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 24.753107515252015
+          },
           "value": 24.753107515252015,
           "certificate": {
             "evaluations": 117,
@@ -281,6 +322,10 @@
         {
           "id": "cmax",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 3.4941355938578647
+          },
           "value": 3.4941355938578647,
           "certificate": {
             "evaluations": 63,
@@ -295,6 +340,11 @@
         {
           "id": "tmax",
           "status": "ok",
+          "output": {
+            "kind": "time",
+            "time": 1.7917591956326382,
+            "value": 3.4941355938578647
+          },
           "value": 3.4941355938578647,
           "time": 1.7917591956326382,
           "certificate": {
@@ -310,6 +360,10 @@
         {
           "id": "twa_0_24",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 1.0313794798021674
+          },
           "value": 1.0313794798021674,
           "certificate": {
             "evaluations": 117,
@@ -325,6 +379,10 @@
         {
           "id": "c_at_6",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 1.8026857566229524
+          },
           "value": 1.8026857566229524,
           "certificate": {
             "evaluations": 1,
@@ -339,6 +397,10 @@
         {
           "id": "rise_through_2",
           "status": "ok",
+          "output": {
+            "kind": "time",
+            "time": 0.45417684546233233
+          },
           "time": 0.45417684546233233,
           "certificate": {
             "evaluations": 76,
@@ -353,6 +415,10 @@
         {
           "id": "fall_through_2",
           "status": "ok",
+          "output": {
+            "kind": "time",
+            "time": 5.472003135638299
+          },
           "time": 5.472003135638299,
           "certificate": {
             "evaluations": 76,
@@ -367,6 +433,10 @@
         {
           "id": "time_above_2",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 5.017826290175966
+          },
           "value": 5.017826290175966,
           "certificate": {
             "evaluations": 76,
@@ -381,6 +451,10 @@
         {
           "id": "time_below_2",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 18.982173709824032
+          },
           "value": 18.982173709824032,
           "certificate": {
             "evaluations": 76,

@@ -422,6 +422,15 @@
       ]
     },
     {
+      "path": "validation/derived_events/fixtures/oscillator.model.json",
+      "model": "oscillator",
+      "compartments": 2,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 2,
+      "constant_terms": 0
+    },
+    {
       "path": "validation/derived_metrics/fixtures/indirect_response.model.json",
       "model": "indirect-response-inhibited-production",
       "compartments": 2,

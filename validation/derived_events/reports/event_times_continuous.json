@@ -1,0 +1,497 @@
+{
+  "schema_version": "mantra.derived-metric-report/v1alpha2",
+  "model_id": "oral-one-compartment",
+  "model_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+  "scenario_fingerprint": "f5e9d7fd4c977acb8727c43a8e8030678fb8d667ecc207fd1be1cc28f0d088a2",
+  "request_hash": "98b2a2e835fc8edbcabb6b0577f4d4d17deebe2e47c861b8a213174fc9b80574",
+  "request": {
+    "schema_version": "mantra.derived-metric-request/v1alpha2",
+    "target": {
+      "endpoint": "DV"
+    },
+    "trajectory": {
+      "kind": "continuous_prediction",
+      "window": {
+        "start": 0.0,
+        "end": 24.0
+      },
+      "event_side": "after"
+    },
+    "metrics": [
+      {
+        "id": "first",
+        "kind": "first_attainment",
+        "condition": {
+          "comparison": "greater_than",
+          "threshold": 2.0
+        }
+      },
+      {
+        "id": "after_6",
+        "kind": "time_to_condition",
+        "condition": {
+          "comparison": "greater_than",
+          "threshold": 2.0
+        },
+        "origin": 6.0,
+        "horizon": 24.0
+      },
+      {
+        "id": "never",
+        "kind": "time_to_condition",
+        "condition": {
+          "comparison": "greater_than",
+          "threshold": 10.0
+        },
+        "origin": 0.0,
+        "origin_event_side": "after",
+        "horizon": 24.0
+      },
+      {
+        "id": "restricted_never",
+        "kind": "restricted_event_free_time",
+        "condition": {
+          "comparison": "greater_than",
+          "threshold": 10.0
+        },
+        "origin": 0.0,
+        "origin_event_side": "after",
+        "horizon": 24.0
+      },
+      {
+        "id": "prevalent",
+        "kind": "time_to_condition",
+        "condition": {
+          "comparison": "greater_than",
+          "threshold": 2.0
+        },
+        "origin": 2.0,
+        "horizon": 24.0
+      },
+      {
+        "id": "prevalent_incident",
+        "kind": "time_to_condition",
+        "condition": {
+          "comparison": "greater_than",
+          "threshold": 2.0
+        },
+        "origin": 2.0,
+        "horizon": 24.0,
+        "prevalent": "count_as_incident"
+      },
+      {
+        "id": "sustained_3",
+        "kind": "first_sustained_attainment",
+        "condition": {
+          "comparison": "greater_than",
+          "threshold": 2.0
+        },
+        "sustained_for": 3.0
+      },
+      {
+        "id": "sustained_8",
+        "kind": "first_sustained_attainment",
+        "condition": {
+          "comparison": "greater_than",
+          "threshold": 2.0
+        },
+        "sustained_for": 8.0
+      }
+    ],
+    "population": {
+      "kind": "typical"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    }
+  },
+  "endpoint_id": "DV",
+  "provenance": {
+    "trajectory_semantics": {
+      "kind": "continuous_prediction",
+      "window": {
+        "start": 0.0,
+        "end": 24.0
+      },
+      "event_side": "after"
+    },
+    "population": {
+      "kind": "typical"
+    },
+    "solver": {
+      "value_only": "bdf",
+      "first_order": "bdf",
+      "second_order": "auto",
+      "higher_order": "bdf",
+      "tolerances": {
+        "rtol": 1e-8,
+        "atol": 1e-10,
+        "deriv_atol_factor": 100.0
+      }
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "threads": 14,
+    "metrics": [
+      {
+        "resolved": {
+          "id": "first",
+          "kind": "first_attainment",
+          "condition": {
+            "comparison": "greater_than",
+            "threshold": 2.0
+          },
+          "prevalent": "already_met",
+          "detection": "exact"
+        },
+        "output": "event_time",
+        "estimand": "continuous_prediction"
+      },
+      {
+        "resolved": {
+          "id": "after_6",
+          "kind": "time_to_condition",
+          "condition": {
+            "comparison": "greater_than",
+            "threshold": 2.0
+          },
+          "origin": 6.0,
+          "horizon": 24.0,
+          "prevalent": "already_met",
+          "detection": "exact"
+        },
+        "output": "event_time",
+        "estimand": "continuous_prediction"
+      },
+      {
+        "resolved": {
+          "id": "never",
+          "kind": "time_to_condition",
+          "condition": {
+            "comparison": "greater_than",
+            "threshold": 10.0
+          },
+          "origin": 0.0,
+          "origin_event_side": "after",
+          "horizon": 24.0,
+          "prevalent": "already_met",
+          "detection": "exact"
+        },
+        "output": "event_time",
+        "estimand": "continuous_prediction"
+      },
+      {
+        "resolved": {
+          "id": "restricted_never",
+          "kind": "restricted_event_free_time",
+          "condition": {
+            "comparison": "greater_than",
+            "threshold": 10.0
+          },
+          "origin": 0.0,
+          "origin_event_side": "after",
+          "horizon": 24.0,
+          "prevalent": "already_met",
+          "detection": "exact"
+        },
+        "output": "scalar",
+        "estimand": "continuous_prediction"
+      },
+      {
+        "resolved": {
+          "id": "prevalent",
+          "kind": "time_to_condition",
+          "condition": {
+            "comparison": "greater_than",
+            "threshold": 2.0
+          },
+          "origin": 2.0,
+          "horizon": 24.0,
+          "prevalent": "already_met",
+          "detection": "exact"
+        },
+        "output": "event_time",
+        "estimand": "continuous_prediction"
+      },
+      {
+        "resolved": {
+          "id": "prevalent_incident",
+          "kind": "time_to_condition",
+          "condition": {
+            "comparison": "greater_than",
+            "threshold": 2.0
+          },
+          "origin": 2.0,
+          "horizon": 24.0,
+          "prevalent": "count_as_incident",
+          "detection": "exact"
+        },
+        "output": "event_time",
+        "estimand": "continuous_prediction"
+      },
+      {
+        "resolved": {
+          "id": "sustained_3",
+          "kind": "first_sustained_attainment",
+          "condition": {
+            "comparison": "greater_than",
+            "threshold": 2.0
+          },
+          "sustained_for": 3.0,
+          "prevalent": "already_met",
+          "detection": "exact"
+        },
+        "output": "event_time",
+        "estimand": "continuous_prediction"
+      },
+      {
+        "resolved": {
+          "id": "sustained_8",
+          "kind": "first_sustained_attainment",
+          "condition": {
+            "comparison": "greater_than",
+            "threshold": 2.0
+          },
+          "sustained_for": 8.0,
+          "prevalent": "already_met",
+          "detection": "exact"
+        },
+        "output": "event_time",
+        "estimand": "continuous_prediction"
+      }
+    ]
+  },
+  "results": [
+    {
+      "subject": "s1",
+      "metrics": [
+        {
+          "id": "first",
+          "status": "ok",
+          "output": {
+            "kind": "event_time",
+            "observation": {
+              "state": "exact_event",
+              "time": 0.45417684546233245
+            },
+            "origin": 0.0,
+            "horizon": 24.0
+          },
+          "certificate": {
+            "evaluations": 150,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0,
+              8.0
+            ],
+            "detection": {
+              "method": "exact",
+              "resolution": 0.5,
+              "tangential_contacts": 0
+            }
+          }
+        },
+        {
+          "id": "after_6",
+          "status": "ok",
+          "output": {
+            "kind": "event_time",
+            "observation": {
+              "state": "exact_event",
+              "time": 2.1529776065194266
+            },
+            "origin": 6.0,
+            "horizon": 18.0
+          },
+          "certificate": {
+            "evaluations": 24,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0,
+              8.0
+            ],
+            "detection": {
+              "method": "exact",
+              "resolution": 0.5,
+              "tangential_contacts": 0
+            }
+          }
+        },
+        {
+          "id": "never",
+          "status": "ok",
+          "output": {
+            "kind": "event_time",
+            "observation": {
+              "state": "right_censored",
+              "time": 24.0
+            },
+            "origin": 0.0,
+            "horizon": 24.0
+          },
+          "certificate": {
+            "evaluations": 0,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0,
+              8.0
+            ],
+            "detection": {
+              "method": "exact",
+              "resolution": 0.5,
+              "tangential_contacts": 0
+            }
+          }
+        },
+        {
+          "id": "restricted_never",
+          "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 24.0
+          },
+          "value": 24.0,
+          "certificate": {
+            "evaluations": 0,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0,
+              8.0
+            ],
+            "detection": {
+              "method": "exact",
+              "resolution": 0.5,
+              "tangential_contacts": 0
+            }
+          }
+        },
+        {
+          "id": "prevalent",
+          "status": "ok",
+          "output": {
+            "kind": "event_time",
+            "observation": {
+              "state": "already_met_at_start"
+            },
+            "origin": 2.0,
+            "horizon": 22.0
+          },
+          "certificate": {
+            "evaluations": 20,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0,
+              8.0
+            ],
+            "detection": {
+              "method": "exact",
+              "resolution": 0.5,
+              "tangential_contacts": 0
+            }
+          }
+        },
+        {
+          "id": "prevalent_incident",
+          "status": "ok",
+          "output": {
+            "kind": "event_time",
+            "observation": {
+              "state": "exact_event",
+              "time": 0.0
+            },
+            "origin": 2.0,
+            "horizon": 22.0
+          },
+          "certificate": {
+            "evaluations": 0,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0,
+              8.0
+            ],
+            "detection": {
+              "method": "exact",
+              "resolution": 0.5,
+              "tangential_contacts": 0
+            }
+          }
+        },
+        {
+          "id": "sustained_3",
+          "status": "ok",
+          "output": {
+            "kind": "event_time",
+            "observation": {
+              "state": "exact_event",
+              "time": 0.45417684546233245
+            },
+            "origin": 0.0,
+            "horizon": 24.0
+          },
+          "certificate": {
+            "evaluations": 0,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0,
+              8.0
+            ],
+            "detection": {
+              "method": "exact",
+              "resolution": 0.5,
+              "certified_minimum_duration": 3.0,
+              "tangential_contacts": 0
+            }
+          }
+        },
+        {
+          "id": "sustained_8",
+          "status": "ok",
+          "output": {
+            "kind": "event_time",
+            "observation": {
+              "state": "right_censored",
+              "time": 16.0
+            },
+            "origin": 0.0,
+            "horizon": 24.0
+          },
+          "certificate": {
+            "evaluations": 0,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0,
+              8.0
+            ],
+            "detection": {
+              "method": "exact",
+              "resolution": 0.5,
+              "certified_minimum_duration": 8.0,
+              "tangential_contacts": 0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

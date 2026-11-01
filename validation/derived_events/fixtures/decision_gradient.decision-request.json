@@ -1,0 +1,230 @@
+{
+  "schema_version": "mantra.decision-request/v1alpha1",
+  "decisions": [
+    {
+      "id": "d",
+      "kind": "event_amount",
+      "selector": {
+        "kind": "all_doses"
+      },
+      "domain": {
+        "kind": "continuous",
+        "lower": 10.0,
+        "upper": 500.0
+      },
+      "unit": "mg"
+    }
+  ],
+  "criteria": [
+    {
+      "id": "excess",
+      "role": "objective",
+      "direction": "minimize",
+      "statistic": {
+        "kind": "metric_summary",
+        "summary": "mean",
+        "metric": {
+          "target": {
+            "endpoint": "DV"
+          },
+          "trajectory": {
+            "kind": "continuous_prediction",
+            "window": {
+              "start": 0.0,
+              "end": 12.0
+            },
+            "event_side": "after",
+            "end_event_side": "before"
+          },
+          "metric": {
+            "kind": "excess_integral",
+            "threshold": 3.0
+          }
+        }
+      }
+    },
+    {
+      "id": "probability",
+      "role": "report",
+      "statistic": {
+        "kind": "metric_summary",
+        "summary": "mean",
+        "metric": {
+          "target": {
+            "endpoint": "DV"
+          },
+          "trajectory": {
+            "kind": "continuous_prediction",
+            "window": {
+              "start": 0.0,
+              "end": 12.0
+            },
+            "event_side": "after",
+            "end_event_side": "before"
+          },
+          "metric": {
+            "kind": "probability_of_condition",
+            "time": 6.0,
+            "condition": {
+              "comparison": "greater_than_or_equal",
+              "threshold": 2.0
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "restricted",
+      "role": "report",
+      "statistic": {
+        "kind": "metric_summary",
+        "summary": "mean",
+        "metric": {
+          "target": {
+            "endpoint": "DV"
+          },
+          "trajectory": {
+            "kind": "continuous_prediction",
+            "window": {
+              "start": 0.0,
+              "end": 12.0
+            },
+            "event_side": "after",
+            "end_event_side": "before"
+          },
+          "metric": {
+            "kind": "restricted_event_free_time",
+            "origin": 2.0,
+            "horizon": 12.0,
+            "horizon_event_side": "before",
+            "condition": {
+              "comparison": "less_than",
+              "threshold": 2.0
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "responders",
+      "role": "report",
+      "statistic": {
+        "kind": "indicator_rate",
+        "metric": {
+          "target": {
+            "endpoint": "DV"
+          },
+          "trajectory": {
+            "kind": "continuous_prediction",
+            "window": {
+              "start": 0.0,
+              "end": 12.0
+            },
+            "event_side": "after",
+            "end_event_side": "before"
+          },
+          "metric": {
+            "kind": "condition_at_time",
+            "time": 6.0,
+            "condition": {
+              "comparison": "greater_than_or_equal",
+              "threshold": 2.0
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "crossings",
+      "role": "report",
+      "statistic": {
+        "kind": "expected_count",
+        "metric": {
+          "target": {
+            "endpoint": "DV"
+          },
+          "trajectory": {
+            "kind": "continuous_prediction",
+            "window": {
+              "start": 0.0,
+              "end": 12.0
+            },
+            "event_side": "after",
+            "end_event_side": "before"
+          },
+          "metric": {
+            "kind": "crossing_count",
+            "threshold": 3.0,
+            "direction": "either"
+          }
+        }
+      }
+    },
+    {
+      "id": "event_by_6",
+      "role": "report",
+      "statistic": {
+        "kind": "event_probability",
+        "time": 4.0,
+        "metric": {
+          "target": {
+            "endpoint": "DV"
+          },
+          "trajectory": {
+            "kind": "continuous_prediction",
+            "window": {
+              "start": 0.0,
+              "end": 12.0
+            },
+            "event_side": "after",
+            "end_event_side": "before"
+          },
+          "metric": {
+            "kind": "time_to_condition",
+            "origin": 2.0,
+            "horizon": 12.0,
+            "horizon_event_side": "before",
+            "condition": {
+              "comparison": "less_than",
+              "threshold": 2.0
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "restricted_mean",
+      "role": "report",
+      "statistic": {
+        "kind": "restricted_mean_event_time",
+        "metric": {
+          "target": {
+            "endpoint": "DV"
+          },
+          "trajectory": {
+            "kind": "continuous_prediction",
+            "window": {
+              "start": 0.0,
+              "end": 12.0
+            },
+            "event_side": "after",
+            "end_event_side": "before"
+          },
+          "metric": {
+            "kind": "time_to_condition",
+            "origin": 2.0,
+            "horizon": 12.0,
+            "horizon_event_side": "before",
+            "condition": {
+              "comparison": "less_than",
+              "threshold": 2.0
+            }
+          }
+        }
+      }
+    }
+  ],
+  "strategy": {
+    "kind": "optimize"
+  }
+}

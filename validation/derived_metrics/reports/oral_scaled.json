@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.derived-metric-report/v1alpha1",
+  "schema_version": "mantra.derived-metric-report/v1alpha2",
   "model_id": "oral-one-compartment",
   "model_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
   "scenario_fingerprint": "0b346d3e66c34115c2bcf2490cf4fc81342df7d81ae3c4678c345e915bcf6a9d",
@@ -88,6 +88,10 @@
         {
           "id": "auc_ug_h_per_L",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 24753.107515252013
+          },
           "value": 24753.107515252013,
           "certificate": {
             "evaluations": 117,
@@ -103,6 +107,10 @@
         {
           "id": "cmax_ug_per_L",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 3494.1355938578645
+          },
           "value": 3494.1355938578645,
           "certificate": {
             "evaluations": 63,
@@ -117,6 +125,10 @@
         {
           "id": "time_above_2000",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 5.017826290175911
+          },
           "value": 5.017826290175911,
           "certificate": {
             "evaluations": 77,
@@ -136,6 +148,10 @@
         {
           "id": "auc_ug_h_per_L",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 24753.107515252013
+          },
           "value": 24753.107515252013,
           "certificate": {
             "evaluations": 117,
@@ -151,6 +167,10 @@
         {
           "id": "cmax_ug_per_L",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 3494.1355938578645
+          },
           "value": 3494.1355938578645,
           "certificate": {
             "evaluations": 63,
@@ -165,6 +185,10 @@
         {
           "id": "time_above_2000",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 5.017826290175911
+          },
           "value": 5.017826290175911,
           "certificate": {
             "evaluations": 77,

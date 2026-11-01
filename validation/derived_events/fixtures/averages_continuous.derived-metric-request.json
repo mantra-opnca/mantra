@@ -1,0 +1,96 @@
+{
+  "schema_version": "mantra.derived-metric-request/v1alpha2",
+  "target": {
+    "endpoint": "DV"
+  },
+  "trajectory": {
+    "kind": "continuous_prediction",
+    "window": {
+      "start": 0.0,
+      "end": 24.0
+    },
+    "event_side": "after"
+  },
+  "series": [
+    {
+      "id": "avg4",
+      "transform": {
+        "kind": "moving_time_average",
+        "width": 4.0,
+        "alignment": "trailing",
+        "incomplete_window": "non_evaluable"
+      }
+    },
+    {
+      "id": "avg4_short",
+      "transform": {
+        "kind": "moving_time_average",
+        "width": 4.0,
+        "alignment": "trailing",
+        "incomplete_window": "shorten_and_report"
+      }
+    },
+    {
+      "id": "cum",
+      "transform": {
+        "kind": "cumulative_time_average",
+        "origin": 0.0
+      }
+    }
+  ],
+  "metrics": [
+    {
+      "id": "twa",
+      "kind": "time_weighted_average"
+    },
+    {
+      "id": "cum_values",
+      "kind": "series_values",
+      "series": "cum",
+      "times": [
+        1.0,
+        4.0,
+        12.0,
+        24.0
+      ],
+      "event_side": "after"
+    },
+    {
+      "id": "avg4_values",
+      "kind": "series_values",
+      "series": "avg4",
+      "times": [
+        2.0,
+        4.0,
+        6.0,
+        10.0,
+        12.0,
+        24.0
+      ],
+      "event_side": "after"
+    },
+    {
+      "id": "avg4_short_values",
+      "kind": "series_values",
+      "series": "avg4_short",
+      "times": [
+        0.5,
+        2.0,
+        4.0,
+        10.0
+      ],
+      "event_side": "after"
+    },
+    {
+      "id": "avg4_max",
+      "kind": "maximum",
+      "series": "avg4"
+    },
+    {
+      "id": "cum_at_24",
+      "kind": "value_at_time",
+      "series": "cum",
+      "time": 24.0
+    }
+  ]
+}

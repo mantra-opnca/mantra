@@ -1,0 +1,534 @@
+{
+  "schema_version": "mantra.derived-metric-report/v1alpha2",
+  "model_id": "oral-one-compartment",
+  "model_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+  "scenario_fingerprint": "f5e9d7fd4c977acb8727c43a8e8030678fb8d667ecc207fd1be1cc28f0d088a2",
+  "request_hash": "8b762352a90e6dd6e0e3526c4b6117ddae006454c02c5fb4089599e82278f778",
+  "request": {
+    "schema_version": "mantra.derived-metric-request/v1alpha2",
+    "target": {
+      "endpoint": "DV",
+      "scale": {
+        "factor": 1.0,
+        "output_unit": "mg/L"
+      }
+    },
+    "trajectory": {
+      "kind": "continuous_prediction",
+      "window": {
+        "start": 0.0,
+        "end": 24.0
+      },
+      "event_side": "after"
+    },
+    "series": [
+      {
+        "id": "decrease",
+        "transform": {
+          "kind": "percent_change_from_reference",
+          "reference": {
+            "kind": "trajectory_value",
+            "time": 4.0
+          },
+          "direction": "decrease"
+        }
+      },
+      {
+        "id": "vs_ref",
+        "transform": {
+          "kind": "absolute_change_from_reference",
+          "reference": {
+            "kind": "declared_series",
+            "id": "REF"
+          },
+          "direction": "increase"
+        }
+      },
+      {
+        "id": "from_zero",
+        "transform": {
+          "kind": "relative_change_from_reference",
+          "reference": {
+            "kind": "trajectory_value",
+            "time": 0.0,
+            "event_side": "before"
+          },
+          "direction": "increase"
+        }
+      }
+    ],
+    "metrics": [
+      {
+        "id": "responder_7",
+        "kind": "condition_at_time",
+        "condition": {
+          "series": "decrease",
+          "comparison": "greater_than_or_equal",
+          "threshold": 50.0,
+          "unit": "%"
+        },
+        "time": 7.0
+      },
+      {
+        "id": "responder_24",
+        "kind": "condition_at_time",
+        "condition": {
+          "series": "decrease",
+          "comparison": "greater_than_or_equal",
+          "threshold": 50.0,
+          "unit": "%"
+        },
+        "time": 24.0
+      },
+      {
+        "id": "raw_above_50",
+        "kind": "condition_at_time",
+        "condition": {
+          "comparison": "greater_than_or_equal",
+          "threshold": 50.0
+        },
+        "time": 24.0
+      },
+      {
+        "id": "time_to_response",
+        "kind": "time_to_condition",
+        "condition": {
+          "series": "decrease",
+          "comparison": "greater_than_or_equal",
+          "threshold": 50.0
+        },
+        "origin": 4.0,
+        "horizon": 24.0
+      },
+      {
+        "id": "pct_change_7",
+        "kind": "percent_change_from_reference_at_time",
+        "reference": {
+          "kind": "trajectory_value",
+          "time": 4.0
+        },
+        "direction": "decrease",
+        "time": 7.0
+      },
+      {
+        "id": "from_covariate_6",
+        "kind": "percent_change_from_reference_at_time",
+        "reference": {
+          "kind": "declared_covariate",
+          "id": "BASE"
+        },
+        "direction": "increase",
+        "time": 6.0
+      },
+      {
+        "id": "missing_covariate",
+        "kind": "change_from_reference_at_time",
+        "reference": {
+          "kind": "declared_covariate",
+          "id": "UNMEASURED"
+        },
+        "direction": "increase",
+        "time": 6.0
+      },
+      {
+        "id": "from_series",
+        "series": "vs_ref",
+        "kind": "series_values",
+        "times": [
+          6.0,
+          14.0
+        ]
+      },
+      {
+        "id": "from_zero",
+        "kind": "condition_at_time",
+        "condition": {
+          "series": "from_zero",
+          "comparison": "greater_than",
+          "threshold": 10.0
+        },
+        "time": 6.0
+      }
+    ],
+    "population": {
+      "kind": "typical"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    }
+  },
+  "endpoint_id": "DV",
+  "scale": {
+    "factor": 1.0,
+    "output_unit": "mg/L"
+  },
+  "provenance": {
+    "trajectory_semantics": {
+      "kind": "continuous_prediction",
+      "window": {
+        "start": 0.0,
+        "end": 24.0
+      },
+      "event_side": "after"
+    },
+    "population": {
+      "kind": "typical"
+    },
+    "solver": {
+      "value_only": "bdf",
+      "first_order": "bdf",
+      "second_order": "auto",
+      "higher_order": "bdf",
+      "tolerances": {
+        "rtol": 1e-8,
+        "atol": 1e-10,
+        "deriv_atol_factor": 100.0
+      }
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "threads": 14,
+    "metrics": [
+      {
+        "resolved": {
+          "id": "responder_7",
+          "kind": "condition_at_time",
+          "condition": {
+            "series": "decrease",
+            "comparison": "greater_than_or_equal",
+            "threshold": 50.0,
+            "unit": "%"
+          },
+          "time": 7.0
+        },
+        "output": "indicator",
+        "estimand": "continuous_prediction"
+      },
+      {
+        "resolved": {
+          "id": "responder_24",
+          "kind": "condition_at_time",
+          "condition": {
+            "series": "decrease",
+            "comparison": "greater_than_or_equal",
+            "threshold": 50.0,
+            "unit": "%"
+          },
+          "time": 24.0
+        },
+        "output": "indicator",
+        "estimand": "continuous_prediction"
+      },
+      {
+        "resolved": {
+          "id": "raw_above_50",
+          "kind": "condition_at_time",
+          "condition": {
+            "comparison": "greater_than_or_equal",
+            "threshold": 50.0
+          },
+          "time": 24.0
+        },
+        "output": "indicator",
+        "estimand": "continuous_prediction"
+      },
+      {
+        "resolved": {
+          "id": "time_to_response",
+          "kind": "time_to_condition",
+          "condition": {
+            "series": "decrease",
+            "comparison": "greater_than_or_equal",
+            "threshold": 50.0
+          },
+          "origin": 4.0,
+          "horizon": 24.0,
+          "prevalent": "already_met",
+          "detection": "exact"
+        },
+        "output": "event_time",
+        "estimand": "continuous_prediction"
+      },
+      {
+        "resolved": {
+          "id": "pct_change_7",
+          "kind": "percent_change_from_reference_at_time",
+          "reference": {
+            "kind": "trajectory_value",
+            "time": 4.0
+          },
+          "direction": "decrease",
+          "time": 7.0
+        },
+        "output": "scalar",
+        "unit": "%",
+        "estimand": "continuous_prediction"
+      },
+      {
+        "resolved": {
+          "id": "from_covariate_6",
+          "kind": "percent_change_from_reference_at_time",
+          "reference": {
+            "kind": "declared_covariate",
+            "id": "BASE"
+          },
+          "direction": "increase",
+          "time": 6.0
+        },
+        "output": "scalar",
+        "unit": "%",
+        "estimand": "continuous_prediction"
+      },
+      {
+        "resolved": {
+          "id": "missing_covariate",
+          "kind": "change_from_reference_at_time",
+          "reference": {
+            "kind": "declared_covariate",
+            "id": "UNMEASURED"
+          },
+          "direction": "increase",
+          "time": 6.0
+        },
+        "output": "scalar",
+        "unit": "mg/L",
+        "estimand": "continuous_prediction"
+      },
+      {
+        "resolved": {
+          "id": "from_series",
+          "series": "vs_ref",
+          "kind": "series_values",
+          "times": [
+            6.0,
+            14.0
+          ]
+        },
+        "output": "time_series",
+        "unit": "mg/L",
+        "estimand": "continuous_prediction"
+      },
+      {
+        "resolved": {
+          "id": "from_zero",
+          "kind": "condition_at_time",
+          "condition": {
+            "series": "from_zero",
+            "comparison": "greater_than",
+            "threshold": 10.0
+          },
+          "time": 6.0
+        },
+        "output": "indicator",
+        "estimand": "continuous_prediction"
+      }
+    ],
+    "series": [
+      {
+        "id": "decrease",
+        "unit": "%"
+      },
+      {
+        "id": "vs_ref",
+        "unit": "mg/L"
+      },
+      {
+        "id": "from_zero",
+        "unit": "1"
+      }
+    ]
+  },
+  "results": [
+    {
+      "subject": "s1",
+      "metrics": [
+        {
+          "id": "responder_7",
+          "status": "ok",
+          "output": {
+            "kind": "indicator",
+            "state": "false",
+            "margin": -5.854122402428622
+          },
+          "certificate": {
+            "evaluations": 1,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "single_evaluation",
+            "discontinuities_considered": [
+              0.0,
+              8.0
+            ]
+          }
+        },
+        {
+          "id": "responder_24",
+          "status": "ok",
+          "output": {
+            "kind": "indicator",
+            "state": "true",
+            "margin": 38.89321392009663
+          },
+          "certificate": {
+            "evaluations": 1,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "single_evaluation",
+            "discontinuities_considered": [
+              0.0,
+              8.0
+            ]
+          }
+        },
+        {
+          "id": "raw_above_50",
+          "status": "ok",
+          "output": {
+            "kind": "indicator",
+            "state": "false",
+            "margin": -49.70604832136064
+          },
+          "certificate": {
+            "evaluations": 0,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "single_evaluation",
+            "discontinuities_considered": [
+              0.0,
+              8.0
+            ]
+          }
+        },
+        {
+          "id": "time_to_response",
+          "status": "ok",
+          "output": {
+            "kind": "event_time",
+            "observation": {
+              "state": "exact_event",
+              "time": 3.5555464515431225
+            },
+            "origin": 4.0,
+            "horizon": 20.0
+          },
+          "certificate": {
+            "evaluations": 110,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0,
+              8.0
+            ],
+            "detection": {
+              "method": "exact",
+              "resolution": 0.5,
+              "tangential_contacts": 0
+            }
+          }
+        },
+        {
+          "id": "pct_change_7",
+          "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 44.14587759757138
+          },
+          "value": 44.14587759757138,
+          "certificate": {
+            "evaluations": 0,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "single_evaluation",
+            "discontinuities_considered": [
+              0.0,
+              8.0
+            ]
+          }
+        },
+        {
+          "id": "from_covariate_6",
+          "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": -39.910474779234974
+          },
+          "value": -39.910474779234974,
+          "certificate": {
+            "evaluations": 0,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "single_evaluation",
+            "discontinuities_considered": [
+              0.0,
+              8.0
+            ]
+          }
+        },
+        {
+          "id": "missing_covariate",
+          "status": "reference_missing",
+          "certificate": {
+            "evaluations": 0,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "reference_unavailable",
+            "discontinuities_considered": [
+              0.0,
+              8.0
+            ]
+          }
+        },
+        {
+          "id": "from_series",
+          "status": "ok",
+          "output": {
+            "kind": "time_series",
+            "points": [
+              {
+                "time": 6.0,
+                "status": "ok",
+                "value": -0.19731424337704917
+              },
+              {
+                "time": 14.0,
+                "status": "ok",
+                "value": 1.1675458289823775
+              }
+            ]
+          },
+          "certificate": {
+            "evaluations": 0,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "pointwise",
+            "discontinuities_considered": [
+              0.0,
+              8.0,
+              12.0
+            ]
+          }
+        },
+        {
+          "id": "from_zero",
+          "status": "reference_zero",
+          "certificate": {
+            "evaluations": 0,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "single_evaluation",
+            "discontinuities_considered": [
+              0.0,
+              8.0
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

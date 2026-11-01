@@ -1,0 +1,105 @@
+{
+  "schema_version": "mantra.derived-metric-request/v1alpha2",
+  "target": {
+    "endpoint": "POSITION"
+  },
+  "trajectory": {
+    "kind": "continuous_prediction",
+    "window": {
+      "start": 0.0,
+      "end": 40.0
+    },
+    "event_side": "after"
+  },
+  "metrics": [
+    {
+      "id": "count_1",
+      "kind": "crossing_count",
+      "threshold": 1.0,
+      "direction": "either"
+    },
+    {
+      "id": "rising_1",
+      "kind": "crossing_count",
+      "threshold": 1.0,
+      "direction": "rising"
+    },
+    {
+      "id": "third_1",
+      "kind": "time_of_nth_crossing",
+      "threshold": 1.0,
+      "direction": "either",
+      "n": 3
+    },
+    {
+      "id": "last_1",
+      "kind": "last_crossing",
+      "threshold": 1.0,
+      "direction": "either"
+    },
+    {
+      "id": "touch_2",
+      "kind": "crossing_count",
+      "threshold": 2.0,
+      "direction": "either"
+    },
+    {
+      "id": "episodes_touch",
+      "kind": "episode_count",
+      "condition": {
+        "comparison": "greater_than_or_equal",
+        "threshold": 2.0
+      }
+    },
+    {
+      "id": "episodes_1",
+      "kind": "episodes",
+      "condition": {
+        "comparison": "greater_than",
+        "threshold": 1.0
+      }
+    },
+    {
+      "id": "episodes_refractory",
+      "kind": "episode_count",
+      "condition": {
+        "comparison": "greater_than",
+        "threshold": 1.0
+      },
+      "events": {
+        "refractory": {
+          "duration": 13.0,
+          "from": "entry"
+        }
+      }
+    },
+    {
+      "id": "excess_1",
+      "kind": "excess_integral",
+      "threshold": 1.0
+    },
+    {
+      "id": "deficit_1",
+      "kind": "deficit_integral",
+      "threshold": 1.0
+    },
+    {
+      "id": "fraction_1",
+      "kind": "condition_duration_fraction",
+      "condition": {
+        "comparison": "greater_than",
+        "threshold": 1.0
+      }
+    },
+    {
+      "id": "slope_0",
+      "kind": "slope_at_time",
+      "time": 0.0,
+      "side": "after"
+    },
+    {
+      "id": "max_rate",
+      "kind": "maximum_rate_of_change"
+    }
+  ]
+}

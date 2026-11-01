@@ -167,6 +167,9 @@
   "derived-metrics": {
    "class": "core"
   },
+  "derived-events": {
+   "class": "core"
+  },
   "design-allocation": {
    "class": "core"
   },

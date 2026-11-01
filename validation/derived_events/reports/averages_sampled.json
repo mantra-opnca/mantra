@@ -1,0 +1,264 @@
+{
+  "schema_version": "mantra.derived-metric-report/v1alpha2",
+  "model_id": "oral-one-compartment",
+  "model_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+  "scenario_fingerprint": "f5e9d7fd4c977acb8727c43a8e8030678fb8d667ecc207fd1be1cc28f0d088a2",
+  "request_hash": "01681db9cf41a60f61ac48a085279c136568a77e27f8328ae34c5e7ca97637f6",
+  "request": {
+    "schema_version": "mantra.derived-metric-request/v1alpha2",
+    "target": {
+      "endpoint": "DV"
+    },
+    "trajectory": {
+      "kind": "sampled_prediction",
+      "times": [
+        0.0,
+        1.0,
+        2.0,
+        4.0,
+        6.0,
+        8.0,
+        10.0,
+        12.0,
+        16.0,
+        20.0,
+        24.0
+      ],
+      "interpolation": "linear_trapezoid",
+      "event_side": "after"
+    },
+    "series": [
+      {
+        "id": "avg4",
+        "transform": {
+          "kind": "moving_time_average",
+          "width": 4.0,
+          "alignment": "trailing",
+          "incomplete_window": "non_evaluable"
+        }
+      },
+      {
+        "id": "cum",
+        "transform": {
+          "kind": "cumulative_time_average",
+          "origin": 0.0
+        }
+      }
+    ],
+    "metrics": [
+      {
+        "id": "twa",
+        "kind": "time_weighted_average"
+      },
+      {
+        "id": "avg4_values",
+        "series": "avg4",
+        "kind": "series_values",
+        "times": [
+          4.0,
+          10.0,
+          24.0
+        ]
+      },
+      {
+        "id": "cum_values",
+        "series": "cum",
+        "kind": "series_values",
+        "times": [
+          4.0,
+          12.0,
+          24.0
+        ]
+      }
+    ],
+    "population": {
+      "kind": "typical"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    }
+  },
+  "endpoint_id": "DV",
+  "provenance": {
+    "trajectory_semantics": {
+      "kind": "sampled_prediction",
+      "times": [
+        0.0,
+        1.0,
+        2.0,
+        4.0,
+        6.0,
+        8.0,
+        10.0,
+        12.0,
+        16.0,
+        20.0,
+        24.0
+      ],
+      "interpolation": "linear_trapezoid",
+      "event_side": "after"
+    },
+    "population": {
+      "kind": "typical"
+    },
+    "solver": {
+      "value_only": "bdf",
+      "first_order": "bdf",
+      "second_order": "auto",
+      "higher_order": "bdf",
+      "tolerances": {
+        "rtol": 1e-8,
+        "atol": 1e-10,
+        "deriv_atol_factor": 100.0
+      }
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "threads": 14,
+    "metrics": [
+      {
+        "resolved": {
+          "id": "twa",
+          "kind": "time_weighted_average"
+        },
+        "output": "scalar",
+        "estimand": "sampled_prediction"
+      },
+      {
+        "resolved": {
+          "id": "avg4_values",
+          "series": "avg4",
+          "kind": "series_values",
+          "times": [
+            4.0,
+            10.0,
+            24.0
+          ]
+        },
+        "output": "time_series",
+        "estimand": "sampled_prediction"
+      },
+      {
+        "resolved": {
+          "id": "cum_values",
+          "series": "cum",
+          "kind": "series_values",
+          "times": [
+            4.0,
+            12.0,
+            24.0
+          ]
+        },
+        "output": "time_series",
+        "estimand": "sampled_prediction"
+      }
+    ],
+    "series": [
+      {
+        "id": "avg4"
+      },
+      {
+        "id": "cum"
+      }
+    ]
+  },
+  "results": [
+    {
+      "subject": "s1",
+      "metrics": [
+        {
+          "id": "twa",
+          "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 1.9508708085163748
+          },
+          "value": 1.9508708085163748,
+          "certificate": {
+            "evaluations": 11,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "trapezoid_rule",
+            "discontinuities_considered": [
+              0.0,
+              8.0
+            ]
+          }
+        },
+        {
+          "id": "avg4_values",
+          "status": "ok",
+          "output": {
+            "kind": "time_series",
+            "points": [
+              {
+                "time": 4.0,
+                "status": "ok",
+                "value": 2.7420583460299826
+              },
+              {
+                "time": 10.0,
+                "status": "ok",
+                "value": 2.1285546545859613
+              },
+              {
+                "time": 24.0,
+                "status": "ok",
+                "value": 0.4740749435697597
+              }
+            ]
+          },
+          "certificate": {
+            "evaluations": 11,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "pointwise",
+            "discontinuities_considered": [
+              0.0,
+              8.0
+            ]
+          }
+        },
+        {
+          "id": "cum_values",
+          "status": "ok",
+          "output": {
+            "kind": "time_series",
+            "points": [
+              {
+                "time": 4.0,
+                "status": "ok",
+                "value": 2.7420583460299826
+              },
+              {
+                "time": 12.0,
+                "status": "ok",
+                "value": 2.6176850108268606
+              },
+              {
+                "time": 24.0,
+                "status": "ok",
+                "value": 1.9508708085163748
+              }
+            ]
+          },
+          "certificate": {
+            "evaluations": 11,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "pointwise",
+            "discontinuities_considered": [
+              0.0,
+              8.0
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

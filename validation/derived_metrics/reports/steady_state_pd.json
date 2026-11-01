@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.derived-metric-report/v1alpha1",
+  "schema_version": "mantra.derived-metric-report/v1alpha2",
   "model_id": "indirect-response-inhibited-production",
   "model_hash": "b13212f41b82bf93b55f8fcedbd3df49a1ae5a089cea731516f21265add3cbcc",
   "scenario_fingerprint": "7ec47417ea8b17cbcc2424573bbc5b929c9649ae346e60494f00dd45f82d488f",
@@ -102,7 +102,7 @@
       "relative_tolerance": 1e-6,
       "maximum_refinements": 20
     },
-    "threads": 2
+    "threads": 14
   },
   "results": [
     {
@@ -111,6 +111,10 @@
         {
           "id": "nadir",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 8.09851643901941
+          },
           "value": 8.09851643901941,
           "certificate": {
             "evaluations": 63,
@@ -125,6 +129,11 @@
         {
           "id": "time_of_nadir",
           "status": "ok",
+          "output": {
+            "kind": "time",
+            "time": 4.745420033499585,
+            "value": 8.09851643901941
+          },
           "value": 8.09851643901941,
           "time": 4.745420033499585,
           "certificate": {
@@ -140,6 +149,10 @@
         {
           "id": "auc_response",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 321.780172596165
+          },
           "value": 321.780172596165,
           "certificate": {
             "evaluations": 77,
@@ -155,6 +168,10 @@
         {
           "id": "fall_through_15",
           "status": "ok",
+          "output": {
+            "kind": "time",
+            "time": 0.6628339003344763
+          },
           "time": 0.6628339003344763,
           "certificate": {
             "evaluations": 75,
@@ -169,6 +186,10 @@
         {
           "id": "time_below_15",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 14.329413428547383
+          },
           "value": 14.329413428547383,
           "certificate": {
             "evaluations": 75,

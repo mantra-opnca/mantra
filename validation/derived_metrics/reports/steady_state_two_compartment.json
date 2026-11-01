@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.derived-metric-report/v1alpha1",
+  "schema_version": "mantra.derived-metric-report/v1alpha2",
   "model_id": "two-compartment-matrix-exponential",
   "model_hash": "ded9ed590c1c954c446451796d1140e52724032b6c2ddc34e0ccd818720f822b",
   "scenario_fingerprint": "7ec47417ea8b17cbcc2424573bbc5b929c9649ae346e60494f00dd45f82d488f",
@@ -109,6 +109,10 @@
         {
           "id": "auc_tau",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 499.999999849988
+          },
           "value": 499.999999849988,
           "certificate": {
             "evaluations": 65,
@@ -124,6 +128,10 @@
         {
           "id": "cmax_ss",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 139.68034417427617
+          },
           "value": 139.68034417427617,
           "certificate": {
             "evaluations": 33,
@@ -138,6 +146,10 @@
         {
           "id": "cmin_ss",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 39.6803441901848
+          },
           "value": 39.6803441901848,
           "certificate": {
             "evaluations": 33,
@@ -152,6 +164,11 @@
         {
           "id": "tmax_ss",
           "status": "ok",
+          "output": {
+            "kind": "time",
+            "time": 0.0,
+            "value": 139.68034417427617
+          },
           "value": 139.68034417427617,
           "time": 0.0,
           "certificate": {
@@ -167,6 +184,10 @@
         {
           "id": "trough",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 39.680344190184776
+          },
           "value": 39.680344190184776,
           "certificate": {
             "evaluations": 1,

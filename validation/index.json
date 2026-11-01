@@ -186,6 +186,12 @@
     "runs": "`just validation` (conditional-mode step-size grid, the closures' 3-point smoke grids, `validate_omega_derivatives_external_oracle.py`, the IFT contraction benchmark, plots); the full closure grids, which the README tables are rendered from, on demand (`just closure-step-size-grids-full`)"
   },
   {
+    "dir": "derived_events",
+    "evidence": "Derived events (issue #255): baseline-relative responders, censoring-aware times to a condition (exact, visit-detected, interval-censored, interpolated, right-censored, prevalent), crossing and episode counts under hysteresis, dwell and refractory rules, cumulative and trailing moving averages, burden integrals, exact binomial and beta-binomial tails against simulated observations, EBE sources, thread invariance and decision criteria with certified gradients; every checked quantity against an independent numpy/scipy reference; generated tables and figures.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-engine --lib derived_metrics`, `-p mantra-engine --test derived_events`, `--test derived_events_sensitivity`, `-p mantra-design --test derived_event_criteria`); `just derived-events` (about 30 s, run by `just validation`)"
+  },
+  {
     "dir": "derived_metrics",
     "evidence": "Derived exposure/response metrics (issue #64): the typed `mantra metrics` layer (AUC, Cmax/Tmax, minima and nadir, time-weighted average, value at time, crossings, duration above/below) over the residual-free trajectory, every result of 10 cases compared with an independent numpy/scipy reference; stage 2 population and parameter-uncertainty distributions within bootstrap error of an independent sample; stage 3 periodic regimens with steady-state certification; generated tables and figures.",
     "tier": "every commit",

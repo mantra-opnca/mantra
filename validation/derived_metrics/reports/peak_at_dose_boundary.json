@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.derived-metric-report/v1alpha1",
+  "schema_version": "mantra.derived-metric-report/v1alpha2",
   "model_id": "one-compartment-zero-order-elimination-multi-dose",
   "model_hash": "8441e19d21032aae1bd07622abb99ecbb1d556b35fb468e566b9ef6869788d1d",
   "scenario_fingerprint": "cc497b3cfe91010f5a39a952d5e6f193fc9a3c0ae07ac15d34e15a443cd6dd42",
@@ -87,6 +87,10 @@
         {
           "id": "cmax_4_12",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 1.2
+          },
           "value": 1.2,
           "certificate": {
             "evaluations": 66,
@@ -101,6 +105,11 @@
         {
           "id": "tmax_4_12",
           "status": "ok",
+          "output": {
+            "kind": "time",
+            "time": 10.0,
+            "value": 1.2
+          },
           "value": 1.2,
           "time": 10.0,
           "certificate": {
@@ -116,6 +125,10 @@
         {
           "id": "c_just_before_dose",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 0.0
+          },
           "value": 0.0,
           "certificate": {
             "evaluations": 1,
@@ -130,6 +143,10 @@
         {
           "id": "c_just_after_dose",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 1.2
+          },
           "value": 1.2,
           "certificate": {
             "evaluations": 1,

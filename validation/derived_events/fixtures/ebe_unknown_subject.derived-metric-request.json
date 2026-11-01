@@ -1,0 +1,28 @@
+{
+  "schema_version": "mantra.derived-metric-request/v1alpha2",
+  "target": {
+    "endpoint": "DV"
+  },
+  "trajectory": {
+    "kind": "continuous_prediction",
+    "window": {
+      "start": 0.0,
+      "end": 24.0
+    },
+    "event_side": "after"
+  },
+  "metrics": [
+    {
+      "id": "auc",
+      "kind": "integral"
+    }
+  ],
+  "population": {
+    "kind": "individual",
+    "source": {
+      "kind": "ebe",
+      "artifact": "../reports/ebe_evaluation.json",
+      "subject": "nobody"
+    }
+  }
+}

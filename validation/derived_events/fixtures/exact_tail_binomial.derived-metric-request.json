@@ -1,0 +1,125 @@
+{
+  "schema_version": "mantra.derived-metric-request/v1alpha2",
+  "target": {
+    "endpoint": "DV"
+  },
+  "trajectory": {
+    "kind": "sampled_prediction",
+    "times": [
+      1.0,
+      6.0,
+      12.0
+    ],
+    "interpolation": "linear_trapezoid"
+  },
+  "metrics": [
+    {
+      "id": "p_greater_than_or_equal_7_at_1",
+      "kind": "probability_of_condition",
+      "time": 1.0,
+      "condition": {
+        "comparison": "greater_than_or_equal",
+        "threshold": 7.0
+      }
+    },
+    {
+      "id": "p_greater_than_7_at_1",
+      "kind": "probability_of_condition",
+      "time": 1.0,
+      "condition": {
+        "comparison": "greater_than",
+        "threshold": 7.0
+      }
+    },
+    {
+      "id": "p_less_than_3_at_1",
+      "kind": "probability_of_condition",
+      "time": 1.0,
+      "condition": {
+        "comparison": "less_than",
+        "threshold": 3.0
+      }
+    },
+    {
+      "id": "p_less_than_or_equal_3_at_1",
+      "kind": "probability_of_condition",
+      "time": 1.0,
+      "condition": {
+        "comparison": "less_than_or_equal",
+        "threshold": 3.0
+      }
+    },
+    {
+      "id": "p_greater_than_or_equal_7_at_6",
+      "kind": "probability_of_condition",
+      "time": 6.0,
+      "condition": {
+        "comparison": "greater_than_or_equal",
+        "threshold": 7.0
+      }
+    },
+    {
+      "id": "p_greater_than_7_at_6",
+      "kind": "probability_of_condition",
+      "time": 6.0,
+      "condition": {
+        "comparison": "greater_than",
+        "threshold": 7.0
+      }
+    },
+    {
+      "id": "p_less_than_3_at_6",
+      "kind": "probability_of_condition",
+      "time": 6.0,
+      "condition": {
+        "comparison": "less_than",
+        "threshold": 3.0
+      }
+    },
+    {
+      "id": "p_less_than_or_equal_3_at_6",
+      "kind": "probability_of_condition",
+      "time": 6.0,
+      "condition": {
+        "comparison": "less_than_or_equal",
+        "threshold": 3.0
+      }
+    },
+    {
+      "id": "p_greater_than_or_equal_7_at_12",
+      "kind": "probability_of_condition",
+      "time": 12.0,
+      "condition": {
+        "comparison": "greater_than_or_equal",
+        "threshold": 7.0
+      }
+    },
+    {
+      "id": "p_greater_than_7_at_12",
+      "kind": "probability_of_condition",
+      "time": 12.0,
+      "condition": {
+        "comparison": "greater_than",
+        "threshold": 7.0
+      }
+    },
+    {
+      "id": "p_less_than_3_at_12",
+      "kind": "probability_of_condition",
+      "time": 12.0,
+      "condition": {
+        "comparison": "less_than",
+        "threshold": 3.0
+      }
+    },
+    {
+      "id": "p_less_than_or_equal_3_at_12",
+      "kind": "probability_of_condition",
+      "time": 12.0,
+      "condition": {
+        "comparison": "less_than_or_equal",
+        "threshold": 3.0
+      }
+    }
+  ]
+}

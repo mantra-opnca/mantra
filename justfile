@@ -933,6 +933,16 @@ derived-metrics:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/derived_metrics_observed.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_derived_metrics.py .
 
+# Derived-events evidence (issue #255): authors the fixtures, runs every responder, event-time,
+# recurrent-count, running-average, exact-tail, EBE and decision case through the real `mantra`
+# CLI, checks each against an independent numpy/scipy reference and regenerates the figures and
+# validation/derived_events/README.md. About 30 s; needs the release binary.
+derived-events:
+    python3 validation/scripts/generate_derived_events_fixtures.py .
+    python3 validation/scripts/run_derived_events_cases.py .
+    python3 validation/scripts/derived_events_oracle.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_derived_events.py .
+
 # Output-trace evidence (issue #100): runs the requests through the real `mantra outputs` CLI,
 # compares every read with an independent numpy closed form and regenerates
 # validation/output_traces/README.md. A couple of seconds; needs the release binary.
@@ -1606,6 +1616,7 @@ validation-serial:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_sir.py . --mode smoke
     ./target/release/mantra simulate fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --replicates 10 --seed 20260901 --with-variability --output validation/simulation/reports/oral_simulation_replicates.json
     just derived-metrics
+    just derived-events
     python3 validation/scripts/plot_simulation_diagnostics.py .
     ./target/release/mantra diagnostics fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --npde-replicates 100 --seed 20260901 --output validation/diagnostics/reports/oral_diagnostics.json
     ./target/release/examples/diagnostics_independent_oracle_validation --npde-replicates 100

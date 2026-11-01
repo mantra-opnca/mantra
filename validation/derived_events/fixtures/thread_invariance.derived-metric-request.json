@@ -1,0 +1,63 @@
+{
+  "schema_version": "mantra.derived-metric-request/v1alpha2",
+  "target": {
+    "endpoint": "DV"
+  },
+  "trajectory": {
+    "kind": "continuous_prediction",
+    "window": {
+      "start": 0.0,
+      "end": 24.0
+    },
+    "event_side": "after"
+  },
+  "series": [
+    {
+      "id": "avg",
+      "transform": {
+        "kind": "moving_time_average",
+        "width": 4.0,
+        "alignment": "trailing",
+        "incomplete_window": "non_evaluable"
+      }
+    }
+  ],
+  "metrics": [
+    {
+      "id": "episodes",
+      "kind": "episodes",
+      "condition": {
+        "comparison": "greater_than",
+        "threshold": 1.0
+      },
+      "events": {
+        "exit_threshold": 0.8,
+        "minimum_dwell": 0.5
+      }
+    },
+    {
+      "id": "ttc",
+      "kind": "time_to_condition",
+      "origin": 2.0,
+      "horizon": 24.0,
+      "condition": {
+        "comparison": "less_than",
+        "threshold": 0.8
+      }
+    },
+    {
+      "id": "avg",
+      "kind": "series_values",
+      "series": "avg",
+      "times": [
+        6.0,
+        12.0
+      ]
+    }
+  ],
+  "population": {
+    "kind": "population",
+    "draws": 100,
+    "seed": 2554
+  }
+}

@@ -1,0 +1,450 @@
+{
+  "schema_version": "mantra.derived-metric-report/v1alpha2",
+  "model_id": "oral-one-compartment",
+  "model_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+  "scenario_fingerprint": "f5e9d7fd4c977acb8727c43a8e8030678fb8d667ecc207fd1be1cc28f0d088a2",
+  "request_hash": "6e74a97750a38889416da06428ac190c9cbdd9314c5527e4545d76b523106c05",
+  "request": {
+    "schema_version": "mantra.derived-metric-request/v1alpha2",
+    "target": {
+      "endpoint": "DV"
+    },
+    "trajectory": {
+      "kind": "continuous_prediction",
+      "window": {
+        "start": 0.0,
+        "end": 24.0
+      },
+      "event_side": "after"
+    },
+    "series": [
+      {
+        "id": "avg4",
+        "transform": {
+          "kind": "moving_time_average",
+          "width": 4.0,
+          "alignment": "trailing",
+          "incomplete_window": "non_evaluable"
+        }
+      },
+      {
+        "id": "avg4_short",
+        "transform": {
+          "kind": "moving_time_average",
+          "width": 4.0,
+          "alignment": "trailing",
+          "incomplete_window": "shorten_and_report"
+        }
+      },
+      {
+        "id": "cum",
+        "transform": {
+          "kind": "cumulative_time_average",
+          "origin": 0.0
+        }
+      }
+    ],
+    "metrics": [
+      {
+        "id": "twa",
+        "kind": "time_weighted_average"
+      },
+      {
+        "id": "cum_values",
+        "series": "cum",
+        "kind": "series_values",
+        "times": [
+          1.0,
+          4.0,
+          12.0,
+          24.0
+        ],
+        "event_side": "after"
+      },
+      {
+        "id": "avg4_values",
+        "series": "avg4",
+        "kind": "series_values",
+        "times": [
+          2.0,
+          4.0,
+          6.0,
+          10.0,
+          12.0,
+          24.0
+        ],
+        "event_side": "after"
+      },
+      {
+        "id": "avg4_short_values",
+        "series": "avg4_short",
+        "kind": "series_values",
+        "times": [
+          0.5,
+          2.0,
+          4.0,
+          10.0
+        ],
+        "event_side": "after"
+      },
+      {
+        "id": "avg4_max",
+        "series": "avg4",
+        "kind": "maximum"
+      },
+      {
+        "id": "cum_at_24",
+        "series": "cum",
+        "kind": "value_at_time",
+        "time": 24.0
+      }
+    ],
+    "population": {
+      "kind": "typical"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    }
+  },
+  "endpoint_id": "DV",
+  "provenance": {
+    "trajectory_semantics": {
+      "kind": "continuous_prediction",
+      "window": {
+        "start": 0.0,
+        "end": 24.0
+      },
+      "event_side": "after"
+    },
+    "population": {
+      "kind": "typical"
+    },
+    "solver": {
+      "value_only": "bdf",
+      "first_order": "bdf",
+      "second_order": "auto",
+      "higher_order": "bdf",
+      "tolerances": {
+        "rtol": 1e-8,
+        "atol": 1e-10,
+        "deriv_atol_factor": 100.0
+      }
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "threads": 14,
+    "metrics": [
+      {
+        "resolved": {
+          "id": "twa",
+          "kind": "time_weighted_average"
+        },
+        "output": "scalar",
+        "estimand": "continuous_prediction"
+      },
+      {
+        "resolved": {
+          "id": "cum_values",
+          "series": "cum",
+          "kind": "series_values",
+          "times": [
+            1.0,
+            4.0,
+            12.0,
+            24.0
+          ],
+          "event_side": "after"
+        },
+        "output": "time_series",
+        "estimand": "continuous_prediction"
+      },
+      {
+        "resolved": {
+          "id": "avg4_values",
+          "series": "avg4",
+          "kind": "series_values",
+          "times": [
+            2.0,
+            4.0,
+            6.0,
+            10.0,
+            12.0,
+            24.0
+          ],
+          "event_side": "after"
+        },
+        "output": "time_series",
+        "estimand": "continuous_prediction"
+      },
+      {
+        "resolved": {
+          "id": "avg4_short_values",
+          "series": "avg4_short",
+          "kind": "series_values",
+          "times": [
+            0.5,
+            2.0,
+            4.0,
+            10.0
+          ],
+          "event_side": "after"
+        },
+        "output": "time_series",
+        "estimand": "continuous_prediction"
+      },
+      {
+        "resolved": {
+          "id": "avg4_max",
+          "series": "avg4",
+          "kind": "maximum"
+        },
+        "output": "scalar",
+        "estimand": "continuous_prediction"
+      },
+      {
+        "resolved": {
+          "id": "cum_at_24",
+          "series": "cum",
+          "kind": "value_at_time",
+          "time": 24.0
+        },
+        "output": "scalar",
+        "estimand": "continuous_prediction"
+      }
+    ],
+    "series": [
+      {
+        "id": "avg4"
+      },
+      {
+        "id": "avg4_short"
+      },
+      {
+        "id": "cum"
+      }
+    ]
+  },
+  "results": [
+    {
+      "subject": "s1",
+      "metrics": [
+        {
+          "id": "twa",
+          "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 2.022093391998762
+          },
+          "value": 2.022093391998762,
+          "certificate": {
+            "evaluations": 178,
+            "refinements": 3,
+            "estimated_error": 2.3462388583600794e-7,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0,
+              8.0
+            ]
+          }
+        },
+        {
+          "id": "cum_values",
+          "status": "ok",
+          "output": {
+            "kind": "time_series",
+            "points": [
+              {
+                "time": 1.0,
+                "status": "ok",
+                "value": 1.9440484672212337,
+                "estimated_error": 2.395856441248882e-9
+              },
+              {
+                "time": 4.0,
+                "status": "ok",
+                "value": 2.890319952466553,
+                "estimated_error": 2.1674670738769389e-7
+              },
+              {
+                "time": 12.0,
+                "status": "ok",
+                "value": 2.8199786647411105,
+                "estimated_error": 3.2176236764652135e-7
+              },
+              {
+                "time": 24.0,
+                "status": "ok",
+                "value": 2.022093391998762,
+                "estimated_error": 2.346238858379356e-7
+              }
+            ]
+          },
+          "certificate": {
+            "evaluations": 261,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "pointwise",
+            "discontinuities_considered": [
+              0.0,
+              8.0
+            ]
+          }
+        },
+        {
+          "id": "avg4_values",
+          "status": "ok",
+          "output": {
+            "kind": "time_series",
+            "points": [
+              {
+                "time": 2.0,
+                "status": "incomplete_window"
+              },
+              {
+                "time": 4.0,
+                "status": "ok",
+                "value": 2.890319952466553,
+                "estimated_error": 2.1674670738769389e-7
+              },
+              {
+                "time": 6.0,
+                "status": "ok",
+                "value": 2.6559795465322686,
+                "estimated_error": 1.9338166420967974e-8
+              },
+              {
+                "time": 10.0,
+                "status": "ok",
+                "value": 2.579013509409672,
+                "estimated_error": 1.2458426722206095e-8
+              },
+              {
+                "time": 12.0,
+                "status": "ok",
+                "value": 3.7240752235731978,
+                "estimated_error": 2.1664833754671728e-7
+              },
+              {
+                "time": 24.0,
+                "status": "ok",
+                "value": 0.45031161757992116,
+                "estimated_error": 6.095160718736875e-11
+              }
+            ]
+          },
+          "certificate": {
+            "evaluations": 146,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "pointwise",
+            "discontinuities_considered": [
+              4.0,
+              8.0,
+              12.0
+            ],
+            "series_domain": [
+              4.0,
+              24.0
+            ]
+          }
+        },
+        {
+          "id": "avg4_short_values",
+          "status": "ok",
+          "output": {
+            "kind": "time_series",
+            "points": [
+              {
+                "time": 0.5,
+                "status": "ok",
+                "value": 1.1978712787826835,
+                "estimated_error": 1.934314817694793e-10,
+                "shortened": true
+              },
+              {
+                "time": 2.0,
+                "status": "ok",
+                "value": 2.6719941926755726,
+                "estimated_error": 2.4914707719148056e-8,
+                "shortened": true
+              },
+              {
+                "time": 4.0,
+                "status": "ok",
+                "value": 2.890319952466553,
+                "estimated_error": 2.1674670738769389e-7
+              },
+              {
+                "time": 10.0,
+                "status": "ok",
+                "value": 2.579013509409672,
+                "estimated_error": 1.2458426722206095e-8
+              }
+            ]
+          },
+          "certificate": {
+            "evaluations": 50,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "pointwise",
+            "discontinuities_considered": [
+              0.0,
+              4.0,
+              8.0,
+              12.0
+            ]
+          }
+        },
+        {
+          "id": "avg4_max",
+          "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 3.815075108021973
+          },
+          "value": 3.815075108021973,
+          "certificate": {
+            "evaluations": 12971,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              4.0,
+              8.0,
+              12.0
+            ],
+            "series_domain": [
+              4.0,
+              24.0
+            ]
+          }
+        },
+        {
+          "id": "cum_at_24",
+          "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 2.022093391998762
+          },
+          "value": 2.022093391998762,
+          "certificate": {
+            "evaluations": 0,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "single_evaluation",
+            "discontinuities_considered": [
+              0.0,
+              8.0
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

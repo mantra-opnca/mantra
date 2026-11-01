@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.derived-metric-report/v1alpha1",
+  "schema_version": "mantra.derived-metric-report/v1alpha2",
   "model_id": "indirect-response-inhibited-production",
   "model_hash": "b13212f41b82bf93b55f8fcedbd3df49a1ae5a089cea731516f21265add3cbcc",
   "scenario_fingerprint": "94011f4a55fe97bb068e0000b5ef5b9b90133554e0c6d7492848097c354b04d9",
@@ -74,6 +74,10 @@
         {
           "id": "auc",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 798.7924253861166
+          },
           "value": 798.7924253861166,
           "certificate": {
             "evaluations": 85,
@@ -89,6 +93,10 @@
         {
           "id": "twa",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 16.641508862210763
+          },
           "value": 16.641508862210763,
           "certificate": {
             "evaluations": 85,

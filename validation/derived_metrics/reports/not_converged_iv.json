@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.derived-metric-report/v1alpha1",
+  "schema_version": "mantra.derived-metric-report/v1alpha2",
   "model_id": "iv-one-compartment-initial-state",
   "model_hash": "3aed4aad4111b51bac6dc08ddb007f153b04798308573d31eec369ec2fd19320",
   "scenario_fingerprint": "7ec47417ea8b17cbcc2424573bbc5b929c9649ae346e60494f00dd45f82d488f",
@@ -109,6 +109,10 @@
         {
           "id": "auc_tau",
           "status": "not_converged",
+          "output": {
+            "kind": "scalar",
+            "value": 15.259015976721528
+          },
           "value": 15.259015976721528,
           "certificate": {
             "evaluations": 65,
@@ -124,6 +128,10 @@
         {
           "id": "cmax_ss",
           "status": "not_converged",
+          "output": {
+            "kind": "scalar",
+            "value": 16.835747084320317
+          },
           "value": 16.835747084320317,
           "certificate": {
             "evaluations": 33,
@@ -138,6 +146,10 @@
         {
           "id": "cmin_ss",
           "status": "not_converged",
+          "output": {
+            "kind": "scalar",
+            "value": 13.783943888976006
+          },
           "value": 13.783943888976006,
           "certificate": {
             "evaluations": 33,
@@ -152,6 +164,11 @@
         {
           "id": "tmax_ss",
           "status": "not_converged",
+          "output": {
+            "kind": "time",
+            "time": 0.0,
+            "value": 16.835747084320317
+          },
           "value": 16.835747084320317,
           "time": 0.0,
           "certificate": {
@@ -167,6 +184,10 @@
         {
           "id": "trough",
           "status": "not_converged",
+          "output": {
+            "kind": "scalar",
+            "value": 13.783943888976008
+          },
           "value": 13.783943888976008,
           "certificate": {
             "evaluations": 1,

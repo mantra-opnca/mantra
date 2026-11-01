@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.derived-metric-report/v1alpha1",
+  "schema_version": "mantra.derived-metric-report/v1alpha2",
   "model_id": "indirect-response-inhibited-production",
   "model_hash": "b13212f41b82bf93b55f8fcedbd3df49a1ae5a089cea731516f21265add3cbcc",
   "scenario_fingerprint": "94011f4a55fe97bb068e0000b5ef5b9b90133554e0c6d7492848097c354b04d9",
@@ -101,6 +101,10 @@
         {
           "id": "nadir",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 8.22802417386484
+          },
           "value": 8.22802417386484,
           "certificate": {
             "evaluations": 63,
@@ -115,6 +119,11 @@
         {
           "id": "time_of_nadir",
           "status": "ok",
+          "output": {
+            "kind": "time",
+            "time": 4.863875946350984,
+            "value": 8.22802417386484
+          },
           "value": 8.22802417386484,
           "time": 4.863875946350984,
           "certificate": {
@@ -130,6 +139,10 @@
         {
           "id": "baseline_max",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 20.0
+          },
           "value": 20.0,
           "certificate": {
             "evaluations": 33,
@@ -144,6 +157,10 @@
         {
           "id": "fall_through_15",
           "status": "ok",
+          "output": {
+            "kind": "time",
+            "time": 0.8265135694382921
+          },
           "time": 0.8265135694382921,
           "certificate": {
             "evaluations": 75,
@@ -158,6 +175,10 @@
         {
           "id": "recover_through_15",
           "status": "ok",
+          "output": {
+            "kind": "time",
+            "time": 14.949767235293354
+          },
           "time": 14.949767235293354,
           "certificate": {
             "evaluations": 75,
@@ -172,6 +193,10 @@
         {
           "id": "time_below_15",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 14.123253665855062
+          },
           "value": 14.123253665855062,
           "certificate": {
             "evaluations": 75,
@@ -186,6 +211,10 @@
         {
           "id": "auc_response",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 798.7924253861166
+          },
           "value": 798.7924253861166,
           "certificate": {
             "evaluations": 85,

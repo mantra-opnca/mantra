@@ -1,0 +1,155 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "oscillator",
+    "parameters": [
+      {
+        "id": "OMEGA",
+        "value": 0.5,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "AMP",
+        "value": 2.0,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA",
+        "value": 0.4,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_A"
+        ],
+        "covariance": [
+          [
+            0.04
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "OMEGA_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "OMEGA"
+        }
+      },
+      {
+        "id": "AMP_i",
+        "unit": {
+          "symbol": "1"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "AMP"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_A"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "OSC",
+        "compartments": [
+          "X",
+          "Y"
+        ],
+        "dosing": {
+          "mode": "direct",
+          "dose_compartment": "X"
+        },
+        "initial_state": {
+          "Y": {
+            "source": "individual",
+            "id": "AMP_i"
+          }
+        },
+        "derivatives": [
+          {
+            "op": "multiply",
+            "args": [
+              {
+                "op": "individual",
+                "id": "OMEGA_i"
+              },
+              {
+                "op": "state",
+                "id": "Y"
+              }
+            ]
+          },
+          {
+            "op": "negate",
+            "arg": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "individual",
+                  "id": "OMEGA_i"
+                },
+                {
+                  "op": "state",
+                  "id": "X"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "POSITION",
+        "component": "OSC",
+        "prediction": {
+          "compartment": {
+            "id": "X"
+          }
+        },
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "SIGMA"
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.generic_ode",
+    "route.iv_bolus",
+    "iiv.lognormal"
+  ],
+  "extensions": {}
+}

@@ -1,0 +1,199 @@
+{
+  "schema_version": "mantra.derived-metric-report/v1alpha2",
+  "model_id": "oral-one-compartment",
+  "model_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+  "scenario_fingerprint": "f5e9d7fd4c977acb8727c43a8e8030678fb8d667ecc207fd1be1cc28f0d088a2",
+  "request_hash": "ea1fdedc24b65365b5dfcf47171b9fb58e7189fb415c393f6a8e504207521800",
+  "request": {
+    "schema_version": "mantra.derived-metric-request/v1alpha2",
+    "target": {
+      "endpoint": "DV"
+    },
+    "trajectory": {
+      "kind": "sampled_prediction",
+      "times": [
+        0.0,
+        1.0,
+        2.0,
+        4.0,
+        6.0,
+        8.0,
+        10.0,
+        12.0,
+        16.0,
+        20.0,
+        24.0
+      ],
+      "interpolation": "linear_trapezoid",
+      "event_side": "after"
+    },
+    "metrics": [
+      {
+        "id": "below_1",
+        "kind": "time_to_condition",
+        "condition": {
+          "comparison": "less_than",
+          "threshold": 1.0
+        },
+        "origin": 10.0,
+        "horizon": 24.0,
+        "detection": "visit_time"
+      },
+      {
+        "id": "above_2",
+        "kind": "time_to_condition",
+        "condition": {
+          "comparison": "greater_than",
+          "threshold": 2.0
+        },
+        "origin": 0.0,
+        "horizon": 24.0,
+        "detection": "visit_time"
+      }
+    ],
+    "population": {
+      "kind": "typical"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    }
+  },
+  "endpoint_id": "DV",
+  "provenance": {
+    "trajectory_semantics": {
+      "kind": "sampled_prediction",
+      "times": [
+        0.0,
+        1.0,
+        2.0,
+        4.0,
+        6.0,
+        8.0,
+        10.0,
+        12.0,
+        16.0,
+        20.0,
+        24.0
+      ],
+      "interpolation": "linear_trapezoid",
+      "event_side": "after"
+    },
+    "population": {
+      "kind": "typical"
+    },
+    "solver": {
+      "value_only": "bdf",
+      "first_order": "bdf",
+      "second_order": "auto",
+      "higher_order": "bdf",
+      "tolerances": {
+        "rtol": 1e-8,
+        "atol": 1e-10,
+        "deriv_atol_factor": 100.0
+      }
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "threads": 14,
+    "metrics": [
+      {
+        "resolved": {
+          "id": "below_1",
+          "kind": "time_to_condition",
+          "condition": {
+            "comparison": "less_than",
+            "threshold": 1.0
+          },
+          "origin": 10.0,
+          "horizon": 24.0,
+          "prevalent": "already_met",
+          "detection": "visit_time"
+        },
+        "output": "event_time",
+        "estimand": "sampled_prediction"
+      },
+      {
+        "resolved": {
+          "id": "above_2",
+          "kind": "time_to_condition",
+          "condition": {
+            "comparison": "greater_than",
+            "threshold": 2.0
+          },
+          "origin": 0.0,
+          "horizon": 24.0,
+          "prevalent": "already_met",
+          "detection": "visit_time"
+        },
+        "output": "event_time",
+        "estimand": "sampled_prediction"
+      }
+    ]
+  },
+  "results": [
+    {
+      "subject": "s1",
+      "metrics": [
+        {
+          "id": "below_1",
+          "status": "ok",
+          "output": {
+            "kind": "event_time",
+            "observation": {
+              "state": "detected_at_visit",
+              "time": 10.0
+            },
+            "origin": 10.0,
+            "horizon": 14.0
+          },
+          "certificate": {
+            "evaluations": 11,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "visits",
+            "discontinuities_considered": [
+              0.0,
+              8.0
+            ],
+            "detection": {
+              "method": "visit_time",
+              "tangential_contacts": 0
+            }
+          }
+        },
+        {
+          "id": "above_2",
+          "status": "ok",
+          "output": {
+            "kind": "event_time",
+            "observation": {
+              "state": "detected_at_visit",
+              "time": 1.0
+            },
+            "origin": 0.0,
+            "horizon": 24.0
+          },
+          "certificate": {
+            "evaluations": 11,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "visits",
+            "discontinuities_considered": [
+              0.0,
+              8.0
+            ],
+            "detection": {
+              "method": "visit_time",
+              "tangential_contacts": 0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

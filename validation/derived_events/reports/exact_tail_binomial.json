@@ -1,0 +1,577 @@
+{
+  "schema_version": "mantra.derived-metric-report/v1alpha2",
+  "model_id": "oral-binomial",
+  "model_hash": "9d3459ce1524eb6785a7024fe9aabbfad357bb8998ac5aa9696534a792477272",
+  "scenario_fingerprint": "f5e9d7fd4c977acb8727c43a8e8030678fb8d667ecc207fd1be1cc28f0d088a2",
+  "request_hash": "aa4add2bbd866f4e0c11771370262483adf5f207d296a3ec44f65a49a1ee1400",
+  "request": {
+    "schema_version": "mantra.derived-metric-request/v1alpha2",
+    "target": {
+      "endpoint": "DV"
+    },
+    "trajectory": {
+      "kind": "sampled_prediction",
+      "times": [
+        1.0,
+        6.0,
+        12.0
+      ],
+      "interpolation": "linear_trapezoid"
+    },
+    "metrics": [
+      {
+        "id": "p_greater_than_or_equal_7_at_1",
+        "kind": "probability_of_condition",
+        "condition": {
+          "comparison": "greater_than_or_equal",
+          "threshold": 7.0
+        },
+        "time": 1.0
+      },
+      {
+        "id": "p_greater_than_7_at_1",
+        "kind": "probability_of_condition",
+        "condition": {
+          "comparison": "greater_than",
+          "threshold": 7.0
+        },
+        "time": 1.0
+      },
+      {
+        "id": "p_less_than_3_at_1",
+        "kind": "probability_of_condition",
+        "condition": {
+          "comparison": "less_than",
+          "threshold": 3.0
+        },
+        "time": 1.0
+      },
+      {
+        "id": "p_less_than_or_equal_3_at_1",
+        "kind": "probability_of_condition",
+        "condition": {
+          "comparison": "less_than_or_equal",
+          "threshold": 3.0
+        },
+        "time": 1.0
+      },
+      {
+        "id": "p_greater_than_or_equal_7_at_6",
+        "kind": "probability_of_condition",
+        "condition": {
+          "comparison": "greater_than_or_equal",
+          "threshold": 7.0
+        },
+        "time": 6.0
+      },
+      {
+        "id": "p_greater_than_7_at_6",
+        "kind": "probability_of_condition",
+        "condition": {
+          "comparison": "greater_than",
+          "threshold": 7.0
+        },
+        "time": 6.0
+      },
+      {
+        "id": "p_less_than_3_at_6",
+        "kind": "probability_of_condition",
+        "condition": {
+          "comparison": "less_than",
+          "threshold": 3.0
+        },
+        "time": 6.0
+      },
+      {
+        "id": "p_less_than_or_equal_3_at_6",
+        "kind": "probability_of_condition",
+        "condition": {
+          "comparison": "less_than_or_equal",
+          "threshold": 3.0
+        },
+        "time": 6.0
+      },
+      {
+        "id": "p_greater_than_or_equal_7_at_12",
+        "kind": "probability_of_condition",
+        "condition": {
+          "comparison": "greater_than_or_equal",
+          "threshold": 7.0
+        },
+        "time": 12.0
+      },
+      {
+        "id": "p_greater_than_7_at_12",
+        "kind": "probability_of_condition",
+        "condition": {
+          "comparison": "greater_than",
+          "threshold": 7.0
+        },
+        "time": 12.0
+      },
+      {
+        "id": "p_less_than_3_at_12",
+        "kind": "probability_of_condition",
+        "condition": {
+          "comparison": "less_than",
+          "threshold": 3.0
+        },
+        "time": 12.0
+      },
+      {
+        "id": "p_less_than_or_equal_3_at_12",
+        "kind": "probability_of_condition",
+        "condition": {
+          "comparison": "less_than_or_equal",
+          "threshold": 3.0
+        },
+        "time": 12.0
+      }
+    ],
+    "population": {
+      "kind": "typical"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    }
+  },
+  "endpoint_id": "DV",
+  "provenance": {
+    "trajectory_semantics": {
+      "kind": "sampled_prediction",
+      "times": [
+        1.0,
+        6.0,
+        12.0
+      ],
+      "interpolation": "linear_trapezoid"
+    },
+    "population": {
+      "kind": "typical"
+    },
+    "solver": {
+      "value_only": "bdf",
+      "first_order": "bdf",
+      "second_order": "auto",
+      "higher_order": "bdf",
+      "tolerances": {
+        "rtol": 1e-8,
+        "atol": 1e-10,
+        "deriv_atol_factor": 100.0
+      }
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "threads": 14,
+    "metrics": [
+      {
+        "resolved": {
+          "id": "p_greater_than_or_equal_7_at_1",
+          "kind": "probability_of_condition",
+          "condition": {
+            "comparison": "greater_than_or_equal",
+            "threshold": 7.0
+          },
+          "time": 1.0
+        },
+        "output": "scalar",
+        "unit": "1",
+        "estimand": "sampled_prediction"
+      },
+      {
+        "resolved": {
+          "id": "p_greater_than_7_at_1",
+          "kind": "probability_of_condition",
+          "condition": {
+            "comparison": "greater_than",
+            "threshold": 7.0
+          },
+          "time": 1.0
+        },
+        "output": "scalar",
+        "unit": "1",
+        "estimand": "sampled_prediction"
+      },
+      {
+        "resolved": {
+          "id": "p_less_than_3_at_1",
+          "kind": "probability_of_condition",
+          "condition": {
+            "comparison": "less_than",
+            "threshold": 3.0
+          },
+          "time": 1.0
+        },
+        "output": "scalar",
+        "unit": "1",
+        "estimand": "sampled_prediction"
+      },
+      {
+        "resolved": {
+          "id": "p_less_than_or_equal_3_at_1",
+          "kind": "probability_of_condition",
+          "condition": {
+            "comparison": "less_than_or_equal",
+            "threshold": 3.0
+          },
+          "time": 1.0
+        },
+        "output": "scalar",
+        "unit": "1",
+        "estimand": "sampled_prediction"
+      },
+      {
+        "resolved": {
+          "id": "p_greater_than_or_equal_7_at_6",
+          "kind": "probability_of_condition",
+          "condition": {
+            "comparison": "greater_than_or_equal",
+            "threshold": 7.0
+          },
+          "time": 6.0
+        },
+        "output": "scalar",
+        "unit": "1",
+        "estimand": "sampled_prediction"
+      },
+      {
+        "resolved": {
+          "id": "p_greater_than_7_at_6",
+          "kind": "probability_of_condition",
+          "condition": {
+            "comparison": "greater_than",
+            "threshold": 7.0
+          },
+          "time": 6.0
+        },
+        "output": "scalar",
+        "unit": "1",
+        "estimand": "sampled_prediction"
+      },
+      {
+        "resolved": {
+          "id": "p_less_than_3_at_6",
+          "kind": "probability_of_condition",
+          "condition": {
+            "comparison": "less_than",
+            "threshold": 3.0
+          },
+          "time": 6.0
+        },
+        "output": "scalar",
+        "unit": "1",
+        "estimand": "sampled_prediction"
+      },
+      {
+        "resolved": {
+          "id": "p_less_than_or_equal_3_at_6",
+          "kind": "probability_of_condition",
+          "condition": {
+            "comparison": "less_than_or_equal",
+            "threshold": 3.0
+          },
+          "time": 6.0
+        },
+        "output": "scalar",
+        "unit": "1",
+        "estimand": "sampled_prediction"
+      },
+      {
+        "resolved": {
+          "id": "p_greater_than_or_equal_7_at_12",
+          "kind": "probability_of_condition",
+          "condition": {
+            "comparison": "greater_than_or_equal",
+            "threshold": 7.0
+          },
+          "time": 12.0
+        },
+        "output": "scalar",
+        "unit": "1",
+        "estimand": "sampled_prediction"
+      },
+      {
+        "resolved": {
+          "id": "p_greater_than_7_at_12",
+          "kind": "probability_of_condition",
+          "condition": {
+            "comparison": "greater_than",
+            "threshold": 7.0
+          },
+          "time": 12.0
+        },
+        "output": "scalar",
+        "unit": "1",
+        "estimand": "sampled_prediction"
+      },
+      {
+        "resolved": {
+          "id": "p_less_than_3_at_12",
+          "kind": "probability_of_condition",
+          "condition": {
+            "comparison": "less_than",
+            "threshold": 3.0
+          },
+          "time": 12.0
+        },
+        "output": "scalar",
+        "unit": "1",
+        "estimand": "sampled_prediction"
+      },
+      {
+        "resolved": {
+          "id": "p_less_than_or_equal_3_at_12",
+          "kind": "probability_of_condition",
+          "condition": {
+            "comparison": "less_than_or_equal",
+            "threshold": 3.0
+          },
+          "time": 12.0
+        },
+        "output": "scalar",
+        "unit": "1",
+        "estimand": "sampled_prediction"
+      }
+    ]
+  },
+  "results": [
+    {
+      "subject": "s1",
+      "metrics": [
+        {
+          "id": "p_greater_than_or_equal_7_at_1",
+          "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 0.9994230932013811,
+            "basis": "exact_conditional_tail"
+          },
+          "value": 0.9994230932013811,
+          "certificate": {
+            "evaluations": 3,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "exact_conditional_tail",
+            "discontinuities_considered": [
+              8.0
+            ]
+          }
+        },
+        {
+          "id": "p_greater_than_7_at_1",
+          "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 0.9924560294520027,
+            "basis": "exact_conditional_tail"
+          },
+          "value": 0.9924560294520027,
+          "certificate": {
+            "evaluations": 3,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "exact_conditional_tail",
+            "discontinuities_considered": [
+              8.0
+            ]
+          }
+        },
+        {
+          "id": "p_less_than_3_at_1",
+          "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 4.769863921202789e-10,
+            "basis": "exact_conditional_tail"
+          },
+          "value": 4.769863921202789e-10,
+          "certificate": {
+            "evaluations": 3,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "exact_conditional_tail",
+            "discontinuities_considered": [
+              8.0
+            ]
+          }
+        },
+        {
+          "id": "p_less_than_or_equal_3_at_1",
+          "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 2.8578612300735487e-8,
+            "basis": "exact_conditional_tail"
+          },
+          "value": 2.8578612300735487e-8,
+          "certificate": {
+            "evaluations": 3,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "exact_conditional_tail",
+            "discontinuities_considered": [
+              8.0
+            ]
+          }
+        },
+        {
+          "id": "p_greater_than_or_equal_7_at_6",
+          "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 0.9585986019031811,
+            "basis": "exact_conditional_tail"
+          },
+          "value": 0.9585986019031811,
+          "certificate": {
+            "evaluations": 3,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "exact_conditional_tail",
+            "discontinuities_considered": [
+              8.0
+            ]
+          }
+        },
+        {
+          "id": "p_greater_than_7_at_6",
+          "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 0.8417102720324564,
+            "basis": "exact_conditional_tail"
+          },
+          "value": 0.8417102720324564,
+          "certificate": {
+            "evaluations": 3,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "exact_conditional_tail",
+            "discontinuities_considered": [
+              8.0
+            ]
+          }
+        },
+        {
+          "id": "p_less_than_3_at_6",
+          "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 5.5360329646641515e-6,
+            "basis": "exact_conditional_tail"
+          },
+          "value": 5.5360329646641515e-6,
+          "certificate": {
+            "evaluations": 3,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "exact_conditional_tail",
+            "discontinuities_considered": [
+              8.0
+            ]
+          }
+        },
+        {
+          "id": "p_less_than_or_equal_3_at_6",
+          "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 0.00009187070559169725,
+            "basis": "exact_conditional_tail"
+          },
+          "value": 0.00009187070559169725,
+          "certificate": {
+            "evaluations": 3,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "exact_conditional_tail",
+            "discontinuities_considered": [
+              8.0
+            ]
+          }
+        },
+        {
+          "id": "p_greater_than_or_equal_7_at_12",
+          "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 0.9995776906894761,
+            "basis": "exact_conditional_tail"
+          },
+          "value": 0.9995776906894761,
+          "certificate": {
+            "evaluations": 3,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "exact_conditional_tail",
+            "discontinuities_considered": [
+              8.0
+            ]
+          }
+        },
+        {
+          "id": "p_greater_than_7_at_12",
+          "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 0.9939963175772689,
+            "basis": "exact_conditional_tail"
+          },
+          "value": 0.9939963175772689,
+          "certificate": {
+            "evaluations": 3,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "exact_conditional_tail",
+            "discontinuities_considered": [
+              8.0
+            ]
+          }
+        },
+        {
+          "id": "p_less_than_3_at_12",
+          "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 2.4876528690204153e-10,
+            "basis": "exact_conditional_tail"
+          },
+          "value": 2.4876528690204153e-10,
+          "certificate": {
+            "evaluations": 3,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "exact_conditional_tail",
+            "discontinuities_considered": [
+              8.0
+            ]
+          }
+        },
+        {
+          "id": "p_less_than_or_equal_3_at_12",
+          "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 1.622890479274926e-8,
+            "basis": "exact_conditional_tail"
+          },
+          "value": 1.622890479274926e-8,
+          "certificate": {
+            "evaluations": 3,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "exact_conditional_tail",
+            "discontinuities_considered": [
+              8.0
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

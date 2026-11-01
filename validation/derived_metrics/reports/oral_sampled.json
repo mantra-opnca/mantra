@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.derived-metric-report/v1alpha1",
+  "schema_version": "mantra.derived-metric-report/v1alpha2",
   "model_id": "oral-one-compartment",
   "model_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
   "scenario_fingerprint": "0b346d3e66c34115c2bcf2490cf4fc81342df7d81ae3c4678c345e915bcf6a9d",
@@ -103,7 +103,11 @@
         {
           "id": "auc_sampled",
           "status": "ok",
-          "value": 25.51375468920613,
+          "output": {
+            "kind": "scalar",
+            "value": 25.51375468920614
+          },
+          "value": 25.51375468920614,
           "certificate": {
             "evaluations": 7,
             "refinements": 0,
@@ -115,7 +119,11 @@
         {
           "id": "cmax_sampled",
           "status": "ok",
-          "value": 3.47761255647736,
+          "output": {
+            "kind": "scalar",
+            "value": 3.477612556477361
+          },
+          "value": 3.477612556477361,
           "certificate": {
             "evaluations": 7,
             "refinements": 0,
@@ -127,7 +135,12 @@
         {
           "id": "tmax_sampled",
           "status": "ok",
-          "value": 3.47761255647736,
+          "output": {
+            "kind": "time",
+            "time": 2.0,
+            "value": 3.477612556477361
+          },
+          "value": 3.477612556477361,
           "time": 2.0,
           "certificate": {
             "evaluations": 7,
@@ -151,7 +164,11 @@
         {
           "id": "time_above_2",
           "status": "ok",
-          "value": 5.30157464039687,
+          "output": {
+            "kind": "scalar",
+            "value": 5.301574640396871
+          },
+          "value": 5.301574640396871,
           "certificate": {
             "evaluations": 7,
             "refinements": 0,
@@ -168,7 +185,11 @@
         {
           "id": "auc_sampled",
           "status": "ok",
-          "value": 25.51375468920613,
+          "output": {
+            "kind": "scalar",
+            "value": 25.51375468920614
+          },
+          "value": 25.51375468920614,
           "certificate": {
             "evaluations": 7,
             "refinements": 0,
@@ -180,7 +201,11 @@
         {
           "id": "cmax_sampled",
           "status": "ok",
-          "value": 3.47761255647736,
+          "output": {
+            "kind": "scalar",
+            "value": 3.477612556477361
+          },
+          "value": 3.477612556477361,
           "certificate": {
             "evaluations": 7,
             "refinements": 0,
@@ -192,7 +217,12 @@
         {
           "id": "tmax_sampled",
           "status": "ok",
-          "value": 3.47761255647736,
+          "output": {
+            "kind": "time",
+            "time": 2.0,
+            "value": 3.477612556477361
+          },
+          "value": 3.477612556477361,
           "time": 2.0,
           "certificate": {
             "evaluations": 7,
@@ -216,7 +246,11 @@
         {
           "id": "time_above_2",
           "status": "ok",
-          "value": 5.30157464039687,
+          "output": {
+            "kind": "scalar",
+            "value": 5.301574640396871
+          },
+          "value": 5.301574640396871,
           "certificate": {
             "evaluations": 7,
             "refinements": 0,

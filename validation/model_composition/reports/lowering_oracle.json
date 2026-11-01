@@ -1424,6 +1424,73 @@
     },
     {
       "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/derived_events/fixtures/iv_bolus.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": 2.5514020656840657,
+        "generic_ode": 2.551402065684077,
+        "relative_gap": 3.12615413318825e-15
+      },
+      "max_relative_gap": {
+        "conditional_nll": 1.8920147499537732e-15,
+        "gradient": 2.0713015775050365e-15,
+        "hessian": 7.122991065245688e-15,
+        "prediction": 4.0466124316404494e-16
+      },
+      "smallest_prediction_at_modes": 0.5306559594385157,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "derivatives_not_compared": "numerical failure: log expression received a non-positive value",
+      "fixture": "validation/derived_events/fixtures/oral_beta_binomial.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "error": "Some(Numerical(\"subject ExtravascularInstantaneous failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)\")) / Some(Numerical(\"subject ExtravascularInstantaneous failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)\"))"
+      },
+      "max_relative_gap": {
+        "prediction": 5.390667835745824e-16
+      },
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "derivatives_not_compared": "numerical failure: log expression received a non-positive value",
+      "fixture": "validation/derived_events/fixtures/oral_binomial.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "error": "Some(Numerical(\"subject ExtravascularInstantaneous failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)\")) / Some(Numerical(\"subject ExtravascularInstantaneous failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)\"))"
+      },
+      "max_relative_gap": {
+        "prediction": 5.390667835745824e-16
+      },
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
         "extravascular instantaneous"
       ],
       "compartments": [

@@ -1,0 +1,43 @@
+{
+  "schema_version": "mantra.derived-metric-request/v1alpha2",
+  "target": {
+    "endpoint": "DV"
+  },
+  "trajectory": {
+    "kind": "observed_outcome",
+    "times": [
+      0.0,
+      1.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      16.0,
+      20.0,
+      24.0
+    ],
+    "interpolation": "linear_trapezoid",
+    "event_side": "after",
+    "noise_draws": 400,
+    "seed": 2551,
+    "censoring": {
+      "lloq": 0.3,
+      "policy": "drop_flagged"
+    }
+  },
+  "metrics": [
+    {
+      "id": "below",
+      "kind": "time_to_condition",
+      "origin": 10.0,
+      "horizon": 24.0,
+      "detection": "interval",
+      "condition": {
+        "comparison": "less_than",
+        "threshold": 0.5
+      }
+    }
+  ]
+}

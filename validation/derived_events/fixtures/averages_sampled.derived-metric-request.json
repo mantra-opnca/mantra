@@ -1,0 +1,68 @@
+{
+  "schema_version": "mantra.derived-metric-request/v1alpha2",
+  "target": {
+    "endpoint": "DV"
+  },
+  "trajectory": {
+    "kind": "sampled_prediction",
+    "times": [
+      0.0,
+      1.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      16.0,
+      20.0,
+      24.0
+    ],
+    "interpolation": "linear_trapezoid",
+    "event_side": "after"
+  },
+  "series": [
+    {
+      "id": "avg4",
+      "transform": {
+        "kind": "moving_time_average",
+        "width": 4.0,
+        "alignment": "trailing",
+        "incomplete_window": "non_evaluable"
+      }
+    },
+    {
+      "id": "cum",
+      "transform": {
+        "kind": "cumulative_time_average",
+        "origin": 0.0
+      }
+    }
+  ],
+  "metrics": [
+    {
+      "id": "twa",
+      "kind": "time_weighted_average"
+    },
+    {
+      "id": "avg4_values",
+      "kind": "series_values",
+      "series": "avg4",
+      "times": [
+        4.0,
+        10.0,
+        24.0
+      ]
+    },
+    {
+      "id": "cum_values",
+      "kind": "series_values",
+      "series": "cum",
+      "times": [
+        4.0,
+        12.0,
+        24.0
+      ]
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "refused": true,
+  "exit_status": 1,
+  "message": "Error: unsupported feature: observed_outcome does not support observed-lag likelihoods: the lag chain needs the previous simulated observation of a record stream, not a metric schedule"
+}

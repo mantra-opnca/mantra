@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.derived-metric-report/v1alpha1",
+  "schema_version": "mantra.derived-metric-report/v1alpha2",
   "model_id": "oracle-ocl",
   "model_hash": "39fa6b847f167fc9f4151aa1a47e755c7c8770571836c3e9c66bf5e37ef8fa83",
   "scenario_fingerprint": "56d7420654af188122f5c6d6f84eaaba62987d1ffe2e033ad773a7f7386f0d6e",
@@ -92,6 +92,10 @@
         {
           "id": "auc_0_24",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 24.230526307983293
+          },
           "value": 24.230526307983293,
           "certificate": {
             "evaluations": 130,
@@ -108,6 +112,10 @@
         {
           "id": "cmax",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 5.0
+          },
           "value": 5.0,
           "certificate": {
             "evaluations": 66,
@@ -123,6 +131,10 @@
         {
           "id": "fall_through_2",
           "status": "ok",
+          "output": {
+            "kind": "time",
+            "time": 4.5814536593707755
+          },
           "time": 4.5814536593707755,
           "certificate": {
             "evaluations": 70,
@@ -138,6 +150,10 @@
         {
           "id": "c_at_6_1_after",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 1.476150834620071
+          },
           "value": 1.476150834620071,
           "certificate": {
             "evaluations": 1,
@@ -153,6 +169,10 @@
         {
           "id": "time_above_1",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 7.8795972645022525
+          },
           "value": 7.8795972645022525,
           "certificate": {
             "evaluations": 71,

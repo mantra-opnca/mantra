@@ -1,0 +1,240 @@
+{
+  "schema_version": "mantra.derived-metric-report/v1alpha2",
+  "model_id": "oral-one-compartment",
+  "model_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+  "scenario_fingerprint": "1d7fac1fa79b8ae70236785ddd3fb91d223d824450e274d896e4f18d809656f5",
+  "request_hash": "629c20cd7404ddb46d9c2981cbfcc2d3b1a53c5494687e583f12b057b14e5d7f",
+  "request": {
+    "schema_version": "mantra.derived-metric-request/v1alpha2",
+    "target": {
+      "endpoint": "DV"
+    },
+    "trajectory": {
+      "kind": "continuous_prediction",
+      "window": {
+        "start": 0.0,
+        "end": 24.0
+      },
+      "event_side": "after"
+    },
+    "metrics": [
+      {
+        "id": "auc",
+        "kind": "integral"
+      },
+      {
+        "id": "ttc",
+        "kind": "time_to_condition",
+        "condition": {
+          "comparison": "greater_than",
+          "threshold": 2.0
+        },
+        "origin": 0.0,
+        "origin_event_side": "after",
+        "horizon": 24.0
+      },
+      {
+        "id": "episodes",
+        "kind": "episodes",
+        "condition": {
+          "comparison": "greater_than",
+          "threshold": 1.0
+        }
+      }
+    ],
+    "population": {
+      "kind": "individual",
+      "source": {
+        "kind": "ebe",
+        "artifact": "../reports/ebe_diagnostics.json",
+        "subject": "subject-2"
+      }
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    }
+  },
+  "endpoint_id": "DV",
+  "provenance": {
+    "trajectory_semantics": {
+      "kind": "continuous_prediction",
+      "window": {
+        "start": 0.0,
+        "end": 24.0
+      },
+      "event_side": "after"
+    },
+    "population": {
+      "kind": "individual",
+      "source": {
+        "kind": "ebe",
+        "artifact": "../reports/ebe_diagnostics.json",
+        "subject": "subject-2"
+      }
+    },
+    "solver": {
+      "value_only": "bdf",
+      "first_order": "bdf",
+      "second_order": "auto",
+      "higher_order": "bdf",
+      "tolerances": {
+        "rtol": 1e-8,
+        "atol": 1e-10,
+        "deriv_atol_factor": 100.0
+      }
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "threads": 14,
+    "metrics": [
+      {
+        "resolved": {
+          "id": "auc",
+          "kind": "integral"
+        },
+        "output": "scalar",
+        "estimand": "continuous_prediction"
+      },
+      {
+        "resolved": {
+          "id": "ttc",
+          "kind": "time_to_condition",
+          "condition": {
+            "comparison": "greater_than",
+            "threshold": 2.0
+          },
+          "origin": 0.0,
+          "origin_event_side": "after",
+          "horizon": 24.0,
+          "prevalent": "already_met",
+          "detection": "exact"
+        },
+        "output": "event_time",
+        "estimand": "continuous_prediction"
+      },
+      {
+        "resolved": {
+          "id": "episodes",
+          "kind": "episodes",
+          "condition": {
+            "comparison": "greater_than",
+            "threshold": 1.0
+          },
+          "prevalent": "already_met",
+          "detection": "exact"
+        },
+        "output": "episodes",
+        "estimand": "continuous_prediction"
+      }
+    ],
+    "individual_effects": {
+      "artifact_kind": "mantra.diagnostics-report/v1alpha2",
+      "artifact_sha256": "dd80ea5900c261660de776a622d19a93645f38e55a2513b5b196b972d7c13f28",
+      "subject": "subject-2",
+      "artifact_model_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+      "eta_labels": [
+        "ETA_CL",
+        "ETA_V",
+        "ETA_KA"
+      ],
+      "eta": [
+        0.017503968316520103,
+        0.046486876823794786,
+        0.01926021797447369
+      ]
+    }
+  },
+  "results": [
+    {
+      "subject": "subject-2",
+      "metrics": [
+        {
+          "id": "auc",
+          "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 24.290541101348943
+          },
+          "value": 24.290541101348943,
+          "certificate": {
+            "evaluations": 117,
+            "refinements": 4,
+            "estimated_error": 2.6191462363591344e-6,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0
+            ]
+          }
+        },
+        {
+          "id": "ttc",
+          "status": "ok",
+          "output": {
+            "kind": "event_time",
+            "observation": {
+              "state": "exact_event",
+              "time": 0.47486434266156585
+            },
+            "origin": 0.0,
+            "horizon": 24.0
+          },
+          "certificate": {
+            "evaluations": 76,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0
+            ],
+            "detection": {
+              "method": "exact",
+              "resolution": 0.75,
+              "tangential_contacts": 0
+            }
+          }
+        },
+        {
+          "id": "episodes",
+          "status": "ok",
+          "output": {
+            "kind": "episodes",
+            "episodes": [
+              {
+                "start": 0.19653147290174278,
+                "end": 8.934199766715418,
+                "span": 8.737668293813675,
+                "time_in_condition": 8.737668293813675,
+                "prevalent": false,
+                "ongoing_at_end": false,
+                "counted": true
+              }
+            ],
+            "count": 1,
+            "total_time_in_condition": 8.737668293813675,
+            "longest_span": 8.737668293813675
+          },
+          "certificate": {
+            "evaluations": 12,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0
+            ],
+            "detection": {
+              "method": "exact",
+              "resolution": 0.75,
+              "tangential_contacts": 0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

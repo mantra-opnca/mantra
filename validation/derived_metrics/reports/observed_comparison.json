@@ -16,10 +16,10 @@
    "subject": "subject-1",
    "metric": "auc_obs",
    "statistic": "mean",
-   "mantra": 25.532668755830077,
+   "mantra": 25.53266875583008,
    "oracle": 25.508216055909408,
    "standard_error": 0.020059407947181626,
-   "z": 1.2190140399485099,
+   "z": 1.219014039948687,
    "passed": true
   },
   {
@@ -27,10 +27,10 @@
    "subject": "subject-1",
    "metric": "auc_obs",
    "statistic": "q05",
-   "mantra": 23.386513313722205,
+   "mantra": 23.38651331372221,
    "oracle": 23.361801934997633,
    "standard_error": 0.04207812962247359,
-   "z": 0.5872736964851566,
+   "z": 0.5872736964853253,
    "passed": true
   },
   {
@@ -38,10 +38,10 @@
    "subject": "subject-1",
    "metric": "auc_obs",
    "statistic": "q25",
-   "mantra": 24.643754542153847,
+   "mantra": 24.64375454215385,
    "oracle": 24.627580808585634,
    "standard_error": 0.02846046722185841,
-   "z": 0.5682877038571856,
+   "z": 0.5682877038573105,
    "passed": true
   },
   {
@@ -49,10 +49,10 @@
    "subject": "subject-1",
    "metric": "auc_obs",
    "statistic": "q50",
-   "mantra": 25.52450126716697,
+   "mantra": 25.524501267166976,
    "oracle": 25.503055973104708,
    "standard_error": 0.025097433492338506,
-   "z": 0.8544815575986009,
+   "z": 0.854481557598884,
    "passed": true
   },
   {
@@ -60,10 +60,10 @@
    "subject": "subject-1",
    "metric": "auc_obs",
    "statistic": "q75",
-   "mantra": 26.39059720440986,
+   "mantra": 26.390597204409872,
    "oracle": 26.393945458068877,
    "standard_error": 0.027378047288805187,
-   "z": -0.12229702227103162,
+   "z": -0.12229702227064232,
    "passed": true
   },
   {
@@ -71,10 +71,10 @@
    "subject": "subject-1",
    "metric": "auc_obs",
    "statistic": "q95",
-   "mantra": 27.733008592432082,
+   "mantra": 27.733008592432093,
    "oracle": 27.658760836077654,
    "standard_error": 0.0437530461405665,
-   "z": 1.6969734202251905,
+   "z": 1.696973420225434,
    "passed": true
   },
   {
@@ -93,10 +93,10 @@
    "subject": "subject-1",
    "metric": "cmax_obs",
    "statistic": "mean",
-   "mantra": 3.532038210757671,
+   "mantra": 3.532038210757672,
    "oracle": 3.5363644493919923,
    "standard_error": 0.005015132637850183,
-   "z": -0.8626369324054365,
+   "z": -0.8626369324051708,
    "passed": true
   },
   {
@@ -104,10 +104,10 @@
    "subject": "subject-1",
    "metric": "cmax_obs",
    "statistic": "q05",
-   "mantra": 3.048324103600767,
+   "mantra": 3.0483241036007676,
    "oracle": 3.06423832991119,
    "standard_error": 0.009292071544161739,
-   "z": -1.7126672168620816,
+   "z": -1.7126672168620338,
    "passed": true
   },
   {
@@ -115,10 +115,10 @@
    "subject": "subject-1",
    "metric": "cmax_obs",
    "statistic": "q25",
-   "mantra": 3.316374781489696,
+   "mantra": 3.3163747814896967,
    "oracle": 3.325094870704956,
    "standard_error": 0.006670281524582194,
-   "z": -1.3073045242728503,
+   "z": -1.3073045242727837,
    "passed": true
   },
   {
@@ -126,10 +126,10 @@
    "subject": "subject-1",
    "metric": "cmax_obs",
    "statistic": "q50",
-   "mantra": 3.5182779079666693,
+   "mantra": 3.51827790796667,
    "oracle": 3.522169599586876,
    "standard_error": 0.006077136944961862,
-   "z": -0.6403824128783349,
+   "z": -0.6403824128781888,
    "passed": true
   },
   {
@@ -137,10 +137,10 @@
    "subject": "subject-1",
    "metric": "cmax_obs",
    "statistic": "q75",
-   "mantra": 3.7324266249269256,
+   "mantra": 3.7324266249269265,
    "oracle": 3.733214428262529,
    "standard_error": 0.007187563605000275,
-   "z": -0.1096064506552931,
+   "z": -0.10960645065516954,
    "passed": true
   },
   {
@@ -148,10 +148,10 @@
    "subject": "subject-1",
    "metric": "cmax_obs",
    "statistic": "q95",
-   "mantra": 4.05883284025759,
+   "mantra": 4.058832840257592,
    "oracle": 4.056918647417387,
    "standard_error": 0.011203618879189818,
-   "z": 0.17085486938145275,
+   "z": 0.17085486938161132,
    "passed": true
   },
   {
@@ -258,10 +258,10 @@
    "subject": "subject-1",
    "metric": "twa_obs",
    "statistic": "mean",
-   "mantra": 1.0864965428012796,
+   "mantra": 1.08649654280128,
    "oracle": 1.0854560023791238,
    "standard_error": 0.0008535918275396442,
-   "z": 1.2190140399481715,
+   "z": 1.2190140399486917,
    "passed": true
   },
   {
@@ -269,10 +269,10 @@
    "subject": "subject-1",
    "metric": "twa_obs",
    "statistic": "q05",
-   "mantra": 0.9951707793073279,
+   "mantra": 0.9951707793073282,
    "oracle": 0.994119231276495,
    "standard_error": 0.001790558707339295,
-   "z": 0.5872736964851667,
+   "z": 0.5872736964853527,
    "passed": true
   },
   {
@@ -291,10 +291,10 @@
    "subject": "subject-1",
    "metric": "twa_obs",
    "statistic": "q50",
-   "mantra": 1.0861489900922114,
+   "mantra": 1.0861489900922119,
    "oracle": 1.0852364243874344,
    "standard_error": 0.001067975893291004,
-   "z": 0.8544815575985935,
+   "z": 0.8544815575990093,
    "passed": true
   },
   {
@@ -302,10 +302,10 @@
    "subject": "subject-1",
    "metric": "twa_obs",
    "statistic": "q75",
-   "mantra": 1.1230041363578664,
+   "mantra": 1.1230041363578667,
    "oracle": 1.1231466152369736,
    "standard_error": 0.0011650232888853317,
-   "z": -0.12229702227106763,
+   "z": -0.12229702227087703,
    "passed": true
   },
   {
@@ -313,10 +313,10 @@
    "subject": "subject-1",
    "metric": "twa_obs",
    "statistic": "q95",
-   "mantra": 1.1801280252098758,
+   "mantra": 1.1801280252098763,
    "oracle": 1.1769685462160706,
    "standard_error": 0.0018618317506624014,
-   "z": 1.6969734202250664,
+   "z": 1.6969734202253048,
    "passed": true
   },
   {
@@ -335,10 +335,10 @@
    "subject": "subject-2",
    "metric": "auc_obs",
    "statistic": "mean",
-   "mantra": 25.526693592279727,
+   "mantra": 25.52669359227973,
    "oracle": 25.502300398614736,
    "standard_error": 0.018567847517675748,
-   "z": 1.3137329807222013,
+   "z": 1.3137329807223925,
    "passed": true
   },
   {
@@ -346,10 +346,10 @@
    "subject": "subject-2",
    "metric": "auc_obs",
    "statistic": "q05",
-   "mantra": 23.37862204838332,
+   "mantra": 23.378622048383328,
    "oracle": 23.360194277487764,
    "standard_error": 0.04651291053753617,
-   "z": 0.3961861488045333,
+   "z": 0.39618614880468606,
    "passed": true
   },
   {
@@ -357,10 +357,10 @@
    "subject": "subject-2",
    "metric": "auc_obs",
    "statistic": "q25",
-   "mantra": 24.663381078391144,
+   "mantra": 24.663381078391147,
    "oracle": 24.62205499946656,
    "standard_error": 0.029230131840535894,
-   "z": 1.4138177395174656,
+   "z": 1.413817739517587,
    "passed": true
   },
   {
@@ -368,10 +368,10 @@
    "subject": "subject-2",
    "metric": "auc_obs",
    "statistic": "q50",
-   "mantra": 25.511519672823507,
+   "mantra": 25.51151967282351,
    "oracle": 25.495967035198767,
    "standard_error": 0.023262366158352185,
-   "z": 0.6685750503138764,
+   "z": 0.6685750503140292,
    "passed": true
   },
   {
@@ -379,10 +379,10 @@
    "subject": "subject-2",
    "metric": "auc_obs",
    "statistic": "q75",
-   "mantra": 26.40463288777901,
+   "mantra": 26.404632887779016,
    "oracle": 26.381730016847044,
    "standard_error": 0.025303935025119042,
-   "z": 0.9051110394185508,
+   "z": 0.9051110394188316,
    "passed": true
   },
   {
@@ -390,10 +390,10 @@
    "subject": "subject-2",
    "metric": "auc_obs",
    "statistic": "q95",
-   "mantra": 27.69336491081015,
+   "mantra": 27.693364910810157,
    "oracle": 27.654459320175402,
    "standard_error": 0.040401143676845386,
-   "z": 0.9629824082689386,
+   "z": 0.9629824082691144,
    "passed": true
   },
   {
@@ -412,10 +412,10 @@
    "subject": "subject-2",
    "metric": "cmax_obs",
    "statistic": "mean",
-   "mantra": 3.535756851030809,
+   "mantra": 3.53575685103081,
    "oracle": 3.5369777177040618,
    "standard_error": 0.004843743547493354,
-   "z": -0.25205022959659357,
+   "z": -0.2520502295964102,
    "passed": true
   },
   {
@@ -423,10 +423,10 @@
    "subject": "subject-2",
    "metric": "cmax_obs",
    "statistic": "q05",
-   "mantra": 3.064311644733745,
+   "mantra": 3.064311644733746,
    "oracle": 3.065277291595846,
    "standard_error": 0.008313797062298855,
-   "z": -0.11614991980981643,
+   "z": -0.1161499198097096,
    "passed": true
   },
   {
@@ -434,10 +434,10 @@
    "subject": "subject-2",
    "metric": "cmax_obs",
    "statistic": "q25",
-   "mantra": 3.3249965125523153,
+   "mantra": 3.324996512552316,
    "oracle": 3.3246202658348496,
    "standard_error": 0.005766038637508348,
-   "z": 0.06525220192216892,
+   "z": 0.06525220192232296,
    "passed": true
   },
   {
@@ -445,10 +445,10 @@
    "subject": "subject-2",
    "metric": "cmax_obs",
    "statistic": "q50",
-   "mantra": 3.52330464534965,
+   "mantra": 3.523304645349651,
    "oracle": 3.523053527301661,
    "standard_error": 0.006201063326637515,
-   "z": 0.04049596573388485,
+   "z": 0.04049596573402808,
    "passed": true
   },
   {
@@ -456,10 +456,10 @@
    "subject": "subject-2",
    "metric": "cmax_obs",
    "statistic": "q75",
-   "mantra": 3.7335145846598516,
+   "mantra": 3.7335145846598525,
    "oracle": 3.734238361982662,
    "standard_error": 0.0067791257645738925,
-   "z": -0.10676558422808138,
+   "z": -0.10676558422795036,
    "passed": true
   },
   {
@@ -467,10 +467,10 @@
    "subject": "subject-2",
    "metric": "cmax_obs",
    "statistic": "q95",
-   "mantra": 4.049816829530041,
+   "mantra": 4.049816829530042,
    "oracle": 4.060367412840248,
    "standard_error": 0.011563840835249809,
-   "z": -0.9123770778689311,
+   "z": -0.9123770778688542,
    "passed": true
   },
   {
@@ -577,10 +577,10 @@
    "subject": "subject-2",
    "metric": "twa_obs",
    "statistic": "mean",
-   "mantra": 1.0862422805225416,
+   "mantra": 1.0862422805225418,
    "oracle": 1.085204272281478,
    "standard_error": 0.000790121170964935,
-   "z": 1.3137329807222033,
+   "z": 1.3137329807224845,
    "passed": true
   },
   {
@@ -588,10 +588,10 @@
    "subject": "subject-2",
    "metric": "twa_obs",
    "statistic": "q05",
-   "mantra": 0.9948349807822688,
+   "mantra": 0.9948349807822692,
    "oracle": 0.9940508203186282,
    "standard_error": 0.0019792727888313256,
-   "z": 0.3961861488044893,
+   "z": 0.3961861488046576,
    "passed": true
   },
   {
@@ -610,10 +610,10 @@
    "subject": "subject-2",
    "metric": "twa_obs",
    "statistic": "q50",
-   "mantra": 1.0855965818222768,
+   "mantra": 1.0855965818222773,
    "oracle": 1.0849347674552665,
    "standard_error": 0.0009898879216320045,
-   "z": 0.668575050313955,
+   "z": 0.6685750503144037,
    "passed": true
   },
   {
@@ -621,10 +621,10 @@
    "subject": "subject-2",
    "metric": "twa_obs",
    "statistic": "q75",
-   "mantra": 1.1236013994799579,
+   "mantra": 1.123601399479958,
    "oracle": 1.1226268092275338,
    "standard_error": 0.001076763192558263,
-   "z": 0.9051110394185808,
+   "z": 0.9051110394187871,
    "passed": true
   },
   {
@@ -632,10 +632,10 @@
    "subject": "subject-2",
    "metric": "twa_obs",
    "statistic": "q95",
-   "mantra": 1.1784410600344744,
+   "mantra": 1.1784410600344748,
    "oracle": 1.1767855029861876,
    "standard_error": 0.001719197603270016,
-   "z": 0.9629824082687326,
+   "z": 0.962982408268991,
    "passed": true
   },
   {
@@ -654,10 +654,10 @@
    "subject": "subject-1",
    "metric": "auc_obs",
    "statistic": "mean",
-   "mantra": 27.100202542813225,
+   "mantra": 27.10020254281322,
    "oracle": 25.822340493749316,
    "standard_error": 0.49819840367084167,
-   "z": 2.5649661653837597,
+   "z": 2.5649661653837525,
    "passed": true
   },
   {
@@ -687,10 +687,10 @@
    "subject": "subject-1",
    "metric": "auc_obs",
    "statistic": "q50",
-   "mantra": 26.461696576557443,
+   "mantra": 26.461696576557447,
    "oracle": 24.909954023036676,
    "standard_error": 0.6157051988146389,
-   "z": 2.52026872033596,
+   "z": 2.5202687203359657,
    "passed": true
   },
   {
@@ -698,10 +698,10 @@
    "subject": "subject-1",
    "metric": "auc_obs",
    "statistic": "q75",
-   "mantra": 31.509637345947294,
+   "mantra": 31.50963734594729,
    "oracle": 30.21526176701301,
    "standard_error": 0.7287363161635414,
-   "z": 1.776191950675066,
+   "z": 1.7761919506750612,
    "passed": true
   },
   {
@@ -775,10 +775,10 @@
    "subject": "subject-1",
    "metric": "cmax_obs",
    "statistic": "q75",
-   "mantra": 4.305085404094343,
+   "mantra": 4.305085404094342,
    "oracle": 4.154091003840115,
    "standard_error": 0.09403674702779861,
-   "z": 1.6056956990397777,
+   "z": 1.6056956990397682,
    "passed": true
   },
   {
@@ -786,10 +786,10 @@
    "subject": "subject-1",
    "metric": "cmax_obs",
    "statistic": "q95",
-   "mantra": 5.6909856054634735,
+   "mantra": 5.690985605463473,
    "oracle": 5.456399716280777,
    "standard_error": 0.18355829449362318,
-   "z": 1.2779912225151226,
+   "z": 1.2779912225151178,
    "passed": true
   },
   {
@@ -808,10 +808,10 @@
    "subject": "subject-2",
    "metric": "auc_obs",
    "statistic": "mean",
-   "mantra": 25.529754775128964,
+   "mantra": 25.529754775128968,
    "oracle": 25.888277046124017,
    "standard_error": 0.5164572641883427,
-   "z": -0.694195426912044,
+   "z": -0.6941954269120371,
    "passed": true
   },
   {
@@ -819,10 +819,10 @@
    "subject": "subject-2",
    "metric": "auc_obs",
    "statistic": "q05",
-   "mantra": 14.486962229632221,
+   "mantra": 14.486962229632224,
    "oracle": 15.472245637642114,
    "standard_error": 0.6511256377008445,
-   "z": -1.513200142892508,
+   "z": -1.5132001428925026,
    "passed": true
   },
   {
@@ -830,10 +830,10 @@
    "subject": "subject-2",
    "metric": "auc_obs",
    "statistic": "q25",
-   "mantra": 20.111868545502098,
+   "mantra": 20.111868545502094,
    "oracle": 20.626200358468733,
    "standard_error": 0.5409256660368059,
-   "z": -0.9508364000084965,
+   "z": -0.950836400008503,
    "passed": true
   },
   {
@@ -918,10 +918,10 @@
    "subject": "subject-2",
    "metric": "cmax_obs",
    "statistic": "q50",
-   "mantra": 3.4179343859263636,
+   "mantra": 3.4179343859263627,
    "oracle": 3.4642804378520164,
    "standard_error": 0.07891291738400577,
-   "z": -0.5873062796566484,
+   "z": -0.5873062796566597,
    "passed": true
   },
   {
@@ -962,10 +962,10 @@
    "subject": "subject-1",
    "metric": "auc_obs",
    "statistic": "mean",
-   "mantra": 25.532668755830077,
+   "mantra": 25.53266875583008,
    "oracle": 25.508216055909408,
    "standard_error": 0.020059407947181626,
-   "z": 1.2190140399485099,
+   "z": 1.219014039948687,
    "passed": true
   },
   {
@@ -973,10 +973,10 @@
    "subject": "subject-1",
    "metric": "auc_obs",
    "statistic": "q05",
-   "mantra": 23.386513313722205,
+   "mantra": 23.38651331372221,
    "oracle": 23.361801934997633,
    "standard_error": 0.04207812962247359,
-   "z": 0.5872736964851566,
+   "z": 0.5872736964853253,
    "passed": true
   },
   {
@@ -984,10 +984,10 @@
    "subject": "subject-1",
    "metric": "auc_obs",
    "statistic": "q25",
-   "mantra": 24.643754542153847,
+   "mantra": 24.64375454215385,
    "oracle": 24.627580808585634,
    "standard_error": 0.02846046722185841,
-   "z": 0.5682877038571856,
+   "z": 0.5682877038573105,
    "passed": true
   },
   {
@@ -995,10 +995,10 @@
    "subject": "subject-1",
    "metric": "auc_obs",
    "statistic": "q50",
-   "mantra": 25.52450126716697,
+   "mantra": 25.524501267166976,
    "oracle": 25.503055973104708,
    "standard_error": 0.025097433492338506,
-   "z": 0.8544815575986009,
+   "z": 0.854481557598884,
    "passed": true
   },
   {
@@ -1006,10 +1006,10 @@
    "subject": "subject-1",
    "metric": "auc_obs",
    "statistic": "q75",
-   "mantra": 26.39059720440986,
+   "mantra": 26.390597204409872,
    "oracle": 26.393945458068877,
    "standard_error": 0.027378047288805187,
-   "z": -0.12229702227103162,
+   "z": -0.12229702227064232,
    "passed": true
   },
   {
@@ -1017,10 +1017,10 @@
    "subject": "subject-1",
    "metric": "auc_obs",
    "statistic": "q95",
-   "mantra": 27.733008592432082,
+   "mantra": 27.733008592432093,
    "oracle": 27.658760836077654,
    "standard_error": 0.0437530461405665,
-   "z": 1.6969734202251905,
+   "z": 1.696973420225434,
    "passed": true
   },
   {
@@ -1039,10 +1039,10 @@
    "subject": "subject-1",
    "metric": "cmax_obs",
    "statistic": "mean",
-   "mantra": 3.532038210757671,
+   "mantra": 3.532038210757672,
    "oracle": 3.5363644493919923,
    "standard_error": 0.005015132637850183,
-   "z": -0.8626369324054365,
+   "z": -0.8626369324051708,
    "passed": true
   },
   {
@@ -1050,10 +1050,10 @@
    "subject": "subject-1",
    "metric": "cmax_obs",
    "statistic": "q05",
-   "mantra": 3.048324103600767,
+   "mantra": 3.0483241036007676,
    "oracle": 3.06423832991119,
    "standard_error": 0.009292071544161739,
-   "z": -1.7126672168620816,
+   "z": -1.7126672168620338,
    "passed": true
   },
   {
@@ -1061,10 +1061,10 @@
    "subject": "subject-1",
    "metric": "cmax_obs",
    "statistic": "q25",
-   "mantra": 3.316374781489696,
+   "mantra": 3.3163747814896967,
    "oracle": 3.325094870704956,
    "standard_error": 0.006670281524582194,
-   "z": -1.3073045242728503,
+   "z": -1.3073045242727837,
    "passed": true
   },
   {
@@ -1072,10 +1072,10 @@
    "subject": "subject-1",
    "metric": "cmax_obs",
    "statistic": "q50",
-   "mantra": 3.5182779079666693,
+   "mantra": 3.51827790796667,
    "oracle": 3.522169599586876,
    "standard_error": 0.006077136944961862,
-   "z": -0.6403824128783349,
+   "z": -0.6403824128781888,
    "passed": true
   },
   {
@@ -1083,10 +1083,10 @@
    "subject": "subject-1",
    "metric": "cmax_obs",
    "statistic": "q75",
-   "mantra": 3.7324266249269256,
+   "mantra": 3.7324266249269265,
    "oracle": 3.733214428262529,
    "standard_error": 0.007187563605000275,
-   "z": -0.1096064506552931,
+   "z": -0.10960645065516954,
    "passed": true
   },
   {
@@ -1094,10 +1094,10 @@
    "subject": "subject-1",
    "metric": "cmax_obs",
    "statistic": "q95",
-   "mantra": 4.05883284025759,
+   "mantra": 4.058832840257592,
    "oracle": 4.056918647417387,
    "standard_error": 0.011203618879189818,
-   "z": 0.17085486938145275,
+   "z": 0.17085486938161132,
    "passed": true
   },
   {
@@ -1116,10 +1116,10 @@
    "subject": "subject-1",
    "metric": "twa_obs",
    "statistic": "mean",
-   "mantra": 1.0864965428012796,
+   "mantra": 1.08649654280128,
    "oracle": 1.0854560023791238,
    "standard_error": 0.0008535918275396442,
-   "z": 1.2190140399481715,
+   "z": 1.2190140399486917,
    "passed": true
   },
   {
@@ -1127,10 +1127,10 @@
    "subject": "subject-1",
    "metric": "twa_obs",
    "statistic": "q05",
-   "mantra": 0.9951707793073279,
+   "mantra": 0.9951707793073282,
    "oracle": 0.994119231276495,
    "standard_error": 0.001790558707339295,
-   "z": 0.5872736964851667,
+   "z": 0.5872736964853527,
    "passed": true
   },
   {
@@ -1149,10 +1149,10 @@
    "subject": "subject-1",
    "metric": "twa_obs",
    "statistic": "q50",
-   "mantra": 1.0861489900922114,
+   "mantra": 1.0861489900922119,
    "oracle": 1.0852364243874344,
    "standard_error": 0.001067975893291004,
-   "z": 0.8544815575985935,
+   "z": 0.8544815575990093,
    "passed": true
   },
   {
@@ -1160,10 +1160,10 @@
    "subject": "subject-1",
    "metric": "twa_obs",
    "statistic": "q75",
-   "mantra": 1.1230041363578664,
+   "mantra": 1.1230041363578667,
    "oracle": 1.1231466152369736,
    "standard_error": 0.0011650232888853317,
-   "z": -0.12229702227106763,
+   "z": -0.12229702227087703,
    "passed": true
   },
   {
@@ -1171,10 +1171,10 @@
    "subject": "subject-1",
    "metric": "twa_obs",
    "statistic": "q95",
-   "mantra": 1.1801280252098758,
+   "mantra": 1.1801280252098763,
    "oracle": 1.1769685462160706,
    "standard_error": 0.0018618317506624014,
-   "z": 1.6969734202250664,
+   "z": 1.6969734202253048,
    "passed": true
   },
   {
@@ -1193,10 +1193,10 @@
    "subject": "subject-2",
    "metric": "auc_obs",
    "statistic": "mean",
-   "mantra": 25.526693592279727,
+   "mantra": 25.52669359227973,
    "oracle": 25.502300398614736,
    "standard_error": 0.018567847517675748,
-   "z": 1.3137329807222013,
+   "z": 1.3137329807223925,
    "passed": true
   },
   {
@@ -1204,10 +1204,10 @@
    "subject": "subject-2",
    "metric": "auc_obs",
    "statistic": "q05",
-   "mantra": 23.37862204838332,
+   "mantra": 23.378622048383328,
    "oracle": 23.360194277487764,
    "standard_error": 0.04651291053753617,
-   "z": 0.3961861488045333,
+   "z": 0.39618614880468606,
    "passed": true
   },
   {
@@ -1215,10 +1215,10 @@
    "subject": "subject-2",
    "metric": "auc_obs",
    "statistic": "q25",
-   "mantra": 24.663381078391144,
+   "mantra": 24.663381078391147,
    "oracle": 24.62205499946656,
    "standard_error": 0.029230131840535894,
-   "z": 1.4138177395174656,
+   "z": 1.413817739517587,
    "passed": true
   },
   {
@@ -1226,10 +1226,10 @@
    "subject": "subject-2",
    "metric": "auc_obs",
    "statistic": "q50",
-   "mantra": 25.511519672823507,
+   "mantra": 25.51151967282351,
    "oracle": 25.495967035198767,
    "standard_error": 0.023262366158352185,
-   "z": 0.6685750503138764,
+   "z": 0.6685750503140292,
    "passed": true
   },
   {
@@ -1237,10 +1237,10 @@
    "subject": "subject-2",
    "metric": "auc_obs",
    "statistic": "q75",
-   "mantra": 26.40463288777901,
+   "mantra": 26.404632887779016,
    "oracle": 26.381730016847044,
    "standard_error": 0.025303935025119042,
-   "z": 0.9051110394185508,
+   "z": 0.9051110394188316,
    "passed": true
   },
   {
@@ -1248,10 +1248,10 @@
    "subject": "subject-2",
    "metric": "auc_obs",
    "statistic": "q95",
-   "mantra": 27.69336491081015,
+   "mantra": 27.693364910810157,
    "oracle": 27.654459320175402,
    "standard_error": 0.040401143676845386,
-   "z": 0.9629824082689386,
+   "z": 0.9629824082691144,
    "passed": true
   },
   {
@@ -1270,10 +1270,10 @@
    "subject": "subject-2",
    "metric": "cmax_obs",
    "statistic": "mean",
-   "mantra": 3.535756851030809,
+   "mantra": 3.53575685103081,
    "oracle": 3.5369777177040618,
    "standard_error": 0.004843743547493354,
-   "z": -0.25205022959659357,
+   "z": -0.2520502295964102,
    "passed": true
   },
   {
@@ -1281,10 +1281,10 @@
    "subject": "subject-2",
    "metric": "cmax_obs",
    "statistic": "q05",
-   "mantra": 3.064311644733745,
+   "mantra": 3.064311644733746,
    "oracle": 3.065277291595846,
    "standard_error": 0.008313797062298855,
-   "z": -0.11614991980981643,
+   "z": -0.1161499198097096,
    "passed": true
   },
   {
@@ -1292,10 +1292,10 @@
    "subject": "subject-2",
    "metric": "cmax_obs",
    "statistic": "q25",
-   "mantra": 3.3249965125523153,
+   "mantra": 3.324996512552316,
    "oracle": 3.3246202658348496,
    "standard_error": 0.005766038637508348,
-   "z": 0.06525220192216892,
+   "z": 0.06525220192232296,
    "passed": true
   },
   {
@@ -1303,10 +1303,10 @@
    "subject": "subject-2",
    "metric": "cmax_obs",
    "statistic": "q50",
-   "mantra": 3.52330464534965,
+   "mantra": 3.523304645349651,
    "oracle": 3.523053527301661,
    "standard_error": 0.006201063326637515,
-   "z": 0.04049596573388485,
+   "z": 0.04049596573402808,
    "passed": true
   },
   {
@@ -1314,10 +1314,10 @@
    "subject": "subject-2",
    "metric": "cmax_obs",
    "statistic": "q75",
-   "mantra": 3.7335145846598516,
+   "mantra": 3.7335145846598525,
    "oracle": 3.734238361982662,
    "standard_error": 0.0067791257645738925,
-   "z": -0.10676558422808138,
+   "z": -0.10676558422795036,
    "passed": true
   },
   {
@@ -1325,10 +1325,10 @@
    "subject": "subject-2",
    "metric": "cmax_obs",
    "statistic": "q95",
-   "mantra": 4.049816829530041,
+   "mantra": 4.049816829530042,
    "oracle": 4.060367412840248,
    "standard_error": 0.011563840835249809,
-   "z": -0.9123770778689311,
+   "z": -0.9123770778688542,
    "passed": true
   },
   {
@@ -1347,10 +1347,10 @@
    "subject": "subject-2",
    "metric": "twa_obs",
    "statistic": "mean",
-   "mantra": 1.0862422805225416,
+   "mantra": 1.0862422805225418,
    "oracle": 1.085204272281478,
    "standard_error": 0.000790121170964935,
-   "z": 1.3137329807222033,
+   "z": 1.3137329807224845,
    "passed": true
   },
   {
@@ -1358,10 +1358,10 @@
    "subject": "subject-2",
    "metric": "twa_obs",
    "statistic": "q05",
-   "mantra": 0.9948349807822688,
+   "mantra": 0.9948349807822692,
    "oracle": 0.9940508203186282,
    "standard_error": 0.0019792727888313256,
-   "z": 0.3961861488044893,
+   "z": 0.3961861488046576,
    "passed": true
   },
   {
@@ -1380,10 +1380,10 @@
    "subject": "subject-2",
    "metric": "twa_obs",
    "statistic": "q50",
-   "mantra": 1.0855965818222768,
+   "mantra": 1.0855965818222773,
    "oracle": 1.0849347674552665,
    "standard_error": 0.0009898879216320045,
-   "z": 0.668575050313955,
+   "z": 0.6685750503144037,
    "passed": true
   },
   {
@@ -1391,10 +1391,10 @@
    "subject": "subject-2",
    "metric": "twa_obs",
    "statistic": "q75",
-   "mantra": 1.1236013994799579,
+   "mantra": 1.123601399479958,
    "oracle": 1.1226268092275338,
    "standard_error": 0.001076763192558263,
-   "z": 0.9051110394185808,
+   "z": 0.9051110394187871,
    "passed": true
   },
   {
@@ -1402,10 +1402,10 @@
    "subject": "subject-2",
    "metric": "twa_obs",
    "statistic": "q95",
-   "mantra": 1.1784410600344744,
+   "mantra": 1.1784410600344748,
    "oracle": 1.1767855029861876,
    "standard_error": 0.001719197603270016,
-   "z": 0.9629824082687326,
+   "z": 0.962982408268991,
    "passed": true
   },
   {
@@ -1424,10 +1424,10 @@
    "subject": "subject-1",
    "metric": "auc_obs",
    "statistic": "mean",
-   "mantra": 25.824964993471216,
+   "mantra": 25.824964993471223,
    "oracle": 25.791782825519388,
    "standard_error": 0.03183987576327486,
-   "z": 1.0421575824771865,
+   "z": 1.0421575824774096,
    "passed": true
   },
   {
@@ -1435,10 +1435,10 @@
    "subject": "subject-1",
    "metric": "auc_obs",
    "statistic": "q05",
-   "mantra": 23.744666145291934,
+   "mantra": 23.74466614529194,
    "oracle": 23.67693924029943,
    "standard_error": 0.06175082448372873,
-   "z": 1.096777339553586,
+   "z": 1.096777339553701,
    "passed": true
   },
   {
@@ -1446,10 +1446,10 @@
    "subject": "subject-1",
    "metric": "auc_obs",
    "statistic": "q25",
-   "mantra": 24.999094829773284,
+   "mantra": 24.99909482977329,
    "oracle": 24.929328820952556,
    "standard_error": 0.041643699003194125,
-   "z": 1.6753076813704144,
+   "z": 1.675307681370585,
    "passed": true
   },
   {
@@ -1457,10 +1457,10 @@
    "subject": "subject-1",
    "metric": "auc_obs",
    "statistic": "q50",
-   "mantra": 25.80282086421236,
+   "mantra": 25.80282086421237,
    "oracle": 25.787501605668794,
    "standard_error": 0.03977314511659622,
-   "z": 0.38516588262401613,
+   "z": 0.3851658826242841,
    "passed": true
   },
   {
@@ -1468,10 +1468,10 @@
    "subject": "subject-1",
    "metric": "auc_obs",
    "statistic": "q75",
-   "mantra": 26.644318778715157,
+   "mantra": 26.644318778715167,
    "oracle": 26.65256248636792,
    "standard_error": 0.0398528060340609,
-   "z": -0.20685388240209857,
+   "z": -0.2068538824018311,
    "passed": true
   },
   {
@@ -1479,10 +1479,10 @@
    "subject": "subject-1",
    "metric": "auc_obs",
    "statistic": "q95",
-   "mantra": 27.975009551661767,
+   "mantra": 27.975009551661778,
    "oracle": 27.90772294657621,
    "standard_error": 0.06752615088953062,
-   "z": 0.9964525476305255,
+   "z": 0.9964525476306832,
    "passed": true
   },
   {
@@ -1501,10 +1501,10 @@
    "subject": "subject-1",
    "metric": "cmax_obs",
    "statistic": "mean",
-   "mantra": 3.5300383029613447,
+   "mantra": 3.5300383029613456,
    "oracle": 3.536271529366243,
    "standard_error": 0.007269628810029718,
-   "z": -0.8574339306428544,
+   "z": -0.8574339306427323,
    "passed": true
   },
   {
@@ -1512,10 +1512,10 @@
    "subject": "subject-1",
    "metric": "cmax_obs",
    "statistic": "q05",
-   "mantra": 3.0422542568282527,
+   "mantra": 3.0422542568282536,
    "oracle": 3.0651768158165993,
    "standard_error": 0.013560597758162013,
-   "z": -1.6903796865849596,
+   "z": -1.6903796865848941,
    "passed": true
   },
   {
@@ -1523,10 +1523,10 @@
    "subject": "subject-1",
    "metric": "cmax_obs",
    "statistic": "q25",
-   "mantra": 3.3176607438657606,
+   "mantra": 3.3176607438657615,
    "oracle": 3.3251426867826606,
    "standard_error": 0.009329318985662974,
-   "z": -0.8019816803775276,
+   "z": -0.8019816803774324,
    "passed": true
   },
   {
@@ -1534,10 +1534,10 @@
    "subject": "subject-1",
    "metric": "cmax_obs",
    "statistic": "q50",
-   "mantra": 3.518081069491691,
+   "mantra": 3.518081069491692,
    "oracle": 3.5223607204412732,
    "standard_error": 0.008758196755678238,
-   "z": -0.48864521647193127,
+   "z": -0.48864521647182985,
    "passed": true
   },
   {
@@ -1545,10 +1545,10 @@
    "subject": "subject-1",
    "metric": "cmax_obs",
    "statistic": "q75",
-   "mantra": 3.735417823357512,
+   "mantra": 3.735417823357513,
    "oracle": 3.7319952106715872,
    "standard_error": 0.011074510248552303,
-   "z": 0.30905318692283595,
+   "z": 0.30905318692291617,
    "passed": true
   },
   {
@@ -1556,10 +1556,10 @@
    "subject": "subject-1",
    "metric": "cmax_obs",
    "statistic": "q95",
-   "mantra": 4.053985502757698,
+   "mantra": 4.0539855027576985,
    "oracle": 4.057503115236574,
    "standard_error": 0.019087170936238275,
-   "z": -0.18429197761296462,
+   "z": -0.1842919776129181,
    "passed": true
   },
   {
@@ -1589,10 +1589,10 @@
    "subject": "subject-1",
    "metric": "twa_obs",
    "statistic": "q05",
-   "mantra": 1.0104113253315716,
+   "mantra": 1.010411325331572,
    "oracle": 1.0075293293744438,
    "standard_error": 0.0026276946588820733,
-   "z": 1.0967773395535647,
+   "z": 1.0967773395537337,
    "passed": true
   },
   {
@@ -1600,10 +1600,10 @@
    "subject": "subject-1",
    "metric": "twa_obs",
    "statistic": "q25",
-   "mantra": 1.0637912693520548,
+   "mantra": 1.063791269352055,
    "oracle": 1.0608225030192577,
    "standard_error": 0.0017720722980082652,
-   "z": 1.6753076813704768,
+   "z": 1.675307681370602,
    "passed": true
   },
   {
@@ -1611,10 +1611,10 @@
    "subject": "subject-1",
    "metric": "twa_obs",
    "statistic": "q50",
-   "mantra": 1.097992377200526,
+   "mantra": 1.0979923772005264,
    "oracle": 1.0973404938582465,
    "standard_error": 0.0016924742602806957,
-   "z": 0.3851658826240512,
+   "z": 0.38516588262431356,
    "passed": true
   },
   {
@@ -1622,10 +1622,10 @@
    "subject": "subject-1",
    "metric": "twa_obs",
    "statistic": "q75",
-   "mantra": 1.133800799094262,
+   "mantra": 1.1338007990942622,
    "oracle": 1.1341515951645924,
    "standard_error": 0.001695864086555787,
-   "z": -0.20685388240212316,
+   "z": -0.2068538824019922,
    "passed": true
   },
   {
@@ -1633,10 +1633,10 @@
    "subject": "subject-1",
    "metric": "twa_obs",
    "statistic": "q95",
-   "mantra": 1.1904259383685858,
+   "mantra": 1.1904259383685862,
    "oracle": 1.1875626785777111,
    "standard_error": 0.002873453229341723,
-   "z": 0.9964525476305012,
+   "z": 0.9964525476306557,
    "passed": true
   },
   {
@@ -1666,10 +1666,10 @@
    "subject": "subject-2",
    "metric": "auc_obs",
    "statistic": "q05",
-   "mantra": 23.751992134718755,
+   "mantra": 23.751992134718762,
    "oracle": 23.69703353778868,
    "standard_error": 0.060718660465069914,
-   "z": 0.9051352007623878,
+   "z": 0.905135200762505,
    "passed": true
   },
   {
@@ -1677,10 +1677,10 @@
    "subject": "subject-2",
    "metric": "auc_obs",
    "statistic": "q25",
-   "mantra": 24.954688051290653,
+   "mantra": 24.95468805129066,
    "oracle": 24.924561167625736,
    "standard_error": 0.0425872818304714,
-   "z": 0.707415039655349,
+   "z": 0.7074150396555159,
    "passed": true
   },
   {
@@ -1688,10 +1688,10 @@
    "subject": "subject-2",
    "metric": "auc_obs",
    "statistic": "q50",
-   "mantra": 25.813231284896364,
+   "mantra": 25.81323128489637,
    "oracle": 25.779934812136354,
    "standard_error": 0.04207931627239307,
-   "z": 0.7912788445627731,
+   "z": 0.791278844562942,
    "passed": true
   },
   {
@@ -1699,10 +1699,10 @@
    "subject": "subject-2",
    "metric": "auc_obs",
    "statistic": "q75",
-   "mantra": 26.667559995392004,
+   "mantra": 26.66755999539201,
    "oracle": 26.652204893361294,
    "standard_error": 0.044599507476810546,
-   "z": 0.34428860091547914,
+   "z": 0.34428860091563845,
    "passed": true
   },
   {
@@ -1710,10 +1710,10 @@
    "subject": "subject-2",
    "metric": "auc_obs",
    "statistic": "q95",
-   "mantra": 27.99403290941503,
+   "mantra": 27.99403290941504,
    "oracle": 27.90610923211605,
    "standard_error": 0.07025109894305523,
-   "z": 1.2515630164055902,
+   "z": 1.2515630164057419,
    "passed": true
   },
   {
@@ -1732,10 +1732,10 @@
    "subject": "subject-2",
    "metric": "cmax_obs",
    "statistic": "mean",
-   "mantra": 3.5324928077456867,
+   "mantra": 3.532492807745687,
    "oracle": 3.537197750661806,
    "standard_error": 0.007618931256881297,
-   "z": -0.6175331890374777,
+   "z": -0.6175331890374194,
    "passed": true
   },
   {
@@ -1743,10 +1743,10 @@
    "subject": "subject-2",
    "metric": "cmax_obs",
    "statistic": "q05",
-   "mantra": 3.070433883688862,
+   "mantra": 3.0704338836888625,
    "oracle": 3.066724659594111,
    "standard_error": 0.012999729955097742,
-   "z": 0.2853308574534194,
+   "z": 0.2853308574534536,
    "passed": true
   },
   {
@@ -1754,10 +1754,10 @@
    "subject": "subject-2",
    "metric": "cmax_obs",
    "statistic": "q25",
-   "mantra": 3.3254785805420877,
+   "mantra": 3.3254785805420886,
    "oracle": 3.326077094032266,
    "standard_error": 0.00980869516184393,
-   "z": -0.06101866561280328,
+   "z": -0.06101866561271273,
    "passed": true
   },
   {
@@ -1765,10 +1765,10 @@
    "subject": "subject-2",
    "metric": "cmax_obs",
    "statistic": "q50",
-   "mantra": 3.5161950634263115,
+   "mantra": 3.5161950634263124,
    "oracle": 3.523745267825024,
    "standard_error": 0.00953029331711102,
-   "z": -0.7922321115926669,
+   "z": -0.7922321115925738,
    "passed": true
   },
   {
@@ -1776,10 +1776,10 @@
    "subject": "subject-2",
    "metric": "cmax_obs",
    "statistic": "q75",
-   "mantra": 3.722856234268458,
+   "mantra": 3.722856234268459,
    "oracle": 3.7345145482088395,
    "standard_error": 0.010978753456554401,
-   "z": -1.0618977816121111,
+   "z": -1.0618977816120303,
    "passed": true
   },
   {
@@ -1787,10 +1787,10 @@
    "subject": "subject-2",
    "metric": "cmax_obs",
    "statistic": "q95",
-   "mantra": 4.04112418577764,
+   "mantra": 4.041124185777641,
    "oracle": 4.057249006146413,
    "standard_error": 0.01916401245194345,
-   "z": -0.8414114950722262,
+   "z": -0.8414114950721798,
    "passed": true
   },
   {
@@ -1809,10 +1809,10 @@
    "subject": "subject-2",
    "metric": "twa_obs",
    "statistic": "mean",
-   "mantra": 1.0992575300117091,
+   "mantra": 1.0992575300117096,
    "oracle": 1.0973611529608407,
    "standard_error": 0.0013294693459262813,
-   "z": 1.4264165297825369,
+   "z": 1.4264165297828708,
    "passed": true
   },
   {
@@ -1820,10 +1820,10 @@
    "subject": "subject-2",
    "metric": "twa_obs",
    "statistic": "q05",
-   "mantra": 1.0107230695625002,
+   "mantra": 1.0107230695625005,
    "oracle": 1.0083844058633482,
    "standard_error": 0.002583772785747655,
-   "z": 0.9051352007623625,
+   "z": 0.9051352007624485,
    "passed": true
   },
   {
@@ -1831,10 +1831,10 @@
    "subject": "subject-2",
    "metric": "twa_obs",
    "statistic": "q25",
-   "mantra": 1.0619016192038575,
+   "mantra": 1.061901619203858,
    "oracle": 1.0606196241542867,
    "standard_error": 0.001812224758743467,
-   "z": 0.7074150396553008,
+   "z": 0.7074150396555459,
    "passed": true
   },
   {
@@ -1842,10 +1842,10 @@
    "subject": "subject-2",
    "metric": "twa_obs",
    "statistic": "q50",
-   "mantra": 1.0984353738253771,
+   "mantra": 1.0984353738253776,
    "oracle": 1.0970185026441002,
    "standard_error": 0.001790609203080555,
-   "z": 0.7912788445627341,
+   "z": 0.791278844562982,
    "passed": true
   },
   {
@@ -1853,10 +1853,10 @@
    "subject": "subject-2",
    "metric": "twa_obs",
    "statistic": "q75",
-   "mantra": 1.1347897870379577,
+   "mantra": 1.134789787037958,
    "oracle": 1.1341363784409062,
    "standard_error": 0.001897851381991949,
-   "z": 0.3442886009154921,
+   "z": 0.3442886009156091,
    "passed": true
   },
   {
@@ -1864,10 +1864,10 @@
    "subject": "subject-2",
    "metric": "twa_obs",
    "statistic": "q95",
-   "mantra": 1.1912354429538312,
+   "mantra": 1.1912354429538317,
    "oracle": 1.1874940098772788,
    "standard_error": 0.002989408465661923,
-   "z": 1.2515630164056397,
+   "z": 1.2515630164057883,
    "passed": true
   },
   {
@@ -1886,10 +1886,10 @@
    "subject": "subject-1",
    "metric": "auc_obs",
    "statistic": "mean",
-   "mantra": 23.601933164697265,
+   "mantra": 23.60193316469727,
    "oracle": 23.540357581692653,
    "standard_error": 0.03451513455934951,
-   "z": 1.784016889713429,
+   "z": 1.7840168897136348,
    "passed": true
   },
   {
@@ -1897,10 +1897,10 @@
    "subject": "subject-1",
    "metric": "auc_obs",
    "statistic": "q05",
-   "mantra": 20.427512613728585,
+   "mantra": 20.42751261372859,
    "oracle": 20.40764886888432,
    "standard_error": 0.041104232836437875,
-   "z": 0.48325302465337894,
+   "z": 0.4832530246535518,
    "passed": true
   },
   {
@@ -1908,10 +1908,10 @@
    "subject": "subject-1",
    "metric": "auc_obs",
    "statistic": "q25",
-   "mantra": 21.802929064544607,
+   "mantra": 21.802929064544614,
    "oracle": 21.73468993137575,
    "standard_error": 0.03020594862611382,
-   "z": 2.259128955475385,
+   "z": 2.2591289554756204,
    "passed": true
   },
   {
@@ -1930,10 +1930,10 @@
    "subject": "subject-1",
    "metric": "auc_obs",
    "statistic": "q75",
-   "mantra": 25.52485452429356,
+   "mantra": 25.524854524293566,
    "oracle": 25.460522093221922,
    "standard_error": 0.054431858438122316,
-   "z": 1.1818893000827797,
+   "z": 1.1818893000829103,
    "passed": true
   },
   {
@@ -1941,10 +1941,10 @@
    "subject": "subject-1",
    "metric": "auc_obs",
    "statistic": "q95",
-   "mantra": 27.386820863627467,
+   "mantra": 27.38682086362747,
    "oracle": 27.299038161483914,
    "standard_error": 0.05858085820284253,
-   "z": 1.4984878138793363,
+   "z": 1.498487813879397,
    "passed": true
   },
   {
@@ -1963,10 +1963,10 @@
    "subject": "subject-1",
    "metric": "cmax_obs",
    "statistic": "mean",
-   "mantra": 3.532038210757671,
+   "mantra": 3.532038210757672,
    "oracle": 3.5363644493919923,
    "standard_error": 0.005015132637850183,
-   "z": -0.8626369324054365,
+   "z": -0.8626369324051708,
    "passed": true
   },
   {
@@ -1974,10 +1974,10 @@
    "subject": "subject-1",
    "metric": "cmax_obs",
    "statistic": "q05",
-   "mantra": 3.048324103600767,
+   "mantra": 3.0483241036007676,
    "oracle": 3.06423832991119,
    "standard_error": 0.009292071544161739,
-   "z": -1.7126672168620816,
+   "z": -1.7126672168620338,
    "passed": true
   },
   {
@@ -1985,10 +1985,10 @@
    "subject": "subject-1",
    "metric": "cmax_obs",
    "statistic": "q25",
-   "mantra": 3.316374781489696,
+   "mantra": 3.3163747814896967,
    "oracle": 3.325094870704956,
    "standard_error": 0.006670281524582194,
-   "z": -1.3073045242728503,
+   "z": -1.3073045242727837,
    "passed": true
   },
   {
@@ -1996,10 +1996,10 @@
    "subject": "subject-1",
    "metric": "cmax_obs",
    "statistic": "q50",
-   "mantra": 3.5182779079666693,
+   "mantra": 3.51827790796667,
    "oracle": 3.522169599586876,
    "standard_error": 0.006077136944961862,
-   "z": -0.6403824128783349,
+   "z": -0.6403824128781888,
    "passed": true
   },
   {
@@ -2007,10 +2007,10 @@
    "subject": "subject-1",
    "metric": "cmax_obs",
    "statistic": "q75",
-   "mantra": 3.7324266249269256,
+   "mantra": 3.7324266249269265,
    "oracle": 3.733214428262529,
    "standard_error": 0.007187563605000275,
-   "z": -0.1096064506552931,
+   "z": -0.10960645065516954,
    "passed": true
   },
   {
@@ -2018,10 +2018,10 @@
    "subject": "subject-1",
    "metric": "cmax_obs",
    "statistic": "q95",
-   "mantra": 4.05883284025759,
+   "mantra": 4.058832840257592,
    "oracle": 4.056918647417387,
    "standard_error": 0.011203618879189818,
-   "z": 0.17085486938145275,
+   "z": 0.17085486938161132,
    "passed": true
   },
   {
@@ -2040,10 +2040,10 @@
    "subject": "subject-1",
    "metric": "twa_obs",
    "statistic": "mean",
-   "mantra": 1.565561730596275,
+   "mantra": 1.5655617305962755,
    "oracle": 1.5724455341009835,
    "standard_error": 0.006076629138453098,
-   "z": -1.1328325865976576,
+   "z": -1.1328325865975846,
    "passed": true
   },
   {
@@ -2051,10 +2051,10 @@
    "subject": "subject-1",
    "metric": "twa_obs",
    "statistic": "q05",
-   "mantra": 1.0348754618689582,
+   "mantra": 1.0348754618689584,
    "oracle": 1.0335788925122553,
    "standard_error": 0.0023227883984235035,
-   "z": 0.558195209508904,
+   "z": 0.5581952095089996,
    "passed": true
   },
   {
@@ -2062,10 +2062,10 @@
    "subject": "subject-1",
    "metric": "twa_obs",
    "statistic": "q25",
-   "mantra": 1.1105025180036239,
+   "mantra": 1.110502518003624,
    "oracle": 1.1116881387614992,
    "standard_error": 0.002117836667080769,
-   "z": -0.5598263436951343,
+   "z": -0.5598263436950295,
    "passed": true
   },
   {
@@ -2073,10 +2073,10 @@
    "subject": "subject-1",
    "metric": "twa_obs",
    "statistic": "q50",
-   "mantra": 1.798718906545519,
+   "mantra": 1.7987189065455191,
    "oracle": 1.8049315152087329,
    "standard_error": 0.005770392414960924,
-   "z": -1.0766353856813058,
+   "z": -1.0766353856812674,
    "passed": true
   },
   {
@@ -2095,10 +2095,10 @@
    "subject": "subject-1",
    "metric": "twa_obs",
    "statistic": "q95",
-   "mantra": 2.042612000146692,
+   "mantra": 2.0426120001466925,
    "oracle": 2.042887808003391,
    "standard_error": 0.003688185946105883,
-   "z": -0.07478144017937192,
+   "z": -0.07478144017925152,
    "passed": true
   },
   {
@@ -2117,10 +2117,10 @@
    "subject": "subject-2",
    "metric": "auc_obs",
    "statistic": "mean",
-   "mantra": 23.53841491852259,
+   "mantra": 23.538414918522594,
    "oracle": 23.540356824629256,
    "standard_error": 0.0340494979371088,
-   "z": -0.057031857275912604,
+   "z": -0.05703185727580826,
    "passed": true
   },
   {
@@ -2128,10 +2128,10 @@
    "subject": "subject-2",
    "metric": "auc_obs",
    "statistic": "q05",
-   "mantra": 20.382175761779234,
+   "mantra": 20.382175761779237,
    "oracle": 20.39682995378535,
    "standard_error": 0.042314941894462436,
-   "z": -0.34631246907215507,
+   "z": -0.34631246907207114,
    "passed": true
   },
   {
@@ -2139,10 +2139,10 @@
    "subject": "subject-2",
    "metric": "auc_obs",
    "statistic": "q25",
-   "mantra": 21.72340784831304,
+   "mantra": 21.723407848313048,
    "oracle": 21.73575029466985,
    "standard_error": 0.03254320395807364,
-   "z": -0.37926340543202036,
+   "z": -0.379263405431802,
    "passed": true
   },
   {
@@ -2150,10 +2150,10 @@
    "subject": "subject-2",
    "metric": "auc_obs",
    "statistic": "q50",
-   "mantra": 23.078718736158137,
+   "mantra": 23.078718736158145,
    "oracle": 23.082188339642762,
    "standard_error": 0.053261805248002225,
-   "z": -0.06514243121256247,
+   "z": -0.06514243121242906,
    "passed": true
   },
   {
@@ -2161,10 +2161,10 @@
    "subject": "subject-2",
    "metric": "auc_obs",
    "statistic": "q75",
-   "mantra": 25.44799599032414,
+   "mantra": 25.447995990324145,
    "oracle": 25.45335191088138,
    "standard_error": 0.05261920834865434,
-   "z": -0.10178641460644612,
+   "z": -0.1017864146063786,
    "passed": true
   },
   {
@@ -2194,10 +2194,10 @@
    "subject": "subject-2",
    "metric": "cmax_obs",
    "statistic": "mean",
-   "mantra": 3.535756851030809,
+   "mantra": 3.53575685103081,
    "oracle": 3.5369777177040618,
    "standard_error": 0.004843743547493354,
-   "z": -0.25205022959659357,
+   "z": -0.2520502295964102,
    "passed": true
   },
   {
@@ -2205,10 +2205,10 @@
    "subject": "subject-2",
    "metric": "cmax_obs",
    "statistic": "q05",
-   "mantra": 3.064311644733745,
+   "mantra": 3.064311644733746,
    "oracle": 3.065277291595846,
    "standard_error": 0.008313797062298855,
-   "z": -0.11614991980981643,
+   "z": -0.1161499198097096,
    "passed": true
   },
   {
@@ -2216,10 +2216,10 @@
    "subject": "subject-2",
    "metric": "cmax_obs",
    "statistic": "q25",
-   "mantra": 3.3249965125523153,
+   "mantra": 3.324996512552316,
    "oracle": 3.3246202658348496,
    "standard_error": 0.005766038637508348,
-   "z": 0.06525220192216892,
+   "z": 0.06525220192232296,
    "passed": true
   },
   {
@@ -2227,10 +2227,10 @@
    "subject": "subject-2",
    "metric": "cmax_obs",
    "statistic": "q50",
-   "mantra": 3.52330464534965,
+   "mantra": 3.523304645349651,
    "oracle": 3.523053527301661,
    "standard_error": 0.006201063326637515,
-   "z": 0.04049596573388485,
+   "z": 0.04049596573402808,
    "passed": true
   },
   {
@@ -2238,10 +2238,10 @@
    "subject": "subject-2",
    "metric": "cmax_obs",
    "statistic": "q75",
-   "mantra": 3.7335145846598516,
+   "mantra": 3.7335145846598525,
    "oracle": 3.734238361982662,
    "standard_error": 0.0067791257645738925,
-   "z": -0.10676558422808138,
+   "z": -0.10676558422795036,
    "passed": true
   },
   {
@@ -2249,10 +2249,10 @@
    "subject": "subject-2",
    "metric": "cmax_obs",
    "statistic": "q95",
-   "mantra": 4.049816829530041,
+   "mantra": 4.049816829530042,
    "oracle": 4.060367412840248,
    "standard_error": 0.011563840835249809,
-   "z": -0.9123770778689311,
+   "z": -0.9123770778688542,
    "passed": true
   },
   {
@@ -2271,10 +2271,10 @@
    "subject": "subject-2",
    "metric": "twa_obs",
    "statistic": "mean",
-   "mantra": 1.5791085064500259,
+   "mantra": 1.579108506450026,
    "oracle": 1.571347331828415,
    "standard_error": 0.006325275284282941,
-   "z": 1.2270097778820537,
+   "z": 1.2270097778820888,
    "passed": true
   },
   {
@@ -2282,10 +2282,10 @@
    "subject": "subject-2",
    "metric": "twa_obs",
    "statistic": "q05",
-   "mantra": 1.0357242874331367,
+   "mantra": 1.0357242874331372,
    "oracle": 1.0336947984353404,
    "standard_error": 0.0020841540837523882,
-   "z": 0.9737710918870003,
+   "z": 0.9737710918872133,
    "passed": true
   },
   {
@@ -2293,10 +2293,10 @@
    "subject": "subject-2",
    "metric": "twa_obs",
    "statistic": "q25",
-   "mantra": 1.1140621784585467,
+   "mantra": 1.114062178458547,
    "oracle": 1.1111967980117448,
    "standard_error": 0.002346026148866393,
-   "z": 1.2213761761293742,
+   "z": 1.221376176129469,
    "passed": true
   },
   {
@@ -2304,10 +2304,10 @@
    "subject": "subject-2",
    "metric": "twa_obs",
    "statistic": "q50",
-   "mantra": 1.810629494976259,
+   "mantra": 1.8106294949762591,
    "oracle": 1.8037066222233165,
    "standard_error": 0.005422702752786413,
-   "z": 1.2766461796905966,
+   "z": 1.2766461796906374,
    "passed": true
   },
   {
@@ -2326,10 +2326,10 @@
    "subject": "subject-2",
    "metric": "twa_obs",
    "statistic": "q95",
-   "mantra": 2.0485184541141406,
+   "mantra": 2.048518454114141,
    "oracle": 2.043017361630471,
    "standard_error": 0.003919255105654124,
-   "z": 1.4036066383464554,
+   "z": 1.4036066383465688,
    "passed": true
   }
  ],
@@ -2429,7 +2429,7 @@
  ],
  "controls": {
   "case": "oral_observed",
-  "cmax_observed_mantra_mean": 3.532038210757671,
+  "cmax_observed_mantra_mean": 3.532038210757672,
   "cmax_observed_oracle_mean": 3.5369520646153196,
   "cmax_latent_sample": 3.4776125564773612,
   "cmax_of_mean_noisy_curve": 3.4773194673247048
@@ -2439,7 +2439,7 @@
    "case": "oral_sampled_log_down",
    "subject": "subject-1",
    "metric": "auc_log_down",
-   "mantra": 23.842289575154474,
+   "mantra": 23.84228957515448,
    "oracle": 23.842289575154478,
    "linear_trapezoid": 25.513754689206138,
    "passed": true
@@ -2448,7 +2448,7 @@
    "case": "oral_sampled_log_down",
    "subject": "subject-1",
    "metric": "twa_log_down",
-   "mantra": 1.0145655138363605,
+   "mantra": 1.014565513836361,
    "oracle": 1.0145655138363607,
    "linear_trapezoid": 25.513754689206138,
    "passed": true
@@ -2457,7 +2457,7 @@
    "case": "oral_sampled_log_down",
    "subject": "subject-2",
    "metric": "auc_log_down",
-   "mantra": 23.842289575154474,
+   "mantra": 23.84228957515448,
    "oracle": 23.842289575154478,
    "linear_trapezoid": 25.513754689206138,
    "passed": true
@@ -2466,7 +2466,7 @@
    "case": "oral_sampled_log_down",
    "subject": "subject-2",
    "metric": "twa_log_down",
-   "mantra": 1.0145655138363605,
+   "mantra": 1.014565513836361,
    "oracle": 1.0145655138363607,
    "linear_trapezoid": 25.513754689206138,
    "passed": true

@@ -55,11 +55,11 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 <!-- generated:affine-survey-summary:begin -->
 | verdict | packages |
 |:--|--:|
-| affine | 14 |
+| affine | 15 |
 | affine, with constant input | 24 |
 | not affine | 61 |
 | does not compile | 2 |
-| **total** | 101 |
+| **total** | 102 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
@@ -113,6 +113,7 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `validation/covariates_time_varying/fixtures/oracle_smooth_log_generic_ode.model.json` | 1 | not affine | coefficient reads a smooth covariate (`CL_i`) in dCentral/dt |
 | `validation/covariates_time_varying/fixtures/truth_generic_ode_smooth.model.json` | 1 | not affine | coefficient reads a smooth covariate (`CL_i`) in dCentral/dt |
 | `validation/curvature_geometry/fixtures/pkpd_irm.model.json` | 2 | not affine | state in a denominator in dResponse/dt |
+| `validation/derived_events/fixtures/oscillator.model.json` | 2 | affine | 2 rates, 0 constant terms |
 | `validation/derived_metrics/fixtures/indirect_response.model.json` | 2 | not affine | state in a denominator in dResponse/dt |
 | `validation/design_information/fixtures/lmm.model.json` | 1 | affine, with constant input | 0 rates, 1 constant terms |
 | `validation/design_simest/fixtures/pkpd.model.json` | 2 | not affine | state in a denominator in dResponse/dt |

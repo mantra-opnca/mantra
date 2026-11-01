@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.derived-metric-report/v1alpha1",
+  "schema_version": "mantra.derived-metric-report/v1alpha2",
   "model_id": "one-compartment-zero-order-elimination-multi-dose",
   "model_hash": "8441e19d21032aae1bd07622abb99ecbb1d556b35fb468e566b9ef6869788d1d",
   "scenario_fingerprint": "cc497b3cfe91010f5a39a952d5e6f193fc9a3c0ae07ac15d34e15a443cd6dd42",
@@ -87,6 +87,10 @@
         {
           "id": "cmax_depleted",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 0.0
+          },
           "value": 0.0,
           "certificate": {
             "evaluations": 33,
@@ -115,6 +119,10 @@
         {
           "id": "time_at_or_below_0",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 5.0
+          },
           "value": 5.0,
           "certificate": {
             "evaluations": 33,
@@ -129,6 +137,10 @@
         {
           "id": "time_strictly_below_0",
           "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 0.0
+          },
           "value": 0.0,
           "certificate": {
             "evaluations": 33,
