@@ -31,11 +31,12 @@
 use crate::derived_metrics::compute::evaluate_scenario;
 use crate::derived_metrics::probe::AnalysisProbeSide;
 use crate::derived_metrics::report::{
-    ConvergenceCriterion, MetricResult, MetricStatus, SensitivityStatus, SteadyStateEvidence,
+    ConvergenceCriterion, MetricOutput, MetricResult, MetricStatus, SensitivityStatus,
+    SteadyStateEvidence,
 };
 use crate::derived_metrics::request::{
-    BurnInPolicy, DerivedMetricRequest, MetricKind, PeriodicRegimen, RegimenAction, TrajectorySpec,
-    Window,
+    BurnInPolicy, DerivedMetricRequest, MetricKind, PeriodicRegimen, ReferenceSpec, RegimenAction,
+    SeriesTransform, TrajectorySpec, Window,
 };
 use crate::derived_metrics::trajectory::{scenario_without_observations, KernelSampler};
 use mantra_data::{execution_order, EventKind, EventRecord, SubjectEvents};
@@ -382,12 +383,83 @@ fn shift_request(request: &DerivedMetricRequest, t0: f64) -> DerivedMetricReques
         TrajectorySpec::ObservedOutcome { .. } => request.trajectory.clone(),
     };
     for metric in &mut shifted.metrics {
-        if let MetricKind::ValueAtTime { time, .. } = &mut metric.kind {
-            *time += t0;
+        shift_kind(&mut metric.kind, t0);
+    }
+    // Issue #255: every time a series declares (a reference time, a cumulative origin) moves with
+    // the window; a width does not.
+    for series in &mut shifted.series {
+        match &mut series.transform {
+            SeriesTransform::AbsoluteChangeFromReference { reference, .. }
+            | SeriesTransform::RelativeChangeFromReference { reference, .. }
+            | SeriesTransform::PercentChangeFromReference { reference, .. } => {
+                shift_reference(reference, t0)
+            }
+            SeriesTransform::CumulativeTimeAverage { origin } => *origin += t0,
+            SeriesTransform::MovingTimeAverage { .. } => {}
         }
     }
     shifted.regimen = None;
     shifted
+}
+
+fn shift_reference(reference: &mut ReferenceSpec, t0: f64) {
+    match reference {
+        ReferenceSpec::TrajectoryValue { time, .. }
+        | ReferenceSpec::ObservedScheduleValue { time } => *time += t0,
+        // A covariate is time-invariant; a declared series is refused with a regimen.
+        ReferenceSpec::DeclaredCovariate { .. } | ReferenceSpec::DeclaredSeries { .. } => {}
+    }
+}
+
+/// Moves every absolute time a metric declares by `t0`; durations, widths and thresholds stay.
+fn shift_kind(kind: &mut MetricKind, t0: f64) {
+    match kind {
+        MetricKind::ValueAtTime { time, .. }
+        | MetricKind::ConditionAtTime { time, .. }
+        | MetricKind::SlopeAtTime { time, .. }
+        | MetricKind::ProbabilityOfCondition { time, .. } => *time += t0,
+        MetricKind::AnyCondition { times, .. }
+        | MetricKind::AllCondition { times, .. }
+        | MetricKind::ConditionFraction { times, .. }
+        | MetricKind::SeriesValues { times, .. } => times.iter_mut().for_each(|t| *t += t0),
+        MetricKind::TimeToCondition {
+            origin, horizon, ..
+        }
+        | MetricKind::RestrictedEventFreeTime {
+            origin, horizon, ..
+        } => {
+            *origin += t0;
+            *horizon += t0;
+        }
+        MetricKind::ChangeFromReferenceAtTime {
+            reference, time, ..
+        }
+        | MetricKind::PercentChangeFromReferenceAtTime {
+            reference, time, ..
+        } => {
+            *time += t0;
+            shift_reference(reference, t0);
+        }
+        _ => {}
+    }
+}
+
+/// Moves every absolute time in an issue #255 output back by `t0` (an event time is already a
+/// time since its origin).
+fn unshift_output(output: &mut MetricOutput, t0: f64) {
+    match output {
+        MetricOutput::Time { time, .. } => *time -= t0,
+        MetricOutput::EventTime { origin, .. } => *origin -= t0,
+        MetricOutput::TimeSeries { points } => points.iter_mut().for_each(|p| p.time -= t0),
+        MetricOutput::Episodes { episodes, .. } => episodes.iter_mut().for_each(|e| {
+            e.start -= t0;
+            e.end -= t0;
+        }),
+        MetricOutput::Scalar { .. }
+        | MetricOutput::Fraction { .. }
+        | MetricOutput::Indicator { .. }
+        | MetricOutput::Count { .. } => {}
+    }
 }
 
 fn unshift(mut results: Vec<MetricResult>, t0: f64) -> Vec<MetricResult> {
@@ -395,6 +467,12 @@ fn unshift(mut results: Vec<MetricResult>, t0: f64) -> Vec<MetricResult> {
         result.time = result.time.map(|t| t - t0);
         for d in &mut result.certificate.discontinuities_considered {
             *d -= t0;
+        }
+        if let Some(output) = result.output.as_mut() {
+            unshift_output(output, t0);
+        }
+        if let Some(domain) = result.certificate.series_domain.as_mut() {
+            *domain = (domain.0 - t0, domain.1 - t0);
         }
     }
     results

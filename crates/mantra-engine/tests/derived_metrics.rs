@@ -50,6 +50,8 @@ fn auc(t: f64) -> f64 {
 
 fn request(metrics: Vec<(&str, MetricKind)>, end: f64) -> DerivedMetricRequest {
     DerivedMetricRequest {
+        series: Vec::new(),
+        summary: None,
         schema_version: DERIVED_METRIC_REQUEST_SCHEMA.into(),
         target: EndpointTarget {
             endpoint: SemanticId("DV".into()),
@@ -63,6 +65,7 @@ fn request(metrics: Vec<(&str, MetricKind)>, end: f64) -> DerivedMetricRequest {
         metrics: metrics
             .into_iter()
             .map(|(id, kind)| MetricSpec {
+                series: None,
                 id: id.into(),
                 kind,
             })
@@ -846,6 +849,8 @@ fn iv_dose(offset: f64, amount: f64) -> RegimenAction {
 
 fn steady_request(burn_in: BurnInPolicy, tau: f64, endpoint: &str) -> DerivedMetricRequest {
     DerivedMetricRequest {
+        series: Vec::new(),
+        summary: None,
         schema_version: DERIVED_METRIC_REQUEST_SCHEMA.into(),
         target: EndpointTarget {
             endpoint: SemanticId(endpoint.into()),
@@ -861,24 +866,29 @@ fn steady_request(burn_in: BurnInPolicy, tau: f64, endpoint: &str) -> DerivedMet
         },
         metrics: vec![
             MetricSpec {
+                series: None,
                 id: "auc_tau".into(),
                 kind: MetricKind::Integral,
             },
             MetricSpec {
+                series: None,
                 id: "cmax_ss".into(),
                 kind: MetricKind::Maximum,
             },
             MetricSpec {
+                series: None,
                 id: "cmin_ss".into(),
                 kind: MetricKind::Minimum,
             },
             MetricSpec {
+                series: None,
                 id: "tmax_ss".into(),
                 kind: MetricKind::TimeOfMaximum {
                     tie: TiePolicy::First,
                 },
             },
             MetricSpec {
+                series: None,
                 id: "trough".into(),
                 kind: MetricKind::ValueAtTime {
                     time: tau,
@@ -1352,6 +1362,7 @@ fn censoring_policies_are_distinct_counted_and_never_silent() {
     let with = |policy| {
         let mut request = observed_request(n, 3);
         request.metrics.push(MetricSpec {
+            series: None,
             id: "tmax".into(),
             kind: MetricKind::TimeOfMaximum {
                 tie: TiePolicy::First,
@@ -1436,6 +1447,7 @@ fn linear_up_log_down_sampled_schedule_matches_the_closed_form_and_rejects_cross
         "{got} vs {expected}"
     );
     request.metrics.push(MetricSpec {
+        series: None,
         id: "t".into(),
         kind: MetricKind::DurationAbove {
             threshold: 1.0,

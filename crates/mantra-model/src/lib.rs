@@ -4140,6 +4140,21 @@ impl CompiledCustomLikelihood {
             .with_clocks(record.clocks)
     }
 
+    /// True when this likelihood's density (its observed or censored contributions) reads the
+    /// event time or a clock (issue #303), so a draw from it needs a record time: a sampler that
+    /// draws at a bare schedule point (a derived-metric `observed_outcome`, issue #255) refuses it.
+    pub fn density_reads_clocks(&self) -> bool {
+        [
+            Some(&self.observed_nll),
+            self.censored_nll.as_ref(),
+            self.right_censored_nll.as_ref(),
+            self.interval_censored_nll.as_ref(),
+        ]
+        .into_iter()
+        .flatten()
+        .any(expression_reads_time)
+    }
+
     /// True when an expression this likelihood evaluates as an expectation over `Y` (its declared
     /// `fisher_weight` or `expected_observation`) reads the event time or a clock (issue #303):
     /// it then has a value only at a record, never at a bare prediction.
@@ -26998,6 +27013,18 @@ pub struct ModelPackage {
     pub extensions: BTreeMap<String, serde_json::Value>,
 }
 
+/// The semantic hash of a scientific model: what [`ModelPackage::semantic_hash`] returns for a
+/// package holding it. A fitted plan's model (its estimates written in) hashes to the fitted
+/// package's hash, which is how a fit's own artifacts name the model they were produced from.
+pub fn scientific_model_semantic_hash(model: &ScientificModel) -> Result<String> {
+    // A covariance declared by its factor hashes with its product written out, so a package
+    // that gives the factor alone and the model a plan holds are one model (issue #278).
+    let model = model.with_declared_factor_covariances()?;
+    let bytes = serde_json_canonicalizer::to_vec(model.as_ref())
+        .map_err(|e| MantraError::Serialization(e.to_string()))?;
+    Ok(format!("{:x}", Sha256::digest(bytes)))
+}
+
 impl ModelPackage {
     pub fn validate(&self) -> Result<()> {
         if self.schema_version != MODEL_PACKAGE_SCHEMA {
@@ -27020,12 +27047,7 @@ impl ModelPackage {
     }
     pub fn semantic_hash(&self) -> Result<String> {
         self.validate()?;
-        // A covariance declared by its factor hashes with its product written out, so a package
-        // that gives the factor alone and the model a plan holds are one model (issue #278).
-        let model = self.scientific_model.with_declared_factor_covariances()?;
-        let bytes = serde_json_canonicalizer::to_vec(model.as_ref())
-            .map_err(|e| MantraError::Serialization(e.to_string()))?;
-        Ok(format!("{:x}", Sha256::digest(bytes)))
+        scientific_model_semantic_hash(&self.scientific_model)
     }
     pub fn package_hash(&self) -> Result<String> {
         self.validate()?;

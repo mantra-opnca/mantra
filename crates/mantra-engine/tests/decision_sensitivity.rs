@@ -66,6 +66,8 @@ fn run(
     .unwrap()
     .document;
     let request = DerivedMetricRequest {
+        series: Vec::new(),
+        summary: None,
         schema_version: DERIVED_METRIC_REQUEST_SCHEMA.into(),
         target: EndpointTarget {
             endpoint: SemanticId("DV".into()),
@@ -79,6 +81,7 @@ fn run(
         metrics: metrics
             .into_iter()
             .map(|(id, kind)| MetricSpec {
+                series: None,
                 id: id.into(),
                 kind,
             })

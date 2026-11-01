@@ -1,0 +1,156 @@
+//! Individual latent effects read from a versioned artifact (issue #255): a subject's conditional
+//! modes from a `mantra diagnostics` report, a `mantra evaluate-population` evaluation or a fit's
+//! own evaluation. Every reading is checked before it is used — the artifact records the model the
+//! metrics run on (its semantic hash), the latent effects are the model's in order and dimension,
+//! the subject is named explicitly, its mode converged and is a single-level one — and the report
+//! records where the effects came from. EBEs are never reconstructed from observations.
+
+use crate::derived_metrics::report::IndividualEffectProvenance;
+use crate::diagnostics::{PopulationDiagnostics, DIAGNOSTICS_REPORT_SCHEMA};
+use crate::PopulationEvaluation;
+use mantra_model::ExecutableModelPlan;
+use mantra_types::{MantraError, Result};
+
+/// Latent effects resolved from an artifact, with their provenance.
+#[derive(Debug, Clone, PartialEq)]
+pub struct IndividualEffects {
+    pub eta: Vec<f64>,
+    pub provenance: IndividualEffectProvenance,
+}
+
+fn labels(model: &ExecutableModelPlan) -> Vec<String> {
+    model.eta_ids.iter().map(|id| id.0.clone()).collect()
+}
+
+fn check_hash(recorded: &str, model_hash: &str, what: &str) -> Result<()> {
+    if recorded != model_hash {
+        return Err(MantraError::Validation(format!(
+            "{what} records model hash {recorded}, not the model the metrics run on ({model_hash}): \
+             conditional modes are conditional on the parameters they were computed at, so pass \
+             that model (for a fit, the fitted package)"
+        )));
+    }
+    Ok(())
+}
+
+fn check_eta(eta: &[f64], model: &ExecutableModelPlan, subject: &str) -> Result<()> {
+    if eta.len() != model.eta_dimension() || eta.iter().any(|v| !v.is_finite()) {
+        return Err(MantraError::Validation(format!(
+            "subject {subject}'s conditional mode has {} entries ({} finite); the model has {} \
+             latent effects",
+            eta.len(),
+            eta.iter().filter(|v| v.is_finite()).count(),
+            model.eta_dimension()
+        )));
+    }
+    Ok(())
+}
+
+/// A subject's modes from a diagnostics report.
+pub fn individual_effects_from_diagnostics(
+    report: &PopulationDiagnostics,
+    model: &ExecutableModelPlan,
+    model_hash: &str,
+    subject: &str,
+    artifact_sha256: &str,
+) -> Result<IndividualEffects> {
+    if report.schema_version != DIAGNOSTICS_REPORT_SCHEMA {
+        return Err(MantraError::Validation(format!(
+            "diagnostics report schema {} is not {DIAGNOSTICS_REPORT_SCHEMA}",
+            report.schema_version
+        )));
+    }
+    check_hash(&report.model_hash, model_hash, "the diagnostics report")?;
+    let recorded: Vec<String> = report
+        .eta_shrinkage
+        .iter()
+        .map(|e| e.name.clone())
+        .collect();
+    if recorded != labels(model) {
+        return Err(MantraError::Validation(format!(
+            "the diagnostics report's latent effects {recorded:?} are not the model's {:?} in order",
+            labels(model)
+        )));
+    }
+    let entry = report
+        .subjects
+        .iter()
+        .find(|s| s.subject.0 == subject)
+        .ok_or_else(|| {
+            MantraError::Validation(format!(
+                "the diagnostics report has no subject {subject} (an occasion or group model \
+                 reports its modes per level, which derived metrics do not run)"
+            ))
+        })?;
+    check_eta(&entry.eta, model, subject)?;
+    Ok(IndividualEffects {
+        eta: entry.eta.clone(),
+        provenance: IndividualEffectProvenance {
+            artifact_kind: report.schema_version.clone(),
+            artifact_sha256: artifact_sha256.into(),
+            subject: subject.into(),
+            artifact_model_hash: report.model_hash.clone(),
+            eta_labels: recorded,
+            eta: entry.eta.clone(),
+            objective: None,
+        },
+    })
+}
+
+/// A subject's modes from a population evaluation. `recorded_hash` is the model hash the
+/// evaluation was stamped with (`evaluate-population`'s `source`), or for a fit the fitted
+/// package's hash, which the caller computes from the fit.
+pub fn individual_effects_from_evaluation(
+    evaluation: &PopulationEvaluation,
+    recorded_hash: Option<&str>,
+    model: &ExecutableModelPlan,
+    model_hash: &str,
+    subject: &str,
+    artifact_kind: &str,
+    artifact_sha256: &str,
+) -> Result<IndividualEffects> {
+    let recorded = recorded_hash
+        .map(str::to_string)
+        .or_else(|| evaluation.source.as_ref().map(|s| s.model_hash.clone()))
+        .ok_or_else(|| {
+            MantraError::Validation(format!(
+                "the {artifact_kind} records no model hash, so the model its modes were computed \
+                 at cannot be checked; write it with `mantra evaluate-population`"
+            ))
+        })?;
+    check_hash(&recorded, model_hash, &format!("the {artifact_kind}"))?;
+    let entry = evaluation
+        .subjects
+        .iter()
+        .find(|s| s.subject.0 == subject)
+        .ok_or_else(|| {
+            MantraError::Validation(format!("the {artifact_kind} has no subject {subject}"))
+        })?;
+    if entry.mixture.is_some() {
+        return Err(MantraError::Unsupported(
+            "a population-mixture subject's mode is a class's; derived metrics take one latent \
+             vector"
+                .into(),
+        ));
+    }
+    if !entry.converged {
+        return Err(MantraError::Validation(format!(
+            "subject {subject}'s conditional-mode search did not converge: it is not an \
+             empirical Bayes estimate"
+        )));
+    }
+    check_eta(&entry.eta, model, subject)?;
+    Ok(IndividualEffects {
+        eta: entry.eta.clone(),
+        provenance: IndividualEffectProvenance {
+            artifact_kind: artifact_kind.into(),
+            artifact_sha256: artifact_sha256.into(),
+            subject: subject.into(),
+            artifact_model_hash: recorded,
+            // The hash check makes the artifact's model this one, so its effects are these.
+            eta_labels: labels(model),
+            eta: entry.eta.clone(),
+            objective: Some(evaluation.objective_name.clone()),
+        },
+    })
+}

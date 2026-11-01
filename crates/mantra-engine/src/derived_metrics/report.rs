@@ -1,18 +1,25 @@
-//! The `mantra.derived-metric-report/v1alpha1` report contract (issue #64): per-realisation
-//! metric results with typed statuses and numerical certificates, population summaries, steady-
-//! state evidence, structured failures, and full provenance — mirroring the existing
-//! `SimulationReport`/`PopulationDiagnostics` provenance idiom
-//! (`crate::simulate::SimulationReport`, `crate::diagnostics::PopulationDiagnostics`).
+//! The `mantra.derived-metric-report/v1alpha2` report contract (issues #64 and #255):
+//! per-realisation metric results with typed statuses, a tagged output payload and numerical
+//! certificates, type-specific population summaries, steady-state evidence, structured failures,
+//! and full provenance — mirroring the existing `SimulationReport`/`PopulationDiagnostics`
+//! provenance idiom (`crate::simulate::SimulationReport`,
+//! `crate::diagnostics::PopulationDiagnostics`).
+//!
+//! Every request, a `v1alpha1` one included, produces this report. A scalar or time result keeps
+//! the `v1alpha1` `value`/`time` fields beside `output` as a compatibility view; an indicator,
+//! count, event time, series or episode list is carried by `output` alone and never encoded into
+//! those optional numbers.
 
 use crate::derived_metrics::request::{
-    DerivedMetricRequest, PopulationSpec, Scale, TrajectorySpec,
+    DerivedMetricRequest, IntervalMethod, MetricSpec, OutputKind, PopulationSpec, Scale,
+    TrajectorySpec,
 };
 use mantra_model::GenericOdeSolverPolicy;
 use mantra_types::{SemanticId, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-pub const DERIVED_METRIC_REPORT_SCHEMA: &str = "mantra.derived-metric-report/v1alpha1";
+pub const DERIVED_METRIC_REPORT_SCHEMA: &str = "mantra.derived-metric-report/v1alpha2";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -69,6 +76,59 @@ pub struct DerivedMetricProvenance {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parameter_uncertainty: Option<ParameterUncertaintyProvenance>,
     pub threads: usize,
+    /// `v1alpha2` requests (issue #255): every metric as it was resolved — sugar lowered, every
+    /// convention a default filled in written out — with its output type and unit, so a result
+    /// is read against exactly the definition that produced it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub metrics: Vec<MetricProvenance>,
+    /// `v1alpha2` requests: the unit of every declared series, when the endpoint declares one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub series: Vec<SeriesProvenance>,
+    /// `individual` from an EBE artifact (issue #255): which artifact and subject the latent
+    /// effects were read from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub individual_effects: Option<IndividualEffectProvenance>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MetricProvenance {
+    pub resolved: MetricSpec,
+    pub output: OutputKind,
+    /// The unit of the reported quantity, when the endpoint declares one (time-valued outputs are
+    /// in the events' time unit).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+    /// The trajectory estimand the metric was evaluated on (`continuous_prediction`,
+    /// `sampled_prediction` or `observed_outcome`).
+    pub estimand: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SeriesProvenance {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct IndividualEffectProvenance {
+    /// The artifact's schema (`mantra.diagnostics-report/v1alpha2`) or kind
+    /// (`population_evaluation`, `fit_result`).
+    pub artifact_kind: String,
+    /// SHA-256 of the artifact's bytes.
+    pub artifact_sha256: String,
+    pub subject: String,
+    /// The model hash the artifact records, checked equal to this report's `model_hash`.
+    pub artifact_model_hash: String,
+    /// The latent-effect labels in order, checked equal to the model's.
+    pub eta_labels: Vec<String>,
+    pub eta: Vec<f64>,
+    /// The objective the modes were computed under, when the artifact records it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -126,6 +186,19 @@ pub enum MetricStatus {
     /// `observed_outcome` with `fail_realisation`: a simulated sample fell outside the reporting
     /// limits. Typed, never a silent drop; stays in every denominator.
     CensoredRealisation,
+    /// Issue #255: a relative or percent change from a reference of exactly zero.
+    ReferenceZero,
+    /// A reference that is not finite.
+    ReferenceNonFinite,
+    /// A declared reference with no value for this subject (or at this time).
+    ReferenceMissing,
+    /// An observed reference sample outside the reporting limits, removed under `drop_flagged`.
+    ReferenceCensored,
+    /// A reading where a moving window is not fully available under `non_evaluable`.
+    IncompleteWindow,
+    /// A condition state the data cannot decide (a censored sample the limit does not settle)
+    /// that the metric depends on.
+    Indeterminate,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -133,6 +206,9 @@ pub enum MetricStatus {
 pub struct MetricResult {
     pub id: String,
     pub status: MetricStatus,
+    /// The typed output (issue #255); absent when the status leaves nothing to report.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output: Option<MetricOutput>,
     /// The metric's value in the requested output unit. For `time_of_maximum`/`time_of_minimum`
     /// it is the extremum value at `time`; a `flat_plateau` extremum still reports its value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -196,6 +272,202 @@ pub struct MetricCertificate {
     /// `observed_outcome` only: simulated samples that are not strictly positive.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub non_positive_samples: Option<usize>,
+    /// Issue #255: how completely a crossing or condition search sees the trajectory.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detection: Option<DetectionCertificate>,
+    /// Issue #255: the part of the window a derived series is defined on, when it is shorter
+    /// than the window (a cumulative average's origin, a moving average under `non_evaluable`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub series_domain: Option<(f64, f64)>,
+}
+
+/// What a continuous crossing or condition search is guaranteed to see. The search reads a grid
+/// of every segment plus refined interior extrema; a stretch on which the condition holds that is
+/// at least `resolution` long contains a grid node and is never missed, and a shorter one may be.
+/// With a declared `minimum_dwell` or `sustained_for` the grid is refined until `resolution` is
+/// at most that duration, so every stretch the definition counts is certified to be seen.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DetectionCertificate {
+    /// `exact` (continuous), `visit_time`, `interval` or `linear_interpolation`.
+    pub method: String,
+    /// The largest grid spacing; absent for a sampled schedule (the visits are the data).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolution: Option<f64>,
+    /// The declared duration `resolution` was refined to, when there is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub certified_minimum_duration: Option<f64>,
+    /// Touches of the threshold that do not cross it (never a crossing, attainment or episode).
+    pub tangential_contacts: usize,
+}
+
+/// A metric's typed output (issue #255).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum MetricOutput {
+    Scalar {
+        value: f64,
+        /// For a probability: `exact_conditional_tail` (the endpoint distribution's own CDF/PMF
+        /// at this realisation's prediction).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        basis: Option<String>,
+        /// A derivative estimate's or an average's error estimate.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        estimated_error: Option<f64>,
+    },
+    Time {
+        time: f64,
+        /// The extremum value, for `time_of_maximum`/`time_of_minimum`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        value: Option<f64>,
+    },
+    Fraction {
+        numerator: f64,
+        denominator: f64,
+        value: f64,
+        /// `assessments` (counts of declared times) or `duration` (time over window length).
+        basis: String,
+    },
+    Indicator {
+        state: IndicatorState,
+        /// `value - threshold` at a single assessment, when known.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        margin: Option<f64>,
+        /// For `any_condition`/`all_condition`: how many assessments held, failed and were
+        /// unknown.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        assessments: Option<AssessmentCounts>,
+    },
+    Count {
+        count: usize,
+        /// Episodes still in progress at the end of follow-up that the definition cannot yet
+        /// count (shorter than `minimum_dwell` so far).
+        #[serde(default, skip_serializing_if = "is_zero")]
+        unconfirmed_at_end: usize,
+        /// A prevalent episode (in progress at the start) not counted under `already_met`.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        prevalent_not_counted: usize,
+    },
+    EventTime {
+        observation: EventTimeObservation,
+        /// The absolute time the event time is measured from.
+        origin: f64,
+        /// Follow-up end, as a time since `origin`.
+        horizon: f64,
+    },
+    TimeSeries {
+        points: Vec<SeriesPoint>,
+    },
+    Episodes {
+        episodes: Vec<Episode>,
+        count: usize,
+        total_time_in_condition: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        longest_span: Option<f64>,
+    },
+}
+
+fn is_zero(value: &usize) -> bool {
+    *value == 0
+}
+
+impl MetricOutput {
+    pub fn kind(&self) -> OutputKind {
+        match self {
+            Self::Scalar { .. } => OutputKind::Scalar,
+            Self::Time { .. } => OutputKind::Time,
+            Self::Fraction { .. } => OutputKind::Fraction,
+            Self::Indicator { .. } => OutputKind::Indicator,
+            Self::Count { .. } => OutputKind::Count,
+            Self::EventTime { .. } => OutputKind::EventTime,
+            Self::TimeSeries { .. } => OutputKind::TimeSeries,
+            Self::Episodes { .. } => OutputKind::Episodes,
+        }
+    }
+
+    /// The real number a scalar-valued reduction reads, if the output has one: a scalar's or
+    /// fraction's value, or a time output's time.
+    pub fn real(&self) -> Option<f64> {
+        match self {
+            Self::Scalar { value, .. } | Self::Fraction { value, .. } => Some(*value),
+            Self::Time { time, .. } => Some(*time),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum IndicatorState {
+    True,
+    False,
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AssessmentCounts {
+    pub held: usize,
+    pub failed: usize,
+    pub unknown: usize,
+}
+
+/// A censoring-aware event-time observation; every time is a time since the output's `origin`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "state", rename_all = "snake_case", deny_unknown_fields)]
+pub enum EventTimeObservation {
+    /// A continuous trajectory's event located by a bracketed root, a jump or the start of a
+    /// stretch at the threshold.
+    ExactEvent { time: f64 },
+    /// `detection: visit_time`: the visit at which the condition was first seen.
+    DetectedAtVisit { time: f64 },
+    /// `detection: linear_interpolation`: an imputed time, never called exact.
+    Interpolated { time: f64 },
+    /// The event lies in `(lower, upper]`.
+    IntervalCensored { lower: f64, upper: f64 },
+    /// No event was seen up to `time` (follow-up ended there; for `sustained_for`, the last
+    /// start a confirmation could still be seen for).
+    RightCensored { time: f64 },
+    /// The condition already held at the origin (`prevalent: already_met`).
+    AlreadyMetAtStart,
+    /// The condition held by `upper`, and whether it already held at the origin is unknown.
+    LeftCensored { upper: f64 },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SeriesPoint {
+    pub time: f64,
+    pub status: MetricStatus,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub estimated_error: Option<f64>,
+    /// A moving average taken over a shortened window (`shorten_and_report`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shortened: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Episode {
+    pub start: f64,
+    pub end: f64,
+    /// `end - start`.
+    pub span: f64,
+    /// The time inside the span on which the episode's persistence condition holds (less than
+    /// the span only for a refractory merge).
+    pub time_in_condition: f64,
+    /// In progress at the start of follow-up.
+    pub prevalent: bool,
+    /// Still in progress at the end of follow-up.
+    pub ongoing_at_end: bool,
+    /// Whether the definition counts it (a prevalent episode under `already_met`, or an
+    /// unconfirmed one at the end, is listed but not counted).
+    pub counted: bool,
+    /// Raw episodes merged into this one by the refractory rule.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub merged: usize,
 }
 
 /// The distribution of one metric over one subject's realisations (issue #64 stage 2): the metric
@@ -220,6 +492,108 @@ pub struct PopulationSummary {
     pub summarised: usize,
     pub status_counts: std::collections::BTreeMap<String, usize>,
     /// `(probability, quantile)` pairs; empty when nothing could be summarised.
+    pub quantiles: Vec<(f64, f64)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mean: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub standard_deviation: Option<f64>,
+    /// Issue #255: an indicator's counts, rate and declared interval.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub indicator: Option<IndicatorSummary>,
+    /// Issue #255: a count's histogram and zero-event fraction (its mean, standard deviation and
+    /// quantiles are the fields above).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub count: Option<CountSummary>,
+    /// Issue #255: a censoring-aware event-time summary; there is never a mean of event times.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub event_time: Option<EventTimeSummary>,
+    /// Issue #255: a series' pointwise summary over the same realisations.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub series: Vec<SeriesPointSummary>,
+}
+
+/// An indicator over a subject's realisations. `rate` is `true / (true + false)` with its Monte
+/// Carlo standard error; `bounds_over_requested` bound it over every requested realisation, with
+/// unknown, non-ok and failed ones taken as false (lower) or true (upper), so nothing leaves the
+/// denominator.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct IndicatorSummary {
+    pub true_count: usize,
+    pub false_count: usize,
+    pub unknown_count: usize,
+    /// Evaluated realisations whose status is not `ok`.
+    pub not_ok_count: usize,
+    pub failed_count: usize,
+    pub requested: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rate: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub monte_carlo_standard_error: Option<f64>,
+    pub bounds_over_requested: (f64, f64),
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interval: Option<RateInterval>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RateInterval {
+    pub method: IntervalMethod,
+    pub level: f64,
+    pub lower: f64,
+    pub upper: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CountSummary {
+    /// `(count, realisations)` pairs in increasing count order.
+    pub histogram: Vec<(usize, usize)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variance: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zero_fraction: Option<f64>,
+}
+
+/// An event-time distribution over a subject's realisations. Every probability is over the
+/// realisations with an `ok` event-time observation; under one common declared horizon the
+/// empirical event-free curve is the Kaplan–Meier estimate (no censoring is random here).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EventTimeSummary {
+    /// Realisations by observation state (`exact_event`, `right_censored`, ...).
+    pub state_counts: std::collections::BTreeMap<String, usize>,
+    /// `P[T <= t]` at each declared point and at the horizon; the condition already met at the
+    /// origin counts as met by every `t`.
+    pub event_probability: Vec<EventProbability>,
+    /// `mean min(T, horizon)`, a non-event contributing the horizon and an already-met one zero;
+    /// bounds where an interval-censored or left-censored observation leaves it undetermined.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub restricted_mean: Option<Bounds>,
+    pub horizon: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EventProbability {
+    pub time: f64,
+    /// Equal to `upper` unless an interval or right censoring straddles `time`.
+    pub lower: f64,
+    pub upper: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Bounds {
+    pub lower: f64,
+    pub upper: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SeriesPointSummary {
+    pub time: f64,
+    pub summarised: usize,
     pub quantiles: Vec<(f64, f64)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mean: Option<f64>,

@@ -24,24 +24,22 @@
 //! `before` at the start and `after` at the end add a zero-length point segment so the pre-dose (or
 //! post-dose) value is a member of the trajectory.
 
+use crate::derived_metrics::extended::{self, is_extended, SampledInputs};
 use crate::derived_metrics::primitives::{self, Extremum, Outcome, Sampler, Segment};
+use crate::derived_metrics::probability::ProbabilityContext;
 use crate::derived_metrics::probe::{lower_probes_for_execution, AnalysisProbeSide};
 use crate::derived_metrics::report::{MetricCertificate, MetricResult, MetricStatus};
 use crate::derived_metrics::request::{
     CensoringPolicy, EventSide, IntegrationMethod, MetricKind, MetricSpec, NumericsPolicy,
-    ObservationCensoring, SampleInterpolation, TrajectorySpec,
+    ObservationCensoring, SampleInterpolation, SeriesSpec, TrajectorySpec,
 };
+use crate::derived_metrics::series::{self, Bounded, SampledContext, SampledSeries, SeriesBank};
 use crate::rng::KeyedRng;
 use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy};
 use mantra_types::{MantraError, Result, SemanticId};
 
-fn side_of(side: Option<EventSide>) -> Option<AnalysisProbeSide> {
-    side.map(|side| match side {
-        EventSide::Before => AnalysisProbeSide::Before,
-        EventSide::After => AnalysisProbeSide::After,
-    })
-}
+use crate::derived_metrics::series::side_of;
 
 fn side_rank(side: AnalysisProbeSide) -> u8 {
     match side {
@@ -375,6 +373,8 @@ fn certificate(
         discontinuities_considered: discontinuities.to_vec(),
         censored_samples: None,
         non_positive_samples: None,
+        detection: None,
+        series_domain: None,
     }
 }
 
@@ -387,6 +387,7 @@ fn result(
     MetricResult {
         id: spec.id.clone(),
         status: outcome.status,
+        output: extended::output_of(&outcome, &spec.kind),
         value: outcome.value,
         time: outcome.time,
         certificate: certificate(&outcome, numerics, discontinuities),
@@ -398,6 +399,7 @@ fn result(
 pub(crate) fn evaluate_continuous(
     sampler: &mut KernelSampler<'_>,
     metrics: &[MetricSpec],
+    series_specs: &[SeriesSpec],
     window: (f64, f64),
     numerics: &NumericsPolicy,
     discontinuities: &[f64],
@@ -408,7 +410,49 @@ pub(crate) fn evaluate_continuous(
         .filter(|&time| time >= window.0 && time <= window.1)
         .collect();
     let mut results = Vec::with_capacity(metrics.len());
+    // Issue #255: one series bank per realisation, built on the first metric that needs it.
+    let mut bank: Option<SeriesBank> = None;
     for spec in metrics {
+        if is_extended(spec) {
+            if bank.is_none() {
+                let scenario = sampler.scenario;
+                bank = Some(SeriesBank::build(
+                    series_specs,
+                    sampler,
+                    window,
+                    discontinuities,
+                    scenario,
+                    numerics,
+                )?);
+            }
+            let scenario = sampler.scenario;
+            let track = sampler.track;
+            let probability = probability_context(sampler, spec)?;
+            let mut metric = extended::continuous_metric(
+                bank.as_mut().expect("built above"),
+                sampler,
+                spec,
+                numerics,
+                window,
+                scenario,
+                probability.as_ref(),
+            )?;
+            if track {
+                metric.sensitivity =
+                    Some(crate::derived_metrics::sensitivity::extended_continuous(
+                        sampler,
+                        spec,
+                        &metric,
+                        series_specs,
+                        numerics,
+                        &inside,
+                        window,
+                        probability.as_ref(),
+                    )?);
+            }
+            results.push(metric);
+            continue;
+        }
         let outcome = match &spec.kind {
             MetricKind::Integral => match numerics.integration_method {
                 IntegrationMethod::AdaptiveProbe => primitives::integral(sampler, numerics)?,
@@ -454,6 +498,7 @@ pub(crate) fn evaluate_continuous(
                 threshold,
                 boundary,
             } => primitives::duration(sampler, *threshold, false, *boundary, numerics)?,
+            _ => unreachable!("issue #255 kinds are evaluated by `extended`"),
         };
         let sensitivity = if sampler.track {
             Some(crate::derived_metrics::sensitivity::continuous(
@@ -543,9 +588,11 @@ pub(crate) struct NoiseCounts {
 
 /// Sampled-schedule reduction: only the explicit sample times are evaluated, extrema are sample
 /// extrema, and integrals/crossings/durations use the declared interpolation rule.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn evaluate_sampled(
     sampler: &mut KernelSampler<'_>,
     metrics: &[MetricSpec],
+    series_specs: &[SeriesSpec],
     times: &[f64],
     interpolation: SampleInterpolation,
     event_side: Option<EventSide>,
@@ -569,6 +616,33 @@ pub(crate) fn evaluate_sampled(
         None
     };
     let samples: Vec<(f64, f64)> = times.iter().copied().zip(values).collect();
+    let extended = if metrics.iter().any(is_extended) {
+        let slot = SampledSeries {
+            times: times.to_vec(),
+            values: samples.iter().map(|s| Ok(Bounded::known(s.1))).collect(),
+            shortened: vec![false; times.len()],
+        };
+        Some(sampled_inputs(
+            series_specs,
+            slot,
+            SampledContext {
+                scenario: sampler.scenario,
+                predictions: &samples,
+                observed: false,
+                interpolation,
+            },
+            numerics,
+            match metrics
+                .iter()
+                .find(|m| matches!(m.kind, MetricKind::ProbabilityOfCondition { .. }))
+            {
+                Some(spec) => probability_context(sampler, spec)?,
+                None => None,
+            },
+        )?)
+    } else {
+        None
+    };
     reduce_samples(
         &samples,
         times,
@@ -580,7 +654,43 @@ pub(crate) fn evaluate_sampled(
         None,
         gradients.as_deref(),
         blocked.as_deref(),
+        extended.as_ref(),
     )
+}
+
+fn sampled_inputs<'a>(
+    series_specs: &[SeriesSpec],
+    slot: SampledSeries,
+    context: SampledContext<'a>,
+    numerics: &'a NumericsPolicy,
+    probability: Option<ProbabilityContext>,
+) -> Result<SampledInputs<'a>> {
+    let slots = series::sampled_series(series_specs, slot, &context)?;
+    Ok(SampledInputs {
+        slots,
+        ids: series_specs.iter().map(|spec| spec.id.clone()).collect(),
+        context,
+        numerics,
+        probability,
+    })
+}
+
+/// The resolved observation law a `probability_of_condition` metric reads, built only for one.
+fn probability_context(
+    sampler: &KernelSampler<'_>,
+    spec: &MetricSpec,
+) -> Result<Option<ProbabilityContext>> {
+    if !matches!(spec.kind, MetricKind::ProbabilityOfCondition { .. }) {
+        return Ok(None);
+    }
+    Ok(Some(ProbabilityContext {
+        residual: sampler.model.resolved_endpoint_residual(
+            sampler.endpoint_index,
+            sampler.eta,
+            &[],
+        )?,
+        factor: sampler.factor,
+    }))
 }
 
 /// The `observed_outcome` reduction (issue #64): the noise-free predictions at the schedule are
@@ -591,6 +701,7 @@ pub(crate) fn evaluate_sampled(
 pub(crate) fn evaluate_observed(
     sampler: &mut KernelSampler<'_>,
     metrics: &[MetricSpec],
+    series_specs: &[SeriesSpec],
     times: &[f64],
     interpolation: SampleInterpolation,
     event_side: Option<EventSide>,
@@ -633,6 +744,10 @@ pub(crate) fn evaluate_observed(
             .model
             .resolved_endpoint_residual(sampler.endpoint_index, sampler.eta, &[])?;
     let mut samples = Vec::with_capacity(times.len());
+    // Issue #255: every scheduled visit with what is known of it (a removed censored sample is
+    // known to lie beyond its limit).
+    let mut visits: Vec<std::result::Result<Bounded, MetricStatus>> =
+        Vec::with_capacity(times.len());
     let mut sample_gradients: Vec<Vec<f64>> = Vec::new();
     let (mut censored, mut non_positive) = (0, 0);
     let mut any_censored = false;
@@ -671,10 +786,19 @@ pub(crate) fn evaluate_observed(
         if outside {
             censored += 1;
             any_censored = true;
-            if censoring.is_some_and(|limits| limits.policy == CensoringPolicy::DropFlagged) {
+            if let Some(limits) =
+                censoring.filter(|limits| limits.policy == CensoringPolicy::DropFlagged)
+            {
+                visits.push(Ok(match limits.lloq {
+                    Some(lloq) if value < lloq => Bounded::below(lloq * factor),
+                    _ => Bounded::above(
+                        limits.uloq.expect("outside the limits: above uloq") * factor,
+                    ),
+                }));
                 continue;
             }
         }
+        visits.push(Ok(Bounded::known(value * factor)));
         samples.push((time, value * factor));
     }
     let counts = NoiseCounts {
@@ -707,6 +831,32 @@ pub(crate) fn evaluate_observed(
             .collect());
     }
     let kept: Vec<f64> = samples.iter().map(|s| s.0).collect();
+    let scaled_predictions: Vec<(f64, f64)> = times
+        .iter()
+        .zip(&predictions)
+        .map(|(&t, &p)| (t, p * factor))
+        .collect();
+    let extended = if metrics.iter().any(is_extended) {
+        let slot = SampledSeries {
+            times: times.to_vec(),
+            values: visits,
+            shortened: vec![false; times.len()],
+        };
+        Some(sampled_inputs(
+            series_specs,
+            slot,
+            SampledContext {
+                scenario: sampler.scenario,
+                predictions: &scaled_predictions,
+                observed: true,
+                interpolation,
+            },
+            numerics,
+            None,
+        )?)
+    } else {
+        None
+    };
     reduce_samples(
         &samples,
         &kept,
@@ -718,6 +868,7 @@ pub(crate) fn evaluate_observed(
         Some(counts),
         prediction_gradients.map(|_| sample_gradients.as_slice()),
         blocked.as_deref(),
+        extended.as_ref(),
     )
 }
 
@@ -742,6 +893,7 @@ fn reduce_samples(
     gradients: Option<&[Vec<f64>]>,
     // Why no sample gradient can be trusted (a sample on a decision-moved event), if so.
     blocked: Option<&str>,
+    extended_inputs: Option<&SampledInputs<'_>>,
 ) -> Result<Vec<MetricResult>> {
     let inside = if times.is_empty() {
         Vec::new()
@@ -751,6 +903,30 @@ fn reduce_samples(
     let log_down = interpolation == SampleInterpolation::LinearUpLogDown;
     let mut results = Vec::with_capacity(metrics.len());
     for spec in metrics {
+        if is_extended(spec) {
+            let inputs = extended_inputs.expect("built for every extended metric");
+            let mut metric = extended::sampled_metric(inputs, spec, evaluations, &inside)?;
+            if let Some(counts) = counts {
+                metric.certificate.censored_samples = Some(counts.censored);
+                metric.certificate.non_positive_samples = Some(counts.non_positive);
+            }
+            if let Some(gradients) = gradients {
+                metric.sensitivity = Some(match blocked {
+                    Some(reason) => {
+                        crate::derived_metrics::sensitivity::refused_sampled(&spec.kind, reason)
+                    }
+                    None => crate::derived_metrics::sensitivity::extended_sampled(
+                        spec,
+                        &metric,
+                        samples,
+                        gradients,
+                        inputs.probability.as_ref(),
+                    ),
+                });
+            }
+            results.push(metric);
+            continue;
+        }
         if log_down
             && matches!(
                 spec.kind,
@@ -826,6 +1002,7 @@ fn reduce_samples(
                 threshold,
                 boundary,
             } => primitives::sampled::duration(samples, *threshold, false, *boundary, numerics),
+            _ => unreachable!("issue #255 kinds are evaluated by `extended`"),
         };
         outcome.effort.evaluations = evaluations;
         let sensitivity = gradients.map(|gradients| match blocked {

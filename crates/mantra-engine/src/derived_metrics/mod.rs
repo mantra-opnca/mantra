@@ -7,28 +7,44 @@
 
 mod compute;
 pub(crate) use compute::endpoint_window_integral;
+mod events;
+mod extended;
+pub mod individual;
 mod periodic;
 pub(crate) mod primitives;
+mod probability;
 pub(crate) mod probe;
 pub mod report;
 pub mod request;
 mod sensitivity;
+mod series;
+mod summaries;
 mod trajectory;
 
 pub use compute::{
-    compute_derived_metrics, compute_derived_metrics_with_parameter_draws, ParameterDraw,
-    ParameterDraws,
+    compute_derived_metrics, compute_derived_metrics_with_individual_effects,
+    compute_derived_metrics_with_parameter_draws, ParameterDraw, ParameterDraws,
+};
+pub use individual::{
+    individual_effects_from_diagnostics, individual_effects_from_evaluation, IndividualEffects,
 };
 
 pub use report::{
-    ConvergenceCriterion, DerivedMetricFailure, DerivedMetricProvenance, DerivedMetricReport,
-    MetricCertificate, MetricResult, MetricSensitivity, MetricStatus,
-    ParameterUncertaintyProvenance, PopulationSummary, RealisationResult, RngProvenance,
-    SensitivityStatus, SteadyStateEvidence, DERIVED_METRIC_REPORT_SCHEMA,
+    AssessmentCounts, Bounds, ConvergenceCriterion, CountSummary, DerivedMetricFailure,
+    DerivedMetricProvenance, DerivedMetricReport, DetectionCertificate, Episode, EventProbability,
+    EventTimeObservation, EventTimeSummary, IndicatorState, IndicatorSummary,
+    IndividualEffectProvenance, MetricCertificate, MetricOutput, MetricProvenance, MetricResult,
+    MetricSensitivity, MetricStatus, ParameterUncertaintyProvenance, PopulationSummary,
+    RateInterval, RealisationResult, RngProvenance, SensitivityStatus, SeriesPoint,
+    SeriesPointSummary, SeriesProvenance, SteadyStateEvidence, DERIVED_METRIC_REPORT_SCHEMA,
 };
 pub use request::{
-    BoundaryConvention, BurnInPolicy, CensoringPolicy, CrossingDirection, DerivedMetricRequest,
-    EndpointTarget, EventSide, IndividualEffectSource, IntegrationMethod, MetricKind, MetricSpec,
-    NumericsPolicy, ObservationCensoring, PeriodicRegimen, PopulationSpec, RegimenAction,
-    SampleInterpolation, Scale, TiePolicy, TrajectorySpec, Window, DERIVED_METRIC_REQUEST_SCHEMA,
+    BoundaryConvention, BurnInPolicy, CensoringPolicy, ChangeDirection, Comparison, ConditionSpec,
+    CrossingDirection, DerivedMetricRequest, Detection, EndpointTarget, EventDefinition, EventSide,
+    IncompleteWindowPolicy, IndividualEffectSource, IntegrationMethod, IntervalMethod,
+    IntervalSpec, MetricKind, MetricSpec, NumericsPolicy, ObservationCensoring, OutputKind,
+    PeriodicRegimen, PopulationSpec, PrevalentConvention, ReferenceSpec, Refractory,
+    RefractoryAnchor, RegimenAction, SampleInterpolation, Scale, SeriesSpec, SeriesTransform,
+    SummarySpec, TiePolicy, TrajectorySpec, Window, WindowAlignment, DERIVED_METRIC_REQUEST_SCHEMA,
+    DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA1,
 };

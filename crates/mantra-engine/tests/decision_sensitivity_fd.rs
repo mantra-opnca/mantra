@@ -198,6 +198,8 @@ fn read_numerics(
         .unwrap()
         .document;
     let request = DerivedMetricRequest {
+        series: Vec::new(),
+        summary: None,
         schema_version: DERIVED_METRIC_REQUEST_SCHEMA.into(),
         target: EndpointTarget {
             endpoint: SemanticId(endpoint.0.clone()),
@@ -207,6 +209,7 @@ fn read_numerics(
         metrics: metric_list
             .into_iter()
             .map(|(id, kind)| MetricSpec {
+                series: None,
                 id: id.into(),
                 kind,
             })

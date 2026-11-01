@@ -122,32 +122,33 @@ impl Outcome {
     }
 }
 
-fn tolerance(numerics: &NumericsPolicy, scale: f64) -> f64 {
+pub(crate) fn tolerance(numerics: &NumericsPolicy, scale: f64) -> f64 {
     numerics
         .absolute_tolerance
         .max(numerics.relative_tolerance * scale.abs())
 }
 
-fn total_length(sampler: &dyn Sampler) -> f64 {
+pub(crate) fn total_length(sampler: &dyn Sampler) -> f64 {
     sampler.segments().iter().map(Segment::length).sum()
 }
 
-fn grid_times(segment: &Segment) -> Vec<(f64, AnalysisProbeSide)> {
+/// `nodes` uniform grid times of `segment` (at least [`GRID_NODES`] by construction of callers).
+fn grid_times_n(segment: &Segment, nodes: usize) -> Vec<(f64, AnalysisProbeSide)> {
     if segment.length() <= 0.0 {
         // A point segment: one read of the state at `start` on side `left` (issue #64).
         return vec![(segment.start, segment.left)];
     }
-    (0..GRID_NODES)
+    (0..nodes)
         .map(|index| {
             let side = if index == 0 {
                 segment.left
-            } else if index == GRID_NODES - 1 {
+            } else if index == nodes - 1 {
                 segment.right
             } else {
                 AnalysisProbeSide::After
             };
-            let fraction = index as f64 / (GRID_NODES - 1) as f64;
-            let time = if index == GRID_NODES - 1 {
+            let fraction = index as f64 / (nodes - 1) as f64;
+            let time = if index == nodes - 1 {
                 segment.end
             } else {
                 segment.start + fraction * segment.length()
@@ -157,8 +158,41 @@ fn grid_times(segment: &Segment) -> Vec<(f64, AnalysisProbeSide)> {
         .collect()
 }
 
+/// The grid size of `segment` whose spacing is at most `spacing` (never fewer than
+/// [`GRID_NODES`]).
+pub(crate) fn nodes_for(segment: &Segment, spacing: Option<f64>) -> usize {
+    match spacing {
+        Some(spacing) if spacing > 0.0 && segment.length() > 0.0 => {
+            let intervals = (segment.length() / spacing).ceil();
+            if intervals.is_finite() {
+                (intervals as usize + 1).max(GRID_NODES)
+            } else {
+                GRID_NODES
+            }
+        }
+        _ => GRID_NODES,
+    }
+}
+
+/// The largest grid spacing over `segments` at `spacing` (issue #255 detection certificate).
+pub(crate) fn resolution(segments: &[Segment], spacing: Option<f64>) -> f64 {
+    segments
+        .iter()
+        .filter(|segment| segment.length() > 0.0)
+        .map(|segment| segment.length() / (nodes_for(segment, spacing) - 1) as f64)
+        .fold(0.0, f64::max)
+}
+
 fn eval_grid(sampler: &mut dyn Sampler, segment: &Segment) -> Result<Vec<(f64, f64)>> {
-    let points = grid_times(segment);
+    eval_grid_n(sampler, segment, GRID_NODES)
+}
+
+fn eval_grid_n(
+    sampler: &mut dyn Sampler,
+    segment: &Segment,
+    nodes: usize,
+) -> Result<Vec<(f64, f64)>> {
+    let points = grid_times_n(segment, nodes);
     let values = sampler.eval(&points)?;
     Ok(points
         .iter()
@@ -185,7 +219,7 @@ pub(crate) fn empty_window_outcome(reason: &'static str) -> Outcome {
     })
 }
 
-fn effort_since(sampler: &dyn Sampler, start: usize, reason: &'static str) -> Effort {
+pub(crate) fn effort_since(sampler: &dyn Sampler, start: usize, reason: &'static str) -> Effort {
     Effort {
         evaluations: sampler.evaluations() - start,
         refinements: 0,
@@ -194,7 +228,7 @@ fn effort_since(sampler: &dyn Sampler, start: usize, reason: &'static str) -> Ef
     }
 }
 
-fn non_finite(sampler: &dyn Sampler, start: usize) -> Outcome {
+pub(crate) fn non_finite(sampler: &dyn Sampler, start: usize) -> Outcome {
     Outcome::new(
         MetricStatus::NonFinite,
         None,
@@ -208,6 +242,7 @@ fn non_finite(sampler: &dyn Sampler, start: usize) -> Outcome {
 // ---------------------------------------------------------------------------------------------
 
 struct Panel {
+    segment: usize,
     left: f64,
     right: f64,
     f_left: f64,
@@ -222,23 +257,39 @@ fn simpson(left: f64, right: f64, f_left: f64, f_mid: f64, f_right: f64) -> f64 
 }
 
 pub(crate) fn integral(sampler: &mut dyn Sampler, numerics: &NumericsPolicy) -> Result<Outcome> {
+    Ok(integral_parts(sampler, numerics)?.0)
+}
+
+/// [`integral`] with the accepted value and error estimate of each of the sampler's segments
+/// (issue #255: a moving or cumulative average is read off prefix sums of one adaptive integral
+/// over a partition at every window edge). The total is bitwise [`integral`]'s: the parts are
+/// accumulated beside it, never instead of it.
+pub(crate) fn integral_parts(
+    sampler: &mut dyn Sampler,
+    numerics: &NumericsPolicy,
+) -> Result<(Outcome, Vec<(f64, f64)>)> {
     let start = sampler.evaluations();
     let length = total_length(sampler);
-    if length <= 0.0 {
-        return Ok(empty_window(effort_since(sampler, start, "empty_window")));
-    }
     let segments: Vec<Segment> = sampler.segments().to_vec();
+    let mut parts = vec![(0.0, 0.0); segments.len()];
+    if length <= 0.0 {
+        return Ok((
+            empty_window(effort_since(sampler, start, "empty_window")),
+            parts,
+        ));
+    }
     let mut panels = Vec::new();
-    for segment in &segments {
+    for (segment_index, segment) in segments.iter().enumerate() {
         if segment.length() <= 0.0 {
             continue;
         }
         let nodes = eval_grid(sampler, segment)?;
         if !all_finite(nodes.iter().map(|node| node.1)) {
-            return Ok(non_finite(sampler, start));
+            return Ok((non_finite(sampler, start), parts));
         }
         for pair in nodes.windows(3).step_by(2) {
             panels.push(Panel {
+                segment: segment_index,
                 left: pair[0].0,
                 right: pair[2].0,
                 f_left: pair[0].1,
@@ -265,7 +316,7 @@ pub(crate) fn integral(sampler: &mut dyn Sampler, numerics: &NumericsPolicy) -> 
         }
         let values = sampler.eval(&points)?;
         if !all_finite(values.iter().copied()) {
-            return Ok(non_finite(sampler, start));
+            return Ok((non_finite(sampler, start), parts));
         }
         let mut next = Vec::new();
         for (index, panel) in panels.iter().enumerate() {
@@ -283,8 +334,11 @@ pub(crate) fn integral(sampler: &mut dyn Sampler, numerics: &NumericsPolicy) -> 
                 }
                 accepted += left + right + delta / 15.0;
                 error += delta.abs() / 15.0;
+                parts[panel.segment].0 += left + right + delta / 15.0;
+                parts[panel.segment].1 += delta.abs() / 15.0;
             } else {
                 next.push(Panel {
+                    segment: panel.segment,
                     left: panel.left,
                     right: mid,
                     f_left: panel.f_left,
@@ -294,6 +348,7 @@ pub(crate) fn integral(sampler: &mut dyn Sampler, numerics: &NumericsPolicy) -> 
                     depth: panel.depth + 1,
                 });
                 next.push(Panel {
+                    segment: panel.segment,
                     left: mid,
                     right: panel.right,
                     f_left: panel.f_mid,
@@ -311,20 +366,23 @@ pub(crate) fn integral(sampler: &mut dyn Sampler, numerics: &NumericsPolicy) -> 
     } else {
         MetricStatus::NotConverged
     };
-    Ok(Outcome::new(
-        status,
-        Some(accepted),
-        None,
-        Effort {
-            evaluations: sampler.evaluations() - start,
-            refinements,
-            estimated_error: Some(error),
-            reason: if converged {
-                "converged"
-            } else {
-                "maximum_refinements_reached"
+    Ok((
+        Outcome::new(
+            status,
+            Some(accepted),
+            None,
+            Effort {
+                evaluations: sampler.evaluations() - start,
+                refinements,
+                estimated_error: Some(error),
+                reason: if converged {
+                    "converged"
+                } else {
+                    "maximum_refinements_reached"
+                },
             },
-        },
+        ),
+        parts,
     ))
 }
 
@@ -615,9 +673,9 @@ pub(crate) fn extremum(
 /// The ordered trajectory points of a whole window: every refined node, with `jump[i]` true when
 /// `points[i] -> points[i + 1]` crosses a segment boundary (a discontinuity), false when the
 /// trajectory is continuous between them.
-struct Path {
-    points: Vec<(f64, f64)>,
-    jump: Vec<bool>,
+pub(crate) struct Path {
+    pub points: Vec<(f64, f64)>,
+    pub jump: Vec<bool>,
 }
 
 fn build_path(
@@ -625,11 +683,22 @@ fn build_path(
     numerics: &NumericsPolicy,
     converged: &mut bool,
 ) -> Result<Option<Path>> {
+    build_path_spaced(sampler, numerics, converged, None)
+}
+
+/// [`build_path`] on a grid whose spacing is at most `spacing` (issue #255: a declared dwell or
+/// sustain duration is certified to be seen).
+pub(crate) fn build_path_spaced(
+    sampler: &mut dyn Sampler,
+    numerics: &NumericsPolicy,
+    converged: &mut bool,
+    spacing: Option<f64>,
+) -> Result<Option<Path>> {
     let segments: Vec<Segment> = sampler.segments().to_vec();
     let mut points = Vec::new();
     let mut jump = Vec::new();
     for segment in &segments {
-        let nodes = eval_grid(sampler, segment)?;
+        let nodes = eval_grid_n(sampler, segment, nodes_for(segment, spacing))?;
         if !all_finite(nodes.iter().map(|node| node.1)) {
             return Ok(None);
         }
@@ -691,7 +760,7 @@ fn build_path(
     Ok(Some(Path { points, jump }))
 }
 
-fn sign_of(value: f64, snap: f64) -> i8 {
+pub(crate) fn sign_of(value: f64, snap: f64) -> i8 {
     if value.abs() <= snap {
         0
     } else if value > 0.0 {
@@ -748,7 +817,7 @@ fn locate_crossing(
 }
 
 /// Locates events inside one continuous piece of a [`Path`].
-trait PieceSolver {
+pub(crate) trait PieceSolver {
     /// The time where `y - threshold` changes sign between two points of opposite sign.
     fn crossing(&mut self, a: (f64, f64), b: (f64, f64)) -> Result<f64>;
     /// Between a point off the threshold (`off`) and a point on it (`on`, `|y - threshold|` within
@@ -758,10 +827,10 @@ trait PieceSolver {
     fn flat_boundary(&mut self, off: (f64, f64), on: (f64, f64)) -> Result<f64>;
 }
 
-struct SamplerPieces<'a> {
-    sampler: &'a mut dyn Sampler,
-    threshold: f64,
-    numerics: &'a NumericsPolicy,
+pub(crate) struct SamplerPieces<'a> {
+    pub sampler: &'a mut dyn Sampler,
+    pub threshold: f64,
+    pub numerics: &'a NumericsPolicy,
 }
 
 impl PieceSolver for SamplerPieces<'_> {
@@ -790,7 +859,7 @@ impl PieceSolver for SamplerPieces<'_> {
 }
 
 /// Linear interpolation between samples: a piece reaches the threshold only at its end node.
-struct LinearPieces;
+pub(crate) struct LinearPieces;
 
 impl PieceSolver for LinearPieces {
     fn crossing(&mut self, (t0, g0): (f64, f64), (t1, g1): (f64, f64)) -> Result<f64> {
@@ -841,7 +910,7 @@ pub(crate) fn crossings_of(
 /// Walks `path` for the crossings of `threshold`; `root` locates a crossing inside a continuous
 /// piece. Same-sign touches (including zero runs that return to the same side) are tangential
 /// contact and not reported.
-fn crossings(
+pub(crate) fn crossings(
     path: &Path,
     threshold: f64,
     snap: f64,

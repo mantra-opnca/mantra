@@ -1,14 +1,16 @@
 //! Request validation and the population-level driver for derived metrics (issue #64).
 
 use crate::derived_metrics::report::{
-    DerivedMetricFailure, DerivedMetricProvenance, DerivedMetricReport, MetricResult, MetricStatus,
-    ParameterUncertaintyProvenance, PopulationSummary, RealisationResult, RngProvenance,
-    DERIVED_METRIC_REPORT_SCHEMA,
+    DerivedMetricFailure, DerivedMetricProvenance, DerivedMetricReport, MetricProvenance,
+    MetricResult, MetricStatus, ParameterUncertaintyProvenance, PopulationSummary,
+    RealisationResult, RngProvenance, SeriesProvenance, DERIVED_METRIC_REPORT_SCHEMA,
 };
 use crate::derived_metrics::request::{
-    DerivedMetricRequest, IndividualEffectSource, MetricKind, PopulationSpec, TrajectorySpec,
-    DERIVED_METRIC_REQUEST_SCHEMA,
+    DerivedMetricRequest, Detection, IndividualEffectSource, MetricKind, MetricSpec, OutputKind,
+    PopulationSpec, PrevalentConvention, ReferenceSpec, SeriesTransform, TrajectorySpec,
+    DERIVED_METRIC_REQUEST_SCHEMA, DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA1,
 };
+use crate::derived_metrics::summaries;
 use crate::derived_metrics::trajectory::{
     discontinuities, evaluate_continuous, evaluate_observed, evaluate_sampled,
     scenario_without_observations, segments_for, KernelSampler,
@@ -19,13 +21,36 @@ use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 use std::collections::{BTreeMap, BTreeSet};
 
+fn is_v1alpha1(request: &DerivedMetricRequest) -> bool {
+    request.schema_version == DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA1
+}
+
 fn validate_request(request: &DerivedMetricRequest) -> Result<()> {
-    if request.schema_version != DERIVED_METRIC_REQUEST_SCHEMA {
+    if request.schema_version != DERIVED_METRIC_REQUEST_SCHEMA && !is_v1alpha1(request) {
         return Err(MantraError::Validation(format!(
-            "unsupported derived-metric request schema version {}; expected {}",
-            request.schema_version, DERIVED_METRIC_REQUEST_SCHEMA
+            "unsupported derived-metric request schema version {}; expected {} (or the issue #64 \
+             {})",
+            request.schema_version,
+            DERIVED_METRIC_REQUEST_SCHEMA,
+            DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA1
         )));
     }
+    if is_v1alpha1(request) {
+        let extended = !request.series.is_empty()
+            || request.summary.is_some()
+            || request
+                .metrics
+                .iter()
+                .any(|m| m.series.is_some() || !m.kind.is_v1alpha1());
+        if extended {
+            return Err(MantraError::Validation(format!(
+                "a {DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA1} request cannot declare series, \
+                 summaries, a metric's series or an issue #255 metric kind; write it as \
+                 {DERIVED_METRIC_REQUEST_SCHEMA}"
+            )));
+        }
+    }
+    validate_v1alpha2(request)?;
     if request.metrics.is_empty() {
         return Err(MantraError::Validation(
             "a derived-metric request needs at least one metric".into(),
@@ -65,6 +90,19 @@ fn validate_request(request: &DerivedMetricRequest) -> Result<()> {
                 "integration_method `ode_output_integral` integrates the continuous trajectory; a \
                  sampled or observed_outcome trajectory has none (its integral is a declared \
                  interpolation rule over the samples)"
+                    .into(),
+            ));
+        }
+        if request.metrics.iter().any(|metric| {
+            metric.series.is_some()
+                && matches!(
+                    metric.kind,
+                    MetricKind::Integral | MetricKind::TimeWeightedAverage
+                )
+        }) {
+            return Err(MantraError::Unsupported(
+                "integration_method `ode_output_integral` integrates the endpoint trajectory; an \
+                 integral of a derived series is taken by `adaptive_probe`"
                     .into(),
             ));
         }
@@ -146,13 +184,13 @@ fn validate_request(request: &DerivedMetricRequest) -> Result<()> {
             source: IndividualEffectSource::Explicit { .. },
         } => {}
         PopulationSpec::Individual {
-            source: IndividualEffectSource::Ebe { .. },
+            source: IndividualEffectSource::Ebe { subject, .. },
         } => {
-            return Err(MantraError::Unsupported(
-                "an individual population taken from an EBE report is not implemented yet; supply \
-                 an explicit eta vector"
-                    .into(),
-            ))
+            if subject.trim().is_empty() {
+                return Err(MantraError::Validation(
+                    "an EBE source names its subject explicitly".into(),
+                ));
+            }
         }
         PopulationSpec::Population {
             draws,
@@ -166,6 +204,457 @@ fn validate_request(request: &DerivedMetricRequest) -> Result<()> {
         } => validate_stochastic(*variability_draws, quantiles, *seed, "variability_draws")?,
     }
     Ok(())
+}
+
+fn finite_times(times: &[f64], id: &str, what: &str) -> Result<()> {
+    if times.is_empty() || times.iter().any(|t| !t.is_finite()) {
+        return Err(MantraError::Validation(format!(
+            "metric {id}: {what} must be a non-empty list of finite times"
+        )));
+    }
+    Ok(())
+}
+
+fn positive(value: f64, id: &str, what: &str) -> Result<()> {
+    if !(value.is_finite() && value > 0.0) {
+        return Err(MantraError::Validation(format!(
+            "metric {id}: {what} must be positive and finite"
+        )));
+    }
+    Ok(())
+}
+
+fn check_reference(
+    reference: &ReferenceSpec,
+    trajectory: &TrajectorySpec,
+    label: &str,
+) -> Result<()> {
+    if matches!(reference, ReferenceSpec::ObservedScheduleValue { .. })
+        && !matches!(trajectory, TrajectorySpec::ObservedOutcome { .. })
+    {
+        return Err(MantraError::Validation(format!(
+            "{label}: an observed_schedule_value reference needs an observed_outcome trajectory; \
+             use trajectory_value for the residual-free prediction"
+        )));
+    }
+    Ok(())
+}
+
+/// The issue #255 parts of a request, checked before any realisation runs.
+fn validate_v1alpha2(request: &DerivedMetricRequest) -> Result<()> {
+    let continuous = matches!(
+        request.trajectory,
+        TrajectorySpec::ContinuousPrediction { .. }
+    );
+    let mut series_ids: Vec<&str> = Vec::new();
+    for spec in &request.series {
+        if spec.id.trim().is_empty() || series_ids.contains(&spec.id.as_str()) {
+            return Err(MantraError::Validation(format!(
+                "series ids must be non-empty and unique (`{}`)",
+                spec.id
+            )));
+        }
+        if let Some(source) = &spec.source {
+            if !series_ids.contains(&source.as_str()) {
+                return Err(MantraError::Validation(format!(
+                    "series `{}`: its source `{source}` must be declared before it",
+                    spec.id
+                )));
+            }
+        }
+        if let Some(reference) = spec.transform.reference() {
+            check_reference(
+                reference,
+                &request.trajectory,
+                &format!("series `{}`", spec.id),
+            )?;
+            if request.regimen.is_some()
+                && matches!(reference, ReferenceSpec::DeclaredSeries { .. })
+            {
+                return Err(MantraError::Unsupported(format!(
+                    "series `{}`: a declared-series reference is on the event document's clock, \
+                     which a periodic regimen replaces",
+                    spec.id
+                )));
+            }
+        }
+        if let SeriesTransform::MovingTimeAverage { width, .. } = &spec.transform {
+            positive(*width, &spec.id, "a moving-average width")?;
+        }
+        series_ids.push(&spec.id);
+    }
+    let declared = |id: &Option<String>, label: &str| -> Result<()> {
+        match id {
+            Some(id) if !series_ids.contains(&id.as_str()) => Err(MantraError::Validation(
+                format!("{label}: series `{id}` is not declared"),
+            )),
+            _ => Ok(()),
+        }
+    };
+    for metric in &request.metrics {
+        let label = format!("metric {}", metric.id);
+        declared(&metric.series, &label)?;
+        if let Some(condition) = metric.kind.condition() {
+            if metric.series.is_some() {
+                return Err(MantraError::Validation(format!(
+                    "{label}: a condition metric names its series inside `condition`, not beside it"
+                )));
+            }
+            declared(&condition.series, &label)?;
+            if !condition.threshold.is_finite() {
+                return Err(MantraError::Validation(format!(
+                    "{label}: the condition threshold must be finite"
+                )));
+            }
+        }
+        match &metric.kind {
+            MetricKind::AnyCondition { times, .. }
+            | MetricKind::AllCondition { times, .. }
+            | MetricKind::ConditionFraction { times, .. }
+            | MetricKind::SeriesValues { times, .. } => finite_times(times, &metric.id, "times")?,
+            MetricKind::FirstSustainedAttainment { sustained_for, .. } => {
+                positive(*sustained_for, &metric.id, "sustained_for")?
+            }
+            MetricKind::TimeToCondition {
+                sustained_for,
+                origin,
+                horizon,
+                ..
+            }
+            | MetricKind::RestrictedEventFreeTime {
+                sustained_for,
+                origin,
+                horizon,
+                ..
+            } => {
+                if let Some(duration) = sustained_for {
+                    positive(*duration, &metric.id, "sustained_for")?;
+                }
+                if !(origin.is_finite() && horizon.is_finite() && horizon >= origin) {
+                    return Err(MantraError::Validation(format!(
+                        "{label}: origin and horizon must be finite with horizon >= origin"
+                    )));
+                }
+            }
+            MetricKind::TimeOfNthCrossing { n, .. } if *n == 0 => {
+                return Err(MantraError::Validation(format!(
+                    "{label}: n counts crossings from 1"
+                )))
+            }
+            MetricKind::EpisodeCount { events, .. } | MetricKind::Episodes { events, .. } => {
+                if let Some(events) = events {
+                    if events
+                        .minimum_dwell
+                        .is_some_and(|d| !(d.is_finite() && d >= 0.0))
+                    {
+                        return Err(MantraError::Validation(format!(
+                            "{label}: minimum_dwell must be finite and non-negative"
+                        )));
+                    }
+                    if let Some(refractory) = &events.refractory {
+                        positive(refractory.duration, &metric.id, "a refractory duration")?;
+                    }
+                }
+            }
+            MetricKind::ChangeFromReferenceAtTime { reference, .. }
+            | MetricKind::PercentChangeFromReferenceAtTime { reference, .. } => {
+                check_reference(reference, &request.trajectory, &label)?
+            }
+            MetricKind::ProbabilityOfCondition { condition, .. } => {
+                if condition.series.is_some() {
+                    return Err(MantraError::Validation(format!(
+                        "{label}: probability_of_condition is a statement about the observation \
+                         itself; its condition cannot name a derived series"
+                    )));
+                }
+                if matches!(request.trajectory, TrajectorySpec::ObservedOutcome { .. }) {
+                    return Err(MantraError::Validation(format!(
+                        "{label}: probability_of_condition is the exact tail probability at the \
+                         prediction; on an observed_outcome, use condition_at_time (its \
+                         population summary is the Monte Carlo frequency)"
+                    )));
+                }
+            }
+            _ => {}
+        }
+        if let Some(detection) = detection_of(&metric.kind) {
+            if continuous && detection != Detection::Exact {
+                return Err(MantraError::Validation(format!(
+                    "{label}: a continuous trajectory's events are located exactly; `detection` \
+                     is `exact` (or absent)"
+                )));
+            }
+        }
+        let event_kind = matches!(
+            metric.kind,
+            MetricKind::FirstAttainment { .. }
+                | MetricKind::FirstSustainedAttainment { .. }
+                | MetricKind::TimeToCondition { .. }
+                | MetricKind::RestrictedEventFreeTime { .. }
+                | MetricKind::EpisodeCount { .. }
+                | MetricKind::Episodes { .. }
+        );
+        if event_kind
+            && !continuous
+            && detection_of(&metric.kind).is_none_or(|d| d == Detection::Exact)
+        {
+            return Err(MantraError::Validation(format!(
+                "{label}: an event on a sampled schedule needs an explicit `detection` \
+                 (visit_time, interval or linear_interpolation): nothing is known between visits"
+            )));
+        }
+    }
+    if let Some(summary) = &request.summary {
+        if let Some(interval) = &summary.indicator_interval {
+            if !(interval.level > 0.0 && interval.level < 1.0) {
+                return Err(MantraError::Validation(
+                    "summary.indicator_interval.level must lie in (0, 1)".into(),
+                ));
+            }
+        }
+        if summary
+            .event_time_points
+            .iter()
+            .any(|t| !(t.is_finite() && *t >= 0.0))
+        {
+            return Err(MantraError::Validation(
+                "summary.event_time_points must be finite times since origin, >= 0".into(),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn detection_of(kind: &MetricKind) -> Option<Detection> {
+    match kind {
+        MetricKind::FirstAttainment { detection, .. }
+        | MetricKind::FirstSustainedAttainment { detection, .. }
+        | MetricKind::TimeToCondition { detection, .. }
+        | MetricKind::RestrictedEventFreeTime { detection, .. }
+        | MetricKind::EpisodeCount { detection, .. }
+        | MetricKind::Episodes { detection, .. } => *detection,
+        _ => None,
+    }
+}
+
+/// `metric` with every convention a default fills written out.
+fn resolve_metric(metric: &MetricSpec, continuous: bool) -> MetricSpec {
+    let mut resolved = metric.clone();
+    let fill = |prevalent: &mut Option<PrevalentConvention>, detection: &mut Option<Detection>| {
+        prevalent.get_or_insert(PrevalentConvention::AlreadyMet);
+        if continuous {
+            detection.get_or_insert(Detection::Exact);
+        }
+    };
+    match &mut resolved.kind {
+        MetricKind::FirstAttainment {
+            prevalent,
+            detection,
+            ..
+        }
+        | MetricKind::FirstSustainedAttainment {
+            prevalent,
+            detection,
+            ..
+        }
+        | MetricKind::TimeToCondition {
+            prevalent,
+            detection,
+            ..
+        }
+        | MetricKind::RestrictedEventFreeTime {
+            prevalent,
+            detection,
+            ..
+        }
+        | MetricKind::EpisodeCount {
+            prevalent,
+            detection,
+            ..
+        }
+        | MetricKind::Episodes {
+            prevalent,
+            detection,
+            ..
+        } => fill(prevalent, detection),
+        _ => {}
+    }
+    resolved
+}
+
+fn unit_signature(symbol: &str, what: &str) -> Result<mantra_types::units::UnitSignature> {
+    mantra_types::Unit::new(symbol)
+        .and_then(|unit| unit.signature())
+        .map_err(|e| MantraError::Validation(format!("{what}: {e}")))
+}
+
+fn same_unit(a: &str, b: &str, what: &str) -> Result<bool> {
+    let (a, b) = (unit_signature(a, what)?, unit_signature(b, what)?);
+    Ok(a.is_commensurable(&b) && (a.scale() / b.scale() - 1.0).abs() <= 1e-9)
+}
+
+/// Checks every series', condition's and declared reference's unit, and returns the report's
+/// resolved-metric and series-unit provenance (empty for a `v1alpha1` request).
+fn resolve_provenance(
+    model: &ExecutableModelPlan,
+    request: &DerivedMetricRequest,
+    population: &SegmentedPopulation,
+) -> Result<(Vec<MetricProvenance>, Vec<SeriesProvenance>)> {
+    if is_v1alpha1(request) {
+        return Ok((Vec::new(), Vec::new()));
+    }
+    let endpoint_unit: Option<String> = match &request.target.scale {
+        Some(scale) => Some(scale.output_unit.clone()),
+        None => model
+            .model
+            .endpoints
+            .iter()
+            .find(|e| e.id == request.target.endpoint)
+            .and_then(|e| e.unit.as_ref())
+            .map(|u| u.symbol.clone()),
+    };
+    let declared_unit = |reference: &ReferenceSpec| -> Option<Option<String>> {
+        let value = match reference {
+            ReferenceSpec::DeclaredCovariate { id } => {
+                population.declarations.covariate(id).map(|d| &d.value)
+            }
+            ReferenceSpec::DeclaredSeries { id } => {
+                population.declarations.series(id).map(|d| &d.value)
+            }
+            _ => return None,
+        };
+        Some(match value {
+            Some(mantra_data::DeclaredValueType::Numeric { unit, .. }) => Some(unit.clone()),
+            _ => None,
+        })
+    };
+    let check_reference_unit = |reference: &ReferenceSpec,
+                                source_unit: &Option<String>,
+                                label: &str|
+     -> Result<()> {
+        let Some(declared) = declared_unit(reference) else {
+            return Ok(());
+        };
+        let id = match reference {
+            ReferenceSpec::DeclaredCovariate { id } | ReferenceSpec::DeclaredSeries { id } => id,
+            _ => unreachable!("declared_unit only answers declared references"),
+        };
+        match (declared, source_unit) {
+            (None, _) => Err(MantraError::Validation(format!(
+                "{label}: `{id}` is not a numeric declaration of the event document"
+            ))),
+            (Some(_), None) => Err(MantraError::Validation(format!(
+                "{label}: the source declares no unit, so the declared reference `{id}`'s \
+                     unit cannot be checked against it"
+            ))),
+            (Some(declared), Some(source)) => {
+                if same_unit(&declared, source, label)? {
+                    Ok(())
+                } else {
+                    Err(MantraError::Validation(format!(
+                        "{label}: the declared reference `{id}` is in `{declared}`, not the \
+                             source's `{source}` (nothing is converted)"
+                    )))
+                }
+            }
+        }
+    };
+    let mut units: BTreeMap<String, Option<String>> = BTreeMap::new();
+    let mut series = Vec::new();
+    for spec in &request.series {
+        let source_unit = match &spec.source {
+            None => endpoint_unit.clone(),
+            Some(id) => units.get(id).cloned().flatten(),
+        };
+        let label = format!("series `{}`", spec.id);
+        let unit = match &spec.transform {
+            SeriesTransform::AbsoluteChangeFromReference { reference, .. } => {
+                check_reference_unit(reference, &source_unit, &label)?;
+                source_unit
+            }
+            SeriesTransform::RelativeChangeFromReference { reference, .. } => {
+                check_reference_unit(reference, &source_unit, &label)?;
+                Some("1".into())
+            }
+            SeriesTransform::PercentChangeFromReference { reference, .. } => {
+                check_reference_unit(reference, &source_unit, &label)?;
+                Some("%".into())
+            }
+            SeriesTransform::CumulativeTimeAverage { .. }
+            | SeriesTransform::MovingTimeAverage { .. } => source_unit,
+        };
+        units.insert(spec.id.clone(), unit.clone());
+        series.push(SeriesProvenance {
+            id: spec.id.clone(),
+            unit,
+        });
+    }
+    let unit_of = |id: &Option<String>| -> Option<String> {
+        match id {
+            None => endpoint_unit.clone(),
+            Some(id) => units.get(id).cloned().flatten(),
+        }
+    };
+    let estimand = match request.trajectory {
+        TrajectorySpec::ContinuousPrediction { .. } => "continuous_prediction",
+        TrajectorySpec::SampledPrediction { .. } => "sampled_prediction",
+        TrajectorySpec::ObservedOutcome { .. } => "observed_outcome",
+    };
+    let continuous = estimand == "continuous_prediction";
+    let mut metrics = Vec::new();
+    for metric in &request.metrics {
+        let label = format!("metric {}", metric.id);
+        let series_unit = unit_of(
+            metric
+                .kind
+                .condition()
+                .map_or(&metric.series, |condition| &condition.series),
+        );
+        if let Some(condition) = metric.kind.condition() {
+            if let Some(declared) = &condition.unit {
+                match &series_unit {
+                    None => {
+                        return Err(MantraError::Validation(format!(
+                            "{label}: the condition declares `{declared}` but its series has no \
+                             declared unit to check it against"
+                        )))
+                    }
+                    Some(native) if !same_unit(declared, native, &label)? => {
+                        return Err(MantraError::Validation(format!(
+                            "{label}: the condition's threshold is in `{declared}`, but its series \
+                             is in `{native}` (nothing is converted)"
+                        )))
+                    }
+                    _ => {}
+                }
+            }
+        }
+        if let MetricKind::ChangeFromReferenceAtTime { reference, .. }
+        | MetricKind::PercentChangeFromReferenceAtTime { reference, .. } = &metric.kind
+        {
+            check_reference_unit(reference, &series_unit, &label)?;
+        }
+        let output = metric.kind.output_kind();
+        let unit = match &metric.kind {
+            MetricKind::Maximum
+            | MetricKind::Minimum
+            | MetricKind::ValueAtTime { .. }
+            | MetricKind::TimeWeightedAverage
+            | MetricKind::ChangeFromReferenceAtTime { .. }
+            | MetricKind::SeriesValues { .. } => series_unit,
+            MetricKind::PercentChangeFromReferenceAtTime { .. } => Some("%".into()),
+            MetricKind::ProbabilityOfCondition { .. } => Some("1".into()),
+            _ if output == OutputKind::Fraction => Some("1".into()),
+            _ => None,
+        };
+        metrics.push(MetricProvenance {
+            resolved: resolve_metric(metric, continuous),
+            output,
+            unit,
+            estimand: estimand.into(),
+        });
+    }
+    Ok((metrics, series))
 }
 
 fn validate_stochastic(
@@ -333,6 +822,7 @@ pub(super) fn evaluate_scenario(
         TrajectorySpec::ContinuousPrediction { window, .. } => evaluate_continuous(
             &mut sampler,
             &request.metrics,
+            &request.series,
             (window.start, window.end),
             &request.numerics,
             &cuts,
@@ -344,6 +834,7 @@ pub(super) fn evaluate_scenario(
         } => evaluate_sampled(
             &mut sampler,
             &request.metrics,
+            &request.series,
             times,
             *interpolation,
             *event_side,
@@ -359,6 +850,7 @@ pub(super) fn evaluate_scenario(
         } => evaluate_observed(
             &mut sampler,
             &request.metrics,
+            &request.series,
             times,
             *interpolation,
             *event_side,
@@ -457,23 +949,12 @@ fn status_key(status: MetricStatus) -> &'static str {
         MetricStatus::NonFinite => "non_finite",
         MetricStatus::NotConverged => "not_converged",
         MetricStatus::CensoredRealisation => "censored_realisation",
-    }
-}
-
-/// Type-7 (linear interpolation) quantile of an already sorted sample.
-fn quantile(sorted: &[f64], probability: f64) -> f64 {
-    let position = probability * (sorted.len() - 1) as f64;
-    let lower = position.floor() as usize;
-    let upper = position.ceil() as usize;
-    sorted[lower] + (position - lower as f64) * (sorted[upper] - sorted[lower])
-}
-
-fn summarised_quantity(kind: &MetricKind) -> &'static str {
-    match kind {
-        MetricKind::TimeOfMaximum { .. }
-        | MetricKind::TimeOfMinimum { .. }
-        | MetricKind::FirstCrossing { .. } => "time",
-        _ => "value",
+        MetricStatus::ReferenceZero => "reference_zero",
+        MetricStatus::ReferenceNonFinite => "reference_non_finite",
+        MetricStatus::ReferenceMissing => "reference_missing",
+        MetricStatus::ReferenceCensored => "reference_censored",
+        MetricStatus::IncompleteWindow => "incomplete_window",
+        MetricStatus::Indeterminate => "indeterminate",
     }
 }
 
@@ -485,6 +966,15 @@ fn summarise(
     realisations_per_subject: usize,
     probabilities: &[f64],
 ) -> Vec<PopulationSummary> {
+    let interval = request
+        .summary
+        .as_ref()
+        .and_then(|summary| summary.indicator_interval);
+    let points: Vec<f64> = request
+        .summary
+        .as_ref()
+        .map(|summary| summary.event_time_points.clone())
+        .unwrap_or_default();
     let mut summaries = Vec::new();
     for subject in &population.subjects {
         let own: Vec<&RealisationResult> = results
@@ -496,40 +986,72 @@ fn summarise(
             .filter(|failure| failure.subject == subject.subject)
             .count();
         for spec in &request.metrics {
-            let quantity = summarised_quantity(&spec.kind);
+            let output = spec.kind.output_kind();
+            let quantity = output.quantity();
             let mut status_counts: BTreeMap<String, usize> = BTreeMap::new();
             let mut sample = Vec::new();
+            let mut metrics: Vec<&MetricResult> = Vec::with_capacity(own.len());
             for result in &own {
                 let metric: &MetricResult = result
                     .metrics
                     .iter()
                     .find(|metric| metric.id == spec.id)
                     .expect("every result carries every requested metric");
+                metrics.push(metric);
                 *status_counts
                     .entry(status_key(metric.status).into())
                     .or_insert(0) += 1;
-                let value = if quantity == "time" {
-                    metric.time
-                } else {
-                    metric.value
-                };
-                if metric.status == MetricStatus::Ok {
-                    sample.extend(value);
+                if metric.status != MetricStatus::Ok {
+                    continue;
+                }
+                match output {
+                    OutputKind::Time => sample.extend(metric.time),
+                    OutputKind::Scalar | OutputKind::Fraction => sample.extend(metric.value),
+                    _ => {}
                 }
             }
+            let mut indicator = None;
+            let mut count = None;
+            let mut event_time = None;
+            let mut series = Vec::new();
+            let mut summarised = None;
+            match output {
+                OutputKind::Indicator => {
+                    let built = summaries::indicator_summary(
+                        &metrics,
+                        failed,
+                        realisations_per_subject,
+                        interval,
+                    );
+                    summarised = Some(built.true_count + built.false_count + built.unknown_count);
+                    indicator = Some(built);
+                }
+                OutputKind::Count | OutputKind::Episodes => {
+                    let counts = summaries::counts(&metrics);
+                    sample = counts.iter().map(|&c| c as f64).collect();
+                    count = Some(summaries::count_summary(&counts));
+                }
+                OutputKind::EventTime => {
+                    event_time = summaries::event_time_summary(&metrics, &points);
+                    summarised = Some(
+                        event_time
+                            .as_ref()
+                            .map_or(0, |e| e.state_counts.values().sum()),
+                    );
+                }
+                OutputKind::TimeSeries => {
+                    series = summaries::series_summary(&metrics, probabilities);
+                    summarised = Some(
+                        metrics
+                            .iter()
+                            .filter(|m| m.status == MetricStatus::Ok)
+                            .count(),
+                    );
+                }
+                _ => {}
+            }
             sample.sort_by(f64::total_cmp);
-            let (mean, standard_deviation) = if sample.is_empty() {
-                (None, None)
-            } else {
-                let n = sample.len() as f64;
-                let mean = sample.iter().sum::<f64>() / n;
-                let variance = if sample.len() > 1 {
-                    sample.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1.0)
-                } else {
-                    0.0
-                };
-                (Some(mean), Some(variance.sqrt()))
-            };
+            let (mean, standard_deviation) = summaries::moments(&sample);
             summaries.push(PopulationSummary {
                 subject: subject.subject.clone(),
                 metric_id: spec.id.clone(),
@@ -537,18 +1059,22 @@ fn summarise(
                 requested: realisations_per_subject,
                 evaluated: own.len(),
                 failed,
-                summarised: sample.len(),
+                summarised: summarised.unwrap_or(sample.len()),
                 status_counts,
                 quantiles: if sample.is_empty() {
                     Vec::new()
                 } else {
                     probabilities
                         .iter()
-                        .map(|&p| (p, quantile(&sample, p)))
+                        .map(|&p| (p, summaries::quantile(&sample, p)))
                         .collect()
                 },
                 mean,
                 standard_deviation,
+                indicator,
+                count,
+                event_time,
+                series,
             });
         }
     }
@@ -581,6 +1107,18 @@ pub fn compute_derived_metrics(
                 .into(),
         ));
     }
+    if matches!(
+        request.population,
+        PopulationSpec::Individual {
+            source: IndividualEffectSource::Ebe { .. }
+        }
+    ) {
+        return Err(MantraError::Validation(
+            "an EBE source is read from its artifact first (the CLI does it; a library caller uses \
+             compute_derived_metrics_with_individual_effects)"
+                .into(),
+        ));
+    }
     run(
         &[ParameterDraw {
             source_draw: 0,
@@ -591,6 +1129,64 @@ pub fn compute_derived_metrics(
         request,
         policy,
         model_hash,
+        None,
+    )
+}
+
+/// The `individual` layer with effects read from an artifact (issue #255): the metrics run on the
+/// events' subject the effects belong to, with the effects' provenance in the report.
+pub fn compute_derived_metrics_with_individual_effects(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    request: &DerivedMetricRequest,
+    policy: &RuntimePolicy,
+    model_hash: &str,
+    effects: &crate::derived_metrics::individual::IndividualEffects,
+) -> Result<DerivedMetricReport> {
+    let PopulationSpec::Individual {
+        source: IndividualEffectSource::Ebe { subject, .. },
+    } = &request.population
+    else {
+        return Err(MantraError::Validation(
+            "individual effects from an artifact are consumed by an `individual` population with \
+             an `ebe` source"
+                .into(),
+        ));
+    };
+    if &effects.provenance.subject != subject {
+        return Err(MantraError::Validation(format!(
+            "the effects are subject {}'s, the request names {subject}",
+            effects.provenance.subject
+        )));
+    }
+    let own: Vec<SubjectEvents> = population
+        .subjects
+        .iter()
+        .filter(|s| &s.subject.0 == subject)
+        .cloned()
+        .collect();
+    if own.is_empty() {
+        return Err(MantraError::Validation(format!(
+            "the events have no subject {subject}: a subject's empirical Bayes estimate is applied \
+             to that subject's own scenario"
+        )));
+    }
+    let restricted = SegmentedPopulation {
+        total_records: own.iter().map(|s| s.events.len()).sum(),
+        subjects: own,
+        declarations: population.declarations.clone(),
+    };
+    run(
+        &[ParameterDraw {
+            source_draw: 0,
+            model: Ok(model.clone()),
+        }],
+        None,
+        &restricted,
+        request,
+        policy,
+        model_hash,
+        Some(effects),
     )
 }
 
@@ -626,6 +1222,7 @@ pub fn compute_derived_metrics_with_parameter_draws(
         request,
         policy,
         model_hash,
+        None,
     )
 }
 
@@ -636,6 +1233,7 @@ fn run(
     request: &DerivedMetricRequest,
     policy: &RuntimePolicy,
     model_hash: &str,
+    individual: Option<&crate::derived_metrics::individual::IndividualEffects>,
 ) -> Result<DerivedMetricReport> {
     validate_request(request)?;
     for draw in draws {
@@ -650,6 +1248,8 @@ fn run(
             MantraError::Validation("no parameter draw produced a usable model".into())
         })?;
     let endpoint_index = first_model.endpoint_index(Some(&request.target.endpoint))?;
+    let (metric_provenance, series_provenance) =
+        resolve_provenance(first_model, request, population)?;
     let observed = match &request.trajectory {
         TrajectorySpec::ObservedOutcome {
             noise_draws, seed, ..
@@ -660,7 +1260,28 @@ fn run(
         _ => None,
     };
     if observed.is_some() {
-        if first_model.uses_observed_lag() {
+        // Issue #255: what the target endpoint's draw needs that a metric schedule does not carry
+        // is refused by name, never drawn from an empty record.
+        let endpoint = &first_model.endpoints[endpoint_index];
+        if !endpoint.summary_statistic_ids.is_empty()
+            || matches!(&endpoint.residual, mantra_model::ResidualError::Custom(custom) if custom.aggregate.is_some())
+        {
+            return Err(MantraError::Unsupported(
+                "observed_outcome does not support aggregate (summary-statistic) endpoints: an \
+                 aggregate record reports a summary of an underlying sample, which a metric \
+                 schedule does not declare"
+                    .into(),
+            ));
+        }
+        if matches!(&endpoint.residual, mantra_model::ResidualError::Custom(custom) if custom.density_reads_clocks())
+        {
+            return Err(MantraError::Unsupported(
+                "observed_outcome does not support a likelihood whose density reads the event \
+                 time or a clock: a metric schedule point carries no record clock"
+                    .into(),
+            ));
+        }
+        if endpoint.reads_observed_lag {
             return Err(MantraError::Unsupported(
                 "observed_outcome does not support observed-lag likelihoods: the lag chain needs \
                  the previous simulated observation of a record stream, not a metric schedule"
@@ -688,6 +1309,19 @@ fn run(
                 )));
             }
             Some(eta.clone())
+        }
+        PopulationSpec::Individual {
+            source: IndividualEffectSource::Ebe { .. },
+        } => {
+            let effects = individual.ok_or_else(|| {
+                MantraError::Validation("an EBE source needs its effects read first".into())
+            })?;
+            if effects.eta.len() != first_model.eta_dimension() {
+                return Err(MantraError::Validation(
+                    "the EBE's dimension is not the model's".into(),
+                ));
+            }
+            Some(effects.eta.clone())
         }
         _ => None,
     };
@@ -875,6 +1509,9 @@ fn run(
             threads: policy
                 .num_threads
                 .unwrap_or_else(mantra_exec::current_threads),
+            metrics: metric_provenance,
+            series: series_provenance,
+            individual_effects: individual.map(|effects| effects.provenance.clone()),
         },
         results,
         population_summaries,
@@ -900,7 +1537,7 @@ pub(crate) fn endpoint_window_integral(
     end: f64,
 ) -> Result<MetricResult> {
     use crate::derived_metrics::request::{
-        EndpointTarget, EventSide, MetricSpec, NumericsPolicy, PopulationSpec, Window,
+        EndpointTarget, EventSide, NumericsPolicy, PopulationSpec, Window,
     };
     if end <= start {
         return Err(MantraError::Validation(format!(
@@ -918,12 +1555,11 @@ pub(crate) fn endpoint_window_integral(
             event_side: Some(EventSide::After),
             end_event_side: Some(EventSide::Before),
         },
-        metrics: vec![MetricSpec {
-            id: "integral".into(),
-            kind: MetricKind::Integral,
-        }],
+        series: Vec::new(),
+        metrics: vec![MetricSpec::new("integral", MetricKind::Integral)],
         population: PopulationSpec::Typical,
         numerics: NumericsPolicy::default(),
+        summary: None,
         regimen: None,
     };
     let mut results = evaluate_scenario(
