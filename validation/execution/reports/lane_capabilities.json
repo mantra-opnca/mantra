@@ -144,7 +144,7 @@
       "second_order_in_lanes": false
     },
     {
-      "checked_in_models": 58,
+      "checked_in_models": 59,
       "doses_in_lanes": [],
       "kernel": "generic_ode",
       "plans": "integrated (not proved affine in its state, or kept on the integrator)",
@@ -160,7 +160,7 @@
       "second_order_in_lanes": false
     }
   ],
-  "models_found": 368,
+  "models_found": 369,
   "models_not_compiled": 15,
   "passes": [
     {

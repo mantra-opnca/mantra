@@ -53,6 +53,13 @@
     ]
   },
   "random_effect_transforms": [],
+  "reads": {
+    "clocks": [],
+    "time": {
+      "read": false,
+      "units": []
+    }
+  },
   "schema_version": "mantra.model-package/v1alpha5",
   "scientific_model": "mammillary-five-compartment",
   "semantic_hash": "fa74e26bd06c757d5ce046eda751f855a4e009a02e50c876267a103db75ee8ac"
