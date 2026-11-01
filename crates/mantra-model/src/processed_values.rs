@@ -152,7 +152,9 @@ pub enum ProcessedWindow {
     },
     /// `[anchor + start_offset, anchor + end_offset]` for one selected anchor of the subject's
     /// records (`first` or `{index: n}`, in canonical order): the first 24 h after the first dose
-    /// is a `dose` anchor, `select: first`, offsets 0 and 24.
+    /// is a `dose` anchor, `select: first`, offsets 0 and 24. With `select: last` the window is cut
+    /// at every matching anchor and the value is the most recent closed one's, held until the
+    /// next closes.
     Anchored {
         anchor: TimeAnchor,
         select: AnchorSelect,
@@ -163,7 +165,9 @@ pub enum ProcessedWindow {
     },
     /// From the selected anchor to the next one that matches the same anchor: the interval after
     /// dose `n` is a `dose` anchor with `select: {index: n}`. A subject without a following anchor
-    /// has no such window and is refused by name.
+    /// has no such window and is refused by name. With `select: last`, every interval between
+    /// consecutive matching anchors: the value is the most recent closed interval's (the latest
+    /// dosing interval's AUC, trough or peak), held until the next closes.
     AnchorInterval {
         anchor: TimeAnchor,
         select: AnchorSelect,
@@ -394,7 +398,12 @@ fn finite(label: &str, what: &str, value: f64) -> Result<()> {
 
 /// The anchors a window may be cut at: a record the subject's events carry, or the state start.
 /// A record-only anchor (`previous_record`, `previous_observation`) has no fixed instant.
-fn check_anchor(label: &str, anchor: &TimeAnchor, select: &AnchorSelect) -> Result<()> {
+fn check_anchor(
+    label: &str,
+    anchor: &TimeAnchor,
+    select: &AnchorSelect,
+    rolling: bool,
+) -> Result<()> {
     if anchor.records_only() {
         return Err(refuse(
             label,
@@ -406,13 +415,16 @@ fn check_anchor(label: &str, anchor: &TimeAnchor, select: &AnchorSelect) -> Resu
     }
     match select {
         AnchorSelect::Named(AnchorSelectName::First) => Ok(()),
+        // The most recent window: re-cut at every matching anchor, the value of the latest closed
+        // one held until the next closes.
+        AnchorSelect::Named(AnchorSelectName::Last) if rolling => Ok(()),
         AnchorSelect::Index { index } if *index >= 1 => Ok(()),
         AnchorSelect::Index { .. } => Err(refuse(label, "an anchor index counts from 1")),
         AnchorSelect::Named(name) => Err(refuse(
             label,
             format!(
-                "a window's anchor is selected as `first` or `{{index: n}}`, a fixed record of the \
-                 subject; `{}` moves with the time it is read at",
+                "a window's anchor is selected as `first`, `{{index: n}}` (a fixed record of the \
+                 subject) or `last` (the most recent window); `{}` reads a later anchor",
                 match name {
                     AnchorSelectName::Last => "last",
                     AnchorSelectName::Next => "next",
@@ -464,7 +476,7 @@ pub fn validate_declaration(
             end_offset,
             ..
         } => {
-            check_anchor(label, anchor, select)?;
+            check_anchor(label, anchor, select, true)?;
             finite(label, "the window's start offset", *start_offset)?;
             finite(label, "the window's end offset", *end_offset)?;
             if end_offset <= start_offset {
@@ -478,7 +490,7 @@ pub fn validate_declaration(
             }
         }
         ProcessedWindow::AnchorInterval { anchor, select, .. } => {
-            check_anchor(label, anchor, select)?;
+            check_anchor(label, anchor, select, true)?;
         }
         ProcessedWindow::RegimenCycle {
             cycle,
@@ -590,7 +602,7 @@ fn check_regimen(label: &str, regimen: &ReferenceRegimen) -> Result<()> {
                         ),
                     ));
                 }
-                check_anchor(label, anchor, select)?;
+                check_anchor(label, anchor, select, false)?;
             }
             ReferenceDose::Declared {
                 amount,

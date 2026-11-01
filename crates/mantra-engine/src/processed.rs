@@ -180,7 +180,7 @@ pub(crate) fn resolve_window(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     value: &CompiledProcessedValue,
-) -> Result<(Window, Vec<f64>)> {
+) -> Result<Vec<(Window, Vec<f64>)>> {
     let label = value.label();
     let reader = crate::clocks::AnchorReader {
         op: "processed".into(),
@@ -194,6 +194,24 @@ pub(crate) fn resolve_window(
     };
     let last = subject.events.last().map_or(f64::NEG_INFINITY, |r| r.time);
     let mut cycle_starts = Vec::new();
+    let finish = |windows: Vec<Window>| -> Result<Vec<(Window, Vec<f64>)>> {
+        for window in &windows {
+            if !(window.start.is_finite() && window.end.is_finite() && window.end > window.start) {
+                return Err(no_anchor(&format!(
+                    "[{}, {}] is empty or reversed (two anchors at one instant are ambiguous)",
+                    window.start, window.end
+                )));
+            }
+            if window.start < subject.state_start() {
+                return Err(no_anchor(&format!(
+                    "it starts at {}, before the subject's state start {}",
+                    window.start,
+                    subject.state_start()
+                )));
+            }
+        }
+        Ok(windows.into_iter().map(|w| (w, Vec::new())).collect())
+    };
     // A window cut at the administration instant of a dose whose lag the model supplies moves
     // with the parameters: its edge would need a moving switch of the window. Refused by name.
     if let ProcessedWindow::Anchored { anchor, .. }
@@ -231,6 +249,70 @@ pub(crate) fn resolve_window(
             start_side: *start_side,
             end_side: *end_side,
         },
+        ProcessedWindow::Anchored {
+            anchor,
+            select: AnchorSelect::Named(AnchorSelectName::Last),
+            start_offset,
+            end_offset,
+            start_side,
+            end_side,
+        } => {
+            // The most recent window: one per matching anchor, each held until the next closes.
+            let instants = crate::clocks::anchor_instants(
+                model,
+                subject,
+                anchor,
+                AnchorSelect::Named(AnchorSelectName::Last),
+                &reader,
+            )?;
+            if instants.is_empty() {
+                return Err(no_anchor(&format!("it has no `{}` anchor", anchor.kind())));
+            }
+            return finish(
+                instants
+                    .iter()
+                    .map(|at| Window {
+                        start: at + start_offset,
+                        end: at + end_offset,
+                        start_side: *start_side,
+                        end_side: *end_side,
+                    })
+                    .collect(),
+            );
+        }
+        ProcessedWindow::AnchorInterval {
+            anchor,
+            select: AnchorSelect::Named(AnchorSelectName::Last),
+            start_side,
+            end_side,
+        } => {
+            // The most recent interval: one per consecutive pair of matching anchors.
+            let instants = crate::clocks::anchor_instants(
+                model,
+                subject,
+                anchor,
+                AnchorSelect::Named(AnchorSelectName::Last),
+                &reader,
+            )?;
+            if instants.len() < 2 {
+                return Err(no_anchor(&format!(
+                    "it has {} `{}` anchor(s), and an interval needs two",
+                    instants.len(),
+                    anchor.kind()
+                )));
+            }
+            return finish(
+                instants
+                    .windows(2)
+                    .map(|pair| Window {
+                        start: pair[0],
+                        end: pair[1],
+                        start_side: *start_side,
+                        end_side: *end_side,
+                    })
+                    .collect(),
+            );
+        }
         ProcessedWindow::Anchored {
             anchor,
             select,
@@ -318,20 +400,10 @@ pub(crate) fn resolve_window(
             }
         }
     };
-    if !(window.start.is_finite() && window.end.is_finite() && window.end > window.start) {
-        return Err(no_anchor(&format!(
-            "[{}, {}] is empty or reversed",
-            window.start, window.end
-        )));
-    }
-    if window.start < subject.state_start() {
-        return Err(no_anchor(&format!(
-            "it starts at {}, before the subject's state start {}",
-            window.start,
-            subject.state_start()
-        )));
-    }
-    Ok((window, cycle_starts))
+    finish(vec![window]).map(|mut windows| {
+        windows[0].1 = cycle_starts;
+        windows
+    })
 }
 
 impl<T: DualNumber> SubjectProcessed<T> {
@@ -378,73 +450,92 @@ impl<T: DualNumber> SubjectProcessed<T> {
                 fixed.insert(pv::available_slot(id), T::constant(1.0, dimension));
                 continue;
             }
-            let (window, cycle_starts) = resolve_window(model, subject, value)?;
+            let instances = resolve_window(model, subject, value)?;
             fixed.insert(pv::value_slot(id), T::constant(0.0, dimension));
             fixed.insert(pv::available_slot(id), T::constant(0.0, dimension));
             if value.quadrature.is_some() {
                 fixed.insert(pv::window_slot(id), T::constant(0.0, dimension));
-                for (time, on) in [(window.start, 1.0), (window.end, 0.0)] {
-                    breakpoints.push(SeriesCovariateBreakpoint {
-                        time,
-                        order: None,
-                        source_row: usize::MAX,
-                        id: pv::window_slot(id),
-                        value: on,
-                        stop_only: false,
-                    });
+                // The quadrature runs over the union of the instances; each reads its change.
+                let mut spans: Vec<(f64, f64)> =
+                    instances.iter().map(|(w, _)| (w.start, w.end)).collect();
+                spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+                let mut union: Vec<(f64, f64)> = Vec::new();
+                for (a, b) in spans {
+                    match union.last_mut() {
+                        Some(last) if a <= last.1 => last.1 = last.1.max(b),
+                        _ => union.push((a, b)),
+                    }
+                }
+                for (a, b) in union {
+                    for (time, on) in [(a, 1.0), (b, 0.0)] {
+                        breakpoints.push(SeriesCovariateBreakpoint {
+                            time,
+                            order: None,
+                            source_row: usize::MAX,
+                            id: pv::window_slot(id),
+                            value: on,
+                            stop_only: false,
+                        });
+                    }
                 }
             }
-            for time in [window.start, window.end]
-                .into_iter()
-                .chain(cycle_starts.iter().copied())
-            {
-                breakpoints.push(SeriesCovariateBreakpoint {
-                    time,
-                    order: None,
-                    source_row: usize::MAX,
-                    id: SemanticId(format!("{STOP}{index}")),
-                    value: index as f64,
-                    stop_only: true,
-                });
-            }
+            let first_end = instances
+                .iter()
+                .map(|(w, _)| (w.end, w.end_side))
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+                .expect("a value has a window");
             for endpoint in &value.unguarded_endpoints {
                 let endpoint_id = &model.endpoints[*endpoint].id;
                 let early = subject.events.iter().find(|record| {
                     record.endpoint.as_ref() == Some(endpoint_id)
-                        && (record.time < window.end
-                            || (record.time == window.end && window.end_side == EventSide::After))
+                        && (record.time < first_end.0
+                            || (record.time == first_end.0 && first_end.1 == EventSide::After))
                 });
                 if let Some(record) = early {
                     return Err(MantraError::Validation(format!(
                         "subject {}: the record at source row {} (time {}) reads {} through \
-                         endpoint {}, but the value is available only once its window [{}, {}] \
-                         closes; read it inside the branch of a `select` on its own \
+                         endpoint {}, but the value is available only once its window closes \
+                         (at {}); read it inside the branch of a `select` on its own \
                          `has_processed` (issue #317)",
                         subject.subject.0,
                         record.source_row,
                         record.time,
                         value.label(),
                         endpoint_id.0,
-                        window.start,
-                        window.end
+                        first_end.0
                     )));
                 }
             }
-            let acts_at_end = subject.events.iter().any(|record| {
-                record.time == window.end && !crate::ode::is_observation_like(&record.event)
-            });
-            tracked.push(Tracked {
-                index,
-                declared,
-                window,
-                before_start: None,
-                boundaries: Vec::new(),
-                acts_at_end,
-                cycle_states: Vec::new(),
-                cycle_starts,
-                open: false,
-                closed: false,
-            });
+            for (window, cycle_starts) in instances {
+                for time in [window.start, window.end]
+                    .into_iter()
+                    .chain(cycle_starts.iter().copied())
+                {
+                    breakpoints.push(SeriesCovariateBreakpoint {
+                        time,
+                        order: None,
+                        source_row: usize::MAX,
+                        id: SemanticId(format!("{STOP}{index}")),
+                        value: index as f64,
+                        stop_only: true,
+                    });
+                }
+                let acts_at_end = subject.events.iter().any(|record| {
+                    record.time == window.end && !crate::ode::is_observation_like(&record.event)
+                });
+                tracked.push(Tracked {
+                    index,
+                    declared,
+                    window,
+                    before_start: None,
+                    boundaries: Vec::new(),
+                    acts_at_end,
+                    cycle_states: Vec::new(),
+                    cycle_starts,
+                    open: false,
+                    closed: false,
+                });
+            }
         }
         crate::covariates::sort_breakpoints(breakpoints);
         Ok(Self {
@@ -564,9 +655,14 @@ impl<T: DualNumber> SubjectProcessed<T> {
             certify(&label, check, &tracked.cycle_states)?;
         }
         let length = window.end - window.start;
+        // The quadrature runs over every instance of a rolling window: an instance reads its change.
+        let change = |q: usize| match tracked.boundaries.first() {
+            Some(start) => state[q].subtract(&start.compartments[q]),
+            None => state[q].clone(),
+        };
         let carrier = match (value.class, value.quadrature) {
-            (MetricClass::Integral, Some(q)) => state[q].clone(),
-            (MetricClass::TimeWeightedAverage, Some(q)) => state[q].scale(1.0 / length),
+            (MetricClass::Integral, Some(q)) => change(q),
+            (MetricClass::TimeWeightedAverage, Some(q)) => change(q).scale(1.0 / length),
             _ => {
                 let before_start = tracked.before_start.clone();
                 let boundaries = tracked.boundaries.clone();

@@ -469,7 +469,7 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   its cumulative `integral` with its old meaning and hash; `v1alpha2` refuses one): a `processed` node is
   one `mantra metrics` metric (`mantra_model::metric_contract`, shared) of a child's output over a
   declared finite window (literal, anchored on a #303 anchor, the interval to the next anchor, a
-  certified regimen cycle), available after the window closes or as a `reference` regimen solved for the
+  certified regimen cycle; `select: last` re-cuts it at every anchor, the most recent closed one held), available after the window closes or as a `reference` regimen solved for the
   source's states alone from the state start (dependency cycles refused). Flattened it is a
   `processed_values` entry of the v1alpha5 package (`processed_values.rs`, read by `processed`/
   `has_processed`, unguarded early reads refused), evaluated inside each subject's solve

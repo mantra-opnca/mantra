@@ -241,7 +241,7 @@ fn a_value_read_before_its_window_closes_is_refused_per_subject() {
         .unwrap_err()
         .to_string();
     assert!(
-        error.contains("available only once its window [0, 24] closes"),
+        error.contains("available only once its window closes (at 24)"),
         "{error}"
     );
     let late = subject_of(vec![dose(0.0), observation(30.0, "AUC24")]);
@@ -720,4 +720,65 @@ fn a_window_edge_without_its_side_is_refused() {
     value["window"].as_object_mut().unwrap().remove("end_side");
     let error = compile(&model(vec![value])).unwrap_err().to_string();
     assert!(error.contains("end_side"), "{error}");
+}
+
+#[test]
+fn the_most_recent_interval_is_re_cut_at_every_dose_and_held_until_the_next() {
+    let interval = json!({"kind": "anchor_interval", "anchor": {"kind": "dose", "basis": "record"},
+                          "select": "last", "start_side": "after", "end_side": "before"});
+    let values = vec![
+        processed(
+            "AUCLAST",
+            json!({"kind": "integral"}),
+            interval.clone(),
+            "mg.h/L",
+        ),
+        processed(
+            "TROUGHLAST",
+            json!({"kind": "value_at_time", "time": 12.0, "event_side": "before"}),
+            interval,
+            "mg/L",
+        ),
+    ];
+    let plan = compile(&model(values)).unwrap();
+    let mut records = vec![dose(0.0), dose(12.0), dose(24.0), dose(36.0)];
+    for t in [6.0, 18.0, 30.0] {
+        records.push(observation(t, "AUCLAST"));
+        records.push(observation(t, "TROUGHLAST"));
+    }
+    let subject = subject_of(records);
+    let got = predictions(&plan, &subject);
+    let first = single_integral(0.0, 12.0);
+    let expected = [
+        // Before the first interval closes: the output's declared value.
+        -1.0,
+        -1.0,
+        // The first interval [0, 12).
+        first,
+        single(12.0),
+        // The second [12, 24): its own change of the quadrature, never the running total.
+        single_integral(12.0, 24.0) + first,
+        single(24.0) + single(12.0),
+    ];
+    for (value, want) in got.iter().zip(expected) {
+        assert_rel(*value, want, 1e-6);
+    }
+    // The second interval's AUC carries its own derivative.
+    let rows = mantra_engine::simulate_subject_with_sensitivities(
+        &plan,
+        &subject,
+        &[0.0],
+        GenericOdeSolverPolicy::default(),
+    )
+    .unwrap();
+    let h = 1e-4;
+    let at = |eta: f64| {
+        simulate_subject(&plan, &subject, &[eta], GenericOdeSolverPolicy::default()).unwrap()[4]
+            .prediction
+    };
+    assert_rel(
+        rows[4].eta_derivatives[0],
+        (at(h) - at(-h)) / (2.0 * h),
+        1e-5,
+    );
 }

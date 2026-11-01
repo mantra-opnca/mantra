@@ -107,7 +107,10 @@ value renamed under its namespace and its meaning intact.
   dose `n`), or `regimen_cycle` (cycle `k` of a declared regimen series, optionally certified by
   the #64 complete-state test at the cycle starts before it, failing by name). Both edges name the
   side of a discontinuity they sit on. `first` is the first matching record in canonical order,
-  never a row position. A window cut at the administration instant of a dose whose lag, rate or
+  never a row position. `select: last` on an anchored or interval window is the **most recent**
+  window: cut again at every matching anchor, the value is the latest closed window's (the latest
+  dosing interval's AUC, trough or peak), held until the next closes; an integral reads the
+  quadrature's change over that window. A window cut at the administration instant of a dose whose lag, rate or
   duration the model supplies would move with the parameters; it is refused by name.
 - **Availability.** `after_window`: the subject's realized metric, held from the instant the window
   closes (before every record at its end on its `before` side, after them on its `after` side).

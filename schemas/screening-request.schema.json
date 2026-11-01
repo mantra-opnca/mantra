@@ -9650,7 +9650,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "`[anchor + start_offset, anchor + end_offset]` for one selected anchor of the subject's\nrecords (`first` or `{index: n}`, in canonical order): the first 24 h after the first dose\nis a `dose` anchor, `select: first`, offsets 0 and 24.",
+          "description": "`[anchor + start_offset, anchor + end_offset]` for one selected anchor of the subject's\nrecords (`first` or `{index: n}`, in canonical order): the first 24 h after the first dose\nis a `dose` anchor, `select: first`, offsets 0 and 24. With `select: last` the window is cut\nat every matching anchor and the value is the most recent closed one's, held until the\nnext closes.",
           "properties": {
             "anchor": {
               "$ref": "#/$defs/TimeAnchor"
@@ -9690,7 +9690,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "From the selected anchor to the next one that matches the same anchor: the interval after\ndose `n` is a `dose` anchor with `select: {index: n}`. A subject without a following anchor\nhas no such window and is refused by name.",
+          "description": "From the selected anchor to the next one that matches the same anchor: the interval after\ndose `n` is a `dose` anchor with `select: {index: n}`. A subject without a following anchor\nhas no such window and is refused by name. With `select: last`, every interval between\nconsecutive matching anchors: the value is the most recent closed interval's (the latest\ndosing interval's AUC, trough or peak), held until the next closes.",
           "properties": {
             "anchor": {
               "$ref": "#/$defs/TimeAnchor"

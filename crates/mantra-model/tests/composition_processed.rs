@@ -203,8 +203,8 @@ fn declarations_are_refused_by_name() {
             "empty or reversed",
         ),
         (
-            Box::new(|n| n["window"]["select"] = json!("last")),
-            "`last` moves with the time",
+            Box::new(|n| n["window"]["select"] = json!("next")),
+            "`next` reads a later anchor",
         ),
         (
             Box::new(|n| n["window"]["anchor"] = json!({"kind": "previous_record"})),

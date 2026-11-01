@@ -619,10 +619,10 @@ fn errors() -> Vec<Value> {
         ),
         error_case(
             "a window anchored on a moving selection",
-            &["`last` moves with the time it is read at"],
+            &["`next` reads a later anchor"],
             "cmax_driven",
             |d, _| {
-                d["processing"][0]["window"]["select"] = json!("last");
+                d["processing"][0]["window"]["select"] = json!("next");
             },
         ),
         error_case(
