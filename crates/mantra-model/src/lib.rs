@@ -4682,8 +4682,12 @@ pub struct CompiledOneCompartment {
 #[derive(Debug, Clone, PartialEq)]
 pub struct CompiledOdeComponent {
     pub id: SemanticId,
+    /// The model's compartments, then one hidden quadrature compartment per integral-family
+    /// processed value (issue #317; the last `quadratures`), which no reset, route, endpoint or
+    /// steady-state certificate addresses.
     pub compartments: Vec<SemanticId>,
     pub derivatives: Vec<Expression>,
+    pub quadratures: usize,
     /// The primary dose handler: `Transit` when the component has a transit input (the
     /// single-route `transit` mode or a route set's `transit` extravascular route), `Direct`
     /// otherwise. Where each dose shape lands is [`Self::landings`], never this field alone.
@@ -4899,7 +4903,11 @@ impl CompiledComponent {
                 }
                 names
             }
-            Self::GenericOde(kernel) => kernel.compartments.iter().map(|c| c.0.clone()).collect(),
+            Self::GenericOde(kernel) => kernel.compartments
+                [..kernel.compartments.len() - kernel.quadratures]
+                .iter()
+                .map(|c| c.0.clone())
+                .collect(),
             Self::MammillaryLinear(kernel) => {
                 let mut names = vec!["central".to_string()];
                 names.extend((1..=kernel.peripherals.len()).map(|i| format!("peripheral_{i}")));
@@ -7897,6 +7905,30 @@ affine in its state ({})",
         })?;
         evaluate_expression_forward(
             &output.expression,
+            &self.individual_parameter_definitions,
+            fixed,
+            random,
+            state,
+            &mut BTreeMap::new(),
+            &mut BTreeSet::new(),
+            None,
+        )
+    }
+
+    /// The source signal of processed value `index` (issue #317) at a state, carrying the
+    /// derivatives of its inputs.
+    pub fn evaluate_processed_source<T: DualNumber>(
+        &self,
+        index: usize,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+        state: &BTreeMap<SemanticId, T>,
+    ) -> Result<T> {
+        let value = self.processed.get(index).ok_or_else(|| {
+            MantraError::Validation(format!("the plan has no processed value {index}"))
+        })?;
+        evaluate_expression_forward(
+            &value.declaration.source.expression,
             &self.individual_parameter_definitions,
             fixed,
             random,
@@ -18133,6 +18165,23 @@ declare exactly one"
                     .iter()
                     .map(|(id, expression)| (id.clone(), (*expression).clone()))
                     .collect();
+                // Issue #317: each integral-family processed value integrates its source over
+                // its window in a hidden compartment after the model's own, switched by a slot
+                // the engine sets at the window's edges.
+                let quadratures = processed_values::quadratures(self);
+                let declared_compartments = compartments;
+                let extended_compartments: Vec<SemanticId> = compartments
+                    .iter()
+                    .cloned()
+                    .chain(quadratures.iter().map(|(id, _)| id.clone()))
+                    .collect();
+                let extended_derivatives: Vec<Expression> = derivatives
+                    .iter()
+                    .cloned()
+                    .chain(quadratures.iter().map(|(_, rhs)| rhs.clone()))
+                    .collect();
+                let (compartments, derivatives) = (&extended_compartments, &extended_derivatives);
+                let has_processed = !self.processed_values.is_empty();
                 let clock_switches =
                     clock_switches::derive_clock_switches(derivatives, &owned_definitions)?;
                 let tape = build_switched_ode_tape(
@@ -18144,8 +18193,8 @@ declare exactly one"
                     self.has_lag_spread(),
                 )?;
                 let affine_state = affine_state::analyze(
-                    compartments,
-                    derivatives,
+                    declared_compartments,
+                    &derivatives[..declared_compartments.len()],
                     &definitions,
                     &landings,
                     &event_scoped_parameters,
@@ -18155,23 +18204,34 @@ declare exactly one"
                     id: id.clone(),
                     compartments: compartments.clone(),
                     derivatives: derivatives.clone(),
+                    quadratures: quadratures.len(),
                     dosing: compiled_dosing,
                     landings,
                     routes: route_table,
                     tape,
                     // A spread dose is a time-varying input the exponential has no form for
                     // (issue #303, Stage 5).
-                    backend: if affine_state.form().is_some() && !self.has_lag_spread() {
+                    backend: if affine_state.form().is_some()
+                        && !self.has_lag_spread()
+                        && !has_processed
+                    {
                         CompiledGenericOdeBackend::MatrixExponential
                     } else {
                         CompiledGenericOdeBackend::Integrator
                     },
-                    kept_on_integrator: (affine_state.form().is_some() && self.has_lag_spread())
-                        .then(|| {
+                    kept_on_integrator: if affine_state.form().is_some() && has_processed {
+                        Some(
+                            "it declares processed values, whose windows and held values the \
+integrator's event loop evaluates (issue #317)"
+                                .to_owned(),
+                        )
+                    } else {
+                        (affine_state.form().is_some() && self.has_lag_spread()).then(|| {
                             "it declares a dose lag_spread, whose spread dose is an input that \
 changes with time between events"
                                 .to_owned()
-                        }),
+                        })
+                    },
                     affine_state,
                     clock_switches,
                 })

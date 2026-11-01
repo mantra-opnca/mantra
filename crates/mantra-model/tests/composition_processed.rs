@@ -130,22 +130,30 @@ fn a_processed_node_flattens_to_a_processed_value_the_consumer_reads() {
 }
 
 #[test]
-fn a_refused_pre_window_read_is_an_unguarded_processed_leaf() {
+fn a_refused_pre_window_read_in_the_consumer_dynamics_does_not_compile() {
+    // The toxicity child reads its input in its right-hand side from the state start, where an
+    // AUC over the first 24 h has no value: without a declared value before, that is refused.
     let children = children();
-    let flattened = run(
+    let message = error(
         &document(&children, auc_first_24(json!({"kind": "refused"}))),
         &children,
-    )
-    .unwrap();
-    let json = serde_json::to_string(&flattened.package.scientific_model).unwrap();
-    assert!(json.contains(r#""op":"processed""#));
-    assert!(!json.contains(r#""op":"has_processed""#));
+    );
+    assert!(message.contains("does not compile"), "{message}");
+    assert!(
+        message.contains(
+            "processed value processing.AUC24 is read inside generic_ode dynamics without a guard"
+        ),
+        "{message}"
+    );
 }
 
 #[test]
 fn versions_keep_their_own_processing_kinds() {
     let children = children();
-    let mut legacy = document(&children, auc_first_24(json!({"kind": "refused"})));
+    let mut legacy = document(
+        &children,
+        auc_first_24(json!({"kind": "value", "value": 0.0})),
+    );
     legacy["schema_version"] = json!("mantra.model-composition/v1alpha1");
     assert!(error(&legacy, &children)
         .contains("`processed`, which mantra.model-composition/v1alpha1 does not have"));
@@ -226,12 +234,15 @@ fn declarations_are_refused_by_name() {
         ),
     ];
     for (mutate, expected) in cases {
-        let mut node = auc_first_24(json!({"kind": "refused"}));
+        let mut node = auc_first_24(json!({"kind": "value", "value": 0.0}));
         mutate(&mut node);
         let message = error(&document(&children, node), &children);
         assert!(message.contains(expected), "{expected}: {message}");
     }
-    let mut twice = document(&children, auc_first_24(json!({"kind": "refused"})));
+    let mut twice = document(
+        &children,
+        auc_first_24(json!({"kind": "value", "value": 0.0})),
+    );
     let node = twice["processing"][0].clone();
     twice["processing"].as_array_mut().unwrap().push(node);
     assert!(error(&twice, &children).contains("processing node AUC24 more than once"));

@@ -22,6 +22,7 @@ pub mod eval_counts;
 mod evidence_provenance;
 pub mod frem;
 pub mod prepared;
+mod processed;
 #[cfg(test)]
 mod step_test_support;
 mod switch_jumps;
@@ -817,7 +818,13 @@ pub fn reject_leaf_reads_without_derivative_support(
 /// silently read its first values throughout. An explicit, path-named error instead.
 pub fn reject_time_varying_inputs(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
     let clocks;
-    let what = if let Some(clock) = model.clocks.first() {
+    let what = if let Some(value) = model.processed.first() {
+        clocks = format!(
+            "{} (issue #317), set inside the subject's solve",
+            value.label()
+        );
+        Some(clocks.as_str())
+    } else if let Some(clock) = model.clocks.first() {
         clocks = format!("a clock (`{}`, issue #303)", clock.describe());
         Some(clocks.as_str())
     } else if model.reads_time {

@@ -41,9 +41,57 @@ pub fn available_slot(id: &SemanticId) -> SemanticId {
     SemanticId(format!("__processed_available::{}", id.0))
 }
 
+/// The slot holding 1 while a processed value's window is open, which switches its quadrature.
+pub fn window_slot(id: &SemanticId) -> SemanticId {
+    SemanticId(format!("__processed_window::{}", id.0))
+}
+
+/// The hidden compartment integrating a processed value's source over its window.
+pub fn quadrature_compartment(id: &SemanticId) -> SemanticId {
+    SemanticId(format!("__processed_quadrature::{}", id.0))
+}
+
+/// True for a hidden quadrature compartment: never a model state, a reset target or an output.
+pub fn is_quadrature_compartment(id: &SemanticId) -> bool {
+    id.0.starts_with("__processed_quadrature::")
+}
+
+/// True for a class whose value is read off a running quadrature of its source.
+pub fn needs_quadrature(class: MetricClass) -> bool {
+    matches!(
+        class,
+        MetricClass::Integral | MetricClass::TimeWeightedAverage | MetricClass::ClippedIntegral
+    )
+}
+
+/// The hidden compartments and right-hand sides the model's processed values need, in declared
+/// order: `d q/dt = window * source`, the window slot 1 while the window is open.
+pub fn quadratures(model: &crate::ScientificModel) -> Vec<(SemanticId, Expression)> {
+    model
+        .processed_values
+        .iter()
+        .filter(|value| metric_class(&value.metric).is_ok_and(needs_quadrature))
+        .map(|value| {
+            (
+                quadrature_compartment(&value.id),
+                Expression::Multiply {
+                    args: vec![
+                        Expression::Fixed {
+                            id: window_slot(&value.id),
+                        },
+                        value.source.expression.clone(),
+                    ],
+                },
+            )
+        })
+        .collect()
+}
+
 /// True for a processed value's slot.
 pub fn is_processed_slot(id: &SemanticId) -> bool {
-    id.0.starts_with("__processed::") || id.0.starts_with("__processed_available::")
+    id.0.starts_with("__processed::")
+        || id.0.starts_with("__processed_available::")
+        || id.0.starts_with("__processed_window::")
 }
 
 /// One processed value of a model package (issue #317).
@@ -829,6 +877,13 @@ pub struct CompiledProcessedValue {
     /// The compartments (by index) the source reads, closed under the dynamics: the subsystem a
     /// reference regimen solves.
     pub upstream_states: Vec<usize>,
+    /// The hidden quadrature compartment (an index into the compiled component's compartments)
+    /// for an integral-family metric.
+    pub quadrature: Option<usize>,
+    /// The endpoints (indices into the plan's endpoints) whose prediction or likelihood reads the
+    /// value outside a branch on its own `has_processed`: a record of one before the value is
+    /// available is refused per subject.
+    pub unguarded_endpoints: Vec<usize>,
 }
 
 impl CompiledProcessedValue {
@@ -902,6 +957,66 @@ pub fn compile(
                 .into(),
         ));
     };
+    // Where each value is read without its own guard.
+    let after_window: BTreeSet<&SemanticId> = model
+        .processed_values
+        .iter()
+        .filter(|value| matches!(value.availability, Availability::AfterWindow { .. }))
+        .map(|value| &value.id)
+        .collect();
+    let refuse_unguarded = |context: ReadContext, reads: BTreeSet<SemanticId>| -> Result<()> {
+        if let Some(id) = reads.iter().find(|id| after_window.contains(id)) {
+            return Err(MantraError::Validation(format!(
+                "processed value {} is read {} without a guard, where it has no value before its \
+                 window closes: read it inside the branch of a `select` on its own \
+                 `has_processed`, or declare the value read before (`availability.before`) \
+                 (issue #317)",
+                id.0,
+                context.describe()
+            )));
+        }
+        Ok(())
+    };
+    for derivative in derivatives {
+        refuse_unguarded(
+            ReadContext::Dynamics,
+            unguarded_reads(derivative, definitions),
+        )?;
+    }
+    let sources = |value: serde_json::Value| -> Vec<SemanticId> {
+        let mut ids = Vec::new();
+        collect_individual_sources(&value, &mut ids);
+        ids
+    };
+    let dose_json = serde_json::to_value((&model.dose_values, &model.components))
+        .map_err(|e| MantraError::Validation(format!("model does not serialize: {e}")))?;
+    for id in sources(dose_json) {
+        let read = unguarded_reads(&Expression::Individual { id }, definitions);
+        refuse_unguarded(ReadContext::Dose, read)?;
+    }
+    let mut endpoint_reads: Vec<BTreeSet<SemanticId>> = Vec::new();
+    for endpoint in &model.endpoints {
+        let mut reads = BTreeSet::new();
+        let likelihood = serde_json::to_value(&endpoint.likelihood)
+            .map_err(|e| MantraError::Validation(format!("model does not serialize: {e}")))?;
+        let mut expressions = Vec::new();
+        collect_expressions(&likelihood, &mut expressions);
+        if let crate::PredictionSource::Output { id } = &endpoint.prediction {
+            if let Some(port) = model
+                .interface
+                .as_ref()
+                .and_then(|i| i.outputs.iter().find(|o| o.id == *id))
+            {
+                expressions.push(port.expression.clone());
+            }
+        }
+        for expression in &expressions {
+            reads.extend(unguarded_reads(expression, definitions));
+        }
+        endpoint_reads.push(reads);
+    }
+    let quadrature_ids: Vec<SemanticId> =
+        quadratures(model).into_iter().map(|(id, _)| id).collect();
     let mut seen = BTreeSet::new();
     let mut compiled = Vec::new();
     for value in &model.processed_values {
@@ -965,9 +1080,21 @@ pub fn compile(
                 )));
             }
         }
+        let quadrature = quadrature_ids
+            .iter()
+            .position(|id| *id == quadrature_compartment(&value.id))
+            .map(|k| compartments.len() + k);
+        let unguarded_endpoints = endpoint_reads
+            .iter()
+            .enumerate()
+            .filter(|(_, reads)| reads.contains(&value.id))
+            .map(|(index, _)| index)
+            .collect();
         compiled.push(CompiledProcessedValue {
             declaration: value.clone(),
             class,
+            quadrature,
+            unguarded_endpoints,
             implied_time,
             upstream_states: compartments
                 .iter()
@@ -997,6 +1124,163 @@ fn collect_processed_reads(value: &serde_json::Value, out: &mut BTreeSet<Semanti
         serde_json::Value::Array(items) => items
             .iter()
             .for_each(|child| collect_processed_reads(child, out)),
+        _ => {}
+    }
+}
+
+/// Where a processed value is read, which decides when a read without its own guard is refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ReadContext {
+    /// Inside generic_ode dynamics: every instant from the state start on.
+    Dynamics,
+    /// An output or likelihood at an observation record.
+    Record,
+    /// A dose value at its dose record.
+    Dose,
+    /// An initial value at the state start and at each reset.
+    InitialState,
+}
+
+impl ReadContext {
+    pub fn describe(self) -> &'static str {
+        match self {
+            Self::Dynamics => "inside generic_ode dynamics",
+            Self::Record => "at an observation record",
+            Self::Dose => "in a dose value or an initial value",
+            Self::InitialState => "in an initial value",
+        }
+    }
+}
+
+/// The processed values `expression` reads in `context` outside a branch of a `select` on their
+/// own `has_processed` (the branch where it is 1), through individual parameters.
+pub fn unguarded_reads(
+    expression: &Expression,
+    definitions: &std::collections::BTreeMap<SemanticId, Expression>,
+) -> BTreeSet<SemanticId> {
+    let mut out = BTreeSet::new();
+    let mut visited = BTreeSet::new();
+    walk_guards(
+        expression,
+        definitions,
+        &BTreeSet::new(),
+        &mut visited,
+        &mut out,
+    );
+    out
+}
+
+fn walk_guards(
+    expression: &Expression,
+    definitions: &std::collections::BTreeMap<SemanticId, Expression>,
+    guards: &BTreeSet<SemanticId>,
+    visited: &mut BTreeSet<(SemanticId, Vec<SemanticId>)>,
+    out: &mut BTreeSet<SemanticId>,
+) {
+    match expression {
+        Expression::Processed { id } => {
+            if !guards.contains(id) {
+                out.insert(id.clone());
+            }
+        }
+        Expression::Individual { id } => {
+            if visited.insert((id.clone(), guards.iter().cloned().collect())) {
+                if let Some(definition) = definitions.get(id) {
+                    walk_guards(definition, definitions, guards, visited, out);
+                }
+            }
+        }
+        Expression::Select {
+            cmp,
+            lhs,
+            rhs,
+            then,
+            otherwise,
+            smoothing: None,
+        } => {
+            walk_guards(lhs, definitions, guards, visited, out);
+            walk_guards(rhs, definitions, guards, visited, out);
+            let with = |id: &SemanticId| {
+                let mut set = guards.clone();
+                set.insert(id.clone());
+                set
+            };
+            let (then_guards, otherwise_guards) = match guard_of(*cmp, lhs, rhs) {
+                Some((id, true)) => (with(&id), guards.clone()),
+                Some((id, false)) => (guards.clone(), with(&id)),
+                None => (guards.clone(), guards.clone()),
+            };
+            walk_guards(then, definitions, &then_guards, visited, out);
+            walk_guards(otherwise, definitions, &otherwise_guards, visited, out);
+        }
+        _ => {
+            for child in crate::clock_switches::direct_children(expression) {
+                walk_guards(&child, definitions, guards, visited, out);
+            }
+        }
+    }
+}
+
+/// The processed value a `select` condition guards and in which branch: `(id, true)` when the
+/// condition holds exactly where the value is available, `(id, false)` when exactly where not.
+fn guard_of(
+    cmp: crate::SelectComparison,
+    lhs: &Expression,
+    rhs: &Expression,
+) -> Option<(SemanticId, bool)> {
+    let (id, constant, flag_on_left) = match (lhs, rhs) {
+        (Expression::HasProcessed { id }, Expression::Constant { value }) => (id, *value, true),
+        (Expression::Constant { value }, Expression::HasProcessed { id }) => (id, *value, false),
+        _ => return None,
+    };
+    let holds = |available: f64| {
+        if flag_on_left {
+            cmp.holds(available, constant)
+        } else {
+            cmp.holds(constant, available)
+        }
+    };
+    match (holds(1.0), holds(0.0)) {
+        (true, false) => Some((id.clone(), true)),
+        (false, true) => Some((id.clone(), false)),
+        _ => None,
+    }
+}
+
+/// Every individual parameter a dose value or an initial value names (`{"source":
+/// "individual", "id": ...}`).
+fn collect_individual_sources(value: &serde_json::Value, out: &mut Vec<SemanticId>) {
+    match value {
+        serde_json::Value::Object(map) => {
+            if map.get("source").and_then(serde_json::Value::as_str) == Some("individual") {
+                if let Some(id) = map.get("id").and_then(serde_json::Value::as_str) {
+                    out.push(SemanticId(id.to_string()));
+                }
+            }
+            map.values()
+                .for_each(|child| collect_individual_sources(child, out));
+        }
+        serde_json::Value::Array(items) => items
+            .iter()
+            .for_each(|child| collect_individual_sources(child, out)),
+        _ => {}
+    }
+}
+
+/// Every outermost expression inside a serialized declaration.
+fn collect_expressions(value: &serde_json::Value, out: &mut Vec<Expression>) {
+    match value {
+        serde_json::Value::Object(map) if map.contains_key("op") => {
+            if let Ok(expression) = serde_json::from_value::<Expression>(value.clone()) {
+                out.push(expression);
+            }
+        }
+        serde_json::Value::Object(map) => map
+            .values()
+            .for_each(|child| collect_expressions(child, out)),
+        serde_json::Value::Array(items) => items
+            .iter()
+            .for_each(|child| collect_expressions(child, out)),
         _ => {}
     }
 }

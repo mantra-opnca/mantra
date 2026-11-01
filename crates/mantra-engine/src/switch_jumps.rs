@@ -491,6 +491,13 @@ pub(crate) fn lag_spread(
 /// Refuses a plan with a moving switch at an execution path that does not carry one (the
 /// occasion-aware loops, where an occasion's random effects would move the instant per occasion).
 pub(crate) fn reject(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
+    if let Some(value) = model.processed.first() {
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point} does not evaluate {} (issue #317), which only the subject-level \
+generic_ode solves carry",
+            value.label()
+        )));
+    }
     if model.has_moving_switches() {
         return Err(MantraError::Unsupported(format!(
             "{entry_point} does not carry a generic_ode switch whose instant moves with the \

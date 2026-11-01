@@ -413,109 +413,177 @@ pub(crate) fn evaluate_continuous(
     // Issue #255: one series bank per realisation, built on the first metric that needs it.
     let mut bank: Option<SeriesBank> = None;
     for spec in metrics {
-        if is_extended(spec) {
-            if bank.is_none() {
-                let scenario = sampler.scenario;
-                bank = Some(SeriesBank::build(
-                    series_specs,
+        let scenario = sampler.scenario;
+        let track = sampler.track;
+        let probability = probability_context(sampler, spec)?;
+        let output_integral = matches!(
+            numerics.integration_method,
+            IntegrationMethod::OdeOutputIntegral
+        );
+        let (mut metric, outcome) = reduce_metric(
+            sampler,
+            spec,
+            series_specs,
+            &mut bank,
+            window,
+            numerics,
+            discontinuities,
+            &inside,
+            scenario,
+            probability.as_ref(),
+            output_integral,
+        )?;
+        if track {
+            metric.sensitivity = Some(if is_extended(spec) {
+                crate::derived_metrics::sensitivity::extended_continuous(
                     sampler,
-                    window,
-                    discontinuities,
-                    scenario,
+                    spec,
+                    &metric,
+                    series_specs,
                     numerics,
-                )?);
-            }
-            let scenario = sampler.scenario;
-            let track = sampler.track;
-            let probability = probability_context(sampler, spec)?;
-            let mut metric = extended::continuous_metric(
-                bank.as_mut().expect("built above"),
-                sampler,
-                spec,
-                numerics,
-                window,
-                scenario,
-                probability.as_ref(),
-            )?;
-            if track {
-                metric.sensitivity =
-                    Some(crate::derived_metrics::sensitivity::extended_continuous(
-                        sampler,
-                        spec,
-                        &metric,
-                        series_specs,
-                        numerics,
-                        &inside,
-                        window,
-                        probability.as_ref(),
-                    )?);
-            }
-            results.push(metric);
-            continue;
-        }
-        let outcome = match &spec.kind {
-            MetricKind::Integral => match numerics.integration_method {
-                IntegrationMethod::AdaptiveProbe => primitives::integral(sampler, numerics)?,
-                IntegrationMethod::OdeOutputIntegral => sampler.output_integral(numerics)?,
-            },
-            MetricKind::TimeWeightedAverage => match numerics.integration_method {
-                IntegrationMethod::AdaptiveProbe => {
-                    primitives::time_weighted_average(sampler, numerics)?
-                }
-                IntegrationMethod::OdeOutputIntegral => {
-                    let length: f64 = sampler.segments().iter().map(Segment::length).sum();
-                    let mut outcome = sampler.output_integral(numerics)?;
-                    if length > 0.0 {
-                        outcome.value = outcome.value.map(|value| value / length);
-                    }
+                    &inside,
+                    window,
+                    probability.as_ref(),
+                )?
+            } else {
+                crate::derived_metrics::sensitivity::continuous(
+                    sampler,
+                    &spec.kind,
                     outcome
-                }
-            },
-            MetricKind::Maximum => {
-                primitives::extremum(sampler, Extremum::Maximum, None, numerics)?
-            }
-            MetricKind::Minimum => {
-                primitives::extremum(sampler, Extremum::Minimum, None, numerics)?
-            }
-            MetricKind::TimeOfMaximum { tie } => {
-                primitives::extremum(sampler, Extremum::Maximum, Some(*tie), numerics)?
-            }
-            MetricKind::TimeOfMinimum { tie } => {
-                primitives::extremum(sampler, Extremum::Minimum, Some(*tie), numerics)?
-            }
-            MetricKind::ValueAtTime { time, event_side } => {
-                value_at_time(sampler, *time, *event_side, window, &inside)?
-            }
-            MetricKind::FirstCrossing {
-                threshold,
-                direction,
-            } => primitives::first_crossing(sampler, *threshold, *direction, numerics)?,
-            MetricKind::DurationAbove {
-                threshold,
-                boundary,
-            } => primitives::duration(sampler, *threshold, true, *boundary, numerics)?,
-            MetricKind::DurationBelow {
-                threshold,
-                boundary,
-            } => primitives::duration(sampler, *threshold, false, *boundary, numerics)?,
-            _ => unreachable!("issue #255 kinds are evaluated by `extended`"),
-        };
-        let sensitivity = if sampler.track {
-            Some(crate::derived_metrics::sensitivity::continuous(
-                sampler, &spec.kind, &outcome, numerics, &inside, window,
-            )?)
-        } else {
-            None
-        };
-        let mut metric = result(spec, outcome, numerics, &inside);
-        metric.sensitivity = sensitivity;
+                        .as_ref()
+                        .expect("a v1 metric keeps the outcome it was built from"),
+                    numerics,
+                    &inside,
+                    window,
+                )?
+            });
+        }
         results.push(metric);
     }
     Ok(results)
 }
 
+/// One continuous-trajectory metric of `sampler` over `window`: the one algorithm behind a
+/// `mantra metrics` report (issues #64 and #255) and a model's processed value (issue #317),
+/// whatever reads the trajectory. `output_integral` routes an `integral` or
+/// `time_weighted_average` through the kernel's own output integration (a `KernelSampler`'s,
+/// issue #64 stage 4).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn reduce_metric(
+    sampler: &mut dyn ReduceSampler,
+    spec: &MetricSpec,
+    series_specs: &[SeriesSpec],
+    bank: &mut Option<SeriesBank>,
+    window: (f64, f64),
+    numerics: &NumericsPolicy,
+    discontinuities: &[f64],
+    inside: &[f64],
+    scenario: &SubjectEvents,
+    probability: Option<&ProbabilityContext>,
+    output_integral: bool,
+) -> Result<(MetricResult, Option<Outcome>)> {
+    if is_extended(spec) {
+        if bank.is_none() {
+            *bank = Some(SeriesBank::build(
+                series_specs,
+                sampler.as_sampler(),
+                window,
+                discontinuities,
+                scenario,
+                numerics,
+            )?);
+        }
+        return Ok((
+            extended::continuous_metric(
+                bank.as_mut().expect("built above"),
+                sampler.as_sampler(),
+                spec,
+                numerics,
+                window,
+                scenario,
+                probability,
+            )?,
+            None,
+        ));
+    }
+    let outcome = match &spec.kind {
+        MetricKind::Integral if output_integral => sampler.output_integral(numerics)?,
+        MetricKind::Integral => primitives::integral(sampler.as_sampler(), numerics)?,
+        MetricKind::TimeWeightedAverage if output_integral => {
+            let length: f64 = sampler
+                .as_sampler()
+                .segments()
+                .iter()
+                .map(Segment::length)
+                .sum();
+            let mut outcome = sampler.output_integral(numerics)?;
+            if length > 0.0 {
+                outcome.value = outcome.value.map(|value| value / length);
+            }
+            outcome
+        }
+        MetricKind::TimeWeightedAverage => {
+            primitives::time_weighted_average(sampler.as_sampler(), numerics)?
+        }
+        MetricKind::Maximum => {
+            primitives::extremum(sampler.as_sampler(), Extremum::Maximum, None, numerics)?
+        }
+        MetricKind::Minimum => {
+            primitives::extremum(sampler.as_sampler(), Extremum::Minimum, None, numerics)?
+        }
+        MetricKind::TimeOfMaximum { tie } => primitives::extremum(
+            sampler.as_sampler(),
+            Extremum::Maximum,
+            Some(*tie),
+            numerics,
+        )?,
+        MetricKind::TimeOfMinimum { tie } => primitives::extremum(
+            sampler.as_sampler(),
+            Extremum::Minimum,
+            Some(*tie),
+            numerics,
+        )?,
+        MetricKind::ValueAtTime { time, event_side } => {
+            value_at_time(sampler.as_sampler(), *time, *event_side, window, inside)?
+        }
+        MetricKind::FirstCrossing {
+            threshold,
+            direction,
+        } => primitives::first_crossing(sampler.as_sampler(), *threshold, *direction, numerics)?,
+        MetricKind::DurationAbove {
+            threshold,
+            boundary,
+        } => primitives::duration(sampler.as_sampler(), *threshold, true, *boundary, numerics)?,
+        MetricKind::DurationBelow {
+            threshold,
+            boundary,
+        } => primitives::duration(sampler.as_sampler(), *threshold, false, *boundary, numerics)?,
+        _ => unreachable!("issue #255 kinds are evaluated by `extended`"),
+    };
+    Ok((
+        result(spec, outcome.clone(), numerics, inside),
+        Some(outcome),
+    ))
+}
+
+/// A sampler the shared reducer reads: any [`Sampler`], and the kernel's own output integral
+/// where one exists.
+pub(crate) trait ReduceSampler {
+    fn as_sampler(&mut self) -> &mut dyn Sampler;
+    fn output_integral(&mut self, numerics: &NumericsPolicy) -> Result<Outcome>;
+}
+
+impl ReduceSampler for KernelSampler<'_> {
+    fn as_sampler(&mut self) -> &mut dyn Sampler {
+        self
+    }
+    fn output_integral(&mut self, numerics: &NumericsPolicy) -> Result<Outcome> {
+        KernelSampler::output_integral(self, numerics)
+    }
+}
+
 fn value_at_time(
-    sampler: &mut KernelSampler<'_>,
+    sampler: &mut dyn Sampler,
     time: f64,
     event_side: Option<EventSide>,
     window: (f64, f64),
@@ -535,7 +603,7 @@ fn value_at_time(
     }
     let side = side_of(event_side).unwrap_or(AnalysisProbeSide::After);
     let before = sampler.evaluations();
-    let value = sampler.read(&[(time, side)])?[0];
+    let value = sampler.eval(&[(time, side)])?[0];
     let finite = value.is_finite();
     Ok(Outcome {
         status: if finite {

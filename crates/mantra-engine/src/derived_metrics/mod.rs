@@ -19,7 +19,7 @@ pub mod request;
 mod sensitivity;
 mod series;
 mod summaries;
-mod trajectory;
+pub(crate) mod trajectory;
 
 pub use compute::{
     compute_derived_metrics, compute_derived_metrics_with_individual_effects,

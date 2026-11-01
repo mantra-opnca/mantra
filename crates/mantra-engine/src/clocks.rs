@@ -616,7 +616,13 @@ fn source(
                 direction: *direction,
                 select: clock.select,
                 side: clock.side,
-                instants: anchor_instants(plan, subject, anchor, clock.select, compiled)?,
+                instants: anchor_instants(
+                    plan,
+                    subject,
+                    anchor,
+                    clock.select,
+                    &AnchorReader::of(compiled),
+                )?,
             },
         },
         ClockLeaf::Nominal { .. } => Source::Nominal,
@@ -695,13 +701,31 @@ cycle period as its value, in the events' time unit (issue #303)",
     })
 }
 
+/// What reads an anchor, as its refusals name it: a clock (issue #303) or a processed value's
+/// window (issue #317).
+pub(crate) struct AnchorReader {
+    /// The reader's operation (`time_since`).
+    pub op: String,
+    /// The reader in full, for messages.
+    pub describe: String,
+}
+
+impl AnchorReader {
+    fn of(compiled: &CompiledClock) -> Self {
+        Self {
+            op: compiled.leaf.op().to_string(),
+            describe: compiled.describe(),
+        }
+    }
+}
+
 /// The instants of every record of `subject` that `anchor` matches.
-fn anchor_instants(
+pub(crate) fn anchor_instants(
     plan: &ExecutableModelPlan,
     subject: &SubjectEvents,
     anchor: &TimeAnchor,
     selection: AnchorSelect,
-    compiled: &CompiledClock,
+    compiled: &AnchorReader,
 ) -> Result<Vec<f64>> {
     let mut instants = Vec::new();
     match anchor {
@@ -759,8 +783,7 @@ fn anchor_instants(
                     return Err(MantraError::Validation(format!(
                         "`{}` anchors on a reset of compartment {}, which the model does not \
 declare (issue #303)",
-                        compiled.leaf.op(),
-                        unknown.0
+                        compiled.op, unknown.0
                     )));
                 }
             }
@@ -867,11 +890,11 @@ declare (issue #303)",
     Ok(instants)
 }
 
-fn no_rule(compiled: &CompiledClock, what: &str, block: &str) -> MantraError {
+fn no_rule(compiled: &AnchorReader, what: &str, block: &str) -> MantraError {
     MantraError::Validation(format!(
         "`{}` anchors on the start of {what}, but the model declares no {block}, whose rule is what \
 defines it (issue #303)",
-        compiled.describe()
+        compiled.describe
     ))
 }
 
@@ -904,7 +927,7 @@ fn data_lag(
     plan: &ExecutableModelPlan,
     record: &EventRecord,
     lag: Option<f64>,
-    compiled: &CompiledClock,
+    compiled: &AnchorReader,
 ) -> Result<f64> {
     match lag {
         Some(lag) => Ok(lag),
@@ -920,13 +943,13 @@ fn data_lag(
     }
 }
 
-fn model_sourced(compiled: &CompiledClock, field: &str, what: &str) -> MantraError {
+fn model_sourced(compiled: &AnchorReader, field: &str, what: &str) -> MantraError {
     MantraError::Unsupported(format!(
         "`{}` needs {what}, which the model's dose `{field}` may supply: an anchor that moves with \
 the parameters is not supported (an estimated anchor is outside issue #303); read the dose's \
 record-basis clock and compare it with the model's own `{field}` instead, a switch whose instant \
 moves with the parameters",
-        compiled.describe()
+        compiled.describe
     ))
 }
 

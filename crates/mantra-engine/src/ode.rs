@@ -4614,6 +4614,88 @@ pub(crate) struct WindowIntegral {
     pub segments: usize,
 }
 
+/// A processed value's snapshot of a `generic_ode` solve state (issue #317).
+macro_rules! processed_snapshot {
+    ($state:expr, $fixed:expr) => {
+        crate::processed::Snapshot {
+            time: $state.time,
+            compartments: $state.compartments.clone(),
+            infusion_rates: $state.infusion_rates.clone(),
+            transit_history: $state.transit_history.clone(),
+            fixed: $fixed.clone(),
+        }
+    };
+}
+
+/// A value-only branch of a `generic_ode` solve restarted from a processed value's snapshot
+/// (issue #317): the compartments at each target, by the value-only solvers the subject's own
+/// solve uses, with the snapshot's data slots held (they are constant until the next stop).
+pub(crate) fn processed_value_branch<'a>(
+    ode: &'a CompiledOdeComponent,
+    plan: &'a Rc<ExecutableModelPlan>,
+    random: &'a BTreeMap<SemanticId, ForwardValue>,
+    solver: GenericOdeSolverPolicy,
+    smooth: &'a BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+) -> impl FnMut(&crate::processed::Snapshot<ForwardValue>, &[f64]) -> Result<Vec<Vec<f64>>> + 'a {
+    let batch =
+        smooth.is_empty() && !matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. });
+    move |snapshot, targets| {
+        let start = OdeState {
+            compartments: snapshot.compartments.clone(),
+            infusion_rates: snapshot.infusion_rates.clone(),
+            transit_history: snapshot.transit_history.clone(),
+            time: snapshot.time,
+        };
+        let values =
+            |state: &OdeState| -> Vec<f64> { state.compartments.iter().map(|c| c.value).collect() };
+        let mut pending: Vec<f64> = targets
+            .iter()
+            .copied()
+            .filter(|&t| t > start.time)
+            .collect();
+        pending.dedup();
+        let mut reached: Vec<(f64, Vec<f64>)> = Vec::with_capacity(pending.len());
+        if batch && !pending.is_empty() {
+            let states = solve_ode_run_value_only(
+                ode,
+                plan,
+                &start,
+                &pending,
+                &snapshot.fixed,
+                random,
+                solver.value_only,
+                solver.tolerances,
+            )?;
+            reached.extend(pending.iter().copied().zip(states.iter().map(values)));
+        } else {
+            let mut state = start.clone();
+            for &target in &pending {
+                state = solve_ode_segment_value_only(
+                    ode,
+                    plan,
+                    &state,
+                    target,
+                    &snapshot.fixed,
+                    random,
+                    solver.value_only,
+                    solver.tolerances,
+                    smooth,
+                )?;
+                reached.push((target, values(&state)));
+            }
+        }
+        Ok(targets
+            .iter()
+            .map(|&t| {
+                reached
+                    .iter()
+                    .find(|(time, _)| *time == t)
+                    .map_or_else(|| values(&start), |(_, v)| v.clone())
+            })
+            .collect())
+    }
+}
+
 pub(crate) fn simulate_subject_ode_forward(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -4698,6 +4780,19 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
     );
     let mut jumps =
         crate::switch_jumps::Jumps::resolve(model, subject, &mut fixed, random, &mut breakpoints)?;
+    // Issue #317: the subject's processed values, evaluated inside this solve.
+    let mut processed = crate::processed::SubjectProcessed::resolve(
+        model,
+        subject,
+        &mut fixed,
+        &mut breakpoints,
+        dimension,
+        !value_only,
+    )?;
+    let processed_random: BTreeMap<SemanticId, ForwardValue> = random
+        .iter()
+        .map(|(id, v)| (id.clone(), ForwardValue::constant(v.value, 0)))
+        .collect();
     // Issue #60, Stage 3: every `Smooth`-imputed covariate the model reads, resolved once per
     // subject — a provable no-op (`resolve_subject_smooth_covariates` returns an empty map) unless
     // the model actually declares one. Threaded into every segment solve below so its RHS/
@@ -4728,6 +4823,22 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
         let events = &lowered.events;
         let mut i = 0usize;
         while i < events.len() {
+            // Issue #317: a window whose end every record there has acted on closes now.
+            if events.get(i).is_none_or(|r| r.time > state.time) {
+                for k in processed.due(state.time, true) {
+                    let mut branch =
+                        processed_value_branch(ode, &plan, &processed_random, solver, &smooth);
+                    processed.close(
+                        k,
+                        model,
+                        subject,
+                        &state.compartments,
+                        &processed_random,
+                        &mut branch,
+                        &mut fixed,
+                    )?;
+                }
+            }
             let run_start = i;
             while i < events.len()
                 && is_observation_like(&events[i].event)
@@ -4791,6 +4902,9 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                     &smooth,
                     integral.as_deref_mut(),
                 )?;
+                let before = processed
+                    .wants(state.time)
+                    .then(|| processed_snapshot!(state, fixed));
                 jumps.cross_due(
                     model,
                     &ode.compartments,
@@ -4807,6 +4921,22 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                     state.time,
                     dimension,
                 );
+                if let Some(before) = before {
+                    processed.on_stop(state.time, &before, &processed_snapshot!(state, fixed))?;
+                    for k in processed.due(state.time, false) {
+                        let mut branch =
+                            processed_value_branch(ode, &plan, &processed_random, solver, &smooth);
+                        processed.close(
+                            k,
+                            model,
+                            subject,
+                            &state.compartments,
+                            &processed_random,
+                            &mut branch,
+                            &mut fixed,
+                        )?;
+                    }
+                }
                 continue;
             }
 
@@ -4834,6 +4964,9 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                 Some(crate::dose_events::DoseSite::subject(&mut scheduler)),
                 Some((&mut jumps, &mut breakpoints)),
             )?;
+            if !is_observation_like(&record.event) && processed.wants(record.time) {
+                processed.on_action(record.time, &processed_snapshot!(state, fixed));
+            }
             push_value_prediction_or_probe(
                 &mut predictions,
                 probes.as_deref_mut(),
@@ -4870,6 +5003,22 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
     let events = &lowered.events;
     let mut i = 0usize;
     while i < events.len() {
+        // Issue #317: a window whose end every record there has acted on closes now.
+        if events.get(i).is_none_or(|r| r.time > state.time) {
+            for k in processed.due(state.time, true) {
+                let mut branch =
+                    processed_value_branch(ode, &plan, &processed_random, solver, &smooth);
+                processed.close(
+                    k,
+                    model,
+                    subject,
+                    &state.compartments,
+                    &processed_random,
+                    &mut branch,
+                    &mut fixed,
+                )?;
+            }
+        }
         let run_start = i;
         while i < events.len()
             && is_observation_like(&events[i].event)
@@ -4932,6 +5081,9 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                 solver.tolerances,
                 &smooth,
             )?;
+            let before = processed
+                .wants(state.time)
+                .then(|| processed_snapshot!(state, fixed));
             jumps.cross_due(
                 model,
                 &ode.compartments,
@@ -4948,6 +5100,22 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                 state.time,
                 dimension,
             );
+            if let Some(before) = before {
+                processed.on_stop(state.time, &before, &processed_snapshot!(state, fixed))?;
+                for k in processed.due(state.time, false) {
+                    let mut branch =
+                        processed_value_branch(ode, &plan, &processed_random, solver, &smooth);
+                    processed.close(
+                        k,
+                        model,
+                        subject,
+                        &state.compartments,
+                        &processed_random,
+                        &mut branch,
+                        &mut fixed,
+                    )?;
+                }
+            }
             continue;
         }
 
@@ -4974,6 +5142,9 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
             Some(crate::dose_events::DoseSite::subject(&mut scheduler)),
             Some((&mut jumps, &mut breakpoints)),
         )?;
+        if !is_observation_like(&record.event) && processed.wants(record.time) {
+            processed.on_action(record.time, &processed_snapshot!(state, fixed));
+        }
         // Issue #217: this single-record fallback (reached for every record once a `Smooth`-
         // imputed covariate disables the run-batching optimization above, via `smooth.is_empty()`
         // in the inner `while`'s guard — previously *every* record, observation-like or not, took
@@ -9224,6 +9395,19 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
     apply_due(&mut breakpoints, &mut fixed, state.time);
     let mut jumps =
         crate::switch_jumps::Jumps::resolve(model, subject, &mut fixed, random, &mut breakpoints)?;
+    // Issue #317: the subject's processed values, evaluated inside this solve.
+    let mut processed = crate::processed::SubjectProcessed::resolve(
+        model,
+        subject,
+        &mut fixed,
+        &mut breakpoints,
+        dimension,
+        true,
+    )?;
+    let processed_random: BTreeMap<SemanticId, ForwardValue> = random
+        .iter()
+        .map(|(id, v)| (id.clone(), ForwardValue::constant(v.value(), 0)))
+        .collect();
     // Issue #60, Stage 3 / issue #215: every `Smooth`-imputed covariate the model reads, resolved
     // once per subject — a provable no-op unless the model actually declares one. Threaded into
     // every segment solve below (`solve_ode_segment_second_order`) so its RHS/Jacobian closures
@@ -9249,6 +9433,22 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
     let events = &lowered.events;
     let mut i = 0usize;
     while i < events.len() {
+        // Issue #317: a window whose end every record there has acted on closes now.
+        if events.get(i).is_none_or(|r| r.time > state.time) {
+            for k in processed.due(state.time, true) {
+                let mut branch =
+                    processed_value_branch(ode, &plan, &processed_random, solver, &smooth);
+                processed.close(
+                    k,
+                    model,
+                    subject,
+                    &state.compartments,
+                    &processed_random,
+                    &mut branch,
+                    &mut fixed,
+                )?;
+            }
+        }
         let run_start = i;
         while i < events.len()
             && is_observation_like(&events[i].event)
@@ -9311,6 +9511,9 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
                 order,
                 &smooth,
             )?;
+            let before = processed
+                .wants(state.time)
+                .then(|| processed_snapshot!(state, fixed));
             jumps.cross_due(
                 model,
                 &ode.compartments,
@@ -9322,6 +9525,22 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
                 random,
             )?;
             apply_due(&mut breakpoints, &mut fixed, state.time);
+            if let Some(before) = before {
+                processed.on_stop(state.time, &before, &processed_snapshot!(state, fixed))?;
+                for k in processed.due(state.time, false) {
+                    let mut branch =
+                        processed_value_branch(ode, &plan, &processed_random, solver, &smooth);
+                    processed.close(
+                        k,
+                        model,
+                        subject,
+                        &state.compartments,
+                        &processed_random,
+                        &mut branch,
+                        &mut fixed,
+                    )?;
+                }
+            }
             continue;
         }
 
@@ -9463,6 +9682,9 @@ compartment (no compartment names): absorption-history state cannot be partially
                     random,
                 )?;
             }
+        }
+        if !is_observation_like(&record.event) && processed.wants(record.time) {
+            processed.on_action(record.time, &processed_snapshot!(state, fixed));
         }
         i += 1;
     }
@@ -11845,6 +12067,19 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
     apply_due(&mut breakpoints, &mut fixed, state.time);
     let mut jumps =
         crate::switch_jumps::Jumps::resolve(model, subject, &mut fixed, random, &mut breakpoints)?;
+    // Issue #317: the subject's processed values, evaluated inside this solve.
+    let mut processed = crate::processed::SubjectProcessed::resolve(
+        model,
+        subject,
+        &mut fixed,
+        &mut breakpoints,
+        dimension,
+        true,
+    )?;
+    let processed_random: BTreeMap<SemanticId, ForwardValue> = random
+        .iter()
+        .map(|(id, v)| (id.clone(), ForwardValue::constant(v.value(), 0)))
+        .collect();
     // Issue #60, Stage 3 / issue #215: every `Smooth`-imputed covariate the model reads, resolved
     // once per subject — a provable no-op unless the model actually declares one. Threaded into
     // every segment solve below (`solve_ode_segment_higher_order`) so its RHS/Jacobian closures
@@ -11863,6 +12098,22 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
     let events = &lowered.events;
     let mut i = 0usize;
     while i < events.len() {
+        // Issue #317: a window whose end every record there has acted on closes now.
+        if events.get(i).is_none_or(|r| r.time > state.time) {
+            for k in processed.due(state.time, true) {
+                let mut branch =
+                    processed_value_branch(ode, &plan, &processed_random, solver, &smooth);
+                processed.close(
+                    k,
+                    model,
+                    subject,
+                    &state.compartments,
+                    &processed_random,
+                    &mut branch,
+                    &mut fixed,
+                )?;
+            }
+        }
         let run_start = i;
         while i < events.len()
             && is_observation_like(&events[i].event)
@@ -11927,6 +12178,9 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                 solver.tolerances,
                 &smooth,
             )?;
+            let before = processed
+                .wants(state.time)
+                .then(|| processed_snapshot!(state, fixed));
             jumps.cross_due(
                 model,
                 &ode.compartments,
@@ -11938,6 +12192,22 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                 random,
             )?;
             apply_due(&mut breakpoints, &mut fixed, state.time);
+            if let Some(before) = before {
+                processed.on_stop(state.time, &before, &processed_snapshot!(state, fixed))?;
+                for k in processed.due(state.time, false) {
+                    let mut branch =
+                        processed_value_branch(ode, &plan, &processed_random, solver, &smooth);
+                    processed.close(
+                        k,
+                        model,
+                        subject,
+                        &state.compartments,
+                        &processed_random,
+                        &mut branch,
+                        &mut fixed,
+                    )?;
+                }
+            }
             continue;
         }
 
@@ -12081,6 +12351,9 @@ compartment (no compartment names): absorption-history state cannot be partially
                 )?;
             }
         }
+        if !is_observation_like(&record.event) && processed.wants(record.time) {
+            processed.on_action(record.time, &processed_snapshot!(state, fixed));
+        }
         i += 1;
     }
     crate::record_data::attach_record_data(
@@ -12094,7 +12367,7 @@ compartment (no compartment names): absorption-history state cannot be partially
 /// Whether an `EventKind` never mutates compartmental state — the condition under which
 /// `solve_ode_run_higher_order` can batch a record into a continuous multi-target integration
 /// instead of forcing a fresh solver restart (issue #112).
-fn is_observation_like(event: &EventKind) -> bool {
+pub(crate) fn is_observation_like(event: &EventKind) -> bool {
     matches!(
         event,
         EventKind::Observation { .. }
