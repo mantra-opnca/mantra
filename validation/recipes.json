@@ -1244,6 +1244,13 @@
    ],
    "seconds": 381.7
   },
+  "plotting-plotters-spike": {
+   "head": "91fd8fe3e6c216a0279ea88679bcfa71e30a612b",
+   "reports": [
+    "validation/plotting/reports/plotters_spike.json"
+   ],
+   "seconds": 1.3
+  },
   "population-prior-held-out": {
    "head": "2f5f8e3c6b923acce02604c937a78590ea2b880d",
    "reports": [

@@ -35,7 +35,7 @@ Regenerate with `python3 validation/scripts/plotting_evidence.py .` (part of `ju
 | Renders (3 themes x SVG and PNG) | 42 |
 | Byte-identical on a second render | 42 / 42 |
 | Rendering record names the file's digest | 42 / 42 |
-| MANTRA revision | a working tree based at `fb387195fe` with uncommitted changes to the code |
+| MANTRA revision | `91fd8fe3e6` |
 <!-- summary:end -->
 
 ## Figures
@@ -123,7 +123,7 @@ dependency.
 | PNG records its DPI (`pHYs`) | no | yes |
 | A 2x PNG scales the same layout | no: redrawn at pixel sizes | yes: the SVG rasterized at the DPI |
 
-Run at a working tree based at `fb387195fe` with uncommitted changes to the code.
+Run at `91fd8fe3e6`.
 <!-- plotters:end -->
 
 <!-- evidence-tier: full -->

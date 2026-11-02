@@ -6,7 +6,7 @@
     "bitmap_encoder",
     "ab_glyph"
   ],
-  "head": "fb387195fed725d6246ef401f51162eabea4dedf",
+  "head": "91fd8fe3e6c216a0279ea88679bcfa71e30a612b",
   "plotters_version": "0.3.7",
   "png_bytes_identical_across_runs": true,
   "png_has_phys_chunk": false,
@@ -22,5 +22,5 @@
   "svg_has_title": false,
   "svg_sha256": "eacb37cdf42946dc4579207224d5246e4bab32552e4ba8c3ede376b29df6d90e",
   "svg_text_elements": 37,
-  "working_tree_dirty": true
+  "working_tree_dirty": false
 }
