@@ -1,0 +1,46 @@
+{
+  "schema": "mantra.validation.objective-decomposition-overhead/v1",
+  "baseline": "497742c6",
+  "machine": {
+    "platform": "darwin",
+    "cpu_count": 14
+  },
+  "cases": {
+    "evaluate-population": {
+      "baseline": {
+        "repeats": 15,
+        "median_seconds": 0.03798012505285442,
+        "min_seconds": 0.03466737503185868,
+        "median_peak_bytes": 18481152
+      },
+      "current": {
+        "repeats": 15,
+        "median_seconds": 0.04017008398659527,
+        "min_seconds": 0.03551708394661546,
+        "median_peak_bytes": 19120128
+      },
+      "time_ratio": 1.0576606562167248,
+      "peak_ratio": 1.0345744680851063,
+      "same_objective_bits": true
+    },
+    "fit": {
+      "baseline": {
+        "repeats": 3,
+        "median_seconds": 7.2299588329624385,
+        "min_seconds": 7.122337582986802,
+        "median_peak_bytes": 225640448
+      },
+      "current": {
+        "repeats": 3,
+        "median_seconds": 7.208453416824341,
+        "min_seconds": 7.199747124919668,
+        "median_peak_bytes": 217841664
+      },
+      "time_ratio": 0.9970255133348683,
+      "peak_ratio": 0.9654371187917514,
+      "same_objective_bits": true
+    }
+  },
+  "head": "b3dc07eb1ed218447971cddc51d5176259896257",
+  "working_tree_dirty": false
+}

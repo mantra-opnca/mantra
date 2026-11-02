@@ -2,7 +2,11 @@
  {
   "script": "objective_decomposition_evidence.py",
   "args": [],
-  "write": false
+  "write": false,
+  "needs": [
+   "validation/multi_endpoint_likelihood_contributions/reports/overhead.json",
+   "validation/multi_endpoint_likelihood_contributions/reports/ferx_comparison.json"
+  ]
  },
  {
   "script": "render_adjoint_laplace.py",

@@ -136,7 +136,12 @@ case (`validation/ferx/`, issue #23's matched model) with FeRx's own likelihood 
 mode. Both reports carry the revision they ran at.
 
 <!-- generated:objective-decomposition-on-demand:begin -->
-The overhead study has not been run (`just on-demand objective-decomposition-overhead`).
+Overhead against `497742c6`, run at `b3dc07eb` (darwin, 14 cores), medians:
+
+| Command | Repeats | Before (s) | With the decomposition (s) | Time ratio | Peak memory ratio | Same objective bits |
+|:--|--:|--:|--:|--:|--:|:--|
+| evaluate-population | 15 | 0.038 | 0.040 | 1.058 | 1.035 | yes |
+| fit | 3 | 7.230 | 7.208 | 0.997 | 0.965 | yes |
 
 FeRx (`4a9510fe`) on `pkpd_two_endpoint` at 4 declared points, run at `3aa2c619`: each endpoint's term at MANTRA's joint mode, FeRx's `individual_nll` on that endpoint's records alone, its dropped `n/2 ln 2 pi` restored. Tolerance `1e-06` relative.
 

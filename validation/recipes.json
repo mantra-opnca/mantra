@@ -1201,6 +1201,14 @@
    ],
    "seconds": 193.1
   },
+  "objective-decomposition-overhead": {
+   "head": "b3dc07eb1ed218447971cddc51d5176259896257",
+   "reports": [
+    "validation/multi_endpoint_likelihood_contributions/reports/agreement.json",
+    "validation/multi_endpoint_likelihood_contributions/reports/overhead.json"
+   ],
+   "seconds": 480.0
+  },
   "occasion-first-order-k181": {
    "head": "86f876975c2c8be6712a2ffa2942783cd158756c",
    "reports": [
