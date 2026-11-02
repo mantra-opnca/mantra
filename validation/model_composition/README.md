@@ -627,7 +627,7 @@ A `mantra.model-composition/v1alpha2` composition may declare a `processed` node
 metric of a child's output, from the shared `mantra metrics` vocabulary (issues #64 and #255),
 over a declared finite window, and when a reader has it. Flattened, it is a processed value of
 the composite model (`docs/model-composition.md`), evaluated inside each subject's own solve at
-every derivative order the Laplace objective reads. Four compositions cover the window classes
+every derivative order the Laplace objective reads. Five compositions cover the window classes
 and the availabilities:
 
 - **`auc_window_driven`**: the concentration's integral over the first 24 h after the first dose
@@ -639,6 +639,12 @@ and the availabilities:
   state start. It is a model-based reference predictor, not a summary of the subject's future.
 - **`biomarker_duration_er`**: a previously flattened PKPD composition is a child; the time its
   indirect response spends below 16 over the first 72 h drives a clinical-score child.
+- **`lagged_auc_driven`**: a `generic_ode` oral PK child supplies each dose's lag,
+  `ALAG exp(ETA_ALAG)`; the integral over the 24 h after the first dose's administration drives the
+  cumulative-exposure child. Both window edges move with the lag, and the window closes exactly
+  where the third dose arrives, which moves with it: the value's derivatives carry the edges'
+  motion (`docs/model-composition.md`), and the scipy oracle differences the value in `ETA_ALAG`
+  with every dose shifted.
 
 Each is in section 3's table with a monolith written by hand: the objective, every subject's
 conditional NLL, joint gradient and Hessian, and (in the full tier) a fit agree with a gap of
@@ -654,7 +660,7 @@ nonzero vector, with its exact first-order derivatives, and every prediction of 
 derivatives by a fourth-order central difference of the scipy value) and fails above its tolerance.
 
 <!-- generated:processed-headline:begin -->
-4 of 4 processed compositions agree with the scipy oracle within its tolerances (values and predictions 1e-06, derivatives 1e-05), and 4 of 4 population objectives are bitwise equal at one thread and at eight. On the same six doses the `v1alpha1` cumulative AUC reaches 299 mg.h/L by 96 h while the windowed AUC holds at 86.2 mg.h/L from 24 h on.
+5 of 5 processed compositions agree with the scipy oracle within its tolerances (values and predictions 1e-06, derivatives 1e-05), and 5 of 5 population objectives are bitwise equal at one thread and at eight. On the same six doses the `v1alpha1` cumulative AUC reaches 299 mg.h/L by 96 h while the windowed AUC holds at 86.2 mg.h/L from 24 h on.
 <!-- generated:processed-headline:end -->
 
 <!-- generated:processed-oracle:begin -->
@@ -664,6 +670,7 @@ derivatives by a fourth-order central difference of the scipy value) and fails a
 | peak of the first dose interval | `processing.CMAX1` | `mg/L` | 30 | 4.98 | 4.32e-08 | 4.14e-08 | 1.58e-08 | 4.91e-08 | yes |
 | reference steady-state average (certified) | `processing.CAVGSS` | `mg/L` | 30 | 2.08 | 7.60e-10 | 7.67e-10 | 4.23e-10 | 4.91e-08 | yes |
 | time a nested PKPD's response is below 16 in 72 h | `processing.TBELOW` | `h` | 30 | 41.0 | 2.57e-07 | 1.42e-07 | 7.11e-08 | 3.16e-07 | yes |
+| AUC over the 24 h after the first lagged administration | `processing.AUC24L` | `mg.h/L` | 30 | 86.2 | 8.13e-12 | 7.02e-12 | 5.45e-10 | 3.42e-08 | yes |
 <!-- generated:processed-oracle:end -->
 
 The derivatives at higher orders are held by `crates/mantra-engine/tests/processed_derivatives.rs`
@@ -699,7 +706,10 @@ What is refused is section 3's error matrix (`v1alpha2` cumulative integrals, un
 anchors, estimands, nonnumeric metrics, unguarded reads, duplicates and reference dependency
 cycles), and `crates/mantra-engine/tests/processed_values.rs` per subject: a missing or ambiguous
 anchor, a value read at a record before its window closes, a metric with no value (no crossing), a
-steady state not reached, and a window whose edge moves with a model-supplied dose lag.
+steady state not reached, rolling windows that overlap, and a window edge that moves with a
+model-supplied dose lag onto a record. A window whose edges move with the lag is itself evaluated:
+the same file checks its values and lag derivatives against closed forms, and
+`processed_derivatives.rs` checks its derivatives at every order against finite differences.
 
 ## History
 

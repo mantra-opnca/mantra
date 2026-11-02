@@ -1,0 +1,66 @@
+{
+  "schema_version": "mantra.model-composition/v1alpha2",
+  "id": "lagged-auc-driven",
+  "children": [
+    {
+      "namespace": "pk",
+      "semantic_hash": "92d1ef7023c5845ceca85bc307c5f8d65b2df2b8962773a7f093174f8c638827",
+      "source": "validation/model_composition/fixtures/pk_oral_lagged.model.json"
+    },
+    {
+      "namespace": "tox",
+      "semantic_hash": "0ef07c9ec70629437a47252306b0632e5d6becb2052ee595a7b05500ee877b4e",
+      "source": "validation/model_composition/fixtures/cumulative_exposure.model.json"
+    }
+  ],
+  "processing": [
+    {
+      "kind": "processed",
+      "id": "AUC24L",
+      "from": {
+        "child": "pk",
+        "port": "CP"
+      },
+      "metric": {
+        "kind": "integral"
+      },
+      "window": {
+        "kind": "anchored",
+        "anchor": {
+          "kind": "dose",
+          "basis": "administration"
+        },
+        "select": "first",
+        "start_offset": 0.0,
+        "end_offset": 24.0,
+        "start_side": "after",
+        "end_side": "before"
+      },
+      "availability": {
+        "kind": "after_window",
+        "before": {
+          "kind": "value",
+          "value": 0.0
+        }
+      },
+      "unit": {
+        "symbol": "mg.h/L"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "child": "processing",
+        "port": "AUC24L"
+      },
+      "to": {
+        "child": "tox",
+        "port": "AUC_IN"
+      }
+    }
+  ],
+  "dosing": {
+    "child": "pk"
+  }
+}

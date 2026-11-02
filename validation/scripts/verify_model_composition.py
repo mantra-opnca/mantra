@@ -95,7 +95,7 @@ def lowering_claims(report, name):
 
 def flatten_claims(report, name):
     rows = report["rows"]
-    check(len(rows) == 11, f"{name}: eleven compositions, four of them processed (issue #317)")
+    check(len(rows) == 12, f"{name}: twelve compositions, five of them processed (issue #317)")
     for row in rows:
         label = f"{name}, {row['composition']}"
         check(row["objective"]["relative_gap"] == 0.0, f"{label}: the objective equals the monolith's")
@@ -205,8 +205,8 @@ def sequential_claims(report, name):
 def processed_claims(oracle, reference):
     """Section 6 (issue #317)."""
     name = "processed_oracle.json"
-    check(len(oracle["cases"]) == 4 and all(r["passed"] for r in reference["rows"]),
-          f"{name}: the four processed compositions agree with the scipy oracle")
+    check(len(oracle["cases"]) == 5 and all(r["passed"] for r in reference["rows"]),
+          f"{name}: the five processed compositions agree with the scipy oracle")
     check(all(c["objective"]["bitwise_equal"] for c in oracle["cases"]),
           f"{name}: every population objective is bitwise equal at one and eight threads")
     clock = oracle["clock_monolith"]

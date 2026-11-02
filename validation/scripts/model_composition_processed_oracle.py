@@ -29,13 +29,14 @@ VALUE_TOLERANCE = 1e-6
 DERIVATIVE_TOLERANCE = 1e-5
 STEP = 1e-3
 
-# Which of scipy's effects (CL, V, the downstream or response effect, the clinical effect) an
-# engine effect is, by the end of its name.
-SLOTS = {"ETA_CL": 0, "ETA_V": 1, "ETA_AUC50": 2, "ETA_EC50R": 2, "ETA_IC50": 2, "ETA_TB50": 3}
+# Which of scipy's effects (CL, V, the downstream or response effect, the clinical effect, the
+# dose lag) an engine effect is, by the end of its name.
+SLOTS = {"ETA_CL": 0, "ETA_V": 1, "ETA_AUC50": 2, "ETA_EC50R": 2, "ETA_IC50": 2, "ETA_TB50": 3,
+         "ETA_ALAG": 4}
 
 
 def scipy_eta(eta_ids, eta):
-    out = [0.0, 0.0, 0.0, 0.0]
+    out = [0.0, 0.0, 0.0, 0.0, 0.0]
     for name, value in zip(eta_ids, eta):
         out[SLOTS[name.rsplit(".", 1)[1]]] = value
     return out

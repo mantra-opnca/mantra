@@ -40,7 +40,7 @@ const REPORTS: &str = "validation/model_composition/reports";
 
 /// Composition, monolith, and whether the monolith names its ids without namespaces (section 1's
 /// disconnected pair predates the flattener's naming).
-const CASES: [(&str, &str, bool); 11] = [
+const CASES: [(&str, &str, bool); 12] = [
     (
         "disconnected_pk_biomarker",
         "disconnected_pk_biomarker",
@@ -61,14 +61,16 @@ const CASES: [(&str, &str, bool); 11] = [
         "biomarker_duration_er_monolith",
         false,
     ),
+    ("lagged_auc_driven", "lagged_auc_driven_monolith", false),
 ];
 
 /// The processed compositions (issue #317).
-const PROCESSED: [&str; 4] = [
+const PROCESSED: [&str; 5] = [
     "auc_window_driven",
     "cmax_driven",
     "cavg_ss_driven",
     "biomarker_duration_er",
+    "lagged_auc_driven",
 ];
 
 fn read(path: &str) -> Value {

@@ -31,14 +31,14 @@
           "converged": true,
           "iterations": 7,
           "objective": 1065.0515758596734,
-          "seconds": 0.595239292
+          "seconds": 0.596445333
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 7,
           "objective": 1065.0515758596734,
-          "seconds": 0.56026075
+          "seconds": 0.530402417
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -124,7 +124,7 @@
           }
         ]
       },
-      "flatten_seconds": 0.004255083,
+      "flatten_seconds": 0.003689125,
       "links": [],
       "max_relative_gap": {
         "conditional_nll": 0.0,
@@ -169,14 +169,14 @@
           "converged": true,
           "iterations": 6,
           "objective": 506.6189748783265,
-          "seconds": 0.582789334
+          "seconds": 0.590795458
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 6,
           "objective": 506.6189748783265,
-          "seconds": 0.578412625
+          "seconds": 0.568812916
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -257,7 +257,7 @@
           }
         ]
       },
-      "flatten_seconds": 0.003209625,
+      "flatten_seconds": 0.002943917,
       "links": [
         {
           "from": "pk.CP",
@@ -307,14 +307,14 @@
           "converged": true,
           "iterations": 6,
           "objective": 404.3362997868183,
-          "seconds": 1.8800920840000002
+          "seconds": 1.904696041
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 6,
           "objective": 404.3362997868183,
-          "seconds": 1.688863875
+          "seconds": 1.731415833
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -395,7 +395,7 @@
           }
         ]
       },
-      "flatten_seconds": 0.003796833,
+      "flatten_seconds": 0.003547042,
       "links": [
         {
           "from": "pk.CP",
@@ -452,14 +452,14 @@
           "converged": true,
           "iterations": 9,
           "objective": -1292.5818918264633,
-          "seconds": 2.37624225
+          "seconds": 2.3608441669999998
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 9,
           "objective": -1292.5818918264633,
-          "seconds": 2.133484625
+          "seconds": 2.12560375
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -535,7 +535,7 @@
           }
         ]
       },
-      "flatten_seconds": 0.003418166,
+      "flatten_seconds": 0.003484,
       "links": [
         {
           "from": "pk.CP",
@@ -591,7 +591,7 @@
       "endpoints": 3,
       "feedback": [],
       "fit": null,
-      "flatten_seconds": 0.004580791,
+      "flatten_seconds": 0.004599583,
       "links": [
         {
           "from": "pk.CP",
@@ -653,7 +653,7 @@
       "endpoints": 4,
       "feedback": [],
       "fit": null,
-      "flatten_seconds": 0.005750042,
+      "flatten_seconds": 0.005474792,
       "links": [
         {
           "from": "pk.CP",
@@ -711,14 +711,14 @@
           "converged": true,
           "iterations": 8,
           "objective": -78.75706409348608,
-          "seconds": 1.8934627499999999
+          "seconds": 1.867918709
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 8,
           "objective": -78.75706409348608,
-          "seconds": 1.899704042
+          "seconds": 1.9019913750000002
         },
         "objective_relative_gap": 0.0,
         "parameters": [
@@ -794,7 +794,7 @@
           }
         ]
       },
-      "flatten_seconds": 0.002830125,
+      "flatten_seconds": 0.002831083,
       "links": [
         {
           "from": "processing.AUC",
@@ -842,7 +842,7 @@
       "endpoints": 2,
       "feedback": [],
       "fit": null,
-      "flatten_seconds": 0.003805458,
+      "flatten_seconds": 0.003658459,
       "links": [
         {
           "from": "processing.AUC24",
@@ -890,7 +890,7 @@
       "endpoints": 2,
       "feedback": [],
       "fit": null,
-      "flatten_seconds": 0.003734584,
+      "flatten_seconds": 0.003861667,
       "links": [
         {
           "from": "processing.CMAX1",
@@ -938,7 +938,7 @@
       "endpoints": 2,
       "feedback": [],
       "fit": null,
-      "flatten_seconds": 0.004405875,
+      "flatten_seconds": 0.004290625,
       "links": [
         {
           "from": "processing.CAVGSS",
@@ -986,7 +986,7 @@
       "endpoints": 3,
       "feedback": [],
       "fit": null,
-      "flatten_seconds": 0.0064615,
+      "flatten_seconds": 0.006320542,
       "links": [
         {
           "from": "processing.TBELOW",
@@ -1011,6 +1011,54 @@
       ],
       "random_effects": 4,
       "states": 4,
+      "subjects": 30
+    },
+    {
+      "children": [
+        {
+          "dosing_dropped": false,
+          "inlined_individual_parameters": [],
+          "kind": "generic_ode",
+          "namespace": "pk"
+        },
+        {
+          "dosing_dropped": true,
+          "inlined_individual_parameters": [],
+          "kind": "generic_ode",
+          "namespace": "tox"
+        }
+      ],
+      "composition": "lagged_auc_driven",
+      "disconnected": [],
+      "dose_owner": "pk",
+      "endpoints": 2,
+      "feedback": [],
+      "fit": null,
+      "flatten_seconds": 0.004043083,
+      "links": [
+        {
+          "from": "processing.AUC24L",
+          "to": "tox.AUC_IN"
+        }
+      ],
+      "max_relative_gap": {
+        "conditional_nll": 0.0,
+        "gradient": 0.0,
+        "hessian": 0.0
+      },
+      "monolith": "lagged-auc-driven",
+      "objective": {
+        "flattened": 290.0997270498421,
+        "monolith": 290.0997270498421,
+        "relative_gap": 0.0
+      },
+      "omega_groups": 3,
+      "parameters": 9,
+      "processing": [
+        "processing.AUC24L"
+      ],
+      "random_effects": 4,
+      "states": 3,
       "subjects": 30
     }
   ]

@@ -46,11 +46,13 @@ const FIXTURES: &str = "validation/model_composition/fixtures";
 const REPORTS: &str = "validation/model_composition/reports";
 
 /// Composition, processed node id.
-const CASES: [(&str, &str); 4] = [
+const CASES: [(&str, &str); 5] = [
     ("auc_window_driven", "AUC24"),
     ("cmax_driven", "CMAX1"),
     ("cavg_ss_driven", "CAVGSS"),
     ("biomarker_duration_er", "TBELOW"),
+    // Both window edges move with the model's dose lag.
+    ("lagged_auc_driven", "AUC24L"),
 ];
 
 fn read(path: &str) -> Value {

@@ -373,6 +373,7 @@ COMPOSITION_LABELS = {
     "cmax_driven": "processed: the first interval's Cmax drives a response",
     "cavg_ss_driven": "processed: a reference steady-state Cavg drives a response",
     "biomarker_duration_er": "nested: a flattened PKPD's time below a threshold drives a score",
+    "lagged_auc_driven": "processed: AUC after a lagged administration drives a response",
 }
 
 
@@ -856,6 +857,7 @@ PROCESSED_LABELS = {
     "cmax_driven": "peak of the first dose interval",
     "cavg_ss_driven": "reference steady-state average (certified)",
     "biomarker_duration_er": "time a nested PKPD's response is below 16 in 72 h",
+    "lagged_auc_driven": "AUC over the 24 h after the first lagged administration",
 }
 
 
