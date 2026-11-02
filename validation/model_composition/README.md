@@ -269,7 +269,7 @@ those data:
 - an `Rtr` fit of each from the declared point, its objective and every parameter matched by id.
 
 <!-- generated:flatten-headline:begin -->
-Computed at `481abee47e` by `just model-composition-flatten-full`. 7 of 7 compositions agree with their monoliths exactly (a gap of zero) in the objective and the joint derivatives, and 7 of 7 fits reach exactly the monolith's optimum, every parameter included. 30 of 30 invalid compositions are refused with the reason they are invalid for.
+Computed at `c4277ccde7` by `just model-composition-flatten-full`. 11 of 11 compositions agree with their monoliths exactly (a gap of zero) in the objective and the joint derivatives, and 11 of 11 fits reach exactly the monolith's optimum, every parameter included. 30 of 30 invalid compositions are refused with the reason they are invalid for.
 <!-- generated:flatten-headline:end -->
 
 ![Each composition as the record describes it: children, links, processing nodes, dose owner, feedback](assets/composition_graphs.png)
@@ -283,7 +283,11 @@ Computed at `481abee47e` by `just model-composition-flatten-full`. 7 of 7 compos
 | feedback: autoinduction | 2 | 2 | yes | 3 | 8 | 3 in 2 | 2 | 0 | 0 | 0 | 0 | 9 / 9 |
 | chain of three | 3 | 2 |  | 4 | 14 | 4 in 3 | 3 | 0 | 0 | 0 | 0 | 8 / 8 |
 | chain of four | 4 | 3 |  | 5 | 17 | 5 in 4 | 4 | 0 | 0 | 0 | 0 | 11 / 11 |
-| processing: AUC drives a response | 2 | 1 |  | 4 | 8 | 3 in 2 | 2 | 0 | 0 | 0 | 0 | 9 / 9 |
+| processing: AUC drives a response | 2 | 1 |  | 4 | 8 | 3 in 2 | 2 | 0 | 0 | 0 | 0 | 8 / 8 |
+| processed: AUC over the first 24 h drives a response | 2 | 1 |  | 3 | 8 | 3 in 2 | 2 | 0 | 0 | 0 | 0 | 9 / 9 |
+| processed: the first interval's Cmax drives a response | 2 | 1 |  | 3 | 9 | 3 in 2 | 2 | 0 | 0 | 0 | 0 | 8 / 8 |
+| processed: a reference steady-state Cavg drives a response | 2 | 1 |  | 3 | 9 | 3 in 2 | 2 | 0 | 0 | 0 | 0 | 30 / 30 |
+| nested: a flattened PKPD's time below a threshold drives a score | 2 | 1 |  | 4 | 13 | 4 in 3 | 3 | 0 | 0 | 0 | 0 | 12 / 12 |
 <!-- generated:flatten-oracle:end -->
 
 **A gap of exactly zero** is the claim. A flattened composition is not an approximation of the
@@ -308,6 +312,10 @@ What each flattening did, from its record (`validation/model_composition/flatten
 | chain of three | `pk` (one compartment linear), `pd` (generic ode), `irm` (generic ode) | `pk.CP` to `pd.CP_IN`; `pd.CE` to `irm.CP_IN` |  | `pk` |  |  |
 | chain of four | `pk` (one compartment linear), `pd` (generic ode), `irm` (generic ode), `marker` (generic ode) | `pk.CP` to `pd.CP_IN`; `pd.CE` to `irm.CP_IN`; `irm.RESPONSE` to `marker.R_IN` |  | `pk` |  |  |
 | processing: AUC drives a response | `pk` (one compartment linear), `tox` (generic ode) | `processing.AUC` to `tox.AUC_IN` | `processing.AUC` | `pk` |  |  |
+| processed: AUC over the first 24 h drives a response | `pk` (one compartment linear), `tox` (generic ode) | `processing.AUC24` to `tox.AUC_IN` | `processing.AUC24` | `pk` |  |  |
+| processed: the first interval's Cmax drives a response | `pk` (one compartment linear), `er` (generic ode) | `processing.CMAX1` to `er.EXPO_IN` | `processing.CMAX1` | `pk` |  |  |
+| processed: a reference steady-state Cavg drives a response | `pk` (one compartment linear), `er` (generic ode) | `processing.CAVGSS` to `er.EXPO_IN` | `processing.CAVGSS` | `pk` |  |  |
+| nested: a flattened PKPD's time below a threshold drives a score | `inner` (generic ode), `clinical` (generic ode) | `processing.TBELOW` to `clinical.TB_IN` | `processing.TBELOW` | `inner` |  |  |
 <!-- generated:flatten-records:end -->
 
 **Every way a composition can be wrong is refused by name.** Each row mutates a valid composition
@@ -348,7 +356,7 @@ with the unit the events declare for its covariate
 | a processed node in a v1alpha1 composition | yes | validation error: processing node AUC24 is `processed`, which mantra.model-composition/v1alpha1 does not have; declare the document mantra.model-composition/v1alpha2 |
 | a processed value whose unit is not its metric's | yes | validation error: processing node CMAX1 (of pk.CP): declared in `mg.h/L`, but metric `maximum` of a source in `mg/L` is in the source's unit |
 | a reversed window | yes | validation error: processing node AUC24: the window's offsets [0, -24] from its anchor are empty or reversed |
-| a window anchored on a moving selection | yes | validation error: processing node CMAX1: a window's anchor is selected as `first` or `{index: n}`, a fixed record of the subject; `last` moves with the time it is read at |
+| a window anchored on a moving selection | yes | validation error: processing node CMAX1: a window's anchor is selected as `first`, `{index: n}` (a fixed record of the subject) or `last` (the most recent window); `next` reads a later anchor |
 | a window anchored on a record-only anchor | yes | validation error: processing node CMAX1: a window cannot be anchored on `previous_record`, which has a value only at a record |
 | a metric whose output no model input reads | yes | unsupported feature: processing node CMAX1: metric `condition_at_time` cannot be a processed value: its output is an indicator, which no model input reads without a declared typed mapping (none is defined) |
 | a noisy or sampled estimand | yes | unsupported feature: processing node CMAX1: a processed value reduces the residual-free continuous prediction; a sampled prediction or a drawn observation is a different estimand, not supported as a model input (issue #317) |

@@ -222,10 +222,10 @@
     {
       "case": "a window anchored on a moving selection",
       "expected": [
-        "`last` moves with the time it is read at"
+        "`next` reads a later anchor"
       ],
       "matched": true,
-      "message": "validation error: processing node CMAX1: a window's anchor is selected as `first` or `{index: n}`, a fixed record of the subject; `last` moves with the time it is read at",
+      "message": "validation error: processing node CMAX1: a window's anchor is selected as `first`, `{index: n}` (a fixed record of the subject) or `last` (the most recent window); `next` reads a later anchor",
       "refused": true
     },
     {

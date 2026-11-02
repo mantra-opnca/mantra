@@ -705,8 +705,9 @@ model-composition-omega-structure-full:
 # hand, through an Rtr fit of each, and the error matrix of invalid compositions. Re-flattens the
 # committed `validation/model_composition/flattened/` packages first. Writes
 # validation/model_composition/reports/flatten_oracle.json, stamped with the revision it ran at
-# (commit the code first). About two minutes in release, most of it the two chains' fits, which is
-# why it is on demand; `validation` runs the smoke slice (no chain fits) and the error matrix.
+# (commit the code first). About 25 minutes in release, most of it the fits of the processed
+# compositions (issue #317) and the two chains, which is why it is on demand; `validation` runs the
+# smoke slice (no chain or processed fits) and the error matrix.
 model-composition-flatten-full:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/model_composition_compose.py .

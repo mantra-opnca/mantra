@@ -1139,18 +1139,28 @@
    "seconds": 19.3
   },
   "model-composition-flatten-full": {
-   "head": "481abee47e03ce715093116454c278642b030291",
+   "head": "c4277ccde7d161641b993e2da1a7e20c6a4ef087",
    "reports": [
     "validation/model_composition/flattened/auc_driven.model.json",
     "validation/model_composition/flattened/auc_driven.record.json",
+    "validation/model_composition/flattened/auc_window_driven.model.json",
+    "validation/model_composition/flattened/auc_window_driven.record.json",
     "validation/model_composition/flattened/autoinduction.model.json",
     "validation/model_composition/flattened/autoinduction.record.json",
+    "validation/model_composition/flattened/biomarker_duration_er.model.json",
+    "validation/model_composition/flattened/biomarker_duration_er.record.json",
+    "validation/model_composition/flattened/cavg_ss_driven.model.json",
+    "validation/model_composition/flattened/cavg_ss_driven.record.json",
     "validation/model_composition/flattened/chain_four.model.json",
     "validation/model_composition/flattened/chain_four.record.json",
     "validation/model_composition/flattened/chain_three.model.json",
     "validation/model_composition/flattened/chain_three.record.json",
+    "validation/model_composition/flattened/cmax_driven.model.json",
+    "validation/model_composition/flattened/cmax_driven.record.json",
     "validation/model_composition/flattened/disconnected_pk_biomarker.model.json",
     "validation/model_composition/flattened/disconnected_pk_biomarker.record.json",
+    "validation/model_composition/flattened/pkpd_biomarker.model.json",
+    "validation/model_composition/flattened/pkpd_biomarker.record.json",
     "validation/model_composition/flattened/pkpd_effect_emax.model.json",
     "validation/model_composition/flattened/pkpd_effect_emax.record.json",
     "validation/model_composition/flattened/pkpd_irm.model.json",
@@ -1158,7 +1168,7 @@
     "validation/model_composition/reports/error_matrix.json",
     "validation/model_composition/reports/flatten_oracle.json"
    ],
-   "seconds": 109.9
+   "seconds": 1506.0
   },
   "model-composition-omega-structure-full": {
    "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
