@@ -130,9 +130,9 @@ fn write_new(path: &std::path::Path, bytes: &[u8], overwrite: bool) -> Result<()
 
 /// The package a fit result describes: the source package with the fitted scientific model.
 fn fitted_package(source: &model::ModelPackage, fit: &FitResult) -> Result<Vec<u8>> {
-    let mut package = source.clone();
-    package.scientific_model = fit.model.clone();
-    Ok(serde_json::to_vec_pretty(&package)?)
+    Ok(serde_json::to_vec_pretty(
+        &crate::fitted::with_fitted_model(source, &fit.model),
+    )?)
 }
 
 pub(crate) fn run(ctx: &Ctx<'_>, action: FremCommand) -> Result<Exit> {

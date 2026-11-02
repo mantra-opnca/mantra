@@ -1,0 +1,185 @@
+//! The records a predictive check compares: each observation-class record of the design with its
+//! state, value, limits and population prediction (PRED, the prediction with every random effect
+//! at its prior mean), and the simulated values of the same records in each replicate.
+
+use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
+use mantra_engine::{PredictionRecordState, SimulationReport};
+use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use std::collections::BTreeMap;
+
+/// One observation-class record of the observed design.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CheckRecord {
+    pub subject: String,
+    pub source_row: usize,
+    pub endpoint: String,
+    pub time: f64,
+    /// The population prediction at the record.
+    pub pred: f64,
+    pub state: PredictionRecordState,
+    pub value: Option<f64>,
+    pub lloq: Option<f64>,
+    pub uloq: Option<f64>,
+}
+
+/// A record's key: subject, source row and endpoint.
+pub type RecordKey = (String, usize, String);
+
+impl CheckRecord {
+    pub fn key(&self) -> RecordKey {
+        (self.subject.clone(), self.source_row, self.endpoint.clone())
+    }
+}
+
+/// Every observation-class record of `population` with its population prediction from `plan`
+/// (random effects at zero), in subject and record order. A plan whose population prediction is
+/// not the subject-level prior mean (occasion, group, mixture or FREM structure) is refused by
+/// name: there PRED would need a declared definition this check does not make.
+pub fn observed_records(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+) -> Result<Vec<CheckRecord>, String> {
+    let zero = vec![0.0; plan.eta_dimension()];
+    let mut out = Vec::new();
+    for subject in &population.subjects {
+        let predictions = mantra_engine::simulate_subject_predictions(plan, subject, &zero, policy.generic_ode_solver)
+            .map_err(|e| {
+                format!(
+                    "population predictions of subject {} (random effects at zero): {e}; a predictive \
+                     check is defined here for single-level plans, whose population prediction is that",
+                    subject.subject.0
+                )
+            })?;
+        for p in predictions {
+            out.push(CheckRecord {
+                subject: p.subject.0.clone(),
+                source_row: p.source_row,
+                endpoint: plan.endpoints[p.endpoint].id.0.clone(),
+                time: p.time,
+                pred: p.prediction,
+                state: p.record_state,
+                value: p.observation,
+                lloq: p.lloq,
+                uloq: p.uloq,
+            });
+        }
+    }
+    Ok(out)
+}
+
+/// The dose times of a subject, ascending.
+pub fn dose_times(subject: &SubjectEvents) -> Vec<f64> {
+    let mut times: Vec<f64> = subject
+        .events
+        .iter()
+        .filter(|r| {
+            matches!(
+                r.event,
+                EventKind::Dose { .. }
+                    | EventKind::BolusDose { .. }
+                    | EventKind::ExtravascularDose { .. }
+                    | EventKind::InfusionStart { .. }
+            )
+        })
+        .map(|r| r.time)
+        .collect();
+    times.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    times
+}
+
+/// What a simulated value of a record is: a value, below the declared limit, or absent (its
+/// subject's simulation failed in that replicate, or no value was drawn).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum SimulatedValue {
+    Value(f64),
+    /// Below the limit: the record's own, or the request's declared one.
+    Censored,
+    /// Above the record's own upper limit.
+    CensoredAbove,
+    Absent,
+}
+
+/// The simulated values of the design's records.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SimulatedValues {
+    /// One entry per replicate, in replicate order.
+    pub values: BTreeMap<RecordKey, Vec<SimulatedValue>>,
+    /// The replicates the simulation declares, whether or not each produced a record.
+    pub replicates: usize,
+    /// Records of a declared time grid (`simulate --sample-grid`): not of the design, left out.
+    pub grid_records: usize,
+}
+
+/// The simulated values of each record of the design. A record a replicate has no row for is
+/// `Absent` there; a time-grid record is left out and counted; any other simulated row for a
+/// record the design does not have is refused by name. A simulation that failed as a whole, or
+/// drew no random effects or no residual noise, is not a predictive distribution of the records
+/// and is refused by name.
+pub fn simulated_values(
+    report: &SimulationReport,
+    records: &[CheckRecord],
+    first_endpoint: &str,
+) -> Result<SimulatedValues, String> {
+    if let Some(failure) = &report.simulation_failure {
+        return Err(format!("the simulation failed as a whole: {failure}"));
+    }
+    let p = &report.provenance;
+    if !p.with_random_effects || !p.with_residual_noise {
+        return Err(format!(
+            "the simulation drew {}: a predictive check compares the records with their predictive \
+             distribution, which needs both random effects and residual noise",
+            match (p.with_random_effects, p.with_residual_noise) {
+                (false, false) => "neither random effects nor residual noise",
+                (false, true) => "no random effects",
+                _ => "no residual noise",
+            }
+        ));
+    }
+    let replicates = p.replicates;
+    let mut values: BTreeMap<RecordKey, Vec<SimulatedValue>> = records
+        .iter()
+        .map(|r| (r.key(), vec![SimulatedValue::Absent; replicates]))
+        .collect();
+    let mut grid_records = 0usize;
+    for r in &report.records {
+        if r.grid {
+            grid_records += 1;
+            continue;
+        }
+        let endpoint = r
+            .endpoint
+            .as_ref()
+            .map(|e| e.0.clone())
+            .unwrap_or_else(|| first_endpoint.to_string());
+        let key = (r.subject.0.clone(), r.source_row, endpoint);
+        let Some(slots) = values.get_mut(&key) else {
+            return Err(format!(
+                "the simulation has a record (subject {}, row {}, endpoint {}) the observed design does not: \
+                 the simulation is not of these events",
+                key.0, key.1, key.2
+            ));
+        };
+        let Some(slot) = slots.get_mut(r.replicate) else {
+            return Err(format!(
+                "the simulation has a record of replicate {} but declares {replicates} replicates",
+                r.replicate
+            ));
+        };
+        // The simulator re-derives each drawn value's state against its template record's own
+        // limits: a value censored there is censored here, below or above as the limit is.
+        *slot = match (r.simulated_observation, r.record_state) {
+            (Some(v), PredictionRecordState::Censored) if r.uloq.is_some_and(|u| v > u) => {
+                SimulatedValue::CensoredAbove
+            }
+            (_, PredictionRecordState::Censored) => SimulatedValue::Censored,
+            (Some(v), _) => SimulatedValue::Value(v),
+            (None, _) => SimulatedValue::Absent,
+        };
+    }
+    Ok(SimulatedValues {
+        values,
+        replicates,
+        grid_records,
+    })
+}

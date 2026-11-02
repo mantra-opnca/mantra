@@ -629,6 +629,11 @@
   "write": true
  },
  {
+  "script": "render_vpc.py",
+  "args": [],
+  "write": true
+ },
+ {
   "script": "render_project_example.py",
   "args": [],
   "write": true

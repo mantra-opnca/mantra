@@ -195,6 +195,17 @@ age band), drawn in one panel or each in a panel of its own (`--panels`). Its fi
 `occlude` (the default for one group or panels), `transparent` (outlines alone in each group's colour,
 the default for overlaid groups, which stay distinct where they cross) or `translucent`.
 
+### Visual predictive checks
+
+`mantra plot vpc SUMMARY` (`vpc.rs`) draws a `mantra vpc` summary (`docs/vpc.md`) and computes
+nothing. The outer percentiles' intervals share one colour and the median's another; each simulated
+median is dashed in its interval's colour, and the observed percentiles are ink. A layer's `opacity`
+on a mark that is not a filled region (points, lines) is the marks' own, so `--points` draws the
+compared records faint beneath. Strata are panels, or with `--overlay` one panel told apart by colour
+(a line or ribbon whose layer maps `fill` takes its group's level colour). A binless check's curves
+carry no point marks and its smoothing is one note. `--censored-fraction` draws the fraction below the
+limit, observed against the replicates' interval.
+
 ### Capabilities and extensions
 
 A builder reads a typed capability, not an artifact (`source.rs`): `OrderedSeriesSource` (series
@@ -269,7 +280,11 @@ tabulates them.
 Resolution is a chain of JSON merge patches (RFC 7396) over a base theme: built-in → project →
 plotset → plot → export settings (`mantra plot render --theme NAME|FILE --theme-patch P ...`). The
 resolved theme is checked (every colour `#rrggbb`, every role styled once, every size positive) and its
-digest, the base and each patch's digest go into the rendering's metadata.
+digest, the base and each patch's digest go into the rendering's metadata. A patch can hold one
+concern so that patches combine: `validation/plotting/fixtures/themes/` has four (`compact`,
+`bare_footer`, `large_type`, `warm_palette`), and `validation/plotting/README.md` ("Theme variants")
+draws four kinds of figure under the built-ins and under two combinations of them. A patch replaces
+an array whole (RFC 7396), so a patch to `roles` lists every role.
 
 ## 5. Footer and watermark
 
@@ -277,6 +292,11 @@ The footer caption is printed inside the canvas, so a crop of the margins keeps 
 theme lists, in its order (title and analysis, model id with a 12-character hash prefix, run, revision,
 endpoint or subject, objective, status, figure id, software), a field with no value left out, wrapped
 to the figure's width. Hiding it (`footer.visible: false`) never removes the SVG's provenance metadata.
+The notes under the panels are the theme's `notes` setting: `full` (the default), `count` (one line, how
+many notes the metadata holds) or `hidden`; a figure meant only to be traced back to its source can take
+`{"notes": "hidden"}` and a footer of `figure_id` alone as patches. Every note is in the SVG's metadata
+(`notes`, beside `rendered_notes`) whatever is printed, and an unqualified interval stays dashed on the
+mark itself.
 Display aliases replace an id on the caption only (`RenderSettings::aliases`); the metadata keeps the
 exact id. A watermark (`--watermark DRAFT`) is a presentation status drawn over the panels, never
 evidence of qualification.

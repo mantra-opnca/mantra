@@ -211,6 +211,26 @@
         }
       ]
     },
+    "NotesDisplay": {
+      "description": "How much of a figure's notes is printed under its panels. Every note is kept in the SVG's\nmetadata whatever is printed, and an interval the source did not qualify is dashed on the mark\nitself, so hiding the notes never hides a qualification.",
+      "oneOf": [
+        {
+          "const": "full",
+          "description": "Every note, wrapped to the figure's width.",
+          "type": "string"
+        },
+        {
+          "const": "count",
+          "description": "One line: how many notes the figure's metadata holds.",
+          "type": "string"
+        },
+        {
+          "const": "hidden",
+          "description": "None.",
+          "type": "string"
+        }
+      ]
+    },
     "Palettes": {
       "additionalProperties": false,
       "properties": {
@@ -506,6 +526,11 @@
     },
     "name": {
       "type": "string"
+    },
+    "notes": {
+      "$ref": "#/$defs/NotesDisplay",
+      "default": "full",
+      "description": "Absent in a theme file is `full`."
     },
     "palette": {
       "$ref": "#/$defs/Palettes"

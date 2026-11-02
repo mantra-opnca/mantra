@@ -169,6 +169,119 @@ def accessibility(binary):
     return out
 
 
+# --- Theme variants: one theme contract over every figure ---------------------------------------
+
+# A variant is a built-in theme and the merge patches applied to it in order
+# (`validation/plotting/fixtures/themes/`). Each concern is its own patch, so they compose.
+VARIANTS = [
+    ("light", "light", [], "built-in default"),
+    ("dark", "dark", [], "built-in"),
+    ("print", "print", [], "built-in, greys only"),
+    ("journal", "light", ["compact", "bare_footer"], "small type, no grid, legend below; footer trimmed to "
+     "what traces the figure, notes and watermark off"),
+    ("slides", "light", ["large_type", "warm_palette"], "large type and thick lines, legend below, notes "
+     "counted; a warm background and Paul Tol's palette"),
+]
+# Different kinds of figure: lines and points with a legend, intervals with half-eyes and long notes,
+# a diverging fill, and filled densities.
+VARIANT_FIGURES = [
+    ("observations", "validation/plotting/figures/observations.figure.json"),
+    ("forest_relative", "validation/plotting/catalog/forest_relative.figure.json"),
+    ("tiles", "validation/plotting/catalog/tiles.figure.json"),
+    ("ridgeline_first_vs_steady", None),
+]
+
+
+def svg_metadata(svg):
+    text = svg.decode()
+    start = text.index("<![CDATA[", text.index('<metadata id="mantra-provenance">')) + len("<![CDATA[")
+    end = text.index("]]></metadata>", start)
+    return json.loads(text[start:end].replace("]]]]><![CDATA[>", "]]>"))
+
+
+def svg_escape(text):
+    return (text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            .replace('"', "&quot;").replace("'", "&#39;"))
+
+
+def printed_notes(svg, notes):
+    """The notes whose opening words are drawn as text, outside the metadata."""
+    text = svg.decode()
+    start = text.index('<metadata id="mantra-provenance">')
+    body = text[:start] + text[text.index("</metadata>", start):]
+    return sum(1 for n in notes if f">{svg_escape(n[:16])}" in body)
+
+
+def variants(binary, root, layer, scratch):
+    themes_dir = layer / "fixtures" / "themes"
+    out = []
+    for name, base, patches, description in VARIANTS:
+        patch_args = []
+        for p in patches:
+            patch_args += ["--theme-patch", str((themes_dir / f"{p}.json").relative_to(root))]
+        renders = []
+        for figure, spec in VARIANT_FIGURES:
+            spec = spec or str(scratch / f"{figure}.figure.json")
+            size = ["--width", "720", "--height", "860"] if figure.startswith("ridgeline") else []
+            common = ["plot", "render", spec, *size, "--theme", base, *patch_args,
+                      "--status", "draft", "--watermark", "DRAFT"]
+            svg_path = scratch / f"v-{name}-{figure}.svg"
+            png_path = layer / "assets" / f"theme_{name}_{figure}.png"
+            svg_record = json.loads(run(binary, *common, "--format", "svg", "--output", str(svg_path)))
+            png_record = json.loads(run(binary, *common, "--format", "png", "--output", str(png_path)))
+            svg = svg_path.read_bytes()
+            metadata = svg_metadata(svg)
+            renders.append({
+                "figure": figure,
+                "title": json.loads(Path(spec).read_text())["title"],
+                "figure_digest": svg_record["figure_digest"],
+                "theme_digest": svg_record["theme_digest"],
+                "png_theme_digest": png_record["theme_digest"],
+                "png_bytes": png_record["byte_size"],
+                "notes_in_metadata": len(metadata["notes"]),
+                "printed_notes": printed_notes(svg, metadata["notes"]),
+                "counted_notes": "in the figure&#39;s metadata" in svg.decode(),
+                "metadata_patches": len(metadata["theme"]["patches"]),
+                "metadata_base": metadata["theme"]["base"],
+                "footer": metadata["footer"],
+            })
+        out.append({"name": name, "base": base, "patches": patches, "description": description,
+                    "renders": renders})
+    return out
+
+
+def variant_failures(theme_variants):
+    failures = []
+    digests = {v["name"]: {r["theme_digest"] for r in v["renders"]} for v in theme_variants}
+    for name, ds in digests.items():
+        if len(ds) != 1:
+            failures.append(f"variant {name}: one theme resolved to {len(ds)} digests")
+    if len({d for ds in digests.values() for d in ds}) != len(theme_variants):
+        failures.append("two theme variants resolve to the same theme")
+    for figure, _ in VARIANT_FIGURES:
+        rows = [r for v in theme_variants for r in v["renders"] if r["figure"] == figure]
+        if len({r["figure_digest"] for r in rows}) != 1:
+            failures.append(f"{figure}: a theme changed the figure's digest")
+        if len({r["notes_in_metadata"] for r in rows}) != 1:
+            failures.append(f"{figure}: a theme changed the notes the metadata keeps")
+    for v in theme_variants:
+        for r in v["renders"]:
+            if r["png_theme_digest"] != r["theme_digest"]:
+                failures.append(f"{v['name']} {r['figure']}: the PNG and SVG resolved different themes")
+            if r["metadata_patches"] != len(v["patches"]) or r["metadata_base"] != v["base"]:
+                failures.append(f"{v['name']} {r['figure']}: the metadata does not name the theme's base and patches")
+            hidden = v["name"] == "journal"
+            counted = v["name"] == "slides"
+            expected = 0 if hidden or counted else r["notes_in_metadata"]
+            if r["printed_notes"] != expected:
+                failures.append(f"{v['name']} {r['figure']}: {r['printed_notes']} of {r['notes_in_metadata']} notes printed")
+            if r["counted_notes"] != (counted and r["notes_in_metadata"] > 0):
+                failures.append(f"{v['name']} {r['figure']}: the note count line is {'missing' if counted else 'printed'}")
+    if not any(r["notes_in_metadata"] for v in theme_variants for r in v["renders"] if v["name"] == "journal"):
+        failures.append("no journal figure has a note for the metadata to keep")
+    return failures
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -272,6 +385,7 @@ def main():
                 "renders": renders,
                 "identical": identical,
             })
+        theme_variants = variants(binary, root, layer, scratch)
         # The v1alpha1 fixture, read through the migration.
         old = "validation/project/fixtures/plot_spec_event_timeline.v1alpha1.json"
         migrated_path = scratch / "migrated.json"
@@ -291,6 +405,7 @@ def main():
         },
         "themes": THEMES,
         "catalog": catalog,
+        "theme_variants": theme_variants,
         "accessibility": accessibility(binary),
     }
     evidence_provenance.stamp(report, root)
@@ -314,6 +429,7 @@ def main():
             failures.append(f"theme {a['theme']} misses a WCAG contrast minimum")
         if a["cvd_minimum_delta_e"] is not None and a["cvd_minimum_delta_e"] < 15.0:
             failures.append(f"theme {a['theme']}: palette colours closer than ΔE 15 under simulated CVD")
+    failures += variant_failures(theme_variants)
     if not report["migration"]["valid"] or report["migration"]["migrated_schema_version"] != "mantra.plot-spec/v1alpha2":
         failures.append("the v1alpha1 fixture does not migrate")
     (layer / "reports" / "plotting.json").write_bytes((json.dumps(report, indent=2, sort_keys=True) + "\n").encode())

@@ -1,0 +1,26 @@
+{
+  "typography": {
+    "title": 22.0,
+    "axis_title": 17.0,
+    "tick": 14.0,
+    "legend": 15.0,
+    "strip": 15.0,
+    "note": 13.0,
+    "footer": 11.0
+  },
+  "lines": {
+    "axis": 1.6,
+    "grid": 0.9,
+    "data": 2.8,
+    "reference": 1.6,
+    "interval": 2.0
+  },
+  "spacing": {
+    "margin": 20.0,
+    "panel_gap": 20.0,
+    "legend_gap": 22.0,
+    "marker_size": 9.0
+  },
+  "notes": "count",
+  "legend": "bottom"
+}

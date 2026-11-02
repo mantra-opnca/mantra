@@ -1,0 +1,8 @@
+{
+  "colors": {"background": "#FBF7EF", "panel": "#FFFFFF", "grid": "#EAE3D6", "strip_background": "#EFE6D6"},
+  "palette": {
+    "qualitative": ["#222222", "#4477AA", "#CC3311", "#228833", "#AA3377", "#666666"],
+    "diverging": ["#CC3311", "#EE9977", "#F7F7F7", "#77AADD", "#004488"]
+  },
+  "interval_opacity": 0.3
+}

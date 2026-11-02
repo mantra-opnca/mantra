@@ -17,6 +17,33 @@
       ],
       "type": "object"
     },
+    "FittedEstimates": {
+      "additionalProperties": false,
+      "description": "The fit a simulation's package took its values from: the estimates' digest, and the run\nbundle they were read from where they came from one.",
+      "properties": {
+        "bundle_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "digest": {
+          "description": "`sha256:<hex>` of the estimates file's bytes.",
+          "type": "string"
+        },
+        "objective": {
+          "description": "The objective the estimates are of.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "digest"
+      ],
+      "type": "object"
+    },
     "FremSimulationExperiment": {
       "description": "Which experiment a FREM simulation runs (issue #212). Neither is a default: the two answer\ndifferent questions, and a report always says which it is.",
       "oneOf": [
@@ -296,6 +323,17 @@
         "execution": {
           "$ref": "#/$defs/ExecutionProvenance",
           "description": "The numerical mode and reduction order the records were computed under (issue #17)."
+        },
+        "fitted_estimates": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FittedEstimates"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The fit whose estimates the simulated package carries (`simulate --fit`, issue #87)."
         },
         "replicates": {
           "format": "uint",

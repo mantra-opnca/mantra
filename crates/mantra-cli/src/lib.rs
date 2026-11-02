@@ -12,6 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub mod decomposition_cli;
+mod fitted;
 pub mod frem_cli;
 pub mod jobs_cli;
 pub mod model_cli;
@@ -19,6 +20,7 @@ pub mod plot_cli;
 pub mod prior_cli;
 pub mod progress;
 pub mod project_cli;
+mod vpc_cli;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -161,6 +163,7 @@ impl Command {
             Command::Diagnostics { output, .. } => ("diagnostics", output.is_none()),
             Command::Information { output, .. } => ("information", output.is_none()),
             Command::Decode { output, .. } => ("decode", output.is_none()),
+            Command::Vpc { output, .. } => ("vpc", output.is_none()),
             Command::Classify { output, .. } => ("classify", output.is_none()),
             Command::Geometry { output, .. } => ("geometry", output.is_none()),
             Command::LaplaceAdequacy { output, .. } => ("laplace-adequacy", output.is_none()),
@@ -838,6 +841,11 @@ enum Command {
         threads: Option<usize>,
         #[arg(long)]
         capture_failures: bool,
+        /// Simulate the fitted model: a fit result (`estimates.json`) or a fit's run bundle,
+        /// verified, whose estimates replace the package's values (issue #87). A bundle fitted
+        /// from another package is refused; the report records the estimates' digest and bundle.
+        #[arg(long, value_name = "FIT")]
+        fit: Option<PathBuf>,
         /// Sample every subject beyond the design's records on a time grid `START:END:STEP`
         /// (issue #87): each grid time a missing record of the design, simulated with residual
         /// noise on a stream of its own and marked `grid` in the report, which records the grid.
@@ -1109,6 +1117,33 @@ enum Command {
         seed: u64,
         #[arg(long)]
         matrix_free_check: bool,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// A visual predictive check (issue #87, `docs/vpc.md`): the observed records against a
+    /// simulation of the fitted model on the same design, binned, stratified and corrected as a
+    /// `mantra.vpc-request/v1alpha1` declares, every denominator kept. Reads artifacts only: make
+    /// the simulation with `mantra simulate MODEL EVENTS --fit FIT --replicates N --seed S`.
+    /// Draw it with `mantra plot vpc`.
+    Vpc {
+        model: PathBuf,
+        events: PathBuf,
+        /// The fit: a fit result (`estimates.json`) or a fit's run bundle.
+        #[arg(long)]
+        fit: PathBuf,
+        /// The simulation of the fitted model on these events: a report or a run bundle, with or
+        /// without parameter uncertainty.
+        #[arg(long)]
+        simulation: PathBuf,
+        /// The `mantra.vpc-request/v1alpha1`.
+        #[arg(long)]
+        request: PathBuf,
+        /// A reference-corrected check's reference dataset, record-matched to the events.
+        #[arg(long)]
+        reference_events: Option<PathBuf>,
+        /// A simulation of the fitted model on the reference dataset (the variability correction).
+        #[arg(long)]
+        reference_simulation: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -1970,8 +2005,7 @@ fn resolve_attempt_seeds(
             "the seed from attempt {attempt} declares estimates {declared}, but the attempt \
              recorded {digest}"
         );
-        let mut seeded = package.clone();
-        seeded.scientific_model = fitted.model;
+        let seeded = fitted::with_fitted_model(package, &fitted.model);
         let plan = seeded.compile().map_err(anyhow::Error::msg)?;
         injection.seed.values = fit::global_search::seed_values_at(&plan, population, &labels)
             .map_err(anyhow::Error::msg)?;
@@ -2874,6 +2908,20 @@ PFIM; issue #49)",
             contract_schema::<plot::RenderRecord>(plot::PLOT_RENDER_SCHEMA, "MANTRA plot rendering record")?,
         ),
         (
+            "vpc-request.schema.json",
+            contract_schema::<mantra_api::predictive_check::vpc::VpcRequest>(
+                mantra_api::predictive_check::vpc::VPC_REQUEST_SCHEMA,
+                "MANTRA visual predictive check request",
+            )?,
+        ),
+        (
+            "vpc-summary.schema.json",
+            contract_schema::<mantra_api::predictive_check::vpc::VpcSummary>(
+                mantra_api::predictive_check::vpc::VPC_SUMMARY_SCHEMA,
+                "MANTRA visual predictive check summary",
+            )?,
+        ),
+        (
             "fit-pipeline-request.schema.json",
             contract_schema::<fit::pipeline::PipelineRequest>(
                 fit::pipeline::FIT_PIPELINE_REQUEST_SCHEMA,
@@ -2967,7 +3015,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 66] = [
+        let cases: [(&str, &[&str]); 68] = [
             (
                 "model-package.schema.json",
                 &[
@@ -3282,6 +3330,20 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             ),
             ("plot-theme.schema.json", &["validation/plotting/fixtures/theme_light.json"]),
             ("plot-render.schema.json", &["validation/plotting/fixtures/render_record.json"]),
+            (
+                "vpc-request.schema.json",
+                &[
+                    "validation/vpc/fixtures/requests/vpc.json",
+                    "validation/vpc/fixtures/requests/rcvpc_variability.json",
+                ],
+            ),
+            (
+                "vpc-summary.schema.json",
+                &[
+                    "validation/vpc/reports/summaries/stratified.json",
+                    "validation/vpc/reports/summaries/pcvpc.json",
+                ],
+            ),
             (
                 "step-analysis.schema.json",
                 &["validation/project/fixtures/store/steps/step-001/source/analysis.json"],
@@ -4183,6 +4245,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             allow_unqualified_parameter_uncertainty,
             threads,
             capture_failures,
+            fit: fit_path,
             sample_grid,
             sample_grid_endpoint,
             held_request,
@@ -4204,6 +4267,13 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 "--held-request is not yet supported together with --parameter-uncertainty-report"
             );
             let (package, population) = ctx.load(&source, &events)?;
+            let (package, fitted_estimates) = match &fit_path {
+                Some(path) => {
+                    let (package, record) = fitted::apply_fit(&package, path)?;
+                    (package, Some(record))
+                }
+                None => (package, None),
+            };
             let plan = ctx.compile_checked(&package, &population)?;
             let _phase = ctx.progress.phase("simulation");
             let (plan, _held_request_document) =
@@ -4242,7 +4312,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                         },
                         allow_unqualified_parameter_uncertainty,
                     };
-                    let report = fit::simulate_occasion_population_with_uncertainty_report(
+                    let mut report = fit::simulate_occasion_population_with_uncertainty_report(
                         &package,
                         &population,
                         &policy,
@@ -4250,6 +4320,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                         &uncertainty,
                     )
                     .map_err(anyhow::Error::msg)?;
+                    report.simulation.provenance.fitted_estimates = fitted_estimates.clone();
                     let artifacts = vec![
                         SimulateBundleArtifact {
                             name: "configuration",
@@ -4298,7 +4369,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                         },
                         allow_unqualified_parameter_uncertainty,
                     };
-                    let report = fit::simulate_population_with_uncertainty_report(
+                    let mut report = fit::simulate_population_with_uncertainty_report(
                         &package,
                         &population,
                         &policy,
@@ -4306,6 +4377,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                         &uncertainty,
                     )
                     .map_err(anyhow::Error::msg)?;
+                    report.simulation.provenance.fitted_estimates = fitted_estimates.clone();
                     let artifacts = vec![
                         SimulateBundleArtifact {
                             name: "configuration",
@@ -4427,6 +4499,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 };
                 let mut report = report;
                 report.provenance.sample_grid = sample_grid;
+                report.provenance.fitted_estimates = fitted_estimates.clone();
                 ctx.progress
                     .failures("failed_simulation_tasks", report.failures.len());
                 if output.is_some() || bundle.is_none() {
@@ -5013,7 +5086,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                         exploration_request.marginal_approximation,
                         "mantra explore",
                     )?;
-                    package.scientific_model = fitted.model;
+                    package = fitted::with_fitted_model(&package, &fitted.model);
                 }
                 (explore::AnchorSpec::FitReport, None) => {
                     anyhow::bail!("request anchor.kind = fit_report requires --fit-report")
@@ -5150,7 +5223,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                         .marginal_approximation
                         .as_ref()
                         .map(|d| d.objective_name.clone());
-                    package.scientific_model = fitted.model;
+                    package = fitted::with_fitted_model(&package, &fitted.model);
                     "fit_report"
                 }
                 (explore::AnchorSpec::FitReport, None) => {
@@ -5602,7 +5675,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             let (mut package, population) = ctx.load(&source, &events)?;
             if let Some(path) = fit_result {
                 let fitted: fit::FitResult = read_fit_result(&path)?;
-                package.scientific_model = fitted.model;
+                package = fitted::with_fitted_model(&package, &fitted.model);
             }
             let plan = ctx.compile_checked(&package, &population)?;
             let _phase = ctx.progress.phase("evaluation");
@@ -7363,6 +7436,29 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
         Command::Frem { action } => return frem_cli::run(ctx, action),
         Command::Prior { action } => return prior_cli::run(ctx, action),
         Command::Plot { action } => return plot_cli::run(ctx, action),
+        Command::Vpc {
+            model,
+            events,
+            fit,
+            simulation,
+            request,
+            reference_events,
+            reference_simulation,
+            output,
+        } => vpc_cli::run(
+            ctx,
+            vpc_cli::VpcArgs {
+                model,
+                events,
+                fit,
+                simulation,
+                request,
+                reference_events,
+                reference_simulation,
+                generic_ode_solver,
+                output,
+            },
+        )?,
         Command::Job { action } => return jobs_cli::run(ctx, action),
         Command::SuperviseJob { job_dir } => return jobs_cli::supervise(ctx, &job_dir),
     }

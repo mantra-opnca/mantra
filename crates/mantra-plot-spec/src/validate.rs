@@ -266,6 +266,12 @@ impl Figure {
                     "a fill and an outline both fully transparent draw nothing",
                 ));
             }
+            if layer.opacity == Some(0.0) && !layer.geom.is_region() {
+                out.push(problem(
+                    format!("{path}.opacity"),
+                    "a mark that is not a filled region has nothing but its stroke: fully transparent, it draws nothing",
+                ));
+            }
             if layer.occlude && layer.opacity == Some(0.0) {
                 out.push(problem(
                     &path,

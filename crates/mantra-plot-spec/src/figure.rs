@@ -226,6 +226,14 @@ pub enum Geom {
 }
 
 impl Geom {
+    /// A filled region: its `opacity` is the fill's, and it can take an outline opacity.
+    pub fn is_region(&self) -> bool {
+        matches!(
+            self,
+            Self::Polygon | Self::Ribbon | Self::Area { .. } | Self::Bar { .. } | Self::Rect
+        )
+    }
+
     pub fn name(&self) -> &'static str {
         match self {
             Self::Point => "point",
@@ -469,9 +477,10 @@ pub struct Layer {
     /// The position adjustment its offsets record (`jitter` with its seed and width, `dodge`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub position: Option<PositionRecord>,
-    /// The fill opacity of a filled geometry (polygon, ribbon, area, bar, rectangle), in (0, 1],
+    /// The fill opacity of a filled geometry (polygon, ribbon, area, bar, rectangle), in [0, 1],
     /// where the layer declares one: near-opaque ridges hide the ones behind them, overlaid groups
-    /// show through each other.
+    /// show through each other. On any other mark (points, lines) the marks' own opacity, in
+    /// (0, 1]: records drawn faint beneath the statistics formed from them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub opacity: Option<f64>,
     /// Filled regions are painted with the panel's own colour and outlined in the layer's (or the

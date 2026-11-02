@@ -1,0 +1,325 @@
+{
+  "schema": "mantra.validation/vpc-r-comparison/v1",
+  "versions": {
+    "vpc": "1.2.4",
+    "quantreg": "6.1",
+    "R": "R version 4.6.1 (2026-06-24)"
+  },
+  "edges": [
+    0.0,
+    0.375,
+    0.75,
+    1.25,
+    1.75,
+    2.5,
+    3.5,
+    5.0,
+    7.0,
+    10.0,
+    18.0,
+    25.0
+  ],
+  "binned": [
+    {
+      "check": "vpc",
+      "bins": 11,
+      "bins_compared": 11,
+      "statistics": 123,
+      "largest_relative_gap": 4.472096575095644e-15,
+      "mismatches": [],
+      "simulated_in_censored_bins": [
+        {
+          "statistic": "bin 10 q5.low",
+          "mantra": null,
+          "vpc": -0.0332248292477156
+        },
+        {
+          "statistic": "bin 10 q5.med",
+          "mantra": null,
+          "vpc": -0.0185129071657985
+        },
+        {
+          "statistic": "bin 10 q5.up",
+          "mantra": null,
+          "vpc": -0.00345162883907551
+        },
+        {
+          "statistic": "bin 10 q50.low",
+          "mantra": 0.05028193292958795,
+          "vpc": 0.0148465683028636
+        },
+        {
+          "statistic": "bin 10 q50.med",
+          "mantra": 0.0544699824863269,
+          "vpc": 0.0433098177653876
+        },
+        {
+          "statistic": "bin 10 q50.up",
+          "mantra": 0.06518077719175583,
+          "vpc": 0.0610278858200458
+        },
+        {
+          "statistic": "bin 10 q95.low",
+          "mantra": 0.14392246798930888,
+          "vpc": 0.143922467989309
+        },
+        {
+          "statistic": "bin 10 q95.med",
+          "mantra": 0.20552212983424153,
+          "vpc": 0.205522129834242
+        },
+        {
+          "statistic": "bin 10 q95.up",
+          "mantra": 0.30933497380050184,
+          "vpc": 0.309334973800502
+        }
+      ]
+    },
+    {
+      "check": "pcvpc",
+      "bins": 11,
+      "bins_compared": 10,
+      "statistics": 120,
+      "largest_relative_gap": 4.191635292332987e-15,
+      "mismatches": [],
+      "simulated_in_censored_bins": []
+    }
+  ],
+  "rqss": [
+    {
+      "tau": 0.05,
+      "lambda": 0.01,
+      "rqss_objective": 43.23880255992591,
+      "highs_minimum": 43.23880253416666,
+      "mantra_objective": null,
+      "rqss_aic": 1656.82966286076,
+      "mantra_aic": 1656.8296622655748,
+      "rqss_edf": 32
+    },
+    {
+      "tau": 0.05,
+      "lambda": 0.03,
+      "rqss_objective": 43.263639962838354,
+      "highs_minimum": 43.263639962499994,
+      "mantra_objective": null,
+      "rqss_aic": 1656.82966227351,
+      "mantra_aic": 1656.8296622655748,
+      "rqss_edf": 32
+    },
+    {
+      "tau": 0.05,
+      "lambda": 0.1,
+      "rqss_objective": 43.3505709617495,
+      "highs_minimum": 43.35057096166666,
+      "mantra_objective": null,
+      "rqss_aic": 1656.82966226783,
+      "mantra_aic": 1656.8296622655748,
+      "rqss_edf": 32
+    },
+    {
+      "tau": 0.05,
+      "lambda": 0.3,
+      "rqss_objective": 43.52845939501766,
+      "highs_minimum": 43.528459394999985,
+      "mantra_objective": 43.528459394999985,
+      "rqss_aic": 1654.17548759773,
+      "mantra_aic": 1654.1754875974407,
+      "rqss_edf": 30
+    },
+    {
+      "tau": 0.05,
+      "lambda": 1,
+      "rqss_objective": 44.00903963456576,
+      "highs_minimum": 44.00903961166667,
+      "mantra_objective": null,
+      "rqss_aic": 1656.85349256812,
+      "mantra_aic": 1656.8534919167805,
+      "rqss_edf": 29
+    },
+    {
+      "tau": 0.05,
+      "lambda": 3,
+      "rqss_objective": 45.015038682508994,
+      "highs_minimum": 45.0150386825,
+      "mantra_objective": null,
+      "rqss_aic": 1656.52066062172,
+      "mantra_aic": 1656.520660621253,
+      "rqss_edf": 28
+    },
+    {
+      "tau": 0.05,
+      "lambda": 10,
+      "rqss_objective": 47.83824824051131,
+      "highs_minimum": 47.83824823666666,
+      "mantra_objective": null,
+      "rqss_aic": 1676.84889330357,
+      "mantra_aic": 1676.8488926461825,
+      "rqss_edf": 26
+    },
+    {
+      "tau": 0.5,
+      "lambda": 0.01,
+      "rqss_objective": 289.5088455022942,
+      "highs_minimum": 289.5088454982085,
+      "mantra_objective": null,
+      "rqss_aic": 1853.35994478146,
+      "mantra_aic": 1853.3599447673969,
+      "rqss_edf": 11
+    },
+    {
+      "tau": 0.5,
+      "lambda": 0.03,
+      "rqss_objective": 289.54585479750745,
+      "highs_minimum": 289.5458547946252,
+      "mantra_objective": null,
+      "rqss_aic": 1853.35994477757,
+      "mantra_aic": 1853.3599447673969,
+      "rqss_edf": 11
+    },
+    {
+      "tau": 0.5,
+      "lambda": 0.1,
+      "rqss_objective": 289.67538733229264,
+      "highs_minimum": 289.6753873320834,
+      "mantra_objective": null,
+      "rqss_aic": 1853.35994476831,
+      "mantra_aic": 1853.3599447673969,
+      "rqss_edf": 11
+    },
+    {
+      "tau": 0.5,
+      "lambda": 0.3,
+      "rqss_objective": 290.03885129720646,
+      "highs_minimum": 290.03885129625036,
+      "mantra_objective": null,
+      "rqss_aic": 1853.47328765421,
+      "mantra_aic": 1853.4732876567127,
+      "rqss_edf": 11
+    },
+    {
+      "tau": 0.5,
+      "lambda": 1,
+      "rqss_objective": 291.23794567083917,
+      "highs_minimum": 291.23794567083354,
+      "mantra_objective": null,
+      "rqss_aic": 1849.52065961435,
+      "mantra_aic": 1851.518559632709,
+      "rqss_edf": 9
+    },
+    {
+      "tau": 0.5,
+      "lambda": 3,
+      "rqss_objective": 293.93520031251,
+      "highs_minimum": 293.93520031250017,
+      "mantra_objective": null,
+      "rqss_aic": 1851.18249573577,
+      "mantra_aic": 1851.1824957356403,
+      "rqss_edf": 8
+    },
+    {
+      "tau": 0.5,
+      "lambda": 10,
+      "rqss_objective": 300.9587515584481,
+      "highs_minimum": 300.95875155833323,
+      "mantra_objective": 300.9587515583332,
+      "rqss_aic": 1849.92089271129,
+      "mantra_aic": 1849.9208927103264,
+      "rqss_edf": 6
+    },
+    {
+      "tau": 0.95,
+      "lambda": 0.01,
+      "rqss_objective": 74.76344296480049,
+      "highs_minimum": 74.76344296000002,
+      "mantra_objective": null,
+      "rqss_aic": 2156.46301275435,
+      "mantra_aic": 2156.4630126900447,
+      "rqss_edf": 11
+    },
+    {
+      "tau": 0.95,
+      "lambda": 0.03,
+      "rqss_objective": 74.87907152084756,
+      "highs_minimum": 74.87907152000001,
+      "mantra_objective": null,
+      "rqss_aic": 2156.46301270219,
+      "mantra_aic": 2156.4630126900447,
+      "rqss_edf": 11
+    },
+    {
+      "tau": 0.95,
+      "lambda": 0.1,
+      "rqss_objective": 75.24218173004503,
+      "highs_minimum": 75.24218173000003,
+      "mantra_objective": null,
+      "rqss_aic": 2155.38116667896,
+      "mantra_aic": 2155.3811666783713,
+      "rqss_edf": 10
+    },
+    {
+      "tau": 0.95,
+      "lambda": 0.3,
+      "rqss_objective": 76.13085983107538,
+      "highs_minimum": 76.13085983000003,
+      "mantra_objective": 76.13085983000003,
+      "rqss_aic": 2153.92024095215,
+      "mantra_aic": 2153.9202409426243,
+      "rqss_edf": 9
+    },
+    {
+      "tau": 0.95,
+      "lambda": 1,
+      "rqss_objective": 78.81815543002541,
+      "highs_minimum": 78.81815543000006,
+      "mantra_objective": null,
+      "rqss_aic": 2154.07297008772,
+      "mantra_aic": 2154.944343153154,
+      "rqss_edf": 7
+    },
+    {
+      "tau": 0.95,
+      "lambda": 3,
+      "rqss_objective": 84.4101814300094,
+      "highs_minimum": 84.41018142999998,
+      "mantra_objective": null,
+      "rqss_aic": 2196.70902080193,
+      "mantra_aic": 2196.709020801828,
+      "rqss_edf": 9
+    },
+    {
+      "tau": 0.95,
+      "lambda": 10,
+      "rqss_objective": 94.6532574300036,
+      "highs_minimum": 94.6532574300001,
+      "mantra_objective": null,
+      "rqss_aic": 2259.88139472306,
+      "mantra_aic": 2259.881394722727,
+      "rqss_edf": 5
+    }
+  ],
+  "lambda_choices": [
+    {
+      "tau": 0.05,
+      "mantra": 0.3,
+      "rqss": 0.3
+    },
+    {
+      "tau": 0.5,
+      "mantra": 10.0,
+      "rqss": 1
+    },
+    {
+      "tau": 0.95,
+      "mantra": 0.3,
+      "rqss": 0.3
+    }
+  ],
+  "rqss_above_highs_relative": 5.957438098739547e-10,
+  "rqss_below_highs_relative": 1.9322682881372788e-14,
+  "minimum_gap": 1.4125015657977633e-11,
+  "rqss_above_mantra": 1.0753495871540508e-09,
+  "head": "5ef72b1d9ec6f08957754ebbe73dd9fd1f2d71c6",
+  "working_tree_dirty": true,
+  "aic_agreements": 19,
+  "fits": 21
+}

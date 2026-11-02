@@ -887,6 +887,7 @@ pub fn simulate_frem(
             model_hash: model_hash.into(),
             provenance: SimulationProvenance {
                 sample_grid: None,
+                fitted_estimates: None,
                 rng_algorithm: "ChaCha8".into(),
                 seed: config.seed,
                 replicates,

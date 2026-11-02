@@ -834,6 +834,13 @@
   "validation-solver-spike-plots": {
    "class": "record"
   },
+  "vpc-evidence": {
+   "class": "core"
+  },
+  "vpc-r-comparison": {
+   "class": "record",
+   "external": "R with the vpc and quantreg packages"
+  },
   "weak-direction-probes-gate": {
    "class": "core"
   },

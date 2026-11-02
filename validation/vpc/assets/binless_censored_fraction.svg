@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="480" viewBox="0 0 720 480" role="img" aria-labelledby="figure-title figure-desc" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+  <title id="figure-title">Censored fraction · DV</title>
+  <desc id="figure-desc">Censored fraction · DV. analysis vpc. x: Time (h); y: fraction below the limit. layers: simulated fraction (simulated statistic, ribbon, 49 rows); observed fraction (observed statistic, line, 49 rows). notes: simulated fraction: 90% interval of the replicates&#39; censored fraction over 200 replicates (qualified)</desc>
+  <metadata id="mantra-provenance"><![CDATA[{"figure_digest":"sha256:8b366109ee41ac624830872621f964246c72a0d50e6c8c64d2e1dd80c71131db","figure_id":null,"footer":"Censored fraction · DV [vpc] · model ec6d74c918c1 · endpoint DV","notes":["simulated fraction: 90% interval of the replicates' censored fraction over 200 replicates (qualified)"],"provenance":{"builder":{"name":"mantra-plot::vpc_censored_fraction","version":"0.1.0"},"endpoint":"DV","events_fingerprint":"12c4beb5afd2098099058e5879af3a29944ba98e0fcd18cbf07e61a716e42e99","model_semantic_hash":"ec6d74c918c1505b6f3dd6454b7e32597a16516a773dbabe06310aa43c523d16","request_digest":"sha256:f2de2ee6be286ae37947ded0991f4c3cdbcadd1d3aa5a46a02f1f045110f2d80","sources":[{"digest":"sha256:5c011014143d0cd046f79c19c61f4f1f20a1c658d608e2597fb55a3f843a0116","kind":"vpc_summary"}]},"rendered_notes":[],"renderer":{"name":"mantra-plot-render","version":"0.1.0"},"schema":"mantra.rendered-figure/v1alpha1","settings":{"dpi":192.0,"font":"DejaVu Sans","height":480.0,"width":720.0},"status":null,"theme":{"base":"light","digest":"sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4","name":"light","patches":[]}}]]></metadata>
+  <defs>
+    <clipPath id="clip-0"><rect x="63.38" y="41" width="492.54" height="351.1"/></clipPath>
+  </defs>
+  <rect x="0" y="0" width="720" height="480" fill="#FFFFFF"/>
+  <text x="14" y="27.92" font-size="15" fill="#1A1A1A" font-weight="bold">Censored fraction · DV</text>
+  <g id="panel-all" class="panel">
+    <rect x="63.38" y="41" width="492.54" height="351.1" fill="#FFFFFF"/>
+    <path d="M81.05 41 L81.05 392.1 M175.32 41 L175.32 392.1 M269.58 41 L269.58 392.1 M363.85 41 L363.85 392.1 M458.11 41 L458.11 392.1 M552.38 41 L552.38 392.1 M63.38 392.1 L555.92 392.1 M63.38 356.99 L555.92 356.99 M63.38 321.88 L555.92 321.88 M63.38 286.77 L555.92 286.77 M63.38 251.66 L555.92 251.66 M63.38 216.55 L555.92 216.55 M63.38 181.44 L555.92 181.44 M63.38 146.33 L555.92 146.33 M63.38 111.22 L555.92 111.22 M63.38 76.11 L555.92 76.11 M63.38 41 L555.92 41" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-all" class="data" clip-path="url(#clip-0)">
+      <g id="layer-interval-all" class="layer role-simulated-statistic" data-layer="interval" data-table="fraction">
+        <title>simulated fraction</title>
+        <path d="M85.77 392.1 L95.1 392.1 L104.42 392.1 L113.75 392.1 L123.08 392.1 L132.41 392.1 L141.74 392.1 L151.07 392.1 L160.39 392.1 L169.72 392.1 L179.05 392.1 L188.38 392.1 L197.71 392.1 L207.04 392.1 L216.36 392.1 L225.69 392.1 L235.02 392.1 L244.35 392.1 L253.68 392.1 L263.01 392.1 L272.33 392.1 L281.66 392.1 L290.99 392.1 L300.32 392.1 L309.65 392.1 L318.98 392.1 L328.3 392.1 L337.63 392.1 L346.96 392.1 L356.29 392.1 L365.62 392.1 L374.95 392.1 L384.27 392.1 L393.6 392.09 L402.93 391.74 L412.26 383.66 L421.59 303.14 L430.92 247.73 L440.24 244.02 L449.57 243.86 L458.9 243.86 L468.23 243.86 L477.56 243.86 L486.89 243.86 L496.21 243.86 L505.54 243.86 L514.87 243.86 L524.2 243.86 L533.53 243.86 L533.53 165.84 L524.2 165.84 L514.87 165.84 L505.54 165.84 L496.21 165.84 L486.89 165.84 L477.56 165.84 L468.23 165.84 L458.9 165.84 L449.57 165.85 L440.24 166.08 L430.92 171.74 L421.59 256.24 L412.26 372.29 L402.93 383.79 L393.6 384.28 L384.27 384.3 L374.95 384.3 L365.62 384.3 L356.29 384.3 L346.96 384.3 L337.63 384.3 L328.3 384.31 L318.98 384.32 L309.65 384.38 L300.32 384.52 L290.99 384.92 L281.66 385.88 L272.33 387.65 L263.01 389.7 L253.68 391.1 L244.35 391.75 L235.02 391.99 L225.69 392.07 L216.36 392.09 L207.04 392.1 L197.71 392.1 L188.38 392.1 L179.05 392.1 L169.72 392.1 L160.39 392.1 L151.07 392.1 L141.74 392.1 L132.41 392.1 L123.08 392.1 L113.75 392.1 L104.42 392.1 L95.1 392.1 L85.77 392.1 Z" fill="#0072B2" fill-opacity="0.22"/>
+      </g>
+      <g id="layer-observed-all" class="layer role-observed-statistic" data-layer="observed" data-table="fraction">
+        <title>observed fraction</title>
+        <path d="M85.77 392.1 L95.1 392.1 L104.42 392.1 L113.75 392.1 L123.08 392.1 L132.41 392.1 L141.74 392.1 L151.07 392.1 L160.39 392.1 L169.72 392.1 L179.05 392.1 L188.38 392.1 L197.71 392.1 L207.04 392.1 L216.36 392.1 L225.69 392.1 L235.02 392.1 L244.35 392.1 L253.68 392.1 L263.01 392.1 L272.33 392.1 L281.66 392.1 L290.99 392.1 L300.32 392.1 L309.65 392.1 L318.98 392.1 L328.3 392.1 L337.63 392.1 L346.96 392.1 L356.29 392.1 L365.62 392.1 L374.95 392.1 L384.27 392.1 L393.6 392.08 L402.93 391.68 L412.26 382.33 L421.59 289.09 L430.92 224.93 L440.24 220.64 L449.57 220.46 L458.9 220.45 L468.23 220.45 L477.56 220.45 L486.89 220.45 L496.21 220.45 L505.54 220.45 L514.87 220.45 L524.2 220.45 L533.53 220.45" fill="none" stroke="#000000" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+    </g>
+    <path d="M63.38 41 L63.38 392.1 L555.92 392.1" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="81.05" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
+    <text x="175.32" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">5</text>
+    <text x="269.58" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">10</text>
+    <text x="363.85" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">15</text>
+    <text x="458.11" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">20</text>
+    <text x="552.38" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">25</text>
+    <text x="56.38" y="395.51" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="56.38" y="360.4" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.1</text>
+    <text x="56.38" y="325.29" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.2</text>
+    <text x="56.38" y="290.18" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.3</text>
+    <text x="56.38" y="255.07" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.4</text>
+    <text x="56.38" y="219.96" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.5</text>
+    <text x="56.38" y="184.85" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.6</text>
+    <text x="56.38" y="149.74" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.7</text>
+    <text x="56.38" y="114.63" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.8</text>
+    <text x="56.38" y="79.52" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.9</text>
+    <text x="56.38" y="44.41" font-size="10.5" fill="#1A1A1A" text-anchor="end">1.0</text>
+    <path d="M81.05 392.1 L81.05 396.1 M175.32 392.1 L175.32 396.1 M269.58 392.1 L269.58 396.1 M363.85 392.1 L363.85 396.1 M458.11 392.1 L458.11 396.1 M552.38 392.1 L552.38 396.1 M59.38 392.1 L63.38 392.1 M59.38 356.99 L63.38 356.99 M59.38 321.88 L63.38 321.88 M59.38 286.77 L63.38 286.77 M59.38 251.66 L63.38 251.66 M59.38 216.55 L63.38 216.55 M59.38 181.44 L63.38 181.44 M59.38 146.33 L63.38 146.33 M59.38 111.22 L63.38 111.22 M59.38 76.11 L63.38 76.11 M59.38 41 L63.38 41" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+  </g>
+  <text x="309.65" y="424.89" font-size="12" fill="#1A1A1A" text-anchor="middle">Time (h)</text>
+  <text x="25.14" y="216.55" font-size="12" fill="#1A1A1A" text-anchor="middle" transform="rotate(-90 25.14 216.55)">fraction below the limit</text>
+  <g id="legend" class="legend">
+    <title>legend</title>
+    <rect x="571.92" y="42.69" width="20" height="9.9" fill="#0072B2" fill-opacity="0.3"/>
+    <text x="597.92" y="51.21" font-size="11" fill="#1A1A1A">simulated fraction</text>
+    <path d="M571.92 66.34 L591.92 66.34" fill="none" stroke="#000000" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="597.92" y="69.91" font-size="11" fill="#1A1A1A">observed fraction</text>
+  </g>
+  <g id="notes" class="notes">
+    <title>notes</title>
+    <text x="14" y="444.23" font-size="10" fill="#555555">simulated fraction: 90% interval of the replicates&#39; censored fraction over 200 replicates (qualified)</text>
+  </g>
+  <g id="footer" class="footer">
+    <title>figure provenance</title>
+    <text x="14" y="462.2" font-size="9" fill="#555555">Censored fraction · DV [vpc] · model ec6d74c918c1 · endpoint DV</text>
+  </g>
+</svg>

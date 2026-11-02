@@ -1,0 +1,179 @@
+# Visual predictive checks
+
+Issue #87, slice 3. A visual predictive check (VPC) compares percentiles of the observed records
+with the same percentiles of simulations of the fitted model on the same design. MANTRA computes it
+once, as a typed summary (`mantra.vpc-summary/v1alpha1`, crate `mantra-predictive-check`), from
+artifacts it does not re-run; the figure is drawn from the summary (`mantra-plot`'s `vpc.rs`), and
+nothing is computed while drawing. `validation/vpc/README.md` is the evidence.
+
+## Workflow
+
+```sh
+mantra fit model.json events.json --bundle fit/
+mantra simulate model.json events.json --fit fit/ --replicates 200 --seed 87 --bundle sim/
+mantra vpc model.json events.json --fit fit/ --simulation sim/ --request vpc.json --output summary.json
+mantra plot vpc summary.json --points --unit mg/L --output vpc.plot.json
+mantra plot render vpc.plot.json --format png --output vpc.png
+```
+
+`simulate --fit FIT` simulates the fitted model: `FIT` is a fit result or a fit's run bundle
+(verified; a failed run, or a bundle fitted from another package, is refused by name). Its
+estimates replace the package's values, and the simulation report records them
+(`provenance.fitted_estimates`: the estimates' digest, the bundle, the objective). The simulation is
+a run of its own; `mantra vpc` reads it and runs nothing.
+
+## What the check reads, and what it refuses
+
+- **The fitted model.** `--fit` is applied to the package as for `simulate`. The simulation must carry
+  the fitted package's semantic hash, or the check is refused (`simulate the fitted model`).
+- **A predictive distribution.** The simulation must draw random effects and residual noise; one
+  that draws neither, or only one, is refused by name. A simulation that failed as a whole is refused.
+- **The same design.** Every simulated record must be a record of the observed events (subject, source
+  row, endpoint), or the simulation "is not of these events". Records of a declared time grid
+  (`simulate --sample-grid`) are left out and counted in a note: the design's records draw what they
+  draw without the grid, so a gridded simulation gives the same check.
+- **A continuous endpoint.** A check of quantiles compares a continuous variable. A discrete endpoint
+  (Poisson, negative binomial, Bernoulli, a discrete library distribution), a time-to-event one, a
+  mixture with point masses, an observed-lag or hidden-Markov likelihood is refused by name, with the
+  check it would need (the probability of each category or count per bin; a Kaplan-Meier check of the
+  event times; a check of the decoded states). Those checks are open work under issue #87. A
+  user-written `custom` likelihood is compared as continuous, and the summary says so.
+- **Population predictions.** PRED is the model's prediction with every random effect at zero, computed
+  per record on the fitted plan. On a plan whose population prediction is not that (occasion, group,
+  mixture or FREM structure) the check is refused by name.
+- **With or without parameter uncertainty.** A simulation made with `--parameter-uncertainty-report`
+  makes a check "with parameter uncertainty" (qualified or not, as the uncertainty report was);
+  otherwise the summary calls it a fixed-estimate check.
+
+## The request: `mantra.vpc-request/v1alpha1`
+
+| Field | Meaning |
+|---|---|
+| `endpoint` | The endpoint checked; required where the model has more than one. |
+| `x` | `time` (the record's time) or `time_after_dose` (since the latest dose at or before it; a record with none is excluded by name). |
+| `binning` | `edges` (declared, `closed: left` is `[a, b)` with the last bin `[a, b]`, `right` the mirror), `equal_count` (`bins` edges at the type-7 quantiles of the stratum's x, ties merged), `distinct_x` (each x its own bin, at most `maximum`), or `binless` (below). A record outside the edges is excluded by name. |
+| `quantiles` | The percentiles compared, in (0, 1). |
+| `quantile_type` | Hyndman-Fan 1 to 9, used for every quantile the check forms (`mantra_types::quantile`, the one implementation the plot catalog shares). |
+| `interval` | The level of each simulated percentile's interval across replicates. |
+| `stratify` | A baseline covariate: its declared level, or for a numeric covariate the interval between declared `breaks`. A subject with no value is refused: a stratum is read, never inferred. |
+| `correction` | `none`, `prediction {lower_bound}` or `reference {reference_description, variability}`. |
+| `simulated_lloq` | The limit simulated values are censored below. Required when an observed record is censored below a limit. |
+| `minimum_records` | A bin with fewer records has undefined percentiles. |
+| `design_assumptions` | What the simulations assume of dosing, sampling and dropout, printed on the figure (an adaptive design or informative dropout can make a correct model look wrong). Required. |
+| `failure_policy` | `keep_in_denominator` or `refuse` (any absent simulated value refuses the check). |
+
+## The computation
+
+In each stratum and bin:
+
+1. **Observed.** The observed records' values on the check's scale (corrected where the check
+   corrects), a record censored below its limit counted at minus infinity (above, plus infinity). Each
+   requested percentile is formed by the declared quantile type; a percentile that interpolates into a
+   censored value is undefined ("falls among censored records"), never imputed. An order statistic is
+   itself even beside a censored neighbour.
+2. **Each replicate first.** The same statistics of each replicate's simulated values of the same
+   records. A simulated value is censored where the simulator marked it censored against its template
+   record's own limit, or where it falls below `simulated_lloq`, on the original scale before any
+   correction.
+3. **Across replicates.** Each percentile's median over the replicates where it is defined, and the
+   declared interval of them; `defined_replicates` says how many. Pooling every replicate's values
+   into one sample instead is a different (wrong) statistic, and the evidence's control shows the
+   check does not match it.
+4. **Denominators.** Records per bin, observed censored records, the simulated values the bin should
+   have had and how many are absent (a failed subject simulation), the replicates with an absent value.
+   An absent value stays in the denominator and nothing is put in its place; it unqualifies every
+   interval of the figure. The fraction below the limit per bin, observed and the replicates' median and
+   interval, is kept wherever anything is censored (`plot vpc --censored-fraction`).
+
+Records of other states (missing, excluded, aggregate) are counted under `other_states`, not compared.
+Every excluded record is named with its reason.
+
+## Binless checks
+
+`binning: {kind: binless, method, grid_points}` forms each percentile as a smooth function of x,
+for the observed records and for each replicate alike, and summarizes the replicates at
+`grid_points` evenly spaced x from the stratum's least to its greatest. A grid point is written as a
+bin of zero width at its x. Censoring, the failure policy, strata and the reference correction are as
+for bins.
+
+**Kernel-weighted quantiles** (`kernel_quantile {bandwidth}`). At each grid point `x0` every record
+weighs `exp(-((x - x0) / h)^2 / 2)`. The percentile is the weighted analogue of Hyndman-Fan type 5:
+each value sits at the midpoint of its weight's share of the cumulative weight, linear between, the
+extreme values beyond. A percentile within `1e-12` of a value's position is that value, and one that
+interpolates into a censored value is undefined. Fewer than `minimum_records` effective records
+(Kish's `(sum w)^2 / sum w^2`) leave it undefined. `h` is declared (`value {h}`, in x's unit) or
+Silverman's rule on the stratum's x (`0.9 min(sd, IQR / 1.34) n^(-1/5)`, IQR by type 7). The fraction
+below the limit is the weighted fraction. On a nominal-time design a uniform bandwidth spans gaps
+between sampling times: between 12 and 24 h it carries the 12 h records forward, and it flattens a
+sharp peak.
+
+**Additive quantile regression** (`additive_quantile_regression {lambda}`; Jamsen, Patel, Nyberg et
+al., *CPT Pharmacometrics Syst Pharmacol* 2018, after Koenker, Ng & Portnoy 1994). For each
+percentile `tau`, the function `g`, piecewise linear with knots at the distinct x, that minimizes
+
+    sum_i rho_tau(y_i - g(x_i)) + lambda sum_j rho_(1/2)(s_(j+1) - s_j)
+
+where `s` are its slopes: the check loss plus half `lambda` times the slope's total variation. That is
+quantreg's convention (`rqss(y ~ qss(x, lambda), tau)` gives each penalty row the median's check
+loss), so a `lambda` means the same to MANTRA, `rqss` and tidyvpc. It is solved exactly as a linear
+program (`microlp`). `lambda` is declared (`value {lambda}`), or for each percentile the candidate
+with the least AIC on the observed records (`aic {candidates}`, quantreg's `AIC.rqss`:
+`-2 n (ln(tau (1 - tau)) - 1 - ln(loss / n)) + 2 edf`, `edf` the records the fit interpolates within
+`1e-6 max(1, max |y|)`, ties to the first candidate). A candidate whose fit interpolates every
+record has no AIC. The chosen `lambda` is used for every replicate, and every fit's minimized
+objective is recorded (`smoothing.lambdas`).
+
+A quantile regression's minimum is unique, but its minimizer need not be. Where it is not, two exact
+solvers can return different curves with the same objective. They then interpolate different numbers
+of records, so the AIC can differ, and so can the `lambda` it chooses (`validation/vpc`: 19 of 21 AICs
+equal to `rqss`'s, and one of three choices different). A declared `lambda` is reproducible across
+tools; an AIC choice need not be.
+
+Censored records enter the regression at their limit (an observed record at its own, a simulated value
+at `simulated_lloq`). A percentile at or below `simulated_lloq` is not identified by them and is
+undefined. A record censored above a limit, or censoring together with a correction, is refused by
+name (use kernel quantiles). Under prediction correction, `PRED_bin` is replaced by the population
+predictions' median smoothed by the same method at each record's x: the kernel's weighted median, or
+the regression's `tau = 1/2` fit with its own `lambda` (`smoothing.prediction_lambda`).
+
+## Corrections
+
+**Prediction correction** (Bergstrand, Hooker, Wallin & Karlsson, *AAPS J* 2011):
+
+    Y_pc = lb + (Y - lb) (PRED_bin - lb) / (PRED - lb)
+
+`PRED_bin` is the median population prediction of the bin's records (the declared quantile type),
+`lb` the declared lower bound. A record with `PRED - lb <= 0` has no valid correction and is excluded
+by name from both sides. The correction depends on the bins. `validation/vpc` holds it to R's
+`vpc` 1.2.4 within `1e-14`.
+
+**Reference correction** (Ibrahim, Jonsson & Bergstrand, *AAPS J* 2025;27:86; the equations as the
+authors' PAGE abstract gives them):
+
+    rcY*_ij = Y_ij PRED_ij,ref / PRED_ij                                                (eq. 2)
+    rcY_ij  = exp( ln PRED_ij,ref + (ln rcY*_ij - ln PRED_ij,ref)
+                   sd(ln Y_ij,ref,1..N) / sd(ln rcY*_ij,ref,1..N) )                     (eq. 1)
+
+`PRED_ref` is the population prediction of the record in a reference dataset the analyst declares:
+the same records (subject, source row, endpoint; anything else is refused naming the unmatched ones)
+with the reference covariates, dose and times (`--reference-events`). The correction is per record and
+does not depend on the bins. Eq. 2 alone is `variability: false`. With `variability: true`, eq. 1
+rescales on the log scale about `ln PRED_ref` by the ratio of two standard deviations per record across
+the N replicates: of the reference dataset's simulations (`--reference-simulation`, the same fitted
+model) and of the analysis dataset's simulations after eq. 2. The abstract writes the denominator as
+`rcY*_ij,ref`; MANTRA reads it as the eq.-2-corrected simulations of the analysis dataset, the only
+reading under which the correction gives the analysis variability the reference variability. Both
+standard deviations are the sample SDs (n - 1) of the logs of the replicates' values that are positive
+and not censored by either limit; a record with fewer than two such values on either side is left
+uncorrected by eq. 1. The reference description is printed on the figure.
+
+## The figure
+
+`mantra plot vpc SUMMARY` draws, per stratum: each simulated percentile's interval as a ribbon (the
+outer percentiles one colour, the median another), the replicates' median of each percentile dashed in
+its ribbon's colour, and the observed percentiles in ink with their points; `--points` adds the compared
+records beneath, faint. A stratified check is one panel per stratum, or with `--overlay` one panel with
+the strata told apart by colour. A corrected check is titled as one. `--censored-fraction` draws the
+fraction below the limit instead. The notes say which percentiles are undefined where, the design
+assumptions, whether the check is fixed-estimate, and each interval's definition; a theme's `notes:
+count|hidden` keeps them in the metadata only.

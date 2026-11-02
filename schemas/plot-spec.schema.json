@@ -721,7 +721,7 @@
           "type": "boolean"
         },
         "opacity": {
-          "description": "The fill opacity of a filled geometry (polygon, ribbon, area, bar, rectangle), in (0, 1],\nwhere the layer declares one: near-opaque ridges hide the ones behind them, overlaid groups\nshow through each other.",
+          "description": "The fill opacity of a filled geometry (polygon, ribbon, area, bar, rectangle), in [0, 1],\nwhere the layer declares one: near-opaque ridges hide the ones behind them, overlaid groups\nshow through each other. On any other mark (points, lines) the marks' own opacity, in\n(0, 1]: records drawn faint beneath the statistics formed from them.",
           "format": "double",
           "type": [
             "number",

@@ -1,0 +1,468 @@
+{
+  "$defs": {
+    "Bandwidth": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A declared bandwidth, in x's unit.",
+          "properties": {
+            "h": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "value",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "h"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Silverman's rule of thumb on the stratum's x values: `0.9 min(sd, IQR / 1.34) n^(-1/5)`.",
+          "properties": {
+            "kind": {
+              "const": "silverman",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "BinlessMethod": {
+      "description": "How a binless check smooths a percentile over x.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "At each x, the weighted quantile of the stratum's values, Gaussian kernel weights in x.",
+          "properties": {
+            "bandwidth": {
+              "$ref": "#/$defs/Bandwidth"
+            },
+            "kind": {
+              "const": "kernel_quantile",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "bandwidth"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Additive quantile regression (Jamsen et al. 2018; Koenker, Ng & Portnoy 1994): per\npercentile, the piecewise-linear function with knots at the distinct x minimizing the\ncheck loss plus half `lambda` times the total variation of its slope (quantreg's `rqss`\nconvention), `lambda` chosen on the observed records and used for every replicate.",
+          "properties": {
+            "kind": {
+              "const": "additive_quantile_regression",
+              "type": "string"
+            },
+            "lambda": {
+              "$ref": "#/$defs/Lambda"
+            }
+          },
+          "required": [
+            "kind",
+            "lambda"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Binning": {
+      "description": "How records are binned on x, in each stratum.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Declared edges, ascending; a record outside them is excluded by name.",
+          "properties": {
+            "closed": {
+              "$ref": "#/$defs/Closed"
+            },
+            "edges": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "edges",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "edges",
+            "closed"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`bins` bins with edges at the type-7 quantiles of the stratum's x values (equal counts up\nto ties), left-closed.",
+          "properties": {
+            "bins": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "equal_count",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "bins"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Each distinct x value its own bin (a nominal-time design), at most `maximum` of them.",
+          "properties": {
+            "kind": {
+              "const": "distinct_x",
+              "type": "string"
+            },
+            "maximum": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "maximum"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "No bins: each percentile a smooth function of x, evaluated at `grid_points` evenly spaced\nx values from the stratum's least to its greatest (`docs/vpc.md`, \"Binless checks\").",
+          "properties": {
+            "grid_points": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "binless",
+              "type": "string"
+            },
+            "method": {
+              "$ref": "#/$defs/BinlessMethod"
+            }
+          },
+          "required": [
+            "kind",
+            "method",
+            "grid_points"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Closed": {
+      "oneOf": [
+        {
+          "const": "left",
+          "description": "`[a, b)`, the last bin `[a, b]`.",
+          "type": "string"
+        },
+        {
+          "const": "right",
+          "description": "`(a, b]`, the first bin `[a, b]`.",
+          "type": "string"
+        }
+      ]
+    },
+    "Correction": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "An ordinary VPC.",
+          "properties": {
+            "kind": {
+              "const": "none",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Prediction correction (Bergstrand et al. 2011) with the variable's lower bound.",
+          "properties": {
+            "kind": {
+              "const": "prediction",
+              "type": "string"
+            },
+            "lower_bound": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "lower_bound"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Reference correction (Ibrahim, Jonsson & Bergstrand 2025) against a record-matched\nreference dataset, with or without the variability correction.",
+          "properties": {
+            "kind": {
+              "const": "reference",
+              "type": "string"
+            },
+            "reference_description": {
+              "description": "What the reference dataset fixes (the reference covariates, dose and time), as the\nfigure states it.",
+              "type": "string"
+            },
+            "variability": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "reference_description",
+            "variability"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "FailurePolicy": {
+      "oneOf": [
+        {
+          "const": "keep_in_denominator",
+          "description": "A failed replicate's absent values stay in the denominator, counted; its statistics are\nformed from the values it has.",
+          "type": "string"
+        },
+        {
+          "const": "refuse",
+          "description": "Any absent simulated value refuses the check.",
+          "type": "string"
+        }
+      ]
+    },
+    "Lambda": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "One declared smoothing parameter for every percentile.",
+          "properties": {
+            "kind": {
+              "const": "value",
+              "type": "string"
+            },
+            "lambda": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "lambda"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Per percentile, the candidate with the least AIC on the observed records (quantreg's\n`AIC.rqss`: `-2 n (ln(tau (1 - tau)) - 1 - ln(mean check loss)) + 2 edf`, `edf` the\nrecords the fit interpolates).",
+          "properties": {
+            "candidates": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "aic",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "candidates"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "QuantileType": {
+      "description": "Hyndman and Fan's sample quantile definitions. `Type7` is R's and NumPy's default (linear\ninterpolation between order statistics at `(n - 1) p`); `Type6` is the Weibull plotting\nposition `p (n + 1)`; `Type2` averages at discontinuities; `Type1` is the inverse of the\nempirical distribution function.",
+      "enum": [
+        "type1",
+        "type2",
+        "type3",
+        "type4",
+        "type5",
+        "type6",
+        "type7",
+        "type8",
+        "type9"
+      ],
+      "type": "string"
+    },
+    "Stratify": {
+      "additionalProperties": false,
+      "description": "A stratification by a subject's baseline covariate: its declared level, or for a numeric\ncovariate the interval between declared breaks it falls in.",
+      "properties": {
+        "breaks": {
+          "description": "For a numeric covariate: ascending breaks; strata are `< b1`, `[b1, b2)`, ..., `>= bk`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "covariate": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "covariate"
+      ],
+      "type": "object"
+    },
+    "XVariable": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The record's event time.",
+          "properties": {
+            "kind": {
+              "const": "time",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Time since the most recent dose at or before the record (a record with none is excluded\nby name).",
+          "properties": {
+            "kind": {
+              "const": "time_after_dose",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.vpc-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`mantra.vpc-request/v1alpha1`: the definition of a VPC, apart from the model, the data and\nthe renderer.",
+  "properties": {
+    "binning": {
+      "$ref": "#/$defs/Binning"
+    },
+    "correction": {
+      "$ref": "#/$defs/Correction"
+    },
+    "design_assumptions": {
+      "description": "What the simulations assume of dosing, sampling and dropout, printed on the figure\n(Hughes, Bergstrand & Keizer 2026: an adaptive design can make a correct model look wrong).",
+      "type": "string"
+    },
+    "endpoint": {
+      "description": "The endpoint checked; required where the model has more than one.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "failure_policy": {
+      "$ref": "#/$defs/FailurePolicy"
+    },
+    "interval": {
+      "description": "The level of the interval of each simulated percentile across replicates (`0.9`).",
+      "format": "double",
+      "type": "number"
+    },
+    "minimum_records": {
+      "description": "Fewer records in a bin leave its quantiles undefined.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "quantile_type": {
+      "$ref": "#/$defs/QuantileType",
+      "description": "The sample quantile definition, used for every quantile the check forms."
+    },
+    "quantiles": {
+      "description": "The percentiles compared, in (0, 1) (`[0.05, 0.5, 0.95]`).",
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.vpc-request/v1alpha1"
+    },
+    "simulated_lloq": {
+      "description": "A limit simulated values below are censored at; the observed side uses each record's own\nstate and limit.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "stratify": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Stratify"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "x": {
+      "$ref": "#/$defs/XVariable"
+    }
+  },
+  "required": [
+    "schema_version",
+    "x",
+    "binning",
+    "quantiles",
+    "quantile_type",
+    "interval",
+    "correction",
+    "minimum_records",
+    "design_assumptions",
+    "failure_policy"
+  ],
+  "title": "MANTRA visual predictive check request",
+  "type": "object"
+}

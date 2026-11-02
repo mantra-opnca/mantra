@@ -1,0 +1,32 @@
+{
+  "schema_version": "mantra.vpc-request/v1alpha1",
+  "x": {
+    "kind": "time_after_dose"
+  },
+  "binning": {
+    "kind": "edges",
+    "edges": [
+      0.0,
+      1.0,
+      2.0,
+      4.0,
+      8.0,
+      24.0
+    ],
+    "closed": "left"
+  },
+  "quantiles": [
+    0.05,
+    0.5,
+    0.95
+  ],
+  "quantile_type": "type7",
+  "interval": 0.9,
+  "correction": {
+    "kind": "none"
+  },
+  "simulated_lloq": 0.05,
+  "minimum_records": 5,
+  "design_assumptions": "dosing and sampling as recorded; no dropout; no adaptive dosing",
+  "failure_policy": "keep_in_denominator"
+}

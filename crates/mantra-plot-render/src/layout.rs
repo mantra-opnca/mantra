@@ -7,7 +7,7 @@ use crate::fill::Fills;
 use crate::scene::{num, polygon, polyline, Anchor, Clip, Element, Fill, Scene, Stroke};
 use crate::{text, ticks, RenderError, RenderSettings};
 use mantra_plot_spec::theme::{
-    Dash, FooterField, LegendPosition, MarkerShape, ResolvedTheme, Theme,
+    Dash, FooterField, LegendPosition, MarkerShape, NotesDisplay, ResolvedTheme, Theme,
 };
 use mantra_plot_spec::{
     ColumnValues, DataTable, Facet, FacetScales, Figure, Geom, Layer, PanelKey, Qualification,
@@ -184,7 +184,11 @@ fn layer_styles(figure: &Figure, theme: &Theme) -> BTreeMap<String, LayerStyle> 
                 color: palette[(style.color + k) % palette.len()].clone(),
                 shape,
                 dash: style.dash,
-                opacity: style.opacity,
+                // A region's `opacity` is its fill's; a mark's is its own.
+                opacity: match source.opacity {
+                    Some(o) if !source.geom.is_region() => o,
+                    _ => style.opacity,
+                },
             },
         );
     }
@@ -196,6 +200,23 @@ fn layer_styles(figure: &Figure, theme: &Theme) -> BTreeMap<String, LayerStyle> 
         }
     }
     out
+}
+
+/// The style of a group of a line or ribbon whose layer maps its fill: the group's level colour
+/// on the layer's own dash and opacity. `None` without a mapped fill or a value for the group.
+fn group_style(
+    fills: &Fills,
+    table: &DataTable,
+    layer: &Layer,
+    group: &[usize],
+    style: &LayerStyle,
+) -> Option<LayerStyle> {
+    layer.mapping.fill.as_ref()?;
+    let color = fills.color(table, layer, *group.first()?)?;
+    Some(LayerStyle {
+        color,
+        ..style.clone()
+    })
 }
 
 /// A row's position adjustment on x or y, in the scale's plotted coordinate (data units on a
@@ -802,6 +823,15 @@ fn draw_layer(
         }
         Geom::Line | Geom::Step { .. } => {
             for group in reader.groups() {
+                // A group with a mapped fill is drawn in its level's colour (overlaid strata).
+                let grouped = group_style(fills, table, layer, &group, style);
+                let style = grouped.as_ref().unwrap_or(style);
+                let stroke = |width: f64, dash: Dash| Stroke {
+                    color: style.color.clone(),
+                    width,
+                    dash: dash_pixels(dash, width),
+                    opacity: style.opacity,
+                };
                 for run in runs(&group, xy) {
                     let points = match &layer.geom {
                         Geom::Step { direction } => {
@@ -873,6 +903,8 @@ fn draw_layer(
         }
         Geom::Ribbon => {
             for group in reader.groups() {
+                let grouped = group_style(fills, table, layer, &group, style);
+                let style = grouped.as_ref().unwrap_or(style);
                 let edges = |r: usize| {
                     let x = panel.px(reader.get(&m.x, r, false)?);
                     Some((
@@ -1094,10 +1126,7 @@ fn draw_layer(
         }
         Geom::Reference { .. } => unreachable!("drawn above"),
     }
-    if matches!(
-        layer.geom,
-        Geom::Polygon | Geom::Ribbon | Geom::Area { .. } | Geom::Bar { .. } | Geom::Rect
-    ) {
+    if layer.geom.is_region() {
         set_region_opacity(&mut children, layer);
     }
     Some(Element::Group {
@@ -1274,6 +1303,128 @@ fn fill_legend(fills: &Fills, theme: &Theme, x: f64, top: f64) -> Vec<Element> {
         }
     }
     out
+}
+
+/// The fill scale's key laid out under the panels, and the height it takes: the scale's title,
+/// then its levels in a row (wrapped to `width`), or a horizontal colour bar, low on the left,
+/// with its end and middle values beneath.
+fn fill_legend_bottom(
+    fills: &Fills,
+    theme: &Theme,
+    x: f64,
+    top: f64,
+    width: f64,
+) -> (Vec<Element>, f64) {
+    let ty = &theme.typography;
+    let colors = &theme.colors;
+    let Some(scale) = fills.scale() else {
+        return (Vec::new(), 0.0);
+    };
+    let (label, unit) = match scale {
+        mantra_plot_spec::ColorScale::Continuous { label, unit, .. } => {
+            (label.clone(), unit.clone())
+        }
+        mantra_plot_spec::ColorScale::Discrete { label, .. } => (label.clone(), None),
+    };
+    let title = match unit {
+        Some(u) => format!("{label} ({u})"),
+        None => label,
+    };
+    let row_h = ty.legend * 1.6;
+    let title_w = text::width(&title, ty.legend, false) + 12.0;
+    let mut out = vec![text_el(
+        x,
+        top + text::ascent(ty.legend),
+        &title,
+        ty.legend,
+        Anchor::Start,
+        &colors.text,
+    )];
+    match scale {
+        mantra_plot_spec::ColorScale::Discrete { levels, .. } => {
+            let start = x + title_w;
+            let (mut cursor, mut row) = (start, 0usize);
+            for (i, level) in levels.iter().enumerate() {
+                let w = 20.0 + text::width(level, ty.legend, false) + 14.0;
+                if cursor + w > x + width && cursor > start {
+                    row += 1;
+                    cursor = start;
+                }
+                let y = top + row as f64 * row_h;
+                out.push(Element::Rect {
+                    x: cursor,
+                    y: y + text::ascent(ty.legend) * 0.85 - ty.legend * 0.8,
+                    w: 14.0,
+                    h: ty.legend,
+                    fill: Some(Fill::solid(&fills.level_color(i))),
+                    stroke: None,
+                    data: Vec::new(),
+                });
+                out.push(text_el(
+                    cursor + 20.0,
+                    y + text::ascent(ty.legend),
+                    level,
+                    ty.legend,
+                    Anchor::Start,
+                    &colors.text,
+                ));
+                cursor += w;
+            }
+            (out, (row + 1) as f64 * row_h)
+        }
+        mantra_plot_spec::ColorScale::Continuous { .. } => {
+            let Some((lo, mid, hi)) = fills.range() else {
+                return (out, row_h);
+            };
+            let bar_x = x + title_w;
+            let bar_w = (width - title_w).clamp(40.0, 200.0);
+            let (steps, bar_h) = (48usize, ty.legend * 0.9);
+            let bar_y = top + text::ascent(ty.legend) - bar_h;
+            for k in 0..steps {
+                let t = (k as f64 + 0.5) / steps as f64;
+                out.push(Element::Rect {
+                    x: bar_x + k as f64 * bar_w / steps as f64,
+                    y: bar_y,
+                    w: bar_w / steps as f64 + 0.3,
+                    h: bar_h,
+                    fill: Some(Fill::solid(&fills.at(t))),
+                    stroke: None,
+                    data: Vec::new(),
+                });
+            }
+            let mut marks = vec![(lo, 0.0, Anchor::Start), (hi, bar_w, Anchor::End)];
+            if let Some(m) = mid {
+                marks.push((m, bar_w * fills.position(m), Anchor::Middle));
+            }
+            for (value, dx, anchor) in marks {
+                out.push(text_el(
+                    bar_x + dx,
+                    bar_y + bar_h + text::ascent(ty.tick) + 2.0,
+                    &ticks::label(value, None),
+                    ty.tick,
+                    anchor,
+                    &colors.text,
+                ));
+            }
+            (out, text::ascent(ty.legend) + 2.0 + ty.tick * 1.4)
+        }
+    }
+}
+
+/// The lines of notes printed under the panels, as the theme asks.
+fn printed_notes(display: NotesDisplay, notes: &[String], size: f64, width: f64) -> Vec<String> {
+    match display {
+        NotesDisplay::Full => notes
+            .iter()
+            .flat_map(|n| text::wrap(n, size, width))
+            .collect(),
+        NotesDisplay::Count if !notes.is_empty() => vec![format!(
+            "{} note{} in the figure's metadata",
+            notes.len(),
+            if notes.len() == 1 { "" } else { "s" }
+        )],
+        NotesDisplay::Count | NotesDisplay::Hidden => Vec::new(),
+    }
 }
 
 /// The figure's notes as the reader sees them: its own, each interval's definition with its
@@ -1553,6 +1704,7 @@ pub fn layout(
 
     // Legend.
     let entries = legend_entries(figure);
+    let fills = Fills::new(figure, theme);
     let swatch = 26.0;
     // The fill scale's title and level names sit in the same column.
     let fill_text_w = match &figure.fill {
@@ -1599,13 +1751,25 @@ pub fn layout(
     } else {
         Vec::new()
     };
-    let legend_bottom_h = legend_rows_bottom.len() as f64 * ty.legend * 1.7;
+    // Under the panels the fill scale's key is a row of its own beneath the entries.
+    let fill_bottom_h = if theme.legend == LegendPosition::Bottom {
+        let (_, h) = fill_legend_bottom(&fills, theme, 0.0, 0.0, inner_w);
+        if h > 0.0 {
+            h + ty.legend * 0.4
+        } else {
+            0.0
+        }
+    } else {
+        0.0
+    };
+    let legend_bottom_h = legend_rows_bottom.len() as f64 * ty.legend * 1.7 + fill_bottom_h;
 
-    // Tick labels and axis titles: a first estimate of the y labels' width, before the panels'
-    // sizes are known.
+    // Tick labels and axis titles: the y labels' width before the panels' sizes are known, over
+    // every tick count `fitted_ticks` can choose (a shorter panel takes fewer, wider labels:
+    // 7.5 where 8 was).
     let y_ticks: Vec<Vec<(f64, String)>> = domains
         .iter()
-        .map(|(_, yd)| axis_ticks(&figure.y, *yd, true, 5))
+        .flat_map(|(_, yd)| (2..=8).map(|target| axis_ticks(&figure.y, *yd, true, target)))
         .collect();
     let y_label_w = y_ticks
         .iter()
@@ -1678,10 +1842,7 @@ pub fn layout(
         }
     }
     let notes_preview = figure_notes(figure, &rendered);
-    let note_lines: Vec<String> = notes_preview
-        .iter()
-        .flat_map(|n| text::wrap(n, ty.note, inner_w))
-        .collect();
+    let note_lines = printed_notes(theme.notes, &notes_preview, ty.note, inner_w);
     let notes_h = if note_lines.is_empty() {
         0.0
     } else {
@@ -1810,7 +1971,6 @@ pub fn layout(
     }
 
     let styles = layer_styles(figure, theme);
-    let fills = Fills::new(figure, theme);
     let mut elements = vec![Element::Rect {
         x: 0.0,
         y: 0.0,
@@ -2209,6 +2369,8 @@ pub fn layout(
                         x += text::width(&entries[i].name, ty.legend, false) + swatch + 18.0;
                     }
                 }
+                let below = top + legend_rows_bottom.len() as f64 * row_h + ty.legend * 0.4;
+                legend.extend(fill_legend_bottom(&fills, theme, margin, below, inner_w).0);
             }
             LegendPosition::Hidden => {}
         }
@@ -2227,10 +2389,7 @@ pub fn layout(
     }
     // Notes: recomputed now that drawing may have added rendered-view facts.
     let notes = figure_notes(figure, &rendered);
-    let mut lines: Vec<String> = notes
-        .iter()
-        .flat_map(|n| text::wrap(n, ty.note, inner_w))
-        .collect();
+    let mut lines = printed_notes(theme.notes, &notes, ty.note, inner_w);
     if lines.len() > note_lines.len() {
         // A fact found while drawing (a reference outside the scale) is still printed: it
         // takes the space the notes were given, and the figure says so.
@@ -2323,6 +2482,7 @@ pub fn layout(
         "figure_id": settings.figure_id,
         "status": settings.status,
         "footer": footer,
+        "notes": notes,
         "rendered_notes": rendered,
     });
     let mut family = vec![theme.typography.family.clone()];

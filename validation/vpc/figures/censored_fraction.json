@@ -1,0 +1,197 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "Censored fraction · DV",
+  "analysis": "vpc",
+  "tables": [
+    {
+      "id": "fraction",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.25,
+              0.5,
+              1.0,
+              1.5,
+              2.0,
+              3.0,
+              4.0,
+              6.0,
+              8.0,
+              12.0,
+              24.0
+            ]
+          }
+        },
+        {
+          "name": "lower",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.4222222222222222
+            ]
+          }
+        },
+        {
+          "name": "median",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.5333333333333333
+            ]
+          }
+        },
+        {
+          "name": "upper",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.022222222222222223,
+              0.6444444444444445
+            ]
+          }
+        },
+        {
+          "name": "observed",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.4888888888888889
+            ]
+          }
+        },
+        {
+          "name": "stratum",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "all"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "interval",
+      "name": "simulated fraction",
+      "role": "simulated_statistic",
+      "geom": {
+        "kind": "ribbon"
+      },
+      "table": "fraction",
+      "mapping": {
+        "x": "x",
+        "ymin": "lower",
+        "ymax": "upper",
+        "group": "stratum"
+      },
+      "interval": {
+        "description": "90% interval of the replicates' censored fraction over 200 replicates",
+        "source": "simulation replicates",
+        "level": 0.9,
+        "qualification": {
+          "state": "qualified"
+        }
+      }
+    },
+    {
+      "id": "observed",
+      "name": "observed fraction",
+      "role": "observed_statistic",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "fraction",
+      "mapping": {
+        "x": "x",
+        "y": "observed",
+        "group": "stratum"
+      }
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "Time",
+    "unit": "h"
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "fraction below the limit",
+    "limits": [
+      0.0,
+      1.0
+    ]
+  },
+  "provenance": {
+    "model_semantic_hash": "ec6d74c918c1505b6f3dd6454b7e32597a16516a773dbabe06310aa43c523d16",
+    "events_fingerprint": "12c4beb5afd2098099058e5879af3a29944ba98e0fcd18cbf07e61a716e42e99",
+    "request_digest": "sha256:d2644bced07bd0100f97de73f1263e3852afa044e990cc009b69f22ca067af7b",
+    "builder": {
+      "name": "mantra-plot::vpc_censored_fraction",
+      "version": "0.1.0"
+    },
+    "endpoint": "DV",
+    "sources": [
+      {
+        "kind": "vpc_summary",
+        "digest": "sha256:68b721b46d3b0830f4ec197d797a22facf3be635517e0ec6930c200e567d754f"
+      }
+    ]
+  }
+}

@@ -98,6 +98,29 @@ def catalog_gallery_block(report):
     return "\n".join(lines) + "\n"
 
 
+def theme_variants_block(report):
+    lines = ["| Variant | Theme | Patches, in order | What changes | Forest notes printed / kept | Theme digest |",
+             "|---|---|---|---|---|---|"]
+    for v in report["theme_variants"]:
+        patches = ", ".join(f"[`{p}`](fixtures/themes/{p}.json)" for p in v["patches"]) or "—"
+        forest = next(r for r in v["renders"] if r["figure"] == "forest_relative")
+        printed = "a count line" if forest["counted_notes"] else forest["printed_notes"]
+        lines.append(f"| {v['name']} | `{v['base']}` | {patches} | {v['description']} | "
+                     f"{printed} / {forest['notes_in_metadata']} | `{forest['theme_digest'][7:19]}` |")
+    lines.append("")
+    for v in report["theme_variants"]:
+        lines.append(f"**{v['name']}**")
+        lines.append("")
+        cells = [f"![{r['title']} ({v['name']})](assets/theme_{v['name']}_{r['figure']}.png)" for r in v["renders"]]
+        lines.append("|  |  |")
+        lines.append("|---|---|")
+        for i in range(0, len(cells), 2):
+            pair = cells[i:i + 2]
+            lines.append("| " + " | ".join(pair) + (" |" if len(pair) == 2 else " |  |"))
+        lines.append("")
+    return "\n".join(lines).rstrip() + "\n"
+
+
 def accessibility_block(report):
     rows = []
     for a in report["accessibility"]:
@@ -167,6 +190,7 @@ def main():
         "catalog": catalog_block(report),
         "catalog_gallery": catalog_gallery_block(report),
         "accessibility": accessibility_block(report),
+        "theme_variants": theme_variants_block(report),
         "plotters": plotters_block(root),
     }
     if args.check:

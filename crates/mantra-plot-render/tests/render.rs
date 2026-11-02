@@ -294,6 +294,45 @@ fn hiding_the_footer_keeps_the_provenance_metadata() {
 }
 
 #[test]
+fn the_notes_can_be_counted_or_hidden_and_stay_in_the_metadata() {
+    let figure = estimates();
+    let render = |patch: &str| {
+        let resolved = resolve(
+            &mantra_plot_spec::theme::Theme::light(),
+            &[serde_json::from_str(patch).unwrap()],
+        )
+        .unwrap();
+        render_svg(&figure, &resolved, &RenderSettings::default())
+            .unwrap()
+            .svg
+    };
+    let printed = |svg: &str| {
+        svg.find("id=\"notes\"")
+            .map(|start| svg[start..start + svg[start..].find("</g>").unwrap()].to_string())
+    };
+    let note =
+        "candidate: 95% Wald interval (ridged) (unqualified: metric rank deficient; ridge 1e-8)";
+    let full = render("{}");
+    assert!(printed(&full).unwrap().contains(note));
+    let counted = render(r#"{"notes": "count"}"#);
+    let line = printed(&counted).unwrap();
+    assert!(
+        line.contains("2 notes in the figure&#39;s metadata"),
+        "{line}"
+    );
+    assert!(!line.contains("Wald"));
+    let hidden = render(r#"{"notes": "hidden"}"#);
+    assert!(printed(&hidden).is_none());
+    // Every note is still in the metadata, and the unqualified whiskers are still dashed.
+    let metadata = &hidden[hidden.find("mantra-provenance").unwrap()..];
+    assert!(metadata.contains("\"notes\":[") && metadata.contains(note));
+    let start = hidden.find("id=\"layer-l1-all\"").unwrap();
+    assert!(
+        hidden[start..start + hidden[start..].find("</g>").unwrap()].contains("stroke-dasharray")
+    );
+}
+
+#[test]
 fn a_footer_alias_replaces_an_id_on_the_caption_only() {
     let figure = showcase();
     let mut settings = RenderSettings::default();
@@ -364,6 +403,40 @@ fn the_png_has_the_requested_pixels_and_dpi() {
     assert_eq!((info.width, info.height), (900, 600));
     let dims = info.pixel_dims.unwrap();
     assert_eq!(dims.xppu, (144.0f64 / 0.0254).round() as u32);
+}
+
+#[test]
+fn the_fill_key_is_drawn_wherever_the_legend_is() {
+    // A discrete fill (stacked bars) and a continuous one (correlation tiles), from the catalog.
+    for (fixture, says) in [
+        ("stacked", [">category<", ">non-responder<"]),
+        ("tiles", [">correlation<", ">-1<"]),
+    ] {
+        let path = format!("validation/plotting/catalog/{fixture}.figure.json");
+        let figure = read_figure(&std::fs::read(root().join(path)).unwrap(), &[]).unwrap();
+        let legend = |position: &str| {
+            let resolved = resolve(
+                &mantra_plot_spec::theme::Theme::light(),
+                &[serde_json::json!({ "legend": position })],
+            )
+            .unwrap();
+            let svg = render_svg(&figure, &resolved, &RenderSettings::default())
+                .unwrap()
+                .svg;
+            svg.find("id=\"legend\"")
+                .map(|start| svg[start..start + svg[start..].find("</g>").unwrap()].to_string())
+        };
+        for position in ["right", "bottom"] {
+            let key = legend(position).unwrap_or_default();
+            for text in says {
+                assert!(
+                    key.contains(text),
+                    "{fixture} {position}: no {text} in {key}"
+                );
+            }
+        }
+        assert!(legend("hidden").is_none(), "{fixture}");
+    }
 }
 
 #[test]

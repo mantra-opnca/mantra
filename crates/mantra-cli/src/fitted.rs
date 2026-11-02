@@ -1,0 +1,113 @@
+//! A fit's estimates applied to the package they were fitted from (issue #87): one reader of a
+//! fit result or a fit's verified run bundle, and one place that puts the fitted scientific model
+//! into a package. `simulate --fit`, `vpc`, the FREM commands and the readers of `--fit-result`
+//! go through it.
+
+use anyhow::{bail, Context, Result};
+use mantra_api::engine::simulate::FittedEstimates;
+use mantra_api::fit::AnyFitResult;
+use mantra_api::interop::bundle::{self, RunBundleStatus};
+use mantra_api::model::{ModelPackage, ScientificModel};
+use std::fs;
+use std::path::Path;
+
+/// A fit read for its estimates, with where they came from.
+pub(crate) struct Fitted {
+    pub fit: AnyFitResult,
+    pub record: FittedEstimates,
+    /// The semantic hash of the package the fit started from, where a bundle records it.
+    pub source_model_hash: Option<String>,
+}
+
+/// The package `source` with the fitted scientific model of `model`.
+pub(crate) fn with_fitted_model(source: &ModelPackage, model: &ScientificModel) -> ModelPackage {
+    let mut package = source.clone();
+    package.scientific_model = model.clone();
+    package
+}
+
+/// Reads a fit from `path`: a fit result file, or a fit's run bundle (verified, refused when the
+/// fit failed), whose `estimates` artifact is read.
+pub(crate) fn read_fitted(path: &Path) -> Result<Fitted> {
+    if !path.is_dir() {
+        let bytes = fs::read(path).with_context(|| format!("read {}", path.display()))?;
+        return Ok(with_objective(Fitted {
+            fit: super::read_any_fit_result(path)?,
+            record: FittedEstimates {
+                digest: mantra_api::plot::bytes_digest(&bytes),
+                bundle_id: None,
+                objective: None,
+            },
+            source_model_hash: None,
+        }));
+    }
+    let report = bundle::verify_run_bundle(path).map_err(anyhow::Error::msg)?;
+    if !report.valid {
+        bail!(
+            "{} is not a valid run bundle: {}",
+            path.display(),
+            report.errors.join("; ")
+        );
+    }
+    let manifest: bundle::RunBundleManifest = serde_json::from_slice(
+        &fs::read(path.join("manifest.json")).context("read the bundle's manifest")?,
+    )
+    .context("parse the bundle's manifest")?;
+    if manifest.status == RunBundleStatus::Failed {
+        bail!(
+            "the fit bundle {} records a failed run: it has no estimates to apply",
+            manifest.bundle_id
+        );
+    }
+    let artifact = manifest
+        .artifacts
+        .iter()
+        .find(|a| a.name == "estimates")
+        .with_context(|| {
+            format!(
+                "the bundle {} holds no fit estimates (an artifact named `estimates`)",
+                path.display()
+            )
+        })?;
+    let file = path.join(&artifact.path);
+    let bytes = fs::read(&file).with_context(|| format!("read {}", file.display()))?;
+    let package = mantra_api::model::load_model_package(
+        &fs::read(path.join(&manifest.model.path)).context("read the bundle's model")?,
+    )
+    .map_err(anyhow::Error::msg)?
+    .package;
+    Ok(with_objective(Fitted {
+        fit: super::read_any_fit_result(&file)?,
+        record: FittedEstimates {
+            digest: mantra_api::plot::bytes_digest(&bytes),
+            bundle_id: Some(manifest.bundle_id.clone()),
+            objective: None,
+        },
+        source_model_hash: Some(package.semantic_hash().map_err(anyhow::Error::msg)?),
+    }))
+}
+
+fn with_objective(mut fitted: Fitted) -> Fitted {
+    fitted.record.objective = Some(fitted.fit.objective_name());
+    fitted
+}
+
+/// `source` with the estimates of the fit at `path`, and the record of them. A fit from a bundle
+/// whose package is not `source` is refused by name: its estimates are of another model.
+pub(crate) fn apply_fit(
+    source: &ModelPackage,
+    path: &Path,
+) -> Result<(ModelPackage, FittedEstimates)> {
+    let fitted = read_fitted(path)?;
+    if let Some(hash) = &fitted.source_model_hash {
+        let given = source.semantic_hash().map_err(anyhow::Error::msg)?;
+        if &given != hash {
+            bail!(
+                "the fit in {} was fitted from a package with semantic hash {hash}, not the given \
+                 package ({given}): its estimates are of another model",
+                path.display()
+            );
+        }
+    }
+    Ok((with_fitted_model(source, fitted.fit.model()), fitted.record))
+}

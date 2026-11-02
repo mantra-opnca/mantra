@@ -31,6 +31,8 @@ parity_cases <- function() {
   store <- "validation/project/fixtures/store"
   plot_bundle <- "validation/plotting/fixtures/golden_bundle"
   plot_figure <- "validation/plotting/fixtures/timeline.figure.json"
+  vpc_model <- file.path(plot_bundle, "model", "package.json")
+  vpc_events <- file.path(plot_bundle, "events.json")
   oral_model <- file.path(fx, "one_compartment_oral.model.json")
   oral_events <- file.path(fx, "one_compartment_oral.events.json")
   iov_model <- file.path(fx, "one_compartment_oral_iov_formulation.model.json")
@@ -665,6 +667,26 @@ parity_cases <- function() {
         "--source", "a=validation/derived_metrics/reports/oral_population.json",
         "--source", "b=validation/derived_metrics/reports/oral_population.json",
         "--reference", "a", "--metric", "cmax", "--half-eye", "--band", "0.8:1.25")),
+    case("plot vpc", "plot vpc",
+      function(out) mantra::mantra_plot_vpc("validation/vpc/reports/summaries/stratified.json",
+        overlay = TRUE, unit = "mg/L"),
+      function(out) c("plot", "vpc", "validation/vpc/reports/summaries/stratified.json", "--overlay",
+        "--unit", "mg/L")),
+    # Issue #87, slice 3: a VPC of the golden fit, from a simulation of the fitted model each side
+    # makes with the same seed.
+    case("vpc", "vpc",
+      function(out) {
+        mantra::mantra_simulate(vpc_model, vpc_events, fit = plot_bundle, replicates = 20L, seed = 87L,
+          output = file.path(out, "simulation.json"))
+        mantra::mantra_vpc(vpc_model, vpc_events, fit = plot_bundle,
+          simulation = file.path(out, "simulation.json"), request = "validation/vpc/fixtures/requests/vpc.json")
+      },
+      function(out) {
+        mantra::mantra_simulate(vpc_model, vpc_events, fit = plot_bundle, replicates = 20L, seed = 87L,
+          output = file.path(out, "simulation.json"))
+        c("vpc", vpc_model, vpc_events, "--fit", plot_bundle, "--simulation", file.path(out, "simulation.json"),
+          "--request", "validation/vpc/fixtures/requests/vpc.json")
+      }),
     case("plot render", "plot render",
       function(out) mantra::mantra_plot_render(plot_figure, format = "svg",
         output = file.path(out, "figure.svg"), theme = "print", status = "draft"),

@@ -173,6 +173,21 @@ pub struct Footer {
     pub separator: String,
 }
 
+/// How much of a figure's notes is printed under its panels. Every note is kept in the SVG's
+/// metadata whatever is printed, and an interval the source did not qualify is dashed on the mark
+/// itself, so hiding the notes never hides a qualification.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum NotesDisplay {
+    /// Every note, wrapped to the figure's width.
+    #[default]
+    Full,
+    /// One line: how many notes the figure's metadata holds.
+    Count,
+    /// None.
+    Hidden,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Watermark {
@@ -205,6 +220,9 @@ pub struct Theme {
     pub legend: LegendPosition,
     pub roles: Vec<RoleStyle>,
     pub footer: Footer,
+    /// Absent in a theme file is `full`.
+    #[serde(default)]
+    pub notes: NotesDisplay,
     pub watermark: Watermark,
 }
 
@@ -318,6 +336,7 @@ impl Theme {
                 ],
                 separator: " · ".into(),
             },
+            notes: NotesDisplay::Full,
             watermark: Watermark {
                 text: None,
                 visible: true,

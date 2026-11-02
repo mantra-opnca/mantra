@@ -109,6 +109,11 @@ pub fn quantile_sorted(sorted: &[f64], p: f64, kind: QuantileType) -> Option<f64
             let j = j as usize;
             let low = at(j);
             let high = at(j + 1);
+            // On an order statistic the quantile is that value, whatever its neighbour is: a
+            // censored neighbour (an infinity) would otherwise make `0 * inf` of it.
+            if g == 0.0 {
+                return Some(low);
+            }
             Some(low + g * (high - low))
         }
     }
@@ -125,6 +130,23 @@ pub fn quantile(values: &[f64], p: f64, kind: QuantileType) -> (Option<f64>, usi
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_quantile_on_an_order_statistic_is_that_value_beside_an_infinite_neighbour() {
+        // Type 7 of five values at p = 0.25 is the second order statistic exactly.
+        let sorted = [f64::NEG_INFINITY, 1.0, 2.0, 3.0, f64::INFINITY];
+        assert_eq!(
+            quantile_sorted(&sorted, 0.25, QuantileType::Type7),
+            Some(1.0)
+        );
+        assert_eq!(
+            quantile_sorted(&sorted, 0.75, QuantileType::Type7),
+            Some(3.0)
+        );
+        // Between a finite value and an infinite one it is not finite.
+        let between = quantile_sorted(&sorted, 0.1, QuantileType::Type7).unwrap();
+        assert!(!between.is_finite());
+    }
 
     /// R 4.x: `quantile(c(1, 2, 4, 7, 11, 16), c(0.1, 0.25, 0.5, 0.9), type = k)`, as R printed it.
     #[test]

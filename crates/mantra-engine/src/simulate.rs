@@ -149,6 +149,23 @@ pub struct SimulationProvenance {
     /// The declared time grid the simulation sampled beyond the design's records (issue #87).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sample_grid: Option<crate::time_grid::TimeGrid>,
+    /// The fit whose estimates the simulated package carries (`simulate --fit`, issue #87).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fitted_estimates: Option<FittedEstimates>,
+}
+
+/// The fit a simulation's package took its values from: the estimates' digest, and the run
+/// bundle they were read from where they came from one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FittedEstimates {
+    /// `sha256:<hex>` of the estimates file's bytes.
+    pub digest: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bundle_id: Option<String>,
+    /// The objective the estimates are of.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -1517,6 +1534,7 @@ pub fn simulate_population_stochastic_replicates(
         model_hash: model_hash.into(),
         provenance: SimulationProvenance {
             sample_grid: None,
+            fitted_estimates: None,
             rng_algorithm: "ChaCha8".into(),
             seed: config.seed,
             replicates: replicates.len(),
@@ -1792,6 +1810,7 @@ pub fn simulate_population_occasion_aware_stochastic_replicates(
         model_hash: model_hash.into(),
         provenance: SimulationProvenance {
             sample_grid: None,
+            fitted_estimates: None,
             rng_algorithm: "ChaCha8".into(),
             seed: config.seed,
             replicates: replicates.len(),

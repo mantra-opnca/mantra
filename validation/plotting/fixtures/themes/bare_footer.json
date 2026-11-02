@@ -1,0 +1,12 @@
+{
+  "footer": {
+    "fields": [
+      "run",
+      "figure_id"
+    ]
+  },
+  "notes": "hidden",
+  "watermark": {
+    "visible": false
+  }
+}

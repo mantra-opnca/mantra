@@ -23,6 +23,7 @@ members = [
   "crates/mantra-plot",
   "crates/mantra-plot-spec",
   "crates/mantra-plot-render",
+  "crates/mantra-predictive-check",
   "crates/mantra-project",
   "crates/mantra-screening",
   "crates/mantra-tui",
@@ -57,6 +58,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 schemars = "1"
 serde_json_canonicalizer = "0.3"
+microlp = "=0.7.0"
 sha2 = "0.10"
 thiserror = "2"
 ucum-units = "0.1"

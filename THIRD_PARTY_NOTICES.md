@@ -36,3 +36,9 @@ The plot renderer rasterizes its SVG with `resvg` and `usvg` (Apache-2.0 OR MIT)
 (BSD-3-Clause), `fontdb` and `harfrust` (MIT), `ttf-parser`, `skrifa`, `read-fonts`, `png`, `kurbo`
 and `svgtypes` (MIT OR Apache-2.0). Plotters (MIT) is not a dependency: it is measured in
 `validation/plotting/plotters_spike`, a package outside the workspace.
+
+## The linear-programming solver (microlp)
+
+`mantra-predictive-check` solves a binless VPC's additive quantile regressions (issue #87,
+`docs/vpc.md`) with `microlp` 0.7.0 (Apache-2.0), a pure-Rust simplex solver.
+`validation/vpc` checks every fit against scipy's HiGHS and, on demand, `quantreg::rqss`.

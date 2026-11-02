@@ -1,0 +1,234 @@
+//! What a VPC reads (issue #87): a simulation of the fitted model on the same design, with
+//! random effects and residual noise, its time-grid records left out and counted; anything else
+//! is refused by name.
+
+use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
+use mantra_engine::simulate::{simulate_population_stochastic, SimulationConfig};
+use mantra_engine::time_grid::{add_time_grid, TimeGrid};
+use mantra_engine::SimulationReport;
+use mantra_model::{load_model_package, ExecutableModelPlan, ModelPackage, RuntimePolicy};
+use mantra_predictive_check::vpc::{
+    Binning, Correction, FailurePolicy, VpcRequest, XVariable, VPC_REQUEST_SCHEMA,
+};
+use mantra_predictive_check::{vpc, VpcSources};
+use mantra_types::quantile::QuantileType;
+
+const MODEL: &[u8] = include_bytes!("../../../validation/basic/fixtures/simple_initial.model.json");
+const TRUTH: &[u8] = include_bytes!("../../../validation/basic/fixtures/simple_truth.model.json");
+const EVENTS: &[u8] =
+    include_bytes!("../../../validation/basic/fixtures/simple_population.events.json");
+const POISSON: &[u8] = include_bytes!(
+    "../../../validation/custom_likelihood/fixtures/one_compartment_poisson.model.json"
+);
+const POISSON_EVENTS: &[u8] = include_bytes!(
+    "../../../validation/custom_likelihood/fixtures/one_compartment_poisson.events.json"
+);
+
+fn package(bytes: &[u8]) -> ModelPackage {
+    load_model_package(bytes).unwrap().package
+}
+
+fn population(bytes: &[u8]) -> SegmentedPopulation {
+    compile_event_document(&load_event_document(bytes).unwrap().document).unwrap()
+}
+
+fn request() -> VpcRequest {
+    VpcRequest {
+        schema_version: VPC_REQUEST_SCHEMA.into(),
+        endpoint: None,
+        x: XVariable::Time,
+        binning: Binning::DistinctX { maximum: 20 },
+        quantiles: vec![0.05, 0.5, 0.95],
+        quantile_type: QuantileType::Type7,
+        interval: 0.9,
+        stratify: None,
+        correction: Correction::None,
+        simulated_lloq: None,
+        minimum_records: 3,
+        design_assumptions: "dosing and sampling as recorded; no dropout".into(),
+        failure_policy: FailurePolicy::KeepInDenominator,
+    }
+}
+
+fn simulate(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    config: SimulationConfig,
+    hash: &str,
+) -> SimulationReport {
+    simulate_population_stochastic(plan, population, &config, &RuntimePolicy::default(), hash)
+        .unwrap()
+}
+
+fn config() -> SimulationConfig {
+    SimulationConfig {
+        seed: 87,
+        replicates: 20,
+        ..Default::default()
+    }
+}
+
+fn sources<'a>(
+    plan: &'a ExecutableModelPlan,
+    hash: &'a str,
+    population: &'a SegmentedPopulation,
+    simulation: &'a SimulationReport,
+) -> VpcSources<'a> {
+    VpcSources {
+        plan,
+        model_hash: hash,
+        population,
+        time_unit: Some("h".into()),
+        simulation,
+        reference: None,
+    }
+}
+
+#[test]
+fn a_simulation_of_another_model_is_refused_by_name() {
+    let fitted = package(MODEL);
+    let other = package(TRUTH);
+    let (plan, other_plan) = (fitted.compile().unwrap(), other.compile().unwrap());
+    let hash = fitted.semantic_hash().unwrap();
+    let other_hash = other.semantic_hash().unwrap();
+    let population = population(EVENTS);
+    let simulation = simulate(&other_plan, &population, config(), &other_hash);
+    let error = vpc(
+        sources(&plan, &hash, &population, &simulation),
+        &request(),
+        &RuntimePolicy::default(),
+    )
+    .unwrap_err();
+    assert!(error.contains("not the fitted model"), "{error}");
+    assert!(error.contains("mantra simulate --fit"), "{error}");
+}
+
+#[test]
+fn a_gridded_simulation_gives_the_same_check_and_counts_its_grid_records() {
+    let fitted = package(MODEL);
+    let plan = fitted.compile().unwrap();
+    let hash = fitted.semantic_hash().unwrap();
+    let population = population(EVENTS);
+    let plain = simulate(&plan, &population, config(), &hash);
+    let (gridded, _, rows) = add_time_grid(
+        &population,
+        &TimeGrid::parse("0:24:1").unwrap(),
+        &["DV".to_string()],
+    )
+    .unwrap();
+    let with_grid = simulate(
+        &plan,
+        &gridded,
+        SimulationConfig {
+            grid_rows: rows.clone(),
+            ..config()
+        },
+        &hash,
+    );
+    let policy = RuntimePolicy::default();
+    let a = vpc(
+        sources(&plan, &hash, &population, &plain),
+        &request(),
+        &policy,
+    )
+    .unwrap();
+    let b = vpc(
+        sources(&plan, &hash, &population, &with_grid),
+        &request(),
+        &policy,
+    )
+    .unwrap();
+    assert_eq!(a.strata, b.strata);
+    let note = format!(
+        "{} time-grid records of the simulation are not compared: a VPC compares the design's records",
+        rows.len() * 20
+    );
+    assert!(b.notes.contains(&note), "{:?}", b.notes);
+    assert!(!a.notes.iter().any(|n| n.contains("time-grid")));
+    assert_eq!(a.kind, "vpc");
+    assert_eq!(a.replicates, 20);
+    assert_eq!(a.time_unit.as_deref(), Some("h"));
+}
+
+#[test]
+fn a_simulation_without_random_effects_or_residual_noise_is_refused_by_name() {
+    let fitted = package(MODEL);
+    let plan = fitted.compile().unwrap();
+    let hash = fitted.semantic_hash().unwrap();
+    let population = population(EVENTS);
+    for (effects, noise, says) in [
+        (false, true, "no random effects"),
+        (true, false, "no residual noise"),
+        (false, false, "neither random effects nor residual noise"),
+    ] {
+        let simulation = simulate(
+            &plan,
+            &population,
+            SimulationConfig {
+                with_random_effects: effects,
+                with_residual_noise: noise,
+                ..config()
+            },
+            &hash,
+        );
+        let error = vpc(
+            sources(&plan, &hash, &population, &simulation),
+            &request(),
+            &RuntimePolicy::default(),
+        )
+        .unwrap_err();
+        assert!(error.contains(says), "{error}");
+    }
+}
+
+#[test]
+fn a_discrete_endpoint_is_refused_by_name_with_the_check_it_needs() {
+    let fitted = package(POISSON);
+    let plan = fitted.compile().unwrap();
+    let hash = fitted.semantic_hash().unwrap();
+    let population = population(POISSON_EVENTS);
+    let simulation = simulate(&plan, &population, config(), &hash);
+    let error = vpc(
+        sources(&plan, &hash, &population, &simulation),
+        &request(),
+        &RuntimePolicy::default(),
+    )
+    .unwrap_err();
+    assert!(error.contains("poisson likelihood (discrete)"), "{error}");
+    assert!(
+        error.contains("the probability of each category or count per bin"),
+        "{error}"
+    );
+}
+
+#[test]
+fn prediction_correction_divides_by_the_population_prediction_at_zero_effects() {
+    let fitted = package(MODEL);
+    let plan = fitted.compile().unwrap();
+    let hash = fitted.semantic_hash().unwrap();
+    let population = population(EVENTS);
+    let simulation = simulate(&plan, &population, config(), &hash);
+    let mut corrected = request();
+    corrected.correction = Correction::Prediction { lower_bound: 0.0 };
+    let summary = vpc(
+        sources(&plan, &hash, &population, &simulation),
+        &corrected,
+        &RuntimePolicy::default(),
+    )
+    .unwrap();
+    assert_eq!(summary.kind, "pcvpc");
+    // One dose for every subject and one time per bin: every record of a bin has the bin's
+    // PRED, so the correction is the identity and the check equals the uncorrected one.
+    let plain = vpc(
+        sources(&plan, &hash, &population, &simulation),
+        &request(),
+        &RuntimePolicy::default(),
+    )
+    .unwrap();
+    for (a, b) in summary.strata[0].bins.iter().zip(&plain.strata[0].bins) {
+        for (p, q) in a.observed.iter().zip(&b.observed) {
+            let (p, q) = (p.value.unwrap(), q.value.unwrap());
+            assert!((p - q).abs() <= 1e-12 * q.abs(), "{p} {q}");
+        }
+    }
+}

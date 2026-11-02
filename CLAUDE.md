@@ -677,6 +677,13 @@ crates/
                        (`distribution.rs`), forest/correlation/spectrum of an uncertainty report with its
                        qualification on every interval, and the capability traits + `ExtensionDrawer`
                        extension fixtures (`source.rs`, `tests/extension.rs`)
+  mantra-predictive-check  predictive checks (#87, docs/vpc.md): `mantra vpc` reads a fit, the observed events and
+                       a simulation of the fitted model (`simulate --fit`, model hash checked, grid records left
+                       out) and summarizes each replicate first, then across replicates: binned (edges, equal count,
+                       distinct x) or binless (kernel-weighted quantiles; additive quantile regression by `microlp`
+                       with quantreg's penalty), prediction and reference correction, censoring alike on both sides,
+                       every denominator kept; discrete/TTE/state endpoints refused by name. `validation/vpc`: a
+                       NumPy/HiGHS oracle every commit, R `vpc` and `quantreg::rqss` on demand
   mantra-plot-render   SVG written by MANTRA and the same SVG rasterized to PNG by resvg with the bundled DejaVu
                        Sans (#87): one drawing path, byte-reproducible, provenance in `<metadata>`, footer and
                        watermark; `mantra plot`; plotters measured, not used (`validation/plotting`)

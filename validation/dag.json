@@ -2222,6 +2222,11 @@
    "after": [
     208
    ]
+  },
+  {
+   "command": "python3 validation/scripts/vpc_evidence.py .",
+   "seconds": 4.0,
+   "after": []
   }
  ],
  "epilogue": [

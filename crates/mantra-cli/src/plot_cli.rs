@@ -285,6 +285,27 @@ pub enum PlotCommand {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// A visual predictive check from its summary (`mantra vpc`): each percentile's simulated
+    /// interval and median against the observed percentile, strata in panels or overlaid in
+    /// colours; with `--censored-fraction` the fraction below the limit per bin instead.
+    Vpc {
+        /// A `mantra.vpc-summary/v1alpha1`.
+        source: PathBuf,
+        /// The compared records themselves, beneath the statistics.
+        #[arg(long)]
+        points: bool,
+        /// Strata in one panel told apart by colour instead of one panel each.
+        #[arg(long)]
+        overlay: bool,
+        /// The fraction of records below the limit per bin, observed against simulated.
+        #[arg(long)]
+        censored_fraction: bool,
+        /// The endpoint's unit (the time unit is the events').
+        #[arg(long)]
+        unit: Option<String>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// Draw a figure as SVG or PNG under a theme, and print the rendering record.
     Render {
         /// A `mantra.plot-spec` figure (v1alpha2, or v1alpha1 migrated on reading).
@@ -348,6 +369,7 @@ impl PlotCommand {
             Self::Trajectories { .. } => "plot-trajectories",
             Self::Envelope { .. } => "plot-envelope",
             Self::Ridgeline { .. } => "plot-ridgeline",
+            Self::Vpc { .. } => "plot-vpc",
             Self::Render { .. } => "plot-render",
             Self::Validate { .. } => "plot-validate",
             Self::Migrate { .. } => "plot-migrate",
@@ -965,6 +987,38 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             for read in &reads {
                 stamp_source(&mut figure, read);
             }
+            write_figure(ctx, &figure, output.as_deref())?;
+        }
+        PlotCommand::Vpc {
+            source,
+            points,
+            overlay,
+            censored_fraction,
+            unit,
+            output,
+        } => {
+            let read = read_source(&source, &["vpc_summary"], "VPC summary")?;
+            let summary: mantra_api::predictive_check::vpc::VpcSummary =
+                serde_json::from_slice(&read.bytes)
+                    .with_context(|| format!("{} is not a VPC summary", source.display()))?;
+            let options = plot::vpc::VpcFigure {
+                x_unit: summary.time_unit.clone(),
+                y_unit: unit,
+                points,
+                layout: if overlay {
+                    plot::vpc::StrataLayout::Overlay
+                } else {
+                    plot::vpc::StrataLayout::Panels
+                },
+            };
+            let mut figure = if censored_fraction {
+                plot::vpc::censored_fraction_figure(&summary, &options).ok_or_else(|| {
+                    anyhow!("nothing in the check is censored: it has no censored fraction to draw")
+                })?
+            } else {
+                plot::vpc::vpc_figure(&summary, &options)
+            };
+            stamp_source(&mut figure, &read);
             write_figure(ctx, &figure, output.as_deref())?;
         }
         PlotCommand::Render {

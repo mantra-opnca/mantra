@@ -1,0 +1,23 @@
+[package]
+name = "mantra-predictive-check"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# Predictive checks (issue #87, slice 3): visual predictive checks and NCA-based checks as typed
+# summaries computed once from verified artifacts. No plotting dependency: the figures are built
+# from these summaries in `mantra-plot`.
+[dependencies]
+mantra-data = { path = "../mantra-data" }
+mantra-engine = { path = "../mantra-engine" }
+mantra-model = { path = "../mantra-model" }
+mantra-types = { path = "../mantra-types" }
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_json_canonicalizer.workspace = true
+microlp.workspace = true
+sha2.workspace = true
