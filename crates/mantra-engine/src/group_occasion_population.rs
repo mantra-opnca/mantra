@@ -49,6 +49,10 @@ pub struct GroupEvaluation {
     pub posterior_variance: Vec<f64>,
     pub converged: bool,
     pub iterations: usize,
+    /// The group's term of the objective, the one the group fit sums (issue #225).
+    pub laplace_nll: f64,
+    pub objective_decomposition:
+        Option<Box<crate::objective_decomposition::SubjectObjectiveDecomposition>>,
 }
 
 pub struct GroupPopulationEvaluation {
@@ -69,6 +73,10 @@ pub struct GroupOccasionEvaluation {
     pub posterior_variance: Vec<f64>,
     pub converged: bool,
     pub iterations: usize,
+    /// The group's term of the objective, the one the group fit sums (issue #225).
+    pub laplace_nll: f64,
+    pub objective_decomposition:
+        Option<Box<crate::objective_decomposition::SubjectObjectiveDecomposition>>,
 }
 
 pub struct GroupOccasionPopulationEvaluation {
@@ -155,6 +163,8 @@ pub fn evaluate_population_group_aware(
                 posterior_variance: result.posterior_variance,
                 converged: result.converged,
                 iterations: result.iterations,
+                laplace_nll: result.laplace_nll,
+                objective_decomposition: result.objective_decomposition,
             })
         },
     );
@@ -231,6 +241,8 @@ pub fn evaluate_population_group_occasion_aware(
                 posterior_variance: result.posterior_variance,
                 converged: result.converged,
                 iterations: result.iterations,
+                laplace_nll: result.laplace_nll,
+                objective_decomposition: result.objective_decomposition,
             })
         },
     );
@@ -255,6 +267,14 @@ pub struct GroupModesEvaluation {
     /// Identity of the model and events this evaluation came from, stamped by the CLI.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<crate::EvaluationSource>,
+    /// The population objective: the groups' terms summed in group-label order, as the group fit
+    /// sums them (issue #225). Absent on an evaluation written before it was reported.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective: Option<f64>,
+    /// `objective` decomposed (issue #225).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective_decomposition:
+        Option<Box<crate::objective_decomposition::PopulationObjectiveDecomposition>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -266,6 +286,13 @@ pub struct GroupModes {
     pub converged: bool,
     pub iterations: usize,
     pub subjects: Vec<GroupMemberModes>,
+    /// The group's term of the objective (issue #225).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub laplace_nll: Option<f64>,
+    /// `laplace_nll` decomposed, with each member's own endpoint terms and priors (issue #225).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective_decomposition:
+        Option<Box<crate::objective_decomposition::SubjectObjectiveDecomposition>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -275,6 +302,7 @@ pub struct GroupMemberModes {
     pub latent: Vec<f64>,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn split_group_mode(
     model: &ExecutableModelPlan,
     label: &str,
@@ -283,6 +311,10 @@ fn split_group_mode(
     widths: &[usize],
     converged: bool,
     iterations: usize,
+    laplace_nll: f64,
+    objective_decomposition: Option<
+        Box<crate::objective_decomposition::SubjectObjectiveDecomposition>,
+    >,
 ) -> Result<GroupModes> {
     let gdim = model.group_dimension();
     if mode.len() != gdim + widths.iter().sum::<usize>() {
@@ -306,6 +338,36 @@ fn split_group_mode(
         converged,
         iterations,
         subjects,
+        laplace_nll: Some(laplace_nll),
+        objective_decomposition,
+    })
+}
+
+/// The modes document of a group-level evaluation with its objective and decomposition, summed
+/// over the groups in group-label order (the fit's own order).
+fn modes_document(
+    model: &ExecutableModelPlan,
+    groups: Vec<GroupModes>,
+) -> Result<GroupModesEvaluation> {
+    let objective = groups
+        .iter()
+        .fold(0.0, |sum, g| sum + g.laplace_nll.unwrap_or(f64::NAN));
+    let total_subjects = groups.iter().map(|g| g.subjects.len()).sum();
+    let decomposition = crate::objective_decomposition::population_decomposition(
+        model,
+        "LaplaceContinuous",
+        groups.iter().map(|g| g.objective_decomposition.as_deref()),
+        &[],
+        Some(objective),
+        mantra_types::ReductionOrder::OrderedLeftFold,
+        total_subjects,
+        0,
+    )?;
+    Ok(GroupModesEvaluation {
+        groups,
+        source: None,
+        objective: Some(objective),
+        objective_decomposition: Some(Box::new(decomposition)),
     })
 }
 
@@ -326,13 +388,12 @@ impl GroupPopulationEvaluation {
                     &widths,
                     g.converged,
                     g.iterations,
+                    g.laplace_nll,
+                    g.objective_decomposition.clone(),
                 )
             })
             .collect::<Result<Vec<_>>>()?;
-        Ok(GroupModesEvaluation {
-            groups,
-            source: None,
-        })
+        modes_document(model, groups)
     }
 }
 
@@ -358,13 +419,12 @@ impl GroupOccasionPopulationEvaluation {
                     &widths,
                     g.converged,
                     g.iterations,
+                    g.laplace_nll,
+                    g.objective_decomposition.clone(),
                 )
             })
             .collect::<Result<Vec<_>>>()?;
-        Ok(GroupModesEvaluation {
-            groups,
-            source: None,
-        })
+        modes_document(model, groups)
     }
 }
 
@@ -421,6 +481,74 @@ mod tests {
             max_iterations: 500,
             generic_ode_solver: GenericOdeSolverPolicy::default(),
         }
+    }
+
+    /// Issue #225: a group's term decomposes into its members' endpoint terms, the group prior
+    /// once for the group (never once per member), each member's Omega prior and the group's one
+    /// Laplace correction; the modes document carries the population's.
+    #[test]
+    fn a_group_term_names_its_group_prior_once_and_each_members_prior() {
+        use crate::objective_decomposition::{SharedTermKind, TermLevel};
+        let (model, population) = group_only_fixture();
+        let evaluation =
+            evaluate_population_group_aware(&model, &population, &settings(), None, None).unwrap();
+        let group = &evaluation.groups[0];
+        assert_eq!(group.members.len(), 2);
+        let d = group.objective_decomposition.as_ref().unwrap();
+        assert_eq!(d.objective_nll.to_bits(), group.laplace_nll.to_bits());
+        assert!(d.reconciliation.as_ref().unwrap().within_tolerance, "{d:?}");
+        let term = |level: TermLevel| {
+            d.shared
+                .iter()
+                .find(|t| t.term == SharedTermKind::RandomEffectPrior && t.level == level)
+                .unwrap()
+        };
+        let group_prior = term(TermLevel::Group);
+        assert_eq!((group_prior.blocks, group_prior.tier), (1, Some(0)));
+        let kappa = group.mode[0];
+        let expected = 0.5 * kappa * kappa / 0.01
+            + 0.5 * mantra_types::math::ln(2.0 * std::f64::consts::PI * 0.01);
+        assert!(
+            (group_prior.nll - expected).abs() < 1e-10,
+            "{} vs {expected}",
+            group_prior.nll
+        );
+        assert_eq!(term(TermLevel::Subject).blocks, 2);
+        let correction: Vec<_> = d
+            .shared
+            .iter()
+            .filter(|t| t.term == SharedTermKind::LaplaceCorrection)
+            .collect();
+        assert_eq!(correction.len(), 1);
+        assert_eq!(correction[0].level, TermLevel::Unit);
+        // Each member: its own records and its own prior; their sums are the unit's.
+        assert_eq!(d.members.len(), 2);
+        let member_data: f64 = d.members.iter().map(|m| m.endpoints[0].data_nll).sum();
+        assert!((member_data - d.endpoints[0].data_nll).abs() < 1e-12 * (1.0 + member_data.abs()));
+        let member_prior: f64 = d.members.iter().map(|m| m.shared[0].nll).sum();
+        assert!((member_prior - term(TermLevel::Subject).nll).abs() < 1e-12);
+        assert!(d
+            .members
+            .iter()
+            .all(|m| m.shared.iter().all(|t| t.level != TermLevel::Group)));
+        let records: usize = d
+            .members
+            .iter()
+            .map(|m| m.endpoints[0].records.scored)
+            .sum();
+        assert_eq!(records, d.endpoints[0].records.scored);
+
+        let modes = evaluation.modes(&model).unwrap();
+        assert_eq!(
+            modes.objective.unwrap().to_bits(),
+            group.laplace_nll.to_bits()
+        );
+        let p = modes.objective_decomposition.as_ref().unwrap();
+        assert_eq!(p.units_in_terms, 1);
+        assert!(p.reconciliation.as_ref().unwrap().within_tolerance);
+        let json = serde_json::to_value(&modes).unwrap();
+        // Read as a group document, never as a population evaluation (`mantra outputs`).
+        assert!(json.get("objective_name").is_none());
     }
 
     /// Issue #81 axis 1: a supplied warm start must not change the converged mode — only whether

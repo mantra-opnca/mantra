@@ -310,6 +310,7 @@ observation",
                 gradient,
                 hessian,
                 predictions,
+                endpoints: crate::objective_decomposition::EndpointTerms::unrecorded(),
             },
             kappa_posterior_mean: kappa_reference.to_vec(),
         });
@@ -385,6 +386,7 @@ observation",
             gradient,
             hessian,
             predictions,
+            endpoints: crate::objective_decomposition::EndpointTerms::unrecorded(),
         },
         kappa_posterior_mean,
     })
@@ -436,6 +438,7 @@ fn kappa_mode_at_fixed_eta(
             .map(|row| row[q..].to_vec())
             .collect(),
         predictions: full.predictions,
+        endpoints: full.endpoints,
     };
     let whitening = PriorWhitening::new(
         LatentPrior::new(model, schedule.group_count(), 0)?

@@ -6064,6 +6064,26 @@ impl ExecutableModelPlan {
         &self.endpoints[endpoint].residual
     }
 
+    /// The likelihood kind `endpoint` was authored with (`additive_normal`,
+    /// `transform_both_sides`, `hidden_markov_likelihood`, ...), read from the undesugared model
+    /// (issue #225): the label reports give an endpoint's term. An endpoint compilation added
+    /// itself (a FREM trajectory's) is named by its compiled family instead.
+    pub fn endpoint_likelihood_kind(&self, endpoint: usize) -> &'static str {
+        let compiled = &self.endpoints[endpoint];
+        if let Some(source) = self.model.endpoints.iter().find(|e| e.id == compiled.id) {
+            return likelihood_kind_name(&source.likelihood);
+        }
+        match &compiled.residual {
+            ResidualError::Additive { .. } => "additive_normal",
+            ResidualError::Proportional { .. } => "proportional_normal",
+            ResidualError::Combined { .. } => "combined_normal",
+            ResidualError::Power { .. } => "power_normal",
+            ResidualError::CombinedSd { .. } => "combined_sd_normal",
+            ResidualError::LogNormal { .. } => "log_normal",
+            ResidualError::Custom(custom) => custom.family.name(),
+        }
+    }
+
     /// `endpoint_residual(endpoint)` with every declared `residual_effects` binding applied
     /// against it (issue #81 axis 3 phase 3): a `Subject`-level binding reads `eta[effect_index]`,
     /// a `Group(tier)`-level binding reads `group` at that tier's flat offset (`group` is laid

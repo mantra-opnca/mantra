@@ -495,4 +495,31 @@ fn two_tier_chain_joint_mode_search_converges_to_a_genuine_local_minimum() {
     .unwrap();
     let norm = gradient.iter().map(|g| g * g).sum::<f64>().sqrt();
     assert!(norm < 1e-6, "gradient norm at reported mode: {norm}");
+
+    // Issue #225: each tier instance's prior once (two sites, one study), never once per member;
+    // each member's eta prior once; one correction for the unit.
+    use mantra_engine::objective_decomposition::{SharedTermKind, TermLevel};
+    let d = result.objective_decomposition.as_ref().unwrap();
+    assert_eq!(d.objective_nll.to_bits(), result.laplace_nll.to_bits());
+    assert!(d.reconciliation.as_ref().unwrap().within_tolerance, "{d:?}");
+    let mut instances = std::collections::BTreeMap::<usize, usize>::new();
+    for (tier, _) in unit.offsets.keys() {
+        *instances.entry(*tier).or_default() += 1;
+    }
+    let group_terms: std::collections::BTreeMap<usize, usize> = d
+        .shared
+        .iter()
+        .filter(|t| t.term == SharedTermKind::RandomEffectPrior && t.level == TermLevel::Group)
+        .map(|t| (t.tier.unwrap(), t.blocks))
+        .collect();
+    assert_eq!(group_terms, instances);
+    assert_eq!(instances.values().sum::<usize>(), 3);
+    let subject_blocks = d
+        .shared
+        .iter()
+        .find(|t| t.term == SharedTermKind::RandomEffectPrior && t.level == TermLevel::Subject)
+        .unwrap()
+        .blocks;
+    assert_eq!(subject_blocks, 3);
+    assert_eq!(d.members.len(), 3);
 }

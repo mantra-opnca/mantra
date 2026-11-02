@@ -52,6 +52,7 @@
 //! (bit-for-bit unchanged cost) — only the recheck passes above widen it.
 use mantra_types::math;
 
+use crate::objective_decomposition::SubjectObjectiveDecomposition;
 use mantra_data::SubjectEvents;
 use mantra_model::{cholesky_with_damping_floor, ExecutableModelPlan};
 use mantra_types::{MantraError, Result};
@@ -435,6 +436,11 @@ impl BlockAttempt {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ComposedLatentTreatmentResult {
+    /// `laplace_nll` decomposed (issue #225). Reported on the occasion subject evaluation that
+    /// carries this result, not here.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub objective_decomposition: Option<Box<SubjectObjectiveDecomposition>>,
     /// Full width `[eta; kappa_group_0; ...; kappa_group_{K-1}]` of the untrimmed subject:
     /// marginalized groups at 0, shrunk coordinates at their conditional prior mean.
     pub mode: Vec<f64>,
@@ -515,6 +521,7 @@ struct PathOutcome {
     full_gradient_norm: f64,
     dropped: Vec<f64>,
     normalized_dropped: Vec<f64>,
+    objective_decomposition: Option<Box<SubjectObjectiveDecomposition>>,
 }
 
 /// Runs the composed treatment for one subject (issue #52 Stage 2). `schedule` must come from the
@@ -575,6 +582,7 @@ pub fn evaluate_subject_occasion_aware_composed(
         .iter()
         .map(|&group| schedule.groups[group].label.clone())
         .collect();
+    let full_subject = subject;
     let (subject, schedule) = match &trimmed {
         Some((subject, schedule)) => (subject, schedule),
         None => (subject, schedule),
@@ -816,7 +824,13 @@ pub fn evaluate_subject_occasion_aware_composed(
         full_period_groups,
         KappaCoordinateProvenance::Marginalized,
     );
+    // The records are the full subject's: a trimmed group carries none that are scored.
+    let objective_decomposition = match outcome.objective_decomposition {
+        Some(d) if trimmed.is_some() => Some(Box::new((*d).recounted(model, full_subject)?)),
+        other => other,
+    };
     Ok(ComposedLatentTreatmentResult {
+        objective_decomposition,
         mode,
         posterior_variance,
         kappa_coordinate_provenance,
@@ -1372,6 +1386,7 @@ fn block_path(
             full_gradient_norm: block.gradient_norm,
             dropped: block.dropped_carry_over_sensitivity,
             normalized_dropped: block.normalized_dropped_carry_over_sensitivity,
+            objective_decomposition: block.objective_decomposition,
         }));
     }
     let jacobian_search = |latent: &[f64]| {
@@ -1420,9 +1435,12 @@ fn block_path(
         max_iterations,
         Some(TrustRegion::from_prior(model, kappa_groups, period_groups).caps),
     )?;
+    let laplace_nll = laplace_nll_from(search.conditional_nll, search.logdet, n);
+    let objective_decomposition = shrunk_decomposition(model, subject, &search, n, laplace_nll)?;
     Ok(Ok(PathOutcome {
+        objective_decomposition,
         conditional_nll: search.conditional_nll,
-        laplace_nll: laplace_nll_from(search.conditional_nll, search.logdet, n),
+        laplace_nll,
         hessian_log_determinant: search.logdet,
         mode: search.mode,
         posterior_variance: search.posterior_variance,
@@ -1439,6 +1457,29 @@ fn block_path(
         dropped: search.extra.dropped_carry_over_sensitivity,
         normalized_dropped: search.extra.normalized_dropped_carry_over_sensitivity,
     }))
+}
+
+/// A screened search's decomposition: its endpoint terms and prior at the lifted mode, and the
+/// correction from the full-width Hessian there.
+fn shrunk_decomposition<X>(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    search: &crate::shrink_to_prior_mean::ShrunkModeSearch<X>,
+    n: usize,
+    laplace_nll: f64,
+) -> Result<Option<Box<SubjectObjectiveDecomposition>>> {
+    crate::objective_decomposition::latent_decomposition(
+        model,
+        subject,
+        &search.endpoints,
+        &search.prior,
+        search.logdet,
+        n,
+        Some(crate::objective_decomposition::CorrectionCarrier::ShrunkLiftedMode),
+        search.conditional_nll,
+        laplace_nll,
+    )
+    .map(|d| Some(Box::new(d)))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1515,6 +1556,7 @@ fn joint_path(
             full_gradient_norm: joint.result.gradient_norm,
             dropped: Vec::new(),
             normalized_dropped: Vec::new(),
+            objective_decomposition: joint.result.objective_decomposition,
         });
     }
     let search = shrunk_mode_search(
@@ -1552,9 +1594,12 @@ fn joint_path(
         // draws, and hand-built subjects at this π converge with or without the trust region.
         Some(TrustRegion::from_prior(model, kappa_groups, period_groups).caps),
     )?;
+    let laplace_nll = laplace_nll_from(search.conditional_nll, search.logdet, n);
+    let objective_decomposition = shrunk_decomposition(model, subject, &search, n, laplace_nll)?;
     Ok(PathOutcome {
+        objective_decomposition,
         conditional_nll: search.conditional_nll,
-        laplace_nll: laplace_nll_from(search.conditional_nll, search.logdet, n),
+        laplace_nll,
         hessian_log_determinant: search.logdet,
         mode: search.mode,
         posterior_variance: search.posterior_variance,

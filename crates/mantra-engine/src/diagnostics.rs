@@ -1931,6 +1931,7 @@ pub fn compute_population_diagnostics_for_group_occasion_block(
                     iterations: 0,
                     converged: group.converged,
                     composed: None,
+                    objective_decomposition: None,
                 },
             )),
         );
@@ -1948,6 +1949,7 @@ pub fn compute_population_diagnostics_for_group_occasion_block(
         unestimated_block_subjects: 0,
         subjects: occasion_subjects,
         source: None,
+        objective_decomposition: None,
     };
     let ordered_population = SegmentedPopulation {
         subjects: ordered_members

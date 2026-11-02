@@ -402,11 +402,13 @@ pub(crate) fn value_for_plan(
 
 /// Value, eta gradient and eta Hessian (dimension `q`) of every hidden-Markov endpoint's forward
 /// marginal, from the second-order prediction sensitivities. Other endpoints' records are ignored.
+/// Each endpoint's marginal is also recorded in `endpoints`.
 #[allow(clippy::type_complexity, clippy::needless_range_loop)]
 pub(crate) fn eta_second_order(
     model: &mantra_model::ExecutableModelPlan,
     sensitivities: &[crate::PredictionSecondOrderSensitivity],
     q: usize,
+    endpoints: &mut crate::objective_decomposition::EndpointTerms,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
     let mut value = 0.0;
     let mut gradient = vec![0.0; q];
@@ -435,6 +437,8 @@ pub(crate) fn eta_second_order(
             .collect();
         let total = forward_nll(chain, &records, &constant_parameters(chain, q), q)?;
         value += total.value;
+        // The endpoint's term is its forward marginal over every scored record (issue #225).
+        endpoints.block(index, total.value, records.len());
         for i in 0..q {
             gradient[i] += total.gradient[i];
             for j in 0..q {

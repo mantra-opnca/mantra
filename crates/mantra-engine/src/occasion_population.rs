@@ -132,6 +132,12 @@ pub struct OccasionSubjectEvaluation {
     pub converged: bool,
     /// The composed result in full, for the composed treatment.
     pub composed: Option<ComposedLatentTreatmentResult>,
+    /// `laplace_nll` decomposed into each endpoint's data term at the joint mode, the prior by
+    /// level (subject, occasion, period) and the Laplace correction (issue #225). Absent on an
+    /// evaluation written before it existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective_decomposition:
+        Option<Box<crate::objective_decomposition::SubjectObjectiveDecomposition>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -179,6 +185,11 @@ pub struct OccasionPopulationEvaluation {
     /// (see [`crate::EvaluationSource`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<crate::EvaluationSource>,
+    /// `objective` decomposed (issue #225), summed in subject order as `objective` is. Absent on
+    /// an evaluation written before it existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective_decomposition:
+        Option<Box<crate::objective_decomposition::PopulationObjectiveDecomposition>>,
 }
 
 /// One subject under one treatment. Errors are returned as `Failed` outcomes, never propagated.
@@ -229,6 +240,7 @@ fn evaluate_one(
                     iterations: result.iterations,
                     converged: result.converged,
                     composed: None,
+                    objective_decomposition: result.objective_decomposition,
                 }
             }),
             OccasionPopulationTreatment::Composed(policy) => {
@@ -253,7 +265,8 @@ fn evaluate_one(
                     settings.max_iterations,
                     settings.generic_ode_solver,
                 )
-                .map(|result| {
+                .map(|mut result| {
+                    let objective_decomposition = result.objective_decomposition.take();
                     let mode = result.mode.clone();
                     let posterior_variance = result.posterior_variance.clone();
                     let kappa_coordinate_provenance = result.kappa_coordinate_provenance.clone();
@@ -269,6 +282,7 @@ fn evaluate_one(
                         iterations: result.iterations,
                         converged: result.converged,
                         composed: Some(result),
+                        objective_decomposition,
                     }
                 })
             }
@@ -455,8 +469,29 @@ diagnostics has no group-aware occasion evaluation path yet"
             OccasionSubjectOutcome::Failed(_) => failed += 1,
         }
     }
+    let objective = (failed == 0).then_some(objective);
+    let failed_events: Vec<&mantra_data::SubjectEvents> = subjects
+        .iter()
+        .zip(&ordered)
+        .filter(|(outcome, _)| matches!(outcome, OccasionSubjectOutcome::Failed(_)))
+        .map(|(_, subject)| *subject)
+        .collect();
+    let objective_decomposition = crate::objective_decomposition::population_decomposition(
+        model,
+        "LaplaceContinuous",
+        subjects.iter().filter_map(|outcome| match outcome {
+            OccasionSubjectOutcome::Evaluated(e) => Some(e.objective_decomposition.as_deref()),
+            OccasionSubjectOutcome::Failed(_) => None,
+        }),
+        &failed_events,
+        objective,
+        mantra_types::ReductionOrder::OrderedLeftFold,
+        subjects.len(),
+        failed,
+    )?;
     Ok(OccasionPopulationEvaluation {
-        objective: (failed == 0).then_some(objective),
+        objective_decomposition: Some(Box::new(objective_decomposition)),
+        objective,
         total_subjects: subjects.len(),
         evaluated_subjects: evaluated,
         failed_subjects: failed,
@@ -665,6 +700,147 @@ mod tests {
             }
             assert_eq!(result.objective, Some(expected));
         }
+    }
+
+    /// Issue #225: an occasion-aware subject's term decomposes into its data term at the joint
+    /// mode, the prior at each level it is added at (the subject's Omega once, Pi once per
+    /// occasion group, Rho once per period group) and the Laplace correction, under every
+    /// treatment, and the population's into their sums.
+    #[test]
+    fn an_occasion_aware_objective_decomposes_by_level_under_every_treatment() {
+        use crate::objective_decomposition::{CorrectionCarrier, SharedTermKind, TermLevel};
+        let pi = 0.3;
+        let rho = 0.2;
+        let joint = OccasionPopulationTreatment::JointLaplace;
+        let mut carriers_seen = std::collections::BTreeSet::new();
+        for (plan, periods) in [
+            (oral_ka_iov_plan(pi), false),
+            (oral_ka_iov_period_plan(pi, rho), true),
+        ] {
+            let cohort = cohort();
+            let rule = &plan.occasion_block.as_ref().unwrap().rule;
+            let unscreened = |carry_over| {
+                OccasionPopulationTreatment::Composed(ComposedLatentTreatmentPolicy {
+                    screening: crate::composed_latent_treatment::ScreeningRule::None,
+                    carry_over,
+                    ..match composed() {
+                        OccasionPopulationTreatment::Composed(policy) => policy,
+                        _ => unreachable!(),
+                    }
+                })
+            };
+            let block = match composed() {
+                OccasionPopulationTreatment::Composed(policy) => policy.carry_over,
+                _ => unreachable!(),
+            };
+            for treatment in [
+                joint,
+                composed(),
+                unscreened(block),
+                unscreened(CarryOverTreatment::Joint),
+            ] {
+                let result =
+                    evaluate_population_occasion_aware(&plan, &cohort, &settings(treatment))
+                        .unwrap();
+                let mut prior_blocks = (0, 0, 0);
+                for outcome in &result.subjects {
+                    let OccasionSubjectOutcome::Evaluated(e) = outcome else {
+                        panic!("{outcome:?}");
+                    };
+                    let d = e.objective_decomposition.as_ref().unwrap();
+                    assert_eq!(d.objective_nll.to_bits(), e.laplace_nll.to_bits());
+                    let reconciliation = d.reconciliation.as_ref().unwrap();
+                    assert!(reconciliation.within_tolerance, "{reconciliation:?}");
+                    let level = |level: TermLevel| {
+                        d.shared.iter().find(|t| {
+                            t.term == SharedTermKind::RandomEffectPrior && t.level == level
+                        })
+                    };
+                    let subject_prior = level(TermLevel::Subject).unwrap();
+                    assert_eq!(subject_prior.blocks, 1);
+                    assert_eq!(subject_prior.dimension, Some(3));
+                    prior_blocks.0 += 1;
+                    let occasion = level(TermLevel::Occasion);
+                    prior_blocks.1 += occasion.map_or(0, |t| t.blocks);
+                    assert_eq!(level(TermLevel::Period).is_some(), periods);
+                    prior_blocks.2 += level(TermLevel::Period).map_or(0, |t| t.blocks);
+                    let subject = cohort
+                        .subjects
+                        .iter()
+                        .find(|s| s.subject == e.subject)
+                        .unwrap();
+                    let schedule = build_subject_schedule(rule, subject).unwrap();
+                    if treatment == joint && !periods {
+                        // Every group searched: one Pi block per occasion group, and the terms by
+                        // hand at the reported mode.
+                        assert_eq!(occasion.unwrap().blocks, schedule.group_count());
+                        let k = schedule.group_count();
+                        let kappa = &e.mode[3..3 + k];
+                        let expected = kappa
+                            .iter()
+                            .map(|x| {
+                                0.5 * x * x / (pi * pi)
+                                    + 0.5
+                                        * mantra_types::math::ln(
+                                            2.0 * std::f64::consts::PI * pi * pi,
+                                        )
+                            })
+                            .sum::<f64>();
+                        assert!(
+                            (occasion.unwrap().nll - expected).abs() < 1e-10,
+                            "{} vs {expected}",
+                            occasion.unwrap().nll
+                        );
+                        let data =
+                            crate::iov_test_support::data_nll(&plan, subject, &schedule, &e.mode);
+                        assert!((d.endpoints[0].data_nll - data).abs() < 1e-9 * (1.0 + data.abs()));
+                        assert!(d.shared.iter().all(|t| t.carrier.is_none()));
+                    }
+                    if let Some(composed) = &e.composed {
+                        let carrier = d
+                            .shared
+                            .iter()
+                            .find(|t| t.term == SharedTermKind::LaplaceCorrection)
+                            .unwrap()
+                            .carrier;
+                        carriers_seen.insert(format!("{carrier:?}"));
+                        if !composed.shrunk_coordinates.is_empty() {
+                            assert_eq!(carrier, Some(CorrectionCarrier::ShrunkLiftedMode));
+                        } else if composed.carrier
+                            == crate::composed_latent_treatment::ComposedCarrier::BlockElimination
+                        {
+                            assert_eq!(carrier, Some(CorrectionCarrier::BlockEliminationTruncated));
+                        }
+                        // The full subject's records, a trimmed group's included.
+                        assert_eq!(
+                            d.endpoints[0].records.observed,
+                            d.endpoints[0].records.scored
+                        );
+                    }
+                }
+                let p = result.objective_decomposition.as_ref().unwrap();
+                assert_eq!(
+                    p.total_nll.unwrap().to_bits(),
+                    result.objective.unwrap().to_bits()
+                );
+                assert!(p.reconciliation.as_ref().unwrap().within_tolerance);
+                let population_blocks = |level| {
+                    p.shared
+                        .iter()
+                        .find(|t| t.term == SharedTermKind::RandomEffectPrior && t.level == level)
+                        .map_or(0, |t| t.blocks)
+                };
+                assert_eq!(population_blocks(TermLevel::Subject), prior_blocks.0);
+                assert_eq!(population_blocks(TermLevel::Occasion), prior_blocks.1);
+                assert_eq!(population_blocks(TermLevel::Period), prior_blocks.2);
+            }
+        }
+        // The composed runs reached the block and the screened carriers, not only the joint one.
+        assert_eq!(
+            carriers_seen.len(),
+            3,
+            "the cohort must exercise the shrunk, block and joint carriers: {carriers_seen:?}"
+        );
     }
 
     fn budgeted(treatment: OccasionPopulationTreatment, budget: f64) -> OccasionPopulationSettings {

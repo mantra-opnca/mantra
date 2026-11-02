@@ -1888,6 +1888,7 @@ pub(crate) fn occasion_aware_observation_gradient_hessian_and_period(
     let mut gradient = vec![0.0; n];
     let mut hessian = vec![vec![0.0; n]; n];
     let mut predictions = Vec::with_capacity(sensitivities.len());
+    let mut endpoints = crate::objective_decomposition::EndpointTerms::new(model.endpoints.len());
     // Issue #81 axis 3 phase 8: the "latent-only" sibling of the joint carrier above — no residual
     // coordinate is differentiated here, so this mirrors `conditional_nll_gradient_hessian_internal`'s
     // simpler direct-effect-only pattern (lib.rs) rather than the joint carrier's residual-block
@@ -1930,6 +1931,7 @@ pub(crate) fn occasion_aware_observation_gradient_hessian_and_period(
                 continue;
             };
             observation_nll_val += record_nll;
+            endpoints.record(endpoint_idx, record_nll);
             for i in 0..n {
                 gradient[i] += d1 * sensitivity.eta_gradient[i];
                 for j in 0..n {
@@ -1972,6 +1974,7 @@ a Group-level residual-effect binding yet (issue #81 axis 3 phase 9)"
             continue;
         };
         observation_nll_val += record_nll;
+        endpoints.record(endpoint_idx, record_nll);
         let effects: Vec<(usize, f64)> = bindings
             .iter()
             .map(|b| (b.scale_index, residual.scale_value(b.scale_index)))
@@ -2014,7 +2017,7 @@ a Group-level residual-effect binding yet (issue #81 axis 3 phase 9)"
         }
     }
     let (chain_nll, chain_gradient, chain_hessian) =
-        crate::hidden_markov::eta_second_order(model, &sensitivities, n)?;
+        crate::hidden_markov::eta_second_order(model, &sensitivities, n, &mut endpoints)?;
     observation_nll_val += chain_nll;
     for i in 0..n {
         gradient[i] += chain_gradient[i];
@@ -2027,6 +2030,7 @@ a Group-level residual-effect binding yet (issue #81 axis 3 phase 9)"
         gradient,
         hessian,
         predictions,
+        endpoints,
     })
 }
 
@@ -2412,7 +2416,6 @@ pub fn conditional_nll_occasion_aware_with_group_joint_gradient_hessian(
 
 /// The observation term of [`conditional_nll_occasion_aware_with_group_joint_gradient_hessian`],
 /// without the subject's latent prior (issue #280).
-#[allow(clippy::needless_range_loop)]
 pub fn occasion_aware_with_group_joint_observation_term(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -2422,6 +2425,35 @@ pub fn occasion_aware_with_group_joint_observation_term(
     group: &[f64],
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    occasion_aware_with_group_joint_observation_terms(
+        model,
+        subject,
+        schedule,
+        period_schedule,
+        latent,
+        group,
+        generic_ode_solver,
+    )
+    .map(|(nll, gradient, hessian, _)| (nll, gradient, hessian))
+}
+
+/// [`occasion_aware_with_group_joint_observation_term`] with the observation term's records by
+/// endpoint (issue #225).
+#[allow(clippy::needless_range_loop, clippy::type_complexity)]
+pub(crate) fn occasion_aware_with_group_joint_observation_terms(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    latent: &[f64],
+    group: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<(
+    f64,
+    Vec<f64>,
+    Vec<Vec<f64>>,
+    crate::objective_decomposition::EndpointTerms,
+)> {
     crate::reject_leaf_reads_without_derivative_support(
         model,
         "conditional_nll_occasion_aware_with_group_joint_gradient_hessian",
@@ -2461,6 +2493,7 @@ yet"
         p,
     )?;
     let mut observation_nll_val = 0.0;
+    let mut endpoints = crate::objective_decomposition::EndpointTerms::new(model.endpoints.len());
     let mut gradient = vec![0.0; n];
     let mut hessian = vec![vec![0.0; n]; n];
     // Pass duals are `[fixed_log; latent; group]` (width `p + n_latent + group_dim`); the residual
@@ -2558,6 +2591,7 @@ yet"
             continue;
         };
         observation_nll_val += record_nll;
+        endpoints.record(endpoint_idx, record_nll);
         let g = &record.dual.gradient;
         let h = &record.dual.hessian;
         for i in 0..pq {
@@ -2635,7 +2669,7 @@ yet"
             }
         }
     }
-    Ok((observation_nll_val, gradient, hessian))
+    Ok((observation_nll_val, gradient, hessian, endpoints))
 }
 
 /// Directed third-order occasion-aware sensitivity pass (issue #52 Stage 4 Gate A spike): one
@@ -3439,6 +3473,10 @@ pub struct OccasionAwareLaplaceResult {
     pub iterations: usize,
     pub converged: bool,
     pub gradient_norm: f64,
+    /// `laplace_nll` decomposed into the endpoint terms at the mode, the prior by level and the
+    /// Laplace correction (issue #225).
+    pub objective_decomposition:
+        Option<Box<crate::objective_decomposition::SubjectObjectiveDecomposition>>,
 }
 
 /// Finds the joint conditional mode over the subject's full latent vector `[eta;
@@ -3633,11 +3671,30 @@ pub fn evaluate_subject_occasion_aware_laplace_detailed_and_period(
         conditional_nll,
         gradient,
         hessian,
+        endpoints,
         ..
     } = outcome.carrier;
+    let laplace_nll = laplace_nll_from(conditional_nll, logdet, n);
+    let objective_decomposition = crate::objective_decomposition::latent_decomposition(
+        model,
+        subject,
+        &endpoints,
+        &crate::objective_decomposition::leveled(
+            &search.block_prior_nll(&outcome.point),
+            model.eta_dimension(),
+            model.kappa_dimension() * schedule.group_count(),
+            crate::objective_decomposition::PriorParts::Both,
+        ),
+        logdet,
+        n,
+        None,
+        conditional_nll,
+        laplace_nll,
+    )?;
     Ok(OccasionAwareLaplaceDetailed {
         result: OccasionAwareLaplaceResult {
-            laplace_nll: laplace_nll_from(conditional_nll, logdet, n),
+            objective_decomposition: Some(Box::new(objective_decomposition)),
+            laplace_nll,
             hessian_log_determinant: logdet,
             mode: search.latent_from(&start, &outcome.point),
             posterior_variance,
@@ -4282,6 +4339,7 @@ mod tests {
             gradient: vec![gradient],
             hessian: vec![vec![curvature]],
             predictions: Vec::new(),
+            endpoints: crate::objective_decomposition::EndpointTerms::unrecorded(),
         }
     }
 
@@ -5857,6 +5915,7 @@ mod tests {
                         gradient: vec![gradient],
                         hessian: vec![vec![hessian]],
                         predictions: Vec::new(),
+                        endpoints: crate::objective_decomposition::EndpointTerms::unrecorded(),
                     })
                 },
                 vec![0.0],
@@ -5908,6 +5967,7 @@ mod tests {
                         gradient: vec![curvature * x[0]],
                         hessian: vec![vec![curvature]],
                         predictions: Vec::new(),
+                        endpoints: crate::objective_decomposition::EndpointTerms::unrecorded(),
                     })
                 },
                 vec![start],

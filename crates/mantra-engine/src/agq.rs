@@ -350,6 +350,25 @@ pub(crate) fn evaluate_subject_agq(
         None
     };
     evaluation.laplace_nll = marginal_nll;
+    // The grid's marginal in place of the Laplace correction: the marginal minus the conditional
+    // objective at the mode, over the same endpoint terms and prior (issue #225).
+    evaluation.objective_decomposition = evaluation.objective_decomposition.as_ref().map(|d| {
+        use crate::objective_decomposition::{SharedPart, SharedTermKind, TermLevel};
+        Box::new(
+            d.with_term(
+                Some(SharedTermKind::LaplaceCorrection),
+                SharedPart::new(
+                    SharedTermKind::QuadratureCorrection,
+                    TermLevel::Subject,
+                    marginal_nll - evaluation.conditional_nll,
+                    marginal_nll.abs() + evaluation.conditional_nll.abs(),
+                )
+                .dimension(q)
+                .nodes(n),
+                marginal_nll,
+            ),
+        )
+    });
     evaluation.quadrature = Some(SubjectQuadrature {
         nodes_per_dimension: n,
         nodes,
@@ -470,6 +489,39 @@ pub fn evaluate_population_with_approximation_and_mixture_cache(
     target_theta: Option<&[f64]>,
     mixture_cache: Option<&crate::MixtureModeCache>,
 ) -> Result<PopulationEvaluation> {
+    let laplace = matches!(approximation.kind(), ApproximationKind::Laplace);
+    let mut evaluation = approximation_population_terms(
+        model,
+        population,
+        policy,
+        approximation,
+        cache,
+        target_theta,
+        mixture_cache,
+    )?;
+    // The Laplace path attached its own.
+    if !laplace {
+        crate::objective_decomposition::attach_population_decomposition(
+            model,
+            population,
+            &mut evaluation,
+            policy.execution.reduction(),
+        )?;
+    }
+    Ok(evaluation)
+}
+
+/// [`evaluate_population_with_approximation_and_mixture_cache`] before a non-Laplace evaluation's
+/// decomposition is attached.
+fn approximation_population_terms(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    approximation: MarginalApproximation,
+    cache: Option<&SubjectModeCache>,
+    target_theta: Option<&[f64]>,
+    mixture_cache: Option<&crate::MixtureModeCache>,
+) -> Result<PopulationEvaluation> {
     /// How each subject's term is taken beside the Laplace search.
     enum SubjectRule {
         Grid {
@@ -558,6 +610,7 @@ pub fn evaluate_population_with_approximation_and_mixture_cache(
                 population_failure: Some("population contains zero subjects".into()),
                 marginal_approximation: Some(Box::new(declaration)),
                 source: None,
+                objective_decomposition: None,
             });
         }
         return Err(MantraError::Validation(
@@ -646,6 +699,7 @@ pub fn evaluate_population_with_approximation_and_mixture_cache(
             )),
             marginal_approximation: Some(Box::new(declaration)),
             source: None,
+            objective_decomposition: None,
         });
     }
     let status = if !failures.is_empty() {
@@ -668,5 +722,6 @@ pub fn evaluate_population_with_approximation_and_mixture_cache(
         population_failure: None,
         marginal_approximation: Some(Box::new(declaration)),
         source: None,
+        objective_decomposition: None,
     })
 }

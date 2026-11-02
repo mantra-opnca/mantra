@@ -46,6 +46,10 @@ use crate::{
 /// The `block_elimination` strategy's outcome for one subject (issue #52 Stage 2).
 #[derive(Debug, Clone)]
 pub struct BlockEliminationResult {
+    /// `laplace_nll` decomposed (issue #225): each record's exact term by endpoint, the prior by
+    /// level and the truncated Hessian's correction.
+    pub objective_decomposition:
+        Option<Box<crate::objective_decomposition::SubjectObjectiveDecomposition>>,
     pub mode: Vec<f64>,
     /// Diagonal of the posterior covariance at `mode` under the arrow-shaped truncated Hessian,
     /// full width, same order as `mode` (issue #52 Stage 3): `diag(L W⁻¹ Lᵀ)` from the arrow
@@ -241,6 +245,7 @@ pub(crate) fn truncated_observation_carrier(
     let mut hessian = vec![vec![0.0; n]; n];
     let mut data_information_diagonal = vec![0.0; n];
     let mut predictions = Vec::with_capacity(pass.records.len());
+    let mut endpoints = crate::objective_decomposition::EndpointTerms::new(model.endpoints.len());
     for record in &pass.records {
         predictions.push(record.prediction.clone());
         let slots: Vec<(usize, usize)> = record
@@ -277,6 +282,7 @@ pub(crate) fn truncated_observation_carrier(
             continue;
         };
         observation_nll += record_nll;
+        endpoints.record(record.prediction.endpoint, record_nll);
         for &(i, si) in &slots {
             gradient[si] += d1 * record.dual.gradient[i];
             for &(j, sj) in &slots {
@@ -291,6 +297,7 @@ pub(crate) fn truncated_observation_carrier(
             gradient,
             hessian,
             predictions,
+            endpoints,
         },
         WashoutDiagnostics {
             dropped_carry_over_sensitivity: pass.dropped_carry_over_sensitivity,
@@ -753,6 +760,12 @@ pub fn search_subject_occasion_aware_block_elimination(
         &mode,
         generic_ode_solver,
     )?;
+    let prior = crate::objective_decomposition::leveled(
+        &whitening.block_prior_nll(&outcome.point),
+        q,
+        r * schedule.group_count(),
+        crate::objective_decomposition::PriorParts::Both,
+    );
     let carrier = whitening.conditional_carrier(&outcome.point, observation);
     // The truncated Hessian at a root of the truncated equation is not the Hessian of an
     // objective at its minimum: nothing makes it positive definite there, and where it is not
@@ -773,8 +786,22 @@ pub fn search_subject_occasion_aware_block_elimination(
                 .normalized_dropped_carry_over_sensitivity,
         }));
     };
+    let laplace_nll = laplace_nll_from(carrier.conditional_nll, logdet, n);
+    // The data terms are each record's exact term; only the correction is the truncated Hessian's.
+    let objective_decomposition = crate::objective_decomposition::latent_decomposition(
+        model,
+        subject,
+        &carrier.endpoints,
+        &prior,
+        logdet,
+        n,
+        Some(crate::objective_decomposition::CorrectionCarrier::BlockEliminationTruncated),
+        carrier.conditional_nll,
+        laplace_nll,
+    )?;
     Ok(Ok(BlockEliminationResult {
-        laplace_nll: laplace_nll_from(carrier.conditional_nll, logdet, n),
+        objective_decomposition: Some(Box::new(objective_decomposition)),
+        laplace_nll,
         hessian_log_determinant: logdet,
         conditional_nll: carrier.conditional_nll,
         mode,
@@ -876,6 +903,7 @@ pub(crate) fn truncated_gradient_jacobian_observation_carrier(
     let mut gradient = vec![0.0; n];
     let mut jacobian = vec![vec![0.0; n]; n];
     let mut predictions = Vec::with_capacity(pass.records.len());
+    let mut endpoints = crate::objective_decomposition::EndpointTerms::new(model.endpoints.len());
     for record in &pass.records {
         predictions.push(record.prediction.clone());
         // The period tail (issue #81 Stage 2a phase 5c) always sits after the *entire* kappa
@@ -897,6 +925,7 @@ pub(crate) fn truncated_gradient_jacobian_observation_carrier(
             continue;
         };
         observation_nll += record_nll;
+        endpoints.record(record.prediction.endpoint, record_nll);
         for &(i, si) in slots.iter().filter(|(i, _)| *i < q || *i >= own_start) {
             gradient[si] += d1 * record.dual.gradient[i];
             for &(j, sj) in &slots {
@@ -910,6 +939,7 @@ pub(crate) fn truncated_gradient_jacobian_observation_carrier(
         gradient,
         hessian: jacobian,
         predictions,
+        endpoints,
     })
 }
 

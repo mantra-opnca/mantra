@@ -596,6 +596,15 @@ pub(crate) struct ShrunkModeSearch<X> {
     pub termination: SearchTermination,
     pub reduced_gradient_norm: f64,
     pub full_gradient_norm: f64,
+    /// The observation term's endpoint terms at `mode` (issue #225).
+    pub endpoints: crate::objective_decomposition::EndpointTerms,
+    /// The prior inside `conditional_nll`, by block and level (issue #225): its quadratic from the
+    /// searched blocks at the search's point, its normalization from the full prior's blocks.
+    pub prior: Vec<(
+        crate::objective_decomposition::TermLevel,
+        crate::objective_decomposition::PriorParts,
+        crate::prior_whitening::BlockPriorTerm,
+    )>,
 }
 
 /// A search-only carrier evaluation for [`shrunk_mode_search`].
@@ -702,6 +711,7 @@ where
         gradient: projection.project_gradient(&full.gradient),
         hessian: projection.project_curvature(&full.hessian),
         predictions: full.predictions,
+        endpoints: full.endpoints,
     };
     let outcome = newton_mode_search(
         |w| {
@@ -729,6 +739,32 @@ where
     let mode = lift(&outcome.point);
     let (observation, extra) = evaluate_full(&mode)?;
     let conditional_nll = observation.conditional_nll + prior_nll(&outcome.point);
+    let endpoints = observation.endpoints.clone();
+    // The prior inside `conditional_nll` by level: `0.5 w'w` over the searched blocks (the eta
+    // block, then each occasion and period group's searched coordinates) and the full prior's
+    // normalization.
+    let prior = {
+        use crate::objective_decomposition::{leveled, PriorParts};
+        let searched_subject = q - shrunk.iter().filter(|&&i| i < q).count();
+        let searched_occasion = r * kappa_groups
+            - shrunk
+                .iter()
+                .filter(|&&i| i >= q && i < q + r * kappa_groups)
+                .count();
+        let mut prior = leveled(
+            &searched_whitening.block_prior_nll(&outcome.point),
+            searched_subject,
+            searched_occasion,
+            PriorParts::Quadratic,
+        );
+        prior.extend(leveled(
+            &full_whitening.block_prior_nll(&vec![0.0; full_whitening.dimension()]),
+            q,
+            r * kappa_groups,
+            PriorParts::Normalization,
+        ));
+        prior
+    };
     // The searched coordinates' posterior variances from the reduced curvature the search used,
     // the pinned ones' from the prior.
     let reduced = searched_whitening.conditional_carrier(
@@ -738,6 +774,7 @@ where
             gradient: projection.project_gradient(&observation.gradient),
             hessian: projection.project_curvature(&observation.hessian),
             predictions: Vec::new(),
+            endpoints: crate::objective_decomposition::EndpointTerms::unrecorded(),
         },
     );
     let LaplaceTerms {
@@ -791,6 +828,8 @@ where
         termination: outcome.termination,
         reduced_gradient_norm: outcome.gradient_norm,
         full_gradient_norm,
+        endpoints,
+        prior,
     })
 }
 

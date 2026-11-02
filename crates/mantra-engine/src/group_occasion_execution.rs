@@ -31,9 +31,8 @@ use crate::block_elimination::ArrowSchur;
 use crate::latent_prior::LatentPrior;
 use crate::occasion_execution::{
     conditional_nll_occasion_aware_with_group_joint_gradient_hessian, laplace_nll_from,
-    newton_mode_search, no_laplace_term, occasion_aware_with_group_joint_observation_term,
-    simulate_subject_occasion_aware_with_period_and_group, NewtonModeOutcome, SearchTermination,
-    MODE_SEARCH_MERIT,
+    newton_mode_search, no_laplace_term, simulate_subject_occasion_aware_with_period_and_group,
+    NewtonModeOutcome, SearchTermination, MODE_SEARCH_MERIT,
 };
 use crate::occasions::{SubjectOccasionSchedule, SubjectPeriodSchedule};
 use crate::prior_whitened_curvature::PriorBlock;
@@ -113,6 +112,10 @@ pub struct GroupOccasionJointModeResult {
     pub iterations: usize,
     pub converged: bool,
     pub termination: SearchTermination,
+    /// `laplace_nll` decomposed (issue #225): the members' endpoint terms, the group prior once,
+    /// the members' priors by level, and the group's one Laplace correction.
+    pub objective_decomposition:
+        Option<Box<crate::objective_decomposition::SubjectObjectiveDecomposition>>,
 }
 
 /// Full `[fixed_log; residual_log; kappa_g; latent_1; ...; latent_m]` joint gradient/Hessian for a
@@ -129,6 +132,7 @@ pub fn group_occasion_full_joint_gradient_hessian(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
     group_occasion_full_joint_terms(model, members, schedules, point, generic_ode_solver, true)
+        .map(|(nll, gradient, hessian, _)| (nll, gradient, hessian))
 }
 
 /// [`group_occasion_full_joint_gradient_hessian`]'s observation term: every member's own, with
@@ -142,6 +146,7 @@ pub fn group_occasion_full_joint_observation_term(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
     group_occasion_full_joint_terms(model, members, schedules, point, generic_ode_solver, false)
+        .map(|(nll, gradient, hessian, _)| (nll, gradient, hessian))
 }
 
 /// The prior of a group's latent vector `[kappa_g; latent_1; ..; latent_m]` as blocks:
@@ -173,6 +178,7 @@ pub fn group_occasion_prior_blocks(
     Ok(blocks)
 }
 
+#[allow(clippy::type_complexity)]
 fn group_occasion_full_joint_terms(
     model: &ExecutableModelPlan,
     members: &[&SubjectEvents],
@@ -180,7 +186,12 @@ fn group_occasion_full_joint_terms(
     point: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
     with_priors: bool,
-) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+) -> Result<(
+    f64,
+    Vec<f64>,
+    Vec<Vec<f64>>,
+    Vec<crate::objective_decomposition::EndpointTerms>,
+)> {
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let group_r = model.group_dimension();
@@ -201,6 +212,7 @@ fn group_occasion_full_joint_terms(
     let mut conditional_nll = 0.0;
     let mut gradient = vec![0.0; n];
     let mut hessian = vec![vec![0.0; n]; n];
+    let mut member_endpoints = Vec::with_capacity(members.len());
     for (member_index, subject) in members.iter().enumerate() {
         let width_i = widths[member_index];
         let leaf_offset = group_r + offsets[member_index];
@@ -212,20 +224,31 @@ fn group_occasion_full_joint_terms(
         // latent_1..latent_m]`, so `latent_i` and `group` swap places past the shared
         // `[fixed; residual]` prefix — the same reordering `group_full_joint_gradient_hessian`
         // documents from the leaf side, with `q` generalized to `width_i`.
-        let member_terms = if with_priors {
-            conditional_nll_occasion_aware_with_group_joint_gradient_hessian
+        let (member_nll, member_gradient, member_hessian) = if with_priors {
+            member_endpoints.push(crate::objective_decomposition::EndpointTerms::unrecorded());
+            conditional_nll_occasion_aware_with_group_joint_gradient_hessian(
+                model,
+                subject,
+                occasion_schedule,
+                period_schedule.as_ref(),
+                latent,
+                group,
+                generic_ode_solver,
+            )?
         } else {
-            occasion_aware_with_group_joint_observation_term
+            let (nll, gradient, hessian, endpoints) =
+                crate::occasion_execution::occasion_aware_with_group_joint_observation_terms(
+                    model,
+                    subject,
+                    occasion_schedule,
+                    period_schedule.as_ref(),
+                    latent,
+                    group,
+                    generic_ode_solver,
+                )?;
+            member_endpoints.push(endpoints);
+            (nll, gradient, hessian)
         };
-        let (member_nll, member_gradient, member_hessian) = member_terms(
-            model,
-            subject,
-            occasion_schedule,
-            period_schedule.as_ref(),
-            latent,
-            group,
-            generic_ode_solver,
-        )?;
         conditional_nll += member_nll;
         for a in 0..theta_prefix {
             gradient[a] += member_gradient[a];
@@ -264,7 +287,7 @@ fn group_occasion_full_joint_terms(
         }
     }
     if !with_priors {
-        return Ok((conditional_nll, gradient, hessian));
+        return Ok((conditional_nll, gradient, hessian, member_endpoints));
     }
     let sigma_group_lower = model.sigma_group_lower(0)?;
     let sigma_group_inv_kappa = solve_cholesky(sigma_group_lower, group)?;
@@ -288,7 +311,7 @@ fn group_occasion_full_joint_terms(
             hessian[theta_prefix + b][theta_prefix + a] += value;
         }
     }
-    Ok((conditional_nll, gradient, hessian))
+    Ok((conditional_nll, gradient, hessian, member_endpoints))
 }
 
 /// The group's own joint carrier at `point = [kappa_g; latent_1; ...; latent_m]`, `theta` held
@@ -325,7 +348,7 @@ fn group_occasion_joint_carrier_terms(
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let offset = p + r;
-    let (conditional_nll, gradient, hessian) = group_occasion_full_joint_terms(
+    let (conditional_nll, gradient, hessian, member_endpoints) = group_occasion_full_joint_terms(
         model,
         members,
         schedules,
@@ -333,6 +356,10 @@ fn group_occasion_joint_carrier_terms(
         generic_ode_solver,
         with_priors,
     )?;
+    let endpoints = crate::objective_decomposition::EndpointTerms::of_members(
+        model.endpoints.len(),
+        member_endpoints,
+    );
     let n_local = gradient.len() - offset;
     let local_gradient = gradient[offset..].to_vec();
     let local_hessian: Vec<Vec<f64>> = hessian[offset..]
@@ -363,6 +390,7 @@ fn group_occasion_joint_carrier_terms(
         gradient: local_gradient,
         hessian: local_hessian,
         predictions,
+        endpoints,
     })
 }
 
@@ -440,8 +468,58 @@ pub fn group_occasion_joint_mode_search(
     } = whitening
         .laplace_terms(&arrow, &outcome.carrier.hessian)?
         .ok_or_else(|| no_laplace_term(outcome.termination, outcome.iterations))?;
+    let laplace_nll = laplace_nll_from(outcome.carrier.conditional_nll, logdet, n);
+    // `group_occasion_prior_blocks`' layout: `Sigma_group` at offset 0, then each member's
+    // `Omega`, `Pi` and `Rho` blocks inside that member's leaf.
+    let q = model.eta_dimension();
+    let kappa = model.kappa_dimension();
+    let mut leaves = Vec::with_capacity(schedules.len());
+    let mut leaf_start = group_r;
+    for (schedule, width) in schedules.iter().zip(
+        schedules
+            .iter()
+            .map(|schedule| member_latent_width(model, schedule)),
+    ) {
+        leaves.push((leaf_start, kappa * schedule.0.group_count()));
+        leaf_start += width;
+    }
+    let prior: Vec<_> = whitening
+        .block_prior_nll(&outcome.point)
+        .into_iter()
+        .map(|block| {
+            use crate::objective_decomposition::{BlockOwner, TermLevel};
+            if block.offset < group_r {
+                return (BlockOwner::Group { tier: 0 }, block);
+            }
+            let member = leaves
+                .iter()
+                .rposition(|(start, _)| *start <= block.offset)
+                .expect("every member block lies in a leaf");
+            let (start, occasion_width) = leaves[member];
+            let local = block.offset - start;
+            let level = if local < q {
+                TermLevel::Subject
+            } else if local < q + occasion_width {
+                TermLevel::Occasion
+            } else {
+                TermLevel::Period
+            };
+            (BlockOwner::Member { member, level }, block)
+        })
+        .collect();
+    let objective_decomposition = crate::objective_decomposition::group_unit_decomposition(
+        model,
+        members,
+        &outcome.carrier.endpoints,
+        &prior,
+        logdet,
+        n,
+        outcome.carrier.conditional_nll,
+        laplace_nll,
+    )?;
     Ok(GroupOccasionJointModeResult {
-        laplace_nll: laplace_nll_from(outcome.carrier.conditional_nll, logdet, n),
+        objective_decomposition: Some(Box::new(objective_decomposition)),
+        laplace_nll,
         conditional_nll: outcome.carrier.conditional_nll,
         mode: whitening.latent_from(&start, &outcome.point),
         whitened_mode: whitening.whitened(&outcome.point),
@@ -879,5 +957,42 @@ mod tests {
         );
         assert_eq!(result.mode.len(), 1 + 3 + 2);
         assert_eq!(result.posterior_variance.len(), 1 + 3 + 2);
+
+        // Issue #225: the group prior once, each member's eta prior once, one Pi block per
+        // member occasion group (two and one), one correction for the group, and each member's
+        // own terms beside them.
+        use crate::objective_decomposition::{SharedTermKind, TermLevel};
+        let d = result.objective_decomposition.as_ref().unwrap();
+        assert_eq!(d.objective_nll.to_bits(), result.laplace_nll.to_bits());
+        assert!(d.reconciliation.as_ref().unwrap().within_tolerance, "{d:?}");
+        let blocks = |level: TermLevel| {
+            d.shared
+                .iter()
+                .find(|t| t.term == SharedTermKind::RandomEffectPrior && t.level == level)
+                .map(|t| t.blocks)
+        };
+        assert_eq!(blocks(TermLevel::Group), Some(1));
+        assert_eq!(blocks(TermLevel::Subject), Some(2));
+        assert_eq!(blocks(TermLevel::Occasion), Some(3));
+        assert_eq!(d.members.len(), 2);
+        let occasion_blocks: Vec<usize> = d
+            .members
+            .iter()
+            .map(|m| {
+                m.shared
+                    .iter()
+                    .find(|t| t.level == TermLevel::Occasion)
+                    .map_or(0, |t| t.blocks)
+            })
+            .collect();
+        assert_eq!(occasion_blocks, [2, 1]);
+        let prior_sum: f64 = d
+            .shared
+            .iter()
+            .filter(|t| t.term == SharedTermKind::RandomEffectPrior)
+            .map(|t| t.nll)
+            .sum();
+        let data: f64 = d.endpoints.iter().map(|e| e.data_nll).sum();
+        assert!((data + prior_sum - result.conditional_nll).abs() < 1e-10);
     }
 }

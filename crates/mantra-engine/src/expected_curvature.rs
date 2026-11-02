@@ -227,5 +227,16 @@ pub(crate) fn evaluate_subject_expected_curvature(
     evaluation.laplace_nll = evaluation.conditional_nll + 0.5 * log_determinant
         - 0.5 * q as f64 * math::ln(2.0 * std::f64::consts::PI);
     evaluation.expected_curvature_log_determinant = Some(log_determinant);
+    // The expected-information correction in place of the observed one (issue #225).
+    evaluation.objective_decomposition = evaluation.objective_decomposition.as_ref().map(|d| {
+        use crate::objective_decomposition::{SharedPart, SharedTermKind, TermLevel};
+        let mut correction = SharedPart::laplace_correction(TermLevel::Subject, log_determinant, q);
+        correction.term.term = SharedTermKind::ExpectedCurvatureCorrection;
+        Box::new(d.with_term(
+            Some(SharedTermKind::LaplaceCorrection),
+            correction,
+            evaluation.laplace_nll,
+        ))
+    });
     Ok(evaluation)
 }

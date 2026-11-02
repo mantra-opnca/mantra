@@ -71,6 +71,18 @@ pub struct PriorWhitening {
     scale: Vec<f64>,
 }
 
+/// One prior block's term of the prior's negative log density (issue #225), in its two parts:
+/// the quadratic `0.5 z_b'z_b` and the normalization `0.5 ln|Sigma_b| + d_b/2 ln 2 pi`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct BlockPriorTerm {
+    pub offset: usize,
+    pub dimension: usize,
+    pub quadratic: f64,
+    pub normalization: f64,
+    /// The sum of the magnitudes the two parts add.
+    pub magnitude: f64,
+}
+
 /// Where a whitened search begins: a latent point `x_0` and its whitened coordinates
 /// `z_0 = L^-1 x_0`.
 ///
@@ -466,6 +478,7 @@ impl PriorWhitening {
             gradient,
             hessian,
             predictions: observation.predictions,
+            endpoints: observation.endpoints,
         }
     }
 
@@ -486,6 +499,7 @@ impl PriorWhitening {
             gradient,
             hessian: jacobian,
             predictions: observation.predictions,
+            endpoints: observation.endpoints,
         }
     }
 
@@ -521,6 +535,34 @@ impl PriorWhitening {
             }
         }
         rows
+    }
+
+    /// Each block's term of [`Self::prior_nll`] at `z`, in block order (issue #225): the same
+    /// three parts over the block's own coordinates, `0.5 z_b'z_b + 0.5 ln|Sigma_b| + d_b/2 ln 2 pi`.
+    pub(crate) fn block_prior_nll(&self, z: &[f64]) -> Vec<BlockPriorTerm> {
+        let constant = 0.5 * math::ln(2.0 * std::f64::consts::PI);
+        self.blocks
+            .iter()
+            .map(|block| {
+                let range = block.offset..block.offset + block.dimension();
+                let quadratic = 0.5
+                    * z[range.clone()]
+                        .iter()
+                        .zip(&self.scale[range.clone()])
+                        .map(|(u, c)| (c * u) * (c * u))
+                        .sum::<f64>();
+                let log_determinant = crate::logdet_from_cholesky(&block.covariance_lower)
+                    - 2.0 * self.scale[range].iter().map(|c| math::ln(*c)).sum::<f64>();
+                let constant = constant * block.dimension() as f64;
+                BlockPriorTerm {
+                    offset: block.offset,
+                    dimension: block.dimension(),
+                    quadratic,
+                    normalization: 0.5 * log_determinant + constant,
+                    magnitude: quadratic.abs() + 0.5 * log_determinant.abs() + constant,
+                }
+            })
+            .collect()
     }
 
     /// `0.5 z'z + 0.5 ln|Sigma| + 0.5 n ln 2 pi`: the prior's negative log density at `x = L z`.
@@ -712,6 +754,7 @@ mod tests {
             gradient: ax.iter().zip(&b).map(|(u, v)| u + v).collect(),
             hessian: a.clone(),
             predictions: Vec::new(),
+            endpoints: crate::objective_decomposition::EndpointTerms::unrecorded(),
         };
         let observation_value = observation.conditional_nll;
         let carrier = whitening.conditional_carrier(&z, observation);
@@ -880,6 +923,7 @@ mod tests {
                 gradient: ax.iter().zip(&b).map(|(p, q)| p + q).collect(),
                 hessian: a.clone(),
                 predictions: Vec::new(),
+                endpoints: crate::objective_decomposition::EndpointTerms::unrecorded(),
             }
         };
         let in_search = search.conditional_carrier(&u, observation());

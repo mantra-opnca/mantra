@@ -52,6 +52,7 @@ pub mod matrix_exponential;
 mod matrix_exponential_lanes;
 mod michaelis_menten;
 pub mod mixture_classification;
+pub mod objective_decomposition;
 pub mod observation_law;
 pub mod observed_lag;
 pub mod occasion_diagnostics;
@@ -467,6 +468,12 @@ pub struct SubjectEvaluation {
     /// subject's response objective given its observed covariates. Absent for every other plan.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub covariate_density_nll: Option<f64>,
+    /// `laplace_nll` decomposed into each endpoint's conditional data term at this subject's
+    /// joint mode and the shared terms (issue #225). Always present on a new evaluation; absent
+    /// on one written before it existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective_decomposition:
+        Option<Box<objective_decomposition::SubjectObjectiveDecomposition>>,
 }
 
 /// A subject's evaluation under a `population_mixture` (issue #175): every declared class's own
@@ -502,6 +509,11 @@ pub struct SubjectMixtureClassEvaluation {
     /// data — the paper's (Krzyzanski 2026) Fig. 5 classification quantity.
     pub posterior_probability: f64,
     pub evaluation: SubjectEvaluation,
+    /// `L_i - L_ik`, the subject's marginal term minus this class's own (issue #225): exactly
+    /// `-ln w_k + ln P(k | y_i)`, so for every class `L_i = L_ik + mixture_marginalization_nll`.
+    /// Absent on an evaluation written before it existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mixture_marginalization_nll: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -533,6 +545,12 @@ pub struct PopulationEvaluation {
     /// over the responses and the observed baseline covariates, not a response-only one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub frem: Option<Box<mantra_model::frem::FremObjectiveDeclaration>>,
+    /// `objective` decomposed into each endpoint's conditional data term and the shared terms
+    /// (issue #225), summed in the objective's own order. Always present on a new evaluation;
+    /// absent on one written before it existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective_decomposition:
+        Option<Box<objective_decomposition::PopulationObjectiveDecomposition>>,
 }
 
 /// Semantic hash of the model package and event fingerprint behind an evaluation artifact.
@@ -5019,6 +5037,9 @@ pub(crate) struct SubjectModeCarrier {
     pub gradient: Vec<f64>,
     pub hessian: Vec<Vec<f64>>,
     pub predictions: Vec<Prediction>,
+    /// The observation term's records by endpoint (issue #225), accumulated beside
+    /// `conditional_nll`'s own fold; never part of it.
+    pub endpoints: objective_decomposition::EndpointTerms,
 }
 
 /// Exact gradient and Hessian of the per-subject conditional-mode objective (`conditional_nll`)
@@ -5040,6 +5061,7 @@ pub(crate) fn conditional_nll_gradient_hessian_internal(
         mut gradient,
         mut hessian,
         predictions,
+        endpoints,
     } = observation_nll_gradient_hessian_internal(model, subject, eta, generic_ode_solver)?;
     let q = eta.len();
     let (lower, free) = model.omega_reduced_lower()?;
@@ -5075,6 +5097,7 @@ pub(crate) fn conditional_nll_gradient_hessian_internal(
         gradient,
         hessian,
         predictions,
+        endpoints,
     })
 }
 
@@ -5096,6 +5119,7 @@ pub(crate) fn observation_nll_gradient_hessian_internal(
     let mut gradient = vec![0.0; q];
     let mut hessian = vec![vec![0.0; q]; q];
     let mut predictions = Vec::with_capacity(sensitivities.len());
+    let mut endpoints = objective_decomposition::EndpointTerms::new(model.endpoints.len());
     for sensitivity in &sensitivities {
         predictions.push(sensitivity.prediction.clone());
         let endpoint_idx = sensitivity.prediction.endpoint;
@@ -5118,6 +5142,7 @@ pub(crate) fn observation_nll_gradient_hessian_internal(
                 continue;
             };
             observation_nll_val += record_nll;
+            endpoints.record(endpoint_idx, record_nll);
             for i in 0..q {
                 gradient[i] += d1 * sensitivity.eta_gradient[i];
                 for j in 0..q {
@@ -5138,6 +5163,7 @@ pub(crate) fn observation_nll_gradient_hessian_internal(
             continue;
         };
         observation_nll_val += record_nll;
+        endpoints.record(endpoint_idx, record_nll);
         let effects: Vec<(usize, f64)> = bindings
             .iter()
             .map(|b| (b.scale_index, residual.scale_value(b.scale_index)))
@@ -5169,7 +5195,7 @@ pub(crate) fn observation_nll_gradient_hessian_internal(
         }
     }
     let (chain_nll, chain_gradient, chain_hessian) =
-        hidden_markov::eta_second_order(model, &sensitivities, q)?;
+        hidden_markov::eta_second_order(model, &sensitivities, q, &mut endpoints)?;
     observation_nll_val += chain_nll;
     for i in 0..q {
         gradient[i] += chain_gradient[i];
@@ -5182,6 +5208,7 @@ pub(crate) fn observation_nll_gradient_hessian_internal(
         gradient,
         hessian,
         predictions,
+        endpoints,
     })
 }
 
@@ -6156,7 +6183,6 @@ pub fn conditional_nll_with_group_joint_gradient_hessian(
 /// value, gradient and Hessian over `[fixed_log; residual_log; eta; group]` without the member's
 /// `N(0, Omega)` prior, which the caller adds in the basis it works in (issue #280,
 /// [`prior_whitening`]).
-#[allow(clippy::needless_range_loop)]
 pub fn observation_nll_with_group_joint_gradient_hessian(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -6164,6 +6190,26 @@ pub fn observation_nll_with_group_joint_gradient_hessian(
     group: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    let (nll, gradient, hessian, _) =
+        observation_nll_with_group_joint_terms(model, subject, eta, group, generic_ode_solver)?;
+    Ok((nll, gradient, hessian))
+}
+
+/// [`observation_nll_with_group_joint_gradient_hessian`] with the observation term's records by
+/// endpoint (issue #225).
+#[allow(clippy::needless_range_loop, clippy::type_complexity)]
+pub(crate) fn observation_nll_with_group_joint_terms(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    group: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<(
+    f64,
+    Vec<f64>,
+    Vec<Vec<f64>>,
+    objective_decomposition::EndpointTerms,
+)> {
     reject_leaf_reads_without_derivative_support(
         model,
         "conditional_nll_with_group_joint_gradient_hessian",
@@ -6203,6 +6249,7 @@ group-aware yet"
         generic_ode_solver,
     )?;
     let mut observation_nll_val = 0.0;
+    let mut endpoints = objective_decomposition::EndpointTerms::new(model.endpoints.len());
     let mut gradient = vec![0.0; n];
     let mut hessian = vec![vec![0.0; n]; n];
     // `[fixed(p); eta(q); group(g)]` (the sensitivity's own seeded order, `seed_joint_second_order`
@@ -6262,6 +6309,7 @@ group-aware yet"
             continue;
         };
         observation_nll_val += record_nll;
+        endpoints.record(endpoint_idx, record_nll);
         for i in 0..pq {
             gradient[struct_index(i)] += local_gradient[0] * sensitivity.gradient[i];
             for j in 0..pq {
@@ -6346,7 +6394,7 @@ group-aware yet"
             }
         }
     }
-    Ok((observation_nll_val, gradient, hessian))
+    Ok((observation_nll_val, gradient, hessian, endpoints))
 }
 
 /// Widens a `p+q`-dimensional `[fixed_log; eta]` `HigherOrderDual` into the `n = p+r+q`-dimensional
@@ -8358,6 +8406,20 @@ impl EtaSearchBasis {
         observation_nll + self.whitening.prior_quadratic(w) + self.prior_constant + covariates
     }
 
+    /// The parts [`Self::objective`] adds to the observation term at `w` (issue #225): the
+    /// prior's quadratic and constant, and a FREM subject's covariate term.
+    fn objective_terms(&self, w: &[f64]) -> (f64, f64, Option<f64>) {
+        let covariates = self
+            .frem
+            .as_ref()
+            .map(|term| term.value(&self.whitening.whitened(w)));
+        (
+            self.whitening.prior_quadratic(w),
+            self.prior_constant,
+            covariates,
+        )
+    }
+
     /// Its gradient in `w`, from the observation term's gradient in eta.
     fn gradient(&self, w: &[f64], observation_gradient: &[f64]) -> Vec<f64> {
         let mut gradient = self
@@ -8980,6 +9042,48 @@ fn evaluate_subject_detailed_inner(
     let free_q = laplace_basis.dimension();
     let conditional_nll = laplace_basis.objective(&z, observation.conditional_nll);
     let laplace = conditional_nll + 0.5 * logdet - 0.5 * free_q as f64 * math::ln(2.0 * PI);
+    let objective_decomposition = {
+        use objective_decomposition::{SharedPart, SharedTermKind, TermLevel};
+        let (quadratic, constant, covariates) = laplace_basis.objective_terms(&z);
+        let mut shared = vec![SharedPart::new(
+            SharedTermKind::RandomEffectPrior,
+            TermLevel::Subject,
+            quadratic + constant,
+            quadratic.abs() + constant.abs(),
+        )
+        .dimension(free_q)];
+        if let Some(covariates) = covariates {
+            shared.push(SharedPart::new(
+                SharedTermKind::FremCovariateTerm,
+                TermLevel::Subject,
+                covariates,
+                covariates.abs(),
+            ));
+        }
+        shared.push(SharedPart::laplace_correction(
+            TermLevel::Subject,
+            logdet,
+            free_q,
+        ));
+        let counts =
+            objective_decomposition::endpoint_record_counts(model, subject).map_err(|err| {
+                SubjectFailure {
+                    subject: subject.subject.clone(),
+                    stage: EvaluationStage::Predictions,
+                    error_kind: classify_subject_error(&err),
+                    message: err.to_string(),
+                    partial_state: None,
+                }
+            })?;
+        objective_decomposition::unit_decomposition(
+            model,
+            &counts,
+            &observation.endpoints,
+            shared,
+            conditional_nll,
+            laplace,
+        )
+    };
     let eta_whitened = (!shrinks && z.len() == eta.len()).then(|| z.clone());
     let conditional_covariance_whitened = match &eta_whitened {
         Some(_) if policy.retain_conditional_covariance => Some(
@@ -9013,6 +9117,7 @@ fn evaluate_subject_detailed_inner(
         clamped_etas,
         mixture: None,
         covariate_density_nll,
+        objective_decomposition: Some(Box::new(objective_decomposition)),
     })
 }
 
@@ -9179,7 +9284,7 @@ fn evaluate_subject_seeded_mixture_detailed(
         },
         MixtureFailure::Class { class, mut failure } => {
             failure.message = format!("mixture class {}: {}", class.0, failure.message);
-            failure
+            *failure
         }
     })
 }
@@ -9190,7 +9295,7 @@ enum MixtureFailure {
     Setup(MantraError),
     Class {
         class: SemanticId,
-        failure: SubjectFailure,
+        failure: Box<SubjectFailure>,
     },
 }
 
@@ -9229,7 +9334,7 @@ fn evaluate_subject_mixture_classes(
             evaluate_subject_detailed_seeded(&class_model, subject, policy, class_seed).map_err(
                 |failure| MixtureFailure::Class {
                     class: class.id.clone(),
-                    failure,
+                    failure: Box::new(failure),
                 },
             )?;
         classes.push((class.id.clone(), weight, evaluation));
@@ -9262,17 +9367,34 @@ pub(crate) fn combine_mixture_classes(
                 map_posterior = posterior_probability;
                 map_index = index;
             }
+            let mixture_marginalization_nll = Some(marginal_laplace_nll - evaluation.laplace_nll);
             SubjectMixtureClassEvaluation {
                 class,
                 weight,
                 posterior_probability,
                 evaluation,
+                mixture_marginalization_nll,
             }
         })
         .collect();
     let map = &mixture_classes[map_index];
     let mut outer = map.evaluation.clone();
     outer.laplace_nll = marginal_laplace_nll;
+    // The MAP class's own terms plus its marginalization term, which the mixture's marginal adds
+    // to that class's term exactly; nothing is apportioned among classes or endpoints.
+    outer.objective_decomposition = map.evaluation.objective_decomposition.as_ref().map(|d| {
+        let term = marginal_laplace_nll - map.evaluation.laplace_nll;
+        Box::new(d.with_term(
+            None,
+            objective_decomposition::SharedPart::new(
+                objective_decomposition::SharedTermKind::MixtureMarginalization,
+                objective_decomposition::TermLevel::Subject,
+                term,
+                marginal_laplace_nll.abs() + map.evaluation.laplace_nll.abs(),
+            ),
+            marginal_laplace_nll,
+        ))
+    });
     // A FREM cell table's covariate density (issue #302) is the mixture's own:
     // `-ln sum_k pi_k p(z_O | cell k)` over the classes evaluated, not the MAP class's.
     outer.covariate_density_nll = mixture_classes
@@ -9660,6 +9782,33 @@ fn evaluate_population_with_predicted_seed_inner(
     target_theta: Option<&[f64]>,
     mixture_cache: Option<&MixtureModeCache>,
 ) -> Result<PopulationEvaluation> {
+    let mut evaluation = evaluate_population_terms(
+        model,
+        population,
+        policy,
+        cache,
+        target_theta,
+        mixture_cache,
+    )?;
+    objective_decomposition::attach_population_decomposition(
+        model,
+        population,
+        &mut evaluation,
+        policy.execution.reduction(),
+    )?;
+    Ok(evaluation)
+}
+
+/// The population evaluation of [`evaluate_population_with_predicted_seed_inner`] before its
+/// decomposition is attached.
+fn evaluate_population_terms(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&SubjectModeCache>,
+    target_theta: Option<&[f64]>,
+    mixture_cache: Option<&MixtureModeCache>,
+) -> Result<PopulationEvaluation> {
     eval_counts::bump_objective();
     reject_occasion_level_random_effects(model, "evaluate_population_with_predicted_seed")?;
     reject_group_level_random_effects(model, "evaluate_population_with_predicted_seed")?;
@@ -9694,6 +9843,7 @@ fn evaluate_population_with_predicted_seed_inner(
                 failures: Vec::new(),
                 population_failure: Some("population contains zero subjects".into()),
                 source: None,
+                objective_decomposition: None,
             });
         } else {
             return Err(MantraError::Validation(
@@ -9762,6 +9912,7 @@ fn evaluate_population_with_predicted_seed_inner(
             failures: Vec::new(),
             population_failure: None,
             source: None,
+            objective_decomposition: None,
         });
     }
 
@@ -9828,6 +9979,7 @@ fn evaluate_population_with_predicted_seed_inner(
                 "all {total_subjects} subjects in the population failed numerical evaluation"
             )),
             source: None,
+            objective_decomposition: None,
         });
     }
 
@@ -9852,6 +10004,7 @@ fn evaluate_population_with_predicted_seed_inner(
         failures,
         population_failure: None,
         source: None,
+        objective_decomposition: None,
     })
 }
 
@@ -16796,6 +16949,76 @@ quality: got {:?}, expected {:?}",
             captured.objective_value().unwrap().to_bits(),
             fail_fast.objective_value().unwrap().to_bits()
         );
+    }
+
+    /// Issue #225: a mixture subject's term is any class's own term plus that class's
+    /// marginalization `-ln w_k + ln P(k | y)`, exactly; the reported decomposition is the MAP
+    /// class's terms plus its marginalization, and no term is apportioned among the classes.
+    #[test]
+    fn a_mixture_decomposition_is_a_class_term_plus_its_exact_marginalization() {
+        use objective_decomposition::{DecompositionStatus, SharedTermKind};
+        let model = mixture_fixture();
+        let subject = mixture_fixture_subject();
+        let evaluation = evaluate_subject(&model, &subject, &RuntimePolicy::default()).unwrap();
+        let mixture = evaluation.mixture.as_ref().unwrap();
+        assert!(mixture.classes.len() >= 2);
+        for class in &mixture.classes {
+            let marginalization = class.mixture_marginalization_nll.unwrap();
+            let identity = -math::ln(class.weight) + math::ln(class.posterior_probability);
+            assert!(
+                (marginalization - identity).abs() < 1e-10 * (1.0 + identity.abs()),
+                "{marginalization} vs {identity}"
+            );
+            assert!(
+                (class.evaluation.laplace_nll + marginalization - evaluation.laplace_nll).abs()
+                    < 1e-12 * (1.0 + evaluation.laplace_nll.abs())
+            );
+            let own = class.evaluation.objective_decomposition.as_ref().unwrap();
+            assert!(own.reconciliation.as_ref().unwrap().within_tolerance);
+            assert!(!own
+                .shared
+                .iter()
+                .any(|t| t.term == SharedTermKind::MixtureMarginalization));
+        }
+        let outer = evaluation.objective_decomposition.as_ref().unwrap();
+        assert_eq!(outer.status, DecompositionStatus::Available);
+        assert_eq!(
+            outer.objective_nll.to_bits(),
+            evaluation.laplace_nll.to_bits()
+        );
+        let map = mixture
+            .classes
+            .iter()
+            .find(|c| c.class == mixture.map_class)
+            .unwrap();
+        let term = outer
+            .shared
+            .iter()
+            .find(|t| t.term == SharedTermKind::MixtureMarginalization)
+            .unwrap();
+        assert_eq!(term.nll, map.mixture_marginalization_nll.unwrap());
+        let map_terms = map.evaluation.objective_decomposition.as_ref().unwrap();
+        for (a, b) in outer.endpoints.iter().zip(&map_terms.endpoints) {
+            assert_eq!(a.data_nll.to_bits(), b.data_nll.to_bits());
+        }
+        assert!(outer.reconciliation.as_ref().unwrap().within_tolerance);
+
+        let population = SegmentedPopulation {
+            total_records: subject.events.len(),
+            subjects: vec![subject],
+            declarations: Default::default(),
+        };
+        let population_evaluation =
+            evaluate_population(&model, &population, &RuntimePolicy::default()).unwrap();
+        let p = population_evaluation
+            .objective_decomposition
+            .as_ref()
+            .unwrap();
+        assert_eq!(
+            p.mixture_assignment,
+            Some(objective_decomposition::MixtureAssignment::MapClass)
+        );
+        assert!(p.reconciliation.as_ref().unwrap().within_tolerance);
     }
 
     #[test]

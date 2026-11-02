@@ -33,8 +33,8 @@ use crate::occasion_execution::{
 use crate::prior_whitened_curvature::PriorBlock;
 use crate::prior_whitening::{LaplaceTerms, PriorWhitening};
 use crate::{
-    conditional_nll_with_group_joint_gradient_hessian, logdet_from_cholesky,
-    observation_nll_with_group_joint_gradient_hessian, solve_cholesky, SubjectModeCarrier,
+    conditional_nll_with_group_joint_gradient_hessian, logdet_from_cholesky, solve_cholesky,
+    SubjectModeCarrier,
 };
 
 /// Warm-start seeds for each group's own joint mode search (issue #81 axis 1 phase 4b-ii+): the
@@ -99,6 +99,10 @@ pub struct GroupJointModeResult {
     pub iterations: usize,
     pub converged: bool,
     pub termination: SearchTermination,
+    /// `laplace_nll` decomposed (issue #225): the members' endpoint terms, the group prior once,
+    /// the members' priors, and the group's one Laplace correction.
+    pub objective_decomposition:
+        Option<Box<crate::objective_decomposition::SubjectObjectiveDecomposition>>,
 }
 
 /// Full `[fixed_log; residual_log; kappa_g; eta_1; ...; eta_m]` joint gradient/Hessian for a
@@ -115,6 +119,7 @@ pub fn group_full_joint_gradient_hessian(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
     group_full_joint_terms(model, members, point, generic_ode_solver, true)
+        .map(|(nll, gradient, hessian, _)| (nll, gradient, hessian))
 }
 
 /// [`group_full_joint_gradient_hessian`]'s observation term: every member's own, with neither a
@@ -127,6 +132,7 @@ pub fn group_full_joint_observation_term(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
     group_full_joint_terms(model, members, point, generic_ode_solver, false)
+        .map(|(nll, gradient, hessian, _)| (nll, gradient, hessian))
 }
 
 /// The prior of a group's latent vector `[kappa_g; eta_1; ..; eta_m]` as blocks: `Sigma_group`,
@@ -153,13 +159,19 @@ pub fn group_prior_blocks(model: &ExecutableModelPlan, members: usize) -> Result
     Ok(blocks)
 }
 
+#[allow(clippy::type_complexity)]
 fn group_full_joint_terms(
     model: &ExecutableModelPlan,
     members: &[&SubjectEvents],
     point: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
     with_priors: bool,
-) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+) -> Result<(
+    f64,
+    Vec<f64>,
+    Vec<Vec<f64>>,
+    Vec<crate::objective_decomposition::EndpointTerms>,
+)> {
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let group_r = model.group_dimension();
@@ -172,6 +184,7 @@ fn group_full_joint_terms(
     let mut conditional_nll = 0.0;
     let mut gradient = vec![0.0; n];
     let mut hessian = vec![vec![0.0; n]; n];
+    let mut member_endpoints = Vec::with_capacity(m);
     for (member_index, subject) in members.iter().enumerate() {
         let leaf_offset = group_r + member_index * q;
         let eta = &point[leaf_offset..leaf_offset + q];
@@ -179,13 +192,27 @@ fn group_full_joint_terms(
         // subject's own `conditional_nll_with_group_joint_gradient_hessian`'s struct_index); the
         // group's own order is `[fixed(p); residual(r); kappa_g(group_r); eta_1..eta_m(q each)]`,
         // so eta and group swap places past the shared `[fixed; residual]` prefix.
-        let member_terms = if with_priors {
-            conditional_nll_with_group_joint_gradient_hessian
+        let (member_nll, member_gradient, member_hessian) = if with_priors {
+            member_endpoints.push(crate::objective_decomposition::EndpointTerms::unrecorded());
+            conditional_nll_with_group_joint_gradient_hessian(
+                model,
+                subject,
+                eta,
+                group,
+                generic_ode_solver,
+            )?
         } else {
-            observation_nll_with_group_joint_gradient_hessian
+            let (nll, gradient, hessian, endpoints) =
+                crate::observation_nll_with_group_joint_terms(
+                    model,
+                    subject,
+                    eta,
+                    group,
+                    generic_ode_solver,
+                )?;
+            member_endpoints.push(endpoints);
+            (nll, gradient, hessian)
         };
-        let (member_nll, member_gradient, member_hessian) =
-            member_terms(model, subject, eta, group, generic_ode_solver)?;
         conditional_nll += member_nll;
         for a in 0..theta_prefix {
             gradient[a] += member_gradient[a];
@@ -224,7 +251,7 @@ fn group_full_joint_terms(
         }
     }
     if !with_priors {
-        return Ok((conditional_nll, gradient, hessian));
+        return Ok((conditional_nll, gradient, hessian, member_endpoints));
     }
     let sigma_group_lower = model.sigma_group_lower(0)?;
     let sigma_group_inv_kappa = solve_cholesky(sigma_group_lower, group)?;
@@ -248,7 +275,7 @@ fn group_full_joint_terms(
             hessian[theta_prefix + b][theta_prefix + a] += value;
         }
     }
-    Ok((conditional_nll, gradient, hessian))
+    Ok((conditional_nll, gradient, hessian, member_endpoints))
 }
 
 /// The group's own joint carrier at `point = [kappa_g; eta_1; ...; eta_m]`, `theta` held fixed —
@@ -286,8 +313,12 @@ fn group_joint_carrier_terms(
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let offset = p + r;
-    let (conditional_nll, gradient, hessian) =
+    let (conditional_nll, gradient, hessian, member_endpoints) =
         group_full_joint_terms(model, members, point, generic_ode_solver, with_priors)?;
+    let endpoints = crate::objective_decomposition::EndpointTerms::of_members(
+        model.endpoints.len(),
+        member_endpoints,
+    );
     let n_local = gradient.len() - offset;
     let local_gradient = gradient[offset..].to_vec();
     let local_hessian: Vec<Vec<f64>> = hessian[offset..]
@@ -314,6 +345,7 @@ fn group_joint_carrier_terms(
         gradient: local_gradient,
         hessian: local_hessian,
         predictions,
+        endpoints,
     })
 }
 
@@ -386,8 +418,37 @@ pub fn group_joint_mode_search(
     } = whitening
         .laplace_terms(&arrow, &outcome.carrier.hessian)?
         .ok_or_else(|| no_laplace_term(outcome.termination, outcome.iterations))?;
+    let laplace_nll = laplace_nll_from(outcome.carrier.conditional_nll, logdet, n);
+    // `group_prior_blocks`' layout: `Sigma_group` at offset 0, then each member's `Omega`.
+    let prior: Vec<_> = whitening
+        .block_prior_nll(&outcome.point)
+        .into_iter()
+        .map(|block| {
+            use crate::objective_decomposition::{BlockOwner, TermLevel};
+            let owner = if block.offset < r {
+                BlockOwner::Group { tier: 0 }
+            } else {
+                BlockOwner::Member {
+                    member: (block.offset - r) / q.max(1),
+                    level: TermLevel::Subject,
+                }
+            };
+            (owner, block)
+        })
+        .collect();
+    let objective_decomposition = crate::objective_decomposition::group_unit_decomposition(
+        model,
+        members,
+        &outcome.carrier.endpoints,
+        &prior,
+        logdet,
+        n,
+        outcome.carrier.conditional_nll,
+        laplace_nll,
+    )?;
     Ok(GroupJointModeResult {
-        laplace_nll: laplace_nll_from(outcome.carrier.conditional_nll, logdet, n),
+        objective_decomposition: Some(Box::new(objective_decomposition)),
+        laplace_nll,
         conditional_nll: outcome.carrier.conditional_nll,
         mode: whitening.latent_from(&start, &outcome.point),
         whitened_mode: whitening.whitened(&outcome.point),

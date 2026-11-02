@@ -286,6 +286,7 @@ fn fingerprint<T: std::fmt::Debug, E: std::fmt::Debug>(result: Result<T, E>) -> 
         // restores the exact suffix the `lag` strip expects.
         Ok(value) => digest(
             &format!("{value:?}")
+                .replace("objective_decomposition: None, ", "")
                 .replace("endpoint: 0, ", "")
                 .replace("uloq: None, ", "")
                 .replace(", clocks: None }", " }")
@@ -403,9 +404,17 @@ fn occasion_scenarios(out: &mut BTreeMap<String, String>) {
         ] {
             put(
                 label,
-                fingerprint(evaluate_subject_occasion_aware_block_elimination(
-                    &model, &subject, &schedule, None, direction, 1e-8, 25, solver,
-                )),
+                // The decomposition (issue #225) is new and is checked on its own; clearing it
+                // keeps the recorded digest a proof that every other field is unchanged.
+                fingerprint(
+                    evaluate_subject_occasion_aware_block_elimination(
+                        &model, &subject, &schedule, None, direction, 1e-8, 25, solver,
+                    )
+                    .map(|mut result| {
+                        result.objective_decomposition = None;
+                        result
+                    }),
+                ),
             );
         }
     }
