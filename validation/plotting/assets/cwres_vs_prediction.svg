@@ -10,7 +10,7 @@
   <text x="14" y="27.92" font-size="15" fill="#1A1A1A" font-weight="bold">CWRES vs population prediction</text>
   <g id="panel-all" class="panel">
     <rect x="50.47" y="41" width="554.54" height="370.6" fill="#FFFFFF"/>
-    <path d="M71.18 41 L71.18 411.6 M210.16 41 L210.16 411.6 M349.14 41 L349.14 411.6 M488.13 41 L488.13 411.6 M50.47 330.96 L605.01 330.96 M50.47 249.66 L605.01 249.66 M50.47 168.36 L605.01 168.36 M50.47 87.07 L605.01 87.07" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <path d="M71.18 41 L71.18 411.6 M140.67 41 L140.67 411.6 M210.16 41 L210.16 411.6 M279.65 41 L279.65 411.6 M349.14 41 L349.14 411.6 M418.64 41 L418.64 411.6 M488.13 41 L488.13 411.6 M557.62 41 L557.62 411.6 M50.47 371.6 L605.01 371.6 M50.47 330.96 L605.01 330.96 M50.47 290.31 L605.01 290.31 M50.47 249.66 L605.01 249.66 M50.47 209.01 L605.01 209.01 M50.47 168.36 L605.01 168.36 M50.47 127.72 L605.01 127.72 M50.47 87.07 L605.01 87.07 M50.47 46.42 L605.01 46.42" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
     <g id="data-all" class="data" clip-path="url(#clip-0)">
       <g id="layer-l0-all" class="layer role-observed" data-layer="l0" data-table="t0">
         <title>observed</title>
@@ -83,14 +83,23 @@
     </g>
     <path d="M50.47 41 L50.47 411.6 L605.01 411.6" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
     <text x="71.18" y="426.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
-    <text x="210.16" y="426.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">1</text>
-    <text x="349.14" y="426.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">2</text>
-    <text x="488.13" y="426.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">3</text>
-    <text x="43.47" y="334.37" font-size="10.5" fill="#1A1A1A" text-anchor="end">-1</text>
+    <text x="140.67" y="426.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.5</text>
+    <text x="210.16" y="426.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">1.0</text>
+    <text x="279.65" y="426.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">1.5</text>
+    <text x="349.14" y="426.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">2.0</text>
+    <text x="418.64" y="426.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">2.5</text>
+    <text x="488.13" y="426.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">3.0</text>
+    <text x="557.62" y="426.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">3.5</text>
+    <text x="43.47" y="375.02" font-size="10.5" fill="#1A1A1A" text-anchor="end">-1.5</text>
+    <text x="43.47" y="334.37" font-size="10.5" fill="#1A1A1A" text-anchor="end">-1.0</text>
+    <text x="43.47" y="293.72" font-size="10.5" fill="#1A1A1A" text-anchor="end">-0.5</text>
     <text x="43.47" y="253.07" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
-    <text x="43.47" y="171.78" font-size="10.5" fill="#1A1A1A" text-anchor="end">1</text>
-    <text x="43.47" y="90.48" font-size="10.5" fill="#1A1A1A" text-anchor="end">2</text>
-    <path d="M71.18 411.6 L71.18 415.6 M210.16 411.6 L210.16 415.6 M349.14 411.6 L349.14 415.6 M488.13 411.6 L488.13 415.6 M46.47 330.96 L50.47 330.96 M46.47 249.66 L50.47 249.66 M46.47 168.36 L50.47 168.36 M46.47 87.07 L50.47 87.07" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="43.47" y="212.42" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.5</text>
+    <text x="43.47" y="171.78" font-size="10.5" fill="#1A1A1A" text-anchor="end">1.0</text>
+    <text x="43.47" y="131.13" font-size="10.5" fill="#1A1A1A" text-anchor="end">1.5</text>
+    <text x="43.47" y="90.48" font-size="10.5" fill="#1A1A1A" text-anchor="end">2.0</text>
+    <text x="43.47" y="49.83" font-size="10.5" fill="#1A1A1A" text-anchor="end">2.5</text>
+    <path d="M71.18 411.6 L71.18 415.6 M140.67 411.6 L140.67 415.6 M210.16 411.6 L210.16 415.6 M279.65 411.6 L279.65 415.6 M349.14 411.6 L349.14 415.6 M418.64 411.6 L418.64 415.6 M488.13 411.6 L488.13 415.6 M557.62 411.6 L557.62 415.6 M46.47 371.6 L50.47 371.6 M46.47 330.96 L50.47 330.96 M46.47 290.31 L50.47 290.31 M46.47 249.66 L50.47 249.66 M46.47 209.01 L50.47 209.01 M46.47 168.36 L50.47 168.36 M46.47 127.72 L50.47 127.72 M46.47 87.07 L50.47 87.07 M46.47 46.42 L50.47 46.42" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
   </g>
   <text x="327.74" y="444.39" font-size="12" fill="#1A1A1A" text-anchor="middle">Population prediction</text>
   <text x="25.14" y="226.3" font-size="12" fill="#1A1A1A" text-anchor="middle" transform="rotate(-90 25.14 226.3)">CWRES</text>

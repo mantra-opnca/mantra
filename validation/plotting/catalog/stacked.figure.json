@@ -1,0 +1,299 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "Responders by arm",
+  "analysis": "stacked_bars",
+  "tables": [
+    {
+      "id": "segments",
+      "columns": [
+        {
+          "name": "bar",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "placebo",
+              "10 mg",
+              "50 mg"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2
+            ]
+          }
+        },
+        {
+          "name": "value",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              0.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              5.0,
+              5.0,
+              5.0,
+              5.0,
+              20.0,
+              20.0,
+              0.0,
+              0.0,
+              6.0,
+              6.0,
+              6.0,
+              6.0,
+              11.0,
+              11.0,
+              11.0,
+              11.0,
+              20.0,
+              20.0,
+              0.0,
+              0.0,
+              12.0,
+              12.0,
+              12.0,
+              12.0,
+              16.0,
+              16.0,
+              16.0,
+              16.0,
+              20.0,
+              20.0
+            ]
+          }
+        },
+        {
+          "name": "offset",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.4,
+              0.4,
+              0.4,
+              -0.4,
+              -0.4,
+              0.4,
+              0.4,
+              -0.4,
+              -0.4,
+              0.4,
+              0.4,
+              -0.4,
+              -0.4,
+              0.4,
+              0.4,
+              -0.4,
+              -0.4,
+              0.4,
+              0.4,
+              -0.4,
+              -0.4,
+              0.4,
+              0.4,
+              -0.4,
+              -0.4,
+              0.4,
+              0.4,
+              -0.4,
+              -0.4,
+              0.4,
+              0.4,
+              -0.4,
+              -0.4,
+              0.4,
+              0.4,
+              -0.4
+            ]
+          }
+        },
+        {
+          "name": "category",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "responder",
+              "partial",
+              "non-responder"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              1,
+              2,
+              2,
+              2,
+              2,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              1,
+              2,
+              2,
+              2,
+              2,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              1,
+              2,
+              2,
+              2,
+              2
+            ]
+          }
+        },
+        {
+          "name": "segment",
+          "values": {
+            "kind": "text",
+            "data": [
+              "placebo / responder",
+              "placebo / responder",
+              "placebo / responder",
+              "placebo / responder",
+              "placebo / partial",
+              "placebo / partial",
+              "placebo / partial",
+              "placebo / partial",
+              "placebo / non-responder",
+              "placebo / non-responder",
+              "placebo / non-responder",
+              "placebo / non-responder",
+              "10 mg / responder",
+              "10 mg / responder",
+              "10 mg / responder",
+              "10 mg / responder",
+              "10 mg / partial",
+              "10 mg / partial",
+              "10 mg / partial",
+              "10 mg / partial",
+              "10 mg / non-responder",
+              "10 mg / non-responder",
+              "10 mg / non-responder",
+              "10 mg / non-responder",
+              "50 mg / responder",
+              "50 mg / responder",
+              "50 mg / responder",
+              "50 mg / responder",
+              "50 mg / partial",
+              "50 mg / partial",
+              "50 mg / partial",
+              "50 mg / partial",
+              "50 mg / non-responder",
+              "50 mg / non-responder",
+              "50 mg / non-responder",
+              "50 mg / non-responder"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "l0",
+      "name": "segments",
+      "role": "distribution",
+      "geom": {
+        "kind": "polygon"
+      },
+      "table": "segments",
+      "mapping": {
+        "x": "bar",
+        "y": "value",
+        "group": "segment",
+        "x_offset": "offset",
+        "fill": "category"
+      },
+      "in_legend": false,
+      "position": {
+        "kind": "stack",
+        "parameters": {
+          "order": [
+            "responder",
+            "partial",
+            "non-responder"
+          ]
+        }
+      }
+    }
+  ],
+  "x": {
+    "kind": "discrete",
+    "label": "arm",
+    "levels": [
+      "placebo",
+      "10 mg",
+      "50 mg"
+    ]
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "subjects"
+  },
+  "provenance": {
+    "builder": {
+      "name": "mantra-plot::stacked_bars",
+      "version": "0.1.0"
+    }
+  },
+  "fill": {
+    "kind": "discrete",
+    "label": "category",
+    "levels": [
+      "responder",
+      "partial",
+      "non-responder"
+    ]
+  }
+}

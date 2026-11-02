@@ -1474,6 +1474,7 @@ mod tests {
         let population_evaluation =
             mantra_engine::evaluate_population(&model, &population, &policy).unwrap();
         let fit = FitResult {
+            diagnostics_unavailable: None,
             marginal_approximation: None,
             lanes: None,
             execution: None,
@@ -1569,6 +1570,7 @@ mod tests {
         let population_evaluation =
             mantra_engine::evaluate_population(&held_model, &population, &policy).unwrap();
         let fit = FitResult {
+            diagnostics_unavailable: None,
             marginal_approximation: None,
             lanes: None,
             execution: None,

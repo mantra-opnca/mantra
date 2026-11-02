@@ -1,0 +1,294 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "AUC sensitivity",
+  "analysis": "tornado",
+  "tables": [
+    {
+      "id": "bars",
+      "columns": [
+        {
+          "name": "item",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "CL",
+              "F",
+              "Ka",
+              "V"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3
+            ]
+          }
+        },
+        {
+          "name": "value",
+          "values": {
+            "kind": "number",
+            "data": [
+              100.0,
+              70.0,
+              70.0,
+              100.0,
+              100.0,
+              150.0,
+              150.0,
+              100.0,
+              100.0,
+              80.0,
+              80.0,
+              100.0,
+              100.0,
+              118.0,
+              118.0,
+              100.0,
+              100.0,
+              92.0,
+              92.0,
+              100.0,
+              100.0,
+              106.0,
+              106.0,
+              100.0,
+              100.0,
+              96.0,
+              96.0,
+              100.0,
+              100.0,
+              103.0,
+              103.0,
+              100.0
+            ]
+          }
+        },
+        {
+          "name": "offset",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.35,
+              -0.35,
+              0.35,
+              0.35,
+              -0.35,
+              -0.35,
+              0.35,
+              0.35,
+              -0.35,
+              -0.35,
+              0.35,
+              0.35,
+              -0.35,
+              -0.35,
+              0.35,
+              0.35,
+              -0.35,
+              -0.35,
+              0.35,
+              0.35,
+              -0.35,
+              -0.35,
+              0.35,
+              0.35,
+              -0.35,
+              -0.35,
+              0.35,
+              0.35,
+              -0.35,
+              -0.35,
+              0.35,
+              0.35
+            ]
+          }
+        },
+        {
+          "name": "bar",
+          "values": {
+            "kind": "text",
+            "data": [
+              "CL low",
+              "CL low",
+              "CL low",
+              "CL low",
+              "CL high",
+              "CL high",
+              "CL high",
+              "CL high",
+              "F low",
+              "F low",
+              "F low",
+              "F low",
+              "F high",
+              "F high",
+              "F high",
+              "F high",
+              "Ka low",
+              "Ka low",
+              "Ka low",
+              "Ka low",
+              "Ka high",
+              "Ka high",
+              "Ka high",
+              "Ka high",
+              "V low",
+              "V low",
+              "V low",
+              "V low",
+              "V high",
+              "V high",
+              "V high",
+              "V high"
+            ]
+          }
+        },
+        {
+          "name": "side",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "low",
+              "high"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "l0",
+      "name": "bars",
+      "role": "distribution",
+      "geom": {
+        "kind": "polygon"
+      },
+      "table": "bars",
+      "mapping": {
+        "x": "value",
+        "y": "item",
+        "group": "bar",
+        "y_offset": "offset",
+        "fill": "side"
+      },
+      "stat": {
+        "transform": "tornado",
+        "algorithm": "one-at-a-time: each parameter at its 5th and 95th percentile, the others at their estimates",
+        "parameters": {
+          "order": "descending bar length",
+          "reference": 100.0
+        }
+      },
+      "in_legend": false
+    },
+    {
+      "id": "l1",
+      "name": "reference",
+      "role": "reference",
+      "geom": {
+        "kind": "reference",
+        "line": {
+          "kind": "vertical",
+          "x": 100.0
+        }
+      },
+      "mapping": {},
+      "in_legend": false
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "AUC (mg·h/L)"
+  },
+  "y": {
+    "kind": "discrete",
+    "label": "",
+    "levels": [
+      "CL",
+      "F",
+      "Ka",
+      "V"
+    ]
+  },
+  "notes": [
+    "bars: one-at-a-time: each parameter at its 5th and 95th percentile, the others at their estimates"
+  ],
+  "provenance": {
+    "builder": {
+      "name": "mantra-plot::tornado",
+      "version": "0.1.0"
+    }
+  },
+  "fill": {
+    "kind": "discrete",
+    "label": "end",
+    "levels": [
+      "low",
+      "high"
+    ]
+  }
+}

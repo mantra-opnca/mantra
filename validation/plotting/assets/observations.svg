@@ -10,7 +10,7 @@
   <text x="14" y="27.92" font-size="15" fill="#1A1A1A" font-weight="bold">Observations (subject simple-01)</text>
   <g id="panel-all" class="panel">
     <rect x="46.68" y="41" width="491.86" height="358.45" fill="#FFFFFF"/>
-    <path d="M64.33 41 L64.33 399.45 M158.47 41 L158.47 399.45 M252.6 41 L252.6 399.45 M346.74 41 L346.74 399.45 M440.87 41 L440.87 399.45 M535.01 41 L535.01 399.45 M46.68 386.06 L538.54 386.06 M46.68 296.23 L538.54 296.23 M46.68 206.39 L538.54 206.39 M46.68 116.55 L538.54 116.55" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <path d="M64.33 41 L64.33 399.45 M158.47 41 L158.47 399.45 M252.6 41 L252.6 399.45 M346.74 41 L346.74 399.45 M440.87 41 L440.87 399.45 M535.01 41 L535.01 399.45 M46.68 386.06 L538.54 386.06 M46.68 341.15 L538.54 341.15 M46.68 296.23 L538.54 296.23 M46.68 251.31 L538.54 251.31 M46.68 206.39 L538.54 206.39 M46.68 161.47 L538.54 161.47 M46.68 116.55 L538.54 116.55 M46.68 71.63 L538.54 71.63" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
     <g id="data-all" class="data" clip-path="url(#clip-0)">
       <g id="layer-l0-all" class="layer role-observed" data-layer="l0" data-table="t0">
         <title>observed</title>
@@ -40,10 +40,14 @@
     <text x="440.87" y="414.2" font-size="10.5" fill="#1A1A1A" text-anchor="middle">20</text>
     <text x="535.01" y="414.2" font-size="10.5" fill="#1A1A1A" text-anchor="middle">25</text>
     <text x="39.68" y="389.48" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
-    <text x="39.68" y="299.64" font-size="10.5" fill="#1A1A1A" text-anchor="end">1</text>
-    <text x="39.68" y="209.8" font-size="10.5" fill="#1A1A1A" text-anchor="end">2</text>
-    <text x="39.68" y="119.96" font-size="10.5" fill="#1A1A1A" text-anchor="end">3</text>
-    <path d="M64.33 399.45 L64.33 403.45 M158.47 399.45 L158.47 403.45 M252.6 399.45 L252.6 403.45 M346.74 399.45 L346.74 403.45 M440.87 399.45 L440.87 403.45 M535.01 399.45 L535.01 403.45 M42.68 386.06 L46.68 386.06 M42.68 296.23 L46.68 296.23 M42.68 206.39 L46.68 206.39 M42.68 116.55 L46.68 116.55" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="39.68" y="344.56" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.5</text>
+    <text x="39.68" y="299.64" font-size="10.5" fill="#1A1A1A" text-anchor="end">1.0</text>
+    <text x="39.68" y="254.72" font-size="10.5" fill="#1A1A1A" text-anchor="end">1.5</text>
+    <text x="39.68" y="209.8" font-size="10.5" fill="#1A1A1A" text-anchor="end">2.0</text>
+    <text x="39.68" y="164.88" font-size="10.5" fill="#1A1A1A" text-anchor="end">2.5</text>
+    <text x="39.68" y="119.96" font-size="10.5" fill="#1A1A1A" text-anchor="end">3.0</text>
+    <text x="39.68" y="75.04" font-size="10.5" fill="#1A1A1A" text-anchor="end">3.5</text>
+    <path d="M64.33 399.45 L64.33 403.45 M158.47 399.45 L158.47 403.45 M252.6 399.45 L252.6 403.45 M346.74 399.45 L346.74 403.45 M440.87 399.45 L440.87 403.45 M535.01 399.45 L535.01 403.45 M42.68 386.06 L46.68 386.06 M42.68 341.15 L46.68 341.15 M42.68 296.23 L46.68 296.23 M42.68 251.31 L46.68 251.31 M42.68 206.39 L46.68 206.39 M42.68 161.47 L46.68 161.47 M42.68 116.55 L46.68 116.55 M42.68 71.63 L46.68 71.63" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
   </g>
   <text x="292.61" y="432.24" font-size="12" fill="#1A1A1A" text-anchor="middle">Time (h)</text>
   <text x="25.14" y="220.23" font-size="12" fill="#1A1A1A" text-anchor="middle" transform="rotate(-90 25.14 220.23)">Observation (mg/L)</text>

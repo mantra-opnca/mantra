@@ -221,6 +221,8 @@ pub enum Geom {
     Text,
     /// A reference line, drawn across the panel; it reads no table.
     Reference { line: ReferenceLine },
+    /// A closed region through (x, y) in row order, one per `group` (a violin, a ridge).
+    Polygon,
 }
 
 impl Geom {
@@ -238,6 +240,7 @@ impl Geom {
             Self::Segment => "segment",
             Self::Text => "text",
             Self::Reference { .. } => "reference",
+            Self::Polygon => "polygon",
         }
     }
 
@@ -302,6 +305,15 @@ pub struct Mapping {
     pub group: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
+    /// Offsets added to x and y: a position adjustment (jitter, dodge), in data units on a
+    /// continuous scale and in band widths on a discrete one. They move marks, never values.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x_offset: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y_offset: Option<String>,
+    /// The column a mark's fill colour is read from, on the figure's `fill` scale.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fill: Option<String>,
 }
 
 impl Mapping {
@@ -315,7 +327,7 @@ impl Mapping {
 
     /// Every mapped column name with the aesthetic it serves.
     pub fn columns(&self) -> Vec<(&'static str, &str)> {
-        let pairs: [(&'static str, &Option<String>); 10] = [
+        let pairs: [(&'static str, &Option<String>); 13] = [
             ("x", &self.x),
             ("y", &self.y),
             ("xmin", &self.xmin),
@@ -326,6 +338,9 @@ impl Mapping {
             ("yend", &self.yend),
             ("group", &self.group),
             ("label", &self.label),
+            ("x_offset", &self.x_offset),
+            ("y_offset", &self.y_offset),
+            ("fill", &self.fill),
         ];
         pairs
             .into_iter()
@@ -446,6 +461,49 @@ pub struct Layer {
     /// estimates because they cannot be paired row by row).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attached_to: Option<String>,
+    /// The position adjustment its offsets record (`jitter` with its seed and width, `dodge`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<PositionRecord>,
+}
+
+/// A position adjustment: how a layer's offsets were made. Never a statistic.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PositionRecord {
+    /// `jitter`, `dodge`, `stack`, `beeswarm`.
+    pub kind: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub parameters: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PaletteKind {
+    Sequential,
+    Diverging,
+}
+
+/// The scale a `fill` aesthetic is read on: continuous values through a sequential or diverging
+/// palette (a colour bar), or categories through the qualitative palette.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ColorScale {
+    Continuous {
+        label: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        unit: Option<String>,
+        palette: PaletteKind,
+        /// Declared limits; absent is the data's range.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        limits: Option<[f64; 2]>,
+        /// The value at a diverging palette's middle colour.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        midpoint: Option<f64>,
+    },
+    Discrete {
+        label: String,
+        levels: Vec<String>,
+    },
 }
 
 fn yes() -> bool {
@@ -474,6 +532,7 @@ impl Layer {
             interval: None,
             in_legend: true,
             attached_to: None,
+            position: None,
         }
     }
 }
@@ -798,6 +857,9 @@ pub struct Figure {
     pub provenance: Provenance,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub extensions: Vec<Extension>,
+    /// The scale of any layer's `fill` aesthetic.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fill: Option<ColorScale>,
 }
 
 impl Figure {
@@ -816,6 +878,7 @@ impl Figure {
             panel_notes: Vec::new(),
             provenance: Provenance::default(),
             extensions: Vec::new(),
+            fill: None,
         }
     }
 

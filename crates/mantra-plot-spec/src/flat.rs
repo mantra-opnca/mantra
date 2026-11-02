@@ -50,15 +50,27 @@ impl<'a> Reader<'a> {
         name.and_then(|n| self.table.column(n)).map(|c| &c.values)
     }
 
+    /// The row's position adjustment (an offset column), zero without one.
+    fn offset(&self, row: usize, vertical: bool) -> f64 {
+        let name = if vertical {
+            self.layer.mapping.y_offset.as_ref()
+        } else {
+            self.layer.mapping.x_offset.as_ref()
+        };
+        self.column(name)
+            .and_then(|v| v.number_at(row))
+            .unwrap_or(0.0)
+    }
+
     fn x(&self, row: usize, column: Option<&String>) -> f64 {
         self.column(column)
-            .map(|v| position(&self.figure.x, v, row, false))
+            .map(|v| position(&self.figure.x, v, row, false) + self.offset(row, false))
             .unwrap_or(f64::NAN)
     }
 
     fn y(&self, row: usize, column: Option<&String>) -> f64 {
         self.column(column)
-            .map(|v| position(&self.figure.y, v, row, true))
+            .map(|v| position(&self.figure.y, v, row, true) + self.offset(row, true))
             .unwrap_or(f64::NAN)
     }
 

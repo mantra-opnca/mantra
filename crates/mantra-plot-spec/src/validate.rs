@@ -36,6 +36,7 @@ fn required(geom: &Geom) -> &'static [&'static str] {
         Geom::Segment => &["x", "y", "xend", "yend"],
         Geom::Text => &["x", "y", "label"],
         Geom::Reference { .. } => &[],
+        Geom::Polygon => &["x", "y"],
     }
 }
 
@@ -130,6 +131,53 @@ impl Figure {
                     ));
                     continue;
                 };
+                if matches!(aesthetic, "x_offset" | "y_offset")
+                    && !matches!(c.values, ColumnValues::Number { .. })
+                {
+                    out.push(problem(
+                        format!("{path}.mapping.{aesthetic}"),
+                        format!(
+                            "`{column}` is a {} column; an offset is a number",
+                            c.values.kind_name()
+                        ),
+                    ));
+                }
+                if aesthetic == "fill" {
+                    match (&self.fill, &c.values) {
+                        (None, _) => out.push(problem(
+                            format!("{path}.mapping.fill"),
+                            "a fill is mapped, so the figure declares its fill scale",
+                        )),
+                        (
+                            Some(crate::ColorScale::Continuous { .. }),
+                            ColumnValues::Number { .. },
+                        ) => {}
+                        (Some(crate::ColorScale::Discrete { levels, .. }), values)
+                            if !matches!(values, ColumnValues::Number { .. }) =>
+                        {
+                            if let Some(row) = (0..values.len()).find(|&r| {
+                                values
+                                    .text_at(r)
+                                    .is_some_and(|v| !levels.iter().any(|l| l == v))
+                            }) {
+                                out.push(problem(
+                                    format!("{path}.mapping.fill"),
+                                    format!(
+                                        "`{}` (row {row}) is not a level of the fill scale",
+                                        values.text_at(row).unwrap_or_default()
+                                    ),
+                                ));
+                            }
+                        }
+                        (Some(_), values) => out.push(problem(
+                            format!("{path}.mapping.fill"),
+                            format!(
+                                "`{column}` is a {} column on the wrong kind of fill scale",
+                                values.kind_name()
+                            ),
+                        )),
+                    }
+                }
                 let scale = match aesthetic {
                     "x" | "xmin" | "xmax" | "xend" => Some(&self.x),
                     "y" | "ymin" | "ymax" | "yend" => Some(&self.y),

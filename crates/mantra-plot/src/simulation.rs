@@ -125,6 +125,166 @@ pub fn simulated_observations(
     figure
 }
 
+/// Every subject-replicate's prediction (the template prediction at its sampled random effects)
+/// against time as its own line: the simulated trajectories behind a check. `limit` keeps the
+/// first trajectories in (replicate, subject) order and the notes say how many were left out.
+pub fn trajectories(report: &SimulationReport, subject: Option<&str>, limit: usize) -> Figure {
+    let mut figure = Figure::new(
+        "Simulated trajectories",
+        Scale::continuous("Time"),
+        Scale::continuous("Prediction"),
+    );
+    builder::stamp(&mut figure, "simulated_trajectories");
+    figure.provenance.model_semantic_hash = Some(report.model_hash.clone());
+    figure.provenance.model_id = Some(report.model_id.0.clone());
+    figure.provenance.subject = subject.map(str::to_string);
+    let mut keys: Vec<(usize, String)> = Vec::new();
+    for r in report
+        .records
+        .iter()
+        .filter(|r| subject.is_none_or(|s| r.subject.0 == s))
+    {
+        let key = (r.replicate, r.subject.0.clone());
+        if !keys.contains(&key) {
+            keys.push(key);
+        }
+    }
+    let kept: Vec<&(usize, String)> = keys.iter().take(limit).collect();
+    let mut lines = SeriesData::new("simulated trajectory", SeriesRole::Simulated, Geom::Line);
+    let mut groups = Vec::new();
+    for r in report.records.iter() {
+        if kept
+            .iter()
+            .any(|(k, s)| *k == r.replicate && *s == r.subject.0)
+        {
+            lines.push(r.time, r.prediction);
+            groups.push(format!("{} replicate {}", r.subject.0, r.replicate));
+        }
+    }
+    lines.group = Some(groups);
+    if !lines.is_empty() {
+        figure.push_series(lines);
+    }
+    if keys.len() > kept.len() {
+        figure.notes.push(format!(
+            "{} of {} subject-replicate trajectories drawn (the first in replicate order)",
+            kept.len(),
+            keys.len()
+        ));
+    }
+    let failures = report
+        .failures
+        .iter()
+        .filter(|f| subject.is_none_or(|s| f.subject.0 == s))
+        .count();
+    if failures > 0 {
+        figure.notes.push(format!(
+            "{failures} subject-replicate simulations failed and are in the denominator"
+        ));
+    }
+    figure
+}
+
+/// At each distinct time, the `levels` quantiles (type 7) of the simulated observations of
+/// every subject and replicate, the outer pair a ribbon and the middle a line: a pooled
+/// envelope by time point, not a VPC (no binning, no observed statistic). A time with fewer
+/// than `minimum` simulated values has no envelope point and is named.
+pub fn envelope(report: &SimulationReport, lower: f64, upper: f64, minimum: usize) -> Figure {
+    use mantra_types::quantile::{quantile, QuantileType};
+    let mut figure = Figure::new(
+        "Simulated envelope by time",
+        Scale::continuous("Time"),
+        Scale::continuous("Simulated observation"),
+    );
+    builder::stamp(&mut figure, "simulated_envelope");
+    figure.provenance.model_semantic_hash = Some(report.model_hash.clone());
+    let mut times: Vec<f64> = report.records.iter().map(|r| r.time).collect();
+    times.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    times.dedup();
+    let (mut t, mut lo, mut mid, mut hi) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let mut sparse = Vec::new();
+    for time in &times {
+        let values: Vec<f64> = report
+            .records
+            .iter()
+            .filter(|r| r.time == *time)
+            .filter_map(|r| r.simulated_observation)
+            .collect();
+        if values.len() < minimum {
+            sparse.push(format!("{time} ({} values)", values.len()));
+            continue;
+        }
+        t.push(*time);
+        lo.push(quantile(&values, lower, QuantileType::Type7).0);
+        mid.push(quantile(&values, 0.5, QuantileType::Type7).0);
+        hi.push(quantile(&values, upper, QuantileType::Type7).0);
+    }
+    let stat = crate::StatRecord {
+        transform: "quantiles_by_time".into(),
+        algorithm: Some("Hyndman-Fan type 7 quantiles of the simulated observations pooled over subjects and replicates at each distinct time".into()),
+        parameters: std::collections::BTreeMap::from([
+            ("lower".to_string(), serde_json::json!(lower)),
+            ("upper".to_string(), serde_json::json!(upper)),
+            ("minimum_values".to_string(), serde_json::json!(minimum)),
+        ]),
+        source_table: None,
+    };
+    let mut band = SeriesData::new(
+        format!(
+            "{:.0}%–{:.0}% of the simulations",
+            100.0 * lower,
+            100.0 * upper
+        ),
+        SeriesRole::SimulatedStatistic,
+        Geom::Ribbon,
+    );
+    band.x = crate::Positions::finite(t.clone());
+    band.y = crate::Positions::Numbers(vec![None; t.len()]);
+    band.interval = Some(crate::SeriesInterval {
+        definition: crate::IntervalDefinition {
+            source: Some("simulation replicates".into()),
+            level: Some(upper - lower),
+            qualification: crate::Qualification::NotStated,
+            ..crate::IntervalDefinition::described(format!(
+                "{:.0}th to {:.0}th percentile of the simulated observations at each time",
+                100.0 * lower,
+                100.0 * upper
+            ))
+        },
+        xmin: None,
+        xmax: None,
+        ymin: Some(lo),
+        ymax: Some(hi),
+    });
+    band.stat = stat.clone();
+    let band_id = figure.push_series(band);
+    if let Some(l) = figure.layers.iter_mut().find(|l| l.id == band_id) {
+        l.mapping.y = None;
+    }
+    let mut median = SeriesData::new(
+        "median of the simulations",
+        SeriesRole::SimulatedStatistic,
+        Geom::Line,
+    );
+    median.x = crate::Positions::finite(t);
+    median.y = crate::Positions::Numbers(mid);
+    median.stat = stat;
+    figure.push_series(median);
+    if !sparse.is_empty() {
+        figure.notes.push(format!(
+            "no envelope where fewer than {minimum} values: {}",
+            sparse.join(", ")
+        ));
+    }
+    let failures = report.failures.len();
+    if failures > 0 {
+        figure.notes.push(format!(
+            "{failures} subject-replicate simulations failed and are in the denominator"
+        ));
+    }
+    figure
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

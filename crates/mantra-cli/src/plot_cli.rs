@@ -9,6 +9,7 @@ use clap::{Subcommand, ValueEnum};
 use mantra_api::data::CanonicalEventDocument;
 use mantra_api::engine::diagnostics::PopulationDiagnostics;
 use mantra_api::engine::SimulationReport;
+use mantra_api::fit::uncertainty::ParameterUncertaintyReport as UncertaintyReport;
 use mantra_api::interop::bundle::{self, RunBundleManifest};
 use mantra_api::plot::diagnostics::{ResidualAxis, ResidualKind};
 use mantra_api::plot::theme::{resolve, Theme};
@@ -21,6 +22,12 @@ use std::path::{Path, PathBuf};
 pub enum Against {
     Time,
     Prediction,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum IntervalScaleArg {
+    Natural,
+    Chart,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -94,6 +101,87 @@ pub enum PlotCommand {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// A residual's distribution over observed records: a density histogram (Freedman–Diaconis
+    /// bins) with the standard normal density drawn over it.
+    ResidualHistogram {
+        /// A diagnostics report, or a run bundle holding one.
+        source: PathBuf,
+        #[arg(long, default_value = "cwres")]
+        kind: String,
+        #[arg(long)]
+        subject: Option<String>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// A residual over observed records against standard-normal quantiles, with the line
+    /// through the quartiles.
+    ResidualQq {
+        /// A diagnostics report, or a run bundle holding one.
+        source: PathBuf,
+        #[arg(long, default_value = "cwres")]
+        kind: String,
+        #[arg(long)]
+        subject: Option<String>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Estimates with Wald intervals from one or more parameter uncertainty reports (or fit
+    /// bundles holding one), one panel per parameter, one row per run, each interval labelled
+    /// with its definition and the report's qualification.
+    Forest {
+        /// Uncertainty reports or run bundles; a run is named by its file or bundle.
+        sources: Vec<PathBuf>,
+        #[arg(long, default_value_t = 0.95)]
+        level: f64,
+        #[arg(long, value_enum, default_value_t = IntervalScaleArg::Natural)]
+        scale: IntervalScaleArg,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// The correlation of the estimates (natural scale) as a ranked list of pairs, each once,
+    /// from the highest r to the lowest; pairs with |r| below `--minimum-abs` are counted, not
+    /// listed.
+    Correlation {
+        /// A parameter uncertainty report, or a run bundle holding one.
+        source: PathBuf,
+        #[arg(long, default_value_t = 0.05)]
+        minimum_abs: f64,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// The metric's eigenvalues, sorted, with the null cutoff, under its operator and chart.
+    Spectrum {
+        /// A parameter uncertainty report, or a run bundle holding one.
+        source: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Every subject-replicate's prediction against time, the first `--limit` in replicate order.
+    Trajectories {
+        /// A simulation report, or a run bundle holding one.
+        source: PathBuf,
+        #[arg(long)]
+        subject: Option<String>,
+        #[arg(long, default_value_t = 200)]
+        limit: usize,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Quantiles of the simulated observations pooled at each distinct time: a ribbon and the
+    /// median (not a VPC: no binning and no observed statistic).
+    Envelope {
+        /// A simulation report, or a run bundle holding one.
+        source: PathBuf,
+        #[arg(long, default_value_t = 0.05)]
+        lower: f64,
+        #[arg(long, default_value_t = 0.95)]
+        upper: f64,
+        /// Times with fewer simulated values have no envelope point and are named.
+        #[arg(long, default_value_t = 10)]
+        minimum: usize,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// Draw a figure as SVG or PNG under a theme, and print the rendering record.
     Render {
         /// A `mantra.plot-spec` figure (v1alpha2, or v1alpha1 migrated on reading).
@@ -148,6 +236,13 @@ impl PlotCommand {
             Self::Shrinkage { .. } => "plot-shrinkage",
             Self::Simulation { .. } => "plot-simulation",
             Self::Trace { .. } => "plot-trace",
+            Self::ResidualHistogram { .. } => "plot-residual-histogram",
+            Self::ResidualQq { .. } => "plot-residual-qq",
+            Self::Forest { .. } => "plot-forest",
+            Self::Correlation { .. } => "plot-correlation",
+            Self::Spectrum { .. } => "plot-spectrum",
+            Self::Trajectories { .. } => "plot-trajectories",
+            Self::Envelope { .. } => "plot-envelope",
             Self::Render { .. } => "plot-render",
             Self::Validate { .. } => "plot-validate",
             Self::Migrate { .. } => "plot-migrate",
@@ -251,10 +346,68 @@ fn events_fingerprint(document: &CanonicalEventDocument) -> Result<String> {
 }
 
 fn diagnostics_of(path: &Path) -> Result<(PopulationDiagnostics, Source)> {
-    let source = read_source(path, &["population_diagnostics"], "diagnostics report")?;
+    let source = match read_source(path, &["population_diagnostics"], "diagnostics report") {
+        Ok(source) => source,
+        Err(error) => {
+            // A fit's bundle without a diagnostics report: its estimates say why (issue #87).
+            if let Ok(fit) = read_source(path, &["fit_estimates"], "fit result") {
+                let value: serde_json::Value =
+                    serde_json::from_slice(&fit.bytes).unwrap_or_default();
+                if let Some(reason) = value
+                    .get("diagnostics_unavailable")
+                    .and_then(|r| r.as_str())
+                {
+                    bail!("{} has no diagnostics report: {reason}", path.display());
+                }
+            }
+            return Err(error);
+        }
+    };
     let report: PopulationDiagnostics = serde_json::from_slice(&source.bytes)
         .with_context(|| format!("{} is not a diagnostics report", path.display()))?;
     Ok((report, source))
+}
+
+fn residual_kind(kind: &str) -> Result<ResidualKind> {
+    ResidualKind::parse(kind).ok_or_else(|| {
+        anyhow!(
+            "unknown residual `{kind}`: one of {}",
+            ResidualKind::ALL
+                .iter()
+                .map(|k| k.name())
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    })
+}
+
+fn uncertainty_of(path: &Path) -> Result<(UncertaintyReport, Source)> {
+    let source = read_source(
+        path,
+        &["parameter_uncertainty_report"],
+        "parameter uncertainty report",
+    )?;
+    let report: UncertaintyReport = serde_json::from_slice(&source.bytes)
+        .with_context(|| format!("{} is not a parameter uncertainty report", path.display()))?;
+    Ok((report, source))
+}
+
+fn simulation_of(path: &Path) -> Result<(SimulationReport, Source)> {
+    let source = read_source(path, &["simulation_report"], "simulation report")?;
+    let report: SimulationReport = serde_json::from_slice(&source.bytes)
+        .with_context(|| format!("{} is not a simulation report", path.display()))?;
+    Ok((report, source))
+}
+
+/// A run's name: its bundle's id, or its file's stem.
+fn run_name(path: &Path, source: &Source) -> String {
+    match &source.manifest {
+        Some(m) => m.bundle_id.clone(),
+        None => path
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_else(|| path.display().to_string()),
+    }
 }
 
 fn write_figure(ctx: &Ctx, figure: &Figure, output: Option<&Path>) -> Result<()> {
@@ -401,6 +554,121 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             };
             let mut figure = plot::fit::fit_trace(&title, &iterations);
             figure.provenance.objective = objective;
+            stamp_source(&mut figure, &read);
+            write_figure(ctx, &figure, output.as_deref())?;
+        }
+        PlotCommand::ResidualHistogram {
+            source,
+            kind,
+            subject,
+            output,
+        } => {
+            let kind = residual_kind(&kind)?;
+            let (report, read) = diagnostics_of(&source)?;
+            let mut figure =
+                plot::diagnostics::residual_histogram(&report, kind, subject.as_deref())
+                    .map_err(|e| anyhow!("{e}"))?;
+            figure.provenance.model_id = Some(report.model_id.clone());
+            stamp_source(&mut figure, &read);
+            write_figure(ctx, &figure, output.as_deref())?;
+        }
+        PlotCommand::ResidualQq {
+            source,
+            kind,
+            subject,
+            output,
+        } => {
+            let kind = residual_kind(&kind)?;
+            let (report, read) = diagnostics_of(&source)?;
+            let mut figure = plot::diagnostics::residual_qq(&report, kind, subject.as_deref())
+                .map_err(|e| anyhow!("{e}"))?;
+            figure.provenance.model_id = Some(report.model_id.clone());
+            stamp_source(&mut figure, &read);
+            write_figure(ctx, &figure, output.as_deref())?;
+        }
+        PlotCommand::Forest {
+            sources,
+            level,
+            scale,
+            output,
+        } => {
+            if sources.is_empty() {
+                bail!("a forest needs at least one uncertainty report or run bundle");
+            }
+            if !(level > 0.0 && level < 1.0) {
+                bail!("--level {level} is not in (0, 1)");
+            }
+            let read = sources
+                .iter()
+                .map(|p| uncertainty_of(p).map(|(r, s)| (run_name(p, &s), r, s)))
+                .collect::<Result<Vec<_>>>()?;
+            let runs: Vec<plot::uncertainty::NamedReport> = read
+                .iter()
+                .map(|(name, report, source)| plot::uncertainty::NamedReport {
+                    name: name.clone(),
+                    report,
+                    source: Some(source.reference.clone()),
+                })
+                .collect();
+            let scale = match scale {
+                IntervalScaleArg::Natural => plot::uncertainty::IntervalScale::Natural,
+                IntervalScaleArg::Chart => plot::uncertainty::IntervalScale::Chart,
+            };
+            let mut figure = plot::uncertainty::forest("Estimates", &runs, level, scale);
+            if let [(_, _, source)] = read.as_slice() {
+                stamp_source(&mut figure, source);
+                figure.provenance.sources.dedup();
+            }
+            write_figure(ctx, &figure, output.as_deref())?;
+        }
+        PlotCommand::Correlation {
+            source,
+            minimum_abs,
+            output,
+        } => {
+            let (report, read) = uncertainty_of(&source)?;
+            let mut figure = plot::uncertainty::correlation(
+                "Correlation of the estimates",
+                &report,
+                minimum_abs,
+            )
+            .ok_or_else(|| anyhow!("{} reports no correlation matrix", source.display()))?;
+            stamp_source(&mut figure, &read);
+            write_figure(ctx, &figure, output.as_deref())?;
+        }
+        PlotCommand::Spectrum { source, output } => {
+            let (report, read) = uncertainty_of(&source)?;
+            let name = run_name(&source, &read);
+            let mut figure = plot::uncertainty::spectrum(&name, &report)
+                .ok_or_else(|| anyhow!("{} reports no metric spectrum", source.display()))?;
+            stamp_source(&mut figure, &read);
+            write_figure(ctx, &figure, output.as_deref())?;
+        }
+        PlotCommand::Trajectories {
+            source,
+            subject,
+            limit,
+            output,
+        } => {
+            let (report, read) = simulation_of(&source)?;
+            let mut figure = plot::simulation::trajectories(&report, subject.as_deref(), limit);
+            stamp_source(&mut figure, &read);
+            write_figure(ctx, &figure, output.as_deref())?;
+        }
+        PlotCommand::Envelope {
+            source,
+            lower,
+            upper,
+            minimum,
+            output,
+        } => {
+            if !(0.0..1.0).contains(&lower) || !(lower < upper && upper <= 1.0) {
+                bail!(
+                    "--lower {lower} and --upper {upper} are not probabilities with lower < upper"
+                );
+            }
+            let (report, read) = simulation_of(&source)?;
+            let mut figure = plot::simulation::envelope(&report, lower, upper, minimum);
             stamp_source(&mut figure, &read);
             write_figure(ctx, &figure, output.as_deref())?;
         }

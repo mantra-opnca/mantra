@@ -1,0 +1,163 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "Trough before and after",
+  "analysis": "paired",
+  "tables": [
+    {
+      "id": "pairs",
+      "columns": [
+        {
+          "name": "condition",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "day 1",
+              "day 8"
+            ],
+            "codes": [
+              0,
+              1,
+              0,
+              1,
+              0,
+              1,
+              0,
+              1,
+              0,
+              1,
+              0,
+              1,
+              0,
+              1,
+              0,
+              1,
+              0,
+              1,
+              0,
+              1,
+              0,
+              1,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "name": "value",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.0,
+              1.4,
+              1.2,
+              1.45,
+              1.4,
+              1.5,
+              1.6,
+              2.15,
+              1.8,
+              2.1999999999999997,
+              2.0,
+              2.25,
+              2.2,
+              2.9,
+              2.4000000000000004,
+              2.9499999999999997,
+              2.6,
+              3.0,
+              2.8,
+              3.65,
+              3.0,
+              3.6999999999999997,
+              3.2,
+              3.7500000000000004
+            ]
+          }
+        },
+        {
+          "name": "subject",
+          "role": "subject",
+          "values": {
+            "kind": "text",
+            "data": [
+              "s0",
+              "s0",
+              "s1",
+              "s1",
+              "s2",
+              "s2",
+              "s3",
+              "s3",
+              "s4",
+              "s4",
+              "s5",
+              "s5",
+              "s6",
+              "s6",
+              "s7",
+              "s7",
+              "s8",
+              "s8",
+              "s9",
+              "s9",
+              "s10",
+              "s10",
+              "s11",
+              "s11"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "l0",
+      "name": "pair",
+      "role": "other",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "pairs",
+      "mapping": {
+        "x": "condition",
+        "y": "value",
+        "group": "subject"
+      }
+    },
+    {
+      "id": "l1",
+      "name": "value",
+      "role": "observed",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "pairs",
+      "mapping": {
+        "x": "condition",
+        "y": "value",
+        "group": "subject"
+      },
+      "in_legend": false
+    }
+  ],
+  "x": {
+    "kind": "discrete",
+    "label": "condition",
+    "levels": [
+      "day 1",
+      "day 8"
+    ]
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "Ctrough",
+    "unit": "mg/L"
+  },
+  "provenance": {
+    "builder": {
+      "name": "mantra-plot::paired",
+      "version": "0.1.0"
+    }
+  }
+}

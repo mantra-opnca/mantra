@@ -1,4 +1,393 @@
 {
+  "accessibility": [
+    {
+      "axis": 9.74,
+      "background": "#FFFFFF",
+      "cvd_closest_pair": "#0072B2 / #009E73 (tritan)",
+      "cvd_minimum_delta_e": 17.0,
+      "muted": 7.46,
+      "palette_minimum": 3.23,
+      "palette_minimum_colour": "#CA73A3",
+      "text": 17.4,
+      "theme": "light"
+    },
+    {
+      "axis": 6.8,
+      "background": "#14171C",
+      "cvd_closest_pair": "#E69F00 / #CC79A7 (tritan)",
+      "cvd_minimum_delta_e": 17.2,
+      "muted": 7.96,
+      "palette_minimum": 3.46,
+      "palette_minimum_colour": "#0072B2",
+      "text": 14.39,
+      "theme": "dark"
+    },
+    {
+      "axis": 9.74,
+      "background": "#FFFFFF",
+      "cvd_closest_pair": "greys only: told apart by shape and dash",
+      "cvd_minimum_delta_e": null,
+      "muted": 7.46,
+      "palette_minimum": 3.36,
+      "palette_minimum_colour": "#8C8C8C",
+      "text": 17.4,
+      "theme": "print"
+    }
+  ],
+  "catalog": [
+    {
+      "analysis": "strip",
+      "fill": null,
+      "identical": 6,
+      "layers": [
+        "point"
+      ],
+      "name": "beeswarm",
+      "panels": 1,
+      "positions": [
+        "beeswarm"
+      ],
+      "renders": 6,
+      "stats": [],
+      "title": "Cmax by dose",
+      "valid": true
+    },
+    {
+      "analysis": "box",
+      "fill": null,
+      "identical": 6,
+      "layers": [
+        "polygon",
+        "line",
+        "point"
+      ],
+      "name": "box",
+      "panels": 1,
+      "positions": [],
+      "renders": 6,
+      "stats": [
+        "box"
+      ],
+      "title": "Cmax by dose",
+      "valid": true
+    },
+    {
+      "analysis": "correlation",
+      "fill": "continuous",
+      "identical": 6,
+      "layers": [
+        "segment",
+        "point",
+        "text",
+        "reference"
+      ],
+      "name": "correlation",
+      "panels": 1,
+      "positions": [],
+      "renders": 6,
+      "stats": [
+        "correlation_pairs"
+      ],
+      "title": "Correlation of the estimates",
+      "valid": true
+    },
+    {
+      "analysis": "density",
+      "fill": null,
+      "identical": 6,
+      "layers": [
+        "area",
+        "area",
+        "area"
+      ],
+      "name": "density",
+      "panels": 3,
+      "positions": [],
+      "renders": 6,
+      "stats": [
+        "density"
+      ],
+      "title": "Cmax density by dose",
+      "valid": true
+    },
+    {
+      "analysis": "ecdf",
+      "fill": null,
+      "identical": 6,
+      "layers": [
+        "step",
+        "step",
+        "step"
+      ],
+      "name": "ecdf",
+      "panels": 3,
+      "positions": [],
+      "renders": 6,
+      "stats": [
+        "ecdf"
+      ],
+      "title": "Cmax empirical CDF",
+      "valid": true
+    },
+    {
+      "analysis": "simulated_envelope",
+      "fill": null,
+      "identical": 6,
+      "layers": [
+        "ribbon",
+        "line"
+      ],
+      "name": "envelope",
+      "panels": 1,
+      "positions": [],
+      "renders": 6,
+      "stats": [
+        "quantiles_by_time"
+      ],
+      "title": "Simulated envelope by time",
+      "valid": true
+    },
+    {
+      "analysis": "forest",
+      "fill": null,
+      "identical": 6,
+      "layers": [
+        "point",
+        "point"
+      ],
+      "name": "forest",
+      "panels": 11,
+      "positions": [],
+      "renders": 6,
+      "stats": [],
+      "title": "Estimates with 95% intervals",
+      "valid": true
+    },
+    {
+      "analysis": "histogram",
+      "fill": null,
+      "identical": 6,
+      "layers": [
+        "rect",
+        "rect",
+        "rect"
+      ],
+      "name": "histogram",
+      "panels": 3,
+      "positions": [],
+      "renders": 6,
+      "stats": [
+        "histogram"
+      ],
+      "title": "Cmax by dose",
+      "valid": true
+    },
+    {
+      "analysis": "strip",
+      "fill": null,
+      "identical": 6,
+      "layers": [
+        "point"
+      ],
+      "name": "jitter",
+      "panels": 1,
+      "positions": [
+        "jitter"
+      ],
+      "renders": 6,
+      "stats": [],
+      "title": "Cmax by dose",
+      "valid": true
+    },
+    {
+      "analysis": "paired",
+      "fill": null,
+      "identical": 6,
+      "layers": [
+        "line",
+        "point"
+      ],
+      "name": "paired",
+      "panels": 1,
+      "positions": [],
+      "renders": 6,
+      "stats": [],
+      "title": "Trough before and after",
+      "valid": true
+    },
+    {
+      "analysis": "normal_qq",
+      "fill": null,
+      "identical": 6,
+      "layers": [
+        "point",
+        "reference"
+      ],
+      "name": "qq",
+      "panels": 1,
+      "positions": [],
+      "renders": 6,
+      "stats": [
+        "normal_qq",
+        "qq_line"
+      ],
+      "title": "Normal QQ of CWRES",
+      "valid": true
+    },
+    {
+      "analysis": "residual_histogram",
+      "fill": null,
+      "identical": 6,
+      "layers": [
+        "rect",
+        "line"
+      ],
+      "name": "residual_histogram",
+      "panels": 1,
+      "positions": [],
+      "renders": 6,
+      "stats": [
+        "histogram"
+      ],
+      "title": "CWRES distribution",
+      "valid": true
+    },
+    {
+      "analysis": "residual_qq",
+      "fill": null,
+      "identical": 6,
+      "layers": [
+        "point",
+        "reference"
+      ],
+      "name": "residual_qq",
+      "panels": 1,
+      "positions": [],
+      "renders": 6,
+      "stats": [
+        "normal_qq",
+        "qq_line"
+      ],
+      "title": "Normal QQ of CWRES",
+      "valid": true
+    },
+    {
+      "analysis": "ridgeline",
+      "fill": null,
+      "identical": 6,
+      "layers": [
+        "polygon"
+      ],
+      "name": "ridgeline",
+      "panels": 1,
+      "positions": [],
+      "renders": 6,
+      "stats": [
+        "density"
+      ],
+      "title": "Cmax by dose",
+      "valid": true
+    },
+    {
+      "analysis": "metric_spectrum",
+      "fill": null,
+      "identical": 6,
+      "layers": [
+        "point",
+        "line"
+      ],
+      "name": "spectrum",
+      "panels": 1,
+      "positions": [],
+      "renders": 6,
+      "stats": [],
+      "title": "full observed Laplace Hessian \u00b7 declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
+      "valid": true
+    },
+    {
+      "analysis": "stacked_bars",
+      "fill": "discrete",
+      "identical": 6,
+      "layers": [
+        "polygon"
+      ],
+      "name": "stacked",
+      "panels": 1,
+      "positions": [
+        "stack"
+      ],
+      "renders": 6,
+      "stats": [],
+      "title": "Responders by arm",
+      "valid": true
+    },
+    {
+      "analysis": "tiles",
+      "fill": "continuous",
+      "identical": 6,
+      "layers": [
+        "polygon",
+        "text"
+      ],
+      "name": "tiles",
+      "panels": 1,
+      "positions": [],
+      "renders": 6,
+      "stats": [],
+      "title": "Correlation of the estimates",
+      "valid": true
+    },
+    {
+      "analysis": "tornado",
+      "fill": "discrete",
+      "identical": 6,
+      "layers": [
+        "polygon",
+        "reference"
+      ],
+      "name": "tornado",
+      "panels": 1,
+      "positions": [],
+      "renders": 6,
+      "stats": [
+        "tornado"
+      ],
+      "title": "AUC sensitivity",
+      "valid": true
+    },
+    {
+      "analysis": "simulated_trajectories",
+      "fill": null,
+      "identical": 6,
+      "layers": [
+        "line"
+      ],
+      "name": "trajectories",
+      "panels": 1,
+      "positions": [],
+      "renders": 6,
+      "stats": [],
+      "title": "Simulated trajectories",
+      "valid": true
+    },
+    {
+      "analysis": "violin",
+      "fill": null,
+      "identical": 6,
+      "layers": [
+        "polygon"
+      ],
+      "name": "violin",
+      "panels": 1,
+      "positions": [],
+      "renders": 6,
+      "stats": [
+        "density"
+      ],
+      "title": "Cmax by dose",
+      "valid": true
+    }
+  ],
   "figures": [
     {
       "analysis": "event_timeline",
@@ -95,8 +484,8 @@
       "notes": [],
       "renders": [
         {
-          "byte_digest": "sha256:e6b46d3af39a276f541102ba2cb4d498945d78fb7d9d36e68d5afd615ff4a68c",
-          "bytes": 8057,
+          "byte_digest": "sha256:d4da9e4b54162d6c0ff2697830fd8bc094f3429aae6c0a380d0e213a8f789999",
+          "bytes": 8654,
           "figure_digest": "sha256:f0b6a2548835d5d63b2f1eb66edb567100dde620a939224f8285536d28e43068",
           "format": "svg",
           "identical_on_rerun": true,
@@ -106,8 +495,8 @@
           "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
         },
         {
-          "byte_digest": "sha256:dccdbbc53364fe15cb4da8b5bda19d1ec3055b2cb212a916a194f10cc0e601ed",
-          "bytes": 66375,
+          "byte_digest": "sha256:2b1d67674044f6a64d90c6e21de4b1b205e7315b956b3546ab1bea1d7b5e0205",
+          "bytes": 70247,
           "figure_digest": "sha256:f0b6a2548835d5d63b2f1eb66edb567100dde620a939224f8285536d28e43068",
           "format": "png",
           "identical_on_rerun": true,
@@ -117,8 +506,8 @@
           "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
         },
         {
-          "byte_digest": "sha256:3650a0e6685d765e0e0cd68f6daadcc8e5808cbd0c94673796a822f65c77c8eb",
-          "bytes": 8055,
+          "byte_digest": "sha256:8b44bb4bf5fa57dad6d14d624952644e9f09886fd8997c16288e1011b907b884",
+          "bytes": 8652,
           "figure_digest": "sha256:f0b6a2548835d5d63b2f1eb66edb567100dde620a939224f8285536d28e43068",
           "format": "svg",
           "identical_on_rerun": true,
@@ -128,8 +517,8 @@
           "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
         },
         {
-          "byte_digest": "sha256:8ef99440e81bb06b9a9b2eaa0dce3231785bbc92b641a84cc6fc6e3f7a100af9",
-          "bytes": 71564,
+          "byte_digest": "sha256:5709c2a3c28032f5c706cae63b35e1c9a34ccd6be959181927fccb4b5478f7f2",
+          "bytes": 75723,
           "figure_digest": "sha256:f0b6a2548835d5d63b2f1eb66edb567100dde620a939224f8285536d28e43068",
           "format": "png",
           "identical_on_rerun": true,
@@ -139,8 +528,8 @@
           "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
         },
         {
-          "byte_digest": "sha256:23938812e7178fa974838256fe895b9a7ab67890951ea6005525eca28aa63fda",
-          "bytes": 8057,
+          "byte_digest": "sha256:f1c3c0f4a6e43553155341c5a39bbb655729cb2600776a7ae3630ea01b708eb8",
+          "bytes": 8654,
           "figure_digest": "sha256:f0b6a2548835d5d63b2f1eb66edb567100dde620a939224f8285536d28e43068",
           "format": "svg",
           "identical_on_rerun": true,
@@ -150,8 +539,8 @@
           "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
         },
         {
-          "byte_digest": "sha256:fffb941fef727c049d198bc9f9204581cb557c99767fd187f614170243e60daa",
-          "bytes": 63163,
+          "byte_digest": "sha256:d56c3749b59f161eda84d244f5576c4db90a8e233d5e49598e9e0d2746f4575d",
+          "bytes": 66996,
           "figure_digest": "sha256:f0b6a2548835d5d63b2f1eb66edb567100dde620a939224f8285536d28e43068",
           "format": "png",
           "identical_on_rerun": true,
@@ -187,8 +576,8 @@
       "notes": [],
       "renders": [
         {
-          "byte_digest": "sha256:78a0d755053e8399f45405a387d48322752828bf73026bf500509c1b7c9d0ab5",
-          "bytes": 16247,
+          "byte_digest": "sha256:67f843a3c07fba62c5845dfdf4839b62e61e642697a4755d433cf0b6ea93dcac",
+          "bytes": 16991,
           "figure_digest": "sha256:7ef0afc052dafa792df05d3e3d7ad831549b871635e455c450431fa890279372",
           "format": "svg",
           "identical_on_rerun": true,
@@ -198,8 +587,8 @@
           "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
         },
         {
-          "byte_digest": "sha256:8ee824788d2fecae41115769229cbc75836aa209847be4548c04d4696b041fce",
-          "bytes": 47670,
+          "byte_digest": "sha256:0f708495cef50af0816de4fe67fab646f1689bc310e1e5c462f988344dbddcdb",
+          "bytes": 52130,
           "figure_digest": "sha256:7ef0afc052dafa792df05d3e3d7ad831549b871635e455c450431fa890279372",
           "format": "png",
           "identical_on_rerun": true,
@@ -209,8 +598,8 @@
           "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
         },
         {
-          "byte_digest": "sha256:ee6a0632e91db1aa6667c49afe22e23e86f73ce5a20381fd0db449036a08542b",
-          "bytes": 16245,
+          "byte_digest": "sha256:6d4b26b0da6a9c315a5191becb9682ed9ab0da1846dab6f38d4bf1475486657b",
+          "bytes": 16989,
           "figure_digest": "sha256:7ef0afc052dafa792df05d3e3d7ad831549b871635e455c450431fa890279372",
           "format": "svg",
           "identical_on_rerun": true,
@@ -220,8 +609,8 @@
           "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
         },
         {
-          "byte_digest": "sha256:0996193a293be19771373a5f9a3811a728ff3fdcee4973f494a291c37eafcfb8",
-          "bytes": 53159,
+          "byte_digest": "sha256:afe482b330bb7c0ca312256dbc9cc4d25bc44e86bf14fdd60bbd2ebff890347a",
+          "bytes": 57815,
           "figure_digest": "sha256:7ef0afc052dafa792df05d3e3d7ad831549b871635e455c450431fa890279372",
           "format": "png",
           "identical_on_rerun": true,
@@ -231,8 +620,8 @@
           "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
         },
         {
-          "byte_digest": "sha256:84a526ff75c74bfd82d5442a254946ba14f1f3334b72fa29fd1cfb87039a87eb",
-          "bytes": 16247,
+          "byte_digest": "sha256:2078f1de601ce8392131ab0500af6988ce7145775359c43c0221d953fb667f21",
+          "bytes": 16991,
           "figure_digest": "sha256:7ef0afc052dafa792df05d3e3d7ad831549b871635e455c450431fa890279372",
           "format": "svg",
           "identical_on_rerun": true,
@@ -242,8 +631,8 @@
           "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
         },
         {
-          "byte_digest": "sha256:9319d37864f46a8ce2856fd03e0385b7ae8deb79acea5902db3c66a382f4e7c9",
-          "bytes": 48024,
+          "byte_digest": "sha256:ea5a370023860c71591a813ab39d0bfcaa074d9f779dafbdb3a57e68d0a0b599",
+          "bytes": 52599,
           "figure_digest": "sha256:7ef0afc052dafa792df05d3e3d7ad831549b871635e455c450431fa890279372",
           "format": "png",
           "identical_on_rerun": true,
@@ -274,8 +663,8 @@
       "notes": [],
       "renders": [
         {
-          "byte_digest": "sha256:849bf33defafd3e34f4cd87af019daed40416b8fa940459af83838c3f6d110a6",
-          "bytes": 16102,
+          "byte_digest": "sha256:f4e6f0544259b99858787ef8407613196eaf611ddd32357954d6fda19886b6c4",
+          "bytes": 17448,
           "figure_digest": "sha256:1297b93859610ab5935aaca4a2ce82167c280414d9021fd69cfac30bb84243fe",
           "format": "svg",
           "identical_on_rerun": true,
@@ -285,8 +674,8 @@
           "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
         },
         {
-          "byte_digest": "sha256:6b8b1c87cf44c85b128b09ce19eeac68f9a47828440a250bdde226f19555d831",
-          "bytes": 51065,
+          "byte_digest": "sha256:4037602acfcedeb85074ce27cc971a9ae1960100d8e7988c6946993c308f1f0f",
+          "bytes": 56621,
           "figure_digest": "sha256:1297b93859610ab5935aaca4a2ce82167c280414d9021fd69cfac30bb84243fe",
           "format": "png",
           "identical_on_rerun": true,
@@ -296,8 +685,8 @@
           "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
         },
         {
-          "byte_digest": "sha256:798959450f1fc0251671f142bc72e2b0bcfe3ed47aa0985d0a3b8c506e313443",
-          "bytes": 16100,
+          "byte_digest": "sha256:9ce15331543aa8aafc235b44321b19ee3a3a0989418ce8ad30d09caf23e9e97c",
+          "bytes": 17446,
           "figure_digest": "sha256:1297b93859610ab5935aaca4a2ce82167c280414d9021fd69cfac30bb84243fe",
           "format": "svg",
           "identical_on_rerun": true,
@@ -307,8 +696,8 @@
           "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
         },
         {
-          "byte_digest": "sha256:050dfe94d06f8588314d279e558dd1db15b0602b115b47af6016cc529562e141",
-          "bytes": 57425,
+          "byte_digest": "sha256:671a66c93d243770975015d8f213713b21f298c7d445d5236a70d2726c60ddfe",
+          "bytes": 63315,
           "figure_digest": "sha256:1297b93859610ab5935aaca4a2ce82167c280414d9021fd69cfac30bb84243fe",
           "format": "png",
           "identical_on_rerun": true,
@@ -318,8 +707,8 @@
           "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
         },
         {
-          "byte_digest": "sha256:2c7fe2c22c66bbf98ca45b05a13367d1f0ce61d554b5054ae9318ef545b207b6",
-          "bytes": 16102,
+          "byte_digest": "sha256:08532ded3ed596b54669b08d091b21375c087290ed8816d5c0600b0ce444da8a",
+          "bytes": 17448,
           "figure_digest": "sha256:1297b93859610ab5935aaca4a2ce82167c280414d9021fd69cfac30bb84243fe",
           "format": "svg",
           "identical_on_rerun": true,
@@ -329,8 +718,8 @@
           "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
         },
         {
-          "byte_digest": "sha256:53b9b454dc2e2c9dbcf3a3826140f22e9b3c129ccd9cfdb0f55e1aaf311c25a3",
-          "bytes": 51111,
+          "byte_digest": "sha256:ccfd9d3cc7238beeb8e98cc041fbdbaaa81aff7a5898e8c8c228200820ef1dd3",
+          "bytes": 56798,
           "figure_digest": "sha256:1297b93859610ab5935aaca4a2ce82167c280414d9021fd69cfac30bb84243fe",
           "format": "png",
           "identical_on_rerun": true,
@@ -363,8 +752,8 @@
       ],
       "renders": [
         {
-          "byte_digest": "sha256:a83dde597f07d2cd3382b9be0bce5b763ad9fcc04c52bb1a9adfda01191cb7d7",
-          "bytes": 5258,
+          "byte_digest": "sha256:3aa1b9fb783a796fa50f426a5116c3a1c3123f4d1fdf9df57c08871ab75057e5",
+          "bytes": 6011,
           "figure_digest": "sha256:445fb400a31b271d3496faf77e53172c9ab7be7ab8c0466bd015c4d7f805521c",
           "format": "svg",
           "identical_on_rerun": true,
@@ -374,8 +763,8 @@
           "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
         },
         {
-          "byte_digest": "sha256:3ad2d09db37c135779ea4869a8e99890f721bc3f18187a4d5c7773f163d47914",
-          "bytes": 36677,
+          "byte_digest": "sha256:5cefd8e895738cc5b22283165860f49598311e767d44cfde0e5b0fff8b82c4f7",
+          "bytes": 41377,
           "figure_digest": "sha256:445fb400a31b271d3496faf77e53172c9ab7be7ab8c0466bd015c4d7f805521c",
           "format": "png",
           "identical_on_rerun": true,
@@ -385,8 +774,8 @@
           "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
         },
         {
-          "byte_digest": "sha256:9a3dc19767b09abb9cbfc276b0a5cba3e91095268848ea0e8b034c70f47d304a",
-          "bytes": 5256,
+          "byte_digest": "sha256:0ef5d2ec3710b56aae60ea5ba910144541753c9d1103e2db0817cae9c675d758",
+          "bytes": 6009,
           "figure_digest": "sha256:445fb400a31b271d3496faf77e53172c9ab7be7ab8c0466bd015c4d7f805521c",
           "format": "svg",
           "identical_on_rerun": true,
@@ -396,8 +785,8 @@
           "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
         },
         {
-          "byte_digest": "sha256:481cf5b4d5babe24b88425038638a07ba3e91054f479ce570c28f693597dd0d7",
-          "bytes": 40665,
+          "byte_digest": "sha256:9570c12fbfa724e2f1bb864edcac8a561a89c1c8b4162a6bdf2ef28715abad44",
+          "bytes": 46030,
           "figure_digest": "sha256:445fb400a31b271d3496faf77e53172c9ab7be7ab8c0466bd015c4d7f805521c",
           "format": "png",
           "identical_on_rerun": true,
@@ -407,8 +796,8 @@
           "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
         },
         {
-          "byte_digest": "sha256:e9a08522f9f87fa210ea3d2a8ef428f1bd6dcaabc56fca4cd5c1154201578f01",
-          "bytes": 5258,
+          "byte_digest": "sha256:da97381e0816a434d98f459b285ac953213ff7fdc105f05a322d4825623eee84",
+          "bytes": 6011,
           "figure_digest": "sha256:445fb400a31b271d3496faf77e53172c9ab7be7ab8c0466bd015c4d7f805521c",
           "format": "svg",
           "identical_on_rerun": true,
@@ -418,8 +807,8 @@
           "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
         },
         {
-          "byte_digest": "sha256:550411115dcdc41e012672ee03208891cd84bfad24267c23903137bc0ac60024",
-          "bytes": 36578,
+          "byte_digest": "sha256:7e0d98d9f29ddadc2dc9178a872e8c79aea42ca56071f9a3f4f108106fecef8e",
+          "bytes": 41321,
           "figure_digest": "sha256:445fb400a31b271d3496faf77e53172c9ab7be7ab8c0466bd015c4d7f805521c",
           "format": "png",
           "identical_on_rerun": true,
@@ -539,8 +928,8 @@
       "notes": [],
       "renders": [
         {
-          "byte_digest": "sha256:d7ebb578e3f9102595ebd6a679f1ac2f7b994ee80ee3d7143184504de574d2be",
-          "bytes": 5652,
+          "byte_digest": "sha256:e72245c88d8ca0f2b04342dbb7a592c336e9242bbc2cae6cdc29f5b1d402f7ef",
+          "bytes": 6094,
           "figure_digest": "sha256:ed2a643451f6e650625854eed99ef1f8d3b5a5e1b1f3db2e05d0da9108456d67",
           "format": "svg",
           "identical_on_rerun": true,
@@ -550,8 +939,8 @@
           "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
         },
         {
-          "byte_digest": "sha256:be649019cc3fccb4146a7537a9bc1f39ba4718aa32dfa1af075101773e284abb",
-          "bytes": 31250,
+          "byte_digest": "sha256:df1ac4c7c260d678f84c0b4ccc659d89b96edc76433e82b556a647f802198bfe",
+          "bytes": 33026,
           "figure_digest": "sha256:ed2a643451f6e650625854eed99ef1f8d3b5a5e1b1f3db2e05d0da9108456d67",
           "format": "png",
           "identical_on_rerun": true,
@@ -561,8 +950,8 @@
           "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
         },
         {
-          "byte_digest": "sha256:74778dfb65f8c58ea6c7f2ac62bff76ac98c8b0bd3821df6e3215607a35f87db",
-          "bytes": 5650,
+          "byte_digest": "sha256:20df9926d7f14819b359b381f066c241f20774fb177c9c9bc96b8f68b1c9b8f3",
+          "bytes": 6092,
           "figure_digest": "sha256:ed2a643451f6e650625854eed99ef1f8d3b5a5e1b1f3db2e05d0da9108456d67",
           "format": "svg",
           "identical_on_rerun": true,
@@ -572,8 +961,8 @@
           "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
         },
         {
-          "byte_digest": "sha256:bd1c8a0ca81e45aef00a81df117145523f52a5b68707c73267df09f88b0acf95",
-          "bytes": 34317,
+          "byte_digest": "sha256:bece0789df2f8c42da3de202a6270e03e0f4efc8d8fdb39cb456c7e992fc24d6",
+          "bytes": 36234,
           "figure_digest": "sha256:ed2a643451f6e650625854eed99ef1f8d3b5a5e1b1f3db2e05d0da9108456d67",
           "format": "png",
           "identical_on_rerun": true,
@@ -583,8 +972,8 @@
           "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
         },
         {
-          "byte_digest": "sha256:35357c414e9082e1d6d5362bb68b15d6b0b9d4998d8b9688b432df96c0742171",
-          "bytes": 5652,
+          "byte_digest": "sha256:2e2a7afd5daa4c87c6d4ae64d547fade006bec3441fa0811c40f4ab39f3f20eb",
+          "bytes": 6094,
           "figure_digest": "sha256:ed2a643451f6e650625854eed99ef1f8d3b5a5e1b1f3db2e05d0da9108456d67",
           "format": "svg",
           "identical_on_rerun": true,
@@ -594,8 +983,8 @@
           "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
         },
         {
-          "byte_digest": "sha256:67b0d645ea23011642326a46330b47458a01ee4738074a27c7a68c81c6a2c67a",
-          "bytes": 30618,
+          "byte_digest": "sha256:dbc17fece8841d021882ae31d4bc1450952997e163a33ffe9fe25a8730f3d3a8",
+          "bytes": 32400,
           "figure_digest": "sha256:ed2a643451f6e650625854eed99ef1f8d3b5a5e1b1f3db2e05d0da9108456d67",
           "format": "png",
           "identical_on_rerun": true,
@@ -616,9 +1005,628 @@
       "tables": 2,
       "title": "Fit trace",
       "valid": true
+    },
+    {
+      "analysis": "residual_histogram",
+      "command": "mantra plot residual-histogram validation/plotting/fixtures/golden_bundle --kind cwres",
+      "figure_digest": "sha256:b56871ae4dac12d722bbf525cc13dc5ded6f12b5441e6235088cfeef43b092fd",
+      "layers": 2,
+      "name": "residual_histogram",
+      "notes": [
+        "observed records only; censored, aggregate and excluded records are not in the distribution"
+      ],
+      "renders": [
+        {
+          "byte_digest": "sha256:f3c886d869cd13969bbfa86cb81b650be5550658ab0558c675765957b089bb5e",
+          "bytes": 10837,
+          "figure_digest": "sha256:b56871ae4dac12d722bbf525cc13dc5ded6f12b5441e6235088cfeef43b092fd",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:83d8c56a9d829be23134143b002ddc6aa3db5db1d7cd2ad8a7b5187be546e6d7",
+          "bytes": 58912,
+          "figure_digest": "sha256:b56871ae4dac12d722bbf525cc13dc5ded6f12b5441e6235088cfeef43b092fd",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:dd411c250385d3285a0b745aaa8838e7eee95896a247635094c72f0970b70c47",
+          "bytes": 10835,
+          "figure_digest": "sha256:b56871ae4dac12d722bbf525cc13dc5ded6f12b5441e6235088cfeef43b092fd",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:5a70b844cadfe3bf2022a60dd559d12a32295a47f05dc0297e2113eaaa31d300",
+          "bytes": 64163,
+          "figure_digest": "sha256:b56871ae4dac12d722bbf525cc13dc5ded6f12b5441e6235088cfeef43b092fd",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:546d83e919179cc04968e3eb56482d0cf3e0e7111ec157bb44195f2d15e3356b",
+          "bytes": 10837,
+          "figure_digest": "sha256:b56871ae4dac12d722bbf525cc13dc5ded6f12b5441e6235088cfeef43b092fd",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        },
+        {
+          "byte_digest": "sha256:3429f9826994c75a4295c2d1469d4204b1f05c87325c10df7fb12d5f460de71c",
+          "bytes": 57363,
+          "figure_digest": "sha256:b56871ae4dac12d722bbf525cc13dc5ded6f12b5441e6235088cfeef43b092fd",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        }
+      ],
+      "rows": 207,
+      "sources": [
+        {
+          "digest": "sha256:14222c025718f787283c13e8e3729ef911d31599eca3d2c078845ba0b9967f66",
+          "id": "run-20261101170310",
+          "kind": "run_bundle:population_diagnostics"
+        }
+      ],
+      "tables": 2,
+      "title": "CWRES distribution",
+      "valid": true
+    },
+    {
+      "analysis": "residual_qq",
+      "command": "mantra plot residual-qq validation/plotting/fixtures/golden_bundle --kind cwres",
+      "figure_digest": "sha256:0287b1e4ebfea2430634bd960da3475336867a602277944ceea2e386990ed628",
+      "layers": 2,
+      "name": "residual_qq",
+      "notes": [
+        "observed records only"
+      ],
+      "renders": [
+        {
+          "byte_digest": "sha256:943987c0ed1e583d5314bf54cfdb84bff695323e3ee2c016f6dd23659c7cc7d7",
+          "bytes": 18937,
+          "figure_digest": "sha256:0287b1e4ebfea2430634bd960da3475336867a602277944ceea2e386990ed628",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:064df2f85e8337a3c4973ae7457d83fb90f10fde80e32d843b8bede68b8c2587",
+          "bytes": 64982,
+          "figure_digest": "sha256:0287b1e4ebfea2430634bd960da3475336867a602277944ceea2e386990ed628",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:8cec58da3ea8e0d4cbe4e7ed8402051bb47dd5858ead851ab48f187b4d47b840",
+          "bytes": 18935,
+          "figure_digest": "sha256:0287b1e4ebfea2430634bd960da3475336867a602277944ceea2e386990ed628",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:8b5fdb2c558147c4249d83f1637d44ee6fb57a412c73a1e4389e78316c64e08b",
+          "bytes": 72305,
+          "figure_digest": "sha256:0287b1e4ebfea2430634bd960da3475336867a602277944ceea2e386990ed628",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:7d97d9f47a557f3b4492f2dd19abf4b1e0ac8380ff5ff9bac6d84e181c867435",
+          "bytes": 18937,
+          "figure_digest": "sha256:0287b1e4ebfea2430634bd960da3475336867a602277944ceea2e386990ed628",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        },
+        {
+          "byte_digest": "sha256:4b33777fbaab0846f2e4c4d5ab6e4d686909306dd8cf1bbf3863a733e07b7c96",
+          "bytes": 64762,
+          "figure_digest": "sha256:0287b1e4ebfea2430634bd960da3475336867a602277944ceea2e386990ed628",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        }
+      ],
+      "rows": 64,
+      "sources": [
+        {
+          "digest": "sha256:14222c025718f787283c13e8e3729ef911d31599eca3d2c078845ba0b9967f66",
+          "id": "run-20261101170310",
+          "kind": "run_bundle:population_diagnostics"
+        }
+      ],
+      "tables": 1,
+      "title": "Normal QQ of CWRES",
+      "valid": true
+    },
+    {
+      "analysis": "forest",
+      "command": "mantra plot forest validation/plotting/fixtures/golden_bundle --level 0.95",
+      "figure_digest": "sha256:209f6183717d11bc18882fc13ac0cad1c868c1a6be08c8111b6ef6752128f3fa",
+      "layers": 1,
+      "name": "forest",
+      "notes": [],
+      "renders": [
+        {
+          "byte_digest": "sha256:3df0a92333f5dd3fcec8f2dd15b763950c687bcf5e890acac0da6dc14dd6c8f1",
+          "bytes": 23887,
+          "figure_digest": "sha256:209f6183717d11bc18882fc13ac0cad1c868c1a6be08c8111b6ef6752128f3fa",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:38e40903a54495502fa15ec8f656acdafc06b4faab5d5036eb334d5feec7b3f5",
+          "bytes": 80570,
+          "figure_digest": "sha256:209f6183717d11bc18882fc13ac0cad1c868c1a6be08c8111b6ef6752128f3fa",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:ab1772aca5904fd878157f158e99752353ead810ea74fa5baf6fbab2007b698f",
+          "bytes": 23885,
+          "figure_digest": "sha256:209f6183717d11bc18882fc13ac0cad1c868c1a6be08c8111b6ef6752128f3fa",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:4743c62f9a62f7e596d7872c1ee61d1cf516fce36b29178a7ef31e51beb15acd",
+          "bytes": 90972,
+          "figure_digest": "sha256:209f6183717d11bc18882fc13ac0cad1c868c1a6be08c8111b6ef6752128f3fa",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:25cce3381a8ff7b3bff0a5d6979593ac829e9ef6aafce58643d0a5f4a8384429",
+          "bytes": 23887,
+          "figure_digest": "sha256:209f6183717d11bc18882fc13ac0cad1c868c1a6be08c8111b6ef6752128f3fa",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        },
+        {
+          "byte_digest": "sha256:f33809abbe249388b21d106863171cc25148e64655122a3cf97ee905ad5712d4",
+          "bytes": 79863,
+          "figure_digest": "sha256:209f6183717d11bc18882fc13ac0cad1c868c1a6be08c8111b6ef6752128f3fa",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        }
+      ],
+      "rows": 11,
+      "sources": [
+        {
+          "digest": "sha256:0d0fa2cb853c0c0014ba0d54d58699c7f76d4e821b8682da7be28d197a464232",
+          "id": "run-20261101170310",
+          "kind": "run_bundle:parameter_uncertainty_report"
+        }
+      ],
+      "tables": 1,
+      "title": "Estimates",
+      "valid": true
+    },
+    {
+      "analysis": "correlation",
+      "command": "mantra plot correlation validation/plotting/fixtures/golden_bundle",
+      "figure_digest": "sha256:65635c677f1eab3cd0c0a5b4a74d69709a3d18c24444485823ef0bb9b4200140",
+      "layers": 4,
+      "name": "correlation",
+      "notes": [
+        "11 parameters, 55 pairs, each once (the matrix is symmetric, its diagonal one)",
+        "37 pairs with |r| < 0.05 not listed",
+        "method: first-order Jacobian delta-method pushforward of inverse selected metric",
+        "qualified"
+      ],
+      "renders": [
+        {
+          "byte_digest": "sha256:628956be90b3ffd508e88628892dc2974f7964d6e3689c0688a4093806aaa688",
+          "bytes": 20987,
+          "figure_digest": "sha256:65635c677f1eab3cd0c0a5b4a74d69709a3d18c24444485823ef0bb9b4200140",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:031629e6539b53f8f8be2d797ba691011ef49c53605136495c797ef82437bf8d",
+          "bytes": 140232,
+          "figure_digest": "sha256:65635c677f1eab3cd0c0a5b4a74d69709a3d18c24444485823ef0bb9b4200140",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:237ed995a2597d2c8a244d3869b1dcd3ead989a62e35710e9c3ff8aa1672bf14",
+          "bytes": 20985,
+          "figure_digest": "sha256:65635c677f1eab3cd0c0a5b4a74d69709a3d18c24444485823ef0bb9b4200140",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:65e9b1d0119703d25bbd6267354b167a064c5bc312cabb13541f98513127242a",
+          "bytes": 159895,
+          "figure_digest": "sha256:65635c677f1eab3cd0c0a5b4a74d69709a3d18c24444485823ef0bb9b4200140",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:e7fc7ce4356271dc0a7f6639a4447ddb71730ddbf4babbf5120ea92c8a26fbec",
+          "bytes": 20987,
+          "figure_digest": "sha256:65635c677f1eab3cd0c0a5b4a74d69709a3d18c24444485823ef0bb9b4200140",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        },
+        {
+          "byte_digest": "sha256:731c55459912d6c8224f77e1c5d021ca060404670512444c9b0f26e7032914ad",
+          "bytes": 138779,
+          "figure_digest": "sha256:65635c677f1eab3cd0c0a5b4a74d69709a3d18c24444485823ef0bb9b4200140",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        }
+      ],
+      "rows": 18,
+      "sources": [
+        {
+          "digest": "sha256:0d0fa2cb853c0c0014ba0d54d58699c7f76d4e821b8682da7be28d197a464232",
+          "id": "run-20261101170310",
+          "kind": "run_bundle:parameter_uncertainty_report"
+        }
+      ],
+      "tables": 1,
+      "title": "Correlation of the estimates",
+      "valid": true
+    },
+    {
+      "analysis": "metric_spectrum",
+      "command": "mantra plot spectrum validation/plotting/fixtures/golden_bundle",
+      "figure_digest": "sha256:c03ac1338c85c6d12cea242cd56659f7e42351c749bc40168f56c0183102fc0f",
+      "layers": 2,
+      "name": "spectrum",
+      "notes": [
+        "null cutoff 1e-10 of the largest eigenvalue",
+        "run-20261101170310: 0 of 11 at or below the cutoff 9.145e-8; positive definite"
+      ],
+      "renders": [
+        {
+          "byte_digest": "sha256:3fdf0821b9dc5d9b5756ad1044274256355f9ce94130884f0f270843316289ee",
+          "bytes": 7631,
+          "figure_digest": "sha256:c03ac1338c85c6d12cea242cd56659f7e42351c749bc40168f56c0183102fc0f",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:7ecb84ec62629fa6467b90a4ec0845cbec46a97ed4174faef190044f26a41043",
+          "bytes": 63802,
+          "figure_digest": "sha256:c03ac1338c85c6d12cea242cd56659f7e42351c749bc40168f56c0183102fc0f",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:3513fd36dbba3c24c6c8c353c5eb76cf3bd82ef331041ca5eef7ca823b3eb410",
+          "bytes": 7629,
+          "figure_digest": "sha256:c03ac1338c85c6d12cea242cd56659f7e42351c749bc40168f56c0183102fc0f",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:bcf4d3acdcb124f86350219ce0d3fbb6e2be7a969f06e659bae257a714f0415f",
+          "bytes": 70976,
+          "figure_digest": "sha256:c03ac1338c85c6d12cea242cd56659f7e42351c749bc40168f56c0183102fc0f",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:d96d466a48da4101da98e6015a60a5a2e8e1093ca4feceb740505567bee367fc",
+          "bytes": 7631,
+          "figure_digest": "sha256:c03ac1338c85c6d12cea242cd56659f7e42351c749bc40168f56c0183102fc0f",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        },
+        {
+          "byte_digest": "sha256:5e2cbe446a5354293e76af715652ad7daec03f1c37953084c5ae2be7ab183a2d",
+          "bytes": 63452,
+          "figure_digest": "sha256:c03ac1338c85c6d12cea242cd56659f7e42351c749bc40168f56c0183102fc0f",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        }
+      ],
+      "rows": 13,
+      "sources": [
+        {
+          "digest": "sha256:0d0fa2cb853c0c0014ba0d54d58699c7f76d4e821b8682da7be28d197a464232",
+          "id": "run-20261101170310",
+          "kind": "run_bundle:parameter_uncertainty_report"
+        }
+      ],
+      "tables": 2,
+      "title": "full observed Laplace Hessian \u00b7 declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
+      "valid": true
+    },
+    {
+      "analysis": "simulated_trajectories",
+      "command": "mantra plot trajectories validation/simulation/reports/oral_simulation_replicates.json --limit 40",
+      "figure_digest": "sha256:44225c94d016e548917d588a28e2e5bbf2af0e6e93610a29e74aafb1741f0682",
+      "layers": 1,
+      "name": "trajectories",
+      "notes": [],
+      "renders": [
+        {
+          "byte_digest": "sha256:6e1309b6bbcb3355418b22839a7e4140037e63c326a85adbf207774ab98ed409",
+          "bytes": 10237,
+          "figure_digest": "sha256:44225c94d016e548917d588a28e2e5bbf2af0e6e93610a29e74aafb1741f0682",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:5d388e61917205ba5879db31f28c1d263fcd4e7054ba6473658e27f56473b730",
+          "bytes": 138819,
+          "figure_digest": "sha256:44225c94d016e548917d588a28e2e5bbf2af0e6e93610a29e74aafb1741f0682",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:402483d8451fc4e8c34779ef1c71dcf09207f635c23c868511d26659d12b356c",
+          "bytes": 10235,
+          "figure_digest": "sha256:44225c94d016e548917d588a28e2e5bbf2af0e6e93610a29e74aafb1741f0682",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:079e31432b354526822eac45ff3901f5c7714cf1929d50da0e48f1671d1dd86d",
+          "bytes": 174197,
+          "figure_digest": "sha256:44225c94d016e548917d588a28e2e5bbf2af0e6e93610a29e74aafb1741f0682",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:b2937895e3671a5bde29ca7fb598a72fdf749d3be50c35793d5ccd5f6d745794",
+          "bytes": 10237,
+          "figure_digest": "sha256:44225c94d016e548917d588a28e2e5bbf2af0e6e93610a29e74aafb1741f0682",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        },
+        {
+          "byte_digest": "sha256:92199b4af3d1b3e6c1fc43988ac6579a2538648091859fee442824657592acab",
+          "bytes": 133941,
+          "figure_digest": "sha256:44225c94d016e548917d588a28e2e5bbf2af0e6e93610a29e74aafb1741f0682",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        }
+      ],
+      "rows": 120,
+      "sources": [
+        {
+          "digest": "sha256:c6b398618bb1c136321ac7e0720368d5fe798b1909897bb323429cc05456c849",
+          "kind": "simulation_report"
+        }
+      ],
+      "tables": 1,
+      "title": "Simulated trajectories",
+      "valid": true
+    },
+    {
+      "analysis": "simulated_envelope",
+      "command": "mantra plot envelope validation/simulation/reports/oral_simulation_replicates.json --minimum 10",
+      "figure_digest": "sha256:247e07a3db7feafeba33817b09212cd2c8f446ed2eae4fe98522789b1ed27e82",
+      "layers": 2,
+      "name": "envelope",
+      "notes": [],
+      "renders": [
+        {
+          "byte_digest": "sha256:e497fb36a6ee67dc2cd75405286074db1a72d077102666cecf779d5969c7209a",
+          "bytes": 6292,
+          "figure_digest": "sha256:247e07a3db7feafeba33817b09212cd2c8f446ed2eae4fe98522789b1ed27e82",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:73789530ed2a6d5e0068216c526abe6a1df01630463c2ecc85ecaa473ccc4a50",
+          "bytes": 63685,
+          "figure_digest": "sha256:247e07a3db7feafeba33817b09212cd2c8f446ed2eae4fe98522789b1ed27e82",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:b0d4d6b51bafe9f6dfb0533113212aabfed472f7a5ebd9548a0c84b816e56356",
+          "bytes": 6290,
+          "figure_digest": "sha256:247e07a3db7feafeba33817b09212cd2c8f446ed2eae4fe98522789b1ed27e82",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:db6e8a5a7a2efb79b8d4dd78012689c0806526bc23eca81c3cabf542a006362a",
+          "bytes": 68674,
+          "figure_digest": "sha256:247e07a3db7feafeba33817b09212cd2c8f446ed2eae4fe98522789b1ed27e82",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:4c67e204dae8ac07b6a901260a598f66a7828db9e016687a6744eae24b1f1a5c",
+          "bytes": 6292,
+          "figure_digest": "sha256:247e07a3db7feafeba33817b09212cd2c8f446ed2eae4fe98522789b1ed27e82",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        },
+        {
+          "byte_digest": "sha256:f86f4dcd15a2137e42baeec042215559a2f2e98239f8adeaf66607d621a8e7c9",
+          "bytes": 61154,
+          "figure_digest": "sha256:247e07a3db7feafeba33817b09212cd2c8f446ed2eae4fe98522789b1ed27e82",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        }
+      ],
+      "rows": 12,
+      "sources": [
+        {
+          "digest": "sha256:c6b398618bb1c136321ac7e0720368d5fe798b1909897bb323429cc05456c849",
+          "kind": "simulation_report"
+        }
+      ],
+      "tables": 2,
+      "title": "Simulated envelope by time",
+      "valid": true
     }
   ],
-  "head": "91fd8fe3e6c216a0279ea88679bcfa71e30a612b",
+  "head": "959446184b6fa76cb98244412c2dcfa4991b4bff",
   "migration": {
     "layers": 3,
     "migrated": true,
@@ -633,5 +1641,5 @@
     "dark",
     "print"
   ],
-  "working_tree_dirty": false
+  "working_tree_dirty": true
 }

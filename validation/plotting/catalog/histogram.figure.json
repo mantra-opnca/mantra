@@ -1,0 +1,456 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "Cmax by dose",
+  "analysis": "histogram",
+  "tables": [
+    {
+      "id": "hist0",
+      "columns": [
+        {
+          "name": "xmin",
+          "values": {
+            "kind": "number",
+            "data": [
+              2.526321081063501,
+              3.1205482171319017,
+              3.7147753532003023,
+              4.309002489268703,
+              4.903229625337104,
+              5.497456761405504,
+              6.091683897473905
+            ]
+          }
+        },
+        {
+          "name": "xmax",
+          "values": {
+            "kind": "number",
+            "data": [
+              3.1205482171319017,
+              3.7147753532003023,
+              4.309002489268703,
+              4.903229625337104,
+              5.497456761405504,
+              6.091683897473905,
+              6.685911033542306
+            ]
+          }
+        },
+        {
+          "name": "ymin",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "name": "ymax",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.1963334549791367,
+              0.2524287278303186,
+              0.2524287278303184,
+              0.22438109140472748,
+              0.3085240006815012,
+              0.2524287278303184,
+              0.19633345497913654
+            ]
+          }
+        },
+        {
+          "name": "count",
+          "values": {
+            "kind": "number",
+            "data": [
+              7.0,
+              9.0,
+              9.0,
+              8.0,
+              11.0,
+              9.0,
+              7.0
+            ]
+          }
+        },
+        {
+          "name": "group",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "10 mg",
+              "50 mg",
+              "100 mg"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "hist1",
+      "columns": [
+        {
+          "name": "xmin",
+          "values": {
+            "kind": "number",
+            "data": [
+              6.795520681146689,
+              8.539017726697162,
+              10.282514772247636,
+              12.026011817798107,
+              13.76950886334858,
+              15.513005908899054,
+              17.256502954449527
+            ]
+          }
+        },
+        {
+          "name": "xmax",
+          "values": {
+            "kind": "number",
+            "data": [
+              8.539017726697162,
+              10.282514772247636,
+              12.026011817798107,
+              13.76950886334858,
+              15.513005908899054,
+              17.256502954449527,
+              19.0
+            ]
+          }
+        },
+        {
+          "name": "ymin",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "name": "ymax",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.1786498065086905,
+              0.15044194232310779,
+              0.16924718511349643,
+              0.06581834976635965,
+              0.0,
+              0.0,
+              0.009402621395194237
+            ]
+          }
+        },
+        {
+          "name": "count",
+          "values": {
+            "kind": "number",
+            "data": [
+              19.0,
+              16.0,
+              18.0,
+              7.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          }
+        },
+        {
+          "name": "group",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "10 mg",
+              "50 mg",
+              "100 mg"
+            ],
+            "codes": [
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "hist2",
+      "columns": [
+        {
+          "name": "xmin",
+          "values": {
+            "kind": "number",
+            "data": [
+              11.000894878649127,
+              11.857786662155291,
+              12.714678445661457,
+              13.571570229167621,
+              14.428462012673785,
+              15.285353796179951,
+              16.142245579686115
+            ]
+          }
+        },
+        {
+          "name": "xmax",
+          "values": {
+            "kind": "number",
+            "data": [
+              11.857786662155291,
+              12.714678445661457,
+              13.571570229167621,
+              14.428462012673785,
+              15.285353796179951,
+              16.142245579686115,
+              16.99913736319228
+            ]
+          }
+        },
+        {
+          "name": "ymin",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "name": "ymax",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.25285184294815694,
+              0.11670085059145681,
+              0.11670085059145704,
+              0.0972507088262142,
+              0.1361509923566996,
+              0.1361509923566999,
+              0.3112022682438854
+            ]
+          }
+        },
+        {
+          "name": "count",
+          "values": {
+            "kind": "number",
+            "data": [
+              13.0,
+              6.0,
+              6.0,
+              5.0,
+              7.0,
+              7.0,
+              16.0
+            ]
+          }
+        },
+        {
+          "name": "group",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "10 mg",
+              "50 mg",
+              "100 mg"
+            ],
+            "codes": [
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "l0",
+      "name": "histogram",
+      "role": "distribution",
+      "geom": {
+        "kind": "rect"
+      },
+      "table": "hist0",
+      "mapping": {
+        "xmin": "xmin",
+        "xmax": "xmax",
+        "ymin": "ymin",
+        "ymax": "ymax"
+      },
+      "stat": {
+        "transform": "histogram",
+        "algorithm": "Sturges",
+        "parameters": {
+          "bins": {
+            "rule": "sturges"
+          },
+          "closed": "left",
+          "edges": [
+            2.526321081063501,
+            3.1205482171319017,
+            3.7147753532003023,
+            4.309002489268703,
+            4.903229625337104,
+            5.497456761405504,
+            6.091683897473905,
+            6.685911033542306
+          ],
+          "n": 60,
+          "non_finite": 0,
+          "normalization": "density",
+          "outside_edges": 0
+        }
+      }
+    },
+    {
+      "id": "l1",
+      "name": "histogram",
+      "role": "distribution",
+      "geom": {
+        "kind": "rect"
+      },
+      "table": "hist1",
+      "mapping": {
+        "xmin": "xmin",
+        "xmax": "xmax",
+        "ymin": "ymin",
+        "ymax": "ymax"
+      },
+      "stat": {
+        "transform": "histogram",
+        "algorithm": "Sturges",
+        "parameters": {
+          "bins": {
+            "rule": "sturges"
+          },
+          "closed": "left",
+          "edges": [
+            6.795520681146689,
+            8.539017726697162,
+            10.282514772247636,
+            12.026011817798107,
+            13.76950886334858,
+            15.513005908899054,
+            17.256502954449527,
+            19.0
+          ],
+          "n": 61,
+          "non_finite": 0,
+          "normalization": "density",
+          "outside_edges": 0
+        }
+      }
+    },
+    {
+      "id": "l2",
+      "name": "histogram",
+      "role": "distribution",
+      "geom": {
+        "kind": "rect"
+      },
+      "table": "hist2",
+      "mapping": {
+        "xmin": "xmin",
+        "xmax": "xmax",
+        "ymin": "ymin",
+        "ymax": "ymax"
+      },
+      "stat": {
+        "transform": "histogram",
+        "algorithm": "Sturges",
+        "parameters": {
+          "bins": {
+            "rule": "sturges"
+          },
+          "closed": "left",
+          "edges": [
+            11.000894878649127,
+            11.857786662155291,
+            12.714678445661457,
+            13.571570229167621,
+            14.428462012673785,
+            15.285353796179951,
+            16.142245579686115,
+            16.99913736319228
+          ],
+          "n": 60,
+          "non_finite": 0,
+          "normalization": "density",
+          "outside_edges": 0
+        }
+      }
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "Cmax",
+    "unit": "mg/L"
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "density"
+  },
+  "facet": {
+    "kind": "wrap",
+    "variables": [
+      {
+        "column": "group",
+        "label": "group",
+        "levels": [
+          "10 mg",
+          "50 mg",
+          "100 mg"
+        ]
+      }
+    ],
+    "columns": 2
+  },
+  "provenance": {
+    "builder": {
+      "name": "mantra-plot::histogram",
+      "version": "0.1.0"
+    }
+  }
+}

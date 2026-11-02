@@ -10,7 +10,7 @@
   <text x="14" y="27.92" font-size="15" fill="#1A1A1A" font-weight="bold">CWRES vs time</text>
   <g id="panel-all" class="panel">
     <rect x="50.47" y="41" width="554.54" height="370.6" fill="#FFFFFF"/>
-    <path d="M70.37 41 L70.37 411.6 M176.5 41 L176.5 411.6 M282.63 41 L282.63 411.6 M388.76 41 L388.76 411.6 M494.9 41 L494.9 411.6 M601.03 41 L601.03 411.6 M50.47 330.96 L605.01 330.96 M50.47 249.66 L605.01 249.66 M50.47 168.36 L605.01 168.36 M50.47 87.07 L605.01 87.07" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <path d="M70.37 41 L70.37 411.6 M176.5 41 L176.5 411.6 M282.63 41 L282.63 411.6 M388.76 41 L388.76 411.6 M494.9 41 L494.9 411.6 M601.03 41 L601.03 411.6 M50.47 371.6 L605.01 371.6 M50.47 330.96 L605.01 330.96 M50.47 290.31 L605.01 290.31 M50.47 249.66 L605.01 249.66 M50.47 209.01 L605.01 209.01 M50.47 168.36 L605.01 168.36 M50.47 127.72 L605.01 127.72 M50.47 87.07 L605.01 87.07 M50.47 46.42 L605.01 46.42" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
     <g id="data-all" class="data" clip-path="url(#clip-0)">
       <g id="layer-l0-all" class="layer role-observed" data-layer="l0" data-table="t0">
         <title>observed</title>
@@ -88,11 +88,16 @@
     <text x="388.76" y="426.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">15</text>
     <text x="494.9" y="426.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">20</text>
     <text x="601.03" y="426.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">25</text>
-    <text x="43.47" y="334.37" font-size="10.5" fill="#1A1A1A" text-anchor="end">-1</text>
+    <text x="43.47" y="375.02" font-size="10.5" fill="#1A1A1A" text-anchor="end">-1.5</text>
+    <text x="43.47" y="334.37" font-size="10.5" fill="#1A1A1A" text-anchor="end">-1.0</text>
+    <text x="43.47" y="293.72" font-size="10.5" fill="#1A1A1A" text-anchor="end">-0.5</text>
     <text x="43.47" y="253.07" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
-    <text x="43.47" y="171.78" font-size="10.5" fill="#1A1A1A" text-anchor="end">1</text>
-    <text x="43.47" y="90.48" font-size="10.5" fill="#1A1A1A" text-anchor="end">2</text>
-    <path d="M70.37 411.6 L70.37 415.6 M176.5 411.6 L176.5 415.6 M282.63 411.6 L282.63 415.6 M388.76 411.6 L388.76 415.6 M494.9 411.6 L494.9 415.6 M601.03 411.6 L601.03 415.6 M46.47 330.96 L50.47 330.96 M46.47 249.66 L50.47 249.66 M46.47 168.36 L50.47 168.36 M46.47 87.07 L50.47 87.07" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="43.47" y="212.42" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.5</text>
+    <text x="43.47" y="171.78" font-size="10.5" fill="#1A1A1A" text-anchor="end">1.0</text>
+    <text x="43.47" y="131.13" font-size="10.5" fill="#1A1A1A" text-anchor="end">1.5</text>
+    <text x="43.47" y="90.48" font-size="10.5" fill="#1A1A1A" text-anchor="end">2.0</text>
+    <text x="43.47" y="49.83" font-size="10.5" fill="#1A1A1A" text-anchor="end">2.5</text>
+    <path d="M70.37 411.6 L70.37 415.6 M176.5 411.6 L176.5 415.6 M282.63 411.6 L282.63 415.6 M388.76 411.6 L388.76 415.6 M494.9 411.6 L494.9 415.6 M601.03 411.6 L601.03 415.6 M46.47 371.6 L50.47 371.6 M46.47 330.96 L50.47 330.96 M46.47 290.31 L50.47 290.31 M46.47 249.66 L50.47 249.66 M46.47 209.01 L50.47 209.01 M46.47 168.36 L50.47 168.36 M46.47 127.72 L50.47 127.72 M46.47 87.07 L50.47 87.07 M46.47 46.42 L50.47 46.42" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
   </g>
   <text x="327.74" y="444.39" font-size="12" fill="#1A1A1A" text-anchor="middle">Time</text>
   <text x="25.14" y="226.3" font-size="12" fill="#1A1A1A" text-anchor="middle" transform="rotate(-90 25.14 226.3)">CWRES</text>

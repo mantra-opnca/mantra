@@ -66,6 +66,58 @@ def gallery_block(report):
     return "\n".join(lines).rstrip() + "\n"
 
 
+def catalog_block(report):
+    rows = []
+    for c in report["catalog"]:
+        rows.append([
+            f"`{c['name']}`",
+            c["title"],
+            ", ".join(f"`{g}`" for g in dict.fromkeys(c["layers"])),
+            ", ".join(f"`{s}`" for s in c["stats"] if s != "identity") or "—",
+            ", ".join(f"`{p}`" for p in c["positions"]) or "—",
+            c["fill"] or "—",
+            "yes" if c["valid"] else "no",
+            f"{c['identical']}/{c['renders']}",
+        ])
+    return table(
+        ["Figure", "Title", "Geometries", "Recorded statistics", "Position", "Fill scale", "Valid", "Identical renders"],
+        ["---", "---", "---", "---", "---", "---", "---", "---:"],
+        rows,
+    )
+
+
+def catalog_gallery_block(report):
+    cells = [f"![{c['title']}](assets/catalog_{c['name']}.png)" for c in report["catalog"]]
+    lines = []
+    for i in range(0, len(cells), 2):
+        pair = cells[i:i + 2]
+        lines.append("| " + " | ".join(pair) + (" |" if len(pair) == 2 else " |  |"))
+        if i == 0:
+            lines.insert(0, "|  |  |")
+            lines.insert(1, "|---|---|")
+    return "\n".join(lines) + "\n"
+
+
+def accessibility_block(report):
+    rows = []
+    for a in report["accessibility"]:
+        rows.append([
+            a["theme"],
+            f"`{a['background']}`",
+            f"{a['text']:.2f}:1",
+            f"{a['muted']:.2f}:1",
+            f"{a['axis']:.2f}:1",
+            f"{a['palette_minimum']:.2f}:1 (`{a['palette_minimum_colour']}`)",
+            "—" if a["cvd_minimum_delta_e"] is None else f"{a['cvd_minimum_delta_e']:.1f}",
+            a["cvd_closest_pair"],
+        ])
+    return table(
+        ["Theme", "Background", "Text", "Notes", "Axis", "Least palette contrast", "Least ΔE (any vision)", "Closest pair"],
+        ["---", "---", "---:", "---:", "---:", "---", "---:", "---"],
+        rows,
+    )
+
+
 def migration_block(report):
     m = report["migration"]
     rows = [
@@ -112,6 +164,9 @@ def main():
         "figures": figures_block(report),
         "gallery": gallery_block(report),
         "migration": migration_block(report),
+        "catalog": catalog_block(report),
+        "catalog_gallery": catalog_gallery_block(report),
+        "accessibility": accessibility_block(report),
         "plotters": plotters_block(root),
     }
     if args.check:

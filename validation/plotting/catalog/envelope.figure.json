@@ -1,0 +1,171 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "Simulated envelope by time",
+  "analysis": "simulated_envelope",
+  "tables": [
+    {
+      "id": "t0",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.5,
+              1.0,
+              2.0,
+              4.0,
+              8.0,
+              24.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          }
+        },
+        {
+          "name": "ymin",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.2037092006091634,
+              1.648179523507522,
+              1.9343614575522787,
+              1.609874128019522,
+              0.550442376813195,
+              -0.04500156495343425
+            ]
+          }
+        },
+        {
+          "name": "ymax",
+          "values": {
+            "kind": "number",
+            "data": [
+              4.089387294807897,
+              5.762070192995343,
+              4.941661034384979,
+              4.1817337125905025,
+              2.0750822889409495,
+              0.31400095703850717
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "t1",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.5,
+              1.0,
+              2.0,
+              4.0,
+              8.0,
+              24.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              2.266365734072412,
+              2.6551460874205106,
+              3.4940895533876177,
+              2.8346896538322355,
+              1.2232518104023655,
+              0.05390676231059767
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "l0",
+      "name": "5%–95% of the simulations",
+      "role": "simulated_statistic",
+      "geom": {
+        "kind": "ribbon"
+      },
+      "table": "t0",
+      "mapping": {
+        "x": "x",
+        "ymin": "ymin",
+        "ymax": "ymax"
+      },
+      "stat": {
+        "transform": "quantiles_by_time",
+        "algorithm": "Hyndman-Fan type 7 quantiles of the simulated observations pooled over subjects and replicates at each distinct time",
+        "parameters": {
+          "lower": 0.05,
+          "minimum_values": 5,
+          "upper": 0.95
+        }
+      },
+      "interval": {
+        "description": "5th to 95th percentile of the simulated observations at each time",
+        "source": "simulation replicates",
+        "level": 0.8999999999999999,
+        "qualification": {
+          "state": "not_stated"
+        }
+      }
+    },
+    {
+      "id": "l1",
+      "name": "median of the simulations",
+      "role": "simulated_statistic",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "t1",
+      "mapping": {
+        "x": "x",
+        "y": "y"
+      },
+      "stat": {
+        "transform": "quantiles_by_time",
+        "algorithm": "Hyndman-Fan type 7 quantiles of the simulated observations pooled over subjects and replicates at each distinct time",
+        "parameters": {
+          "lower": 0.05,
+          "minimum_values": 5,
+          "upper": 0.95
+        }
+      }
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "Time"
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "Simulated observation"
+  },
+  "provenance": {
+    "model_semantic_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+    "builder": {
+      "name": "mantra-plot::simulated_envelope",
+      "version": "0.1.0"
+    }
+  }
+}

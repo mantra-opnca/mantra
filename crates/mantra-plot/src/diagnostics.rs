@@ -305,6 +305,94 @@ pub fn eta_shrinkage(report: &PopulationDiagnostics) -> Figure {
     figure
 }
 
+/// The finite values of `kind` for `subject` (or every subject) over records of the observed
+/// state, with the count of records that have none.
+fn residual_values(
+    report: &PopulationDiagnostics,
+    kind: ResidualKind,
+    subject: Option<&str>,
+) -> (Vec<f64>, usize) {
+    let mut values = Vec::new();
+    let mut without = 0usize;
+    for record in report.residuals.iter().filter(|r| {
+        subject.is_none_or(|s| r.subject.0 == s)
+            && r.record_state == PredictionRecordState::Observed
+    }) {
+        match kind.of(record) {
+            Some(v) if v.is_finite() => values.push(v),
+            _ => without += 1,
+        }
+    }
+    (values, without)
+}
+
+/// The distribution of `kind` over observed records: a density histogram with the standard
+/// normal density drawn over it (what a well-specified model's CWRES or NPDE follows).
+pub fn residual_histogram(
+    report: &PopulationDiagnostics,
+    kind: ResidualKind,
+    subject: Option<&str>,
+) -> Result<Figure, crate::stat::StatError> {
+    use crate::stat::{Bins, Closed, HistogramRequest, Normalization};
+    let (values, without) = residual_values(report, kind, subject);
+    let name = kind.name().to_uppercase();
+    let request = HistogramRequest {
+        bins: Bins::FreedmanDiaconis,
+        closed: Closed::Left,
+        normalization: Normalization::Density,
+    };
+    let mut figure = crate::distribution::histogram(
+        &format!("{name} distribution"),
+        Scale::continuous(name.clone()),
+        &[crate::distribution::Group::new(name.clone(), values)],
+        &request,
+    )?;
+    builder::stamp(&mut figure, "residual_histogram");
+    let grid: Vec<f64> = (0..=200).map(|i| -4.0 + 8.0 * i as f64 / 200.0).collect();
+    let normal: Vec<f64> = grid
+        .iter()
+        .map(|z| mantra_types::math::exp(-0.5 * z * z) / (2.0 * std::f64::consts::PI).sqrt())
+        .collect();
+    let mut reference =
+        SeriesData::new("standard normal density", SeriesRole::Reference, Geom::Line);
+    reference.x = crate::Positions::finite(grid);
+    reference.y = crate::Positions::finite(normal);
+    figure.push_series(reference);
+    figure.provenance.model_semantic_hash = Some(report.model_hash.clone());
+    figure.provenance.subject = subject.map(str::to_string);
+    if without > 0 {
+        figure.notes.push(format!(
+            "{without} observed records have no {}",
+            kind.name()
+        ));
+    }
+    figure.notes.push("observed records only; censored, aggregate and excluded records are not in the distribution".into());
+    Ok(figure)
+}
+
+/// `kind` over observed records against standard-normal quantiles.
+pub fn residual_qq(
+    report: &PopulationDiagnostics,
+    kind: ResidualKind,
+    subject: Option<&str>,
+) -> Result<Figure, crate::stat::StatError> {
+    let (values, without) = residual_values(report, kind, subject);
+    let name = kind.name().to_uppercase();
+    let mut figure =
+        crate::distribution::normal_qq(&format!("Normal QQ of {name}"), &name, &values)?;
+    builder::stamp(&mut figure, "residual_qq");
+    figure.provenance.model_semantic_hash = Some(report.model_hash.clone());
+    figure.provenance.subject = subject.map(str::to_string);
+    if without > 0 {
+        figure.notes.push(format!(
+            "{without} observed records have no {}",
+            kind.name()
+        ));
+    }
+    figure.notes.push("observed records only".into());
+    Ok(figure)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

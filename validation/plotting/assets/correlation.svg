@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="480" viewBox="0 0 720 480" role="img" aria-labelledby="figure-title figure-desc" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+  <title id="figure-title">Correlation of the estimates</title>
+  <desc id="figure-desc">Correlation of the estimates. analysis correlation. x: correlation; y: . layers: correlation (distribution, segment, 18 rows); correlation (observed statistic, point, 18 rows); value (other, text, 18 rows); zero (reference, reference, 0 rows). notes: 11 parameters, 55 pairs, each once (the matrix is symmetric, its diagonal one); 37 pairs with |r| &lt; 0.05 not listed; method: first-order Jacobian delta-method pushforward of inverse selected metric; qualified</desc>
+  <metadata id="mantra-provenance"><![CDATA[{"figure_digest":"sha256:65635c677f1eab3cd0c0a5b4a74d69709a3d18c24444485823ef0bb9b4200140","figure_id":null,"footer":"Correlation of the estimates [correlation] · model 9d59519220c1 · run run-20261101170310","provenance":{"builder":{"name":"mantra-plot::correlation","version":"0.1.0"},"bundle_id":"run-20261101170310","model_semantic_hash":"9d59519220c15581a7295c7bdc5d34974fe693c9797e5537c25180b764f0521b","run_id":"run-20261101170310","sources":[{"digest":"sha256:0d0fa2cb853c0c0014ba0d54d58699c7f76d4e821b8682da7be28d197a464232","id":"run-20261101170310","kind":"run_bundle:parameter_uncertainty_report"}]},"rendered_notes":[],"renderer":{"name":"mantra-plot-render","version":"0.1.0"},"schema":"mantra.rendered-figure/v1alpha1","settings":{"dpi":192.0,"font":"DejaVu Sans","height":480.0,"width":720.0},"status":null,"theme":{"base":"light","digest":"sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976","name":"light","patches":[]}}]]></metadata>
+  <defs>
+    <clipPath id="clip-0"><rect x="403.42" y="41" width="174.58" height="310.6"/></clipPath>
+  </defs>
+  <rect x="0" y="0" width="720" height="480" fill="#FFFFFF"/>
+  <text x="14" y="27.92" font-size="15" fill="#1A1A1A" font-weight="bold">Correlation of the estimates</text>
+  <g id="panel-all" class="panel">
+    <rect x="403.42" y="41" width="174.58" height="310.6" fill="#FFFFFF"/>
+    <path d="M403.42 41 L403.42 351.6 M447.07 41 L447.07 351.6 M490.71 41 L490.71 351.6 M534.36 41 L534.36 351.6 M578 41 L578 351.6 M403.42 51.24 L578 51.24 M403.42 68.31 L578 68.31 M403.42 85.37 L578 85.37 M403.42 102.44 L578 102.44 M403.42 119.5 L578 119.5 M403.42 136.57 L578 136.57 M403.42 153.64 L578 153.64 M403.42 170.7 L578 170.7 M403.42 187.77 L578 187.77 M403.42 204.83 L578 204.83 M403.42 221.9 L578 221.9 M403.42 238.96 L578 238.96 M403.42 256.03 L578 256.03 M403.42 273.1 L578 273.1 M403.42 290.16 L578 290.16 M403.42 307.23 L578 307.23 M403.42 324.29 L578 324.29 M403.42 341.36 L578 341.36" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-all" class="data" clip-path="url(#clip-0)">
+      <g id="layer-l0-all" class="layer role-distribution" data-layer="l0" data-table="pairs">
+        <title>correlation</title>
+        <path d="M490.71 51.24 L542.06 51.24" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt" data-row="0"/>
+        <path d="M490.71 68.31 L540.23 68.31" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt" data-row="1"/>
+        <path d="M490.71 85.37 L530.69 85.37" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt" data-row="2"/>
+        <path d="M490.71 102.44 L529.41 102.44" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt" data-row="3"/>
+        <path d="M490.71 119.5 L509.18 119.5" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt" data-row="4"/>
+        <path d="M490.71 136.57 L501.22 136.57" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt" data-row="5"/>
+        <path d="M490.71 153.64 L501.04 153.64" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt" data-row="6"/>
+        <path d="M490.71 170.7 L498.03 170.7" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt" data-row="7"/>
+        <path d="M490.71 187.77 L495.27 187.77" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt" data-row="8"/>
+        <path d="M490.71 204.83 L486.17 204.83" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt" data-row="9"/>
+        <path d="M490.71 221.9 L485.68 221.9" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt" data-row="10"/>
+        <path d="M490.71 238.96 L485.63 238.96" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt" data-row="11"/>
+        <path d="M490.71 256.03 L483.68 256.03" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt" data-row="12"/>
+        <path d="M490.71 273.1 L483.08 273.1" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt" data-row="13"/>
+        <path d="M490.71 290.16 L479.16 290.16" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt" data-row="14"/>
+        <path d="M490.71 307.23 L478.05 307.23" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt" data-row="15"/>
+        <path d="M490.71 324.29 L475.6 324.29" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt" data-row="16"/>
+        <path d="M490.71 341.36 L474.38 341.36" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt" data-row="17"/>
+      </g>
+      <g id="layer-l1-all" class="layer role-observed-statistic" data-layer="l1" data-table="pairs">
+        <title>correlation</title>
+        <path d="M 539.06 51.24 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#5B9DC9" data-row="0"/>
+        <path d="M 539.06 51.24 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#444444" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M 537.23 68.31 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#5EA0CA" data-row="1"/>
+        <path d="M 537.23 68.31 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#444444" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M 527.69 85.37 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#73B0D2" data-row="2"/>
+        <path d="M 527.69 85.37 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#444444" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M 526.41 102.44 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#77B2D4" data-row="3"/>
+        <path d="M 526.41 102.44 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#444444" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M 506.18 119.5 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#BAD6E6" data-row="4"/>
+        <path d="M 506.18 119.5 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#444444" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M 498.22 136.57 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#D4E4ED" data-row="5"/>
+        <path d="M 498.22 136.57 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#444444" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M 498.04 153.64 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#D5E5EE" data-row="6"/>
+        <path d="M 498.04 153.64 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#444444" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M 495.03 170.7 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#DFEAF0" data-row="7"/>
+        <path d="M 495.03 170.7 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#444444" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M 492.27 187.77 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#E8EFF3" data-row="8"/>
+        <path d="M 492.27 187.77 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#444444" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M 483.17 204.83 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#F6ECE7" data-row="9"/>
+        <path d="M 483.17 204.83 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#444444" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M 482.68 221.9 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#F6EAE6" data-row="10"/>
+        <path d="M 482.68 221.9 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#444444" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M 482.63 238.96 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#F6EAE6" data-row="11"/>
+        <path d="M 482.63 238.96 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#444444" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M 480.68 256.03 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#F6E5DF" data-row="12"/>
+        <path d="M 480.68 256.03 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#444444" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M 480.08 273.1 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#F6E4DD" data-row="13"/>
+        <path d="M 480.08 273.1 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#444444" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M 476.16 290.16 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#F5DAD0" data-row="14"/>
+        <path d="M 476.16 290.16 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#444444" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M 475.05 307.23 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#F5D7CC" data-row="15"/>
+        <path d="M 475.05 307.23 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#444444" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M 472.6 324.29 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#F4D1C3" data-row="16"/>
+        <path d="M 472.6 324.29 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#444444" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M 471.38 341.36 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#F4CEBF" data-row="17"/>
+        <path d="M 471.38 341.36 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#444444" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-l2-all" class="layer role-other" data-layer="l2" data-table="pairs">
+        <title>value</title>
+        <text x="547.3" y="54.49" font-size="10" fill="#1A1A1A">0.59</text>
+        <text x="545.47" y="71.55" font-size="10" fill="#1A1A1A">0.57</text>
+        <text x="535.93" y="88.62" font-size="10" fill="#1A1A1A">0.46</text>
+        <text x="534.65" y="105.69" font-size="10" fill="#1A1A1A">0.44</text>
+        <text x="514.42" y="122.75" font-size="10" fill="#1A1A1A">0.21</text>
+        <text x="506.46" y="139.82" font-size="10" fill="#1A1A1A">0.12</text>
+        <text x="506.28" y="156.88" font-size="10" fill="#1A1A1A">0.12</text>
+        <text x="503.27" y="173.95" font-size="10" fill="#1A1A1A">0.08</text>
+        <text x="500.51" y="191.02" font-size="10" fill="#1A1A1A">0.05</text>
+        <text x="480.93" y="208.08" font-size="10" fill="#1A1A1A" text-anchor="end">-0.05</text>
+        <text x="480.44" y="225.15" font-size="10" fill="#1A1A1A" text-anchor="end">-0.06</text>
+        <text x="480.39" y="242.21" font-size="10" fill="#1A1A1A" text-anchor="end">-0.06</text>
+        <text x="478.44" y="259.28" font-size="10" fill="#1A1A1A" text-anchor="end">-0.08</text>
+        <text x="477.85" y="276.35" font-size="10" fill="#1A1A1A" text-anchor="end">-0.09</text>
+        <text x="473.92" y="293.41" font-size="10" fill="#1A1A1A" text-anchor="end">-0.13</text>
+        <text x="472.82" y="310.48" font-size="10" fill="#1A1A1A" text-anchor="end">-0.15</text>
+        <text x="470.36" y="327.54" font-size="10" fill="#1A1A1A" text-anchor="end">-0.17</text>
+        <text x="469.14" y="344.61" font-size="10" fill="#1A1A1A" text-anchor="end">-0.19</text>
+      </g>
+      <path d="M490.71 41 L490.71 351.6" fill="none" stroke="#5A5A5A" stroke-width="1" stroke-dasharray="1 2" stroke-linejoin="round" stroke-linecap="butt"/>
+    </g>
+    <path d="M403.42 41 L403.42 351.6 L578 351.6" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="403.42" y="366.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">-1.0</text>
+    <text x="447.07" y="366.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">-0.5</text>
+    <text x="490.71" y="366.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
+    <text x="534.36" y="366.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.5</text>
+    <text x="578" y="366.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">1.0</text>
+    <text x="396.42" y="54.65" font-size="10.5" fill="#1A1A1A" text-anchor="end">omega_covariance[ETA_V,ETA_CL] / omega_variance[ETA_CL]</text>
+    <text x="396.42" y="71.72" font-size="10.5" fill="#1A1A1A" text-anchor="end">omega_variance[ETA_V] / omega_covariance[ETA_V,ETA_CL]</text>
+    <text x="396.42" y="88.78" font-size="10.5" fill="#1A1A1A" text-anchor="end">V / CL</text>
+    <text x="396.42" y="105.85" font-size="10.5" fill="#1A1A1A" text-anchor="end">omega_covariance[ETA_KA,ETA_V] / omega_covariance[ETA_KA,ETA_CL]</text>
+    <text x="396.42" y="122.91" font-size="10.5" fill="#1A1A1A" text-anchor="end">omega_variance[ETA_V] / omega_variance[ETA_CL]</text>
+    <text x="396.42" y="139.98" font-size="10.5" fill="#1A1A1A" text-anchor="end">omega_covariance[ETA_KA,ETA_CL] / omega_variance[ETA_CL]</text>
+    <text x="396.42" y="157.05" font-size="10.5" fill="#1A1A1A" text-anchor="end">omega_variance[ETA_KA] / omega_covariance[ETA_KA,ETA_CL]</text>
+    <text x="396.42" y="174.11" font-size="10.5" fill="#1A1A1A" text-anchor="end">Ka / CL</text>
+    <text x="396.42" y="191.18" font-size="10.5" fill="#1A1A1A" text-anchor="end">omega_covariance[ETA_KA,ETA_V] / omega_variance[ETA_CL]</text>
+    <text x="396.42" y="208.24" font-size="10.5" fill="#1A1A1A" text-anchor="end">omega_variance[ETA_V] / SIGMA_PROP</text>
+    <text x="396.42" y="225.31" font-size="10.5" fill="#1A1A1A" text-anchor="end">omega_covariance[ETA_KA,ETA_V] / SIGMA_PROP</text>
+    <text x="396.42" y="242.38" font-size="10.5" fill="#1A1A1A" text-anchor="end">omega_variance[ETA_V] / SIGMA_ADD</text>
+    <text x="396.42" y="259.44" font-size="10.5" fill="#1A1A1A" text-anchor="end">omega_covariance[ETA_KA,ETA_CL] / omega_covariance[ETA_V,ETA_CL]</text>
+    <text x="396.42" y="276.51" font-size="10.5" fill="#1A1A1A" text-anchor="end">omega_covariance[ETA_KA,ETA_CL] / omega_variance[ETA_V]</text>
+    <text x="396.42" y="293.57" font-size="10.5" fill="#1A1A1A" text-anchor="end">Ka / V</text>
+    <text x="396.42" y="310.64" font-size="10.5" fill="#1A1A1A" text-anchor="end">SIGMA_PROP / SIGMA_ADD</text>
+    <text x="396.42" y="327.71" font-size="10.5" fill="#1A1A1A" text-anchor="end">omega_covariance[ETA_KA,ETA_V] / omega_variance[ETA_V]</text>
+    <text x="396.42" y="344.77" font-size="10.5" fill="#1A1A1A" text-anchor="end">omega_variance[ETA_KA] / omega_covariance[ETA_KA,ETA_V]</text>
+    <path d="M403.42 351.6 L403.42 355.6 M447.07 351.6 L447.07 355.6 M490.71 351.6 L490.71 355.6 M534.36 351.6 L534.36 355.6 M578 351.6 L578 355.6 M399.42 51.24 L403.42 51.24 M399.42 68.31 L403.42 68.31 M399.42 85.37 L403.42 85.37 M399.42 102.44 L403.42 102.44 M399.42 119.5 L403.42 119.5 M399.42 136.57 L403.42 136.57 M399.42 153.64 L403.42 153.64 M399.42 170.7 L403.42 170.7 M399.42 187.77 L403.42 187.77 M399.42 204.83 L403.42 204.83 M399.42 221.9 L403.42 221.9 M399.42 238.96 L403.42 238.96 M399.42 256.03 L403.42 256.03 M399.42 273.1 L403.42 273.1 M399.42 290.16 L403.42 290.16 M399.42 307.23 L403.42 307.23 M399.42 324.29 L403.42 324.29 M399.42 341.36 L403.42 341.36" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+  </g>
+  <text x="490.71" y="384.39" font-size="12" fill="#1A1A1A" text-anchor="middle">correlation</text>
+  <g id="legend" class="legend">
+    <title>legend</title>
+    <text x="594" y="62.21" font-size="11" fill="#1A1A1A">correlation</text>
+    <rect x="594" y="69.6" width="14" height="2.8" fill="#2469AD"/>
+    <rect x="594" y="72.1" width="14" height="2.8" fill="#2A6EB0"/>
+    <rect x="594" y="74.6" width="14" height="2.8" fill="#3074B3"/>
+    <rect x="594" y="77.1" width="14" height="2.8" fill="#357AB6"/>
+    <rect x="594" y="79.6" width="14" height="2.8" fill="#3B7FB9"/>
+    <rect x="594" y="82.1" width="14" height="2.8" fill="#4185BC"/>
+    <rect x="594" y="84.6" width="14" height="2.8" fill="#478ABF"/>
+    <rect x="594" y="87.1" width="14" height="2.8" fill="#4D90C2"/>
+    <rect x="594" y="89.6" width="14" height="2.8" fill="#5395C5"/>
+    <rect x="594" y="92.1" width="14" height="2.8" fill="#589BC8"/>
+    <rect x="594" y="94.6" width="14" height="2.8" fill="#5EA1CB"/>
+    <rect x="594" y="97.1" width="14" height="2.8" fill="#64A6CE"/>
+    <rect x="594" y="99.6" width="14" height="2.8" fill="#6DACD1"/>
+    <rect x="594" y="102.1" width="14" height="2.8" fill="#79B3D4"/>
+    <rect x="594" y="104.6" width="14" height="2.8" fill="#85B9D7"/>
+    <rect x="594" y="107.1" width="14" height="2.8" fill="#91C0DB"/>
+    <rect x="594" y="109.6" width="14" height="2.8" fill="#9DC6DE"/>
+    <rect x="594" y="112.1" width="14" height="2.8" fill="#A9CDE1"/>
+    <rect x="594" y="114.6" width="14" height="2.8" fill="#B5D3E5"/>
+    <rect x="594" y="117.1" width="14" height="2.8" fill="#C1DAE8"/>
+    <rect x="594" y="119.6" width="14" height="2.8" fill="#CDE0EB"/>
+    <rect x="594" y="122.1" width="14" height="2.8" fill="#D9E7EF"/>
+    <rect x="594" y="124.6" width="14" height="2.8" fill="#E5EDF2"/>
+    <rect x="594" y="127.1" width="14" height="2.8" fill="#F1F4F5"/>
+    <rect x="594" y="129.6" width="14" height="2.8" fill="#F7F2F1"/>
+    <rect x="594" y="132.1" width="14" height="2.8" fill="#F6E9E4"/>
+    <rect x="594" y="134.6" width="14" height="2.8" fill="#F5E0D8"/>
+    <rect x="594" y="137.1" width="14" height="2.8" fill="#F5D7CC"/>
+    <rect x="594" y="139.6" width="14" height="2.8" fill="#F4CEBF"/>
+    <rect x="594" y="142.1" width="14" height="2.8" fill="#F3C5B3"/>
+    <rect x="594" y="144.6" width="14" height="2.8" fill="#F3BCA6"/>
+    <rect x="594" y="147.1" width="14" height="2.8" fill="#F2B39A"/>
+    <rect x="594" y="149.6" width="14" height="2.8" fill="#F1AA8D"/>
+    <rect x="594" y="152.1" width="14" height="2.8" fill="#F1A181"/>
+    <rect x="594" y="154.6" width="14" height="2.8" fill="#F09875"/>
+    <rect x="594" y="157.1" width="14" height="2.8" fill="#EF8F68"/>
+    <rect x="594" y="159.6" width="14" height="2.8" fill="#EC8560"/>
+    <rect x="594" y="162.1" width="14" height="2.8" fill="#E77C5B"/>
+    <rect x="594" y="164.6" width="14" height="2.8" fill="#E27257"/>
+    <rect x="594" y="167.1" width="14" height="2.8" fill="#DD6952"/>
+    <rect x="594" y="169.6" width="14" height="2.8" fill="#D85F4D"/>
+    <rect x="594" y="172.1" width="14" height="2.8" fill="#D35649"/>
+    <rect x="594" y="174.6" width="14" height="2.8" fill="#CE4C44"/>
+    <rect x="594" y="177.1" width="14" height="2.8" fill="#C94340"/>
+    <rect x="594" y="179.6" width="14" height="2.8" fill="#C4393B"/>
+    <rect x="594" y="182.1" width="14" height="2.8" fill="#BF3036"/>
+    <rect x="594" y="184.6" width="14" height="2.8" fill="#BA2632"/>
+    <rect x="594" y="187.1" width="14" height="2.8" fill="#B51D2D"/>
+    <text x="614" y="73.01" font-size="10.5" fill="#1A1A1A">1</text>
+    <text x="614" y="193.01" font-size="10.5" fill="#1A1A1A">-1</text>
+    <text x="614" y="133.01" font-size="10.5" fill="#1A1A1A">0</text>
+  </g>
+  <g id="notes" class="notes">
+    <title>notes</title>
+    <text x="14" y="403.73" font-size="10" fill="#555555">11 parameters, 55 pairs, each once (the matrix is symmetric, its diagonal one)</text>
+    <text x="14" y="417.23" font-size="10" fill="#555555">37 pairs with |r| &lt; 0.05 not listed</text>
+    <text x="14" y="430.73" font-size="10" fill="#555555">method: first-order Jacobian delta-method pushforward of inverse selected metric</text>
+    <text x="14" y="444.23" font-size="10" fill="#555555">qualified</text>
+  </g>
+  <g id="footer" class="footer">
+    <title>figure provenance</title>
+    <text x="14" y="462.2" font-size="9" fill="#555555">Correlation of the estimates [correlation] · model 9d59519220c1 · run run-20261101170310</text>
+  </g>
+</svg>

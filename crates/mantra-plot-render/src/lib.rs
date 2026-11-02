@@ -7,13 +7,14 @@
 //! could not place (a non-positive value on a log scale, a reference line outside the scale) is
 //! written on the figure as a note and in its metadata.
 
+mod fill;
 mod layout;
 pub mod raster;
 pub mod scene;
 pub mod text;
 mod ticks;
 
-pub use layout::{footer_text, SUPPORTED_CAPABILITIES};
+pub use layout::{footer_text, ExtensionDrawer, PanelGeometry, SUPPORTED_CAPABILITIES};
 
 use mantra_plot_spec::theme::ResolvedTheme;
 use mantra_plot_spec::Figure;
@@ -67,6 +68,8 @@ pub enum RenderError {
     TooSmall(String),
     Settings(String),
     Raster(String),
+    /// An extension drawer refused its payload: the capability and why.
+    Extension(String, String),
 }
 
 impl std::fmt::Display for RenderError {
@@ -76,6 +79,7 @@ impl std::fmt::Display for RenderError {
             Self::TooSmall(m) => write!(f, "the figure does not fit: {m}"),
             Self::Settings(m) => write!(f, "render settings: {m}"),
             Self::Raster(m) => write!(f, "rasterizing: {m}"),
+            Self::Extension(c, m) => write!(f, "the extension `{c}`: {m}"),
         }
     }
 }
@@ -98,6 +102,16 @@ pub fn render_svg(
     theme: &ResolvedTheme,
     settings: &RenderSettings,
 ) -> Result<Rendered, RenderError> {
+    render_svg_with(figure, theme, settings, &[])
+}
+
+/// [`render_svg`] with drawers for extension capabilities the caller defines.
+pub fn render_svg_with(
+    figure: &Figure,
+    theme: &ResolvedTheme,
+    settings: &RenderSettings,
+    drawers: &[&dyn ExtensionDrawer],
+) -> Result<Rendered, RenderError> {
     if !(settings.width.is_finite()
         && settings.height.is_finite()
         && settings.width > 0.0
@@ -108,7 +122,7 @@ pub fn render_svg(
             settings.width, settings.height
         )));
     }
-    let (scene, rendered_notes) = layout::layout(figure, theme, settings)?;
+    let (scene, rendered_notes) = layout::layout(figure, theme, settings, drawers)?;
     Ok(Rendered {
         svg: scene.to_svg(),
         rendered_notes,
@@ -123,7 +137,17 @@ pub fn render_png(
     theme: &ResolvedTheme,
     settings: &RenderSettings,
 ) -> Result<(Vec<u8>, Rendered), RenderError> {
-    let rendered = render_svg(figure, theme, settings)?;
+    render_png_with(figure, theme, settings, &[])
+}
+
+/// [`render_png`] with drawers for extension capabilities the caller defines.
+pub fn render_png_with(
+    figure: &Figure,
+    theme: &ResolvedTheme,
+    settings: &RenderSettings,
+    drawers: &[&dyn ExtensionDrawer],
+) -> Result<(Vec<u8>, Rendered), RenderError> {
+    let rendered = render_svg_with(figure, theme, settings, drawers)?;
     let png = raster::rasterize(&rendered.svg, settings.dpi)?;
     Ok((png, rendered))
 }

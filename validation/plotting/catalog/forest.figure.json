@@ -1,0 +1,308 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "Estimates with 95% intervals",
+  "analysis": "forest",
+  "tables": [
+    {
+      "id": "run0",
+      "columns": [
+        {
+          "name": "parameter",
+          "values": {
+            "kind": "text",
+            "data": [
+              "CL",
+              "V",
+              "Ka",
+              "SIGMA_ADD",
+              "SIGMA_PROP",
+              "omega_variance[ETA_CL]",
+              "omega_covariance[ETA_V,ETA_CL]",
+              "omega_variance[ETA_V]",
+              "omega_covariance[ETA_KA,ETA_CL]",
+              "omega_covariance[ETA_KA,ETA_V]",
+              "omega_variance[ETA_KA]"
+            ]
+          }
+        },
+        {
+          "name": "run",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "observed Hessian",
+              "ridged (illustration)"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "name": "estimate",
+          "values": {
+            "kind": "number",
+            "data": [
+              4.02670685035209,
+              17.930955357967047,
+              1.051188076372684,
+              0.025758716157939156,
+              0.051580080781605545,
+              0.013255841488792313,
+              0.007737829714891577,
+              0.020533036764711465,
+              0.002234220128481838,
+              -0.010378252532957042,
+              0.07751544060532986
+            ]
+          }
+        },
+        {
+          "name": "lower",
+          "values": {
+            "kind": "number",
+            "data": [
+              3.6976403955424377,
+              16.011191720801587,
+              0.8386819273861879,
+              0.013270430499418291,
+              0.03769006415230858,
+              -0.0003558937592756054,
+              -0.006241839858363967,
+              -0.00303682655939827,
+              -0.02164540854300528,
+              -0.041912304241536934,
+              -0.00596979842342954
+            ]
+          }
+        },
+        {
+          "name": "upper",
+          "values": {
+            "kind": "number",
+            "data": [
+              4.355773305161742,
+              19.850718995132507,
+              1.26369422535918,
+              0.03824700181646002,
+              0.06547009741090251,
+              0.02686757673686023,
+              0.021717499288147122,
+              0.0441029000888212,
+              0.026113848799968958,
+              0.021155799175622846,
+              0.16100067963408926
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "run1",
+      "columns": [
+        {
+          "name": "parameter",
+          "values": {
+            "kind": "text",
+            "data": [
+              "CL",
+              "V",
+              "Ka",
+              "SIGMA_ADD",
+              "SIGMA_PROP",
+              "omega_variance[ETA_CL]",
+              "omega_covariance[ETA_V,ETA_CL]",
+              "omega_variance[ETA_V]",
+              "omega_covariance[ETA_KA,ETA_CL]",
+              "omega_covariance[ETA_KA,ETA_V]",
+              "omega_variance[ETA_KA]"
+            ]
+          }
+        },
+        {
+          "name": "run",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "observed Hessian",
+              "ridged (illustration)"
+            ],
+            "codes": [
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "name": "estimate",
+          "values": {
+            "kind": "number",
+            "data": [
+              4.02670685035209,
+              17.930955357967047,
+              1.051188076372684,
+              0.025758716157939156,
+              0.051580080781605545,
+              0.013255841488792313,
+              0.007737829714891577,
+              0.020533036764711465,
+              0.002234220128481838,
+              -0.010378252532957042,
+              0.07751544060532986
+            ]
+          }
+        },
+        {
+          "name": "lower",
+          "values": {
+            "kind": "number",
+            "data": [
+              3.6976403955424377,
+              16.011191720801587,
+              0.8386819273861879,
+              0.013270430499418291,
+              0.03769006415230858,
+              -0.0003558937592756054,
+              -0.006241839858363967,
+              -0.00303682655939827,
+              -0.02164540854300528,
+              -0.041912304241536934,
+              -0.00596979842342954
+            ]
+          }
+        },
+        {
+          "name": "upper",
+          "values": {
+            "kind": "number",
+            "data": [
+              4.355773305161742,
+              19.850718995132507,
+              1.26369422535918,
+              0.03824700181646002,
+              0.06547009741090251,
+              0.02686757673686023,
+              0.021717499288147122,
+              0.0441029000888212,
+              0.026113848799968958,
+              0.021155799175622846,
+              0.16100067963408926
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "l0",
+      "name": "observed Hessian",
+      "role": "estimate",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "run0",
+      "mapping": {
+        "x": "estimate",
+        "y": "run",
+        "xmin": "lower",
+        "xmax": "upper"
+      },
+      "interval": {
+        "description": "95% Wald interval on the natural scale, SD by the delta method (observed_laplace_hessian; coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward)",
+        "source": "parameter uncertainty report (declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky)",
+        "level": 0.95,
+        "scale": "natural",
+        "qualification": {
+          "state": "qualified"
+        }
+      }
+    },
+    {
+      "id": "l1",
+      "name": "ridged (illustration)",
+      "role": "estimate",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "run1",
+      "mapping": {
+        "x": "estimate",
+        "y": "run",
+        "xmin": "lower",
+        "xmax": "upper"
+      },
+      "interval": {
+        "description": "95% Wald interval on the natural scale, SD by the delta method (observed_laplace_hessian; coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward)",
+        "source": "parameter uncertainty report (declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky)",
+        "level": 0.95,
+        "scale": "natural",
+        "qualification": {
+          "state": "unqualified",
+          "reason": "metric rank deficient, covariance set by the ridge"
+        }
+      }
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "estimate"
+  },
+  "y": {
+    "kind": "discrete",
+    "label": "run",
+    "levels": [
+      "observed Hessian",
+      "ridged (illustration)"
+    ]
+  },
+  "facet": {
+    "kind": "wrap",
+    "variables": [
+      {
+        "column": "parameter",
+        "label": "parameter",
+        "levels": [
+          "CL",
+          "V",
+          "Ka",
+          "SIGMA_ADD",
+          "SIGMA_PROP",
+          "omega_variance[ETA_CL]",
+          "omega_covariance[ETA_V,ETA_CL]",
+          "omega_variance[ETA_V]",
+          "omega_covariance[ETA_KA,ETA_CL]",
+          "omega_covariance[ETA_KA,ETA_V]",
+          "omega_variance[ETA_KA]"
+        ]
+      }
+    ],
+    "columns": 4,
+    "scales": "free_x"
+  },
+  "provenance": {
+    "builder": {
+      "name": "mantra-plot::forest",
+      "version": "0.1.0"
+    }
+  }
+}

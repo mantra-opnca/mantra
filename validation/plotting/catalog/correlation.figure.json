@@ -1,0 +1,306 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "Correlation of the estimates",
+  "analysis": "correlation",
+  "tables": [
+    {
+      "id": "pairs",
+      "columns": [
+        {
+          "name": "pair",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "omega_covariance[ETA_V,ETA_CL] / omega_variance[ETA_CL]",
+              "omega_variance[ETA_V] / omega_covariance[ETA_V,ETA_CL]",
+              "V / CL",
+              "omega_covariance[ETA_KA,ETA_V] / omega_covariance[ETA_KA,ETA_CL]",
+              "omega_variance[ETA_V] / omega_variance[ETA_CL]",
+              "omega_covariance[ETA_KA,ETA_CL] / omega_variance[ETA_CL]",
+              "omega_variance[ETA_KA] / omega_covariance[ETA_KA,ETA_CL]",
+              "Ka / CL",
+              "omega_covariance[ETA_KA,ETA_V] / omega_variance[ETA_CL]",
+              "omega_variance[ETA_V] / SIGMA_PROP",
+              "omega_covariance[ETA_KA,ETA_V] / SIGMA_PROP",
+              "omega_variance[ETA_V] / SIGMA_ADD",
+              "omega_covariance[ETA_KA,ETA_CL] / omega_covariance[ETA_V,ETA_CL]",
+              "omega_covariance[ETA_KA,ETA_CL] / omega_variance[ETA_V]",
+              "Ka / V",
+              "SIGMA_PROP / SIGMA_ADD",
+              "omega_covariance[ETA_KA,ETA_V] / omega_variance[ETA_V]",
+              "omega_variance[ETA_KA] / omega_covariance[ETA_KA,ETA_V]"
+            ],
+            "codes": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17
+            ]
+          }
+        },
+        {
+          "name": "zero",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "name": "r",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.5882709976237469,
+              0.5672915979917352,
+              0.4580329290232141,
+              0.443318742920385,
+              0.21155450486301655,
+              0.12040650743475788,
+              0.11837035812193222,
+              0.08385159709391327,
+              0.052255715116485905,
+              -0.05203924918809715,
+              -0.05770149760354108,
+              -0.05823848327998684,
+              -0.08054231143458543,
+              -0.0874056744710395,
+              -0.1323281574822879,
+              -0.14503279711661543,
+              -0.17313079292082045,
+              -0.18710778461540972
+            ]
+          }
+        },
+        {
+          "name": "label_offset",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.06,
+              0.06,
+              0.06,
+              0.06,
+              0.06,
+              0.06,
+              0.06,
+              0.06,
+              0.06,
+              -0.06,
+              -0.06,
+              -0.06,
+              -0.06,
+              -0.06,
+              -0.06,
+              -0.06,
+              -0.06,
+              -0.06
+            ]
+          }
+        },
+        {
+          "name": "value",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              "0.59",
+              "0.57",
+              "0.46",
+              "0.44",
+              "0.21",
+              "0.12",
+              "0.12",
+              "0.08",
+              "0.05",
+              "-0.05",
+              "-0.06",
+              "-0.06",
+              "-0.08",
+              "-0.09",
+              "-0.13",
+              "-0.15",
+              "-0.17",
+              "-0.19"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "l0",
+      "name": "correlation",
+      "role": "distribution",
+      "geom": {
+        "kind": "segment"
+      },
+      "table": "pairs",
+      "mapping": {
+        "x": "zero",
+        "y": "pair",
+        "xend": "r",
+        "yend": "pair"
+      },
+      "stat": {
+        "transform": "correlation_pairs",
+        "algorithm": "each off-diagonal pair of the natural-scale correlation matrix once, from the highest r to the lowest",
+        "parameters": {
+          "method": "first-order Jacobian delta-method pushforward of inverse selected metric",
+          "minimum_abs": 0.05,
+          "pairs": 55
+        }
+      },
+      "in_legend": false
+    },
+    {
+      "id": "l1",
+      "name": "correlation",
+      "role": "observed_statistic",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "pairs",
+      "mapping": {
+        "x": "r",
+        "y": "pair",
+        "fill": "r"
+      },
+      "stat": {
+        "transform": "correlation_pairs",
+        "algorithm": "each off-diagonal pair of the natural-scale correlation matrix once, from the highest r to the lowest",
+        "parameters": {
+          "method": "first-order Jacobian delta-method pushforward of inverse selected metric",
+          "minimum_abs": 0.05,
+          "pairs": 55
+        }
+      },
+      "in_legend": false
+    },
+    {
+      "id": "l2",
+      "name": "value",
+      "role": "other",
+      "geom": {
+        "kind": "text"
+      },
+      "table": "pairs",
+      "mapping": {
+        "x": "r",
+        "y": "pair",
+        "label": "value",
+        "x_offset": "label_offset"
+      },
+      "in_legend": false
+    },
+    {
+      "id": "l3",
+      "name": "zero",
+      "role": "reference",
+      "geom": {
+        "kind": "reference",
+        "line": {
+          "kind": "vertical",
+          "x": 0.0
+        }
+      },
+      "mapping": {},
+      "in_legend": false
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "correlation",
+    "limits": [
+      -1.0,
+      1.0
+    ],
+    "breaks": [
+      -1.0,
+      -0.5,
+      0.0,
+      0.5,
+      1.0
+    ]
+  },
+  "y": {
+    "kind": "discrete",
+    "label": "",
+    "levels": [
+      "omega_covariance[ETA_V,ETA_CL] / omega_variance[ETA_CL]",
+      "omega_variance[ETA_V] / omega_covariance[ETA_V,ETA_CL]",
+      "V / CL",
+      "omega_covariance[ETA_KA,ETA_V] / omega_covariance[ETA_KA,ETA_CL]",
+      "omega_variance[ETA_V] / omega_variance[ETA_CL]",
+      "omega_covariance[ETA_KA,ETA_CL] / omega_variance[ETA_CL]",
+      "omega_variance[ETA_KA] / omega_covariance[ETA_KA,ETA_CL]",
+      "Ka / CL",
+      "omega_covariance[ETA_KA,ETA_V] / omega_variance[ETA_CL]",
+      "omega_variance[ETA_V] / SIGMA_PROP",
+      "omega_covariance[ETA_KA,ETA_V] / SIGMA_PROP",
+      "omega_variance[ETA_V] / SIGMA_ADD",
+      "omega_covariance[ETA_KA,ETA_CL] / omega_covariance[ETA_V,ETA_CL]",
+      "omega_covariance[ETA_KA,ETA_CL] / omega_variance[ETA_V]",
+      "Ka / V",
+      "SIGMA_PROP / SIGMA_ADD",
+      "omega_covariance[ETA_KA,ETA_V] / omega_variance[ETA_V]",
+      "omega_variance[ETA_KA] / omega_covariance[ETA_KA,ETA_V]"
+    ]
+  },
+  "notes": [
+    "11 parameters, 55 pairs, each once (the matrix is symmetric, its diagonal one)",
+    "37 pairs with |r| < 0.05 not listed",
+    "method: first-order Jacobian delta-method pushforward of inverse selected metric",
+    "qualified"
+  ],
+  "provenance": {
+    "model_semantic_hash": "9d59519220c15581a7295c7bdc5d34974fe693c9797e5537c25180b764f0521b",
+    "builder": {
+      "name": "mantra-plot::correlation",
+      "version": "0.1.0"
+    }
+  },
+  "fill": {
+    "kind": "continuous",
+    "label": "correlation",
+    "palette": "diverging",
+    "limits": [
+      -1.0,
+      1.0
+    ],
+    "midpoint": 0.0
+  }
+}

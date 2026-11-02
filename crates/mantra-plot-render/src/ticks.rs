@@ -68,12 +68,12 @@ pub fn log10(lo: f64, hi: f64) -> Vec<f64> {
     ticks
 }
 
-/// Ticks in data units for `transform` over the data range `[lo, hi]`.
-pub fn ticks(transform: Transform, lo: f64, hi: f64) -> Vec<f64> {
+/// Ticks in data units for `transform` over the data range `[lo, hi]`, about `target` intervals.
+pub fn ticks(transform: Transform, lo: f64, hi: f64, target: usize) -> Vec<f64> {
     match transform {
-        Transform::Linear => linear(lo, hi, 5).0,
+        Transform::Linear => linear(lo, hi, target).0,
         Transform::Log10 => log10(lo, hi),
-        Transform::Sqrt => linear(lo.max(0.0), hi, 5).0,
+        Transform::Sqrt => linear(lo.max(0.0), hi, target).0,
     }
 }
 

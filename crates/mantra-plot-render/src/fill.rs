@@ -1,0 +1,145 @@
+//! The `fill` aesthetic: a row's colour from the figure's fill scale. Continuous values go
+//! through the theme's sequential or diverging palette over the declared limits or the data's
+//! range (a diverging palette centred on its declared midpoint); categories take the qualitative
+//! palette in level order.
+
+use mantra_plot_spec::theme::{parse_hex, Theme};
+use mantra_plot_spec::{ColorScale, DataTable, Figure, Layer, PaletteKind};
+
+pub struct Fills {
+    scale: Option<ColorScale>,
+    lo: f64,
+    hi: f64,
+    mid: Option<f64>,
+    stops: Vec<[u8; 3]>,
+    qualitative: Vec<String>,
+}
+
+fn hex(c: [u8; 3]) -> String {
+    format!("#{:02X}{:02X}{:02X}", c[0], c[1], c[2])
+}
+
+fn mix(a: [u8; 3], b: [u8; 3], t: f64) -> [u8; 3] {
+    let channel = |i: usize| {
+        (a[i] as f64 + (b[i] as f64 - a[i] as f64) * t)
+            .round()
+            .clamp(0.0, 255.0) as u8
+    };
+    [channel(0), channel(1), channel(2)]
+}
+
+impl Fills {
+    pub fn new(figure: &Figure, theme: &Theme) -> Self {
+        let mut lo = f64::INFINITY;
+        let mut hi = f64::NEG_INFINITY;
+        for layer in &figure.layers {
+            let (Some(name), Some(table)) = (
+                &layer.mapping.fill,
+                layer.table.as_ref().and_then(|t| figure.table(t)),
+            ) else {
+                continue;
+            };
+            if let Some(column) = table.column(name) {
+                for row in 0..table.rows() {
+                    if let Some(v) = column.values.number_at(row) {
+                        lo = lo.min(v);
+                        hi = hi.max(v);
+                    }
+                }
+            }
+        }
+        let (palette, mid) = match &figure.fill {
+            Some(ColorScale::Continuous {
+                palette,
+                limits,
+                midpoint,
+                ..
+            }) => {
+                if let Some([a, b]) = limits {
+                    lo = *a;
+                    hi = *b;
+                }
+                (
+                    match palette {
+                        PaletteKind::Sequential => &theme.palette.sequential,
+                        PaletteKind::Diverging => &theme.palette.diverging,
+                    },
+                    *midpoint,
+                )
+            }
+            _ => (&theme.palette.sequential, None),
+        };
+        Self {
+            scale: figure.fill.clone(),
+            lo,
+            hi,
+            mid,
+            stops: palette.iter().filter_map(|c| parse_hex(c)).collect(),
+            qualitative: theme.palette.qualitative.clone(),
+        }
+    }
+
+    /// The colour at position `t` in [0, 1] of the continuous palette.
+    pub fn at(&self, t: f64) -> String {
+        let t = t.clamp(0.0, 1.0);
+        let n = self.stops.len();
+        if n == 1 {
+            return hex(self.stops[0]);
+        }
+        let x = t * (n - 1) as f64;
+        let i = (x.floor() as usize).min(n - 2);
+        hex(mix(self.stops[i], self.stops[i + 1], x - i as f64))
+    }
+
+    /// Where a value falls on the continuous palette.
+    pub fn position(&self, v: f64) -> f64 {
+        if self.hi.partial_cmp(&self.lo) != Some(std::cmp::Ordering::Greater) {
+            return 0.5;
+        }
+        match self.mid {
+            Some(m) if m > self.lo && m < self.hi => {
+                if v < m {
+                    0.5 * (v - self.lo) / (m - self.lo)
+                } else {
+                    0.5 + 0.5 * (v - m) / (self.hi - m)
+                }
+            }
+            _ => (v - self.lo) / (self.hi - self.lo),
+        }
+    }
+
+    /// A row's fill colour, where the layer maps a fill and the row has a value.
+    pub fn color(&self, table: &DataTable, layer: &Layer, row: usize) -> Option<String> {
+        let column = table.column(layer.mapping.fill.as_ref()?)?;
+        match self.scale.as_ref()? {
+            ColorScale::Continuous { .. } => column
+                .values
+                .number_at(row)
+                .map(|v| self.at(self.position(v))),
+            ColorScale::Discrete { levels, .. } => {
+                let level = column.values.text_at(row)?;
+                let i = levels.iter().position(|l| l == level)?;
+                Some(self.level_color(i))
+            }
+        }
+    }
+
+    pub fn scale(&self) -> Option<&ColorScale> {
+        self.scale.as_ref()
+    }
+
+    /// The continuous range the colour bar labels: low, middle (where declared), high.
+    pub fn range(&self) -> Option<(f64, Option<f64>, f64)> {
+        (self.lo.is_finite() && self.hi.is_finite()).then_some((self.lo, self.mid, self.hi))
+    }
+
+    /// A category's colour: the qualitative palette from its second entry, the first being the
+    /// ink that text and observations are drawn in.
+    pub fn level_color(&self, i: usize) -> String {
+        let n = self.qualitative.len();
+        if n == 1 {
+            return self.qualitative[0].clone();
+        }
+        self.qualitative[1 + i % (n - 1)].clone()
+    }
+}

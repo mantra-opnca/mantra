@@ -1,0 +1,337 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "Cmax by dose",
+  "analysis": "box",
+  "tables": [
+    {
+      "id": "boxes",
+      "columns": [
+        {
+          "name": "group",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "10 mg",
+              "50 mg",
+              "100 mg"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              1,
+              2,
+              2,
+              2,
+              2
+            ]
+          }
+        },
+        {
+          "name": "value",
+          "values": {
+            "kind": "number",
+            "data": [
+              3.6689004858009557,
+              3.6689004858009557,
+              5.602855788009659,
+              5.602855788009659,
+              7.998002069800061,
+              7.998002069800061,
+              11.360401747072183,
+              11.360401747072183,
+              12.094098533510763,
+              12.094098533510763,
+              16.220767451837194,
+              16.220767451837194
+            ]
+          }
+        },
+        {
+          "name": "offset",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.3,
+              0.3,
+              0.3,
+              -0.3,
+              -0.3,
+              0.3,
+              0.3,
+              -0.3,
+              -0.3,
+              0.3,
+              0.3,
+              -0.3
+            ]
+          }
+        },
+        {
+          "name": "part",
+          "values": {
+            "kind": "text",
+            "data": [
+              "10 mg box",
+              "10 mg box",
+              "10 mg box",
+              "10 mg box",
+              "50 mg box",
+              "50 mg box",
+              "50 mg box",
+              "50 mg box",
+              "100 mg box",
+              "100 mg box",
+              "100 mg box",
+              "100 mg box"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "lines",
+      "columns": [
+        {
+          "name": "group",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "10 mg",
+              "50 mg",
+              "100 mg"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2
+            ]
+          }
+        },
+        {
+          "name": "value",
+          "values": {
+            "kind": "number",
+            "data": [
+              4.6903196093280854,
+              4.6903196093280854,
+              2.526321081063501,
+              3.6689004858009557,
+              5.602855788009659,
+              6.685911033542306,
+              9.767978792065303,
+              9.767978792065303,
+              6.795520681146689,
+              7.998002069800061,
+              11.360401747072183,
+              12.6937996044523,
+              14.361404357977811,
+              14.361404357977811,
+              11.000894878649127,
+              12.094098533510763,
+              16.220767451837194,
+              16.99913736319228
+            ]
+          }
+        },
+        {
+          "name": "offset",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.3,
+              0.3,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              -0.3,
+              0.3,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              -0.3,
+              0.3,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "name": "part",
+          "values": {
+            "kind": "text",
+            "data": [
+              "10 mg median",
+              "10 mg median",
+              "10 mg lower whisker",
+              "10 mg lower whisker",
+              "10 mg upper whisker",
+              "10 mg upper whisker",
+              "50 mg median",
+              "50 mg median",
+              "50 mg lower whisker",
+              "50 mg lower whisker",
+              "50 mg upper whisker",
+              "50 mg upper whisker",
+              "100 mg median",
+              "100 mg median",
+              "100 mg lower whisker",
+              "100 mg lower whisker",
+              "100 mg upper whisker",
+              "100 mg upper whisker"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "outliers",
+      "columns": [
+        {
+          "name": "group",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "10 mg",
+              "50 mg",
+              "100 mg"
+            ],
+            "codes": [
+              1
+            ]
+          }
+        },
+        {
+          "name": "value",
+          "values": {
+            "kind": "number",
+            "data": [
+              19.0
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "l0",
+      "name": "box (quartiles)",
+      "role": "distribution",
+      "geom": {
+        "kind": "polygon"
+      },
+      "table": "boxes",
+      "mapping": {
+        "x": "group",
+        "y": "value",
+        "group": "part",
+        "x_offset": "offset"
+      },
+      "stat": {
+        "transform": "box",
+        "algorithm": "Tukey box: quartiles, whiskers to the last value within the coefficient times the IQR",
+        "parameters": {
+          "quantile_type": 7,
+          "whisker_coefficient": 1.5
+        },
+        "source_table": "boxes"
+      }
+    },
+    {
+      "id": "l1",
+      "name": "box (quartiles)",
+      "role": "distribution",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "lines",
+      "mapping": {
+        "x": "group",
+        "y": "value",
+        "group": "part",
+        "x_offset": "offset"
+      },
+      "stat": {
+        "transform": "box",
+        "algorithm": "Tukey box: quartiles, whiskers to the last value within the coefficient times the IQR",
+        "parameters": {
+          "quantile_type": 7,
+          "whisker_coefficient": 1.5
+        },
+        "source_table": "lines"
+      },
+      "in_legend": false
+    },
+    {
+      "id": "l2",
+      "name": "beyond the whiskers",
+      "role": "observed",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "outliers",
+      "mapping": {
+        "x": "group",
+        "y": "value"
+      },
+      "stat": {
+        "transform": "box",
+        "algorithm": "Tukey box: quartiles, whiskers to the last value within the coefficient times the IQR",
+        "parameters": {
+          "quantile_type": 7,
+          "whisker_coefficient": 1.5
+        },
+        "source_table": "outliers"
+      }
+    }
+  ],
+  "x": {
+    "kind": "discrete",
+    "label": "group",
+    "levels": [
+      "10 mg",
+      "50 mg",
+      "100 mg"
+    ]
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "Cmax",
+    "unit": "mg/L"
+  },
+  "notes": [
+    "10 mg: n = 60",
+    "50 mg: n = 61",
+    "100 mg: n = 60"
+  ],
+  "provenance": {
+    "builder": {
+      "name": "mantra-plot::box",
+      "version": "0.1.0"
+    }
+  }
+}

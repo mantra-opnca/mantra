@@ -126,6 +126,11 @@ fn the_default_optimizer_fits_a_chain_with_the_monte_carlo_metric() {
         "{:?}",
         fit.boundary_diagnostics
     );
+    // Issue #87: the diagnostics report is refused for a hidden-Markov endpoint, and the fit
+    // names why rather than carrying no report and no reason.
+    assert!(fit.diagnostics.is_none());
+    let reason = fit.diagnostics_unavailable.as_deref().unwrap_or_default();
+    assert!(reason.contains("hidden_markov_likelihood"), "{reason}");
 }
 
 #[test]

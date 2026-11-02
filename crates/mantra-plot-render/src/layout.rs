@@ -3,6 +3,7 @@
 //! figure's own, every interval's definition, and what this rendering did not draw), the footer
 //! caption and the watermark.
 
+use crate::fill::Fills;
 use crate::scene::{num, polygon, polyline, Anchor, Clip, Element, Fill, Scene, Stroke};
 use crate::{text, ticks, RenderError, RenderSettings};
 use mantra_plot_spec::theme::{
@@ -14,8 +15,52 @@ use mantra_plot_spec::{
 };
 use std::collections::BTreeMap;
 
-/// The extension capabilities this renderer draws.
+/// The extension capabilities this renderer draws itself; a caller adds its own with an
+/// [`ExtensionDrawer`].
 pub const SUPPORTED_CAPABILITIES: &[&str] = &[];
+
+/// A panel's place on the canvas and its scales, for an extension drawer.
+#[derive(Debug, Clone)]
+pub struct PanelGeometry {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+    /// The plotted (transformed) domains.
+    pub x_domain: (f64, f64),
+    pub y_domain: (f64, f64),
+    pub x_scale: Scale,
+    pub y_scale: Scale,
+    pub key: PanelKey,
+}
+
+impl PanelGeometry {
+    /// The pixel x of a data value, where the scale can place it.
+    pub fn px(&self, value: f64) -> Option<f64> {
+        let t = self.x_scale.transform().apply(value)?;
+        Some(self.x + (t - self.x_domain.0) / (self.x_domain.1 - self.x_domain.0) * self.w)
+    }
+
+    pub fn py(&self, value: f64) -> Option<f64> {
+        let t = self.y_scale.transform().apply(value)?;
+        Some(self.y + self.h - (t - self.y_domain.0) / (self.y_domain.1 - self.y_domain.0) * self.h)
+    }
+}
+
+/// Draws one versioned extension capability (issue #87): a downstream crate's own layer, drawn
+/// through the renderer's layout, panels, clipping, theme and provenance. A figure that requires
+/// the capability is refused by name where no drawer for it is given.
+pub trait ExtensionDrawer {
+    /// `<name>/v<N>`.
+    fn capability(&self) -> &str;
+    /// The elements for one panel, beneath the figure's layers.
+    fn draw(
+        &self,
+        payload: &serde_json::Value,
+        panel: &PanelGeometry,
+        theme: &Theme,
+    ) -> Result<Vec<Element>, String>;
+}
 
 const TICK: f64 = 4.0;
 
@@ -146,6 +191,20 @@ fn layer_styles(figure: &Figure, theme: &Theme) -> BTreeMap<String, LayerStyle> 
     out
 }
 
+/// A row's position adjustment on x or y, in the scale's plotted coordinate (data units on a
+/// linear scale, decades on a log scale, band widths on a discrete one); zero without one.
+fn offset(table: &DataTable, layer: &Layer, row: usize, vertical: bool) -> f64 {
+    let name = if vertical {
+        &layer.mapping.y_offset
+    } else {
+        &layer.mapping.x_offset
+    };
+    name.as_ref()
+        .and_then(|n| table.column(n))
+        .and_then(|c| c.values.number_at(row))
+        .unwrap_or(0.0)
+}
+
 /// The columns a layer reads for x and for y.
 fn position_columns(layer: &Layer) -> (Vec<&String>, Vec<&String>) {
     let m = &layer.mapping;
@@ -195,7 +254,7 @@ fn data_range(
                         continue;
                     };
                     match coordinate(scale, &column.values, row, vertical) {
-                        Some(t) => include(t),
+                        Some(t) => include(t + offset(table, layer, row, vertical)),
                         None => {
                             if column.values.number_at(row).is_some() {
                                 *dropped
@@ -221,10 +280,17 @@ fn data_range(
 
 fn domain(scale: &Scale, range: Option<(f64, f64)>) -> Domain {
     match scale {
-        Scale::Discrete { levels, .. } => Domain {
-            lo: -0.6,
-            hi: levels.len().max(1) as f64 - 0.4,
-        },
+        // The bands, widened to whatever offsets reach past them (a ridge's height).
+        Scale::Discrete { levels, .. } => {
+            let (lo, hi): (f64, f64) = (-0.6, levels.len().max(1) as f64 - 0.4);
+            match range {
+                Some((a, b)) => Domain {
+                    lo: lo.min(a - 0.05),
+                    hi: hi.max(b + 0.05),
+                },
+                None => Domain { lo, hi },
+            }
+        }
         Scale::Continuous {
             transform, limits, ..
         } => {
@@ -250,8 +316,42 @@ fn domain(scale: &Scale, range: Option<(f64, f64)>) -> Domain {
     }
 }
 
+/// Ticks for an axis `extent` pixels long: as many as fit, never fewer than two, so labels on a
+/// narrow panel do not run into each other.
+fn fitted_ticks(
+    scale: &Scale,
+    d: Domain,
+    vertical: bool,
+    extent: f64,
+    size: f64,
+) -> Vec<(f64, String)> {
+    let mut target = if vertical {
+        (extent / 40.0).clamp(2.0, 8.0) as usize
+    } else {
+        (extent / 70.0).clamp(2.0, 10.0) as usize
+    };
+    loop {
+        let ticks = axis_ticks(scale, d, vertical, target);
+        if matches!(scale, Scale::Discrete { .. }) || target <= 2 {
+            return ticks;
+        }
+        let needed: f64 = if vertical {
+            ticks.len() as f64 * size * 1.6
+        } else {
+            ticks
+                .iter()
+                .map(|(_, l)| text::width(l, size, false) + 10.0)
+                .sum()
+        };
+        if needed <= extent {
+            return ticks;
+        }
+        target -= 1;
+    }
+}
+
 /// The ticks of a domain: (pixel-free transformed position, label).
-fn axis_ticks(scale: &Scale, d: Domain, vertical: bool) -> Vec<(f64, String)> {
+fn axis_ticks(scale: &Scale, d: Domain, vertical: bool, target: usize) -> Vec<(f64, String)> {
     match scale {
         Scale::Discrete { levels, .. } => levels
             .iter()
@@ -271,7 +371,7 @@ fn axis_ticks(scale: &Scale, d: Domain, vertical: bool) -> Vec<(f64, String)> {
             let (lo, hi) = (transform.invert(d.lo), transform.invert(d.hi));
             let values = match breaks {
                 Some(b) => b.clone(),
-                None => ticks::ticks(*transform, lo.min(hi), lo.max(hi)),
+                None => ticks::ticks(*transform, lo.min(hi), lo.max(hi), target),
             };
             let step = match transform {
                 Transform::Linear | Transform::Sqrt => {
@@ -433,6 +533,7 @@ impl LayerReader<'_> {
             &self.figure.x
         };
         coordinate(scale, &column.values, row, vertical)
+            .map(|t| t + offset(self.table, self.layer, row, vertical))
     }
 
     fn groups(&self) -> Vec<Vec<usize>> {
@@ -484,6 +585,7 @@ fn draw_layer(
     panel: &Panel,
     layer: &Layer,
     style: &LayerStyle,
+    fills: &Fills,
     notes: &mut Vec<String>,
 ) -> Option<Element> {
     let size = theme.spacing.marker_size;
@@ -619,8 +721,12 @@ fn draw_layer(
                     });
                 }
                 if let Some((x, y)) = xy(r) {
+                    let filled = fills.color(table, layer, r).map(|color| LayerStyle {
+                        color,
+                        ..style.clone()
+                    });
                     children.push(mark_element(
-                        style,
+                        filled.as_ref().unwrap_or(style),
                         shape,
                         x,
                         y,
@@ -628,6 +734,17 @@ fn draw_layer(
                         theme.lines.interval,
                         Some(r),
                     ));
+                    // A mark coloured by its value keeps an ink outline: a value near the middle
+                    // of a diverging palette is near the background colour.
+                    if filled.is_some() {
+                        let (d, _) = marker(MarkerShape::Circle, x, y, size);
+                        children.push(Element::Path {
+                            d,
+                            fill: None,
+                            stroke: Some(Stroke::solid(&theme.colors.axis, 0.8)),
+                            data: Vec::new(),
+                        });
+                    }
                 }
             }
         }
@@ -780,7 +897,9 @@ fn draw_layer(
                         w: pixel_width,
                         h: (y - base).abs(),
                         fill: Some(Fill {
-                            color: style.color.clone(),
+                            color: fills
+                                .color(table, layer, r)
+                                .unwrap_or_else(|| style.color.clone()),
                             opacity: 0.75 * style.opacity,
                         }),
                         stroke: Some(stroke(theme.lines.axis * 0.8, Dash::Solid)),
@@ -822,11 +941,22 @@ fn draw_layer(
                         y: y0.min(y1),
                         w: (x1 - x0).abs(),
                         h: (y1 - y0).abs(),
-                        fill: Some(Fill {
-                            color: style.color.clone(),
-                            opacity: 0.6 * style.opacity,
+                        fill: Some(match fills.color(table, layer, r) {
+                            // A tile's colour is its value: drawn opaque, without an outline.
+                            Some(color) => Fill {
+                                color,
+                                opacity: 1.0,
+                            },
+                            None => Fill {
+                                color: style.color.clone(),
+                                opacity: 0.6 * style.opacity,
+                            },
                         }),
-                        stroke: Some(stroke(theme.lines.axis * 0.8, Dash::Solid)),
+                        stroke: layer
+                            .mapping
+                            .fill
+                            .is_none()
+                            .then(|| stroke(theme.lines.axis * 0.8, Dash::Solid)),
                         data: vec![("row".into(), r.to_string())],
                     });
                 }
@@ -859,16 +989,54 @@ fn draw_layer(
                 if let (Some((x, y)), Some(label)) =
                     (xy(r), labels.and_then(|c| c.values.text_at(r)))
                 {
+                    // Text over a fill (a tile's value) takes whichever of black and white
+                    // contrasts more with the fill; other text is the theme's text colour.
+                    let color = match fills.color(table, layer, r) {
+                        Some(fill) => contrasting_ink(&fill),
+                        None => theme.colors.text.clone(),
+                    };
                     children.push(Element::Text {
                         x,
-                        y,
+                        y: y + text::ascent(theme.typography.note) * 0.35,
                         text: label.to_string(),
                         size: theme.typography.note,
-                        anchor: Anchor::Middle,
+                        // Text moved beside its point by an offset reads away from it.
+                        anchor: match offset(table, layer, r, false) {
+                            o if o > 0.0 => Anchor::Start,
+                            o if o < 0.0 => Anchor::End,
+                            _ => Anchor::Middle,
+                        },
                         bold: false,
-                        color: style.color.clone(),
+                        color,
                         opacity: style.opacity,
                         rotate: 0.0,
+                    });
+                }
+            }
+        }
+        Geom::Polygon => {
+            for group in reader.groups() {
+                // A mapped fill with no value for the region leaves it unfilled: no colour stands
+                // for a value that is not there.
+                let fill = match (&layer.mapping.fill, group.first()) {
+                    (Some(_), Some(&r)) => fills.color(table, layer, r).map(|color| Fill {
+                        color,
+                        opacity: 0.85,
+                    }),
+                    _ => Some(Fill {
+                        color: style.color.clone(),
+                        opacity: theme.interval_opacity.max(0.3),
+                    }),
+                };
+                for run in runs(&group, xy) {
+                    if run.len() < 3 {
+                        continue;
+                    }
+                    children.push(Element::Path {
+                        d: polygon(&run),
+                        fill: fill.clone(),
+                        stroke: Some(stroke(theme.lines.axis, Dash::Solid)),
+                        data: Vec::new(),
                     });
                 }
             }
@@ -907,10 +1075,137 @@ fn panel_slug(key: &PanelKey) -> String {
         .join("-")
 }
 
+/// WCAG relative luminance of `#rrggbb`.
+fn luminance(color: &str) -> f64 {
+    let Some(rgb) = mantra_plot_spec::theme::parse_hex(color) else {
+        return 0.0;
+    };
+    let linear = |c: u8| {
+        let c = c as f64 / 255.0;
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            libm::pow((c + 0.055) / 1.055, 2.4)
+        }
+    };
+    0.2126 * linear(rgb[0]) + 0.7152 * linear(rgb[1]) + 0.0722 * linear(rgb[2])
+}
+
+/// Black or white, whichever contrasts more with `background`.
+fn contrasting_ink(background: &str) -> String {
+    let l = luminance(background);
+    if (l + 0.05) / 0.05 >= 1.05 / (l + 0.05) {
+        "#000000".into()
+    } else {
+        "#FFFFFF".into()
+    }
+}
+
+/// The fill scale's legend at (x, top): its title, then a swatch per level or a colour bar with
+/// its low, middle and high values.
+fn fill_legend(fills: &Fills, theme: &Theme, x: f64, top: f64) -> Vec<Element> {
+    let ty = &theme.typography;
+    let colors = &theme.colors;
+    let Some(scale) = fills.scale() else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    let (label, unit) = match scale {
+        mantra_plot_spec::ColorScale::Continuous { label, unit, .. } => {
+            (label.clone(), unit.clone())
+        }
+        mantra_plot_spec::ColorScale::Discrete { label, .. } => (label.clone(), None),
+    };
+    let title = match unit {
+        Some(u) => format!("{label} ({u})"),
+        None => label,
+    };
+    out.push(text_el(
+        x,
+        top + text::ascent(ty.legend),
+        &title,
+        ty.legend,
+        Anchor::Start,
+        &colors.text,
+    ));
+    let body = top + ty.legend * 1.6;
+    match scale {
+        mantra_plot_spec::ColorScale::Discrete { levels, .. } => {
+            for (i, level) in levels.iter().enumerate() {
+                let y = body + i as f64 * ty.legend * 1.6;
+                out.push(Element::Rect {
+                    x,
+                    y,
+                    w: 14.0,
+                    h: ty.legend,
+                    fill: Some(Fill::solid(&fills.level_color(i))),
+                    stroke: None,
+                    data: Vec::new(),
+                });
+                out.push(text_el(
+                    x + 20.0,
+                    y + text::ascent(ty.legend) * 0.85,
+                    level,
+                    ty.legend,
+                    Anchor::Start,
+                    &colors.text,
+                ));
+            }
+        }
+        mantra_plot_spec::ColorScale::Continuous { .. } => {
+            let Some((lo, mid, hi)) = fills.range() else {
+                return out;
+            };
+            let (steps, height) = (48usize, 120.0);
+            for k in 0..steps {
+                // Top is high.
+                let t = 1.0 - (k as f64 + 0.5) / steps as f64;
+                out.push(Element::Rect {
+                    x,
+                    y: body + k as f64 * height / steps as f64,
+                    w: 14.0,
+                    h: height / steps as f64 + 0.3,
+                    fill: Some(Fill::solid(&fills.at(t))),
+                    stroke: None,
+                    data: Vec::new(),
+                });
+            }
+            let mut marks = vec![(hi, 0.0), (lo, height)];
+            if let Some(m) = mid {
+                marks.push((m, height * (1.0 - fills.position(m))));
+            }
+            for (value, dy) in marks {
+                out.push(text_el(
+                    x + 20.0,
+                    body + dy + text::ascent(ty.tick) * 0.35,
+                    &ticks::label(value, None),
+                    ty.tick,
+                    Anchor::Start,
+                    &colors.text,
+                ));
+            }
+        }
+    }
+    out
+}
+
 /// The figure's notes as the reader sees them: its own, each interval's definition with its
 /// qualification, and what this rendering could not draw.
 fn figure_notes(figure: &Figure, rendered: &[String]) -> Vec<String> {
-    let mut notes: Vec<String> = figure.notes.clone();
+    let mut notes: Vec<String> = Vec::new();
+    // The strips name levels only; what the panels are by is said once.
+    if let Some(facet) = &figure.facet {
+        let by: Vec<String> = match facet {
+            Facet::Grid { rows, cols, .. } => cols
+                .iter()
+                .map(|c| format!("{} (columns)", c.label))
+                .chain(rows.iter().map(|r| format!("{} (rows)", r.label)))
+                .collect(),
+            Facet::Wrap { variables, .. } => variables.iter().map(|v| v.label.clone()).collect(),
+        };
+        notes.push(format!("panels by {}", by.join(" and ")));
+    }
+    notes.extend(figure.notes.iter().cloned());
     notes.extend(
         figure
             .panel_notes
@@ -1081,8 +1376,11 @@ pub fn layout(
     figure: &Figure,
     resolved: &ResolvedTheme,
     settings: &RenderSettings,
+    drawers: &[&dyn ExtensionDrawer],
 ) -> Result<(Scene, Vec<String>), RenderError> {
-    let problems = figure.problems(SUPPORTED_CAPABILITIES);
+    let mut supported: Vec<&str> = SUPPORTED_CAPABILITIES.to_vec();
+    supported.extend(drawers.iter().map(|d| d.capability()));
+    let problems = figure.problems(&supported);
     if !problems.is_empty() {
         return Err(RenderError::Invalid(
             problems.iter().map(ToString::to_string).collect(),
@@ -1169,13 +1467,30 @@ pub fn layout(
     // Legend.
     let entries = legend_entries(figure);
     let swatch = 26.0;
-    let legend_w = if theme.legend == LegendPosition::Right && !entries.is_empty() {
-        entries
+    // The fill scale's title and level names sit in the same column.
+    let fill_text_w = match &figure.fill {
+        Some(mantra_plot_spec::ColorScale::Continuous { label, unit, .. }) => {
+            let title = match unit {
+                Some(u) => format!("{label} ({u})"),
+                None => label.clone(),
+            };
+            text::width(&title, ty.legend, false).max(20.0 + 8.0 * ty.tick)
+        }
+        Some(mantra_plot_spec::ColorScale::Discrete { label, levels }) => levels
             .iter()
-            .map(|e| text::width(&e.name, ty.legend, false))
+            .map(|l| 20.0 + text::width(l, ty.legend, false))
+            .fold(text::width(label, ty.legend, false), f64::max),
+        None => 0.0,
+    };
+    let legend_w = if theme.legend == LegendPosition::Right
+        && (!entries.is_empty() || figure.fill.is_some())
+    {
+        (entries
+            .iter()
+            .map(|e| text::width(&e.name, ty.legend, false) + swatch)
             .fold(0.0, f64::max)
-            .min(inner_w * 0.3)
-            + swatch
+            .max(fill_text_w))
+        .min(inner_w * 0.3)
             + 8.0
     } else {
         0.0
@@ -1199,14 +1514,11 @@ pub fn layout(
     };
     let legend_bottom_h = legend_rows_bottom.len() as f64 * ty.legend * 1.7;
 
-    // Tick labels and axis titles.
+    // Tick labels and axis titles: a first estimate of the y labels' width, before the panels'
+    // sizes are known.
     let y_ticks: Vec<Vec<(f64, String)>> = domains
         .iter()
-        .map(|(_, yd)| axis_ticks(&figure.y, *yd, true))
-        .collect();
-    let x_ticks: Vec<Vec<(f64, String)>> = domains
-        .iter()
-        .map(|(xd, _)| axis_ticks(&figure.x, *xd, false))
+        .map(|(_, yd)| axis_ticks(&figure.y, *yd, true, 5))
         .collect();
     let y_label_w = y_ticks
         .iter()
@@ -1234,26 +1546,20 @@ pub fn layout(
         match &figure.facet {
             None => {}
             Some(Facet::Grid { rows, cols, .. }) => {
+                // A strip names the level; the variable is named once, in the figure's
+                // description and the facet itself.
                 if let Some(c) = cols {
-                    top.push(format!(
-                        "{}: {}",
-                        c.label,
-                        key.level_of(&c.column).unwrap_or("")
-                    ));
+                    top.push(key.level_of(&c.column).unwrap_or("").to_string());
                 }
                 if let Some(r) = rows {
-                    side = Some(format!(
-                        "{}: {}",
-                        r.label,
-                        key.level_of(&r.column).unwrap_or("")
-                    ));
+                    side = Some(key.level_of(&r.column).unwrap_or("").to_string());
                 }
             }
             Some(Facet::Wrap { variables, .. }) => {
                 top.push(
                     variables
                         .iter()
-                        .map(|v| format!("{}: {}", v.label, key.level_of(&v.column).unwrap_or("")))
+                        .map(|v| key.level_of(&v.column).unwrap_or("").to_string())
                         .collect::<Vec<_>>()
                         .join(" · "),
                 );
@@ -1269,12 +1575,6 @@ pub fn layout(
         (top, side)
     };
     let strips: Vec<(Vec<String>, Option<String>)> = panels.iter().map(strip_lines).collect();
-    let strip_rows = strips.iter().map(|s| s.0.len()).max().unwrap_or(0);
-    let strip_h = if strip_rows > 0 {
-        strip_rows as f64 * ty.strip * 1.35 + ty.strip * 0.5
-    } else {
-        0.0
-    };
     let side_strip_w = if strips.iter().any(|s| s.1.is_some()) {
         ty.strip * 1.8
     } else {
@@ -1282,6 +1582,14 @@ pub fn layout(
     };
 
     // The notes, wrapped; their height is known before the panels are placed.
+    for extension in &figure.extensions {
+        if !supported.contains(&extension.capability.as_str()) {
+            rendered.push(format!(
+                "the optional extension `{}` is not drawn by this renderer",
+                extension.capability
+            ));
+        }
+    }
     let notes_preview = figure_notes(figure, &rendered);
     let note_lines: Vec<String> = notes_preview
         .iter()
@@ -1306,10 +1614,61 @@ pub fn layout(
         - side_strip_w;
     let gap = theme.spacing.panel_gap;
     let gap_x = gap + if free_y { y_label_w + TICK + 4.0 } else { 0.0 };
-    let gap_y = gap + strip_h + if free_x { x_label_h + TICK } else { 0.0 };
     let block_w = plot_right - plot_left;
-    let block_h = plot_bottom - plot_top - x_label_h - TICK - x_title_h;
     let panel_w = (block_w - gap_x * (grid.cols as f64 - 1.0)) / grid.cols as f64;
+    // A strip's text wraps to its panel's width rather than being cut.
+    let strips: Vec<(Vec<String>, Option<String>)> = strips
+        .into_iter()
+        .map(|(top, side)| {
+            // Each line wraps to two at most, the second shortened where it still does not fit.
+            let limit = (panel_w - 8.0).max(20.0);
+            let wrapped = top
+                .iter()
+                .flat_map(|line| {
+                    let mut lines = text::wrap(line, ty.strip, limit);
+                    if lines.len() > 2 {
+                        let rest = lines[1..].concat();
+                        lines.truncate(1);
+                        lines.push(clip_text(&rest, ty.strip, limit));
+                    }
+                    lines
+                })
+                .collect();
+            (wrapped, side)
+        })
+        .collect();
+    let strip_rows = strips.iter().map(|s| s.0.len()).max().unwrap_or(0);
+    let strip_h = if strip_rows > 0 {
+        strip_rows as f64 * ty.strip * 1.35 + ty.strip * 0.5
+    } else {
+        0.0
+    };
+    // Discrete x labels wider than their band are angled at 40 degrees rather than run together;
+    // the height they take is reserved below the panels.
+    const ANGLE_SIN: f64 = 0.642_787_609_686_539_3;
+    let angled_x = match &figure.x {
+        Scale::Discrete { levels, .. } if !levels.is_empty() => {
+            let band = panel_w / (levels.len() as f64 + 0.2);
+            levels
+                .iter()
+                .any(|l| text::width(l, ty.tick, false) > band * 0.95)
+        }
+        _ => false,
+    };
+    let x_label_h = if angled_x {
+        let widest = match &figure.x {
+            Scale::Discrete { levels, .. } => levels
+                .iter()
+                .map(|l| text::width(l, ty.tick, false))
+                .fold(0.0, f64::max),
+            _ => 0.0,
+        };
+        widest * ANGLE_SIN + ty.tick * 1.3
+    } else {
+        x_label_h
+    };
+    let gap_y = gap + strip_h + if free_x { x_label_h + TICK } else { 0.0 };
+    let block_h = plot_bottom - plot_top - x_label_h - TICK - x_title_h;
     let panel_h = (block_h - strip_h - gap_y * (grid.rows as f64 - 1.0)) / grid.rows as f64;
     if panel_w < 40.0 || panel_h < 30.0 {
         return Err(RenderError::TooSmall(format!(
@@ -1321,6 +1680,15 @@ pub fn layout(
             grid.cols
         )));
     }
+    // Ticks as many as each panel's size holds.
+    let y_ticks: Vec<Vec<(f64, String)>> = domains
+        .iter()
+        .map(|(_, yd)| fitted_ticks(&figure.y, *yd, true, panel_h, ty.tick))
+        .collect();
+    let x_ticks: Vec<Vec<(f64, String)>> = domains
+        .iter()
+        .map(|(xd, _)| fitted_ticks(&figure.x, *xd, false, panel_w, ty.tick))
+        .collect();
     let last_row_of_col = |c: usize| {
         grid.cells
             .iter()
@@ -1353,6 +1721,7 @@ pub fn layout(
     }
 
     let styles = layer_styles(figure, theme);
+    let fills = Fills::new(figure, theme);
     let mut elements = vec![Element::Rect {
         x: 0.0,
         y: 0.0,
@@ -1418,11 +1787,47 @@ pub fn layout(
             h: panel.h,
         });
         let mut data_children = Vec::new();
+        // Extensions a registered drawer knows, beneath the layers.
+        let geometry = PanelGeometry {
+            x: panel.x,
+            y: panel.y,
+            w: panel.w,
+            h: panel.h,
+            x_domain: (panel.xd.lo, panel.xd.hi),
+            y_domain: (panel.yd.lo, panel.yd.hi),
+            x_scale: figure.x.clone(),
+            y_scale: figure.y.clone(),
+            key: panel.key.clone(),
+        };
+        for extension in &figure.extensions {
+            if let Some(drawer) = drawers
+                .iter()
+                .find(|d| d.capability() == extension.capability)
+            {
+                let elements = drawer
+                    .draw(&extension.payload, &geometry, theme)
+                    .map_err(|m| RenderError::Extension(extension.capability.clone(), m))?;
+                data_children.push(Element::Group {
+                    id: Some(format!(
+                        "extension-{}-{}",
+                        extension.capability.replace('/', "-"),
+                        panel_slug(&panel.key)
+                    )),
+                    class: Some("extension".into()),
+                    title: Some(extension.capability.clone()),
+                    clip: None,
+                    data: Vec::new(),
+                    children: elements,
+                });
+            }
+        }
         for layer in &figure.layers {
             let Some(style) = styles.get(&layer.id) else {
                 continue;
             };
-            if let Some(element) = draw_layer(figure, theme, panel, layer, style, &mut rendered) {
+            if let Some(element) =
+                draw_layer(figure, theme, panel, layer, style, &fills, &mut rendered)
+            {
                 data_children.push(element);
             }
         }
@@ -1483,7 +1888,19 @@ pub fn layout(
                 (x, panel.y + panel.h + TICK),
             ]));
             tick_d.push(' ');
-            if panel.show_x_labels {
+            if panel.show_x_labels && angled_x {
+                panel_children.push(Element::Text {
+                    x: x + text::ascent(ty.tick) * 0.3,
+                    y: panel.y + panel.h + TICK + text::ascent(ty.tick) * 0.6,
+                    text: label.clone(),
+                    size: ty.tick,
+                    anchor: Anchor::End,
+                    bold: false,
+                    color: colors.text.clone(),
+                    opacity: 1.0,
+                    rotate: -40.0,
+                });
+            } else if panel.show_x_labels {
                 panel_children.push(text_el(
                     x,
                     panel.y + panel.h + TICK + text::ascent(ty.tick) + 1.0,
@@ -1609,7 +2026,7 @@ pub fn layout(
         });
     }
     // Legend.
-    if !entries.is_empty() && theme.legend != LegendPosition::Hidden {
+    if (!entries.is_empty() || figure.fill.is_some()) && theme.legend != LegendPosition::Hidden {
         let mut legend = Vec::new();
         let row_h = ty.legend * 1.7;
         let place = |x: f64, y: f64, entry: &LegendEntry, legend: &mut Vec<Element>| {
@@ -1698,6 +2115,10 @@ pub fn layout(
                 }
             }
             LegendPosition::Hidden => {}
+        }
+        if theme.legend == LegendPosition::Right {
+            let top = plot_top + strip_h + entries.len() as f64 * row_h + ty.legend;
+            legend.extend(fill_legend(&fills, theme, width - margin - legend_w, top));
         }
         elements.push(Element::Group {
             id: Some("legend".into()),

@@ -76,8 +76,9 @@ pub fn descent(size: f64) -> f64 {
     -m.descender * size / m.units_per_em
 }
 
-/// `text` broken at spaces into lines no wider than `limit`; a word longer than the limit is
-/// its own line, never cut.
+/// `text` broken at spaces into lines no wider than `limit`. A word longer than the limit is
+/// broken too, after a `_`, `[`, `,` or `.` where one falls in the line, else between characters:
+/// nothing is cut.
 pub fn wrap(text: &str, size: f64, limit: f64) -> Vec<String> {
     let mut lines = Vec::new();
     let mut line = String::new();
@@ -87,15 +88,54 @@ pub fn wrap(text: &str, size: f64, limit: f64) -> Vec<String> {
         } else {
             format!("{line} {word}")
         };
-        if !line.is_empty() && width(&candidate, size, false) > limit {
-            lines.push(std::mem::take(&mut line));
-            line = word.to_string();
-        } else {
+        if width(&candidate, size, false) <= limit {
             line = candidate;
+            continue;
         }
+        if !line.is_empty() {
+            lines.push(std::mem::take(&mut line));
+        }
+        let mut rest: Vec<char> = word.chars().collect();
+        while width(&rest.iter().collect::<String>(), size, false) > limit && rest.len() > 1 {
+            // The longest prefix that fits, ended at a break character where there is one.
+            let mut fit = 1;
+            while fit < rest.len()
+                && width(&rest[..fit + 1].iter().collect::<String>(), size, false) <= limit
+            {
+                fit += 1;
+            }
+            let cut = rest[..fit]
+                .iter()
+                .rposition(|c| matches!(c, '_' | '[' | ',' | '.'))
+                .map(|i| i + 1)
+                .filter(|&i| i > 1)
+                .unwrap_or(fit);
+            lines.push(rest[..cut].iter().collect());
+            rest = rest[cut..].to_vec();
+        }
+        line = rest.into_iter().collect();
     }
     if !line.is_empty() || lines.is_empty() {
         lines.push(line);
     }
     lines
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_long_word_breaks_at_an_underscore_and_nothing_is_cut() {
+        let lines = wrap("parameter: omega_variance[ETA_CL]", 11.0, 90.0);
+        assert!(lines.len() >= 3, "{lines:?}");
+        assert_eq!(
+            lines.concat().replace(' ', ""),
+            "parameter:omega_variance[ETA_CL]"
+        );
+        assert!(
+            lines.iter().all(|l| width(l, 11.0, false) <= 90.0),
+            "{lines:?}"
+        );
+    }
 }

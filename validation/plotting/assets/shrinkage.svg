@@ -10,7 +10,7 @@
   <text x="14" y="27.92" font-size="15" fill="#1A1A1A" font-weight="bold">Eta shrinkage (SD, percent)</text>
   <g id="panel-all" class="panel">
     <rect x="50.47" y="41" width="535.21" height="351.1" fill="#FFFFFF"/>
-    <path d="M150.82 41 L150.82 392.1 M318.07 41 L318.07 392.1 M485.32 41 L485.32 392.1 M50.47 344.79 L585.68 344.79 M50.47 272.83 L585.68 272.83 M50.47 200.87 L585.68 200.87 M50.47 128.92 L585.68 128.92 M50.47 56.96 L585.68 56.96" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <path d="M150.82 41 L150.82 392.1 M318.07 41 L318.07 392.1 M485.32 41 L485.32 392.1 M50.47 380.77 L585.68 380.77 M50.47 344.79 L585.68 344.79 M50.47 308.81 L585.68 308.81 M50.47 272.83 L585.68 272.83 M50.47 236.85 L585.68 236.85 M50.47 200.87 L585.68 200.87 M50.47 164.89 L585.68 164.89 M50.47 128.92 L585.68 128.92 M50.47 92.94 L585.68 92.94 M50.47 56.96 L585.68 56.96" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
     <g id="data-all" class="data" clip-path="url(#clip-0)">
       <g id="layer-l0-all" class="layer role-other" data-layer="l0" data-table="t0">
         <title>sd shrinkage</title>
@@ -23,12 +23,17 @@
     <text x="150.82" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">ETA_CL</text>
     <text x="318.07" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">ETA_V</text>
     <text x="485.32" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">ETA_KA</text>
-    <text x="43.47" y="348.2" font-size="10.5" fill="#1A1A1A" text-anchor="end">-4</text>
-    <text x="43.47" y="276.24" font-size="10.5" fill="#1A1A1A" text-anchor="end">-3</text>
-    <text x="43.47" y="204.28" font-size="10.5" fill="#1A1A1A" text-anchor="end">-2</text>
-    <text x="43.47" y="132.33" font-size="10.5" fill="#1A1A1A" text-anchor="end">-1</text>
+    <text x="43.47" y="384.18" font-size="10.5" fill="#1A1A1A" text-anchor="end">-4.5</text>
+    <text x="43.47" y="348.2" font-size="10.5" fill="#1A1A1A" text-anchor="end">-4.0</text>
+    <text x="43.47" y="312.22" font-size="10.5" fill="#1A1A1A" text-anchor="end">-3.5</text>
+    <text x="43.47" y="276.24" font-size="10.5" fill="#1A1A1A" text-anchor="end">-3.0</text>
+    <text x="43.47" y="240.26" font-size="10.5" fill="#1A1A1A" text-anchor="end">-2.5</text>
+    <text x="43.47" y="204.28" font-size="10.5" fill="#1A1A1A" text-anchor="end">-2.0</text>
+    <text x="43.47" y="168.31" font-size="10.5" fill="#1A1A1A" text-anchor="end">-1.5</text>
+    <text x="43.47" y="132.33" font-size="10.5" fill="#1A1A1A" text-anchor="end">-1.0</text>
+    <text x="43.47" y="96.35" font-size="10.5" fill="#1A1A1A" text-anchor="end">-0.5</text>
     <text x="43.47" y="60.37" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
-    <path d="M150.82 392.1 L150.82 396.1 M318.07 392.1 L318.07 396.1 M485.32 392.1 L485.32 396.1 M46.47 344.79 L50.47 344.79 M46.47 272.83 L50.47 272.83 M46.47 200.87 L50.47 200.87 M46.47 128.92 L50.47 128.92 M46.47 56.96 L50.47 56.96" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <path d="M150.82 392.1 L150.82 396.1 M318.07 392.1 L318.07 396.1 M485.32 392.1 L485.32 396.1 M46.47 380.77 L50.47 380.77 M46.47 344.79 L50.47 344.79 M46.47 308.81 L50.47 308.81 M46.47 272.83 L50.47 272.83 M46.47 236.85 L50.47 236.85 M46.47 200.87 L50.47 200.87 M46.47 164.89 L50.47 164.89 M46.47 128.92 L50.47 128.92 M46.47 92.94 L50.47 92.94 M46.47 56.96 L50.47 56.96" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
   </g>
   <text x="318.07" y="424.89" font-size="12" fill="#1A1A1A" text-anchor="middle">random effect</text>
   <text x="25.14" y="216.55" font-size="12" fill="#1A1A1A" text-anchor="middle" transform="rotate(-90 25.14 216.55)">shrinkage %</text>

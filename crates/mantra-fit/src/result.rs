@@ -127,6 +127,11 @@ pub struct FitResult {
     pub boundary_diagnostics: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diagnostics: Option<PopulationDiagnostics>,
+    /// Why the fit has no diagnostics report where its model class is one diagnostics serve:
+    /// the reason the report failed, never a silent absence (issue #87). Absent where the report
+    /// was made.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diagnostics_unavailable: Option<String>,
     pub population_evaluation: PopulationEvaluation,
     /// Which parameters/random-effect groups this fit held at their declared value (issue #199),
     /// reconstructed from `initial`'s own held annotations

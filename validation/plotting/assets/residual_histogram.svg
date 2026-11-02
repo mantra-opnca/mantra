@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="480" viewBox="0 0 720 480" role="img" aria-labelledby="figure-title figure-desc" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+  <title id="figure-title">CWRES distribution</title>
+  <desc id="figure-desc">CWRES distribution. analysis residual_histogram. x: CWRES; y: density. layers: histogram (distribution, rect, 6 rows); standard normal density (reference, line, 201 rows). notes: observed records only; censored, aggregate and excluded records are not in the distribution</desc>
+  <metadata id="mantra-provenance"><![CDATA[{"figure_digest":"sha256:b56871ae4dac12d722bbf525cc13dc5ded6f12b5441e6235088cfeef43b092fd","figure_id":null,"footer":"CWRES distribution [residual_histogram] · model simple-population-initial 9d59519220c1 · run run-20261101170310","provenance":{"builder":{"name":"mantra-plot::residual_histogram","version":"0.1.0"},"bundle_id":"run-20261101170310","model_id":"simple-population-initial","model_semantic_hash":"9d59519220c15581a7295c7bdc5d34974fe693c9797e5537c25180b764f0521b","run_id":"run-20261101170310","sources":[{"digest":"sha256:14222c025718f787283c13e8e3729ef911d31599eca3d2c078845ba0b9967f66","id":"run-20261101170310","kind":"run_bundle:population_diagnostics"}]},"rendered_notes":[],"renderer":{"name":"mantra-plot-render","version":"0.1.0"},"schema":"mantra.rendered-figure/v1alpha1","settings":{"dpi":192.0,"font":"DejaVu Sans","height":480.0,"width":720.0},"status":null,"theme":{"base":"light","digest":"sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976","name":"light","patches":[]}}]]></metadata>
+  <defs>
+    <clipPath id="clip-0"><rect x="56.7" y="41" width="464.26" height="351.1"/></clipPath>
+  </defs>
+  <rect x="0" y="0" width="720" height="480" fill="#FFFFFF"/>
+  <text x="14" y="27.92" font-size="15" fill="#1A1A1A" font-weight="bold">CWRES distribution</text>
+  <g id="panel-all" class="panel">
+    <rect x="56.7" y="41" width="464.26" height="351.1" fill="#FFFFFF"/>
+    <path d="M77.8 41 L77.8 392.1 M130.56 41 L130.56 392.1 M183.31 41 L183.31 392.1 M236.07 41 L236.07 392.1 M288.83 41 L288.83 392.1 M341.58 41 L341.58 392.1 M394.34 41 L394.34 392.1 M447.1 41 L447.1 392.1 M499.85 41 L499.85 392.1 M56.7 376.14 L520.95 376.14 M56.7 336.14 L520.95 336.14 M56.7 296.13 L520.95 296.13 M56.7 256.13 L520.95 256.13 M56.7 216.13 L520.95 216.13 M56.7 176.12 L520.95 176.12 M56.7 136.12 L520.95 136.12 M56.7 96.12 L520.95 96.12 M56.7 56.11 L520.95 56.11" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-all" class="data" clip-path="url(#clip-0)">
+      <g id="layer-l0-all" class="layer role-distribution" data-layer="l0" data-table="hist0">
+        <title>histogram</title>
+        <rect x="194.67" y="213.25" width="36.44" height="162.89" fill="#0072B2" fill-opacity="0.6" stroke="#0072B2" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="0"/>
+        <rect x="231.11" y="122.75" width="36.44" height="253.39" fill="#0072B2" fill-opacity="0.6" stroke="#0072B2" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="1"/>
+        <rect x="267.55" y="104.66" width="36.44" height="271.49" fill="#0072B2" fill-opacity="0.6" stroke="#0072B2" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="2"/>
+        <rect x="303.99" y="122.75" width="36.44" height="253.39" fill="#0072B2" fill-opacity="0.6" stroke="#0072B2" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="3"/>
+        <rect x="340.42" y="267.55" width="36.44" height="108.59" fill="#0072B2" fill-opacity="0.6" stroke="#0072B2" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="4"/>
+        <rect x="376.86" y="267.55" width="36.44" height="108.59" fill="#0072B2" fill-opacity="0.6" stroke="#0072B2" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="5"/>
+      </g>
+      <g id="layer-l1-all" class="layer role-reference" data-layer="l1" data-table="t1">
+        <title>standard normal density</title>
+        <path d="M77.8 376.03 L79.91 376.02 L82.02 375.99 L84.13 375.97 L86.24 375.94 L88.35 375.91 L90.46 375.87 L92.57 375.83 L94.68 375.78 L96.79 375.72 L98.9 375.65 L101.01 375.58 L103.12 375.49 L105.23 375.39 L107.34 375.28 L109.45 375.16 L111.57 375.01 L113.68 374.85 L115.79 374.67 L117.9 374.46 L120.01 374.23 L122.12 373.97 L124.23 373.68 L126.34 373.36 L128.45 373 L130.56 372.6 L132.67 372.15 L134.78 371.65 L136.89 371.1 L139 370.48 L141.11 369.81 L143.22 369.06 L145.33 368.24 L147.44 367.34 L149.55 366.35 L151.66 365.27 L153.77 364.09 L155.88 362.8 L157.99 361.4 L160.1 359.88 L162.21 358.22 L164.32 356.43 L166.43 354.5 L168.54 352.42 L170.65 350.17 L172.76 347.76 L174.87 345.17 L176.98 342.41 L179.09 339.45 L181.2 336.3 L183.31 332.94 L185.42 329.38 L187.53 325.61 L189.64 321.62 L191.75 317.41 L193.87 312.98 L195.98 308.31 L198.09 303.42 L200.2 298.31 L202.31 292.96 L204.42 287.4 L206.53 281.61 L208.64 275.6 L210.75 269.38 L212.86 262.96 L214.97 256.35 L217.08 249.55 L219.19 242.58 L221.3 235.45 L223.41 228.18 L225.52 220.78 L227.63 213.27 L229.74 205.67 L231.85 198 L233.96 190.29 L236.07 182.55 L238.18 174.81 L240.29 167.09 L242.4 159.43 L244.51 151.85 L246.62 144.37 L248.73 137.02 L250.84 129.84 L252.95 122.84 L255.06 116.07 L257.17 109.54 L259.28 103.28 L261.39 97.32 L263.5 91.69 L265.61 86.41 L267.72 81.5 L269.83 76.99 L271.94 72.89 L274.05 69.23 L276.17 66.02 L278.28 63.28 L280.39 61.02 L282.5 59.25 L284.61 57.98 L286.72 57.21 L288.83 56.96 L290.94 57.21 L293.05 57.98 L295.16 59.25 L297.27 61.02 L299.38 63.28 L301.49 66.02 L303.6 69.23 L305.71 72.89 L307.82 76.99 L309.93 81.5 L312.04 86.41 L314.15 91.69 L316.26 97.32 L318.37 103.28 L320.48 109.54 L322.59 116.07 L324.7 122.84 L326.81 129.84 L328.92 137.02 L331.03 144.37 L333.14 151.85 L335.25 159.43 L337.36 167.09 L339.47 174.81 L341.58 182.55 L343.69 190.29 L345.8 198 L347.91 205.67 L350.02 213.27 L352.13 220.78 L354.24 228.18 L356.35 235.45 L358.46 242.58 L360.58 249.55 L362.69 256.35 L364.8 262.96 L366.91 269.38 L369.02 275.6 L371.13 281.61 L373.24 287.4 L375.35 292.96 L377.46 298.31 L379.57 303.42 L381.68 308.31 L383.79 312.98 L385.9 317.41 L388.01 321.62 L390.12 325.61 L392.23 329.38 L394.34 332.94 L396.45 336.3 L398.56 339.45 L400.67 342.41 L402.78 345.17 L404.89 347.76 L407 350.17 L409.11 352.42 L411.22 354.5 L413.33 356.43 L415.44 358.22 L417.55 359.88 L419.66 361.4 L421.77 362.8 L423.88 364.09 L425.99 365.27 L428.1 366.35 L430.21 367.34 L432.32 368.24 L434.43 369.06 L436.54 369.81 L438.65 370.48 L440.76 371.1 L442.88 371.65 L444.99 372.15 L447.1 372.6 L449.21 373 L451.32 373.36 L453.43 373.68 L455.54 373.97 L457.65 374.23 L459.76 374.46 L461.87 374.67 L463.98 374.85 L466.09 375.01 L468.2 375.16 L470.31 375.28 L472.42 375.39 L474.53 375.49 L476.64 375.58 L478.75 375.65 L480.86 375.72 L482.97 375.78 L485.08 375.83 L487.19 375.87 L489.3 375.91 L491.41 375.94 L493.52 375.97 L495.63 375.99 L497.74 376.02 L499.85 376.03" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-dasharray="1.6 3.2" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+    </g>
+    <path d="M56.7 41 L56.7 392.1 L520.95 392.1" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="77.8" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">-4</text>
+    <text x="130.56" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">-3</text>
+    <text x="183.31" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">-2</text>
+    <text x="236.07" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">-1</text>
+    <text x="288.83" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
+    <text x="341.58" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">1</text>
+    <text x="394.34" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">2</text>
+    <text x="447.1" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">3</text>
+    <text x="499.85" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">4</text>
+    <text x="49.7" y="379.55" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="49.7" y="339.55" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.05</text>
+    <text x="49.7" y="299.55" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.10</text>
+    <text x="49.7" y="259.54" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.15</text>
+    <text x="49.7" y="219.54" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.20</text>
+    <text x="49.7" y="179.53" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.25</text>
+    <text x="49.7" y="139.53" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.30</text>
+    <text x="49.7" y="99.53" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.35</text>
+    <text x="49.7" y="59.52" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.40</text>
+    <path d="M77.8 392.1 L77.8 396.1 M130.56 392.1 L130.56 396.1 M183.31 392.1 L183.31 396.1 M236.07 392.1 L236.07 396.1 M288.83 392.1 L288.83 396.1 M341.58 392.1 L341.58 396.1 M394.34 392.1 L394.34 396.1 M447.1 392.1 L447.1 396.1 M499.85 392.1 L499.85 396.1 M52.7 376.14 L56.7 376.14 M52.7 336.14 L56.7 336.14 M52.7 296.13 L56.7 296.13 M52.7 256.13 L56.7 256.13 M52.7 216.13 L56.7 216.13 M52.7 176.12 L56.7 176.12 M52.7 136.12 L56.7 136.12 M52.7 96.12 L56.7 96.12 M52.7 56.11 L56.7 56.11" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+  </g>
+  <text x="288.83" y="424.89" font-size="12" fill="#1A1A1A" text-anchor="middle">CWRES</text>
+  <text x="25.14" y="216.55" font-size="12" fill="#1A1A1A" text-anchor="middle" transform="rotate(-90 25.14 216.55)">density</text>
+  <g id="legend" class="legend">
+    <title>legend</title>
+    <rect x="536.95" y="42.69" width="20" height="9.9" fill="#0072B2" fill-opacity="0.75"/>
+    <text x="562.95" y="51.21" font-size="11" fill="#1A1A1A">histogram</text>
+    <path d="M536.95 66.34 L556.95 66.34" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-dasharray="1.6 3.2" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="562.95" y="69.91" font-size="11" fill="#1A1A1A">standard normal density</text>
+  </g>
+  <g id="notes" class="notes">
+    <title>notes</title>
+    <text x="14" y="444.23" font-size="10" fill="#555555">observed records only; censored, aggregate and excluded records are not in the distribution</text>
+  </g>
+  <g id="footer" class="footer">
+    <title>figure provenance</title>
+    <text x="14" y="462.2" font-size="9" fill="#555555">CWRES distribution [residual_histogram] · model simple-population-initial 9d59519220c1 · run run-20261101170310</text>
+  </g>
+</svg>

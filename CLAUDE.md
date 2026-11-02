@@ -671,7 +671,12 @@ crates/
                        (`mantra.plot-theme/v1alpha1`, resolved by JSON merge patches) and the rendering record.
                        Depends on no model, engine, builder or renderer crate (a test holds it)
   mantra-plot          the builders (#189, #87): typed artifacts in, figures out, every record state its own
-                       layer, nothing dropped silently
+                       layer, nothing dropped silently; recorded statistics (`stat.rs`: histogram, KDE with
+                       declared bandwidth/boundary, ECDF, box, QQ, seeded jitter; quantiles are
+                       `mantra_types::quantile`, Hyndman–Fan 1-9), the catalog from general geometries
+                       (`distribution.rs`), forest/correlation/spectrum of an uncertainty report with its
+                       qualification on every interval, and the capability traits + `ExtensionDrawer`
+                       extension fixtures (`source.rs`, `tests/extension.rs`)
   mantra-plot-render   SVG written by MANTRA and the same SVG rasterized to PNG by resvg with the bundled DejaVu
                        Sans (#87): one drawing path, byte-reproducible, provenance in `<metadata>`, footer and
                        watermark; `mantra plot`; plotters measured, not used (`validation/plotting`)

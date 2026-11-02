@@ -32,11 +32,15 @@ A figure is:
   identity: `subject`, `source_row`, `replicate`, `endpoint`, or a `label` an inspector prints. Every
   value a figure shows is in a table, so exporting the tables exports exactly what was drawn.
 - **layers**: each draws one table with a geometry (`point`, `line`, `step`, `bar`, `tick`, `ribbon`,
-  `error_bar`, `area`, `rect`, `segment`, `text`, `reference`), a `mapping` from aesthetics (`x`, `y`,
-  `xmin`/`xmax`, `ymin`/`ymax`, `xend`/`yend`, `group`, `label`) to columns, a `role` (what the marks
+  `error_bar`, `area`, `rect`, `segment`, `text`, `polygon`, `reference`), a `mapping` from aesthetics
+  (`x`, `y`, `xmin`/`xmax`, `ymin`/`ymax`, `xend`/`yend`, `group`, `label`, the position offsets
+  `x_offset`/`y_offset`, and `fill`) to columns, a `role` (what the marks
   stand for: `observed`, `censored`, `predicted`, `simulated_statistic`, ...; one glyph, colour and dash
   per role everywhere), a `stat` record (the transform a builder computed, with its algorithm and
-  parameters; `identity` for data as it is) and, wherever it draws an interval, an `interval`
+  parameters; `identity` for data as it is), a `position` record where its offsets come from a
+  position adjustment (`jitter` with its seed and width, `dodge`, `stack`, `beeswarm`: offsets move
+  marks, never values, in the scale's plotted coordinate: data units on a linear scale, decades on a
+  log scale, band widths on a discrete one) and, wherever it draws an interval, an `interval`
   definition.
 - **an interval definition**: its description, source, nominal level, the chart or scale it was formed
   on, and its `qualification`: `qualified`, `unqualified` with the reason (a ridged metric, failed
@@ -51,6 +55,11 @@ A figure is:
   `free_x`, `free_y` or `free` scales, and an empty-panel policy (`show`, labelled empty, or `drop`).
   A table without a facet variable's column is drawn in every panel (a reference, a shared summary).
   Facet values come from the tables, never inferred.
+- **a fill scale**, where a layer maps `fill`: `continuous` (the theme's sequential or diverging
+  palette over declared limits or the data's range, a diverging one centred on a declared midpoint;
+  drawn with a colour bar) or `discrete` (categories in level order through the qualitative palette,
+  from its second colour, the first being the ink). A region whose fill value is absent is drawn
+  unfilled, and text over a fill takes black or white, whichever contrasts more.
 - **notes** (facts printed beside the figure: `3 missing records are not drawn`), **panel notes**
   (a panel's own counts, printed in its strip), **annotations** in data coordinates.
 - **provenance**: the model id and semantic hash, events fingerprint, bundle, run, attempt and project
@@ -96,13 +105,62 @@ note, every record state keeps its own layer, failures stay in the denominator.
 | `diagnostics::eta_shrinkage` | a diagnostics report | `shrinkage D` |
 | `simulation::simulated_observations` | a simulation report | `simulation S [--subject] [--replicate]` |
 | `fit::fit_trace`, `fit::trace_of_result` | a fit result's iterations | `trace FIT` |
+| `diagnostics::residual_histogram`, `residual_qq` | a diagnostics report | `residual-histogram D`, `residual-qq D` |
+| `uncertainty::forest`, `correlation`, `spectrum` | parameter uncertainty reports | `forest U...`, `correlation U`, `spectrum U` |
+| `simulation::trajectories`, `envelope` | a simulation report | `trajectories S`, `envelope S` |
 | `comparison::*` | a project comparison | (the comparison workspace of `mantra ui`) |
 
 Every builder's argument may be a run bundle directory, verified before anything is read; the figure
 then names the bundle, and a report built at its own model (a fit's diagnostics, at the fitted model)
-keeps that model's id and hash. `SeriesData` and `Figure::push_series` are the shape most builders
+keeps that model's id and hash. A fit whose diagnostics report could not be made records why
+(`FitResult::diagnostics_unavailable`; before issue #87 the failure was dropped), and a residual
+figure asked of its bundle is refused with that reason. `SeriesData` and `Figure::push_series` are the shape most builders
 write (one table and one layer per role-tagged series), and `Figure::adopt_layer` copies a layer and its
 table from another figure.
+
+### The catalog and its statistics
+
+Every catalog figure is composed from the general geometries; none has a field of its own.
+`crates/mantra-plot/src/stat.rs` computes the statistics, each returning its table and the stat record
+that says how: histograms (declared edges, equal bins, Sturges or Freedman–Diaconis; left- or
+right-closed with the outermost edge closed on both sides; count, proportion or density), kernel
+densities (Gaussian or Epanechnikov kernel; Silverman, Scott or a declared bandwidth; reflection at
+declared bounds; density or count; grid size and cut), the empirical CDF, box statistics (a declared
+Hyndman–Fan quantile type, Tukey's whisker coefficient), normal QQ positions (R's `ppoints`) and
+seeded jitter. Sample quantiles are `mantra_types::quantile` (Hyndman & Fan types 1 to 9, matched to
+R), the one implementation the predictive checks read too. Non-finite values are counted, never
+dropped silently.
+
+`distribution.rs`: histogram, density, ECDF, normal QQ (with the quartile line), box (the box a
+polygon, median and whiskers lines, values beyond the whiskers points), violin (a polygon of the
+density mirrored about the level), ridgeline (a density rising from each level), strip with jitter or
+a deterministic beeswarm, tiles (a heatmap on two discrete scales with each cell's value printed),
+stacked bars, a tornado (only for a declared one-at-a-time sensitivity or ranked contrast, whose
+definition is printed) and paired values. `uncertainty.rs`: a forest of estimates (one panel per
+parameter on its own x scale, one row per run, Wald intervals on the natural scale by the delta method
+or on the chart coordinate, each run's qualification on its interval, the reasons named where it is
+not qualified), the correlation of the estimates as a ranked list of pairs (each pair once, since
+the matrix is symmetric and its diagonal one: a stem from zero to r, the dot coloured by r and outlined,
+r printed beside it, from the highest r to the lowest; pairs below a declared |r| counted in a note, a pair with no
+correlation named), and the metric spectrum. The full matrix as tiles stays available for a matrix that
+is not symmetric (`distribution::tiles`, a contingency table). `diagnostics.rs` adds the
+residual histogram (with the standard normal density) and QQ over observed records;
+`simulation.rs` the simulated trajectories and the per-time envelope of the simulations (pooled
+quantiles at each distinct time; not a VPC).
+
+### Capabilities and extensions
+
+A builder reads a typed capability, not an artifact (`source.rs`): `OrderedSeriesSource` (series
+ordered along x with their role, panel and record identity) and `QualifiedEstimateSource`
+(estimates with intervals and their definitions). An adapter resolves an artifact into a capability
+once (the uncertainty report's `ReportEstimates`), and a new kind of result that offers a capability
+is drawn by the existing builders, facets, themes and export with nothing changed
+(`crates/mantra-plot/tests/extension.rs`, fixture A: a body-weight trajectory result defined only in
+the test). A downstream layer is a versioned extension on the figure with an `ExtensionDrawer` that
+draws it per panel through the renderer's own layout, clipping, theme and provenance
+(`render_svg_with`, `render_png_with`); a figure that requires a capability no drawer knows is
+refused by name, an optional one is named on the figure as not drawn (fixture B: a therapeutic
+window).
 
 ## 3. Renderers
 
@@ -119,6 +177,9 @@ every mark carries its row (`data-row`), so a value can be traced to its record.
 rasterized by resvg with the bundled DejaVu Sans only (no system font is read), its DPI recorded
 (`pHYs`) and no timestamp written: a figure, theme and settings give the same bytes every time. A
 viewer without DejaVu Sans substitutes the theme's fallbacks in the SVG; the PNG never does.
+
+Discrete x labels wider than their band are angled at 40 degrees, and text moved beside its point
+by an offset is anchored on that side, so labels neither run together nor sit on their marks.
 
 The renderer computes no statistic. A value a scale cannot place (zero or below on a log scale) is
 counted on the figure; a reference line outside the scale is named; a figure that breaks the
@@ -150,6 +211,13 @@ qualitative palettes take the Okabe–Ito hues, each kept at 3:1 or more against
 (WCAG 2.2 non-text contrast), and the default light palette's least separated pair under simulated
 protan, deutan and tritan vision is ΔE 17. Every role also has its own marker shape and dash, so no
 record state is told apart by colour alone; the print theme is greys only.
+
+`crates/mantra-plot-spec/tests/theme.rs` holds the built-in themes to WCAG 2.2 contrast (text, notes,
+footer and strip text at least 4.5:1; the axis and every qualitative colour at least 3:1 against the
+background), to a least CIE ΔE*ab of 15 between palette colours under normal vision and Machado et
+al.'s (2009) simulated protanopia, deuteranopia and tritanopia, and to distinct marker shapes for every
+record state; `validation/plotting` recomputes the same quantities independently in Python and
+tabulates them.
 
 Resolution is a chain of JSON merge patches (RFC 7396) over a base theme: built-in → project →
 plotset → plot → export settings (`mantra plot render --theme NAME|FILE --theme-patch P ...`). The

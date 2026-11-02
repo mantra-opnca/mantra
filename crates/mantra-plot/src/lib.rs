@@ -8,9 +8,13 @@
 
 pub mod comparison;
 pub mod diagnostics;
+pub mod distribution;
 pub mod fit;
 pub mod simulation;
+pub mod source;
+pub mod stat;
 pub mod timeline;
+pub mod uncertainty;
 
 pub use mantra_plot_spec::*;
 

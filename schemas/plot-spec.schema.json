@@ -51,6 +51,83 @@
       ],
       "type": "object"
     },
+    "ColorScale": {
+      "description": "The scale a `fill` aesthetic is read on: continuous values through a sequential or diverging\npalette (a colour bar), or categories through the qualitative palette.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "continuous",
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            },
+            "limits": {
+              "description": "Declared limits; absent is the data's range.",
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "midpoint": {
+              "description": "The value at a diverging palette's middle colour.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "palette": {
+              "$ref": "#/$defs/PaletteKind"
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "label",
+            "palette"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "discrete",
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            },
+            "levels": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "label",
+            "levels"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "Column": {
       "additionalProperties": false,
       "properties": {
@@ -543,6 +620,20 @@
             "line"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A closed region through (x, y) in row order, one per `group` (a violin, a ridge).",
+          "properties": {
+            "kind": {
+              "const": "polygon",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -625,6 +716,17 @@
           "description": "The legend's name for the layer.",
           "type": "string"
         },
+        "position": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PositionRecord"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The position adjustment its offsets record (`jitter` with its seed and width, `dodge`)."
+        },
         "role": {
           "$ref": "#/$defs/SeriesRole"
         },
@@ -651,6 +753,13 @@
       "additionalProperties": false,
       "description": "Which columns a layer reads for each position. Only the ones its geometry uses are set.",
       "properties": {
+        "fill": {
+          "description": "The column a mark's fill colour is read from, on the figure's `fill` scale.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "group": {
           "description": "Rows with the same group value form one line, step or ribbon.",
           "type": [
@@ -665,6 +774,13 @@
           ]
         },
         "x": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "x_offset": {
+          "description": "Offsets added to x and y: a position adjustment (jitter, dodge), in data units on a\ncontinuous scale and in band widths on a discrete one. They move marks, never values.",
           "type": [
             "string",
             "null"
@@ -694,6 +810,12 @@
             "null"
           ]
         },
+        "y_offset": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "yend": {
           "type": [
             "string",
@@ -714,6 +836,13 @@
         }
       },
       "type": "object"
+    },
+    "PaletteKind": {
+      "enum": [
+        "sequential",
+        "diverging"
+      ],
+      "type": "string"
     },
     "PanelKey": {
       "description": "One panel: a level of each facet variable, in the facet's variable order. The unfaceted\nfigure has one panel with no levels.",
@@ -746,6 +875,24 @@
       "required": [
         "panel",
         "text"
+      ],
+      "type": "object"
+    },
+    "PositionRecord": {
+      "additionalProperties": false,
+      "description": "A position adjustment: how a layer's offsets were made. Never a statistic.",
+      "properties": {
+        "kind": {
+          "description": "`jitter`, `dodge`, `stack`, `beeswarm`.",
+          "type": "string"
+        },
+        "parameters": {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind"
       ],
       "type": "object"
     },
@@ -1240,6 +1387,17 @@
           "type": "null"
         }
       ]
+    },
+    "fill": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ColorScale"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The scale of any layer's `fill` aesthetic."
     },
     "layers": {
       "items": {

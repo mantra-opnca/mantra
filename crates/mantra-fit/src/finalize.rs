@@ -886,8 +886,13 @@ pub(crate) fn finalize_result(
         policy,
         &population_evaluation,
         &diag_config,
-    )
-    .ok();
+    );
+    // Issue #87: a fit whose diagnostics failed says why, so a reader (a residual plot) names the
+    // reason instead of finding nothing.
+    let (diagnostics, diagnostics_unavailable) = match diagnostics {
+        Ok(report) => (Some(report), None),
+        Err(error) => (None, Some(error.to_string())),
+    };
     let held = model.held_parameter_request();
     let likelihood = population_evaluation.objective_value()?;
     // A maximum a posteriori fit (issue #202): the objective it minimized is the likelihood plus
@@ -918,6 +923,7 @@ pub(crate) fn finalize_result(
         uncertainty: None,
         boundary_diagnostics,
         diagnostics,
+        diagnostics_unavailable,
         population_evaluation,
         held,
         laplace_gradient_backend: None,

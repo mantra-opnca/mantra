@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="480" viewBox="0 0 720 480" role="img" aria-labelledby="figure-title figure-desc" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+  <title id="figure-title">Simulated trajectories</title>
+  <desc id="figure-desc">Simulated trajectories. analysis simulated_trajectories. x: Time; y: Prediction. layers: simulated trajectory (simulated, line, 120 rows)</desc>
+  <metadata id="mantra-provenance"><![CDATA[{"figure_digest":"sha256:44225c94d016e548917d588a28e2e5bbf2af0e6e93610a29e74aafb1741f0682","figure_id":null,"footer":"Simulated trajectories [simulated_trajectories] · model oral-one-compartment 0b1283cddfbd","provenance":{"builder":{"name":"mantra-plot::simulated_trajectories","version":"0.1.0"},"model_id":"oral-one-compartment","model_semantic_hash":"0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285","sources":[{"digest":"sha256:c6b398618bb1c136321ac7e0720368d5fe798b1909897bb323429cc05456c849","kind":"simulation_report"}]},"rendered_notes":[],"renderer":{"name":"mantra-plot-render","version":"0.1.0"},"schema":"mantra.rendered-figure/v1alpha1","settings":{"dpi":192.0,"font":"DejaVu Sans","height":480.0,"width":720.0},"status":null,"theme":{"base":"light","digest":"sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976","name":"light","patches":[]}}]]></metadata>
+  <defs>
+    <clipPath id="clip-0"><rect x="46.68" y="41" width="497.97" height="370.6"/></clipPath>
+  </defs>
+  <rect x="0" y="0" width="720" height="480" fill="#FFFFFF"/>
+  <text x="14" y="27.92" font-size="15" fill="#1A1A1A" font-weight="bold">Simulated trajectories</text>
+  <g id="panel-all" class="panel">
+    <rect x="46.68" y="41" width="497.97" height="370.6" fill="#FFFFFF"/>
+    <path d="M59.68 41 L59.68 411.6 M156 41 L156 411.6 M252.32 41 L252.32 411.6 M348.64 41 L348.64 411.6 M444.96 41 L444.96 411.6 M541.28 41 L541.28 411.6 M46.68 394.77 L544.65 394.77 M46.68 363.28 L544.65 363.28 M46.68 331.79 L544.65 331.79 M46.68 300.3 L544.65 300.3 M46.68 268.8 L544.65 268.8 M46.68 237.31 L544.65 237.31 M46.68 205.82 L544.65 205.82 M46.68 174.33 L544.65 174.33 M46.68 142.84 L544.65 142.84 M46.68 111.35 L544.65 111.35 M46.68 79.86 L544.65 79.86 M46.68 48.37 L544.65 48.37" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-all" class="data" clip-path="url(#clip-0)">
+      <g id="layer-l0-all" class="layer role-simulated" data-layer="l0" data-table="t0">
+        <title>simulated trajectory</title>
+        <path d="M69.32 145.63 L78.95 57.85 L98.21 61.82 L136.74 187.28 L213.79 327.14 L522.01 394.03" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-opacity="0.35" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M69.32 159.18 L78.95 80.95 L98.21 91.66 L136.74 211.09 L213.79 337.13 L522.01 394.22" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-opacity="0.35" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M69.32 147.33 L78.95 69.25 L98.21 101.76 L136.74 258.47 L213.79 373.39 L522.01 394.75" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-opacity="0.35" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M69.32 159.68 L78.95 76.68 L98.21 80.01 L136.74 197.91 L213.79 330.08 L522.01 394.04" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-opacity="0.35" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M69.32 164.01 L78.95 90.14 L98.21 103.54 L136.74 218.7 L213.79 338.84 L522.01 394.21" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-opacity="0.35" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M69.32 297.19 L78.95 241.9 L98.21 203.12 L136.74 231.67 L213.79 319.02 L522.01 392.28" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-opacity="0.35" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M69.32 293.42 L78.95 264.04 L98.21 269.49 L136.74 310.9 L213.79 359.77 L522.01 393.71" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-opacity="0.35" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M69.32 259.38 L78.95 221.29 L98.21 227.67 L136.74 278.2 L213.79 341.14 L522.01 392.37" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-opacity="0.35" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M69.32 323.8 L78.95 281.17 L98.21 245.79 L136.74 255.05 L213.79 314.63 L522.01 388.43" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-opacity="0.35" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M69.32 312.59 L78.95 259.75 L98.21 208.23 L136.74 200.69 L213.79 257.82 L522.01 369.99" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-opacity="0.35" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M69.32 241.23 L78.95 186.25 L98.21 182.14 L136.74 245.96 L213.79 330.49 L522.01 392.57" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-opacity="0.35" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M69.32 309.98 L78.95 250.37 L98.21 185.35 L136.74 174.45 L213.79 272.69 L522.01 392.57" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-opacity="0.35" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M69.32 261.63 L78.95 196.11 L98.21 157.97 L136.74 185.09 L213.79 260.39 L522.01 373.22" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-opacity="0.35" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M69.32 232.4 L78.95 159.17 L98.21 124.67 L136.74 163.99 L213.79 250.7 L522.01 373.51" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-opacity="0.35" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M69.32 214 L78.95 135.12 L98.21 109.19 L136.74 181.85 L213.79 299.33 L522.01 391.13" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-opacity="0.35" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M69.32 318.21 L78.95 279.15 L98.21 258.73 L136.74 289.4 L213.79 351.14 L522.01 393.73" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-opacity="0.35" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M69.32 294.67 L78.95 236.55 L98.21 193.89 L136.74 222.65 L213.79 317.48 L522.01 392.79" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-opacity="0.35" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M69.32 174.35 L78.95 90.56 L98.21 74.59 L136.74 156.38 L213.79 278.33 L522.01 388.26" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-opacity="0.35" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M69.32 305.96 L78.95 255.36 L98.21 217.48 L136.74 234.1 L213.79 303.42 L522.01 387.04" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-opacity="0.35" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M69.32 216.71 L78.95 151.89 L98.21 145.36 L136.74 218.41 L213.79 317.23 L522.01 391.92" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-opacity="0.35" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+    </g>
+    <path d="M46.68 41 L46.68 411.6 L544.65 411.6" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="59.68" y="426.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
+    <text x="156" y="426.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">5</text>
+    <text x="252.32" y="426.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">10</text>
+    <text x="348.64" y="426.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">15</text>
+    <text x="444.96" y="426.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">20</text>
+    <text x="541.28" y="426.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">25</text>
+    <text x="39.68" y="398.18" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="39.68" y="366.69" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.5</text>
+    <text x="39.68" y="335.2" font-size="10.5" fill="#1A1A1A" text-anchor="end">1.0</text>
+    <text x="39.68" y="303.71" font-size="10.5" fill="#1A1A1A" text-anchor="end">1.5</text>
+    <text x="39.68" y="272.22" font-size="10.5" fill="#1A1A1A" text-anchor="end">2.0</text>
+    <text x="39.68" y="240.73" font-size="10.5" fill="#1A1A1A" text-anchor="end">2.5</text>
+    <text x="39.68" y="209.24" font-size="10.5" fill="#1A1A1A" text-anchor="end">3.0</text>
+    <text x="39.68" y="177.75" font-size="10.5" fill="#1A1A1A" text-anchor="end">3.5</text>
+    <text x="39.68" y="146.26" font-size="10.5" fill="#1A1A1A" text-anchor="end">4.0</text>
+    <text x="39.68" y="114.77" font-size="10.5" fill="#1A1A1A" text-anchor="end">4.5</text>
+    <text x="39.68" y="83.28" font-size="10.5" fill="#1A1A1A" text-anchor="end">5.0</text>
+    <text x="39.68" y="51.78" font-size="10.5" fill="#1A1A1A" text-anchor="end">5.5</text>
+    <path d="M59.68 411.6 L59.68 415.6 M156 411.6 L156 415.6 M252.32 411.6 L252.32 415.6 M348.64 411.6 L348.64 415.6 M444.96 411.6 L444.96 415.6 M541.28 411.6 L541.28 415.6 M42.68 394.77 L46.68 394.77 M42.68 363.28 L46.68 363.28 M42.68 331.79 L46.68 331.79 M42.68 300.3 L46.68 300.3 M42.68 268.8 L46.68 268.8 M42.68 237.31 L46.68 237.31 M42.68 205.82 L46.68 205.82 M42.68 174.33 L46.68 174.33 M42.68 142.84 L46.68 142.84 M42.68 111.35 L46.68 111.35 M42.68 79.86 L46.68 79.86 M42.68 48.37 L46.68 48.37" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+  </g>
+  <text x="295.66" y="444.39" font-size="12" fill="#1A1A1A" text-anchor="middle">Time</text>
+  <text x="25.14" y="226.3" font-size="12" fill="#1A1A1A" text-anchor="middle" transform="rotate(-90 25.14 226.3)">Prediction</text>
+  <g id="legend" class="legend">
+    <title>legend</title>
+    <path d="M560.65 47.64 L580.65 47.64" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-opacity="0.35" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="586.65" y="51.21" font-size="11" fill="#1A1A1A">simulated trajectory</text>
+  </g>
+  <g id="footer" class="footer">
+    <title>figure provenance</title>
+    <text x="14" y="462.2" font-size="9" fill="#555555">Simulated trajectories [simulated_trajectories] · model oral-one-compartment 0b1283cddfbd</text>
+  </g>
+</svg>

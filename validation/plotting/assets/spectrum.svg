@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="480" viewBox="0 0 720 480" role="img" aria-labelledby="figure-title figure-desc" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+  <title id="figure-title">full observed Laplace Hessian · declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky</title>
+  <desc id="figure-desc">full observed Laplace Hessian · declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky. analysis metric_spectrum. x: index (sorted); y: eigenvalue. layers: run-20261101170310 (eigenvalue, point, 11 rows); run-20261101170310 null cutoff (other, line, 2 rows). notes: null cutoff 1e-10 of the largest eigenvalue; run-20261101170310: 0 of 11 at or below the cutoff 9.145e-8; positive definite</desc>
+  <metadata id="mantra-provenance"><![CDATA[{"figure_digest":"sha256:c03ac1338c85c6d12cea242cd56659f7e42351c749bc40168f56c0183102fc0f","figure_id":null,"footer":"full observed Laplace Hessian · declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky [metric_spectrum] · model 9d59519220c1 · run run-20261101170310","provenance":{"builder":{"name":"mantra-plot::metric_spectrum","version":"0.1.0"},"bundle_id":"run-20261101170310","model_semantic_hash":"9d59519220c15581a7295c7bdc5d34974fe693c9797e5537c25180b764f0521b","run_id":"run-20261101170310","sources":[{"digest":"sha256:0d0fa2cb853c0c0014ba0d54d58699c7f76d4e821b8682da7be28d197a464232","id":"run-20261101170310","kind":"run_bundle:parameter_uncertainty_report"}]},"rendered_notes":[],"renderer":{"name":"mantra-plot-render","version":"0.1.0"},"schema":"mantra.rendered-figure/v1alpha1","settings":{"dpi":192.0,"font":"DejaVu Sans","height":480.0,"width":720.0},"status":null,"theme":{"base":"light","digest":"sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976","name":"light","patches":[]}}]]></metadata>
+  <defs>
+    <clipPath id="clip-0"><rect x="63.61" y="60.5" width="413.12" height="305.95"/></clipPath>
+  </defs>
+  <rect x="0" y="0" width="720" height="480" fill="#FFFFFF"/>
+  <text x="14" y="27.92" font-size="15" fill="#1A1A1A" font-weight="bold">full observed Laplace Hessian · declared fixed-effect domains; declared residual domains;</text>
+  <text x="14" y="47.42" font-size="15" fill="#1A1A1A" font-weight="bold">Omega row-major log-Cholesky</text>
+  <g id="panel-all" class="panel">
+    <rect x="63.61" y="60.5" width="413.12" height="305.95" fill="#FFFFFF"/>
+    <path d="M82.39 60.5 L82.39 366.45 M157.5 60.5 L157.5 366.45 M232.61 60.5 L232.61 366.45 M307.73 60.5 L307.73 366.45 M382.84 60.5 L382.84 366.45 M457.95 60.5 L457.95 366.45 M63.61 323.65 L476.73 323.65 M63.61 268.02 L476.73 268.02 M63.61 212.4 L476.73 212.4 M63.61 156.77 L476.73 156.77 M63.61 101.14 L476.73 101.14" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-all" class="data" clip-path="url(#clip-0)">
+      <g id="layer-l0-all" class="layer role-eigenvalue" data-layer="l0" data-table="t0">
+        <title>run-20261101170310</title>
+        <path d="M 79.39 74.41 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#0072B2" data-row="0"/>
+        <path d="M 116.94 88.59 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#0072B2" data-row="1"/>
+        <path d="M 154.5 101.97 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#0072B2" data-row="2"/>
+        <path d="M 192.06 108.26 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#0072B2" data-row="3"/>
+        <path d="M 229.61 120.95 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#0072B2" data-row="4"/>
+        <path d="M 267.17 122.77 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#0072B2" data-row="5"/>
+        <path d="M 304.73 126.69 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#0072B2" data-row="6"/>
+        <path d="M 342.28 128.29 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#0072B2" data-row="7"/>
+        <path d="M 379.84 132.34 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#0072B2" data-row="8"/>
+        <path d="M 417.39 135.03 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#0072B2" data-row="9"/>
+        <path d="M 454.95 135.16 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#0072B2" data-row="10"/>
+      </g>
+      <g id="layer-l1-all" class="layer role-other" data-layer="l1" data-table="t1">
+        <title>run-20261101170310 null cutoff</title>
+        <path d="M82.39 352.54 L457.95 352.54" fill="none" stroke="#009E73" stroke-width="1.6" stroke-dasharray="6.4 3.2 1.6 3.2" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+    </g>
+    <path d="M63.61 60.5 L63.61 366.45 L476.73 366.45" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="82.39" y="381.2" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
+    <text x="157.5" y="381.2" font-size="10.5" fill="#1A1A1A" text-anchor="middle">2</text>
+    <text x="232.61" y="381.2" font-size="10.5" fill="#1A1A1A" text-anchor="middle">4</text>
+    <text x="307.73" y="381.2" font-size="10.5" fill="#1A1A1A" text-anchor="middle">6</text>
+    <text x="382.84" y="381.2" font-size="10.5" fill="#1A1A1A" text-anchor="middle">8</text>
+    <text x="457.95" y="381.2" font-size="10.5" fill="#1A1A1A" text-anchor="middle">10</text>
+    <text x="56.61" y="327.06" font-size="10.5" fill="#1A1A1A" text-anchor="end">1e-6</text>
+    <text x="56.61" y="271.43" font-size="10.5" fill="#1A1A1A" text-anchor="end">1e-4</text>
+    <text x="56.61" y="215.81" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.01</text>
+    <text x="56.61" y="160.18" font-size="10.5" fill="#1A1A1A" text-anchor="end">1</text>
+    <text x="56.61" y="104.55" font-size="10.5" fill="#1A1A1A" text-anchor="end">100</text>
+    <path d="M82.39 366.45 L82.39 370.45 M157.5 366.45 L157.5 370.45 M232.61 366.45 L232.61 370.45 M307.73 366.45 L307.73 370.45 M382.84 366.45 L382.84 370.45 M457.95 366.45 L457.95 370.45 M59.61 323.65 L63.61 323.65 M59.61 268.02 L63.61 268.02 M59.61 212.4 L63.61 212.4 M59.61 156.77 L63.61 156.77 M59.61 101.14 L63.61 101.14" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+  </g>
+  <text x="270.17" y="399.24" font-size="12" fill="#1A1A1A" text-anchor="middle">index (sorted)</text>
+  <text x="25.14" y="213.48" font-size="12" fill="#1A1A1A" text-anchor="middle" transform="rotate(-90 25.14 213.48)">eigenvalue</text>
+  <g id="legend" class="legend">
+    <title>legend</title>
+    <path d="M 499.73 67.14 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#0072B2"/>
+    <text x="518.73" y="70.71" font-size="11" fill="#1A1A1A">run-20261101170310</text>
+    <path d="M492.73 85.84 L512.73 85.84" fill="none" stroke="#009E73" stroke-width="1.6" stroke-dasharray="6.4 3.2 1.6 3.2" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="518.73" y="89.41" font-size="11" fill="#1A1A1A">run-20261101170310 null cutoff</text>
+  </g>
+  <g id="notes" class="notes">
+    <title>notes</title>
+    <text x="14" y="418.58" font-size="10" fill="#555555">null cutoff 1e-10 of the largest eigenvalue</text>
+    <text x="14" y="432.08" font-size="10" fill="#555555">run-20261101170310: 0 of 11 at or below the cutoff 9.145e-8; positive definite</text>
+  </g>
+  <g id="footer" class="footer">
+    <title>figure provenance</title>
+    <text x="14" y="450.05" font-size="9" fill="#555555">full observed Laplace Hessian · declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky [metric_spectrum] · model</text>
+    <text x="14" y="462.2" font-size="9" fill="#555555">9d59519220c1 · run run-20261101170310</text>
+  </g>
+</svg>
