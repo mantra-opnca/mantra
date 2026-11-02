@@ -201,6 +201,11 @@ pub struct FitResult {
     /// fit without one, whose result is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub population_prior: Option<Box<crate::population_prior::PopulationPriorRecord>>,
+    /// The objective decomposed into each endpoint's data term and the shared terms at the
+    /// initial point, every accepted point and the final point, with the change between them
+    /// (issue #225). Absent on a result written before it existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective_decomposition: Option<Box<crate::objective_trace::FitObjectiveDecomposition>>,
 }
 
 /// What a request for lanes amounted to (issue #17). Lanes change how a kernel pass is computed

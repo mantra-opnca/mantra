@@ -569,6 +569,13 @@ pub(crate) fn run(
             None,
             population_prior.as_ref(),
         )?;
+        // A population search accepts no steps from a point: its path is its start and its
+        // reported point (issue #225).
+        crate::objective_trace::close_without_steps(
+            crate::objective_trace::initial_point_of(initial, population, policy, config),
+            &mut result,
+            crate::objective_trace::TraceKind::PopulationSearch,
+        );
         report.block_evaluations = mantra_information::block_evaluations::report(
             &collector,
             mantra_information::BlockKind::Subject,
@@ -668,6 +675,13 @@ pub(crate) fn run(
             None,
             population_prior.as_ref(),
         )?;
+        // A population search accepts no steps from a point: its path is its start and its
+        // reported point (issue #225).
+        crate::objective_trace::close_without_steps(
+            crate::objective_trace::initial_point_of(initial, population, policy, config),
+            &mut result,
+            crate::objective_trace::TraceKind::PopulationSearch,
+        );
         result.boundary_diagnostics.insert(
             0,
             format!(

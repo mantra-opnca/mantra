@@ -434,6 +434,10 @@ pub struct OccasionFitResult {
     /// `multistart` on a structured plan); omitted for every other fit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub global_search: Option<Box<crate::global_search::GlobalSearchReport>>,
+    /// The objective decomposed at the start, at every accepted point and at the final point
+    /// (issue #225). Absent on a result written before it existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective_decomposition: Option<Box<crate::objective_trace::FitObjectiveDecomposition>>,
 }
 
 struct Derivatives {
@@ -693,6 +697,8 @@ pub(crate) struct OccasionProblem<'a> {
     evaluations: BlockEvaluations,
     /// The fit's population prior (issue #202), bound to the occasion chart.
     prior: Option<crate::run_context::RunPopulationPrior>,
+    /// The objective decomposed at the start and at every committed point (issue #225).
+    decompositions: crate::objective_trace::AcceptedDecompositions,
 }
 
 pub(crate) struct OccasionCandidate {
@@ -820,7 +826,15 @@ impl<'a> OccasionProblem<'a> {
             ProblemMetric::Identity => (identity_metric(point.len()), identity_metric(point.len())),
         };
         let logdet_curvature = vec![vec![0.0; point.len()]; point.len()];
+        let start_prior = match &prior {
+            Some(prior) => Some(prior.value_at(&model)?),
+            None => None,
+        };
+        let decompositions = crate::objective_trace::AcceptedDecompositions::new(
+            crate::objective_trace::occasion_point(&evaluation, start_prior, true),
+        );
         Ok(Self {
+            decompositions,
             population,
             policy,
             config,
@@ -1023,10 +1037,14 @@ impl TrustRegionProblem for OccasionProblem<'_> {
             self.objective = previous.objective;
             self.evaluation = previous.evaluation;
             self.cache = previous_cache;
+        } else {
+            let point = self.point_decomposition(false);
+            self.decompositions.accept(point);
         }
         refreshed
     }
     fn record(&mut self, entry: FitIteration) {
+        self.decompositions.label(&entry);
         self.trace.push(crate::run_context::stamped(entry));
     }
     fn block_curvatures(&self) -> Vec<mantra_engine::prior_whitened_curvature::BlockCurvature> {
@@ -1036,6 +1054,20 @@ impl TrustRegionProblem for OccasionProblem<'_> {
             &self.evaluation,
             self.policy.generic_ode_solver,
         )
+    }
+}
+
+impl OccasionProblem<'_> {
+    /// The current point decomposed, with the population prior's term (issue #225).
+    fn point_decomposition(
+        &self,
+        with_units: bool,
+    ) -> Option<crate::objective_trace::PointDecomposition> {
+        let prior = match &self.prior {
+            Some(prior) => Some(prior.value_at(&self.model).ok()?),
+            None => None,
+        };
+        crate::objective_trace::occasion_point(&self.evaluation, prior, with_units)
     }
 }
 
@@ -1163,6 +1195,7 @@ fn fit_occasion_in_region(
     // stopping along the CL-Omega valley at start-dependent objectives).
     let outcome = drive(&mut problem, driver, fit)?;
     let converged = outcome.converged;
+    let final_point = problem.point_decomposition(true);
     let OccasionProblem {
         model,
         objective: current_obj,
@@ -1171,8 +1204,14 @@ fn fit_occasion_in_region(
         trace,
         evaluations,
         prior,
+        decompositions,
         ..
     } = problem;
+    let objective_decomposition = Some(Box::new(decompositions.finish(
+        "LaplaceContinuous",
+        crate::objective_trace::TraceKind::OptimizerIterations,
+        final_point,
+    )));
     // A maximum a posteriori fit (issue #202): the objective's parts, and the prior's record.
     let population_prior = match &prior {
         Some(prior) => {
@@ -1336,6 +1375,7 @@ default; omega/pi fallback step {fallback_step:e})"
         )
     });
     let mut result = OccasionFitResult {
+        objective_decomposition,
         optimizer: format!(
             "{}[occasion; {}]",
             driver.optimizer().name(),

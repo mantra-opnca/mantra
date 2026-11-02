@@ -1348,6 +1348,9 @@ impl TrustRegionProblem for RtrProblem<'_> {
     }
     fn reevaluate_cold(&mut self) -> Result<bool> {
         let trial = self.run.cold_trial()?;
+        self.run
+            .decompositions
+            .next_is(crate::objective_trace::AcceptanceCause::ColdReevaluation);
         let previous = self.run.adopt(trial);
         // The point is unchanged, so the curvature monitor, which judges a step, sees nothing.
         let refreshed = self.derivatives().and_then(|(gradient, hessian_action)| {

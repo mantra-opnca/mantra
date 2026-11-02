@@ -872,6 +872,15 @@ fn finish(
     let (conditional_modes, conditional_hessian_audit) =
         conditional_report(episode, &plan, &mut boundary_diagnostics);
     FirstOrderFitResult {
+        // A Gaussian law of each subject's records jointly: its covariance couples records across
+        // endpoints, so the law has no endpoint terms (issue #225).
+        objective_decomposition: Some(Box::new(
+            crate::objective_trace::FitObjectiveDecomposition::unavailable(
+                episode.law.objective_name(),
+                mantra_engine::objective_decomposition::UnavailableReason::JointGaussianLaw,
+                "the law's covariance couples each subject's records across endpoints",
+            ),
+        )),
         optimizer: OptimizerKind::FullFisherRaoTrustRegion.name().into(),
         metric: format!(
             "{} ({} variant) of the {} law, unmodified where it factors with full rank, else \

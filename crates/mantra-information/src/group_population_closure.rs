@@ -106,6 +106,11 @@ pub struct GroupLaplaceClosure {
     pub posterior_variance: Vec<f64>,
     pub conditional_nll: f64,
     pub laplace_nll: f64,
+    /// `laplace_nll` decomposed into the members' endpoint terms, the priors at the level each
+    /// is added and the unit's Laplace correction (issue #225). Absent where it was not recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective_decomposition:
+        Option<Box<mantra_engine::objective_decomposition::SubjectObjectiveDecomposition>>,
     pub conditional_gradient: Vec<f64>,
     pub conditional_hessian: Vec<Vec<f64>>,
     /// `0.5 * d(logdet H_xx,g)/d(theta)`, from a central-finite-difference re-solve of the
@@ -230,6 +235,7 @@ fn group_laplace_closure(
         posterior_variance: mode_result.posterior_variance,
         conditional_nll: mode_result.conditional_nll,
         laplace_nll: mode_result.laplace_nll,
+        objective_decomposition: mode_result.objective_decomposition.clone(),
         conditional_gradient: elimination.gradient,
         conditional_hessian: elimination.hessian,
         logdet_gradient,

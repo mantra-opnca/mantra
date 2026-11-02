@@ -150,4 +150,8 @@ pub struct IterativeTwoStageFitResult {
     /// prior, and `objective` is that sum. Omitted for every stage without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub population_prior: Option<Box<crate::population_prior::PopulationPriorRecord>>,
+    /// The declared objective decomposed at the start, at every iterate the stage adopted and at
+    /// its last (issue #225). Absent on a result written before it existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective_decomposition: Option<Box<crate::objective_trace::FitObjectiveDecomposition>>,
 }

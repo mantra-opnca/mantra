@@ -649,6 +649,20 @@ impl AnyFitResult {
         each!(self, r => r.converged)
     }
 
+    /// The objective decomposed along the fit's path (issue #225); `None` for a result written
+    /// before it existed.
+    pub fn objective_decomposition(
+        &self,
+    ) -> Option<&crate::objective_trace::FitObjectiveDecomposition> {
+        each!(self, r => r.objective_decomposition.as_deref())
+    }
+
+    pub(crate) fn objective_decomposition_mut(
+        &mut self,
+    ) -> Option<&mut crate::objective_trace::FitObjectiveDecomposition> {
+        each!(self, r => r.objective_decomposition.as_deref_mut())
+    }
+
     pub fn stopped_at_noise_floor(&self) -> bool {
         each!(self, r => r.stopped_at_noise_floor)
     }

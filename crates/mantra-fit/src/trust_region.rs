@@ -505,6 +505,18 @@ pub(crate) trait LatentClosure {
         cache: &Self::Cache,
         config: &FitConfig,
     ) -> Result<Vec<Vec<f64>>>;
+    /// The closure's evaluation units (a group, a chain's root unit) by label in the order the
+    /// objective sums them, each with its decomposition (issue #225), and the subjects in them.
+    /// Empty for a closure that records none.
+    fn units(
+        _closure: &Self::Closure,
+    ) -> Vec<(
+        String,
+        Option<&mantra_engine::objective_decomposition::SubjectObjectiveDecomposition>,
+        usize,
+    )> {
+        Vec::new()
+    }
 }
 
 /// What a Laplace closure differentiates exactly and what it does not: the gradient is the whole
@@ -574,9 +586,40 @@ pub(crate) struct LatentClosureProblem<'a, S: LatentClosure> {
     /// Closure evaluations the fit asked for: the start and every trial, refused, failed or
     /// adopted (issue #315: a stage's cost).
     pub(crate) closure_evaluations: usize,
+    /// The objective decomposed at the start and at every committed point (issue #225).
+    pub(crate) decompositions: crate::objective_trace::AcceptedDecompositions,
 }
 
 impl<'a, S: LatentClosure> LatentClosureProblem<'a, S> {
+    /// The current point decomposed over the closure's units, with the population prior's term
+    /// (issue #225); `None` where the closure records no decompositions.
+    pub(crate) fn point_decomposition(
+        &self,
+        with_units: bool,
+    ) -> Option<crate::objective_trace::PointDecomposition> {
+        let units = S::units(&self.closure);
+        if units.is_empty() {
+            return None;
+        }
+        let subjects = units.iter().map(|(_, _, members)| members).sum();
+        let population = mantra_engine::objective_decomposition::population_decomposition(
+            &self.model,
+            "LaplaceContinuous",
+            units.iter().map(|(_, d, _)| *d),
+            &[],
+            Some(S::objective(&self.closure)),
+            mantra_types::ReductionOrder::OrderedLeftFold,
+            subjects,
+            0,
+        )
+        .ok()?;
+        crate::objective_trace::point_of(
+            Some(&population),
+            units.into_iter().map(|(name, d, _)| (name, d)).collect(),
+            self.prior.is_some().then_some(self.prior_value),
+            with_units,
+        )
+    }
     /// The problem at its start point. `metric_config` is the fit's configuration where the
     /// problem carries the expected-information metric, `None` for the identity.
     pub(crate) fn start(
@@ -600,7 +643,7 @@ impl<'a, S: LatentClosure> LatentClosureProblem<'a, S> {
         let d = derivatives.gradient.len();
         let (metric, metric_factor) =
             metric_at(structure, metric_config, &model, &cache, &prior, &point)?;
-        Ok(Self {
+        let mut problem = Self {
             structure,
             metric_config,
             model,
@@ -617,7 +660,11 @@ impl<'a, S: LatentClosure> LatentClosureProblem<'a, S> {
             prior,
             prior_value,
             closure_evaluations: 1,
-        })
+            decompositions: Default::default(),
+        };
+        problem.decompositions =
+            crate::objective_trace::AcceptedDecompositions::new(problem.point_decomposition(true));
+        Ok(problem)
     }
 
     /// The fit's population-prior record at the current point (issue #202); `None` without one.
@@ -777,9 +824,12 @@ impl<S: LatentClosure> TrustRegionProblem for LatentClosureProblem<'_, S> {
             .collect();
         sr1_update(&mut self.logdet_curvature, &step, &logdet_change);
         self.derivatives = next;
+        let point = self.point_decomposition(false);
+        self.decompositions.accept(point);
         Ok(())
     }
     fn record(&mut self, entry: FitIteration) {
+        self.decompositions.label(&entry);
         self.trace.push(stamped(entry));
     }
     fn block_curvatures(&self) -> Vec<BlockCurvature> {

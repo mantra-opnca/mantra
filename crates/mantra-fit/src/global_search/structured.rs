@@ -427,6 +427,11 @@ pub(crate) fn run_structured(
     };
     let Some(polish) = request.polish.clone() else {
         let mut result = at_best(&report, outcome.converged)?;
+        // The structure's fitter took no step from the best candidate: a population search's
+        // path is the point it reports (issue #225).
+        if let Some(d) = result.objective_decomposition_mut() {
+            d.trace_kind = crate::objective_trace::TraceKind::PopulationSearch;
+        }
         report.block_evaluations = mantra_information::block_evaluations::report(
             &collector,
             block_kind(structure),
@@ -513,6 +518,9 @@ pub(crate) fn run_structured(
     let Some(reported) = reported else {
         // Every polish fit failed: the search's own point is reported, unconverged.
         let mut result = at_best(&report, false)?;
+        if let Some(d) = result.objective_decomposition_mut() {
+            d.trace_kind = crate::objective_trace::TraceKind::PopulationSearch;
+        }
         let text = format!(
             "{}; every one of the {} polish fits ({}) failed, so the search's best candidate is \
              reported and the fit is not converged",

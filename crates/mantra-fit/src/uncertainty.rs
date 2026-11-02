@@ -1496,6 +1496,7 @@ mod tests {
             saddle_audit: None,
             global_search: None,
             population_prior: None,
+            objective_decomposition: None,
         };
         let request = ParameterUncertaintyRequest {
             metric_operator: MetricOperator::ExpectedBlockProductInformation,
@@ -1590,6 +1591,7 @@ mod tests {
             saddle_audit: None,
             global_search: None,
             population_prior: None,
+            objective_decomposition: None,
         };
         let request = ParameterUncertaintyRequest {
             metric_operator: MetricOperator::ExpectedBlockProductInformation,

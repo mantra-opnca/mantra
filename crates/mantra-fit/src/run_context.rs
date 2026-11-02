@@ -101,6 +101,8 @@ pub(crate) struct FitRunContext<'a> {
     /// Whether the current episode continues the run from a point the saddle audit moved to,
     /// rather than from the fit's start point (issue #286).
     resumed: bool,
+    /// The objective decomposed at the start and at every point the run adopted (issue #225).
+    pub(crate) decompositions: crate::objective_trace::AcceptedDecompositions,
 }
 
 impl<'a> FitRunContext<'a> {
@@ -170,7 +172,15 @@ impl<'a> FitRunContext<'a> {
             )));
         }
 
+        let decompositions = crate::objective_trace::AcceptedDecompositions::new(
+            crate::objective_trace::single_level_point(
+                &evaluation,
+                prior.as_ref().map(|_| population_prior),
+                true,
+            ),
+        );
         Ok(Self {
+            decompositions,
             population,
             policy,
             config,
@@ -236,6 +246,18 @@ impl<'a> FitRunContext<'a> {
         self.objective = trial.objective;
         self.evaluation = trial.evaluation;
         self.population_prior = trial.population_prior;
+        self.record_point();
+    }
+
+    /// Records the current point as one the run accepted (issue #225).
+    fn record_point(&mut self) {
+        let prior = self.prior.as_ref().map(|_| self.population_prior);
+        self.decompositions
+            .accept(crate::objective_trace::single_level_point(
+                &self.evaluation,
+                prior,
+                false,
+            ));
     }
 
     /// [`Self::gradient`] at a model that has been accepted but not yet adopted as current.
@@ -406,12 +428,14 @@ impl<'a> FitRunContext<'a> {
         };
         self.cache.record_from_population(&self.evaluation);
         self.record_current_failures_and_refresh_population();
+        self.record_point();
         previous
     }
 
     /// Undoes [`Self::adopt`]: the run is at the point it had, with the caches and exclusions it
     /// had there, so the next trial is evaluated exactly as if the adopted one had been rejected.
     pub(crate) fn restore(&mut self, previous: PreviousPoint) {
+        self.decompositions.revert();
         self.model = previous.model;
         self.evaluation = previous.evaluation;
         self.objective = previous.objective;
@@ -555,6 +579,7 @@ impl<'a> FitRunContext<'a> {
             iteration: entry.iteration + self.iteration_offset,
             ..entry
         };
+        self.decompositions.label(&entry);
         self.trace.push(stamped(entry));
     }
 
@@ -646,6 +671,7 @@ impl<'a> FitRunContext<'a> {
         resolution_stop: Option<crate::acceptance::ResolutionStop>,
     ) -> Result<FitResult> {
         let stopped = self.stopped_at_accepted_point;
+        let decompositions = self.decompositions;
         let mut result = with_noise_floor_stop(
             finalize_result(
                 method,
@@ -662,6 +688,11 @@ impl<'a> FitRunContext<'a> {
             )?,
             resolution_stop,
         )?;
+        crate::objective_trace::close(
+            decompositions,
+            &mut result,
+            crate::objective_trace::TraceKind::OptimizerIterations,
+        );
         if let Some(detail) = stopped {
             result.boundary_diagnostics.push(format!(
                 "the fit stopped at the last point it accepted: the derivatives the optimizer \

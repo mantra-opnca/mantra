@@ -114,6 +114,10 @@ pub struct GroupOccasionFitResult {
     /// `multistart` on a structured plan); omitted for every other fit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub global_search: Option<Box<crate::global_search::GlobalSearchReport>>,
+    /// The objective decomposed over the units at the start, at every accepted point and at the
+    /// final point (issue #225). Absent on a result written before it existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective_decomposition: Option<Box<crate::objective_trace::FitObjectiveDecomposition>>,
 }
 
 struct GroupStructure<'a> {
@@ -127,6 +131,26 @@ struct GroupStructure<'a> {
 impl LatentClosure for GroupStructure<'_> {
     type Cache = GroupOccasionModeCache;
     type Closure = GroupOccasionPopulationClosure;
+
+    fn units(
+        closure: &Self::Closure,
+    ) -> Vec<(
+        String,
+        Option<&mantra_engine::objective_decomposition::SubjectObjectiveDecomposition>,
+        usize,
+    )> {
+        closure
+            .group_closures
+            .iter()
+            .map(|unit| {
+                (
+                    unit.group_label.clone(),
+                    unit.objective_decomposition.as_deref(),
+                    unit.member_subjects.len(),
+                )
+            })
+            .collect()
+    }
 
     fn evaluate(&self, model: &ExecutableModelPlan, cache: &Self::Cache) -> Result<Self::Closure> {
         population_group_occasion_laplace_nll_closure(
@@ -320,6 +344,14 @@ block; a group-only plan is fitted by fit_trust_region_group"
     )?;
     let outcome = drive(&mut problem, driver, &config.fit)?;
     let converged = outcome.converged;
+    let final_point = problem.point_decomposition(true);
+    let objective_decomposition = Some(Box::new(
+        std::mem::take(&mut problem.decompositions).finish(
+            "LaplaceContinuous",
+            crate::objective_trace::TraceKind::OptimizerIterations,
+            final_point,
+        ),
+    ));
     let population_prior = problem.population_prior_record()?;
     let closure_evaluations = problem.closure_evaluations;
     let (model, current_closure, trace, evaluations) = (
@@ -406,6 +438,7 @@ converge at the fitted point",
     );
 
     Ok(GroupOccasionFitResult {
+        objective_decomposition,
         optimizer: format!("{}[group_occasion]", driver.optimizer().name()),
         metric: driver
             .method("dense group- and occasion-level expected-information metric (fixed; omega; pi; rho; sigma_group; residual, cross blocks among the variance components kept)")

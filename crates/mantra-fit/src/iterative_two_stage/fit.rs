@@ -492,6 +492,7 @@ impl Driver<'_> {
         }
         record.accepted = true;
         self.run.adopt(trial);
+        self.run.decompositions.label_last(record.iteration);
         self.current_recorded = false;
         self.trace.push(record);
         if change < self.rules.fixed_point_tolerance {
@@ -687,7 +688,23 @@ fn finish(mut driver: Driver<'_>, end: EpisodeEnd) -> Result<IterativeTwoStageFi
         subjects: seed_subjects,
     });
     let _ = end;
+    // The stage reports its last iterate's own evaluation: that is its final point.
+    let decompositions = std::mem::take(&mut driver.run.decompositions);
+    let objective_decomposition = Some(Box::new(
+        decompositions.finish(
+            &evaluation.objective_name,
+            crate::objective_trace::TraceKind::ExpectationMaximization,
+            crate::objective_trace::single_level_point(
+                &evaluation,
+                population_prior
+                    .as_ref()
+                    .map(|record| record.components.population_prior),
+                true,
+            ),
+        ),
+    ));
     Ok(IterativeTwoStageFitResult {
+        objective_decomposition,
         objective_name: ITERATIVE_TWO_STAGE_OBJECTIVE.into(),
         evaluator: evaluation.objective_name.clone(),
         surrogate: CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE.into(),

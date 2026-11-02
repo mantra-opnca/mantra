@@ -518,6 +518,10 @@ impl<'a, D: EpisodeDriver<'a>> SaddleProblem for PopulationSaddleProblem<'_, 'a,
     }
 
     fn accept(&mut self, candidate: Trial) -> Result<()> {
+        self.driver
+            .run_mut()
+            .decompositions
+            .next_is(crate::objective_trace::AcceptanceCause::SaddleEscape);
         let previous = self.driver.run_mut().adopt(candidate);
         match self.driver.adopted() {
             Ok(()) => Ok(()),

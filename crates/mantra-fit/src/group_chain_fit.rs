@@ -112,6 +112,10 @@ pub struct GroupChainFitResult {
     /// `multistart` on a structured plan); omitted for every other fit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub global_search: Option<Box<crate::global_search::GlobalSearchReport>>,
+    /// The objective decomposed over the units at the start, at every accepted point and at the
+    /// final point (issue #225). Absent on a result written before it existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective_decomposition: Option<Box<crate::objective_trace::FitObjectiveDecomposition>>,
 }
 
 struct GroupChainStructure<'a> {
@@ -123,6 +127,26 @@ struct GroupChainStructure<'a> {
 impl LatentClosure for GroupChainStructure<'_> {
     type Cache = GroupChainModeCache;
     type Closure = GroupChainPopulationClosure;
+
+    fn units(
+        closure: &Self::Closure,
+    ) -> Vec<(
+        String,
+        Option<&mantra_engine::objective_decomposition::SubjectObjectiveDecomposition>,
+        usize,
+    )> {
+        closure
+            .unit_closures
+            .iter()
+            .map(|unit| {
+                (
+                    unit.root_label.clone(),
+                    unit.objective_decomposition.as_deref(),
+                    unit.member_subjects.len(),
+                )
+            })
+            .collect()
+    }
 
     fn evaluate(&self, model: &ExecutableModelPlan, cache: &Self::Cache) -> Result<Self::Closure> {
         population_group_chain_laplace_nll_closure(
@@ -294,6 +318,14 @@ fn fit_group_chain_in_region(
     )?;
     let outcome = drive(&mut problem, driver, &config.fit)?;
     let converged = outcome.converged;
+    let final_point = problem.point_decomposition(true);
+    let objective_decomposition = Some(Box::new(
+        std::mem::take(&mut problem.decompositions).finish(
+            "LaplaceContinuous",
+            crate::objective_trace::TraceKind::OptimizerIterations,
+            final_point,
+        ),
+    ));
     let population_prior = problem.population_prior_record()?;
     let closure_evaluations = problem.closure_evaluations;
     let (model, current_closure, trace, evaluations) = (
@@ -397,6 +429,7 @@ point",
     );
 
     Ok(GroupChainFitResult {
+        objective_decomposition,
         optimizer: format!("{}[group_chain]", driver.optimizer().name()),
         metric: driver
             .method("dense group-chain expected-information metric (fixed; residual; omega; sigma tiers, cross blocks among the variance components kept)")

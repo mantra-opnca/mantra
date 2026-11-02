@@ -652,7 +652,7 @@ pub struct PopulationObjectiveDecomposition {
 /// `objective` is the population objective (`None` where it is undefined, and then so is every
 /// total).
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn population_decomposition<'a>(
+pub fn population_decomposition<'a>(
     model: &ExecutableModelPlan,
     objective_name: &str,
     units: impl IntoIterator<Item = Option<&'a SubjectObjectiveDecomposition>>,

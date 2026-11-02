@@ -220,6 +220,13 @@ pub fn fit_with_optimizer(
             let mut fit = result.fit;
             fit.optimizer = result.optimizer;
             fit.metric = result.metric;
+            // The merit's iterations are no values of the declared objective: the path is the
+            // declared objective at the start and at the reported point (issue #225).
+            crate::objective_trace::close_without_steps(
+                crate::objective_trace::initial_point_of(initial, population, policy, config),
+                &mut fit,
+                crate::objective_trace::TraceKind::JointMerit,
+            );
             Ok(fit)
         }
         OptimizerKind::Gage | OptimizerKind::CmaEs | OptimizerKind::Multistart => {

@@ -639,6 +639,13 @@ pub(crate) fn finalize_result(
         if !eval.failures.is_empty() {
             eval.status = mantra_engine::PopulationStatus::Failed;
         }
+        // The excluded subjects' records are counted, in no term (issue #225).
+        mantra_engine::objective_decomposition::attach_population_decomposition(
+            &model,
+            population,
+            &mut eval,
+            policy.execution.reduction(),
+        )?;
         (std::borrow::Cow::Owned(active), eval)
     };
 
@@ -923,5 +930,6 @@ pub(crate) fn finalize_result(
         saddle_audit: None,
         global_search: None,
         population_prior,
+        objective_decomposition: None,
     })
 }

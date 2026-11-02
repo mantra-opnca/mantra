@@ -181,6 +181,9 @@ pub struct FirstOrderFitResult {
     /// then the law's value plus the prior. Omitted for every fit without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub population_prior: Option<Box<crate::population_prior::PopulationPriorRecord>>,
+    /// Always unavailable, by name: the law has no endpoint terms (issue #225).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective_decomposition: Option<Box<crate::objective_trace::FitObjectiveDecomposition>>,
 }
 
 /// One subject's conditional mode at a conditional law fit's last accepted point.
