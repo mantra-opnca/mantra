@@ -318,8 +318,8 @@
   "rqss_below_highs_relative": 1.9322682881372788e-14,
   "minimum_gap": 1.4125015657977633e-11,
   "rqss_above_mantra": 1.0753495871540508e-09,
-  "head": "5ef72b1d9ec6f08957754ebbe73dd9fd1f2d71c6",
-  "working_tree_dirty": true,
+  "head": "c5c66a7036dc0f96c1855d557e3af9db69e1d5eb",
+  "working_tree_dirty": false,
   "aic_agreements": 19,
   "fits": 21
 }

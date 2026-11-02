@@ -1426,6 +1426,13 @@
     "validation/parallel/reports/parallel_verification_summary.json"
    ],
    "seconds": 54.7
+  },
+  "vpc-r-comparison": {
+   "head": "c5c66a7036dc0f96c1855d557e3af9db69e1d5eb",
+   "reports": [
+    "validation/vpc/reports/r_comparison.json"
+   ],
+   "seconds": 6.8
   }
  }
 }

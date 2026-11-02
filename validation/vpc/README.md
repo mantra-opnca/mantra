@@ -43,7 +43,7 @@ the two are at most, relative to the check's value. The study takes a few second
 | Simulations | 200 replicates (seed 87; reference seed 88), 0 failed |
 | Statistics compared with the oracle | 6,099 across 10 checks |
 | Disagreements beyond a relative 1e-9 | 0 |
-| MANTRA revision | a working tree based at `5ef72b1d9e` with uncommitted changes to the code |
+| MANTRA revision | `c5c66a7036` |
 <!-- summary:end -->
 
 ## Each check against the oracle
@@ -113,7 +113,7 @@ parameter it chooses. A declared `lambda` is reproducible across tools; an AIC c
 | AIC equal (within 1e-6) | 19 of 21 |
 | Smoothing parameter AIC chooses (MANTRA / `rqss`) | 5th: 0.3 / 0.3, 50th: 10 / 1, 95th: 0.3 / 0.3 |
 | quantreg | 6.1 |
-| Run at | a working tree based at `5ef72b1d9e` with uncommitted changes to the code |
+| Run at | `c5c66a7036` |
 <!-- r_comparison:end -->
 
 ## Figures
