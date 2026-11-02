@@ -35,7 +35,7 @@ Regenerate with `python3 validation/scripts/plotting_evidence.py .` (part of `ju
 | Renders (3 themes x SVG and PNG) | 84 |
 | Byte-identical on a second render | 84 / 84 |
 | Rendering record names the file's digest | 84 / 84 |
-| MANTRA revision | a working tree based at `959446184b` with uncommitted changes to the code |
+| MANTRA revision | `b3968906b1` |
 <!-- summary:end -->
 
 ## Figures
