@@ -494,7 +494,7 @@
         },
         "record": {
           "$ref": "#/$defs/Digest",
-          "description": "The `mantra.composition-record/v1alpha1` flattening wrote."
+          "description": "The `mantra.composition-record` flattening wrote (v1alpha2; v1alpha1 still read)."
         }
       },
       "required": [
