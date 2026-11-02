@@ -138,7 +138,12 @@ mode. Both reports carry the revision they ran at.
 <!-- generated:objective-decomposition-on-demand:begin -->
 The overhead study has not been run (`just on-demand objective-decomposition-overhead`).
 
-The FeRx comparison has not been run (`just on-demand ferx-objective-decomposition`).
+FeRx (`4a9510fe`) on `pkpd_two_endpoint` at 4 declared points, run at `3aa2c619`: each endpoint's term at MANTRA's joint mode, FeRx's `individual_nll` on that endpoint's records alone, its dropped `n/2 ln 2 pi` restored. Tolerance `1e-06` relative.
+
+| Endpoint | Subject-points | Records scored | Worst relative difference |
+|:--|--:|--:|--:|
+| DV_PD | 48 | 240 | 5.9e-12 |
+| DV_PK | 48 | 240 | 6.3e-14 |
 <!-- generated:objective-decomposition-on-demand:end -->
 
 No CI ran any of this (issue #13); the gates were run locally.

@@ -681,6 +681,14 @@
    ],
    "seconds": 269.5
   },
+  "ferx-objective-decomposition": {
+   "head": "3aa2c619b16794739ec4cb77c7fda2b6ab065c6f",
+   "reports": [
+    "validation/multi_endpoint_likelihood_contributions/reports/agreement.json",
+    "validation/multi_endpoint_likelihood_contributions/reports/ferx_comparison.json"
+   ],
+   "seconds": 2.2
+  },
   "ferx-optimizer-benchmark": {
    "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
    "reports": [

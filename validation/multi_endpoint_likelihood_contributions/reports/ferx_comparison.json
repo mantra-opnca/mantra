@@ -1,0 +1,979 @@
+{
+  "schema": "mantra.validation.objective-decomposition-ferx/v1",
+  "case": "pkpd_two_endpoint",
+  "quantity": "each endpoint's conditional data NLL at MANTRA's joint mode, fully normalized",
+  "ferx_commit": "4a9510fedd1b99a809cd037e2af4b9020a58a778",
+  "points": [
+    "init_eta0",
+    "init_mode",
+    "perturbed_eta0",
+    "perturbed_mode"
+  ],
+  "rows": [
+    {
+      "point": "init_eta0",
+      "subject": "1",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 0.430423067620182,
+      "ferx": 0.43042306762013993,
+      "relative_difference": 2.941608925763453e-14
+    },
+    {
+      "point": "init_eta0",
+      "subject": "1",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 3.8782093456942763,
+      "ferx": 3.8782093456789752,
+      "relative_difference": 3.1366209691138665e-12
+    },
+    {
+      "point": "init_eta0",
+      "subject": "10",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 0.752079767800027,
+      "ferx": 0.7520797678000228,
+      "relative_difference": 2.407908344762715e-15
+    },
+    {
+      "point": "init_eta0",
+      "subject": "10",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 2.804643120657837,
+      "ferx": 2.8046431206748315,
+      "relative_difference": 4.466754264070868e-12
+    },
+    {
+      "point": "init_eta0",
+      "subject": "11",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 1.2734355836099218,
+      "ferx": 1.273435583609924,
+      "relative_difference": 9.766918690190155e-16
+    },
+    {
+      "point": "init_eta0",
+      "subject": "11",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 1.895447519936674,
+      "ferx": 1.895447519953704,
+      "relative_difference": 5.8816237911307396e-12
+    },
+    {
+      "point": "init_eta0",
+      "subject": "12",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 1.6612538888580268,
+      "ferx": 1.6612538888580284,
+      "relative_difference": 5.840525930211757e-16
+    },
+    {
+      "point": "init_eta0",
+      "subject": "12",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 3.3916319421824648,
+      "ferx": 3.3916319421939862,
+      "relative_difference": 2.6235009244864222e-12
+    },
+    {
+      "point": "init_eta0",
+      "subject": "2",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 0.43022469580027667,
+      "ferx": 0.430224695800268,
+      "relative_difference": 6.0548105605397546e-15
+    },
+    {
+      "point": "init_eta0",
+      "subject": "2",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 2.912991102813223,
+      "ferx": 2.91299110282408,
+      "relative_difference": 2.7745140808955666e-12
+    },
+    {
+      "point": "init_eta0",
+      "subject": "3",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 1.4407319114659107,
+      "ferx": 1.440731911466064,
+      "relative_difference": 6.277247274824343e-14
+    },
+    {
+      "point": "init_eta0",
+      "subject": "3",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 3.864668102304129,
+      "ferx": 3.864668102325254,
+      "relative_difference": 4.3425120026708884e-12
+    },
+    {
+      "point": "init_eta0",
+      "subject": "4",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 0.016573555994667366,
+      "ferx": 0.016573555994702005,
+      "relative_difference": 3.407422725491928e-14
+    },
+    {
+      "point": "init_eta0",
+      "subject": "4",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 5.224863383768555,
+      "ferx": 5.22486338376828,
+      "relative_difference": 4.4088860231531624e-14
+    },
+    {
+      "point": "init_eta0",
+      "subject": "5",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 4.444395282866426,
+      "ferx": 4.444395282866324,
+      "relative_difference": 1.8760672757717222e-14
+    },
+    {
+      "point": "init_eta0",
+      "subject": "5",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 5.547296149897972,
+      "ferx": 5.547296149907791,
+      "relative_difference": 1.499810056452522e-12
+    },
+    {
+      "point": "init_eta0",
+      "subject": "6",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 0.1205289420283997,
+      "ferx": 0.12052894202837905,
+      "relative_difference": 1.8428928949079225e-14
+    },
+    {
+      "point": "init_eta0",
+      "subject": "6",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 5.034756883721121,
+      "ferx": 5.0347568836875665,
+      "relative_difference": 5.560206179730542e-12
+    },
+    {
+      "point": "init_eta0",
+      "subject": "7",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 1.8344811175346707,
+      "ferx": 1.8344811175346623,
+      "relative_difference": 2.976804091215826e-15
+    },
+    {
+      "point": "init_eta0",
+      "subject": "7",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 5.570416022502739,
+      "ferx": 5.5704160224794546,
+      "relative_difference": 3.5438373112440604e-12
+    },
+    {
+      "point": "init_eta0",
+      "subject": "8",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 3.8767783297500755,
+      "ferx": 3.876778329750081,
+      "relative_difference": 1.0927440531162812e-15
+    },
+    {
+      "point": "init_eta0",
+      "subject": "8",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 4.510580623456889,
+      "ferx": 4.510580623442632,
+      "relative_difference": 2.587211941401484e-12
+    },
+    {
+      "point": "init_eta0",
+      "subject": "9",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 1.338520155586051,
+      "ferx": 1.3385201555860622,
+      "relative_difference": 4.747545245539784e-15
+    },
+    {
+      "point": "init_eta0",
+      "subject": "9",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 2.668485761933306,
+      "ferx": 2.6684857619338445,
+      "relative_difference": 1.4671888001401002e-13
+    },
+    {
+      "point": "init_mode",
+      "subject": "1",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 0.430423067620182,
+      "ferx": 0.43042306762013993,
+      "relative_difference": 2.941608925763453e-14
+    },
+    {
+      "point": "init_mode",
+      "subject": "1",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 3.8782093456942763,
+      "ferx": 3.8782093456789752,
+      "relative_difference": 3.1366209691138665e-12
+    },
+    {
+      "point": "init_mode",
+      "subject": "10",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 0.752079767800027,
+      "ferx": 0.7520797678000228,
+      "relative_difference": 2.407908344762715e-15
+    },
+    {
+      "point": "init_mode",
+      "subject": "10",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 2.804643120657837,
+      "ferx": 2.8046431206748315,
+      "relative_difference": 4.466754264070868e-12
+    },
+    {
+      "point": "init_mode",
+      "subject": "11",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 1.2734355836099218,
+      "ferx": 1.273435583609924,
+      "relative_difference": 9.766918690190155e-16
+    },
+    {
+      "point": "init_mode",
+      "subject": "11",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 1.895447519936674,
+      "ferx": 1.895447519953704,
+      "relative_difference": 5.8816237911307396e-12
+    },
+    {
+      "point": "init_mode",
+      "subject": "12",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 1.6612538888580268,
+      "ferx": 1.6612538888580284,
+      "relative_difference": 5.840525930211757e-16
+    },
+    {
+      "point": "init_mode",
+      "subject": "12",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 3.3916319421824648,
+      "ferx": 3.3916319421939862,
+      "relative_difference": 2.6235009244864222e-12
+    },
+    {
+      "point": "init_mode",
+      "subject": "2",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 0.43022469580027667,
+      "ferx": 0.430224695800268,
+      "relative_difference": 6.0548105605397546e-15
+    },
+    {
+      "point": "init_mode",
+      "subject": "2",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 2.912991102813223,
+      "ferx": 2.91299110282408,
+      "relative_difference": 2.7745140808955666e-12
+    },
+    {
+      "point": "init_mode",
+      "subject": "3",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 1.4407319114659107,
+      "ferx": 1.440731911466064,
+      "relative_difference": 6.277247274824343e-14
+    },
+    {
+      "point": "init_mode",
+      "subject": "3",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 3.864668102304129,
+      "ferx": 3.864668102325254,
+      "relative_difference": 4.3425120026708884e-12
+    },
+    {
+      "point": "init_mode",
+      "subject": "4",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 0.016573555994667366,
+      "ferx": 0.016573555994702005,
+      "relative_difference": 3.407422725491928e-14
+    },
+    {
+      "point": "init_mode",
+      "subject": "4",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 5.224863383768555,
+      "ferx": 5.22486338376828,
+      "relative_difference": 4.4088860231531624e-14
+    },
+    {
+      "point": "init_mode",
+      "subject": "5",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 4.444395282866426,
+      "ferx": 4.444395282866324,
+      "relative_difference": 1.8760672757717222e-14
+    },
+    {
+      "point": "init_mode",
+      "subject": "5",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 5.547296149897972,
+      "ferx": 5.547296149907791,
+      "relative_difference": 1.499810056452522e-12
+    },
+    {
+      "point": "init_mode",
+      "subject": "6",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 0.1205289420283997,
+      "ferx": 0.12052894202837905,
+      "relative_difference": 1.8428928949079225e-14
+    },
+    {
+      "point": "init_mode",
+      "subject": "6",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 5.034756883721121,
+      "ferx": 5.0347568836875665,
+      "relative_difference": 5.560206179730542e-12
+    },
+    {
+      "point": "init_mode",
+      "subject": "7",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 1.8344811175346707,
+      "ferx": 1.8344811175346623,
+      "relative_difference": 2.976804091215826e-15
+    },
+    {
+      "point": "init_mode",
+      "subject": "7",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 5.570416022502739,
+      "ferx": 5.5704160224794546,
+      "relative_difference": 3.5438373112440604e-12
+    },
+    {
+      "point": "init_mode",
+      "subject": "8",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 3.8767783297500755,
+      "ferx": 3.876778329750081,
+      "relative_difference": 1.0927440531162812e-15
+    },
+    {
+      "point": "init_mode",
+      "subject": "8",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 4.510580623456889,
+      "ferx": 4.510580623442632,
+      "relative_difference": 2.587211941401484e-12
+    },
+    {
+      "point": "init_mode",
+      "subject": "9",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 1.338520155586051,
+      "ferx": 1.3385201555860622,
+      "relative_difference": 4.747545245539784e-15
+    },
+    {
+      "point": "init_mode",
+      "subject": "9",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 2.668485761933306,
+      "ferx": 2.6684857619338445,
+      "relative_difference": 1.4671888001401002e-13
+    },
+    {
+      "point": "perturbed_eta0",
+      "subject": "1",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 3.6644386247883696,
+      "ferx": 3.664438624788166,
+      "relative_difference": 4.36050025463816e-14
+    },
+    {
+      "point": "perturbed_eta0",
+      "subject": "1",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 4.797072545155827,
+      "ferx": 4.797072545130825,
+      "relative_difference": 4.312904887753874e-12
+    },
+    {
+      "point": "perturbed_eta0",
+      "subject": "10",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 4.421727784744409,
+      "ferx": 4.421727784744336,
+      "relative_difference": 1.3433103487847764e-14
+    },
+    {
+      "point": "perturbed_eta0",
+      "subject": "10",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 5.149434464177004,
+      "ferx": 5.149434464165812,
+      "relative_difference": 1.8199943965350474e-12
+    },
+    {
+      "point": "perturbed_eta0",
+      "subject": "11",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 4.413102782841218,
+      "ferx": 4.4131027828411815,
+      "relative_difference": 6.727253604556865e-15
+    },
+    {
+      "point": "perturbed_eta0",
+      "subject": "11",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 5.469848900090288,
+      "ferx": 5.469848900076694,
+      "relative_difference": 2.101201913968805e-12
+    },
+    {
+      "point": "perturbed_eta0",
+      "subject": "12",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 3.6181374056878464,
+      "ferx": 3.618137405687817,
+      "relative_difference": 6.34669029423103e-15
+    },
+    {
+      "point": "perturbed_eta0",
+      "subject": "12",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 4.996788612551169,
+      "ferx": 4.99678861253749,
+      "relative_difference": 2.2811749594809997e-12
+    },
+    {
+      "point": "perturbed_eta0",
+      "subject": "2",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 3.958406061620539,
+      "ferx": 3.958406061620492,
+      "relative_difference": 9.493667049269908e-15
+    },
+    {
+      "point": "perturbed_eta0",
+      "subject": "2",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 8.590524884706578,
+      "ferx": 8.59052488468475,
+      "relative_difference": 2.2759831297041446e-12
+    },
+    {
+      "point": "perturbed_eta0",
+      "subject": "3",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 3.1707691410635728,
+      "ferx": 3.1707691410636176,
+      "relative_difference": 1.0754133992517754e-14
+    },
+    {
+      "point": "perturbed_eta0",
+      "subject": "3",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 5.569230662406404,
+      "ferx": 5.569230662397272,
+      "relative_difference": 1.390020049867564e-12
+    },
+    {
+      "point": "perturbed_eta0",
+      "subject": "4",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 2.9962422356617635,
+      "ferx": 2.9962422356617053,
+      "relative_difference": 1.4557597627893885e-14
+    },
+    {
+      "point": "perturbed_eta0",
+      "subject": "4",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 10.908140369327645,
+      "ferx": 10.908140369300451,
+      "relative_difference": 2.2836686511091213e-12
+    },
+    {
+      "point": "perturbed_eta0",
+      "subject": "5",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 6.647367580520029,
+      "ferx": 6.647367580519793,
+      "relative_difference": 3.0893697360912654e-14
+    },
+    {
+      "point": "perturbed_eta0",
+      "subject": "5",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 4.739374448833408,
+      "ferx": 4.739374448823207,
+      "relative_difference": 1.7774789604061056e-12
+    },
+    {
+      "point": "perturbed_eta0",
+      "subject": "6",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 2.5851267933198465,
+      "ferx": 2.58512679331964,
+      "relative_difference": 5.759949214768763e-14
+    },
+    {
+      "point": "perturbed_eta0",
+      "subject": "6",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 9.689120505380696,
+      "ferx": 9.689120505336675,
+      "relative_difference": 4.118362700845093e-12
+    },
+    {
+      "point": "perturbed_eta0",
+      "subject": "7",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 3.764466280922623,
+      "ferx": 3.764466280922485,
+      "relative_difference": 2.8987873167743063e-14
+    },
+    {
+      "point": "perturbed_eta0",
+      "subject": "7",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 5.644847214818667,
+      "ferx": 5.6448472147835815,
+      "relative_difference": 5.280138275467748e-12
+    },
+    {
+      "point": "perturbed_eta0",
+      "subject": "8",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 4.574483625431912,
+      "ferx": 4.574483625431896,
+      "relative_difference": 2.867926902083887e-15
+    },
+    {
+      "point": "perturbed_eta0",
+      "subject": "8",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 4.917701968740579,
+      "ferx": 4.917701968715342,
+      "relative_difference": 4.264761883785408e-12
+    },
+    {
+      "point": "perturbed_eta0",
+      "subject": "9",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 4.270551125887254,
+      "ferx": 4.270551125887232,
+      "relative_difference": 4.044412351509952e-15
+    },
+    {
+      "point": "perturbed_eta0",
+      "subject": "9",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 8.136784481357566,
+      "ferx": 8.13678448132902,
+      "relative_difference": 3.1242998526993567e-12
+    },
+    {
+      "point": "perturbed_mode",
+      "subject": "1",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 3.6644386247883696,
+      "ferx": 3.664438624788166,
+      "relative_difference": 4.36050025463816e-14
+    },
+    {
+      "point": "perturbed_mode",
+      "subject": "1",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 4.797072545155827,
+      "ferx": 4.797072545130825,
+      "relative_difference": 4.312904887753874e-12
+    },
+    {
+      "point": "perturbed_mode",
+      "subject": "10",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 4.421727784744409,
+      "ferx": 4.421727784744336,
+      "relative_difference": 1.3433103487847764e-14
+    },
+    {
+      "point": "perturbed_mode",
+      "subject": "10",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 5.149434464177004,
+      "ferx": 5.149434464165812,
+      "relative_difference": 1.8199943965350474e-12
+    },
+    {
+      "point": "perturbed_mode",
+      "subject": "11",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 4.413102782841218,
+      "ferx": 4.4131027828411815,
+      "relative_difference": 6.727253604556865e-15
+    },
+    {
+      "point": "perturbed_mode",
+      "subject": "11",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 5.469848900090288,
+      "ferx": 5.469848900076694,
+      "relative_difference": 2.101201913968805e-12
+    },
+    {
+      "point": "perturbed_mode",
+      "subject": "12",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 3.6181374056878464,
+      "ferx": 3.618137405687817,
+      "relative_difference": 6.34669029423103e-15
+    },
+    {
+      "point": "perturbed_mode",
+      "subject": "12",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 4.996788612551169,
+      "ferx": 4.99678861253749,
+      "relative_difference": 2.2811749594809997e-12
+    },
+    {
+      "point": "perturbed_mode",
+      "subject": "2",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 3.958406061620539,
+      "ferx": 3.958406061620492,
+      "relative_difference": 9.493667049269908e-15
+    },
+    {
+      "point": "perturbed_mode",
+      "subject": "2",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 8.590524884706578,
+      "ferx": 8.59052488468475,
+      "relative_difference": 2.2759831297041446e-12
+    },
+    {
+      "point": "perturbed_mode",
+      "subject": "3",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 3.1707691410635728,
+      "ferx": 3.1707691410636176,
+      "relative_difference": 1.0754133992517754e-14
+    },
+    {
+      "point": "perturbed_mode",
+      "subject": "3",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 5.569230662406404,
+      "ferx": 5.569230662397272,
+      "relative_difference": 1.390020049867564e-12
+    },
+    {
+      "point": "perturbed_mode",
+      "subject": "4",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 2.9962422356617635,
+      "ferx": 2.9962422356617053,
+      "relative_difference": 1.4557597627893885e-14
+    },
+    {
+      "point": "perturbed_mode",
+      "subject": "4",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 10.908140369327645,
+      "ferx": 10.908140369300451,
+      "relative_difference": 2.2836686511091213e-12
+    },
+    {
+      "point": "perturbed_mode",
+      "subject": "5",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 6.647367580520029,
+      "ferx": 6.647367580519793,
+      "relative_difference": 3.0893697360912654e-14
+    },
+    {
+      "point": "perturbed_mode",
+      "subject": "5",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 4.739374448833408,
+      "ferx": 4.739374448823207,
+      "relative_difference": 1.7774789604061056e-12
+    },
+    {
+      "point": "perturbed_mode",
+      "subject": "6",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 2.5851267933198465,
+      "ferx": 2.58512679331964,
+      "relative_difference": 5.759949214768763e-14
+    },
+    {
+      "point": "perturbed_mode",
+      "subject": "6",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 9.689120505380696,
+      "ferx": 9.689120505336675,
+      "relative_difference": 4.118362700845093e-12
+    },
+    {
+      "point": "perturbed_mode",
+      "subject": "7",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 3.764466280922623,
+      "ferx": 3.764466280922485,
+      "relative_difference": 2.8987873167743063e-14
+    },
+    {
+      "point": "perturbed_mode",
+      "subject": "7",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 5.644847214818667,
+      "ferx": 5.6448472147835815,
+      "relative_difference": 5.280138275467748e-12
+    },
+    {
+      "point": "perturbed_mode",
+      "subject": "8",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 4.574483625431912,
+      "ferx": 4.574483625431896,
+      "relative_difference": 2.867926902083887e-15
+    },
+    {
+      "point": "perturbed_mode",
+      "subject": "8",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 4.917701968740579,
+      "ferx": 4.917701968715342,
+      "relative_difference": 4.264761883785408e-12
+    },
+    {
+      "point": "perturbed_mode",
+      "subject": "9",
+      "endpoint": "DV_PK",
+      "cmt": 1,
+      "records": 5,
+      "mantra": 4.270551125887254,
+      "ferx": 4.270551125887232,
+      "relative_difference": 4.044412351509952e-15
+    },
+    {
+      "point": "perturbed_mode",
+      "subject": "9",
+      "endpoint": "DV_PD",
+      "cmt": 2,
+      "records": 5,
+      "mantra": 8.136784481357566,
+      "ferx": 8.13678448132902,
+      "relative_difference": 3.1242998526993567e-12
+    }
+  ],
+  "worst_relative_difference": 5.8816237911307396e-12,
+  "tolerance": 1e-06,
+  "within_tolerance": true,
+  "head": "3aa2c619b16794739ec4cb77c7fda2b6ab065c6f",
+  "working_tree_dirty": false
+}

@@ -1662,6 +1662,12 @@
    "recipe": "model-composition-flatten-full",
    "working_tree_dirty": false
   },
+  "validation/multi_endpoint_likelihood_contributions/reports/agreement.json": {
+   "finished": "2026-11-02T10:44:04Z",
+   "head": "3aa2c619b16794739ec4cb77c7fda2b6ab065c6f",
+   "recipe": "ferx-objective-decomposition",
+   "working_tree_dirty": false
+  },
   "validation/nested_random_effects/reports/group_hub_mbma_recovery_evidence_full.json": {
    "finished": "2026-10-17T13:39:45Z",
    "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
