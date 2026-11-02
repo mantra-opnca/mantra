@@ -1,5 +1,10 @@
 [
  {
+  "script": "objective_decomposition_evidence.py",
+  "args": [],
+  "write": false
+ },
+ {
   "script": "render_adjoint_laplace.py",
   "args": [],
   "write": true

@@ -17,7 +17,7 @@ use mantra_api::fit::objective_trace::{
 };
 use mantra_api::{bundle, engine, fit, information};
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::fmt::Write as _;
 use std::path::Path;
@@ -26,7 +26,7 @@ pub const OBJECTIVE_DECOMPOSITION_REPORT_SCHEMA: &str =
     "mantra.objective-decomposition-report/v1alpha1";
 
 /// What kind of document an input was.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum InputKind {
     PopulationEvaluation,
@@ -40,35 +40,35 @@ pub enum InputKind {
 }
 
 /// One input as the report names it.
-#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct InputSummary {
     pub path: String,
     pub kind: InputKind,
     pub objective_name: String,
     /// The stage a stage or pipeline result's decomposition is read from.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stage: Option<String>,
     /// The bundle the document was read from.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bundle_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<EvaluationSource>,
 }
 
 /// A fit's path, as the report gives it.
-#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PathSummary {
     pub trace_kind: TraceKind,
     pub accepted_points: usize,
     pub transitions: Vec<Transition>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub initial_to_final: Option<Transition>,
 }
 
 /// One endpoint of the input against the endpoint of the other input with the same records.
-#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ComparedEndpoint {
     pub endpoint: String,
@@ -83,24 +83,24 @@ pub struct ComparedEndpoint {
 }
 
 /// One shared term of either input against the other's.
-#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ComparedShared {
     pub term: SharedTermKind,
     pub level: TermLevel,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tier: Option<usize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nll: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub against_nll: Option<f64>,
     /// Absent where only one input has the term.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delta_nll: Option<f64>,
 }
 
 /// The input against `--against`.
-#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Comparison {
     pub against: InputSummary,
@@ -115,27 +115,27 @@ pub struct Comparison {
     /// `total_nll - against_total_nll`.
     pub delta_total_nll: f64,
     pub delta_total_ofv: f64,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
 }
 
 /// The report.
-#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ObjectiveDecompositionReport {
     pub schema_version: String,
     pub input: InputSummary,
     pub status: DecompositionStatus,
     /// The decomposition at the reported point (a fit's final point).
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub population: Option<PopulationObjectiveDecomposition>,
     /// Each unit's decomposition, as many as `--subjects` asks for.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub units: Vec<UnitDecomposition>,
     pub units_total: usize,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path: Option<PathSummary>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comparison: Option<Comparison>,
 }
 
@@ -733,6 +733,8 @@ pub fn render_text(report: &ObjectiveDecompositionReport) -> String {
                     r.observed, r.censored, r.aggregate, r.missing, r.excluded
                 ),
                 r.scored.to_string(),
+                e.failed_subject_records
+                    .map_or("-".into(), |f| (f.observed + f.censored + f.aggregate).to_string()),
                 num(e.data_nll),
                 num(e.data_ofv),
             ]
@@ -745,6 +747,7 @@ pub fn render_text(report: &ObjectiveDecompositionReport) -> String {
             "Likelihood".into(),
             "Obs/Cens/Aggr/Miss/Excl".into(),
             "Scored".into(),
+            "In failed subjects".into(),
             "Data NLL".into(),
             "Data OFV".into(),
         ],
@@ -755,12 +758,18 @@ pub fn render_text(report: &ObjectiveDecompositionReport) -> String {
         .shared
         .iter()
         .map(|t| {
-            vec![
-                term_label(t.term, t.level, t.tier),
-                t.blocks.to_string(),
-                num(t.nll),
-                num(t.ofv),
-            ]
+            let mut label = term_label(t.term, t.level, t.tier);
+            if let Some(carrier) = t.carrier {
+                let carrier = serde_json::to_value(carrier)
+                    .ok()
+                    .and_then(|v| v.as_str().map(str::to_string))
+                    .unwrap_or_default();
+                label.push_str(&format!(" [{carrier}]"));
+            }
+            if let Some(nodes) = t.nodes_per_dimension {
+                label.push_str(&format!(" [{nodes} nodes per dimension]"));
+            }
+            vec![label, t.blocks.to_string(), num(t.nll), num(t.ofv)]
         })
         .collect();
     table(

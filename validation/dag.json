@@ -2101,6 +2101,120 @@
    "after": [
     319
    ]
+  },
+  {
+   "command": "python3 validation/scripts/generate_objective_decomposition_fixtures.py . --check",
+   "seconds": 1.0,
+   "after": [
+    319
+   ]
+  },
+  {
+   "command": "./target/release/mantra evaluate-population validation/multi_endpoint_likelihood_contributions/fixtures/three_endpoint.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --output validation/multi_endpoint_likelihood_contributions/reports/evaluation.json",
+   "seconds": 1.0,
+   "after": [
+    49
+   ]
+  },
+  {
+   "command": "./target/release/mantra evaluate-population validation/multi_endpoint_likelihood_contributions/fixtures/three_endpoint.model.json validation/multi_endpoint_likelihood_contributions/fixtures/with_failing_subject.events.json --capture-failures --output validation/multi_endpoint_likelihood_contributions/reports/evaluation_with_failure.json",
+   "seconds": 1.0,
+   "after": [
+    322
+   ]
+  },
+  {
+   "command": "./target/release/mantra evaluate-population validation/multi_endpoint_likelihood_contributions/fixtures/parent_only.model.json validation/multi_endpoint_likelihood_contributions/fixtures/parent_only.events.json --output validation/multi_endpoint_likelihood_contributions/reports/parent_only_evaluation.json",
+   "seconds": 1.0,
+   "after": [
+    323
+   ]
+  },
+  {
+   "command": "./target/release/mantra evaluate-population validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --output validation/multi_endpoint_likelihood_contributions/reports/truth_evaluation.json",
+   "seconds": 1.0,
+   "after": [
+    46,
+    322,
+    324
+   ]
+  },
+  {
+   "command": "./target/release/mantra evaluate-population validation/hidden_markov_likelihoods/fixtures/seizure_chain.model.json validation/hidden_markov_likelihoods/fixtures/seizure_chain.events.json --output validation/multi_endpoint_likelihood_contributions/reports/hidden_markov_evaluation.json",
+   "seconds": 1.0,
+   "after": [
+    325
+   ]
+  },
+  {
+   "command": "./target/release/mantra evaluate-population validation/mbma/fixtures/one_compartment_mbma_truncated_summary.model.json validation/mbma/fixtures/one_compartment_mbma_truncated_summary.events.json --output validation/multi_endpoint_likelihood_contributions/reports/aggregate_evaluation.json",
+   "seconds": 1.0,
+   "after": [
+    124,
+    126,
+    326
+   ]
+  },
+  {
+   "command": "./target/release/mantra evaluate-population validation/iov_lumped_eta/fixtures/initial_occasion.model.json validation/iov_lumped_eta/fixtures/population.events.json --output validation/multi_endpoint_likelihood_contributions/reports/occasion_evaluation.json",
+   "seconds": 1.0,
+   "after": [
+    203,
+    327
+   ]
+  },
+  {
+   "command": "./target/release/mantra evaluate-population fixtures/one_compartment_iv_bolus_group_only.model.json fixtures/one_compartment_iv_bolus_group_iov.events.json --output validation/multi_endpoint_likelihood_contributions/reports/group_evaluation.json",
+   "seconds": 1.0,
+   "after": [
+    328
+   ]
+  },
+  {
+   "command": "./target/release/mantra fit validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint_initial.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --max-iterations 6 --no-uncertainty --output validation/multi_endpoint_likelihood_contributions/reports/fit.json",
+   "seconds": 1.0,
+   "after": [
+    49,
+    325,
+    329
+   ]
+  },
+  {
+   "command": "./target/release/mantra objective-decomposition validation/multi_endpoint_likelihood_contributions/reports/fit.json --format json --subjects all --output validation/multi_endpoint_likelihood_contributions/reports/fit_report.json",
+   "seconds": 1.0,
+   "after": [
+    330
+   ]
+  },
+  {
+   "command": "./target/release/mantra objective-decomposition validation/multi_endpoint_likelihood_contributions/reports/fit.json --output validation/multi_endpoint_likelihood_contributions/reports/fit_report.txt",
+   "seconds": 1.0,
+   "after": [
+    331
+   ]
+  },
+  {
+   "command": "./target/release/mantra objective-decomposition validation/multi_endpoint_likelihood_contributions/reports/fit.json --against validation/multi_endpoint_likelihood_contributions/reports/truth_evaluation.json --format json --subjects 0 --output validation/multi_endpoint_likelihood_contributions/reports/comparison_report.json",
+   "seconds": 1.0,
+   "after": [
+    332
+   ]
+  },
+  {
+   "command": "./target/release/examples/objective_decomposition_evidence .",
+   "seconds": 1.0,
+   "after": [
+    330,
+    333
+   ]
+  },
+  {
+   "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/objective_decomposition_evidence.py .",
+   "seconds": 1.0,
+   "after": [
+    321,
+    334
+   ]
   }
  ],
  "epilogue": [

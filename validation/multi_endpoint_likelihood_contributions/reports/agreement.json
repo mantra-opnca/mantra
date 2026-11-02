@@ -1,0 +1,183 @@
+{
+  "schema": "mantra.validation.objective-decomposition-agreement/v1",
+  "failures": [],
+  "parent_metabolite": {
+    "subjects": 12,
+    "worst": {
+      "record_term": 4.1147430963146554e-14,
+      "prior": 1.1102230246251565e-16,
+      "correction": 5.215745708664343e-07
+    }
+  },
+  "joint_mode": [
+    {
+      "subject": "subject-01",
+      "joint_eta": -0.0637769963814272,
+      "parent_only_eta": -0.07022077816798492,
+      "reported": 7.754882458360477,
+      "at_joint": 7.754882458360394,
+      "at_parent_only_mode": 7.743432416655782,
+      "parent_only_fit_term": 7.743432416655745
+    },
+    {
+      "subject": "subject-02",
+      "joint_eta": 0.20064192616033738,
+      "parent_only_eta": 0.1896541539493893,
+      "reported": 4.6553408199374875,
+      "at_joint": 4.655340819937255,
+      "at_parent_only_mode": 4.7072219519925245,
+      "parent_only_fit_term": 4.70722195199237
+    },
+    {
+      "subject": "subject-03",
+      "joint_eta": -0.11775538095300238,
+      "parent_only_eta": -0.12552314338253973,
+      "reported": 13.691596681049953,
+      "at_joint": 13.691596681049687,
+      "at_parent_only_mode": 13.666993412299856,
+      "parent_only_fit_term": 13.666993412299574
+    },
+    {
+      "subject": "subject-04",
+      "joint_eta": 0.24609453770289622,
+      "parent_only_eta": 0.23660657446077585,
+      "reported": 6.556469320536399,
+      "at_joint": 6.556469320536101,
+      "at_parent_only_mode": 6.612448575606524,
+      "parent_only_fit_term": 6.612448575606423
+    },
+    {
+      "subject": "subject-05",
+      "joint_eta": -0.0669040447734051,
+      "parent_only_eta": -0.07442336760540874,
+      "reported": 5.916192827522644,
+      "at_joint": 5.916192827522531,
+      "at_parent_only_mode": 5.9020137334913265,
+      "parent_only_fit_term": 5.902013733491267
+    },
+    {
+      "subject": "subject-06",
+      "joint_eta": 0.07711759956071791,
+      "parent_only_eta": 0.06557576574313022,
+      "reported": 8.860870598601812,
+      "at_joint": 8.860870598601647,
+      "at_parent_only_mode": 8.879471215260176,
+      "parent_only_fit_term": 8.879471215260224
+    },
+    {
+      "subject": "subject-07",
+      "joint_eta": 0.02696491048405374,
+      "parent_only_eta": 0.017392646671518436,
+      "reported": 6.400557559024261,
+      "at_joint": 6.400557559024349,
+      "at_parent_only_mode": 6.4044842210922255,
+      "parent_only_fit_term": 6.404484221092228
+    },
+    {
+      "subject": "subject-08",
+      "joint_eta": 0.031491435306338744,
+      "parent_only_eta": 0.022271405523912505,
+      "reported": 9.112425993519818,
+      "at_joint": 9.112425993520018,
+      "at_parent_only_mode": 9.117333042760551,
+      "parent_only_fit_term": 9.117333042760729
+    },
+    {
+      "subject": "subject-09",
+      "joint_eta": 0.09622858774698555,
+      "parent_only_eta": 0.0874151384730813,
+      "reported": 9.748885387010708,
+      "at_joint": 9.74888538701061,
+      "at_parent_only_mode": 9.767971151365979,
+      "parent_only_fit_term": 9.767971151365881
+    },
+    {
+      "subject": "subject-10",
+      "joint_eta": 0.10157172258254138,
+      "parent_only_eta": 0.09153590009375664,
+      "reported": 7.407058901801582,
+      "at_joint": 7.407058901801373,
+      "at_parent_only_mode": 7.429803703400639,
+      "parent_only_fit_term": 7.429803703400586
+    },
+    {
+      "subject": "subject-11",
+      "joint_eta": 0.08363863194894373,
+      "parent_only_eta": 0.07223106321771562,
+      "reported": 3.8237135902792128,
+      "at_joint": 3.8237135902791803,
+      "at_parent_only_mode": 3.8440047488902347,
+      "parent_only_fit_term": 3.844004748890267
+    },
+    {
+      "subject": "subject-12",
+      "joint_eta": 0.1463584295824592,
+      "parent_only_eta": 0.13439754037435034,
+      "reported": 9.382614935898731,
+      "at_joint": 9.382614935898548,
+      "at_parent_only_mode": 9.422500923279046,
+      "parent_only_fit_term": 9.422500923278916
+    }
+  ],
+  "hidden_markov": {
+    "worst_relative": 1.3784085633585594e-15
+  },
+  "aggregate": {
+    "subjects": 2,
+    "records": 11
+  },
+  "occasion": {
+    "subjects_checked_by_hand": 44
+  },
+  "group": {
+    "groups": 2
+  },
+  "mixture": {
+    "subjects": 10,
+    "worst_class_identity_residual": 8.881784197001252e-16,
+    "worst_marginalization_identity_residual": 1.7763568394002505e-15
+  },
+  "fit": {
+    "accepted_points": 4,
+    "endpoints_worse_while_total_improved": [
+      "DV_Parent"
+    ]
+  },
+  "mutations": [
+    {
+      "mutation": "every record on the first endpoint",
+      "rejected": true,
+      "first_reason": "subject-01 DV_Parent: data NLL 26.103136555659912 against 7.754882458360394"
+    },
+    {
+      "mutation": "excluded records scored",
+      "rejected": true,
+      "first_reason": "subject-07 DV_Parent: data NLL 7.400557559024261 against 6.400557559024349"
+    },
+    {
+      "mutation": "the prior dropped",
+      "rejected": true,
+      "first_reason": "subject-01: expected one subject-level prior, got []"
+    },
+    {
+      "mutation": "the prior apportioned by record count",
+      "rejected": true,
+      "first_reason": "subject-01 DV_Parent: data NLL 7.399518256479104 against 7.754882458360394"
+    },
+    {
+      "mutation": "endpoints reordered",
+      "rejected": true,
+      "first_reason": "subject-01: endpoints ['DV_Parent_B', 'DV_Metabolite', 'DV_Parent'] not in declaration order"
+    },
+    {
+      "mutation": "failed subjects dropped from the counts",
+      "rejected": true,
+      "first_reason": "population DV_Parent: failed-subject records None against {'observed': 1, 'censored': 0, 'aggregate': 0, 'missing': 0, 'excluded': 0, 'scored': 0}"
+    },
+    {
+      "mutation": "the group prior once per member",
+      "rejected": true,
+      "first_reason": "S0: does not reconcile"
+    }
+  ]
+}

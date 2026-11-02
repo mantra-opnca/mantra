@@ -1,0 +1,36 @@
+Objective LaplaceContinuous of validation/multi_endpoint_likelihood_contributions/reports/fit.json (fit_result). Scale: negative log-likelihood (NLL); OFV = 2 NLL.
+Total NLL 21494.652676 (OFV 42989.305352); 12 unit(s) in the terms, 0 of 12 subject(s) failed.
+Endpoint terms are each endpoint's conditional data NLL at the joint mode, not its own marginal likelihood; shared terms are never divided among endpoints.
+
+Endpoint            Likelihood  Obs/Cens/Aggr/Miss/Excl  Scored  In failed subjects      Data NLL      Data OFV
+DV_Parent      additive_normal              118/1/0/0/1     119                   -   4134.830564   8269.661129
+DV_Metabolite  additive_normal               95/0/0/1/0      95                   -  17359.822111  34719.644223
+
+Shared term (level)            Blocks          NLL          OFV
+random_effect_prior (subject)      12  -160.220552  -320.441104
+laplace_correction (subject)       12   160.220552   320.441104
+
+Terms sum to 21494.652676; residual 0.000e0 against the rounding bound 1.661e-8 (within).
+
+Unit          Total NLL  DV_Parent NLL  DV_Metabolite NLL  random_effect_prior (subject)  laplace_correction (subject)
+subject-01  1825.050093     321.721549        1503.328543                     -13.351713                     13.351713
+subject-02  1835.433606     371.167627        1464.265979                     -13.351713                     13.351713
+subject-03  1750.319110     300.433281        1449.885829                     -13.351713                     13.351713
+subject-04  1889.186070     382.447032        1506.739038                     -13.351713                     13.351713
+subject-05  1541.268996     315.533585        1225.735412                     -13.351713                     13.351713
+subject-06  1846.925284     348.692674        1498.232609                     -13.351713                     13.351713
+subject-07  1834.338448     333.841708        1500.496741                     -13.351713                     13.351713
+subject-08  1822.141466     336.181792        1485.959674                     -13.351713                     13.351713
+subject-09  1866.275434     362.337112        1503.938322                     -13.351713                     13.351713
+subject-10  1812.179303     353.770649        1458.408654                     -13.351713                     13.351713
+subject-11  1737.806485     348.153158        1389.653327                     -13.351713                     13.351713
+subject-12  1733.728381     360.550398        1373.177983                     -13.351713                     13.351713
+
+Path (optimizer_iterations): 4 accepted point(s). Each change is after minus before; negative is an improvement.
+From         To          dNLL  d DV_Parent  d DV_Metabolite  d random_effect_prior (subject)  d laplace_correction (subject)  Residual
+initial  step 1  -3182.296686   136.499393     -2925.135267                      -355.477314                      -38.183497   3.2e-12
+step 1   step 2   -369.131534    -7.371953      -363.711332                        33.655262                      -31.703512   3.0e-12
+step 2   step 3   -569.649219   -67.324083      -482.085823                      -236.178777                      215.939464  -1.8e-12
+step 3   step 4  -1335.115981   -51.233439     -1283.882543                        -0.000000                       -0.000000  -3.0e-12
+step 4    final      0.000000     0.000000         0.000000                         0.000000                        0.000000     0.0e0
+initial   final  -5456.193420    10.569918     -5054.814965                      -558.000829                      146.052456   9.1e-13

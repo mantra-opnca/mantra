@@ -1,0 +1,2089 @@
+{
+  "schema_version": "mantra.events/v1alpha5",
+  "units": {
+    "time": "h",
+    "amount": "mg",
+    "concentration": "mg"
+  },
+  "records": [
+    {
+      "subject": "subject-01",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "subject-01",
+      "time": 0.5,
+      "order": null,
+      "source_row": 1,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 44.46731262
+    },
+    {
+      "subject": "subject-01",
+      "time": 1.0,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 6.04652047
+    },
+    {
+      "subject": "subject-01",
+      "time": 1.0,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 33.56836487
+    },
+    {
+      "subject": "subject-01",
+      "time": 2.0,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 15.20309548
+    },
+    {
+      "subject": "subject-01",
+      "time": 2.0,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 10.07786087
+    },
+    {
+      "subject": "subject-01",
+      "time": 3.0,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.23717294
+    },
+    {
+      "subject": "subject-01",
+      "time": 4.0,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 21.47470431
+    },
+    {
+      "subject": "subject-01",
+      "time": 4.0,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.26515645
+    },
+    {
+      "subject": "subject-01",
+      "time": 5.5,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.70956518
+    },
+    {
+      "subject": "subject-01",
+      "time": 6.0,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 19.36691727
+    },
+    {
+      "subject": "subject-01",
+      "time": 7.5,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 5.40978438
+    },
+    {
+      "subject": "subject-01",
+      "time": 8.0,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 18.66562434
+    },
+    {
+      "subject": "subject-01",
+      "time": 10.0,
+      "order": null,
+      "source_row": 13,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.13459302
+    },
+    {
+      "subject": "subject-01",
+      "time": 12.0,
+      "order": null,
+      "source_row": 14,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 15.64536618
+    },
+    {
+      "subject": "subject-01",
+      "time": 14.0,
+      "order": null,
+      "source_row": 15,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 3.74879019
+    },
+    {
+      "subject": "subject-01",
+      "time": 18.0,
+      "order": null,
+      "source_row": 16,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 11.15490862
+    },
+    {
+      "subject": "subject-01",
+      "time": 24.0,
+      "order": null,
+      "source_row": 17,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 7.91322949
+    },
+    {
+      "subject": "subject-01",
+      "time": 24.0,
+      "order": null,
+      "source_row": 18,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 0.65348074
+    },
+    {
+      "subject": "subject-02",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 19,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "subject-02",
+      "time": 0.5,
+      "order": null,
+      "source_row": 20,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 44.40832231
+    },
+    {
+      "subject": "subject-02",
+      "time": 1.0,
+      "order": null,
+      "source_row": 21,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 5.97486869
+    },
+    {
+      "subject": "subject-02",
+      "time": 1.0,
+      "order": null,
+      "source_row": 22,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 31.99085652
+    },
+    {
+      "subject": "subject-02",
+      "time": 2.0,
+      "order": null,
+      "source_row": 23,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 15.26658741
+    },
+    {
+      "subject": "subject-02",
+      "time": 2.0,
+      "order": null,
+      "source_row": 24,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 9.12055812
+    },
+    {
+      "subject": "subject-02",
+      "time": 3.0,
+      "order": null,
+      "source_row": 25,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.39299965
+    },
+    {
+      "subject": "subject-02",
+      "time": 4.0,
+      "order": null,
+      "source_row": 26,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 21.24042412
+    },
+    {
+      "subject": "subject-02",
+      "time": 4.0,
+      "order": null,
+      "source_row": 27,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.21858783
+    },
+    {
+      "subject": "subject-02",
+      "time": 5.5,
+      "order": null,
+      "source_row": 28,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.82519386
+    },
+    {
+      "subject": "subject-02",
+      "time": 6.0,
+      "order": null,
+      "source_row": 29,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 20.25105485
+    },
+    {
+      "subject": "subject-02",
+      "time": 7.5,
+      "order": null,
+      "source_row": 30,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.42463063
+    },
+    {
+      "subject": "subject-02",
+      "time": 8.0,
+      "order": null,
+      "source_row": 31,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 18.29565561
+    },
+    {
+      "subject": "subject-02",
+      "time": 10.0,
+      "order": null,
+      "source_row": 32,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.06653131
+    },
+    {
+      "subject": "subject-02",
+      "time": 12.0,
+      "order": null,
+      "source_row": 33,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 15.10764518
+    },
+    {
+      "subject": "subject-02",
+      "time": 14.0,
+      "order": null,
+      "source_row": 34,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 3.32965531
+    },
+    {
+      "subject": "subject-02",
+      "time": 18.0,
+      "order": null,
+      "source_row": 35,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 11.05009016
+    },
+    {
+      "subject": "subject-02",
+      "time": 24.0,
+      "order": null,
+      "source_row": 36,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 7.36169002
+    },
+    {
+      "subject": "subject-02",
+      "time": 24.0,
+      "order": null,
+      "source_row": 37,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 1.46808707
+    },
+    {
+      "subject": "subject-03",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 38,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "subject-03",
+      "time": 0.5,
+      "order": null,
+      "source_row": 39,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 46.06041842
+    },
+    {
+      "subject": "subject-03",
+      "time": 1.0,
+      "order": null,
+      "source_row": 40,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 5.52583184
+    },
+    {
+      "subject": "subject-03",
+      "time": 1.0,
+      "order": null,
+      "source_row": 41,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 33.30970457
+    },
+    {
+      "subject": "subject-03",
+      "time": 2.0,
+      "order": null,
+      "source_row": 42,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 15.39953584
+    },
+    {
+      "subject": "subject-03",
+      "time": 2.0,
+      "order": null,
+      "source_row": 43,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 9.59443699
+    },
+    {
+      "subject": "subject-03",
+      "time": 3.0,
+      "order": null,
+      "source_row": 44,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.64809467
+    },
+    {
+      "subject": "subject-03",
+      "time": 4.0,
+      "order": null,
+      "source_row": 45,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 21.28504538
+    },
+    {
+      "subject": "subject-03",
+      "time": 4.0,
+      "order": null,
+      "source_row": 46,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.09971553
+    },
+    {
+      "subject": "subject-03",
+      "time": 5.5,
+      "order": null,
+      "source_row": 47,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 5.28108498
+    },
+    {
+      "subject": "subject-03",
+      "time": 6.0,
+      "order": null,
+      "source_row": 48,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 19.76876194
+    },
+    {
+      "subject": "subject-03",
+      "time": 7.5,
+      "order": null,
+      "source_row": 49,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.49594406
+    },
+    {
+      "subject": "subject-03",
+      "time": 8.0,
+      "order": null,
+      "source_row": 50,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 18.23194886
+    },
+    {
+      "subject": "subject-03",
+      "time": 10.0,
+      "order": null,
+      "source_row": 51,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.92260476
+    },
+    {
+      "subject": "subject-03",
+      "time": 12.0,
+      "order": null,
+      "source_row": 52,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 15.42110568
+    },
+    {
+      "subject": "subject-03",
+      "time": 14.0,
+      "order": null,
+      "source_row": 53,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 3.9283591
+    },
+    {
+      "subject": "subject-03",
+      "time": 18.0,
+      "order": null,
+      "source_row": 54,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 11.22970691
+    },
+    {
+      "subject": "subject-03",
+      "time": 24.0,
+      "order": null,
+      "source_row": 55,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 7.57418508
+    },
+    {
+      "subject": "subject-03",
+      "time": 24.0,
+      "order": null,
+      "source_row": 56,
+      "endpoint": "DV_Parent",
+      "kind": "censored_observation",
+      "lloq": 0.5
+    },
+    {
+      "subject": "subject-04",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 57,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "subject-04",
+      "time": 0.5,
+      "order": null,
+      "source_row": 58,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 44.15283018
+    },
+    {
+      "subject": "subject-04",
+      "time": 1.0,
+      "order": null,
+      "source_row": 59,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 5.63041048
+    },
+    {
+      "subject": "subject-04",
+      "time": 1.0,
+      "order": null,
+      "source_row": 60,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 31.93180261
+    },
+    {
+      "subject": "subject-04",
+      "time": 2.0,
+      "order": null,
+      "source_row": 61,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 15.46924881
+    },
+    {
+      "subject": "subject-04",
+      "time": 2.0,
+      "order": null,
+      "source_row": 62,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 8.77553637
+    },
+    {
+      "subject": "subject-04",
+      "time": 3.0,
+      "order": null,
+      "source_row": 63,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.34789298
+    },
+    {
+      "subject": "subject-04",
+      "time": 4.0,
+      "order": null,
+      "source_row": 64,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 21.39410335
+    },
+    {
+      "subject": "subject-04",
+      "time": 4.0,
+      "order": null,
+      "source_row": 65,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.06895797
+    },
+    {
+      "subject": "subject-04",
+      "time": 5.5,
+      "order": null,
+      "source_row": 66,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.50100708
+    },
+    {
+      "subject": "subject-04",
+      "time": 6.0,
+      "order": null,
+      "source_row": 67,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 19.52544346
+    },
+    {
+      "subject": "subject-04",
+      "time": 7.5,
+      "order": null,
+      "source_row": 68,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 5.55219171
+    },
+    {
+      "subject": "subject-04",
+      "time": 8.0,
+      "order": null,
+      "source_row": 69,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 18.54152618
+    },
+    {
+      "subject": "subject-04",
+      "time": 10.0,
+      "order": null,
+      "source_row": 70,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 3.79963925
+    },
+    {
+      "subject": "subject-04",
+      "time": 12.0,
+      "order": null,
+      "source_row": 71,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 15.98873768
+    },
+    {
+      "subject": "subject-04",
+      "time": 14.0,
+      "order": null,
+      "source_row": 72,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 2.98054261
+    },
+    {
+      "subject": "subject-04",
+      "time": 18.0,
+      "order": null,
+      "source_row": 73,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 10.80215755
+    },
+    {
+      "subject": "subject-04",
+      "time": 24.0,
+      "order": null,
+      "source_row": 74,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 7.62294198
+    },
+    {
+      "subject": "subject-04",
+      "time": 24.0,
+      "order": null,
+      "source_row": 75,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 1.60834838
+    },
+    {
+      "subject": "subject-05",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 76,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "subject-05",
+      "time": 0.5,
+      "order": null,
+      "source_row": 77,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 45.3223448
+    },
+    {
+      "subject": "subject-05",
+      "time": 1.0,
+      "order": null,
+      "source_row": 78,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 5.56938807
+    },
+    {
+      "subject": "subject-05",
+      "time": 1.0,
+      "order": null,
+      "source_row": 79,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 33.12583015
+    },
+    {
+      "subject": "subject-05",
+      "time": 2.0,
+      "order": null,
+      "source_row": 80,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 15.95012771
+    },
+    {
+      "subject": "subject-05",
+      "time": 2.0,
+      "order": null,
+      "source_row": 81,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 9.31129399
+    },
+    {
+      "subject": "subject-05",
+      "time": 3.0,
+      "order": null,
+      "source_row": 82,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.4903823
+    },
+    {
+      "subject": "subject-05",
+      "time": 4.0,
+      "order": null,
+      "source_row": 83,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 20.78520863
+    },
+    {
+      "subject": "subject-05",
+      "time": 4.0,
+      "order": null,
+      "source_row": 84,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 3.99110771
+    },
+    {
+      "subject": "subject-05",
+      "time": 5.5,
+      "order": null,
+      "source_row": 85,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 5.87437487
+    },
+    {
+      "subject": "subject-05",
+      "time": 6.0,
+      "order": null,
+      "source_row": 86,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 19.95736265
+    },
+    {
+      "subject": "subject-05",
+      "time": 7.5,
+      "order": null,
+      "source_row": 87,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 5.1266246
+    },
+    {
+      "subject": "subject-05",
+      "time": 8.0,
+      "order": null,
+      "source_row": 88,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 18.3447218
+    },
+    {
+      "subject": "subject-05",
+      "time": 10.0,
+      "order": null,
+      "source_row": 89,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 3.86177505
+    },
+    {
+      "subject": "subject-05",
+      "time": 12.0,
+      "order": null,
+      "source_row": 90,
+      "endpoint": "DV_Metabolite",
+      "kind": "missing_observation"
+    },
+    {
+      "subject": "subject-05",
+      "time": 14.0,
+      "order": null,
+      "source_row": 91,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 3.28185018
+    },
+    {
+      "subject": "subject-05",
+      "time": 18.0,
+      "order": null,
+      "source_row": 92,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 10.7972374
+    },
+    {
+      "subject": "subject-05",
+      "time": 24.0,
+      "order": null,
+      "source_row": 93,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 7.56042889
+    },
+    {
+      "subject": "subject-05",
+      "time": 24.0,
+      "order": null,
+      "source_row": 94,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 2.30206065
+    },
+    {
+      "subject": "subject-06",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 95,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "subject-06",
+      "time": 0.5,
+      "order": null,
+      "source_row": 96,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 44.4734005
+    },
+    {
+      "subject": "subject-06",
+      "time": 1.0,
+      "order": null,
+      "source_row": 97,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 5.44766018
+    },
+    {
+      "subject": "subject-06",
+      "time": 1.0,
+      "order": null,
+      "source_row": 98,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 32.33858539
+    },
+    {
+      "subject": "subject-06",
+      "time": 2.0,
+      "order": null,
+      "source_row": 99,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 15.58024492
+    },
+    {
+      "subject": "subject-06",
+      "time": 2.0,
+      "order": null,
+      "source_row": 100,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 9.94050607
+    },
+    {
+      "subject": "subject-06",
+      "time": 3.0,
+      "order": null,
+      "source_row": 101,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 5.07361476
+    },
+    {
+      "subject": "subject-06",
+      "time": 4.0,
+      "order": null,
+      "source_row": 102,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 21.30974862
+    },
+    {
+      "subject": "subject-06",
+      "time": 4.0,
+      "order": null,
+      "source_row": 103,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.55438019
+    },
+    {
+      "subject": "subject-06",
+      "time": 5.5,
+      "order": null,
+      "source_row": 104,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.2204571
+    },
+    {
+      "subject": "subject-06",
+      "time": 6.0,
+      "order": null,
+      "source_row": 105,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 20.33474577
+    },
+    {
+      "subject": "subject-06",
+      "time": 7.5,
+      "order": null,
+      "source_row": 106,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 5.01798037
+    },
+    {
+      "subject": "subject-06",
+      "time": 8.0,
+      "order": null,
+      "source_row": 107,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 18.36131352
+    },
+    {
+      "subject": "subject-06",
+      "time": 10.0,
+      "order": null,
+      "source_row": 108,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 3.64451345
+    },
+    {
+      "subject": "subject-06",
+      "time": 12.0,
+      "order": null,
+      "source_row": 109,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 15.28481477
+    },
+    {
+      "subject": "subject-06",
+      "time": 14.0,
+      "order": null,
+      "source_row": 110,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 3.77335288
+    },
+    {
+      "subject": "subject-06",
+      "time": 18.0,
+      "order": null,
+      "source_row": 111,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 10.95732988
+    },
+    {
+      "subject": "subject-06",
+      "time": 24.0,
+      "order": null,
+      "source_row": 112,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 7.0654347
+    },
+    {
+      "subject": "subject-06",
+      "time": 24.0,
+      "order": null,
+      "source_row": 113,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 0.81700315
+    },
+    {
+      "subject": "subject-07",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 114,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "subject-07",
+      "time": 0.5,
+      "order": null,
+      "source_row": 115,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 44.45437947
+    },
+    {
+      "subject": "subject-07",
+      "time": 1.0,
+      "order": null,
+      "source_row": 116,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 5.67776461
+    },
+    {
+      "subject": "subject-07",
+      "time": 1.0,
+      "order": null,
+      "source_row": 117,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 32.34837395
+    },
+    {
+      "subject": "subject-07",
+      "time": 2.0,
+      "order": null,
+      "source_row": 118,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 15.47475804
+    },
+    {
+      "subject": "subject-07",
+      "time": 2.0,
+      "order": null,
+      "source_row": 119,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 10.44460118
+    },
+    {
+      "subject": "subject-07",
+      "time": 3.0,
+      "order": null,
+      "source_row": 120,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 3.90937916
+    },
+    {
+      "subject": "subject-07",
+      "time": 4.0,
+      "order": null,
+      "source_row": 121,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 21.19880144
+    },
+    {
+      "subject": "subject-07",
+      "time": 4.0,
+      "order": null,
+      "source_row": 122,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.31176582
+    },
+    {
+      "subject": "subject-07",
+      "time": 5.5,
+      "order": null,
+      "source_row": 123,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 6.24969311
+    },
+    {
+      "subject": "subject-07",
+      "time": 6.0,
+      "order": null,
+      "source_row": 124,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 20.03843395
+    },
+    {
+      "subject": "subject-07",
+      "time": 7.5,
+      "order": null,
+      "source_row": 125,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.78336541
+    },
+    {
+      "subject": "subject-07",
+      "time": 8.0,
+      "order": null,
+      "source_row": 126,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 18.70741841
+    },
+    {
+      "subject": "subject-07",
+      "time": 10.0,
+      "order": null,
+      "source_row": 127,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 3.78046824
+    },
+    {
+      "subject": "subject-07",
+      "time": 12.0,
+      "order": null,
+      "source_row": 128,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 15.47380591
+    },
+    {
+      "subject": "subject-07",
+      "time": 14.0,
+      "order": null,
+      "source_row": 129,
+      "endpoint": "DV_Parent",
+      "kind": "excluded_observation",
+      "value": 3.12015607,
+      "reason": "hemolyzed sample"
+    },
+    {
+      "subject": "subject-07",
+      "time": 18.0,
+      "order": null,
+      "source_row": 130,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 10.61213744
+    },
+    {
+      "subject": "subject-07",
+      "time": 24.0,
+      "order": null,
+      "source_row": 131,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 7.57255551
+    },
+    {
+      "subject": "subject-07",
+      "time": 24.0,
+      "order": null,
+      "source_row": 132,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 1.40513732
+    },
+    {
+      "subject": "subject-08",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 133,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "subject-08",
+      "time": 0.5,
+      "order": null,
+      "source_row": 134,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 45.75482519
+    },
+    {
+      "subject": "subject-08",
+      "time": 1.0,
+      "order": null,
+      "source_row": 135,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 5.73228168
+    },
+    {
+      "subject": "subject-08",
+      "time": 1.0,
+      "order": null,
+      "source_row": 136,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 31.79301009
+    },
+    {
+      "subject": "subject-08",
+      "time": 2.0,
+      "order": null,
+      "source_row": 137,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 15.38233248
+    },
+    {
+      "subject": "subject-08",
+      "time": 2.0,
+      "order": null,
+      "source_row": 138,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 9.13082246
+    },
+    {
+      "subject": "subject-08",
+      "time": 3.0,
+      "order": null,
+      "source_row": 139,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.25044397
+    },
+    {
+      "subject": "subject-08",
+      "time": 4.0,
+      "order": null,
+      "source_row": 140,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 21.16311618
+    },
+    {
+      "subject": "subject-08",
+      "time": 4.0,
+      "order": null,
+      "source_row": 141,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.50803247
+    },
+    {
+      "subject": "subject-08",
+      "time": 5.5,
+      "order": null,
+      "source_row": 142,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 5.74426807
+    },
+    {
+      "subject": "subject-08",
+      "time": 6.0,
+      "order": null,
+      "source_row": 143,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 19.93020726
+    },
+    {
+      "subject": "subject-08",
+      "time": 7.5,
+      "order": null,
+      "source_row": 144,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.6535513
+    },
+    {
+      "subject": "subject-08",
+      "time": 8.0,
+      "order": null,
+      "source_row": 145,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 18.86853378
+    },
+    {
+      "subject": "subject-08",
+      "time": 10.0,
+      "order": null,
+      "source_row": 146,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.95567581
+    },
+    {
+      "subject": "subject-08",
+      "time": 12.0,
+      "order": null,
+      "source_row": 147,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 14.88834722
+    },
+    {
+      "subject": "subject-08",
+      "time": 14.0,
+      "order": null,
+      "source_row": 148,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 3.71876481
+    },
+    {
+      "subject": "subject-08",
+      "time": 18.0,
+      "order": null,
+      "source_row": 149,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 11.37618858
+    },
+    {
+      "subject": "subject-08",
+      "time": 24.0,
+      "order": null,
+      "source_row": 150,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 7.37777646
+    },
+    {
+      "subject": "subject-08",
+      "time": 24.0,
+      "order": null,
+      "source_row": 151,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 1.32495133
+    },
+    {
+      "subject": "subject-09",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 152,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "subject-09",
+      "time": 0.5,
+      "order": null,
+      "source_row": 153,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 43.57290171
+    },
+    {
+      "subject": "subject-09",
+      "time": 1.0,
+      "order": null,
+      "source_row": 154,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 5.37168018
+    },
+    {
+      "subject": "subject-09",
+      "time": 1.0,
+      "order": null,
+      "source_row": 155,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 32.66209913
+    },
+    {
+      "subject": "subject-09",
+      "time": 2.0,
+      "order": null,
+      "source_row": 156,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 15.06134333
+    },
+    {
+      "subject": "subject-09",
+      "time": 2.0,
+      "order": null,
+      "source_row": 157,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 9.7214304
+    },
+    {
+      "subject": "subject-09",
+      "time": 3.0,
+      "order": null,
+      "source_row": 158,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.51489393
+    },
+    {
+      "subject": "subject-09",
+      "time": 4.0,
+      "order": null,
+      "source_row": 159,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 21.84552196
+    },
+    {
+      "subject": "subject-09",
+      "time": 4.0,
+      "order": null,
+      "source_row": 160,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.10211598
+    },
+    {
+      "subject": "subject-09",
+      "time": 5.5,
+      "order": null,
+      "source_row": 161,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 6.10291453
+    },
+    {
+      "subject": "subject-09",
+      "time": 6.0,
+      "order": null,
+      "source_row": 162,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 20.07382108
+    },
+    {
+      "subject": "subject-09",
+      "time": 7.5,
+      "order": null,
+      "source_row": 163,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 5.22982551
+    },
+    {
+      "subject": "subject-09",
+      "time": 8.0,
+      "order": null,
+      "source_row": 164,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 18.16085547
+    },
+    {
+      "subject": "subject-09",
+      "time": 10.0,
+      "order": null,
+      "source_row": 165,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 3.9257104
+    },
+    {
+      "subject": "subject-09",
+      "time": 12.0,
+      "order": null,
+      "source_row": 166,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 15.51360464
+    },
+    {
+      "subject": "subject-09",
+      "time": 14.0,
+      "order": null,
+      "source_row": 167,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 2.01842073
+    },
+    {
+      "subject": "subject-09",
+      "time": 18.0,
+      "order": null,
+      "source_row": 168,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 10.91585083
+    },
+    {
+      "subject": "subject-09",
+      "time": 24.0,
+      "order": null,
+      "source_row": 169,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 7.75710157
+    },
+    {
+      "subject": "subject-09",
+      "time": 24.0,
+      "order": null,
+      "source_row": 170,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 1.93085721
+    },
+    {
+      "subject": "subject-10",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 171,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "subject-10",
+      "time": 0.5,
+      "order": null,
+      "source_row": 172,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 44.87162578
+    },
+    {
+      "subject": "subject-10",
+      "time": 1.0,
+      "order": null,
+      "source_row": 173,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 5.35842573
+    },
+    {
+      "subject": "subject-10",
+      "time": 1.0,
+      "order": null,
+      "source_row": 174,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 31.4439183
+    },
+    {
+      "subject": "subject-10",
+      "time": 2.0,
+      "order": null,
+      "source_row": 175,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 15.01032802
+    },
+    {
+      "subject": "subject-10",
+      "time": 2.0,
+      "order": null,
+      "source_row": 176,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 9.65368823
+    },
+    {
+      "subject": "subject-10",
+      "time": 3.0,
+      "order": null,
+      "source_row": 177,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.49531756
+    },
+    {
+      "subject": "subject-10",
+      "time": 4.0,
+      "order": null,
+      "source_row": 178,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 20.79279044
+    },
+    {
+      "subject": "subject-10",
+      "time": 4.0,
+      "order": null,
+      "source_row": 179,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.99282765
+    },
+    {
+      "subject": "subject-10",
+      "time": 5.5,
+      "order": null,
+      "source_row": 180,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.6417214
+    },
+    {
+      "subject": "subject-10",
+      "time": 6.0,
+      "order": null,
+      "source_row": 181,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 20.06427546
+    },
+    {
+      "subject": "subject-10",
+      "time": 7.5,
+      "order": null,
+      "source_row": 182,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.97240837
+    },
+    {
+      "subject": "subject-10",
+      "time": 8.0,
+      "order": null,
+      "source_row": 183,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 18.61848365
+    },
+    {
+      "subject": "subject-10",
+      "time": 10.0,
+      "order": null,
+      "source_row": 184,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.54787347
+    },
+    {
+      "subject": "subject-10",
+      "time": 12.0,
+      "order": null,
+      "source_row": 185,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 15.71285537
+    },
+    {
+      "subject": "subject-10",
+      "time": 14.0,
+      "order": null,
+      "source_row": 186,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 3.77950157
+    },
+    {
+      "subject": "subject-10",
+      "time": 18.0,
+      "order": null,
+      "source_row": 187,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 11.15334351
+    },
+    {
+      "subject": "subject-10",
+      "time": 24.0,
+      "order": null,
+      "source_row": 188,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 7.36389982
+    },
+    {
+      "subject": "subject-10",
+      "time": 24.0,
+      "order": null,
+      "source_row": 189,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 1.7153987
+    },
+    {
+      "subject": "subject-11",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 190,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "subject-11",
+      "time": 0.5,
+      "order": null,
+      "source_row": 191,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 44.89545308
+    },
+    {
+      "subject": "subject-11",
+      "time": 1.0,
+      "order": null,
+      "source_row": 192,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 5.07861354
+    },
+    {
+      "subject": "subject-11",
+      "time": 1.0,
+      "order": null,
+      "source_row": 193,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 32.25181116
+    },
+    {
+      "subject": "subject-11",
+      "time": 2.0,
+      "order": null,
+      "source_row": 194,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 15.54966286
+    },
+    {
+      "subject": "subject-11",
+      "time": 2.0,
+      "order": null,
+      "source_row": 195,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 9.0638905
+    },
+    {
+      "subject": "subject-11",
+      "time": 3.0,
+      "order": null,
+      "source_row": 196,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.25862577
+    },
+    {
+      "subject": "subject-11",
+      "time": 4.0,
+      "order": null,
+      "source_row": 197,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 20.67273371
+    },
+    {
+      "subject": "subject-11",
+      "time": 4.0,
+      "order": null,
+      "source_row": 198,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.50776477
+    },
+    {
+      "subject": "subject-11",
+      "time": 5.5,
+      "order": null,
+      "source_row": 199,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 5.19711707
+    },
+    {
+      "subject": "subject-11",
+      "time": 6.0,
+      "order": null,
+      "source_row": 200,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 20.11045561
+    },
+    {
+      "subject": "subject-11",
+      "time": 7.5,
+      "order": null,
+      "source_row": 201,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 5.1094616
+    },
+    {
+      "subject": "subject-11",
+      "time": 8.0,
+      "order": null,
+      "source_row": 202,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 18.49513437
+    },
+    {
+      "subject": "subject-11",
+      "time": 10.0,
+      "order": null,
+      "source_row": 203,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.44180067
+    },
+    {
+      "subject": "subject-11",
+      "time": 12.0,
+      "order": null,
+      "source_row": 204,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 14.85401144
+    },
+    {
+      "subject": "subject-11",
+      "time": 14.0,
+      "order": null,
+      "source_row": 205,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 2.85766899
+    },
+    {
+      "subject": "subject-11",
+      "time": 18.0,
+      "order": null,
+      "source_row": 206,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 11.02018665
+    },
+    {
+      "subject": "subject-11",
+      "time": 24.0,
+      "order": null,
+      "source_row": 207,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 7.32964375
+    },
+    {
+      "subject": "subject-11",
+      "time": 24.0,
+      "order": null,
+      "source_row": 208,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 1.84605504
+    },
+    {
+      "subject": "subject-12",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 209,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "subject-12",
+      "time": 0.5,
+      "order": null,
+      "source_row": 210,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 44.98113632
+    },
+    {
+      "subject": "subject-12",
+      "time": 1.0,
+      "order": null,
+      "source_row": 211,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 5.50737433
+    },
+    {
+      "subject": "subject-12",
+      "time": 1.0,
+      "order": null,
+      "source_row": 212,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 32.26681152
+    },
+    {
+      "subject": "subject-12",
+      "time": 2.0,
+      "order": null,
+      "source_row": 213,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 15.26261604
+    },
+    {
+      "subject": "subject-12",
+      "time": 2.0,
+      "order": null,
+      "source_row": 214,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 9.65497058
+    },
+    {
+      "subject": "subject-12",
+      "time": 3.0,
+      "order": null,
+      "source_row": 215,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 3.19821893
+    },
+    {
+      "subject": "subject-12",
+      "time": 4.0,
+      "order": null,
+      "source_row": 216,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 21.04353865
+    },
+    {
+      "subject": "subject-12",
+      "time": 4.0,
+      "order": null,
+      "source_row": 217,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 3.69322382
+    },
+    {
+      "subject": "subject-12",
+      "time": 5.5,
+      "order": null,
+      "source_row": 218,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.27333235
+    },
+    {
+      "subject": "subject-12",
+      "time": 6.0,
+      "order": null,
+      "source_row": 219,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 20.08815883
+    },
+    {
+      "subject": "subject-12",
+      "time": 7.5,
+      "order": null,
+      "source_row": 220,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 5.66107308
+    },
+    {
+      "subject": "subject-12",
+      "time": 8.0,
+      "order": null,
+      "source_row": 221,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 18.35535933
+    },
+    {
+      "subject": "subject-12",
+      "time": 10.0,
+      "order": null,
+      "source_row": 222,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 4.23286646
+    },
+    {
+      "subject": "subject-12",
+      "time": 12.0,
+      "order": null,
+      "source_row": 223,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 14.66489478
+    },
+    {
+      "subject": "subject-12",
+      "time": 14.0,
+      "order": null,
+      "source_row": 224,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 2.37708551
+    },
+    {
+      "subject": "subject-12",
+      "time": 18.0,
+      "order": null,
+      "source_row": 225,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 10.81544893
+    },
+    {
+      "subject": "subject-12",
+      "time": 24.0,
+      "order": null,
+      "source_row": 226,
+      "endpoint": "DV_Metabolite",
+      "kind": "observation",
+      "value": 7.43109612
+    },
+    {
+      "subject": "subject-12",
+      "time": 24.0,
+      "order": null,
+      "source_row": 227,
+      "endpoint": "DV_Parent",
+      "kind": "observation",
+      "value": 1.27375393
+    },
+    {
+      "subject": "subject-13",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 228,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "subject-13",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 229,
+      "kind": "observation",
+      "endpoint": "DV_Metabolite",
+      "value": 0.1
+    },
+    {
+      "subject": "subject-13",
+      "time": 2.0,
+      "order": null,
+      "source_row": 230,
+      "kind": "observation",
+      "endpoint": "DV_Parent",
+      "value": 30.0
+    }
+  ]
+}

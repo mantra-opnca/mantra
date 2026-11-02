@@ -1,0 +1,1160 @@
+{
+  "schema_version": "mantra.objective-decomposition-report/v1alpha1",
+  "input": {
+    "path": "validation/multi_endpoint_likelihood_contributions/reports/fit.json",
+    "kind": "fit_result",
+    "objective_name": "LaplaceContinuous",
+    "source": {
+      "model_hash": "21919236cbfedb1b401368ab6d7939a58ab77c6739b24e92bb6ac62b1730667a",
+      "event_fingerprint": "a8f612f6fad22d96d3e6d552082a548ce8c6cfdebe8958fa0f3fd86d96c1f29b"
+    }
+  },
+  "status": "available",
+  "population": {
+    "status": "available",
+    "objective_name": "LaplaceContinuous",
+    "scale": {
+      "canonical": "negative_log_likelihood",
+      "ofv": "two_times_negative_log_likelihood"
+    },
+    "reduction": "ordered_left_fold",
+    "total_nll": 21494.652675809226,
+    "total_ofv": 42989.30535161845,
+    "endpoints": [
+      {
+        "endpoint": "DV_Parent",
+        "likelihood": "additive_normal",
+        "attribution": "per_record",
+        "records": {
+          "observed": 118,
+          "censored": 1,
+          "aggregate": 0,
+          "missing": 0,
+          "excluded": 1,
+          "scored": 119
+        },
+        "data_nll": 4134.830564481572,
+        "data_ofv": 8269.661128963144,
+        "fingerprint": {
+          "likelihood_digest": "7fab8e4706be33c965ebdc19cc570f48ecbf182fb5b993b85f95a4167b0e0730",
+          "records_digest": "6fe69b09157b5f33994a9f81d9810a7d010883baab3475ac9a3659c5a02a602f"
+        }
+      },
+      {
+        "endpoint": "DV_Metabolite",
+        "likelihood": "additive_normal",
+        "attribution": "per_record",
+        "records": {
+          "observed": 95,
+          "censored": 0,
+          "aggregate": 0,
+          "missing": 1,
+          "excluded": 0,
+          "scored": 95
+        },
+        "data_nll": 17359.822111327296,
+        "data_ofv": 34719.64422265459,
+        "fingerprint": {
+          "likelihood_digest": "2aa37d9c3f7f06f27c635d721666d1193522ee3a3f3e1a09b1f3f2a8c03fc3d6",
+          "records_digest": "33c28f4fd6a29ed44fe8c2d523818347e6d672983618702062524ac6c4dd5be9"
+        }
+      }
+    ],
+    "shared": [
+      {
+        "term": "random_effect_prior",
+        "level": "subject",
+        "nll": -160.2205518255009,
+        "ofv": -320.4411036510018,
+        "dimension": 12,
+        "blocks": 12
+      },
+      {
+        "term": "laplace_correction",
+        "level": "subject",
+        "nll": 160.2205518258609,
+        "ofv": 320.4411036517218,
+        "dimension": 12,
+        "blocks": 12
+      }
+    ],
+    "units_in_terms": 12,
+    "total_subjects": 12,
+    "failed_subjects": 0,
+    "reconciliation": {
+      "sum_of_terms": 21494.652675809226,
+      "residual": 0.0,
+      "additions": 434,
+      "magnitude": 86160.88577985961,
+      "tolerance": 1.660619394370796e-8,
+      "within_tolerance": true
+    }
+  },
+  "units": [
+    {
+      "unit": "subject-01",
+      "decomposition": {
+        "status": "available",
+        "objective_nll": 1825.050092729665,
+        "objective_ofv": 3650.10018545933,
+        "conditional_nll": 1811.69838007751,
+        "endpoints": [
+          {
+            "endpoint": "DV_Parent",
+            "likelihood": "additive_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 10,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 10
+            },
+            "data_nll": 321.7215494950622,
+            "data_ofv": 643.4430989901244
+          },
+          {
+            "endpoint": "DV_Metabolite",
+            "likelihood": "additive_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 8,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 8
+            },
+            "data_nll": 1503.3285432345685,
+            "data_ofv": 3006.657086469137
+          }
+        ],
+        "shared": [
+          {
+            "term": "random_effect_prior",
+            "level": "subject",
+            "nll": -13.351712652121162,
+            "ofv": -26.703425304242323,
+            "dimension": 1,
+            "blocks": 1
+          },
+          {
+            "term": "laplace_correction",
+            "level": "subject",
+            "nll": 13.351712652155243,
+            "ofv": 26.703425304310485,
+            "dimension": 1,
+            "blocks": 1
+          }
+        ],
+        "reconciliation": {
+          "sum_of_terms": 1825.0500927296648,
+          "residual": 2.2737367544323206e-13,
+          "additions": 32,
+          "magnitude": 5490.339867907554,
+          "tolerance": 7.802242219991617e-11,
+          "within_tolerance": true
+        }
+      }
+    },
+    {
+      "unit": "subject-02",
+      "decomposition": {
+        "status": "available",
+        "objective_nll": 1835.4336055608883,
+        "objective_ofv": 3670.8672111217766,
+        "conditional_nll": 1822.0818929087332,
+        "endpoints": [
+          {
+            "endpoint": "DV_Parent",
+            "likelihood": "additive_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 10,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 10
+            },
+            "data_nll": 371.1676267719946,
+            "data_ofv": 742.3352535439892
+          },
+          {
+            "endpoint": "DV_Metabolite",
+            "likelihood": "additive_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 8,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 8
+            },
+            "data_nll": 1464.265978788864,
+            "data_ofv": 2928.531957577728
+          }
+        ],
+        "shared": [
+          {
+            "term": "random_effect_prior",
+            "level": "subject",
+            "nll": -13.351712652125354,
+            "ofv": -26.703425304250707,
+            "dimension": 1,
+            "blocks": 1
+          },
+          {
+            "term": "laplace_correction",
+            "level": "subject",
+            "nll": 13.35171265215507,
+            "ofv": 26.70342530431014,
+            "dimension": 1,
+            "blocks": 1
+          }
+        ],
+        "reconciliation": {
+          "sum_of_terms": 1835.4336055608885,
+          "residual": -2.2737367544323206e-13,
+          "additions": 32,
+          "magnitude": 5521.490406401224,
+          "tolerance": 7.846509797675002e-11,
+          "within_tolerance": true
+        }
+      }
+    },
+    {
+      "unit": "subject-03",
+      "decomposition": {
+        "status": "available",
+        "objective_nll": 1750.3191101308548,
+        "objective_ofv": 3500.6382202617096,
+        "conditional_nll": 1736.9673974786997,
+        "endpoints": [
+          {
+            "endpoint": "DV_Parent",
+            "likelihood": "additive_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 9,
+              "censored": 1,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 10
+            },
+            "data_nll": 300.4332806592037,
+            "data_ofv": 600.8665613184074
+          },
+          {
+            "endpoint": "DV_Metabolite",
+            "likelihood": "additive_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 8,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 8
+            },
+            "data_nll": 1449.8858294716185,
+            "data_ofv": 2899.771658943237
+          }
+        ],
+        "shared": [
+          {
+            "term": "random_effect_prior",
+            "level": "subject",
+            "nll": -13.351712652122785,
+            "ofv": -26.70342530424557,
+            "dimension": 1,
+            "blocks": 1
+          },
+          {
+            "term": "laplace_correction",
+            "level": "subject",
+            "nll": 13.351712652155177,
+            "ofv": 26.703425304310354,
+            "dimension": 1,
+            "blocks": 1
+          }
+        ],
+        "reconciliation": {
+          "sum_of_terms": 1750.3191101308546,
+          "residual": 2.2737367544323206e-13,
+          "additions": 32,
+          "magnitude": 5266.146920111124,
+          "tolerance": 7.48364487906082e-11,
+          "within_tolerance": true
+        }
+      }
+    },
+    {
+      "unit": "subject-04",
+      "decomposition": {
+        "status": "available",
+        "objective_nll": 1889.1860699603476,
+        "objective_ofv": 3778.372139920695,
+        "conditional_nll": 1875.8343573081925,
+        "endpoints": [
+          {
+            "endpoint": "DV_Parent",
+            "likelihood": "additive_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 10,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 10
+            },
+            "data_nll": 382.4470323330722,
+            "data_ofv": 764.8940646661443
+          },
+          {
+            "endpoint": "DV_Metabolite",
+            "likelihood": "additive_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 8,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 8
+            },
+            "data_nll": 1506.739037627244,
+            "data_ofv": 3013.478075254488
+          }
+        ],
+        "shared": [
+          {
+            "term": "random_effect_prior",
+            "level": "subject",
+            "nll": -13.351712652123707,
+            "ofv": -26.703425304247414,
+            "dimension": 1,
+            "blocks": 1
+          },
+          {
+            "term": "laplace_correction",
+            "level": "subject",
+            "nll": 13.35171265215514,
+            "ofv": 26.70342530431028,
+            "dimension": 1,
+            "blocks": 1
+          }
+        ],
+        "reconciliation": {
+          "sum_of_terms": 1889.1860699603476,
+          "residual": 0.0,
+          "additions": 32,
+          "magnitude": 5682.747799599603,
+          "tolerance": 8.07567033632444e-11,
+          "within_tolerance": true
+        }
+      }
+    },
+    {
+      "unit": "subject-05",
+      "decomposition": {
+        "status": "available",
+        "objective_nll": 1541.2689964618216,
+        "objective_ofv": 3082.5379929236433,
+        "conditional_nll": 1527.9172838096672,
+        "endpoints": [
+          {
+            "endpoint": "DV_Parent",
+            "likelihood": "additive_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 10,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 10
+            },
+            "data_nll": 315.5335847617298,
+            "data_ofv": 631.0671695234596
+          },
+          {
+            "endpoint": "DV_Metabolite",
+            "likelihood": "additive_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 7,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 1,
+              "excluded": 0,
+              "scored": 7
+            },
+            "data_nll": 1225.735411700074,
+            "data_ofv": 2451.470823400148
+          }
+        ],
+        "shared": [
+          {
+            "term": "random_effect_prior",
+            "level": "subject",
+            "nll": -13.351712652136834,
+            "ofv": -26.70342530427367,
+            "dimension": 1,
+            "blocks": 1
+          },
+          {
+            "term": "laplace_correction",
+            "level": "subject",
+            "nll": 13.35171265215451,
+            "ofv": 26.70342530430902,
+            "dimension": 1,
+            "blocks": 1
+          }
+        ],
+        "reconciliation": {
+          "sum_of_terms": 1541.2689964618216,
+          "residual": 0.0,
+          "additions": 31,
+          "magnitude": 4638.996579104025,
+          "tolerance": 6.386397808465539e-11,
+          "within_tolerance": true
+        }
+      }
+    },
+    {
+      "unit": "subject-06",
+      "decomposition": {
+        "status": "available",
+        "objective_nll": 1846.9252836320252,
+        "objective_ofv": 3693.8505672640504,
+        "conditional_nll": 1833.57357097987,
+        "endpoints": [
+          {
+            "endpoint": "DV_Parent",
+            "likelihood": "additive_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 10,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 10
+            },
+            "data_nll": 348.69267434612095,
+            "data_ofv": 697.3853486922419
+          },
+          {
+            "endpoint": "DV_Metabolite",
+            "likelihood": "additive_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 8,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 8
+            },
+            "data_nll": 1498.2326092858732,
+            "data_ofv": 2996.4652185717464
+          }
+        ],
+        "shared": [
+          {
+            "term": "random_effect_prior",
+            "level": "subject",
+            "nll": -13.351712652124618,
+            "ofv": -26.703425304249237,
+            "dimension": 1,
+            "blocks": 1
+          },
+          {
+            "term": "laplace_correction",
+            "level": "subject",
+            "nll": 13.351712652155102,
+            "ofv": 26.703425304310205,
+            "dimension": 1,
+            "blocks": 1
+          }
+        ],
+        "reconciliation": {
+          "sum_of_terms": 1846.9252836320247,
+          "residual": 4.547473508864641e-13,
+          "additions": 32,
+          "magnitude": 5555.965440614635,
+          "tolerance": 7.895501767925841e-11,
+          "within_tolerance": true
+        }
+      }
+    },
+    {
+      "unit": "subject-07",
+      "decomposition": {
+        "status": "available",
+        "objective_nll": 1834.3384482347808,
+        "objective_ofv": 3668.6768964695616,
+        "conditional_nll": 1820.9867355826257,
+        "endpoints": [
+          {
+            "endpoint": "DV_Parent",
+            "likelihood": "additive_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 9,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 1,
+              "scored": 9
+            },
+            "data_nll": 333.84170759160895,
+            "data_ofv": 667.6834151832179
+          },
+          {
+            "endpoint": "DV_Metabolite",
+            "likelihood": "additive_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 8,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 8
+            },
+            "data_nll": 1500.4967406431388,
+            "data_ofv": 3000.9934812862775
+          }
+        ],
+        "shared": [
+          {
+            "term": "random_effect_prior",
+            "level": "subject",
+            "nll": -13.3517126521227,
+            "ofv": -26.7034253042454,
+            "dimension": 1,
+            "blocks": 1
+          },
+          {
+            "term": "laplace_correction",
+            "level": "subject",
+            "nll": 13.35171265215518,
+            "ofv": 26.70342530431036,
+            "dimension": 1,
+            "blocks": 1
+          }
+        ],
+        "reconciliation": {
+          "sum_of_terms": 1834.3384482347803,
+          "residual": 4.547473508864641e-13,
+          "additions": 31,
+          "magnitude": 5518.204934422902,
+          "tolerance": 7.59678333426766e-11,
+          "within_tolerance": true
+        }
+      }
+    },
+    {
+      "unit": "subject-08",
+      "decomposition": {
+        "status": "available",
+        "objective_nll": 1822.1414655595756,
+        "objective_ofv": 3644.2829311191513,
+        "conditional_nll": 1808.7897529074205,
+        "endpoints": [
+          {
+            "endpoint": "DV_Parent",
+            "likelihood": "additive_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 10,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 10
+            },
+            "data_nll": 336.181791580187,
+            "data_ofv": 672.363583160374
+          },
+          {
+            "endpoint": "DV_Metabolite",
+            "likelihood": "additive_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 8,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 8
+            },
+            "data_nll": 1485.9596739793565,
+            "data_ofv": 2971.919347958713
+          }
+        ],
+        "shared": [
+          {
+            "term": "random_effect_prior",
+            "level": "subject",
+            "nll": -13.351712652123462,
+            "ofv": -26.703425304246924,
+            "dimension": 1,
+            "blocks": 1
+          },
+          {
+            "term": "laplace_correction",
+            "level": "subject",
+            "nll": 13.35171265215515,
+            "ofv": 26.7034253043103,
+            "dimension": 1,
+            "blocks": 1
+          }
+        ],
+        "reconciliation": {
+          "sum_of_terms": 1822.1414655595752,
+          "residual": 4.547473508864641e-13,
+          "additions": 32,
+          "magnitude": 5481.613986397287,
+          "tolerance": 7.789841996551169e-11,
+          "within_tolerance": true
+        }
+      }
+    },
+    {
+      "unit": "subject-09",
+      "decomposition": {
+        "status": "available",
+        "objective_nll": 1866.275434482919,
+        "objective_ofv": 3732.550868965838,
+        "conditional_nll": 1852.923721830764,
+        "endpoints": [
+          {
+            "endpoint": "DV_Parent",
+            "likelihood": "additive_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 10,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 10
+            },
+            "data_nll": 362.3371121992107,
+            "data_ofv": 724.6742243984214
+          },
+          {
+            "endpoint": "DV_Metabolite",
+            "likelihood": "additive_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 8,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 8
+            },
+            "data_nll": 1503.938322283676,
+            "data_ofv": 3007.876644567352
+          }
+        ],
+        "shared": [
+          {
+            "term": "random_effect_prior",
+            "level": "subject",
+            "nll": -13.351712652122641,
+            "ofv": -26.703425304245282,
+            "dimension": 1,
+            "blocks": 1
+          },
+          {
+            "term": "laplace_correction",
+            "level": "subject",
+            "nll": 13.351712652155184,
+            "ofv": 26.703425304310368,
+            "dimension": 1,
+            "blocks": 1
+          }
+        ],
+        "reconciliation": {
+          "sum_of_terms": 1866.275434482919,
+          "residual": 0.0,
+          "additions": 32,
+          "magnitude": 5614.015893167318,
+          "tolerance": 7.977996422663633e-11,
+          "within_tolerance": true
+        }
+      }
+    },
+    {
+      "unit": "subject-10",
+      "decomposition": {
+        "status": "available",
+        "objective_nll": 1812.1793032125095,
+        "objective_ofv": 3624.358606425019,
+        "conditional_nll": 1798.8275905603543,
+        "endpoints": [
+          {
+            "endpoint": "DV_Parent",
+            "likelihood": "additive_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 10,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 10
+            },
+            "data_nll": 353.770648873498,
+            "data_ofv": 707.541297746996
+          },
+          {
+            "endpoint": "DV_Metabolite",
+            "likelihood": "additive_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 8,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 8
+            },
+            "data_nll": 1458.4086543389797,
+            "data_ofv": 2916.8173086779593
+          }
+        ],
+        "shared": [
+          {
+            "term": "random_effect_prior",
+            "level": "subject",
+            "nll": -13.351712652123483,
+            "ofv": -26.703425304246966,
+            "dimension": 1,
+            "blocks": 1
+          },
+          {
+            "term": "laplace_correction",
+            "level": "subject",
+            "nll": 13.351712652155149,
+            "ofv": 26.703425304310297,
+            "dimension": 1,
+            "blocks": 1
+          }
+        ],
+        "reconciliation": {
+          "sum_of_terms": 1812.1793032125092,
+          "residual": 2.2737367544323206e-13,
+          "additions": 32,
+          "magnitude": 5451.727499356088,
+          "tolerance": 7.747370744022144e-11,
+          "within_tolerance": true
+        }
+      }
+    },
+    {
+      "unit": "subject-11",
+      "decomposition": {
+        "status": "available",
+        "objective_nll": 1737.8064849575742,
+        "objective_ofv": 3475.6129699151484,
+        "conditional_nll": 1724.4547723054193,
+        "endpoints": [
+          {
+            "endpoint": "DV_Parent",
+            "likelihood": "additive_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 10,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 10
+            },
+            "data_nll": 348.15315805860513,
+            "data_ofv": 696.3063161172103
+          },
+          {
+            "endpoint": "DV_Metabolite",
+            "likelihood": "additive_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 8,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 8
+            },
+            "data_nll": 1389.6533268989408,
+            "data_ofv": 2779.3066537978816
+          }
+        ],
+        "shared": [
+          {
+            "term": "random_effect_prior",
+            "level": "subject",
+            "nll": -13.351712652126485,
+            "ofv": -26.70342530425297,
+            "dimension": 1,
+            "blocks": 1
+          },
+          {
+            "term": "laplace_correction",
+            "level": "subject",
+            "nll": 13.35171265215502,
+            "ofv": 26.70342530431004,
+            "dimension": 1,
+            "blocks": 1
+          }
+        ],
+        "reconciliation": {
+          "sum_of_terms": 1737.8064849575744,
+          "residual": -2.2737367544323206e-13,
+          "additions": 32,
+          "magnitude": 5228.609044591283,
+          "tolerance": 7.430300349527841e-11,
+          "within_tolerance": true
+        }
+      }
+    },
+    {
+      "unit": "subject-12",
+      "decomposition": {
+        "status": "available",
+        "objective_nll": 1733.728380886264,
+        "objective_ofv": 3467.456761772528,
+        "conditional_nll": 1720.376668234109,
+        "endpoints": [
+          {
+            "endpoint": "DV_Parent",
+            "likelihood": "additive_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 10,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 10
+            },
+            "data_nll": 360.5503978112777,
+            "data_ofv": 721.1007956225554
+          },
+          {
+            "endpoint": "DV_Metabolite",
+            "likelihood": "additive_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 8,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 8
+            },
+            "data_nll": 1373.1779830749592,
+            "data_ofv": 2746.3559661499185
+          }
+        ],
+        "shared": [
+          {
+            "term": "random_effect_prior",
+            "level": "subject",
+            "nll": -13.351712652127674,
+            "ofv": -26.703425304255347,
+            "dimension": 1,
+            "blocks": 1
+          },
+          {
+            "term": "laplace_correction",
+            "level": "subject",
+            "nll": 13.35171265215497,
+            "ofv": 26.70342530430994,
+            "dimension": 1,
+            "blocks": 1
+          }
+        ],
+        "reconciliation": {
+          "sum_of_terms": 1733.7283808862642,
+          "residual": -2.2737367544323206e-13,
+          "additions": 32,
+          "magnitude": 5216.374732377352,
+          "tolerance": 7.412914346186582e-11,
+          "within_tolerance": true
+        }
+      }
+    }
+  ],
+  "units_total": 12,
+  "path": {
+    "trace_kind": "optimizer_iterations",
+    "accepted_points": 4,
+    "transitions": [
+      {
+        "from": "initial",
+        "to": {
+          "accepted": {
+            "step": 1
+          }
+        },
+        "comparable": true,
+        "delta_total_nll": -3182.296685626785,
+        "delta_total_ofv": -6364.59337125357,
+        "endpoints": [
+          {
+            "endpoint": "DV_Parent",
+            "delta_nll": 136.49939261113468,
+            "delta_ofv": 272.99878522226936
+          },
+          {
+            "endpoint": "DV_Metabolite",
+            "delta_nll": -2925.135267387501,
+            "delta_ofv": -5850.270534775002
+          }
+        ],
+        "shared": [
+          {
+            "term": "random_effect_prior",
+            "level": "subject",
+            "delta_nll": -355.4773142115479,
+            "delta_ofv": -710.9546284230958
+          },
+          {
+            "term": "laplace_correction",
+            "level": "subject",
+            "delta_nll": -38.183496638874075,
+            "delta_ofv": -76.36699327774815
+          }
+        ],
+        "sum_of_deltas": -3182.296685626788,
+        "residual": 3.183231456205249e-12,
+        "tolerance": 3.948434476056039e-8,
+        "within_tolerance": true
+      },
+      {
+        "from": {
+          "accepted": {
+            "step": 1
+          }
+        },
+        "to": {
+          "accepted": {
+            "step": 2
+          }
+        },
+        "comparable": true,
+        "delta_total_nll": -369.13153411106396,
+        "delta_total_ofv": -738.2630682221279,
+        "endpoints": [
+          {
+            "endpoint": "DV_Parent",
+            "delta_nll": -7.371952563845298,
+            "delta_ofv": -14.743905127690596
+          },
+          {
+            "endpoint": "DV_Metabolite",
+            "delta_nll": -363.71133153283154,
+            "delta_ofv": -727.4226630656631
+          }
+        ],
+        "shared": [
+          {
+            "term": "random_effect_prior",
+            "level": "subject",
+            "delta_nll": 33.655261627853136,
+            "delta_ofv": 67.31052325570627
+          },
+          {
+            "term": "laplace_correction",
+            "level": "subject",
+            "delta_nll": -31.703511642243257,
+            "delta_ofv": -63.40702328448651
+          }
+        ],
+        "sum_of_deltas": -369.13153411106697,
+        "residual": 3.0127011996228248e-12,
+        "tolerance": 3.675271309909526e-8,
+        "within_tolerance": true
+      },
+      {
+        "from": {
+          "accepted": {
+            "step": 2
+          }
+        },
+        "to": {
+          "accepted": {
+            "step": 3
+          }
+        },
+        "comparable": true,
+        "delta_total_nll": -569.6492186836949,
+        "delta_total_ofv": -1139.2984373673899,
+        "endpoints": [
+          {
+            "endpoint": "DV_Parent",
+            "delta_nll": -67.32408321084313,
+            "delta_ofv": -134.64816642168626
+          },
+          {
+            "endpoint": "DV_Metabolite",
+            "delta_nll": -482.08582275785375,
+            "delta_ofv": -964.1716455157075
+          }
+        ],
+        "shared": [
+          {
+            "term": "random_effect_prior",
+            "level": "subject",
+            "delta_nll": -236.17877668939798,
+            "delta_ofv": -472.35755337879596
+          },
+          {
+            "term": "laplace_correction",
+            "level": "subject",
+            "delta_nll": 215.93946397440178,
+            "delta_ofv": 431.87892794880355
+          }
+        ],
+        "sum_of_deltas": -569.6492186836931,
+        "residual": -1.8189894035458565e-12,
+        "tolerance": 3.604087483756832e-8,
+        "within_tolerance": true
+      },
+      {
+        "from": {
+          "accepted": {
+            "step": 3
+          }
+        },
+        "to": {
+          "accepted": {
+            "step": 4
+          }
+        },
+        "comparable": true,
+        "delta_total_nll": -1335.115981397641,
+        "delta_total_ofv": -2670.231962795282,
+        "endpoints": [
+          {
+            "endpoint": "DV_Parent",
+            "delta_nll": -51.23343851634672,
+            "delta_ofv": -102.46687703269345
+          },
+          {
+            "endpoint": "DV_Metabolite",
+            "delta_nll": -1283.8825428812743,
+            "delta_ofv": -2567.7650857625486
+          }
+        ],
+        "shared": [
+          {
+            "term": "random_effect_prior",
+            "level": "subject",
+            "delta_nll": -1.6257217794191092e-11,
+            "delta_ofv": -3.2514435588382185e-11
+          },
+          {
+            "term": "laplace_correction",
+            "level": "subject",
+            "delta_nll": -7.389644451905042e-13,
+            "delta_ofv": -1.4779288903810084e-12
+          }
+        ],
+        "sum_of_deltas": -1335.115981397638,
+        "residual": -2.9558577807620168e-12,
+        "tolerance": 3.45589015180974e-8,
+        "within_tolerance": true
+      },
+      {
+        "from": {
+          "accepted": {
+            "step": 4
+          }
+        },
+        "to": "final",
+        "comparable": true,
+        "delta_total_nll": 0.0,
+        "delta_total_ofv": 0.0,
+        "endpoints": [
+          {
+            "endpoint": "DV_Parent",
+            "delta_nll": 0.0,
+            "delta_ofv": 0.0
+          },
+          {
+            "endpoint": "DV_Metabolite",
+            "delta_nll": 0.0,
+            "delta_ofv": 0.0
+          }
+        ],
+        "shared": [
+          {
+            "term": "random_effect_prior",
+            "level": "subject",
+            "delta_nll": 0.0,
+            "delta_ofv": 0.0
+          },
+          {
+            "term": "laplace_correction",
+            "level": "subject",
+            "delta_nll": 0.0,
+            "delta_ofv": 0.0
+          }
+        ],
+        "sum_of_deltas": 0.0,
+        "residual": 0.0,
+        "tolerance": 3.3520122144729956e-8,
+        "within_tolerance": true
+      }
+    ],
+    "initial_to_final": {
+      "from": "initial",
+      "to": "final",
+      "comparable": true,
+      "delta_total_nll": -5456.193419819185,
+      "delta_total_ofv": -10912.38683963837,
+      "endpoints": [
+        {
+          "endpoint": "DV_Parent",
+          "delta_nll": 10.569918320099532,
+          "delta_ofv": 21.139836640199064
+        },
+        {
+          "endpoint": "DV_Metabolite",
+          "delta_nll": -5054.81496455946,
+          "delta_ofv": -10109.62992911892
+        }
+      ],
+      "shared": [
+        {
+          "term": "random_effect_prior",
+          "level": "subject",
+          "delta_nll": -558.0008292731089,
+          "delta_ofv": -1116.0016585462179
+        },
+        {
+          "term": "laplace_correction",
+          "level": "subject",
+          "delta_nll": 146.05245569328372,
+          "delta_ofv": 292.10491138656744
+        }
+      ],
+      "sum_of_deltas": -5456.193419819186,
+      "residual": 9.094947017729282e-13,
+      "tolerance": 3.7733727125666e-8,
+      "within_tolerance": true
+    }
+  }
+}

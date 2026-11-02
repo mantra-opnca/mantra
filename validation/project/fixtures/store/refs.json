@@ -12,7 +12,7 @@
     },
     "compared": {
       "kind": "comparison",
-      "id": "cmp:aaf2691aa99f93f4febd8f774ffd9607d28768b8dba2b1efd6f99bdfc7c97e18"
+      "id": "cmp:6a4c911b2379279f8fb976e73ba82bf4e36e4f458f03749f5cd608329eeb4fb1"
     },
     "golden": {
       "kind": "attempt",
@@ -20,7 +20,7 @@
     },
     "selected-for-report": {
       "kind": "decision",
-      "id": "dec:d6f54e586acc7813677829b6ca34b7638ad5423696bf25c2d6ec3c8441647af5"
+      "id": "dec:a6519007fd9349fe4f9db543af804ff02e5794647caa7e6c361c0298ea876419"
     },
     "trial": {
       "kind": "view",

@@ -150,8 +150,7 @@
         "total_nll",
         "against_total_nll",
         "delta_total_nll",
-        "delta_total_ofv",
-        "notes"
+        "delta_total_ofv"
       ],
       "type": "object"
     },
@@ -1160,7 +1159,6 @@
     "schema_version",
     "input",
     "status",
-    "units",
     "units_total"
   ],
   "title": "MANTRA objective decomposition report",

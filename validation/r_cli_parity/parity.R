@@ -588,6 +588,16 @@ parity_cases <- function() {
     case("verify-bundle", "verify-bundle",
       function(out) mantra::mantra_verify_bundle("validation/run-bundle/golden_bundle"),
       function(out) c("verify-bundle", "validation/run-bundle/golden_bundle")),
+    # Issue #225: the decomposition of a committed evaluation, as JSON, and compared with another.
+    case("objective-decomposition", "objective-decomposition",
+      function(out) mantra::mantra_objective_decomposition(
+        "validation/multi_endpoint_likelihood_contributions/reports/fit.json",
+        against = "validation/multi_endpoint_likelihood_contributions/reports/truth_evaluation.json",
+        format = "json", subjects = "3"),
+      function(out) c("objective-decomposition",
+        "validation/multi_endpoint_likelihood_contributions/reports/fit.json",
+        "--against", "validation/multi_endpoint_likelihood_contributions/reports/truth_evaluation.json",
+        "--format", "json", "--subjects", "3")),
     case("project ls", "project ls",
       function(out) mantra::mantra_project_ls(project = store),
       function(out) c("project", "ls", "--project", store),

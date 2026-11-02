@@ -58,8 +58,8 @@
       "kind": "fit_estimates",
       "digest": {
         "algorithm": "sha256",
-        "hex": "cdd903f892bd1ffcf013987b8e6de654b74ee9b30114e3d9038e4f194201a791",
-        "size_bytes": 143352
+        "hex": "6fcb6090d1b7c90d299a4eef4e2cc074c0dd4c408bfd80a7a0b208258575b052",
+        "size_bytes": 207799
       }
     },
     {
@@ -78,8 +78,8 @@
       "kind": "population_evaluation",
       "digest": {
         "algorithm": "sha256",
-        "hex": "12bf6d868624d9083d15aa549084a8a8935860f1dd044f23f25feea4924a0ad6",
-        "size_bytes": 21724
+        "hex": "0f827384f24ada8972df76b92df594c2dec5818e1805c391d6dc2af0d42a19e1",
+        "size_bytes": 35035
       }
     },
     {

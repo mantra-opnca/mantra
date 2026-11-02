@@ -1732,6 +1732,21 @@ validation-serial:
     python3 validation/scripts/clocks_switch_recovery.py .
     # Issue #303, Stage 7: the same recovery replicated, the smoke tier (validation/clocks/replicates/).
     just clocks-replicates-smoke
+    python3 validation/scripts/generate_objective_decomposition_fixtures.py . --check
+    ./target/release/mantra evaluate-population validation/multi_endpoint_likelihood_contributions/fixtures/three_endpoint.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --output validation/multi_endpoint_likelihood_contributions/reports/evaluation.json
+    ./target/release/mantra evaluate-population validation/multi_endpoint_likelihood_contributions/fixtures/three_endpoint.model.json validation/multi_endpoint_likelihood_contributions/fixtures/with_failing_subject.events.json --capture-failures --output validation/multi_endpoint_likelihood_contributions/reports/evaluation_with_failure.json
+    ./target/release/mantra evaluate-population validation/multi_endpoint_likelihood_contributions/fixtures/parent_only.model.json validation/multi_endpoint_likelihood_contributions/fixtures/parent_only.events.json --output validation/multi_endpoint_likelihood_contributions/reports/parent_only_evaluation.json
+    ./target/release/mantra evaluate-population validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --output validation/multi_endpoint_likelihood_contributions/reports/truth_evaluation.json
+    ./target/release/mantra evaluate-population validation/hidden_markov_likelihoods/fixtures/seizure_chain.model.json validation/hidden_markov_likelihoods/fixtures/seizure_chain.events.json --output validation/multi_endpoint_likelihood_contributions/reports/hidden_markov_evaluation.json
+    ./target/release/mantra evaluate-population validation/mbma/fixtures/one_compartment_mbma_truncated_summary.model.json validation/mbma/fixtures/one_compartment_mbma_truncated_summary.events.json --output validation/multi_endpoint_likelihood_contributions/reports/aggregate_evaluation.json
+    ./target/release/mantra evaluate-population validation/iov_lumped_eta/fixtures/initial_occasion.model.json validation/iov_lumped_eta/fixtures/population.events.json --output validation/multi_endpoint_likelihood_contributions/reports/occasion_evaluation.json
+    ./target/release/mantra evaluate-population fixtures/one_compartment_iv_bolus_group_only.model.json fixtures/one_compartment_iv_bolus_group_iov.events.json --output validation/multi_endpoint_likelihood_contributions/reports/group_evaluation.json
+    ./target/release/mantra fit validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint_initial.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --max-iterations 6 --no-uncertainty --output validation/multi_endpoint_likelihood_contributions/reports/fit.json
+    ./target/release/mantra objective-decomposition validation/multi_endpoint_likelihood_contributions/reports/fit.json --format json --subjects all --output validation/multi_endpoint_likelihood_contributions/reports/fit_report.json
+    ./target/release/mantra objective-decomposition validation/multi_endpoint_likelihood_contributions/reports/fit.json --output validation/multi_endpoint_likelihood_contributions/reports/fit_report.txt
+    ./target/release/mantra objective-decomposition validation/multi_endpoint_likelihood_contributions/reports/fit.json --against validation/multi_endpoint_likelihood_contributions/reports/truth_evaluation.json --format json --subjects 0 --output validation/multi_endpoint_likelihood_contributions/reports/comparison_report.json
+    ./target/release/examples/objective_decomposition_evidence .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/objective_decomposition_evidence.py .
     python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/evidence_age.py . --record-validation

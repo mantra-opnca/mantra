@@ -1,6 +1,6 @@
 {
   "schema_version": "mantra.model-revision/v1alpha1",
-  "revision_id": "rev:2714c98922acf5f5b31bcf0e13eebc88ec1b3956c1c661629097e92964c26882",
+  "revision_id": "rev:e70e816e40d070aeec2b896094496a4cbfaad43f741405b1202fa28e26766017",
   "model": {
     "digest": {
       "algorithm": "sha256",
@@ -14,7 +14,7 @@
   },
   "derivation": {
     "kind": "imported_from",
-    "source_digest": "6370032d3eb13f44e1b30eabf1d5cf766298147deec9aab6b75345f6f0bbcb40",
+    "source_digest": "224ff3ad65012586e03da7de4ad1ebbcbc1bf063f5077b5fee06e2ccef06615a",
     "adapter": "mantra.run-bundle/v1alpha1"
   },
   "capture": "unknown",
@@ -22,5 +22,5 @@
   "agent": {
     "frontend": "mantra"
   },
-  "note": "ingested from bundle run-20261101171852"
+  "note": "ingested from bundle run-20261101170310"
 }

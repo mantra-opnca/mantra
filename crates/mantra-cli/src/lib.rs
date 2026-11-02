@@ -2940,7 +2940,14 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 63] = [
+        let cases: [(&str, &[&str]); 64] = [
+            (
+                "objective-decomposition-report.schema.json",
+                &[
+                    "validation/multi_endpoint_likelihood_contributions/reports/fit_report.json",
+                    "validation/multi_endpoint_likelihood_contributions/reports/comparison_report.json",
+                ],
+            ),
             (
                 "model-package.schema.json",
                 &[
