@@ -9126,14 +9126,93 @@ fn evaluate_subject_seeded_mixture(
     mixture_cache: Option<&MixtureModeCache>,
     target_theta: Option<&[f64]>,
 ) -> Result<SubjectEvaluation> {
+    evaluate_subject_mixture_classes(
+        model,
+        mixture,
+        subject,
+        policy,
+        seed,
+        mixture_cache,
+        target_theta,
+    )
+    .map_err(|failure| match failure {
+        MixtureFailure::Setup(err) => err,
+        MixtureFailure::Class { class, failure } => MantraError::Numerical(format!(
+            "subject {} failed evaluating mixture class {} during {:?}: {} (hint: to \
+accept this failure and continue evaluating remaining subjects that support a stable model, \
+rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in \
+does not fix the error, it accepts and reports it)",
+            failure.subject.0, class.0, failure.stage, failure.message
+        )),
+    })
+}
+
+/// [`evaluate_subject_seeded_mixture`] under `capture_subject_failures`: the same class-
+/// marginalized evaluation, with a failure kept as the subject's [`SubjectFailure`] (its stage
+/// and kind, the class named in the message, as `agq::evaluate_subject_mixture_agq` names it)
+/// rather than an error that ends the population.
+fn evaluate_subject_seeded_mixture_detailed(
+    model: &ExecutableModelPlan,
+    mixture: &PopulationMixture,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    seed: Option<&[f64]>,
+    mixture_cache: Option<&MixtureModeCache>,
+    target_theta: Option<&[f64]>,
+) -> std::result::Result<SubjectEvaluation, SubjectFailure> {
+    evaluate_subject_mixture_classes(
+        model,
+        mixture,
+        subject,
+        policy,
+        seed,
+        mixture_cache,
+        target_theta,
+    )
+    .map_err(|failure| match failure {
+        MixtureFailure::Setup(err) => SubjectFailure {
+            subject: subject.subject.clone(),
+            stage: EvaluationStage::Predictions,
+            error_kind: classify_subject_error(&err),
+            message: err.to_string(),
+            partial_state: None,
+        },
+        MixtureFailure::Class { class, mut failure } => {
+            failure.message = format!("mixture class {}: {}", class.0, failure.message);
+            failure
+        }
+    })
+}
+
+/// Why a mixture subject could not be evaluated: before any class was searched (its admissible
+/// classes or a class binding), or in one class's own evaluation.
+enum MixtureFailure {
+    Setup(MantraError),
+    Class {
+        class: SemanticId,
+        failure: SubjectFailure,
+    },
+}
+
+/// Each admissible class bound, searched from its own seed and combined
+/// ([`combine_mixture_classes`]); the one loop behind both failure treatments.
+fn evaluate_subject_mixture_classes(
+    model: &ExecutableModelPlan,
+    mixture: &PopulationMixture,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    seed: Option<&[f64]>,
+    mixture_cache: Option<&MixtureModeCache>,
+    target_theta: Option<&[f64]>,
+) -> std::result::Result<SubjectEvaluation, MixtureFailure> {
     let weights = mixture.weights.values();
-    let admissible = frem::admissible_classes(model, subject)?;
+    let admissible = frem::admissible_classes(model, subject).map_err(MixtureFailure::Setup)?;
     let mut classes = Vec::with_capacity(admissible.len());
     for (class, &weight) in admissible
         .iter()
         .map(|&index| (&mixture.classes[index], &weights[index]))
     {
-        let class_model = bind_mixture_class(model, class)?;
+        let class_model = bind_mixture_class(model, class).map_err(MixtureFailure::Setup)?;
         // Issue #175: each class has its own independent conditional mode, so it warm-starts from
         // its own predicted/last-accepted seed in `mixture_cache` (when the caller has one),
         // never from `seed` (a flat, blended value that previously served every class alike,
@@ -9148,14 +9227,9 @@ fn evaluate_subject_seeded_mixture(
         let class_seed = class_seed.as_deref().or(seed);
         let evaluation =
             evaluate_subject_detailed_seeded(&class_model, subject, policy, class_seed).map_err(
-                |failure| {
-                    MantraError::Numerical(format!(
-                        "subject {} failed evaluating mixture class {} during {:?}: {} (hint: to \
-accept this failure and continue evaluating remaining subjects that support a stable model, \
-rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in \
-does not fix the error, it accepts and reports it)",
-                        failure.subject.0, class.id.0, failure.stage, failure.message
-                    ))
+                |failure| MixtureFailure::Class {
+                    class: class.id.clone(),
+                    failure,
                 },
             )?;
         classes.push((class.id.clone(), weight, evaluation));
@@ -9694,6 +9768,21 @@ fn evaluate_population_with_predicted_seed_inner(
     let evaluate_all = || -> Vec<std::result::Result<SubjectEvaluation, SubjectFailure>> {
         mantra_exec::map(mantra_exec::Axis::Subject, &ordered_subjects, |subject| {
             let seed = resolve_seed(&subject.subject);
+            // A mixture plan is marginalized over its classes here exactly as on the fail-fast
+            // branch above; evaluating the unbound plan directly would score the base model.
+            if let Some(mixture) = &model.population_mixture {
+                if model.binding.resolved_mixture_class.is_empty() {
+                    return evaluate_subject_seeded_mixture_detailed(
+                        model,
+                        mixture,
+                        subject,
+                        policy,
+                        seed.as_deref(),
+                        mixture_cache,
+                        target_theta,
+                    );
+                }
+            }
             evaluate_subject_detailed_seeded(model, subject, policy, seed.as_deref())
         })
     };
@@ -16665,6 +16754,48 @@ quality: got {:?}, expected {:?}",
         let expected: f64 = evaluation.subjects.iter().map(|s| s.laplace_nll).sum();
         assert!((evaluation.objective_value().unwrap() - expected).abs() < 1e-12);
         assert!(evaluation.subjects[0].mixture.is_some());
+    }
+
+    /// Capturing subject failures must not change what a mixture plan evaluates: the capture
+    /// branch once evaluated the unbound plan directly, scoring the base model (or failing on the
+    /// unresolved class parameters) instead of marginalizing over the classes.
+    #[test]
+    fn capturing_failures_marginalizes_a_mixture_exactly_as_failing_fast_does() {
+        let model = mixture_fixture();
+        let subject = mixture_fixture_subject();
+        let population = SegmentedPopulation {
+            total_records: subject.events.len(),
+            subjects: vec![subject],
+            declarations: Default::default(),
+        };
+        let fail_fast = evaluate_population_with_predicted_seed(
+            &model,
+            &population,
+            &RuntimePolicy::default(),
+            None,
+            None,
+            None,
+        )
+        .expect("mixture population evaluates");
+        let capture_policy = RuntimePolicy {
+            capture_subject_failures: true,
+            ..RuntimePolicy::default()
+        };
+        let captured = evaluate_population_with_predicted_seed(
+            &model,
+            &population,
+            &capture_policy,
+            None,
+            None,
+            None,
+        )
+        .expect("mixture population evaluates under capture");
+        assert!(captured.failures.is_empty(), "{:?}", captured.failures);
+        assert!(captured.subjects[0].mixture.is_some());
+        assert_eq!(
+            captured.objective_value().unwrap().to_bits(),
+            fail_fast.objective_value().unwrap().to_bits()
+        );
     }
 
     #[test]
