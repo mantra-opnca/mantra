@@ -429,7 +429,7 @@ ODE it solves (`composition::lower`, held to the closed forms); namespace every 
 table of expression nodes (`composition::rename`, held equal to the grammar by a test); resolve
 links through output ports (refusing algebraic loops and recording feedback); concatenate states,
 endpoints and parameters; merge the random effects into one block-diagonal block; compile the
-result as a guard. The record (`mantra.composition-record/v1alpha1`) maps every id back to its
+result as a guard. The record (`mantra.composition-record/v1alpha2`) maps every id back to its
 child. See [`model-composition.md`](model-composition.md).
 
 ## Execution (issue #17)

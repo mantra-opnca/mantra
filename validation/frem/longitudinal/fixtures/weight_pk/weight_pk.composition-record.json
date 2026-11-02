@@ -1,5 +1,5 @@
 {
- "schema_version": "mantra.composition-record/v1alpha1",
+ "schema_version": "mantra.composition-record/v1alpha2",
  "composition": "neonate-weight-paracetamol",
  "composition_hash": "76fb98e72ebf45b1fefcf7eff9ea16cb106ab081bd2c0dcd7f562e09dafbe86b",
  "flattened_hash": "4ae9ce6297e9225200d5d01bbbcfeb70cc620b954703810b0b631e0a464a0770",

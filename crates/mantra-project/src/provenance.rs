@@ -41,7 +41,7 @@ pub use mantra_model::estimate_transfer::{ParameterTransfer, TransferSourceStatu
 pub struct CompositionObjects {
     /// The `mantra.model-composition/v1alpha1` document.
     pub document: Digest,
-    /// The `mantra.composition-record/v1alpha1` flattening wrote.
+    /// The `mantra.composition-record` flattening wrote (v1alpha2; v1alpha1 still read).
     pub record: Digest,
 }
 
