@@ -151,6 +151,7 @@ fn scenario_report(scenario: Scenario, npde_replicates: usize) -> Value {
     let n_obs = EVENTS_OBSERVATIONS.with(|n| *n);
     let placeholder = population_of(&events_with(&vec![vec![0.0; n_obs]; SUBJECTS]));
     let config = SimulationConfig {
+        grid_rows: Default::default(),
         seed: 20260930,
         replicates: 1,
         with_random_effects: true,

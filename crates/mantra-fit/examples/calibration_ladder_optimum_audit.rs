@@ -151,6 +151,7 @@ fn audit_tier(
     };
     let run_id = format!("calibration-ladder-tier{tier_index}");
     let sim_config = SimulationConfig {
+        grid_rows: Default::default(),
         seed,
         replicates: simulated_replicates,
         with_random_effects: true,

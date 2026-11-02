@@ -550,6 +550,7 @@ pub fn simulated_population(scenario: &Scenario, seed: u64) -> SegmentedPopulati
     }
     let template = compile(scenario, &records);
     let config = SimulationConfig {
+        grid_rows: Default::default(),
         seed,
         replicates: 1,
         with_random_effects: true,

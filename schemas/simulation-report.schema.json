@@ -75,6 +75,10 @@
           },
           "type": "array"
         },
+        "grid": {
+          "description": "A record of a declared time grid (issue #87): a simulated sample at a time the design\ndoes not observe, never one of its records.",
+          "type": "boolean"
+        },
         "hidden_state": {
           "description": "The latent state of a `hidden_markov_likelihood` endpoint that emitted this record (issue\n#82, stage 7); absent for every other likelihood, so existing output is unchanged.",
           "type": [
@@ -208,6 +212,17 @@
         "rng_algorithm": {
           "type": "string"
         },
+        "sample_grid": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeGrid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The declared time grid the simulation sampled beyond the design's records (issue #87)."
+        },
         "seed": {
           "format": "uint64",
           "minimum": 0,
@@ -234,6 +249,43 @@
         "with_residual_noise",
         "execution",
         "threads"
+      ],
+      "type": "object"
+    },
+    "TimeGrid": {
+      "additionalProperties": false,
+      "description": "`start`, `start + step`, ... up to `end` (inclusive within rounding), on the events' time\nscale, for `endpoint` (required where the model has more than one).",
+      "properties": {
+        "end": {
+          "format": "double",
+          "type": "number"
+        },
+        "endpoint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "first_row": {
+          "default": 0,
+          "description": "The first source row the grid's records take; the grid's rows are this and the rows after\nit, one per (subject, time).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start": {
+          "format": "double",
+          "type": "number"
+        },
+        "step": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "step"
       ],
       "type": "object"
     }

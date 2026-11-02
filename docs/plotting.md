@@ -40,15 +40,19 @@ A figure is:
   parameters; `identity` for data as it is), a `position` record where its offsets come from a
   position adjustment (`jitter` with its seed and width, `dodge`, `stack`, `beeswarm`: offsets move
   marks, never values, in the scale's plotted coordinate: data units on a linear scale, decades on a
-  log scale, band widths on a discrete one) and, wherever it draws an interval, an `interval`
-  definition.
+  log scale, band widths on a discrete one), a fill `opacity` and an `outline_opacity` where it
+  declares them (on any filled region, a polygon, ribbon, area, bar or rectangle, either may be
+  zero: a transparent fill draws the outline alone, in the fill's colour, so a group told apart by
+  fill stays told apart), `occlude` (filled regions painted with the panel's colour and outlined in
+  their own, so each later region hides what it covers and every outline stays readable) and,
+  wherever it draws an interval, an `interval` definition.
 - **an interval definition**: its description, source, nominal level, the chart or scale it was formed
   on, and its `qualification`: `qualified`, `unqualified` with the reason (a ridged metric, failed
   draws), or `not_stated`. A renderer prints every definition with its qualification on the figure,
   and draws an interval that is not qualified dashed, so a ridged covariance interval never reads as a
   qualified one.
 - **scales** for x and y: `continuous` (label, unit, `linear`/`log10`/`sqrt` transform, declared limits
-  and breaks) or `discrete` (label and level order, drawn from the origin: left to right on x, top to
+  and breaks, `reverse` to draw it high to low: time running down a page) or `discrete` (label and level order, drawn from the origin: left to right on x, top to
   bottom on y).
 - **a facet**, optionally: `grid` (a row and/or a column variable) or `wrap` (one or more variables in
   a number of columns), each variable a category or text column with its level order, `fixed`,
@@ -107,6 +111,7 @@ note, every record state keeps its own layer, failures stay in the denominator.
 | `fit::fit_trace`, `fit::trace_of_result` | a fit result's iterations | `trace FIT` |
 | `diagnostics::residual_histogram`, `residual_qq` | a diagnostics report | `residual-histogram D`, `residual-qq D` |
 | `uncertainty::forest`, `correlation`, `spectrum` | parameter uncertainty reports | `forest U...`, `correlation U`, `spectrum U` |
+| `forest::exposure_rows` + `forest::forest` | derived metric reports, one per scenario | `exposure-forest --source L=M... --reference L` |
 | `simulation::trajectories`, `envelope` | a simulation report | `trajectories S`, `envelope S` |
 | `comparison::*` | a project comparison | (the comparison workspace of `mantra ui`) |
 
@@ -136,10 +141,24 @@ polygon, median and whiskers lines, values beyond the whiskers points), violin (
 density mirrored about the level), ridgeline (a density rising from each level), strip with jitter or
 a deterministic beeswarm, tiles (a heatmap on two discrete scales with each cell's value printed),
 stacked bars, a tornado (only for a declared one-at-a-time sensitivity or ranked contrast, whose
-definition is printed) and paired values. `uncertainty.rs`: a forest of estimates (one panel per
-parameter on its own x scale, one row per run, Wald intervals on the natural scale by the delta method
-or on the chart coordinate, each run's qualification on its interval, the reasons named where it is
-not qualified), the correlation of the estimates as a ranked list of pairs (each pair once, since
+definition is printed) and paired values. `forest.rs`: the forest, estimates with their intervals
+one row per item (a parameter, a covariate level, a scenario) with several series (models, metrics)
+side by side in a row in their own colours and markers, or each in a panel (`ForestLayout`), on one
+value axis or a panel per item with its own (`ItemAxes`), with a reference line, a declared band
+(`ReferenceLine::VerticalBand`, an equivalence range such as 0.80 to 1.25) and an optional half-eye
+above each estimate: a kernel density of the draws its source holds, or the normal its interval
+implies, counted and named as such; a half-eye a log axis would cut (draws or an implied normal
+reaching zero) is named, not drawn. Every interval keeps its definition on its layer, one layer per
+definition. Its adapters: `uncertainty::forest` (`mantra plot forest`) compares runs' estimates, a
+panel per parameter, or every run divided by a named run's estimate on one ratio axis
+(`--relative-to`; the reference's own uncertainty is not in the interval, and the definition says
+so), the half-eyes from the reports' successful parameter draws on the natural scale; and
+`forest::exposure_rows` (`mantra plot exposure-forest`) puts labelled `mantra metrics` reports, one
+per scenario (a covariate stratum, an interaction, a regimen), against a reference scenario: per
+metric the median ratio and the central interval of the realisations' ratios (Hyndman-Fan type 7),
+each realisation over the reference's median or, `--paired`, over the same realisation of the
+reference (refused unless both come from one seed and hold the same realisations); a realisation
+without a value stays in the count and unqualifies its row. `uncertainty.rs`: the correlation of the estimates as a ranked list of pairs (each pair once, since
 the matrix is symmetric and its diagonal one: a stem from zero to r, the dot coloured by r and outlined,
 r printed beside it, from the highest r to the lowest; pairs below a declared |r| counted in a note, a pair with no
 correlation named), and the metric spectrum. The full matrix as tiles stays available for a matrix that
@@ -147,6 +166,34 @@ is not symmetric (`distribution::tiles`, a contingency table). `diagnostics.rs` 
 residual histogram (with the standard normal density) and QQ over observed records;
 `simulation.rs` the simulated trajectories and the per-time envelope of the simulations (pooled
 quantiles at each distinct time; not a VPC).
+
+### Dense time and the time ridgeline
+
+A figure of a quantity over time is only as fine as the times it has. `mantra simulate --sample-grid
+START:END:STEP` (`mantra_engine::time_grid`) adds a declared grid's times to every subject as missing
+records of the design, with source rows above the design's: a missing record never enters a likelihood,
+a residual or a diagnostics denominator. The simulator predicts the design's records exactly as without
+the grid and the grid's in a pass of their own at the same random effects (a kernel stepping through
+extra times, or an adaptive integrator choosing other steps, would otherwise move the design's
+predictions), and draws the grid's residual noise on a stream per grid row, so every design record is
+bit for bit what it is without a grid (`a_grid_samples_on_its_own_streams_and_leaves_every_design_draw_as_it_was`).
+Grid records are `grid: true` in the report and the grid is recorded in its provenance; with
+`--no-random-effects --no-residual-noise` the grid is the typical individual's profile. A grid is
+defined for single-level stochastic simulation and refused by name elsewhere (a group or occasion
+simulation, a hidden-Markov endpoint whose path steps record by record, a parameter-uncertainty
+simulation); a VPC, which compares the observed design, refuses a gridded simulation's records.
+
+`distribution::time_ridgeline` (`mantra plot ridgeline`) draws the distribution of a quantity at each
+time as a ridge rising from its time, time running down the page on a reversed scale: dense and
+overlapping, nearer ridges hiding farther ones (occluding outlines). Each ridge is scaled to its own
+peak by default, so every time's shape is seen (`--shared-heights` puts them on one density scale,
+where a near-degenerate ridge flattens the rest); the overlap is a multiple of the time step; on a log
+axis the densities are formed on log10 of the positive values and the rest counted. Groups are labelled
+sources (`--source LABEL=PATH`), each optionally in a window re-based to its start (`--window
+LABEL=START:END`: a first dosing interval against a steady-state one, or scenarios such as a DDI or an
+age band), drawn in one panel or each in a panel of its own (`--panels`). Its fill is a choice (`--fill`):
+`occlude` (the default for one group or panels), `transparent` (outlines alone in each group's colour,
+the default for overlaid groups, which stay distinct where they cross) or `translucent`.
 
 ### Capabilities and extensions
 

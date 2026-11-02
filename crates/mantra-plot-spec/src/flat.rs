@@ -158,16 +158,24 @@ impl<'a> Reader<'a> {
     }
 }
 
-fn reference_points(line: &ReferenceLine, bounds: ((f64, f64), (f64, f64))) -> [Point; 2] {
+fn reference_points(line: &ReferenceLine, bounds: ((f64, f64), (f64, f64))) -> Vec<Point> {
     let ((x0, x1), (y0, y1)) = bounds;
     match *line {
-        ReferenceLine::Horizontal { y } => [Point { x: x0, y }, Point { x: x1, y }],
-        ReferenceLine::Vertical { x } => [Point { x, y: y0 }, Point { x, y: y1 }],
+        ReferenceLine::Horizontal { y } => vec![Point { x: x0, y }, Point { x: x1, y }],
+        ReferenceLine::Vertical { x } => vec![Point { x, y: y0 }, Point { x, y: y1 }],
         ReferenceLine::Identity => {
             let (lo, hi) = (x0.max(y0), x1.min(y1));
-            [Point { x: lo, y: lo }, Point { x: hi, y: hi }]
+            vec![Point { x: lo, y: lo }, Point { x: hi, y: hi }]
         }
-        ReferenceLine::Line { intercept, slope } => [
+        // The band's outline: the terminal draws no fills.
+        ReferenceLine::VerticalBand { from, to } => vec![
+            Point { x: from, y: y0 },
+            Point { x: from, y: y1 },
+            Point { x: to, y: y1 },
+            Point { x: to, y: y0 },
+            Point { x: from, y: y0 },
+        ],
+        ReferenceLine::Line { intercept, slope } => vec![
             Point {
                 x: x0,
                 y: intercept + slope * x0,
@@ -374,7 +382,7 @@ impl Figure {
                         name: layer.name.clone(),
                         role: layer.role,
                         marker: Marker::Line,
-                        points: reference_points(line, bounds).to_vec(),
+                        points: reference_points(line, bounds),
                         labels: Vec::new(),
                         uncertainty: None,
                     });

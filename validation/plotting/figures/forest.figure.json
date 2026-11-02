@@ -4,46 +4,24 @@
   "analysis": "forest",
   "tables": [
     {
-      "id": "run0",
+      "id": "s0_0",
       "columns": [
         {
-          "name": "parameter",
+          "name": "row",
           "values": {
             "kind": "text",
             "data": [
-              "CL",
-              "V",
-              "Ka",
-              "SIGMA_ADD",
-              "SIGMA_PROP",
-              "omega_variance[ETA_CL]",
-              "omega_covariance[ETA_V,ETA_CL]",
-              "omega_variance[ETA_V]",
-              "omega_covariance[ETA_KA,ETA_CL]",
-              "omega_covariance[ETA_KA,ETA_V]",
-              "omega_variance[ETA_KA]"
-            ]
-          }
-        },
-        {
-          "name": "run",
-          "values": {
-            "kind": "category",
-            "levels": [
+              "run-20261101170310",
+              "run-20261101170310",
+              "run-20261101170310",
+              "run-20261101170310",
+              "run-20261101170310",
+              "run-20261101170310",
+              "run-20261101170310",
+              "run-20261101170310",
+              "run-20261101170310",
+              "run-20261101170310",
               "run-20261101170310"
-            ],
-            "codes": [
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0
             ]
           }
         },
@@ -103,24 +81,76 @@
               0.16100067963408926
             ]
           }
+        },
+        {
+          "name": "dodge",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "name": "item",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "CL",
+              "V",
+              "Ka",
+              "SIGMA_ADD",
+              "SIGMA_PROP",
+              "omega_variance[ETA_CL]",
+              "omega_covariance[ETA_V,ETA_CL]",
+              "omega_variance[ETA_V]",
+              "omega_covariance[ETA_KA,ETA_CL]",
+              "omega_covariance[ETA_KA,ETA_V]",
+              "omega_variance[ETA_KA]"
+            ],
+            "codes": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ]
+          }
         }
       ]
     }
   ],
   "layers": [
     {
-      "id": "l0",
+      "id": "e0_0",
       "name": "run-20261101170310",
       "role": "estimate",
       "geom": {
         "kind": "point"
       },
-      "table": "run0",
+      "table": "s0_0",
       "mapping": {
         "x": "estimate",
-        "y": "run",
+        "y": "row",
         "xmin": "lower",
-        "xmax": "upper"
+        "xmax": "upper",
+        "y_offset": "dodge"
       },
       "interval": {
         "description": "95% Wald interval on the natural scale, SD by the delta method (observed_laplace_hessian; coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward)",
@@ -139,7 +169,7 @@
   },
   "y": {
     "kind": "discrete",
-    "label": "run",
+    "label": "",
     "levels": [
       "run-20261101170310"
     ]
@@ -148,8 +178,8 @@
     "kind": "wrap",
     "variables": [
       {
-        "column": "parameter",
-        "label": "parameter",
+        "column": "item",
+        "label": "item",
         "levels": [
           "CL",
           "V",

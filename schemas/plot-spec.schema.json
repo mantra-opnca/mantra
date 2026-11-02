@@ -716,6 +716,26 @@
           "description": "The legend's name for the layer.",
           "type": "string"
         },
+        "occlude": {
+          "description": "Filled regions are painted with the panel's own colour and outlined in the layer's (or the\nfill's) colour, so each later region hides what it covers and every outline stays\nreadable (a dense ridgeline).",
+          "type": "boolean"
+        },
+        "opacity": {
+          "description": "The fill opacity of a filled geometry (polygon, ribbon, area, bar, rectangle), in (0, 1],\nwhere the layer declares one: near-opaque ridges hide the ones behind them, overlaid groups\nshow through each other.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "outline_opacity": {
+          "description": "The outline's opacity on a filled region (a polygon, ribbon, area, bar or rectangle);\nzero draws no outline, as a fill `opacity` of zero draws no fill (the outline then takes\nthe fill's colour).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "position": {
           "anyOf": [
             {
@@ -1113,6 +1133,30 @@
             "slope"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A declared range of x shaded across the panel (an equivalence band such as 0.80 to 1.25).",
+          "properties": {
+            "from": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "vertical_band",
+              "type": "string"
+            },
+            "to": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "from",
+            "to"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -1152,6 +1196,10 @@
                 "array",
                 "null"
               ]
+            },
+            "reverse": {
+              "description": "Drawn high to low: on y, the scale's low end at the top (time running down a page).",
+              "type": "boolean"
             },
             "transform": {
               "$ref": "#/$defs/Transform"

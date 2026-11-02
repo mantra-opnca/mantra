@@ -51,6 +51,7 @@ fn report(count: usize) -> ParameterUncertaintyReport {
 fn simulation_config(replicates: usize) -> UncertaintySimulationConfig {
     UncertaintySimulationConfig {
         simulation: SimulationConfig {
+            grid_rows: Default::default(),
             seed: 11,
             replicates,
             with_random_effects: false,

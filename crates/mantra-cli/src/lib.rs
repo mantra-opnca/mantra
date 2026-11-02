@@ -838,6 +838,17 @@ enum Command {
         threads: Option<usize>,
         #[arg(long)]
         capture_failures: bool,
+        /// Sample every subject beyond the design's records on a time grid `START:END:STEP`
+        /// (issue #87): each grid time a missing record of the design, simulated with residual
+        /// noise on a stream of its own and marked `grid` in the report, which records the grid.
+        /// The design's records draw exactly what they draw without it. A stochastic simulation
+        /// only; for the typical individual's profile give `--no-random-effects
+        /// --no-residual-noise --seed S`.
+        #[arg(long, value_name = "START:END:STEP")]
+        sample_grid: Option<String>,
+        /// The endpoint the grid samples, where the model has more than one.
+        #[arg(long)]
+        sample_grid_endpoint: Option<String>,
         /// Issue #199: see `Command::Fit`'s own doc comment. `simulate`/`evaluate-population`/
         /// `diagnostics` are the entry points a held-*zero* (deterministic) Omega group actually
         /// reaches — unlike `fit`, which rejects it — so this is where that boundary case is
@@ -4172,11 +4183,22 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             allow_unqualified_parameter_uncertainty,
             threads,
             capture_failures,
+            sample_grid,
+            sample_grid_endpoint,
             held_request,
             output,
             bundle,
             overwrite,
         } => {
+            anyhow::ensure!(
+                sample_grid.is_none() || parameter_uncertainty_report.is_none(),
+                "--sample-grid is defined for a stochastic simulation at the package's values, \
+                 not with --parameter-uncertainty-report"
+            );
+            anyhow::ensure!(
+                sample_grid.is_some() || sample_grid_endpoint.is_none(),
+                "--sample-grid-endpoint names the endpoint of a --sample-grid"
+            );
             anyhow::ensure!(
                 held_request.is_none() || parameter_uncertainty_report.is_none(),
                 "--held-request is not yet supported together with --parameter-uncertainty-report"
@@ -4209,6 +4231,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                         read_json(&uncertainty_path)?;
                     let config = fit::OccasionUncertaintySimulationConfig {
                         simulation: engine::SimulationConfig {
+                            grid_rows: Default::default(),
                             seed: seed.unwrap_or(20260901),
                             replicates,
                             with_random_effects: !no_random_effects,
@@ -4264,6 +4287,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                         read_json(&uncertainty_path)?;
                     let config = fit::UncertaintySimulationConfig {
                         simulation: engine::SimulationConfig {
+                            grid_rows: Default::default(),
                             seed: seed.unwrap_or(20260901),
                             replicates,
                             with_random_effects: !no_random_effects,
@@ -4351,7 +4375,23 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     }
                 }
             } else if with_variability || seed.is_some() || replicates > 1 {
+                // Issue #87: a declared time grid, its records added to every subject.
+                let (population, sample_grid, grid_rows) = match &sample_grid {
+                    Some(text) => {
+                        let mut grid =
+                            engine::time_grid::TimeGrid::parse(text).map_err(anyhow::Error::msg)?;
+                        grid.endpoint = sample_grid_endpoint.clone();
+                        let endpoints: Vec<String> =
+                            plan.endpoints.iter().map(|e| e.id.0.clone()).collect();
+                        let (gridded, recorded, rows) =
+                            engine::time_grid::add_time_grid(&population, &grid, &endpoints)
+                                .map_err(anyhow::Error::msg)?;
+                        (gridded, Some(recorded), rows)
+                    }
+                    None => (population.clone(), None, Default::default()),
+                };
                 let config = engine::SimulationConfig {
+                    grid_rows,
                     seed: seed.unwrap_or(20260901),
                     replicates,
                     with_random_effects: !no_random_effects,
@@ -4385,6 +4425,8 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     )
                     .map_err(anyhow::Error::msg)?
                 };
+                let mut report = report;
+                report.provenance.sample_grid = sample_grid;
                 ctx.progress
                     .failures("failed_simulation_tasks", report.failures.len());
                 if output.is_some() || bundle.is_none() {
@@ -4433,6 +4475,11 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     }
                 }
             } else {
+                anyhow::ensure!(
+                    sample_grid.is_none(),
+                    "--sample-grid samples a stochastic simulation: give --seed (with \
+                     --no-random-effects --no-residual-noise for the typical individual's profile)"
+                );
                 anyhow::ensure!(
                     bundle.is_none(),
                     "--bundle for simulate writes a stochastic simulation (`--seed`, \

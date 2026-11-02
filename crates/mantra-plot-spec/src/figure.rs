@@ -278,6 +278,11 @@ pub enum ReferenceLine {
         intercept: f64,
         slope: f64,
     },
+    /// A declared range of x shaded across the panel (an equivalence band such as 0.80 to 1.25).
+    VerticalBand {
+        from: f64,
+        to: f64,
+    },
 }
 
 /// Which columns a layer reads for each position. Only the ones its geometry uses are set.
@@ -464,6 +469,21 @@ pub struct Layer {
     /// The position adjustment its offsets record (`jitter` with its seed and width, `dodge`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub position: Option<PositionRecord>,
+    /// The fill opacity of a filled geometry (polygon, ribbon, area, bar, rectangle), in (0, 1],
+    /// where the layer declares one: near-opaque ridges hide the ones behind them, overlaid groups
+    /// show through each other.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opacity: Option<f64>,
+    /// Filled regions are painted with the panel's own colour and outlined in the layer's (or the
+    /// fill's) colour, so each later region hides what it covers and every outline stays
+    /// readable (a dense ridgeline).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub occlude: bool,
+    /// The outline's opacity on a filled region (a polygon, ribbon, area, bar or rectangle);
+    /// zero draws no outline, as a fill `opacity` of zero draws no fill (the outline then takes
+    /// the fill's colour).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outline_opacity: Option<f64>,
 }
 
 /// A position adjustment: how a layer's offsets were made. Never a statistic.
@@ -533,6 +553,9 @@ impl Layer {
             in_legend: true,
             attached_to: None,
             position: None,
+            opacity: None,
+            occlude: false,
+            outline_opacity: None,
         }
     }
 }
@@ -582,6 +605,9 @@ pub enum Scale {
         /// Declared breaks; absent is the renderer's tick rule.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         breaks: Option<Vec<f64>>,
+        /// Drawn high to low: on y, the scale's low end at the top (time running down a page).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        reverse: bool,
     },
     Discrete {
         label: String,
@@ -597,7 +623,20 @@ impl Scale {
             transform: Transform::Linear,
             limits: None,
             breaks: None,
+            reverse: false,
         }
+    }
+
+    /// Whether the scale is drawn high to low.
+    pub fn reversed(&self) -> bool {
+        matches!(self, Self::Continuous { reverse: true, .. })
+    }
+
+    pub fn with_reverse(mut self, value: bool) -> Self {
+        if let Self::Continuous { reverse, .. } = &mut self {
+            *reverse = value;
+        }
+        self
     }
 
     pub fn label(&self) -> &str {

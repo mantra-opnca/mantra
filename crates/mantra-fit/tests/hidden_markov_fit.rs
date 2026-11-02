@@ -49,6 +49,7 @@ fn template(subjects: usize) -> SegmentedPopulation {
 fn simulated(truth: &ExecutableModelPlan, subjects: usize, seed: u64) -> SegmentedPopulation {
     let template = template(subjects);
     let config = SimulationConfig {
+        grid_rows: Default::default(),
         seed,
         replicates: 1,
         with_random_effects: true,

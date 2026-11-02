@@ -13,7 +13,7 @@ use mantra_api::fit::uncertainty::ParameterUncertaintyReport as UncertaintyRepor
 use mantra_api::interop::bundle::{self, RunBundleManifest};
 use mantra_api::plot::diagnostics::{ResidualAxis, ResidualKind};
 use mantra_api::plot::theme::{resolve, Theme};
-use mantra_api::plot::{self, BuilderId, Figure, RenderFormat, RenderRecord, SourceRef};
+use mantra_api::plot::{self, BuilderId, Figure, RenderFormat, RenderRecord, Scale, SourceRef};
 use mantra_api::plot_render::{self, RenderSettings};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -28,6 +28,19 @@ pub enum Against {
 pub enum IntervalScaleArg {
     Natural,
     Chart,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum RidgeFillArg {
+    Occlude,
+    Translucent,
+    Transparent,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum RidgeValues {
+    Observations,
+    Predictions,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -126,8 +139,9 @@ pub enum PlotCommand {
         output: Option<PathBuf>,
     },
     /// Estimates with Wald intervals from one or more parameter uncertainty reports (or fit
-    /// bundles holding one), one panel per parameter, one row per run, each interval labelled
-    /// with its definition and the report's qualification.
+    /// bundles holding one): a panel per parameter with the runs as rows, or every run relative
+    /// to one on a ratio axis; each interval labelled with its definition and the report's
+    /// qualification, optionally with a half-eye of each estimate's distribution.
     Forest {
         /// Uncertainty reports or run bundles; a run is named by its file or bundle.
         sources: Vec<PathBuf>,
@@ -135,6 +149,49 @@ pub enum PlotCommand {
         level: f64,
         #[arg(long, value_enum, default_value_t = IntervalScaleArg::Natural)]
         scale: IntervalScaleArg,
+        /// Every run's estimates divided by this run's, on one ratio axis (a run is named by its
+        /// bundle id or file stem); otherwise a panel per parameter.
+        #[arg(long)]
+        relative_to: Option<String>,
+        /// Each estimate's distribution above it: the report's parameter draws, else the normal
+        /// its interval implies (labelled as such).
+        #[arg(long)]
+        half_eye: bool,
+        /// With `--relative-to`: one panel per run instead of the runs side by side in a row.
+        #[arg(long)]
+        panels: bool,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Exposure ratios by scenario: each labelled derived-metric report's metrics over the
+    /// reference scenario's (a covariate level, an interaction, a regimen), the median ratio with
+    /// a central interval of the realisations' ratios, the metrics side by side in each row.
+    ExposureForest {
+        /// `LABEL=PATH`: a derived metric report (`mantra metrics`) or a run bundle holding one.
+        #[arg(long = "source", required = true)]
+        sources: Vec<String>,
+        /// The label of the scenario every ratio is formed against.
+        #[arg(long)]
+        reference: String,
+        /// Metric ids to draw (default: every metric of the reference's request).
+        #[arg(long = "metric")]
+        metrics: Vec<String>,
+        #[arg(long, default_value_t = 0.9)]
+        level: f64,
+        /// `FROM:TO`: a declared band shaded across the panel (an equivalence range).
+        #[arg(long)]
+        band: Option<String>,
+        #[arg(long, default_value = "equivalence band")]
+        band_label: String,
+        /// Ratio of each realisation to the reference's same realisation (same subjects, draws
+        /// and seed; refused otherwise) instead of to the reference's median.
+        #[arg(long)]
+        paired: bool,
+        #[arg(long)]
+        half_eye: bool,
+        /// One panel per metric instead of the metrics side by side in a row.
+        #[arg(long)]
+        panels: bool,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -179,6 +236,52 @@ pub enum PlotCommand {
         /// Times with fewer simulated values have no envelope point and are named.
         #[arg(long, default_value_t = 10)]
         minimum: usize,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// The distribution of simulated values at each time as overlapping ridges, time running down
+    /// the page: one or more labelled simulations (a dense `simulate --sample-grid`), each
+    /// optionally within a window re-based to its start (a first dose against a steady state).
+    Ridgeline {
+        /// `LABEL=PATH`: a simulation report or a run bundle holding one; repeat for groups.
+        #[arg(long = "source", required = true)]
+        sources: Vec<String>,
+        /// `LABEL=START:END`: that source's window, its times re-based to START.
+        #[arg(long = "window")]
+        windows: Vec<String>,
+        /// Draw simulated observations (with residual noise) or predictions (without).
+        #[arg(long, value_enum, default_value_t = RidgeValues::Observations)]
+        values: RidgeValues,
+        /// The design's records as well as the time grid's.
+        #[arg(long)]
+        design_records: bool,
+        /// A log10 value axis (densities formed on log10 of the positive values).
+        #[arg(long)]
+        log: bool,
+        /// The tallest ridge's height in time steps.
+        #[arg(long, default_value_t = 3.0)]
+        overlap: f64,
+        /// Grid points of each ridge's density.
+        #[arg(long, default_value_t = 256)]
+        points: usize,
+        /// One panel per source instead of one panel told apart by fill.
+        #[arg(long)]
+        panels: bool,
+        /// Every ridge on one density scale (heights compare) instead of each scaled to its own
+        /// peak (shapes compare).
+        #[arg(long)]
+        shared_heights: bool,
+        /// How ridges are filled (default: occlude for one group or panels, transparent for
+        /// overlaid groups).
+        #[arg(long, value_enum)]
+        fill: Option<RidgeFillArg>,
+        /// The value axis's label.
+        #[arg(long, default_value = "Concentration")]
+        label: String,
+        #[arg(long)]
+        unit: Option<String>,
+        #[arg(long)]
+        time_unit: Option<String>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -239,10 +342,12 @@ impl PlotCommand {
             Self::ResidualHistogram { .. } => "plot-residual-histogram",
             Self::ResidualQq { .. } => "plot-residual-qq",
             Self::Forest { .. } => "plot-forest",
+            Self::ExposureForest { .. } => "plot-exposure-forest",
             Self::Correlation { .. } => "plot-correlation",
             Self::Spectrum { .. } => "plot-spectrum",
             Self::Trajectories { .. } => "plot-trajectories",
             Self::Envelope { .. } => "plot-envelope",
+            Self::Ridgeline { .. } => "plot-ridgeline",
             Self::Render { .. } => "plot-render",
             Self::Validate { .. } => "plot-validate",
             Self::Migrate { .. } => "plot-migrate",
@@ -590,6 +695,9 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             sources,
             level,
             scale,
+            relative_to,
+            half_eye,
+            panels,
             output,
         } => {
             if sources.is_empty() {
@@ -614,10 +722,98 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 IntervalScaleArg::Natural => plot::uncertainty::IntervalScale::Natural,
                 IntervalScaleArg::Chart => plot::uncertainty::IntervalScale::Chart,
             };
-            let mut figure = plot::uncertainty::forest("Estimates", &runs, level, scale);
+            let mut figure = plot::uncertainty::forest(
+                "Estimates",
+                &runs,
+                &plot::uncertainty::ModelForest {
+                    level,
+                    scale,
+                    relative_to,
+                    half_eye,
+                    layout: if panels {
+                        plot::forest::ForestLayout::Panels
+                    } else {
+                        plot::forest::ForestLayout::Overlay
+                    },
+                },
+            )
+            .map_err(|e| anyhow!("{e}"))?;
             if let [(_, _, source)] = read.as_slice() {
                 stamp_source(&mut figure, source);
                 figure.provenance.sources.dedup();
+            }
+            write_figure(ctx, &figure, output.as_deref())?;
+        }
+        PlotCommand::ExposureForest {
+            sources,
+            reference,
+            metrics,
+            level,
+            band,
+            band_label,
+            paired,
+            half_eye,
+            panels,
+            output,
+        } => {
+            let mut read = Vec::new();
+            for source in &sources {
+                let (label, path) = source
+                    .split_once('=')
+                    .ok_or_else(|| anyhow!("`{source}` is not LABEL=PATH"))?;
+                let source = read_source(
+                    Path::new(path),
+                    &["derived_metric_report"],
+                    "derived metric report",
+                )?;
+                let report: mantra_api::engine::derived_metrics::DerivedMetricReport =
+                    serde_json::from_slice(&source.bytes)
+                        .with_context(|| format!("{path} is not a derived metric report"))?;
+                read.push((label.to_string(), report, source));
+            }
+            let metric_sources: Vec<plot::forest::MetricSource> = read
+                .iter()
+                .map(|(label, report, _)| plot::forest::MetricSource {
+                    label: label.clone(),
+                    report,
+                })
+                .collect();
+            let (rows, notes) = plot::forest::exposure_rows(
+                &metric_sources,
+                &reference,
+                &metrics,
+                level,
+                if paired {
+                    plot::forest::Pairing::ByRealisation
+                } else {
+                    plot::forest::Pairing::ReferenceMedian
+                },
+            )
+            .map_err(|e| anyhow!("{e}"))?;
+            let mut request = plot::forest::ForestRequest::new(
+                Scale::continuous(format!("ratio to {reference}"))
+                    .with_transform(plot::Transform::Log10),
+            );
+            request.reference = Some(1.0);
+            request.half_eye = half_eye;
+            if panels {
+                request.layout = plot::forest::ForestLayout::Panels;
+            }
+            if let Some(band) = band {
+                let (a, b) = band
+                    .split_once(':')
+                    .ok_or_else(|| anyhow!("--band `{band}` is not FROM:TO"))?;
+                request.band = Some(plot::forest::Band {
+                    from: a.trim().parse()?,
+                    to: b.trim().parse()?,
+                    label: band_label,
+                });
+            }
+            let mut figure = plot::forest::forest("Exposure by scenario", &rows, &request)
+                .map_err(|e| anyhow!("{e}"))?;
+            figure.notes.extend(notes);
+            for (_, _, source) in &read {
+                stamp_source(&mut figure, source);
             }
             write_figure(ctx, &figure, output.as_deref())?;
         }
@@ -670,6 +866,105 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             let (report, read) = simulation_of(&source)?;
             let mut figure = plot::simulation::envelope(&report, lower, upper, minimum);
             stamp_source(&mut figure, &read);
+            write_figure(ctx, &figure, output.as_deref())?;
+        }
+        PlotCommand::Ridgeline {
+            sources,
+            windows,
+            values,
+            design_records,
+            log,
+            overlap,
+            points,
+            panels,
+            shared_heights,
+            fill,
+            label,
+            unit,
+            time_unit,
+            output,
+        } => {
+            let split = |text: &str, what: &str| -> Result<(String, String)> {
+                text.split_once('=')
+                    .map(|(a, b)| (a.to_string(), b.to_string()))
+                    .ok_or_else(|| anyhow!("`{text}` is not LABEL={what}"))
+            };
+            let mut window_of = std::collections::BTreeMap::new();
+            for w in &windows {
+                let (label, range) = split(w, "START:END")?;
+                let (a, b) = range
+                    .split_once(':')
+                    .ok_or_else(|| anyhow!("the window `{w}` is not LABEL=START:END"))?;
+                let (a, b): (f64, f64) = (a.trim().parse()?, b.trim().parse()?);
+                if b.partial_cmp(&a) != Some(std::cmp::Ordering::Greater) {
+                    bail!("the window `{w}` is empty");
+                }
+                window_of.insert(label, (a, b));
+            }
+            let mut samples = Vec::new();
+            let mut notes = Vec::new();
+            let mut reads = Vec::new();
+            for source in &sources {
+                let (label, path) = split(source, "PATH")?;
+                let (report, read) = simulation_of(Path::new(&path))?;
+                let (mut s, n) = plot::simulation::time_samples(
+                    &report,
+                    &label,
+                    match values {
+                        RidgeValues::Observations => plot::simulation::SampledValue::Observations,
+                        RidgeValues::Predictions => plot::simulation::SampledValue::Predictions,
+                    },
+                    window_of.remove(&label),
+                    !design_records,
+                );
+                samples.append(&mut s);
+                notes.extend(n);
+                reads.push(read);
+            }
+            if let Some(unused) = window_of.keys().next() {
+                bail!("the window for `{unused}` names no --source");
+            }
+            let value_scale = Scale::continuous(label)
+                .with_unit(unit)
+                .with_transform(if log {
+                    plot::Transform::Log10
+                } else {
+                    plot::Transform::Linear
+                });
+            let mut figure = plot::distribution::time_ridgeline(
+                "Simulated distribution over time",
+                value_scale,
+                Scale::continuous("Time").with_unit(time_unit),
+                &samples,
+                &plot::distribution::TimeRidgeRequest {
+                    density: plot::stat::DensityRequest {
+                        cut: 1.0,
+                        points,
+                        ..plot::stat::DensityRequest::default()
+                    },
+                    fill: fill.map(|f| match f {
+                        RidgeFillArg::Occlude => plot::distribution::RidgeFill::Occlude,
+                        RidgeFillArg::Translucent => plot::distribution::RidgeFill::Translucent,
+                        RidgeFillArg::Transparent => plot::distribution::RidgeFill::Transparent,
+                    }),
+                    heights: if shared_heights {
+                        plot::distribution::RidgeHeights::Shared
+                    } else {
+                        plot::distribution::RidgeHeights::PerRidge
+                    },
+                    overlap,
+                    layout: if panels {
+                        plot::distribution::RidgeLayout::Panels
+                    } else {
+                        plot::distribution::RidgeLayout::Overlay
+                    },
+                },
+            )
+            .map_err(|e| anyhow!("{e}"))?;
+            figure.notes.extend(notes);
+            for read in &reads {
+                stamp_source(&mut figure, read);
+            }
             write_figure(ctx, &figure, output.as_deref())?;
         }
         PlotCommand::Render {

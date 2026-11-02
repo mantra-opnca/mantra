@@ -391,6 +391,7 @@ fn simulate_tbs_population(
         run_id: None,
         capture_failures: false,
         generic_ode_solver: Default::default(),
+        grid_rows: Default::default(),
     };
     let mut observed = Vec::new();
     let mut pairs = Vec::new();

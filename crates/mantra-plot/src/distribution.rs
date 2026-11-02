@@ -34,11 +34,11 @@ fn names(groups: &[Group]) -> Vec<String> {
     groups.iter().map(|g| g.name.clone()).collect()
 }
 
-fn texts(values: impl IntoIterator<Item = String>) -> Vec<Option<String>> {
+pub(crate) fn texts(values: impl IntoIterator<Item = String>) -> Vec<Option<String>> {
     values.into_iter().map(Some).collect()
 }
 
-fn layer(
+pub(crate) fn layer(
     id: &str,
     name: &str,
     role: SeriesRole,
@@ -1204,5 +1204,453 @@ mod tests {
                 crate::ColumnValues::Number { data: expected }
             );
         }
+    }
+}
+
+/// The values of one group at one time: one ridge.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TimeSample {
+    pub group: String,
+    pub time: f64,
+    pub values: Vec<f64>,
+}
+
+/// Whether a time ridgeline's groups share one panel (told apart by fill) or take a panel each.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RidgeLayout {
+    Overlay,
+    Panels,
+}
+
+/// How ridge heights compare.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RidgeHeights {
+    /// Each ridge scaled to its own peak: every time's shape is seen, heights do not compare.
+    PerRidge,
+    /// Every ridge on one density scale: heights compare, and a narrow ridge (a near-degenerate
+    /// distribution) flattens the others.
+    Shared,
+}
+
+/// How a ridge's region is filled.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RidgeFill {
+    /// The panel's colour, outlined in the group's: nearer ridges hide farther ones.
+    Occlude,
+    /// The group's colour, translucent: overlaid groups show through each other.
+    Translucent,
+    /// No fill, the outline in the group's colour: overlaid groups' outlines stay distinct.
+    Transparent,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TimeRidgeRequest {
+    pub density: DensityRequest,
+    pub heights: RidgeHeights,
+    /// `None`: occluding for one group or a panel each, transparent for overlaid groups.
+    pub fill: Option<RidgeFill>,
+    /// The tallest ridge's height in multiples of the time step: above 1 ridges run into the
+    /// ones before them, nearer ones hiding farther.
+    pub overlap: f64,
+    pub layout: RidgeLayout,
+}
+
+/// The distribution of a quantity at each time as a ridge (a density) rising from its time, time
+/// running down the page: a dense, overlapping ridgeline. Every ridge is on one height scale, so
+/// ridges compare; later times are drawn after earlier ones and hide what they overlap. On a log
+/// value scale the densities are formed on log10 of the positive values, and the values that are
+/// not are counted. Groups (a first dose and a steady state, covariate strata, scenarios) share
+/// a panel told apart by fill, or take a panel each.
+pub fn time_ridgeline(
+    title: &str,
+    value: Scale,
+    time: Scale,
+    samples: &[TimeSample],
+    request: &TimeRidgeRequest,
+) -> Result<Figure, StatError> {
+    if !(request.overlap.is_finite() && request.overlap > 0.0) {
+        return Err(StatError(format!(
+            "overlap {} is not positive",
+            request.overlap
+        )));
+    }
+    let log = value.transform() == crate::Transform::Log10;
+    let mut groups: Vec<String> = Vec::new();
+    let mut times: Vec<f64> = Vec::new();
+    for s in samples {
+        if !groups.contains(&s.group) {
+            groups.push(s.group.clone());
+        }
+        times.push(s.time);
+    }
+    times.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    times.dedup();
+    if times.len() < 2 {
+        return Err(StatError(format!(
+            "a time ridgeline needs at least two times ({} given)",
+            times.len()
+        )));
+    }
+    let steps: Vec<f64> = times.windows(2).map(|w| w[1] - w[0]).collect();
+    let (step, _) =
+        mantra_types::quantile::quantile(&steps, 0.5, mantra_types::quantile::QuantileType::Type7);
+    let step = step.expect("two or more times");
+    // Each ridge's density, in time then group order (the drawing order).
+    let mut ridges: Vec<(&TimeSample, stat::Density)> = Vec::new();
+    let mut skipped = Vec::new();
+    let mut off_scale = 0usize;
+    let mut ordered: Vec<&TimeSample> = samples.iter().collect();
+    ordered.sort_by(|a, b| {
+        a.time
+            .partial_cmp(&b.time)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| {
+                groups
+                    .iter()
+                    .position(|g| *g == a.group)
+                    .cmp(&groups.iter().position(|g| *g == b.group))
+            })
+    });
+    for s in ordered {
+        let values: Vec<f64> = if log {
+            off_scale += s
+                .values
+                .iter()
+                .filter(|v| v.is_finite() && **v <= 0.0)
+                .count();
+            s.values
+                .iter()
+                .filter(|v| v.is_finite() && **v > 0.0)
+                .map(|v| mantra_types::math::log10(*v))
+                .collect()
+        } else {
+            s.values.clone()
+        };
+        match stat::density(&values, &request.density) {
+            Ok(d) => ridges.push((s, d)),
+            Err(e) => skipped.push(format!("{} at {} ({e})", s.group, s.time)),
+        }
+    }
+    if ridges.is_empty() {
+        return Err(StatError("no time had a density to draw".into()));
+    }
+    let shared_peak = ridges
+        .iter()
+        .flat_map(|(_, d)| d.y.iter().copied())
+        .fold(0.0, f64::max);
+    let (mut vx, mut vt, mut vh, mut ridge, mut group) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let mut sizes = Vec::new();
+    for (s, d) in &ridges {
+        let id = format!("{} @ {}", s.group, s.time);
+        let x = |g: f64| {
+            if log {
+                mantra_types::math::powf(10.0, g)
+            } else {
+                g
+            }
+        };
+        let peak = match request.heights {
+            RidgeHeights::PerRidge => d.y.iter().copied().fold(0.0, f64::max),
+            RidgeHeights::Shared => shared_peak,
+        };
+        let scale = request.overlap * step / peak;
+        for (g, y) in d.x.iter().zip(&d.y) {
+            vx.push(x(*g));
+            vt.push(s.time);
+            // Up the page: towards earlier times on the reversed scale.
+            vh.push(-scale * y);
+            ridge.push(id.clone());
+            group.push(s.group.clone());
+        }
+        for g in [d.x[d.x.len() - 1], d.x[0]] {
+            vx.push(x(g));
+            vt.push(s.time);
+            vh.push(0.0);
+            ridge.push(id.clone());
+            group.push(s.group.clone());
+        }
+        sizes.push(d.n);
+    }
+    let mut figure = Figure::new(title, value, time.with_reverse(true));
+    builder::stamp(&mut figure, "time_ridgeline");
+    let code = |v: &String| groups.iter().position(|g| g == v).map(|i| i as u32);
+    let mut table = DataTable::new("ridges")
+        .with(Column::finite("value", vx))
+        .with(Column::finite("time", vt))
+        .with(Column::finite("height", vh))
+        .with(Column::text("ridge", ColumnRole::Value, texts(ridge)))
+        .with(Column::category(
+            "group",
+            groups.clone(),
+            group.iter().map(code).collect(),
+        ));
+    if request.layout == RidgeLayout::Panels {
+        let codes = group.iter().map(code).collect();
+        table = table.with(Column::category("panel", groups.clone(), codes));
+    }
+    figure.tables.push(table);
+    let mut layer = layer(
+        "l0",
+        "density",
+        SeriesRole::Distribution,
+        Geom::Polygon,
+        "ridges",
+        Mapping {
+            x: Some("value".into()),
+            y: Some("time".into()),
+            y_offset: Some("height".into()),
+            group: Some("ridge".into()),
+            fill: Some("group".into()),
+            ..Mapping::default()
+        },
+    );
+    layer.in_legend = false;
+    // One group per panel: occluding outlines, nearer ridges hiding farther. Overlaid groups:
+    // outlines alone by default, so both show at a time.
+    let overlaid = request.layout == RidgeLayout::Overlay && groups.len() > 1;
+    let fill = request.fill.unwrap_or(if overlaid {
+        RidgeFill::Transparent
+    } else {
+        RidgeFill::Occlude
+    });
+    match fill {
+        RidgeFill::Occlude => layer.occlude = true,
+        RidgeFill::Translucent => layer.opacity = Some(0.35),
+        RidgeFill::Transparent => layer.opacity = Some(0.0),
+    }
+    let mut record = ridges[0].1.stat(&request.density);
+    record.transform = "time_ridgeline".into();
+    record.algorithm = Some(format!(
+        "a kernel density per time and group{}; {}, the tallest point {} time steps",
+        if log {
+            " of log10 of the positive values"
+        } else {
+            ""
+        },
+        match request.heights {
+            RidgeHeights::PerRidge => "each ridge scaled to its own peak",
+            RidgeHeights::Shared => "every ridge on one density scale",
+        },
+        request.overlap
+    ));
+    record
+        .parameters
+        .insert("overlap".into(), json!(request.overlap));
+    record.parameters.insert("time_step".into(), json!(step));
+    record
+        .parameters
+        .insert("ridges".into(), json!(ridges.len()));
+    record.parameters.insert(
+        "values_per_ridge".into(),
+        json!([sizes.iter().min(), sizes.iter().max()]),
+    );
+    record.parameters.remove("bandwidth");
+    record.parameters.insert(
+        "bandwidths".into(),
+        json!([
+            ridges
+                .iter()
+                .map(|(_, d)| d.bandwidth)
+                .fold(f64::INFINITY, f64::min),
+            ridges.iter().map(|(_, d)| d.bandwidth).fold(0.0, f64::max)
+        ]),
+    );
+    layer.stat = record;
+    figure.layers.push(layer);
+    figure.fill = Some(ColorScale::Discrete {
+        label: "".into(),
+        levels: groups.clone(),
+    });
+    if request.layout == RidgeLayout::Panels && groups.len() > 1 {
+        figure.facet = Some(Facet::Wrap {
+            variables: vec![FacetVariable {
+                column: "panel".into(),
+                label: "group".into(),
+                levels: groups,
+            }],
+            columns: 2,
+            scales: FacetScales::Fixed,
+            empty: EmptyPanels::Show,
+        });
+    }
+    figure.notes.push(format!(
+        "{} ridges, {} to {} values each; {}",
+        ridges.len(),
+        sizes.iter().min().unwrap_or(&0),
+        sizes.iter().max().unwrap_or(&0),
+        match request.heights {
+            RidgeHeights::PerRidge =>
+                "each ridge scaled to its own peak (shapes compare, heights do not)",
+            RidgeHeights::Shared => "every ridge on one density scale",
+        }
+    ));
+    if off_scale > 0 {
+        figure.notes.push(format!(
+            "{off_scale} values at or below zero are not on the log scale"
+        ));
+    }
+    if !skipped.is_empty() {
+        figure.notes.push(format!(
+            "{} ridges not drawn: {}",
+            skipped.len(),
+            skipped.join("; ")
+        ));
+    }
+    Ok(figure)
+}
+
+#[cfg(test)]
+mod ridge_tests {
+    use super::*;
+
+    fn samples(group: &str, shift: f64) -> Vec<TimeSample> {
+        (0..6)
+            .map(|k| TimeSample {
+                group: group.into(),
+                time: k as f64 * 0.5,
+                values: (0..40)
+                    .map(|i| {
+                        shift
+                            + k as f64
+                            + mantra_types::math::sin(i as f64) * (1.0 + 0.2 * k as f64)
+                    })
+                    .collect(),
+            })
+            .collect()
+    }
+
+    fn request(heights: RidgeHeights, layout: RidgeLayout) -> TimeRidgeRequest {
+        TimeRidgeRequest {
+            density: DensityRequest {
+                cut: 1.0,
+                ..DensityRequest::default()
+            },
+            heights,
+            fill: None,
+            overlap: 3.0,
+            layout,
+        }
+    }
+
+    fn heights(figure: &Figure) -> Vec<(String, f64)> {
+        let t = figure.table("ridges").unwrap();
+        let (ridge, height) = (t.column("ridge").unwrap(), t.column("height").unwrap());
+        let mut out: Vec<(String, f64)> = Vec::new();
+        for r in 0..t.rows() {
+            let id = ridge.values.text_at(r).unwrap().to_string();
+            let h = height.values.number_at(r).unwrap();
+            match out.iter_mut().find(|(k, _)| *k == id) {
+                Some((_, m)) => *m = m.min(h),
+                None => out.push((id, h)),
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn each_ridge_reaches_the_declared_overlap_or_all_share_one_scale() {
+        let value = Scale::continuous("conc");
+        let time = Scale::continuous("Time");
+        let per = time_ridgeline(
+            "r",
+            value.clone(),
+            time.clone(),
+            &samples("a", 5.0),
+            &request(RidgeHeights::PerRidge, RidgeLayout::Overlay),
+        )
+        .unwrap();
+        assert!(per.problems(&[]).is_empty(), "{:?}", per.problems(&[]));
+        assert!(per.y.reversed(), "time runs down the page");
+        // Step 0.5, overlap 3: every ridge's tallest point is 1.5 time units above its time.
+        for (_, h) in heights(&per) {
+            assert!((h + 1.5).abs() < 1e-12, "{h}");
+        }
+        assert!(per.layers[0].occlude, "a single group occludes");
+        let shared = time_ridgeline(
+            "r",
+            value,
+            time,
+            &samples("a", 5.0),
+            &request(RidgeHeights::Shared, RidgeLayout::Overlay),
+        )
+        .unwrap();
+        let h = heights(&shared);
+        assert!((h.iter().map(|(_, v)| *v).fold(0.0, f64::min) + 1.5).abs() < 1e-12);
+        // The spreading distribution's ridges flatten on one scale.
+        assert!(h.last().unwrap().1 > h[0].1, "{h:?}");
+    }
+
+    #[test]
+    fn overlaid_groups_show_through_and_panels_split_them() {
+        let mut both = samples("first dose", 5.0);
+        both.extend(samples("steady state", 8.0));
+        let overlay = time_ridgeline(
+            "r",
+            Scale::continuous("c"),
+            Scale::continuous("t"),
+            &both,
+            &request(RidgeHeights::PerRidge, RidgeLayout::Overlay),
+        )
+        .unwrap();
+        assert_eq!(
+            overlay.layers[0].opacity,
+            Some(0.0),
+            "overlaid groups: outlines alone"
+        );
+        assert!(!overlay.layers[0].occlude);
+        assert!(overlay.facet.is_none());
+        let panels = time_ridgeline(
+            "r",
+            Scale::continuous("c"),
+            Scale::continuous("t"),
+            &both,
+            &request(RidgeHeights::PerRidge, RidgeLayout::Panels),
+        )
+        .unwrap();
+        assert!(
+            panels.problems(&[]).is_empty(),
+            "{:?}",
+            panels.problems(&[])
+        );
+        assert_eq!(panels.panels().len(), 2);
+        assert!(panels.layers[0].occlude);
+    }
+
+    #[test]
+    fn a_log_scale_counts_what_it_cannot_place_and_a_thin_ridge_is_named() {
+        let mut s = samples("a", 5.0);
+        s[0].values.extend([0.0, -1.0]);
+        s[1].values = vec![3.0];
+        let log = time_ridgeline(
+            "r",
+            Scale::continuous("c").with_transform(crate::Transform::Log10),
+            Scale::continuous("t"),
+            &s,
+            &request(RidgeHeights::PerRidge, RidgeLayout::Overlay),
+        )
+        .unwrap();
+        assert!(
+            log.notes
+                .iter()
+                .any(|n| n.starts_with("2 values at or below zero")),
+            "{:?}",
+            log.notes
+        );
+        assert!(
+            log.notes
+                .iter()
+                .any(|n| n.starts_with("1 ridges not drawn: a at 0.5")),
+            "{:?}",
+            log.notes
+        );
+        assert!(time_ridgeline(
+            "r",
+            Scale::continuous("c"),
+            Scale::continuous("t"),
+            &s[..1],
+            &request(RidgeHeights::PerRidge, RidgeLayout::Overlay)
+        )
+        .is_err());
     }
 }

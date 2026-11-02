@@ -97,9 +97,14 @@ impl Figure {
             if !layers.insert(layer.id.as_str()) {
                 out.push(problem(&path, format!("duplicate layer id `{}`", layer.id)));
             }
-            if let Geom::Reference { .. } = layer.geom {
+            if let Geom::Reference { line } = &layer.geom {
                 if layer.table.is_some() {
                     out.push(problem(&path, "a reference line reads no table"));
+                }
+                if let crate::ReferenceLine::VerticalBand { from, to } = line {
+                    if from.partial_cmp(to) != Some(std::cmp::Ordering::Less) {
+                        out.push(problem(&path, format!("the band [{from}, {to}] is empty")));
+                    }
                 }
                 continue;
             }
@@ -240,6 +245,31 @@ impl Figure {
                 out.push(problem(
                     format!("{path}.interval"),
                     "an interval is drawn, so the layer says what it is",
+                ));
+            }
+            for (field, value) in [
+                ("opacity", layer.opacity),
+                ("outline_opacity", layer.outline_opacity),
+            ] {
+                if let Some(o) = value {
+                    if !(0.0..=1.0).contains(&o) {
+                        out.push(problem(
+                            format!("{path}.{field}"),
+                            format!("{o} is not in [0, 1]"),
+                        ));
+                    }
+                }
+            }
+            if layer.opacity == Some(0.0) && layer.outline_opacity == Some(0.0) {
+                out.push(problem(
+                    &path,
+                    "a fill and an outline both fully transparent draw nothing",
+                ));
+            }
+            if layer.occlude && layer.opacity == Some(0.0) {
+                out.push(problem(
+                    &path,
+                    "an occluding layer paints its fill: it takes no transparent one",
                 ));
             }
             if let Some(level) = layer.interval.as_ref().and_then(|i| i.level) {

@@ -103,12 +103,101 @@ pub fn catalog() -> Vec<(&'static str, Figure)> {
     )
     .unwrap();
     use mantra_plot::diagnostics::{residual_histogram, residual_qq, ResidualKind};
+    // A second model for the relative forest: every estimate moved by its own factor.
+    let mut refit = report.clone();
+    for (i, p) in refit.parameter_summaries.iter_mut().enumerate() {
+        let factor = 0.8 + 0.05 * i as f64;
+        p.natural.estimate *= factor;
+        p.natural.standard_deviation = p.natural.standard_deviation.map(|sd| sd * factor * 1.3);
+    }
+    let models = [
+        uncertainty::NamedReport {
+            name: "base".into(),
+            report: &report,
+            source: None,
+        },
+        uncertainty::NamedReport {
+            name: "covariate model".into(),
+            report: &refit,
+            source: None,
+        },
+    ];
+    let relative = uncertainty::forest(
+        "Estimates relative to the base model",
+        &models,
+        &uncertainty::ModelForest {
+            level: 0.95,
+            scale: uncertainty::IntervalScale::Natural,
+            relative_to: Some("base".into()),
+            half_eye: true,
+            layout: mantra_plot::forest::ForestLayout::Overlay,
+        },
+    )
+    .unwrap();
+    // Exposure by body weight: the population metrics report scaled per stratum.
+    let metrics: mantra_engine::derived_metrics::DerivedMetricReport = serde_json::from_slice(
+        &std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../validation/derived_metrics/reports/oral_population.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    let stratum = |auc: f64, cmax: f64| {
+        let mut r = metrics.clone();
+        for result in r.results.iter_mut() {
+            for m in result.metrics.iter_mut() {
+                let f = match m.id.as_str() {
+                    "auc_0_24" => auc,
+                    _ => cmax,
+                };
+                m.value = m.value.map(|v| v * f);
+            }
+        }
+        r
+    };
+    let (light, heavy) = (stratum(1.35, 1.2), stratum(0.72, 0.86));
+    let strata = [
+        mantra_plot::forest::MetricSource {
+            label: "WT < 60 kg".into(),
+            report: &light,
+        },
+        mantra_plot::forest::MetricSource {
+            label: "WT 60-90 kg".into(),
+            report: &metrics,
+        },
+        mantra_plot::forest::MetricSource {
+            label: "WT > 90 kg".into(),
+            report: &heavy,
+        },
+    ];
+    let (rows, _) = mantra_plot::forest::exposure_rows(
+        &strata,
+        "WT 60-90 kg",
+        &["auc_0_24".to_string(), "cmax".to_string()],
+        0.9,
+        mantra_plot::forest::Pairing::ReferenceMedian,
+    )
+    .unwrap();
+    let mut request = mantra_plot::forest::ForestRequest::new(
+        Scale::continuous("ratio to WT 60-90 kg").with_transform(mantra_plot::Transform::Log10),
+    );
+    request.reference = Some(1.0);
+    request.half_eye = true;
+    request.band = Some(mantra_plot::forest::Band {
+        from: 0.8,
+        to: 1.25,
+        label: "equivalence band".into(),
+    });
+    let exposure = mantra_plot::forest::forest("Exposure by body weight", &rows, &request).unwrap();
     vec![
         ("residual_histogram", residual_histogram(&diagnostics, ResidualKind::Cwres, None).unwrap()),
         ("residual_qq", residual_qq(&diagnostics, ResidualKind::Cwres, None).unwrap()),
         ("trajectories", mantra_plot::simulation::trajectories(&simulation, None, 50)),
         ("envelope", mantra_plot::simulation::envelope(&simulation, 0.05, 0.95, 5)),
-        ("forest", uncertainty::forest("Estimates with 95% intervals", &runs, 0.95, uncertainty::IntervalScale::Natural)),
+        ("forest", uncertainty::forest("Estimates with 95% intervals", &runs, &uncertainty::ModelForest { level: 0.95, scale: uncertainty::IntervalScale::Natural, relative_to: None, half_eye: false, layout: mantra_plot::forest::ForestLayout::Overlay }).unwrap()),
+        ("forest_relative", relative),
+        ("forest_exposure", exposure),
         ("correlation", uncertainty::correlation("Correlation of the estimates", &report, 0.05).unwrap()),
         ("spectrum", uncertainty::spectrum("fit", &report).unwrap()),
         ("histogram", distribution::histogram("Cmax by dose", value.clone(), &groups, &hist).unwrap()),

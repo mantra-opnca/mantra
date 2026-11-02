@@ -30,12 +30,12 @@ Regenerate with `python3 validation/scripts/plotting_evidence.py .` (part of `ju
 <!-- summary:start -->
 |  |  |
 |---|---|
-| Figures built from committed artifacts | 14 |
-| Valid against `mantra.plot-spec/v1alpha2` | 14 / 14 |
-| Renders (3 themes x SVG and PNG) | 84 |
-| Byte-identical on a second render | 84 / 84 |
-| Rendering record names the file's digest | 84 / 84 |
-| MANTRA revision | `b3968906b1` |
+| Figures built from committed artifacts | 17 |
+| Valid against `mantra.plot-spec/v1alpha2` | 17 / 17 |
+| Renders (3 themes x SVG and PNG) | 102 |
+| Byte-identical on a second render | 102 / 102 |
+| Rendering record names the file's digest | 102 / 102 |
+| MANTRA revision | a working tree based at `c11c0726e8` with uncommitted changes to the code |
 <!-- summary:end -->
 
 ## Figures
@@ -57,11 +57,14 @@ replicates.
 | `fit_trace` | `mantra plot trace validation/plotting/fixtures/golden_bundle` | 2 | 14 | 0 | 6/6 | 6,094 / 33,026 |
 | `residual_histogram` | `mantra plot residual-histogram validation/plotting/fixtures/golden_bundle --kind cwres` | 2 | 207 | 1 | 6/6 | 10,837 / 58,912 |
 | `residual_qq` | `mantra plot residual-qq validation/plotting/fixtures/golden_bundle --kind cwres` | 2 | 64 | 1 | 6/6 | 18,937 / 64,982 |
-| `forest` | `mantra plot forest validation/plotting/fixtures/golden_bundle --level 0.95` | 1 | 11 | 0 | 6/6 | 23,887 / 80,570 |
+| `forest` | `mantra plot forest validation/plotting/fixtures/golden_bundle --level 0.95` | 1 | 11 | 0 | 6/6 | 23,727 / 79,582 |
 | `correlation` | `mantra plot correlation validation/plotting/fixtures/golden_bundle` | 4 | 18 | 4 | 6/6 | 20,987 / 140,232 |
 | `spectrum` | `mantra plot spectrum validation/plotting/fixtures/golden_bundle` | 2 | 13 | 2 | 6/6 | 7,631 / 63,802 |
 | `trajectories` | `mantra plot trajectories validation/simulation/reports/oral_simulation_replicates.json --limit 40` | 1 | 120 | 0 | 6/6 | 10,237 / 138,819 |
 | `envelope` | `mantra plot envelope validation/simulation/reports/oral_simulation_replicates.json --minimum 10` | 2 | 12 | 0 | 6/6 | 6,292 / 63,685 |
+| `ridgeline` | `mantra plot ridgeline --source single dose=<grid simulation>/single_grid.json --time-unit h --unit mg/L --overlap 4 --points 96` | 1 | 9506 | 1 | 6/6 | 156,054 / 206,144 |
+| `ridgeline_first_vs_steady` | `mantra plot ridgeline --source first dose=<grid simulation>/q12h_grid.json --source steady state=<grid simulation>/q12h_grid.json --window first dose=0:12 --window steady state=96:108 --time-unit h --unit mg/L --overlap 4 --points 96` | 1 | 9604 | 1 | 6/6 | 158,354 / 359,089 |
+| `ridgeline_panels` | `mantra plot ridgeline --source first dose=<grid simulation>/q12h_grid.json --source steady state=<grid simulation>/q12h_grid.json --window first dose=0:12 --window steady state=96:108 --time-unit h --unit mg/L --overlap 4 --points 96 --panels` | 1 | 9604 | 1 | 6/6 | 160,187 / 273,472 |
 <!-- figures:end -->
 
 ## Gallery (light theme)
@@ -122,7 +125,24 @@ replicates.
 **Simulated envelope by time** (`envelope`)
 
 ![Simulated envelope by time](assets/envelope.png)
+
+**Simulated distribution over time** (`ridgeline`)
+
+![Simulated distribution over time](assets/ridgeline.png)
+
+**Simulated distribution over time** (`ridgeline_first_vs_steady`)
+
+![Simulated distribution over time](assets/ridgeline_first_vs_steady.png)
+
+**Simulated distribution over time** (`ridgeline_panels`)
+
+![Simulated distribution over time](assets/ridgeline_panels.png)
 <!-- gallery:end -->
+
+The last three figures are time ridgelines of dense time-grid simulations (`mantra simulate
+--sample-grid`, 25 replicates of the 8-subject population every 15 minutes, written to scratch: they
+are large and reproducible from their seed): a single dose, and a twice-daily regimen's first dosing
+interval against its ninth (steady state), overlaid and in panels.
 
 ## The catalog (slice 2)
 
@@ -137,7 +157,11 @@ jitter's seed and width, a beeswarm's bin, a stack's order). None needed a field
 specification; the general ones added for them are position offsets, a `fill` aesthetic with its
 scale, and the polygon geometry. The forest's second run is the golden report with its
 qualification turned off by hand, to show how an unqualified interval is drawn: dashed, and named
-unqualified with the reason.
+unqualified with the reason. `forest_relative` compares two models relative to the base one on a
+ratio axis with half-eyes (implied normals, the golden report holding no draws); `forest_exposure`
+puts body-weight strata (the population metrics report scaled per stratum, an illustration) against
+the middle one, AUC and Cmax side by side in each row, an equivalence band shaded and each row's
+realisations as its half-eye.
 
 <!-- catalog:start -->
 | Figure | Title | Geometries | Recorded statistics | Position | Fill scale | Valid | Identical renders |
@@ -149,6 +173,8 @@ unqualified with the reason.
 | `ecdf` | Cmax empirical CDF | `step` | `ecdf` | — | — | yes | 6/6 |
 | `envelope` | Simulated envelope by time | `ribbon`, `line` | `quantiles_by_time` | — | — | yes | 6/6 |
 | `forest` | Estimates with 95% intervals | `point` | — | — | — | yes | 6/6 |
+| `forest_exposure` | Exposure by body weight | `reference`, `polygon`, `point` | `half_eye` | — | — | yes | 6/6 |
+| `forest_relative` | Estimates relative to the base model | `polygon`, `reference`, `point` | `half_eye` | — | — | yes | 6/6 |
 | `histogram` | Cmax by dose | `rect` | `histogram` | — | — | yes | 6/6 |
 | `jitter` | Cmax by dose | `point` | — | `jitter` | — | yes | 6/6 |
 | `paired` | Trough before and after | `line`, `point` | — | — | — | yes | 6/6 |
@@ -170,7 +196,8 @@ unqualified with the reason.
 | ![Cmax by dose](assets/catalog_beeswarm.png) | ![Cmax by dose](assets/catalog_box.png) |
 | ![Correlation of the estimates](assets/catalog_correlation.png) | ![Cmax density by dose](assets/catalog_density.png) |
 | ![Cmax empirical CDF](assets/catalog_ecdf.png) | ![Simulated envelope by time](assets/catalog_envelope.png) |
-| ![Estimates with 95% intervals](assets/catalog_forest.png) | ![Cmax by dose](assets/catalog_histogram.png) |
+| ![Estimates with 95% intervals](assets/catalog_forest.png) | ![Exposure by body weight](assets/catalog_forest_exposure.png) |
+| ![Estimates relative to the base model](assets/catalog_forest_relative.png) | ![Cmax by dose](assets/catalog_histogram.png) |
 | ![Cmax by dose](assets/catalog_jitter.png) | ![Trough before and after](assets/catalog_paired.png) |
 | ![Normal QQ of CWRES](assets/catalog_qq.png) | ![CWRES distribution](assets/catalog_residual_histogram.png) |
 | ![Normal QQ of CWRES](assets/catalog_residual_qq.png) | ![Cmax by dose](assets/catalog_ridgeline.png) |

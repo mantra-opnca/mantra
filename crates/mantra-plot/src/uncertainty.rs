@@ -6,10 +6,11 @@
 
 use crate::comparison::{information_spectrum, SpectrumRun};
 use crate::distribution::correlation_scale;
-use crate::source::{estimates, QualifiedEstimate, QualifiedEstimateSource};
+use crate::forest::{ForestLayout, ForestRequest, ForestRow, ItemAxes, RowDensity};
+use crate::source::{QualifiedEstimate, QualifiedEstimateSource};
 use crate::{
     builder, Column, ColumnRole, DataTable, Figure, Geom, IntervalDefinition, Layer, Mapping,
-    Qualification, ReferenceLine, Scale, SeriesRole, SourceRef, StatRecord,
+    Qualification, ReferenceLine, Scale, SeriesRole, SourceRef, StatRecord, Transform,
 };
 use mantra_fit::metric_spectrum::MetricOutcome;
 use mantra_fit::uncertainty::{ParameterUncertaintyReport, UncertaintyQualification};
@@ -147,15 +148,152 @@ impl QualifiedEstimateSource for ReportEstimates<'_> {
     }
 }
 
-/// The estimates of every parameter with a `level` interval, one panel per parameter (each on
-/// its own x scale), one row per run: [`crate::source::estimates`] over the reports' estimates.
-/// A parameter a run does not estimate is a note.
-pub fn forest(title: &str, runs: &[NamedReport], level: f64, scale: IntervalScale) -> Figure {
-    let mut figure = estimates(title, &ReportEstimates { runs, level, scale });
-    builder::stamp(&mut figure, "forest");
-    if scale == IntervalScale::Chart {
-        figure.x = Scale::continuous("estimate (chart coordinate)");
+/// How a forest of uncertainty reports is drawn.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ModelForest {
+    pub level: f64,
+    pub scale: IntervalScale,
+    /// Each run's estimates divided by this run's (one log axis, a reference at one); otherwise a
+    /// panel per parameter on its own axis.
+    pub relative_to: Option<String>,
+    /// The distribution behind each estimate above it: the report's successful parameter draws
+    /// (natural scale), else the normal its Wald interval implies.
+    pub half_eye: bool,
+    pub layout: ForestLayout,
+}
+
+/// The estimates of every run with a `level` Wald interval (see [`crate::forest`]): a panel per
+/// parameter with the runs as rows, or, relative to one run, every parameter a row on one ratio
+/// axis with the runs side by side (or in panels). A parameter a run does not estimate is a
+/// note. A ratio divides by the reference run's point estimate: its own uncertainty is not in the
+/// interval, and the definition says so.
+pub fn forest(title: &str, runs: &[NamedReport], request: &ModelForest) -> Result<Figure, String> {
+    let estimates = ReportEstimates {
+        runs,
+        level: request.level,
+        scale: request.scale,
     }
+    .estimates();
+    let z = mantra_engine::diagnostics::standard_normal_quantile(0.5 + request.level / 2.0);
+    let mut rows: Vec<ForestRow> = Vec::new();
+    for e in &estimates {
+        let run = runs
+            .iter()
+            .find(|r| r.name == e.run)
+            .expect("an estimate's run");
+        let density = request
+            .half_eye
+            .then(|| draws_of(run, &e.parameter, request.scale))
+            .flatten()
+            .or_else(|| {
+                e.interval.map(|(lo, hi)| RowDensity::ImpliedNormal {
+                    mean: e.estimate,
+                    standard_deviation: (hi - lo) / (2.0 * z),
+                })
+            });
+        rows.push(ForestRow {
+            item: e.parameter.clone(),
+            series: e.run.clone(),
+            panel: None,
+            estimate: e.estimate,
+            interval: e.interval,
+            definition: e.definition.clone(),
+            density,
+        });
+    }
+    let mut notes = Vec::new();
+    let value = match &request.relative_to {
+        None => {
+            let label = match request.scale {
+                IntervalScale::Natural => "estimate",
+                IntervalScale::Chart => "estimate (chart coordinate)",
+            };
+            Scale::continuous(label)
+        }
+        Some(reference) => {
+            if !runs.iter().any(|r| &r.name == reference) {
+                return Err(format!(
+                    "no run is named `{reference}` (the runs are {})",
+                    runs.iter()
+                        .map(|r| r.name.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ));
+            }
+            let base: BTreeMap<String, f64> = rows
+                .iter()
+                .filter(|r| &r.series == reference)
+                .map(|r| (r.item.clone(), r.estimate))
+                .collect();
+            let mut relative = Vec::new();
+            let mut undivided: Vec<String> = Vec::new();
+            for mut r in rows {
+                let Some(b) = base
+                    .get(&r.item)
+                    .copied()
+                    .filter(|b| b.is_finite() && *b != 0.0)
+                else {
+                    if !undivided.contains(&r.item) {
+                        undivided.push(r.item.clone());
+                    }
+                    continue;
+                };
+                r.estimate /= b;
+                r.interval = r.interval.map(|(lo, hi)| {
+                    let (a, c) = (lo / b, hi / b);
+                    (a.min(c), a.max(c))
+                });
+                r.density = r.density.map(|d| match d {
+                    RowDensity::Draws {
+                        values,
+                        description,
+                    } => RowDensity::Draws {
+                        values: values.iter().map(|v| v / b).collect(),
+                        description,
+                    },
+                    RowDensity::ImpliedNormal {
+                        mean,
+                        standard_deviation,
+                    } => RowDensity::ImpliedNormal {
+                        mean: mean / b,
+                        standard_deviation: standard_deviation / b.abs(),
+                    },
+                });
+                r.definition.description = format!(
+                    "{}, divided by {reference}'s estimate (its own uncertainty not included)",
+                    r.definition.description
+                );
+                r.definition.scale = Some(format!("ratio to {reference}"));
+                relative.push(r);
+            }
+            rows = relative;
+            if !undivided.is_empty() {
+                notes.push(format!(
+                    "not drawn, {reference} having no non-zero estimate to divide by: {}",
+                    undivided.join(", ")
+                ));
+            }
+            let positive = rows.iter().all(|r| r.estimate > 0.0);
+            let scale = Scale::continuous(format!("estimate relative to {reference}"));
+            if positive {
+                scale.with_transform(Transform::Log10)
+            } else {
+                scale
+            }
+        }
+    };
+    let mut forest_request = ForestRequest::new(value);
+    forest_request.items = if request.relative_to.is_some() {
+        ItemAxes::Shared
+    } else {
+        ItemAxes::PerItem
+    };
+    forest_request.layout = request.layout;
+    forest_request.half_eye = request.half_eye;
+    forest_request.reference = request.relative_to.as_ref().map(|_| 1.0);
+    let mut figure =
+        crate::forest::forest(title, &rows, &forest_request).map_err(|e| e.to_string())?;
+    figure.notes.extend(notes);
     for run in runs {
         if let Some(source) = &run.source {
             figure.provenance.sources.push(source.clone());
@@ -165,7 +303,37 @@ pub fn forest(title: &str, runs: &[NamedReport], level: f64, scale: IntervalScal
         figure.provenance.model_semantic_hash = Some(only.report.fitted_model_hash.clone());
         figure.provenance.objective = Some(only.report.provenance.metric.objective.clone());
     }
-    figure
+    Ok(figure)
+}
+
+/// A run's successful parameter draws of one parameter on the natural scale; none on a chart
+/// scale (the draws' coordinates are not kept by parameter) or with fewer than two.
+fn draws_of(run: &NamedReport, parameter: &str, scale: IntervalScale) -> Option<RowDensity> {
+    if scale != IntervalScale::Natural {
+        return None;
+    }
+    let report = run.report;
+    let j = report
+        .parameters
+        .iter()
+        .position(|p| p.parameter == parameter)?;
+    let values: Vec<f64> = report
+        .draws
+        .iter()
+        .filter(|d| d.status == mantra_types::Status::Ok)
+        .filter_map(|d| d.natural_values.as_ref().and_then(|v| v.get(j).copied()))
+        .filter(|v| v.is_finite())
+        .collect();
+    (values.len() >= 2).then(|| RowDensity::Draws {
+        description: format!(
+            "{} parameter draws of {} ({} of {} requested succeeded)",
+            values.len(),
+            run.name,
+            report.counts.successful,
+            report.counts.requested
+        ),
+        values,
+    })
 }
 
 /// The correlation of the estimates on the natural scale as a ranked list of pairs: each pair
@@ -206,6 +374,7 @@ pub fn correlation(
     let mut figure = Figure::new(
         title,
         Scale::Continuous {
+            reverse: false,
             label: "correlation".into(),
             unit: None,
             transform: crate::Transform::Linear,
@@ -362,9 +531,15 @@ mod tests {
                 report: &r,
                 source: None,
             }],
-            0.95,
-            IntervalScale::Natural,
-        );
+            &ModelForest {
+                level: 0.95,
+                scale: IntervalScale::Natural,
+                relative_to: None,
+                half_eye: false,
+                layout: ForestLayout::Overlay,
+            },
+        )
+        .unwrap();
         assert!(
             figure.problems(&[]).is_empty(),
             "{:?}",
@@ -373,11 +548,12 @@ mod tests {
         assert_eq!(figure.panels().len(), r.parameter_summaries.len());
         let interval = figure.layers[0].interval.as_ref().unwrap();
         assert_eq!(interval.qualification, Qualification::Qualified);
+        assert_eq!(figure.layers[0].role, SeriesRole::Estimate);
         assert!(interval
             .description
             .starts_with("95% Wald interval on the natural scale"));
         // CL: 4.0267 ± 1.96 x 0.16789.
-        let t = figure.table("run0").unwrap();
+        let t = figure.table("s0_0").unwrap();
         let lower = t.column("lower").unwrap().values.number_at(0).unwrap();
         assert!(
             (lower - (4.02670685035209 - 1.959963984540054 * 0.16789413333101524)).abs() < 1e-9
@@ -396,15 +572,83 @@ mod tests {
                 report: &r,
                 source: None,
             }],
-            0.9,
-            IntervalScale::Chart,
-        );
+            &ModelForest {
+                level: 0.9,
+                scale: IntervalScale::Chart,
+                relative_to: None,
+                half_eye: false,
+                layout: ForestLayout::Overlay,
+            },
+        )
+        .unwrap();
         match &figure.layers[0].interval.as_ref().unwrap().qualification {
             Qualification::Unqualified { reason } => {
                 assert!(reason.contains("rank deficient"), "{reason}")
             }
             other => panic!("{other:?}"),
         }
+    }
+
+    #[test]
+    fn a_forest_relative_to_one_run_divides_every_row_by_its_estimate() {
+        let r = report();
+        let mut other = report();
+        for s in other.parameter_summaries.iter_mut() {
+            s.natural.estimate *= 1.5;
+            s.natural.standard_deviation = s.natural.standard_deviation.map(|sd| sd * 1.5);
+        }
+        let runs = [
+            NamedReport {
+                name: "base".into(),
+                report: &r,
+                source: None,
+            },
+            NamedReport {
+                name: "final".into(),
+                report: &other,
+                source: None,
+            },
+        ];
+        let request = ModelForest {
+            level: 0.95,
+            scale: IntervalScale::Natural,
+            relative_to: Some("base".into()),
+            half_eye: true,
+            layout: ForestLayout::Overlay,
+        };
+        let figure = forest("estimates", &runs, &request).unwrap();
+        assert!(
+            figure.problems(&[]).is_empty(),
+            "{:?}",
+            figure.problems(&[])
+        );
+        assert!(figure.panels().len() == 1 && figure.x.transform() == Transform::Log10);
+        let finals = figure
+            .layers
+            .iter()
+            .find(|l| l.name == "final" && l.role == SeriesRole::Estimate)
+            .unwrap();
+        let t = figure.table(finals.table.as_ref().unwrap()).unwrap();
+        let estimates: Vec<f64> = (0..t.rows())
+            .filter_map(|i| t.column("estimate").unwrap().values.number_at(i))
+            .collect();
+        assert!(
+            estimates.iter().all(|e| (e - 1.5).abs() < 1e-12),
+            "{estimates:?}"
+        );
+        assert!(finals
+            .interval
+            .as_ref()
+            .unwrap()
+            .description
+            .contains("divided by base's estimate (its own uncertainty not included)"));
+        let request = ModelForest {
+            relative_to: Some("absent".into()),
+            ..request
+        };
+        assert!(forest("estimates", &runs, &request)
+            .unwrap_err()
+            .contains("no run is named `absent`"));
     }
 
     #[test]

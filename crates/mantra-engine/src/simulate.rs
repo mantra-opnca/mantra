@@ -71,11 +71,17 @@ pub struct SimulationConfig {
     pub capture_failures: bool,
     #[serde(default)]
     pub generic_ode_solver: GenericOdeSolverPolicy,
+    /// The source rows of a declared time grid's records (issue #87, `crate::time_grid`): missing
+    /// records at which residual noise is drawn as at an observation, each on a stream of its own
+    /// (`residual_error/grid/<row>`), so the design's records draw what they draw without a grid.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub grid_rows: std::collections::BTreeSet<usize>,
 }
 
 impl Default for SimulationConfig {
     fn default() -> Self {
         Self {
+            grid_rows: Default::default(),
             seed: 20260901,
             replicates: 1,
             with_random_effects: true,
@@ -115,6 +121,10 @@ pub struct SimulatedRecord {
     /// for every model without a `population_mixture`, so existing output is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mixture_class: Option<SemanticId>,
+    /// A record of a declared time grid (issue #87): a simulated sample at a time the design
+    /// does not observe, never one of its records.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub grid: bool,
 }
 
 impl SimulatedRecord {
@@ -136,6 +146,9 @@ pub struct SimulationProvenance {
     pub execution: ExecutionProvenance,
     /// The width of the pool the simulation was scheduled on. It never changes a record.
     pub threads: usize,
+    /// The declared time grid the simulation sampled beyond the design's records (issue #87).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sample_grid: Option<crate::time_grid::TimeGrid>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -421,7 +434,7 @@ pub(crate) fn simulate_subject_at_eta(
     config: &SimulationConfig,
     eta: &[f64],
 ) -> Result<Vec<SimulatedRecord>> {
-    let predictions = simulate_subject_predictions(model, subject, eta, config.generic_ode_solver)?;
+    let predictions = predictions_with_grid(model, subject, eta, config)?;
     add_residual_noise(
         model,
         subject,
@@ -498,8 +511,7 @@ pub fn simulate_subject_stochastic(
         vec![0.0; model.eta_dimension()]
     };
 
-    let predictions =
-        simulate_subject_predictions(model, subject, &eta, config.generic_ode_solver)?;
+    let predictions = predictions_with_grid(model, subject, &eta, config)?;
     add_residual_noise(
         model,
         subject,
@@ -573,6 +585,7 @@ fn simulate_subject_stochastic_with_group(
         vec![0.0; group.len()]
     };
 
+    refuse_grid(subject, config, "a group-level simulation")?;
     let predictions =
         simulate_subject_with_group(model, subject, &eta, &group, config.generic_ode_solver)?;
     add_residual_noise(
@@ -647,6 +660,78 @@ fn is_censored(limits: mantra_types::CensoringLimits, value: f64) -> bool {
         }
         _ => false,
     }
+}
+
+/// Whether `subject` holds a record of the configuration's time grid.
+fn has_grid(subject: &SubjectEvents, config: &SimulationConfig) -> bool {
+    !config.grid_rows.is_empty()
+        && subject
+            .events
+            .iter()
+            .any(|r| config.grid_rows.contains(&r.source_row))
+}
+
+/// A time grid is defined for the single-level simulators: the others refuse it by name.
+fn refuse_grid(subject: &SubjectEvents, config: &SimulationConfig, what: &str) -> Result<()> {
+    if has_grid(subject, config) {
+        return Err(MantraError::Unsupported(format!(
+            "a time grid on {what}: grids are defined for single-level simulation (issue #87)"
+        )));
+    }
+    Ok(())
+}
+
+/// A subject's predictions, a time grid's records predicted apart from the design's (issue #87):
+/// the design's records exactly as without a grid (a kernel stepping through extra times, or an
+/// adaptive integrator choosing other steps, would move them), and the grid's from the subject's
+/// doses, resets and covariates with its design records left out, at the same random effects.
+/// The records keep the subject's record order.
+fn predictions_with_grid(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    config: &SimulationConfig,
+) -> Result<Vec<crate::Prediction>> {
+    if !has_grid(subject, config) {
+        return simulate_subject_predictions(model, subject, eta, config.generic_ode_solver);
+    }
+    let in_grid = |row: usize| config.grid_rows.contains(&row);
+    let design = SubjectEvents {
+        subject: subject.subject.clone(),
+        events: subject
+            .events
+            .iter()
+            .filter(|r| !in_grid(r.source_row))
+            .cloned()
+            .collect(),
+    };
+    let grid = SubjectEvents {
+        subject: subject.subject.clone(),
+        events: subject
+            .events
+            .iter()
+            .filter(|r| in_grid(r.source_row) || !r.event.is_observation())
+            .cloned()
+            .collect(),
+    };
+    let mut by_row: std::collections::BTreeMap<usize, crate::Prediction> =
+        std::collections::BTreeMap::new();
+    for p in simulate_subject_predictions(model, &design, eta, config.generic_ode_solver)?
+        .into_iter()
+        .chain(simulate_subject_predictions(
+            model,
+            &grid,
+            eta,
+            config.generic_ode_solver,
+        )?)
+    {
+        by_row.insert(p.source_row, p);
+    }
+    Ok(subject
+        .events
+        .iter()
+        .filter_map(|r| by_row.remove(&r.source_row))
+        .collect())
 }
 
 /// Turns one subject's noise-free predictions into simulated records: draws residual noise on the
@@ -783,10 +868,41 @@ fn add_residual_noise(
                     (None, Some(_)) => (Some(pred.prediction), PredictionRecordState::Aggregate),
                 }
             }
+            // A grid record is missing in the design and sampled in the simulation, on its own
+            // stream: it changes no draw of the design's records (issue #87).
+            PredictionRecordState::Missing if config.grid_rows.contains(&pred.source_row) => {
+                if chains[pred.endpoint].is_some() {
+                    return Err(MantraError::Unsupported(
+                        "a time grid on a hidden-Markov endpoint: its latent path steps record by \
+                         record, so grid samples would change the design's draws"
+                            .into(),
+                    ));
+                }
+                if config.with_residual_noise {
+                    let mut rng = KeyedRng::new(
+                        config.seed,
+                        config.run_id.as_deref(),
+                        replicate,
+                        &subject.subject.0,
+                        &format!("residual_error/grid/{}", pred.source_row),
+                    );
+                    let residual = model.resolved_endpoint_residual(pred.endpoint, eta, group)?;
+                    let noisy = sample_observation_noise_at(
+                        &residual,
+                        pred.prediction,
+                        &pred.likelihood_record(),
+                        &mut rng,
+                    )?;
+                    (Some(noisy), PredictionRecordState::Observed)
+                } else {
+                    (Some(pred.prediction), PredictionRecordState::Observed)
+                }
+            }
             PredictionRecordState::Missing => (None, PredictionRecordState::Missing),
             PredictionRecordState::Excluded => (None, PredictionRecordState::Excluded),
         };
-        if uses_lag {
+        let grid = config.grid_rows.contains(&pred.source_row);
+        if uses_lag && !grid {
             chain[pred.endpoint] = match (record_state, simulated_observation) {
                 (PredictionRecordState::Observed, Some(value)) => Some((value, pred.time)),
                 _ => None,
@@ -808,6 +924,7 @@ fn add_residual_noise(
             hidden_state,
             eta: eta.to_vec(),
             mixture_class: mixture_class.cloned(),
+            grid,
         });
     }
 
@@ -857,8 +974,7 @@ pub fn simulate_subject_stochastic_record_keyed(
     } else {
         vec![0.0; model.eta_dimension()]
     };
-    let predictions =
-        simulate_subject_predictions(model, subject, &eta, config.generic_ode_solver)?;
+    let predictions = predictions_with_grid(model, subject, &eta, config)?;
     add_residual_noise(
         model,
         subject,
@@ -996,6 +1112,7 @@ model has no period-level block"
             }
         }
     }
+    refuse_grid(subject, config, "an occasion-aware simulation")?;
     let predictions = crate::occasion_execution::simulate_subject_occasion_aware_with_period(
         model,
         subject,
@@ -1399,6 +1516,7 @@ pub fn simulate_population_stochastic_replicates(
         model_id: model_for(0).model.id.clone(),
         model_hash: model_hash.into(),
         provenance: SimulationProvenance {
+            sample_grid: None,
             rng_algorithm: "ChaCha8".into(),
             seed: config.seed,
             replicates: replicates.len(),
@@ -1673,6 +1791,7 @@ pub fn simulate_population_occasion_aware_stochastic_replicates(
         model_id: model_for(0).model.id.clone(),
         model_hash: model_hash.into(),
         provenance: SimulationProvenance {
+            sample_grid: None,
             rng_algorithm: "ChaCha8".into(),
             seed: config.seed,
             replicates: replicates.len(),
@@ -2041,6 +2160,7 @@ mod tests {
         let plan = mixture_test_model();
         let subject = mixture_test_subject();
         let config = SimulationConfig {
+            grid_rows: Default::default(),
             seed: 7,
             replicates: 1,
             with_random_effects: true,
@@ -2071,6 +2191,7 @@ mod tests {
         let plan = mixture_test_model();
         let subject = mixture_test_subject();
         let config = SimulationConfig {
+            grid_rows: Default::default(),
             seed: 123,
             replicates: 1,
             with_random_effects: true,
@@ -2130,6 +2251,7 @@ mod tests {
         let plan = test_model();
         let pop = test_population();
         let config = SimulationConfig {
+            grid_rows: Default::default(),
             seed: 999,
             replicates: 2,
             with_random_effects: true,
@@ -2174,6 +2296,7 @@ mod tests {
         let plan = test_model();
         let pop = test_population();
         let config = SimulationConfig {
+            grid_rows: Default::default(),
             seed: 777,
             replicates: 5,
             with_random_effects: true,
@@ -2205,6 +2328,7 @@ mod tests {
         let plan = test_model();
         let pop = test_population();
         let config = SimulationConfig {
+            grid_rows: Default::default(),
             seed: 555,
             replicates: 3,
             with_random_effects: true,
@@ -2246,6 +2370,7 @@ mod tests {
             .unwrap();
 
         let config = SimulationConfig {
+            grid_rows: Default::default(),
             seed: 111,
             replicates: 2,
             with_random_effects: false,
@@ -2309,6 +2434,7 @@ mod tests {
         let plan = test_model();
         let pop = test_population();
         let config = SimulationConfig {
+            grid_rows: Default::default(),
             seed: 1,
             replicates: 3,
             with_random_effects: true,
@@ -2381,6 +2507,7 @@ mod tests {
         ];
         let pop = compile_events(&records).unwrap();
         let config = SimulationConfig {
+            grid_rows: Default::default(),
             seed: 42,
             replicates: 1,
             with_random_effects: true,
@@ -2466,6 +2593,7 @@ mod tests {
         ];
         let pop = compile_events(&records).unwrap();
         let config = SimulationConfig {
+            grid_rows: Default::default(),
             seed: 42,
             replicates: 1,
             with_random_effects: true,
@@ -2532,6 +2660,7 @@ mod tests {
         ];
         let pop = compile_events(&records).unwrap();
         let config = SimulationConfig {
+            grid_rows: Default::default(),
             seed: 42,
             replicates: 1,
             with_random_effects: true,

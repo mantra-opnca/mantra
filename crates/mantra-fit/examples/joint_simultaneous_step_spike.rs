@@ -258,6 +258,7 @@ fn build_tier6_fixture(root: &Path) -> Fixture {
         compile_events(&load_event_document(&events_bytes).unwrap().document.records).unwrap();
     let policy = RuntimePolicy::default();
     let sim_config = SimulationConfig {
+        grid_rows: Default::default(),
         seed: 21,
         replicates: 1,
         with_random_effects: true,

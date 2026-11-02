@@ -100,6 +100,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // all-zero-residual one.
     let run_id = "generic-ode-tape-evaluator-profile".to_string();
     let sim_config = SimulationConfig {
+        grid_rows: Default::default(),
         seed: SEED,
         replicates: 1,
         with_random_effects: true,

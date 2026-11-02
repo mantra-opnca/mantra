@@ -166,6 +166,7 @@ fn solver() -> GenericOdeSolverPolicy {
 
 fn sim_config(seed: u64) -> SimulationConfig {
     SimulationConfig {
+        grid_rows: Default::default(),
         seed,
         replicates: 1,
         with_random_effects: true,

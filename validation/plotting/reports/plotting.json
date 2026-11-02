@@ -164,6 +164,49 @@
       "valid": true
     },
     {
+      "analysis": "forest",
+      "fill": null,
+      "identical": 6,
+      "layers": [
+        "reference",
+        "polygon",
+        "polygon",
+        "reference",
+        "point",
+        "point"
+      ],
+      "name": "forest_exposure",
+      "panels": 1,
+      "positions": [],
+      "renders": 6,
+      "stats": [
+        "half_eye"
+      ],
+      "title": "Exposure by body weight",
+      "valid": true
+    },
+    {
+      "analysis": "forest",
+      "fill": null,
+      "identical": 6,
+      "layers": [
+        "polygon",
+        "polygon",
+        "reference",
+        "point",
+        "point"
+      ],
+      "name": "forest_relative",
+      "panels": 1,
+      "positions": [],
+      "renders": 6,
+      "stats": [
+        "half_eye"
+      ],
+      "title": "Estimates relative to the base model",
+      "valid": true
+    },
+    {
       "analysis": "histogram",
       "fill": null,
       "identical": 6,
@@ -1187,15 +1230,15 @@
     {
       "analysis": "forest",
       "command": "mantra plot forest validation/plotting/fixtures/golden_bundle --level 0.95",
-      "figure_digest": "sha256:209f6183717d11bc18882fc13ac0cad1c868c1a6be08c8111b6ef6752128f3fa",
+      "figure_digest": "sha256:99e4d2efcb360e86211f73564fd1cc1e55a9efc35b0a0883887f460c425a2347",
       "layers": 1,
       "name": "forest",
       "notes": [],
       "renders": [
         {
-          "byte_digest": "sha256:3df0a92333f5dd3fcec8f2dd15b763950c687bcf5e890acac0da6dc14dd6c8f1",
-          "bytes": 23887,
-          "figure_digest": "sha256:209f6183717d11bc18882fc13ac0cad1c868c1a6be08c8111b6ef6752128f3fa",
+          "byte_digest": "sha256:c3d67d229e55b0744346caad238363449c4883c973676a940320bdc8c8d85004",
+          "bytes": 23727,
+          "figure_digest": "sha256:99e4d2efcb360e86211f73564fd1cc1e55a9efc35b0a0883887f460c425a2347",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -1204,9 +1247,9 @@
           "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
         },
         {
-          "byte_digest": "sha256:38e40903a54495502fa15ec8f656acdafc06b4faab5d5036eb334d5feec7b3f5",
-          "bytes": 80570,
-          "figure_digest": "sha256:209f6183717d11bc18882fc13ac0cad1c868c1a6be08c8111b6ef6752128f3fa",
+          "byte_digest": "sha256:a112ff22be9d5db3719973290f1428af11bc97abfcbe4b181164ccbfd6f2fbb6",
+          "bytes": 79582,
+          "figure_digest": "sha256:99e4d2efcb360e86211f73564fd1cc1e55a9efc35b0a0883887f460c425a2347",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -1215,9 +1258,9 @@
           "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
         },
         {
-          "byte_digest": "sha256:ab1772aca5904fd878157f158e99752353ead810ea74fa5baf6fbab2007b698f",
-          "bytes": 23885,
-          "figure_digest": "sha256:209f6183717d11bc18882fc13ac0cad1c868c1a6be08c8111b6ef6752128f3fa",
+          "byte_digest": "sha256:ae6e14551048d5d66aa37998e174f8056f8806d1c801e5a34b731e6adacfc41f",
+          "bytes": 23725,
+          "figure_digest": "sha256:99e4d2efcb360e86211f73564fd1cc1e55a9efc35b0a0883887f460c425a2347",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -1226,9 +1269,9 @@
           "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
         },
         {
-          "byte_digest": "sha256:4743c62f9a62f7e596d7872c1ee61d1cf516fce36b29178a7ef31e51beb15acd",
-          "bytes": 90972,
-          "figure_digest": "sha256:209f6183717d11bc18882fc13ac0cad1c868c1a6be08c8111b6ef6752128f3fa",
+          "byte_digest": "sha256:1af7974025049d0225c1e0c976dd4cf9a17d4132c084fc3272d46a75940637a6",
+          "bytes": 90010,
+          "figure_digest": "sha256:99e4d2efcb360e86211f73564fd1cc1e55a9efc35b0a0883887f460c425a2347",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -1237,9 +1280,9 @@
           "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
         },
         {
-          "byte_digest": "sha256:25cce3381a8ff7b3bff0a5d6979593ac829e9ef6aafce58643d0a5f4a8384429",
-          "bytes": 23887,
-          "figure_digest": "sha256:209f6183717d11bc18882fc13ac0cad1c868c1a6be08c8111b6ef6752128f3fa",
+          "byte_digest": "sha256:11d0fe5a66deb3e982a9efe069bb9cd0824ef8d8867c9f9d97183705bd776a6c",
+          "bytes": 23727,
+          "figure_digest": "sha256:99e4d2efcb360e86211f73564fd1cc1e55a9efc35b0a0883887f460c425a2347",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -1248,9 +1291,9 @@
           "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
         },
         {
-          "byte_digest": "sha256:f33809abbe249388b21d106863171cc25148e64655122a3cf97ee905ad5712d4",
-          "bytes": 79863,
-          "figure_digest": "sha256:209f6183717d11bc18882fc13ac0cad1c868c1a6be08c8111b6ef6752128f3fa",
+          "byte_digest": "sha256:b425f60bf8bfde2350b8cfffc9658046738f64c0bb685ec4d823ed5ead95e045",
+          "bytes": 78918,
+          "figure_digest": "sha256:99e4d2efcb360e86211f73564fd1cc1e55a9efc35b0a0883887f460c425a2347",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -1624,9 +1667,281 @@
       "tables": 2,
       "title": "Simulated envelope by time",
       "valid": true
+    },
+    {
+      "analysis": "time_ridgeline",
+      "command": "mantra plot ridgeline --source single dose=<grid simulation>/single_grid.json --time-unit h --unit mg/L --overlap 4 --points 96",
+      "figure_digest": "sha256:2b4b3b03f1dc0a107dba5bfa47eb273b930a6016792f0eb47b4ddbc611bb83fd",
+      "layers": 1,
+      "name": "ridgeline",
+      "notes": [
+        "97 ridges, 200 to 200 values each; each ridge scaled to its own peak (shapes compare, heights do not)"
+      ],
+      "renders": [
+        {
+          "byte_digest": "sha256:e7bc1829ce28ea69aacb6b39daf5da43352241619e4ae3768f5a087f7ca64c83",
+          "bytes": 156054,
+          "figure_digest": "sha256:2b4b3b03f1dc0a107dba5bfa47eb273b930a6016792f0eb47b4ddbc611bb83fd",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:4a3a1220a4becfb564585382c897018e88f964ee1a90716fe0893f1b2be2a927",
+          "bytes": 206144,
+          "figure_digest": "sha256:2b4b3b03f1dc0a107dba5bfa47eb273b930a6016792f0eb47b4ddbc611bb83fd",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:d6742bcaa5d0cdbb16def64071fcb239d053c69d83c7444643e28513e976985b",
+          "bytes": 156052,
+          "figure_digest": "sha256:2b4b3b03f1dc0a107dba5bfa47eb273b930a6016792f0eb47b4ddbc611bb83fd",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:b59f804570d36a6f501fca7d2be3f21ae02615463859a0ed7fda236f3a24cb21",
+          "bytes": 221172,
+          "figure_digest": "sha256:2b4b3b03f1dc0a107dba5bfa47eb273b930a6016792f0eb47b4ddbc611bb83fd",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:525adda1603e4ddced7ee81253ae0ff642c7ca5868982947e7913bd362b95862",
+          "bytes": 156054,
+          "figure_digest": "sha256:2b4b3b03f1dc0a107dba5bfa47eb273b930a6016792f0eb47b4ddbc611bb83fd",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        },
+        {
+          "byte_digest": "sha256:b0df86825f77b4a3f8dda35c4f758b3936983525b7fe23f13a2c65d7d40f1db1",
+          "bytes": 182204,
+          "figure_digest": "sha256:2b4b3b03f1dc0a107dba5bfa47eb273b930a6016792f0eb47b4ddbc611bb83fd",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        }
+      ],
+      "rows": 9506,
+      "sources": [
+        {
+          "digest": "sha256:0199e76745674ef9d7de123c20045e72bd7ebe51076c667d07cba096b183b48a",
+          "kind": "simulation_report"
+        }
+      ],
+      "tables": 1,
+      "title": "Simulated distribution over time",
+      "valid": true
+    },
+    {
+      "analysis": "time_ridgeline",
+      "command": "mantra plot ridgeline --source first dose=<grid simulation>/q12h_grid.json --source steady state=<grid simulation>/q12h_grid.json --window first dose=0:12 --window steady state=96:108 --time-unit h --unit mg/L --overlap 4 --points 96",
+      "figure_digest": "sha256:7b6a9004eb116ada31af508e1e7caae271e51dbb6e5c315c06ecea8b76ee6636",
+      "layers": 1,
+      "name": "ridgeline_first_vs_steady",
+      "notes": [
+        "98 ridges, 200 to 200 values each; each ridge scaled to its own peak (shapes compare, heights do not)"
+      ],
+      "renders": [
+        {
+          "byte_digest": "sha256:edc10bddf7eb27f863064349f842e6e1adf683c74653ecbcf0981275a6db3792",
+          "bytes": 158354,
+          "figure_digest": "sha256:7b6a9004eb116ada31af508e1e7caae271e51dbb6e5c315c06ecea8b76ee6636",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:d1913607578e613a381efe06f5c6feb5af1aa261d1db4395b614a32dbf29416b",
+          "bytes": 359089,
+          "figure_digest": "sha256:7b6a9004eb116ada31af508e1e7caae271e51dbb6e5c315c06ecea8b76ee6636",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:5009ba5fa60000b5060e2981d820e1d17ff3c6834b685a589a28afc6b97b39df",
+          "bytes": 158352,
+          "figure_digest": "sha256:7b6a9004eb116ada31af508e1e7caae271e51dbb6e5c315c06ecea8b76ee6636",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:fd669d3e95123c9419a4a047090f422a08c40036b93e13c36d1be8f052f3b591",
+          "bytes": 386633,
+          "figure_digest": "sha256:7b6a9004eb116ada31af508e1e7caae271e51dbb6e5c315c06ecea8b76ee6636",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:1d0e88ba57b9bdb0ea54492013f13672efd9989afadb6ca49b5e0b661850dced",
+          "bytes": 158354,
+          "figure_digest": "sha256:7b6a9004eb116ada31af508e1e7caae271e51dbb6e5c315c06ecea8b76ee6636",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        },
+        {
+          "byte_digest": "sha256:ac78a7254aacc24fdf2bd79bcbee8d688c1a72b1bc73185d8629f9ac228ab1a2",
+          "bytes": 298725,
+          "figure_digest": "sha256:7b6a9004eb116ada31af508e1e7caae271e51dbb6e5c315c06ecea8b76ee6636",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        }
+      ],
+      "rows": 9604,
+      "sources": [
+        {
+          "digest": "sha256:c591f6ed5057fdcead109cee64c29c0f3410fbbcc447502a758043d3cf4363ac",
+          "kind": "simulation_report"
+        },
+        {
+          "digest": "sha256:c591f6ed5057fdcead109cee64c29c0f3410fbbcc447502a758043d3cf4363ac",
+          "kind": "simulation_report"
+        }
+      ],
+      "tables": 1,
+      "title": "Simulated distribution over time",
+      "valid": true
+    },
+    {
+      "analysis": "time_ridgeline",
+      "command": "mantra plot ridgeline --source first dose=<grid simulation>/q12h_grid.json --source steady state=<grid simulation>/q12h_grid.json --window first dose=0:12 --window steady state=96:108 --time-unit h --unit mg/L --overlap 4 --points 96 --panels",
+      "figure_digest": "sha256:e416101341d4909c20c0bf74c49aa97395ed247af9948399913abd86ecc73733",
+      "layers": 1,
+      "name": "ridgeline_panels",
+      "notes": [
+        "98 ridges, 200 to 200 values each; each ridge scaled to its own peak (shapes compare, heights do not)"
+      ],
+      "renders": [
+        {
+          "byte_digest": "sha256:43bfff430f1a7034e067bddf031bf700b7bfcd3be7d14e794a52a20f94c56a31",
+          "bytes": 160187,
+          "figure_digest": "sha256:e416101341d4909c20c0bf74c49aa97395ed247af9948399913abd86ecc73733",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:3f6ceade1a62a63b3ff280f1fb081a81e520149517adc7cd3a56a340aa3c57a8",
+          "bytes": 273472,
+          "figure_digest": "sha256:e416101341d4909c20c0bf74c49aa97395ed247af9948399913abd86ecc73733",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:ac229a8f95ae8744f06f4c7faf2e34cb76bacfc59b3311c27d083d13f1b3929e",
+          "bytes": 160185,
+          "figure_digest": "sha256:e416101341d4909c20c0bf74c49aa97395ed247af9948399913abd86ecc73733",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:c32a80e02d1ba7329527b01248fe8e9cf40fdb4dfc1716a1a188add96cf37100",
+          "bytes": 295957,
+          "figure_digest": "sha256:e416101341d4909c20c0bf74c49aa97395ed247af9948399913abd86ecc73733",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:8fee877fe3ae8d3edd8fc9d446ee189a2e5166ad6ca66f9dea732f90be36225b",
+          "bytes": 160187,
+          "figure_digest": "sha256:e416101341d4909c20c0bf74c49aa97395ed247af9948399913abd86ecc73733",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        },
+        {
+          "byte_digest": "sha256:36f20dbae07c2fdaf07f0aa0ea04d4e85b50d93d3add03a88de3e5735bb7a5c1",
+          "bytes": 243324,
+          "figure_digest": "sha256:e416101341d4909c20c0bf74c49aa97395ed247af9948399913abd86ecc73733",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        }
+      ],
+      "rows": 9604,
+      "sources": [
+        {
+          "digest": "sha256:c591f6ed5057fdcead109cee64c29c0f3410fbbcc447502a758043d3cf4363ac",
+          "kind": "simulation_report"
+        },
+        {
+          "digest": "sha256:c591f6ed5057fdcead109cee64c29c0f3410fbbcc447502a758043d3cf4363ac",
+          "kind": "simulation_report"
+        }
+      ],
+      "tables": 1,
+      "title": "Simulated distribution over time",
+      "valid": true
     }
   ],
-  "head": "b3968906b1fb0ccb81e34243113e8b946b33de7d",
+  "head": "c11c0726e8abbc239f139907a64cb0a1c1e5a0c6",
   "migration": {
     "layers": 3,
     "migrated": true,
@@ -1641,5 +1956,5 @@
     "dark",
     "print"
   ],
-  "working_tree_dirty": false
+  "working_tree_dirty": true
 }

@@ -134,6 +134,7 @@ fn decoding_matches_brute_force_enumeration_including_censored_and_missing_recor
 
 fn config(seed: u64, replicates: usize) -> SimulationConfig {
     SimulationConfig {
+        grid_rows: Default::default(),
         seed,
         replicates,
         with_random_effects: true,

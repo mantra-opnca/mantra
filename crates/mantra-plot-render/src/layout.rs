@@ -38,12 +38,14 @@ impl PanelGeometry {
     /// The pixel x of a data value, where the scale can place it.
     pub fn px(&self, value: f64) -> Option<f64> {
         let t = self.x_scale.transform().apply(value)?;
-        Some(self.x + (t - self.x_domain.0) / (self.x_domain.1 - self.x_domain.0) * self.w)
+        let f = (t - self.x_domain.0) / (self.x_domain.1 - self.x_domain.0);
+        Some(self.x + if self.x_scale.reversed() { 1.0 - f } else { f } * self.w)
     }
 
     pub fn py(&self, value: f64) -> Option<f64> {
         let t = self.y_scale.transform().apply(value)?;
-        Some(self.y + self.h - (t - self.y_domain.0) / (self.y_domain.1 - self.y_domain.0) * self.h)
+        let f = (t - self.y_domain.0) / (self.y_domain.1 - self.y_domain.0);
+        Some(self.y + if self.y_scale.reversed() { f } else { 1.0 - f } * self.h)
     }
 }
 
@@ -109,15 +111,20 @@ struct Panel {
     show_y_labels: bool,
     strip: Vec<String>,
     row_strip: Option<String>,
+    x_reverse: bool,
+    y_reverse: bool,
 }
 
 impl Panel {
     fn px(&self, t: f64) -> f64 {
-        self.x + (t - self.xd.lo) / self.xd.span() * self.w
+        let f = (t - self.xd.lo) / self.xd.span();
+        self.x + if self.x_reverse { 1.0 - f } else { f } * self.w
     }
 
     fn py(&self, t: f64) -> f64 {
-        self.y + self.h - (t - self.yd.lo) / self.yd.span() * self.h
+        // Up the page by default; a reversed scale runs down it.
+        let f = (t - self.yd.lo) / self.yd.span();
+        self.y + if self.y_reverse { f } else { 1.0 - f } * self.h
     }
 }
 
@@ -597,6 +604,35 @@ fn draw_layer(
         dash: dash_pixels(dash, width),
         opacity: style.opacity,
     };
+    if let Geom::Reference {
+        line: ReferenceLine::VerticalBand { from, to },
+    } = &layer.geom
+    {
+        let xs = &figure.x;
+        let ends = match (xs.transform().apply(*from), xs.transform().apply(*to)) {
+            (Some(a), Some(b)) if matches!(xs, Scale::Continuous { .. }) => Some((
+                panel.px(a).clamp(panel.x, panel.x + panel.w),
+                panel.px(b).clamp(panel.x, panel.x + panel.w),
+            )),
+            _ => None,
+        };
+        let Some((a, b)) = ends.filter(|(a, b)| (a - b).abs() > 0.0) else {
+            notes.push(format!("{}: the band is outside the scale", layer.name));
+            return None;
+        };
+        return Some(Element::Rect {
+            x: a.min(b),
+            y: panel.y,
+            w: (a - b).abs(),
+            h: panel.h,
+            fill: Some(Fill {
+                color: style.color.clone(),
+                opacity: layer.opacity.unwrap_or(0.12),
+            }),
+            stroke: None,
+            data: vec![("band".into(), format!("{from}-{to}"))],
+        });
+    }
     if let Geom::Reference { line } = &layer.geom {
         let (xs, ys) = (&figure.x, &figure.y);
         let points: Vec<(f64, f64)> = match line {
@@ -612,6 +648,7 @@ fn draw_layer(
                 }
                 _ => Vec::new(),
             },
+            ReferenceLine::VerticalBand { .. } => unreachable!("drawn above"),
             ReferenceLine::Identity | ReferenceLine::Line { .. } => {
                 let (intercept, slope) = match line {
                     ReferenceLine::Line { intercept, slope } => (*intercept, *slope),
@@ -820,7 +857,7 @@ fn draw_layer(
                         d: polygon(&points),
                         fill: Some(Fill {
                             color: style.color.clone(),
-                            opacity: theme.interval_opacity,
+                            opacity: layer.opacity.unwrap_or(theme.interval_opacity),
                         }),
                         stroke: None,
                         data: Vec::new(),
@@ -851,7 +888,7 @@ fn draw_layer(
                         d: polygon(&points),
                         fill: Some(Fill {
                             color: style.color.clone(),
-                            opacity: theme.interval_opacity,
+                            opacity: layer.opacity.unwrap_or(theme.interval_opacity),
                         }),
                         stroke: None,
                         data: Vec::new(),
@@ -900,7 +937,7 @@ fn draw_layer(
                             color: fills
                                 .color(table, layer, r)
                                 .unwrap_or_else(|| style.color.clone()),
-                            opacity: 0.75 * style.opacity,
+                            opacity: layer.opacity.unwrap_or(0.75 * style.opacity),
                         }),
                         stroke: Some(stroke(theme.lines.axis * 0.8, Dash::Solid)),
                         data: vec![("row".into(), r.to_string())],
@@ -949,7 +986,7 @@ fn draw_layer(
                             },
                             None => Fill {
                                 color: style.color.clone(),
-                                opacity: 0.6 * style.opacity,
+                                opacity: layer.opacity.unwrap_or(0.6 * style.opacity),
                             },
                         }),
                         stroke: layer
@@ -1021,27 +1058,47 @@ fn draw_layer(
                 let fill = match (&layer.mapping.fill, group.first()) {
                     (Some(_), Some(&r)) => fills.color(table, layer, r).map(|color| Fill {
                         color,
-                        opacity: 0.85,
+                        opacity: layer.opacity.unwrap_or(0.85),
                     }),
                     _ => Some(Fill {
                         color: style.color.clone(),
-                        opacity: theme.interval_opacity.max(0.3),
+                        opacity: layer.opacity.unwrap_or(theme.interval_opacity.max(0.3)),
                     }),
                 };
                 for run in runs(&group, xy) {
                     if run.len() < 3 {
                         continue;
                     }
+                    // An occluding region is painted with the panel's colour and outlined in
+                    // its own: later regions hide earlier ones, every outline stays readable.
+                    let (region_fill, region_stroke) = if layer.occlude {
+                        let outline = fill
+                            .as_ref()
+                            .map(|f| f.color.clone())
+                            .unwrap_or_else(|| style.color.clone());
+                        (
+                            Some(Fill::solid(&theme.colors.panel)),
+                            Some(Stroke::solid(&outline, theme.lines.data * 0.8)),
+                        )
+                    } else {
+                        (fill.clone(), Some(stroke(theme.lines.axis, Dash::Solid)))
+                    };
                     children.push(Element::Path {
                         d: polygon(&run),
-                        fill: fill.clone(),
-                        stroke: Some(stroke(theme.lines.axis, Dash::Solid)),
+                        fill: region_fill,
+                        stroke: region_stroke,
                         data: Vec::new(),
                     });
                 }
             }
         }
         Geom::Reference { .. } => unreachable!("drawn above"),
+    }
+    if matches!(
+        layer.geom,
+        Geom::Polygon | Geom::Ribbon | Geom::Area { .. } | Geom::Bar { .. } | Geom::Rect
+    ) {
+        set_region_opacity(&mut children, layer);
     }
     Some(Element::Group {
         id: Some(format!("layer-{}-{}", layer.id, panel_slug(&panel.key))),
@@ -1054,6 +1111,36 @@ fn draw_layer(
         ],
         children,
     })
+}
+
+/// A layer's declared fill and outline opacities on its regions: either may be fully
+/// transparent. A region whose fill is dropped keeps the fill's colour on its outline, so a
+/// group told apart by fill stays told apart.
+fn set_region_opacity(children: &mut [Element], layer: &Layer) {
+    let clear_fill = layer.opacity == Some(0.0);
+    for child in children.iter_mut() {
+        let (fill, stroke) = match child {
+            Element::Path { fill, stroke, .. } | Element::Rect { fill, stroke, .. } => {
+                (fill, stroke)
+            }
+            _ => continue,
+        };
+        if clear_fill {
+            if let (Some(f), Some(s)) = (fill.as_ref(), stroke.as_mut()) {
+                s.color = f.color.clone();
+            }
+            *fill = None;
+        }
+        match layer.outline_opacity {
+            Some(0.0) => *stroke = None,
+            Some(o) => {
+                if let Some(s) = stroke.as_mut() {
+                    s.opacity = o;
+                }
+            }
+            None => {}
+        }
+    }
 }
 
 fn role_slug(role: SeriesRole) -> String {
@@ -1702,6 +1789,8 @@ pub fn layout(
         let (r, c) = grid.cells[i];
         let (xd, yd) = domains[i];
         placed.push(Panel {
+            x_reverse: figure.x.reversed(),
+            y_reverse: figure.y.reversed(),
             key: key.clone(),
             x: plot_left + c as f64 * (panel_w + gap_x),
             y: plot_top + strip_h + r as f64 * (panel_h + gap_y),
@@ -2035,24 +2124,31 @@ pub fn layout(
             };
             let cy = y - text::ascent(ty.legend) * 0.35;
             match &entry.geom {
-                Geom::Ribbon | Geom::Area { .. } | Geom::Rect | Geom::Bar { .. } => {
-                    legend.push(Element::Rect {
-                        x,
-                        y: cy - ty.legend * 0.45,
-                        w: swatch - 6.0,
-                        h: ty.legend * 0.9,
-                        fill: Some(Fill {
-                            color: style.color.clone(),
-                            opacity: if matches!(entry.geom, Geom::Ribbon | Geom::Area { .. }) {
-                                theme.interval_opacity.max(0.3)
-                            } else {
-                                0.75
-                            },
-                        }),
-                        stroke: None,
-                        data: Vec::new(),
-                    })
-                }
+                Geom::Ribbon
+                | Geom::Area { .. }
+                | Geom::Rect
+                | Geom::Bar { .. }
+                | Geom::Reference {
+                    line: ReferenceLine::VerticalBand { .. },
+                } => legend.push(Element::Rect {
+                    x,
+                    y: cy - ty.legend * 0.45,
+                    w: swatch - 6.0,
+                    h: ty.legend * 0.9,
+                    fill: Some(Fill {
+                        color: style.color.clone(),
+                        opacity: if matches!(
+                            entry.geom,
+                            Geom::Ribbon | Geom::Area { .. } | Geom::Reference { .. }
+                        ) {
+                            theme.interval_opacity.max(0.3)
+                        } else {
+                            0.75
+                        },
+                    }),
+                    stroke: None,
+                    data: Vec::new(),
+                }),
                 Geom::Line | Geom::Step { .. } | Geom::Segment | Geom::Reference { .. } => legend
                     .push(Element::Path {
                         d: polyline(&[(x, cy), (x + swatch - 6.0, cy)]),

@@ -82,6 +82,7 @@ pub mod step_trace;
 pub mod structural_marginalization;
 pub mod summary_statistics;
 pub mod telemetry;
+pub mod time_grid;
 mod transit_absorption;
 pub mod unit_boundary;
 pub mod variability;
@@ -15003,6 +15004,7 @@ mod tests {
         }
         let population = compile_events(&records).unwrap();
         let config = SimulationConfig {
+            grid_rows: Default::default(),
             seed: 7,
             replicates: 1,
             with_random_effects: false,

@@ -285,6 +285,80 @@ pub fn envelope(report: &SimulationReport, lower: f64, upper: f64, minimum: usiz
     figure
 }
 
+/// Which simulated value a sample takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SampledValue {
+    /// The simulated observation (with residual noise where the simulation drew it).
+    Observations,
+    /// The prediction at the subject-replicate's sampled random effects (no residual noise).
+    Predictions,
+}
+
+/// A simulation's values grouped by time, for a time ridgeline: the records of its time grid
+/// (or every record, `grid_only` false), each record's simulated observation or prediction,
+/// within `window` (times re-based to the window's start, so a first-dose and a steady-state
+/// window line up) and labelled `group`. Returns the samples and what a reader must know (failed
+/// simulations, records without a value).
+pub fn time_samples(
+    report: &SimulationReport,
+    group: &str,
+    value: SampledValue,
+    window: Option<(f64, f64)>,
+    grid_only: bool,
+) -> (Vec<crate::distribution::TimeSample>, Vec<String>) {
+    let mut by_time: std::collections::BTreeMap<u64, (f64, Vec<f64>)> =
+        std::collections::BTreeMap::new();
+    let mut without = 0usize;
+    for r in report.records.iter().filter(|r| !grid_only || r.grid) {
+        let time = match window {
+            Some((start, end)) if r.time < start || r.time > end => continue,
+            Some((start, _)) => r.time - start,
+            None => r.time,
+        };
+        let v = match value {
+            SampledValue::Observations => r.simulated_observation,
+            SampledValue::Predictions => Some(r.prediction),
+        };
+        match v {
+            Some(v) => by_time
+                .entry(time.to_bits())
+                .or_insert((time, Vec::new()))
+                .1
+                .push(v),
+            None => without += 1,
+        }
+    }
+    let mut samples: Vec<crate::distribution::TimeSample> = by_time
+        .into_values()
+        .map(|(time, values)| crate::distribution::TimeSample {
+            group: group.to_string(),
+            time,
+            values,
+        })
+        .collect();
+    samples.sort_by(|a, b| {
+        a.time
+            .partial_cmp(&b.time)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let mut notes = Vec::new();
+    if without > 0 {
+        notes.push(format!(
+            "{group}: {without} records have no simulated value"
+        ));
+    }
+    if !report.failures.is_empty() {
+        notes.push(format!(
+            "{group}: {} subject-replicate simulations failed and are not in its ridges",
+            report.failures.len()
+        ));
+    }
+    if grid_only && report.provenance.sample_grid.is_none() {
+        notes.push(format!("{group}: the simulation has no time grid"));
+    }
+    (samples, notes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -411,5 +485,43 @@ mod tests {
             "{:?}",
             spec.notes
         );
+    }
+}
+
+#[cfg(test)]
+mod grid_tests {
+    use super::*;
+
+    #[test]
+    fn time_samples_take_the_grid_rebase_a_window_and_count_failures() {
+        let mut report: SimulationReport = serde_json::from_slice(
+            &std::fs::read(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../validation/simulation/reports/oral_simulation_replicates.json"
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        // Mark the 8 h records as a grid's: only they are taken.
+        for r in report.records.iter_mut() {
+            r.grid = r.time == 8.0;
+        }
+        let (grid, notes) = time_samples(&report, "g", SampledValue::Predictions, None, true);
+        assert_eq!(grid.len(), 1);
+        assert_eq!(grid[0].time, 8.0);
+        assert_eq!(
+            grid[0].values.len(),
+            report.records.iter().filter(|r| r.time == 8.0).count()
+        );
+        assert!(notes.iter().any(|n| n.contains("has no time grid")));
+        let (window, _) = time_samples(
+            &report,
+            "g",
+            SampledValue::Predictions,
+            Some((4.0, 24.0)),
+            false,
+        );
+        assert_eq!(window[0].time, 0.0, "re-based to the window's start");
+        assert!(window.iter().all(|s| s.time <= 20.0));
     }
 }

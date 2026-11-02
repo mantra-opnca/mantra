@@ -1,233 +1,232 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="480" viewBox="0 0 720 480" role="img" aria-labelledby="figure-title figure-desc" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
   <title id="figure-title">Estimates</title>
-  <desc id="figure-desc">Estimates. analysis forest. x: estimate; y: run. layers: run-20261101170310 (estimate, point, 11 rows). notes: panels by parameter; run-20261101170310: 95% Wald interval on the natural scale, SD by the delta method (observed_laplace_hessian; coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward) (qualified)</desc>
-  <metadata id="mantra-provenance"><![CDATA[{"figure_digest":"sha256:209f6183717d11bc18882fc13ac0cad1c868c1a6be08c8111b6ef6752128f3fa","figure_id":null,"footer":"Estimates [forest] · model 9d59519220c1 · run run-20261101170310 · LaplaceContinuous","provenance":{"builder":{"name":"mantra-plot::forest","version":"0.1.0"},"bundle_id":"run-20261101170310","model_semantic_hash":"9d59519220c15581a7295c7bdc5d34974fe693c9797e5537c25180b764f0521b","objective":"LaplaceContinuous","run_id":"run-20261101170310","sources":[{"digest":"sha256:0d0fa2cb853c0c0014ba0d54d58699c7f76d4e821b8682da7be28d197a464232","id":"run-20261101170310","kind":"run_bundle:parameter_uncertainty_report"}]},"rendered_notes":[],"renderer":{"name":"mantra-plot-render","version":"0.1.0"},"schema":"mantra.rendered-figure/v1alpha1","settings":{"dpi":192.0,"font":"DejaVu Sans","height":480.0,"width":720.0},"status":null,"theme":{"base":"light","digest":"sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976","name":"light","patches":[]}}]]></metadata>
+  <desc id="figure-desc">Estimates. analysis forest. x: estimate; y: . layers: run-20261101170310 (estimate, point, 11 rows). notes: panels by item; run-20261101170310: 95% Wald interval on the natural scale, SD by the delta method (observed_laplace_hessian; coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward) (qualified)</desc>
+  <metadata id="mantra-provenance"><![CDATA[{"figure_digest":"sha256:99e4d2efcb360e86211f73564fd1cc1e55a9efc35b0a0883887f460c425a2347","figure_id":null,"footer":"Estimates [forest] · model 9d59519220c1 · run run-20261101170310 · LaplaceContinuous","provenance":{"builder":{"name":"mantra-plot::forest","version":"0.1.0"},"bundle_id":"run-20261101170310","model_semantic_hash":"9d59519220c15581a7295c7bdc5d34974fe693c9797e5537c25180b764f0521b","objective":"LaplaceContinuous","run_id":"run-20261101170310","sources":[{"digest":"sha256:0d0fa2cb853c0c0014ba0d54d58699c7f76d4e821b8682da7be28d197a464232","id":"run-20261101170310","kind":"run_bundle:parameter_uncertainty_report"}]},"rendered_notes":[],"renderer":{"name":"mantra-plot-render","version":"0.1.0"},"schema":"mantra.rendered-figure/v1alpha1","settings":{"dpi":192.0,"font":"DejaVu Sans","height":480.0,"width":720.0},"status":null,"theme":{"base":"light","digest":"sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976","name":"light","patches":[]}}]]></metadata>
   <defs>
-    <clipPath id="clip-0"><rect x="154.94" y="76.2" width="84.66" height="51.73"/></clipPath>
-    <clipPath id="clip-1"><rect x="253.6" y="76.2" width="84.66" height="51.73"/></clipPath>
-    <clipPath id="clip-2"><rect x="352.26" y="76.2" width="84.66" height="51.73"/></clipPath>
-    <clipPath id="clip-3"><rect x="450.92" y="76.2" width="84.66" height="51.73"/></clipPath>
-    <clipPath id="clip-4"><rect x="154.94" y="194.78" width="84.66" height="51.73"/></clipPath>
-    <clipPath id="clip-5"><rect x="253.6" y="194.78" width="84.66" height="51.73"/></clipPath>
-    <clipPath id="clip-6"><rect x="352.26" y="194.78" width="84.66" height="51.73"/></clipPath>
-    <clipPath id="clip-7"><rect x="450.92" y="194.78" width="84.66" height="51.73"/></clipPath>
-    <clipPath id="clip-8"><rect x="154.94" y="313.37" width="84.66" height="51.73"/></clipPath>
-    <clipPath id="clip-9"><rect x="253.6" y="313.37" width="84.66" height="51.73"/></clipPath>
-    <clipPath id="clip-10"><rect x="352.26" y="313.37" width="84.66" height="51.73"/></clipPath>
+    <clipPath id="clip-0"><rect x="136.94" y="76.2" width="89.16" height="51.73"/></clipPath>
+    <clipPath id="clip-1"><rect x="240.1" y="76.2" width="89.16" height="51.73"/></clipPath>
+    <clipPath id="clip-2"><rect x="343.26" y="76.2" width="89.16" height="51.73"/></clipPath>
+    <clipPath id="clip-3"><rect x="446.42" y="76.2" width="89.16" height="51.73"/></clipPath>
+    <clipPath id="clip-4"><rect x="136.94" y="194.78" width="89.16" height="51.73"/></clipPath>
+    <clipPath id="clip-5"><rect x="240.1" y="194.78" width="89.16" height="51.73"/></clipPath>
+    <clipPath id="clip-6"><rect x="343.26" y="194.78" width="89.16" height="51.73"/></clipPath>
+    <clipPath id="clip-7"><rect x="446.42" y="194.78" width="89.16" height="51.73"/></clipPath>
+    <clipPath id="clip-8"><rect x="136.94" y="313.37" width="89.16" height="51.73"/></clipPath>
+    <clipPath id="clip-9"><rect x="240.1" y="313.37" width="89.16" height="51.73"/></clipPath>
+    <clipPath id="clip-10"><rect x="343.26" y="313.37" width="89.16" height="51.73"/></clipPath>
   </defs>
   <rect x="0" y="0" width="720" height="480" fill="#FFFFFF"/>
   <text x="14" y="27.92" font-size="15" fill="#1A1A1A" font-weight="bold">Estimates</text>
   <g id="panel-CL" class="panel">
-    <title>parameter = CL</title>
-    <rect x="154.94" y="76.2" width="84.66" height="51.73" fill="#FFFFFF"/>
-    <path d="M194.15 76.2 L194.15 127.93 M154.94 102.07 L239.6 102.07" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <title>item = CL</title>
+    <rect x="136.94" y="76.2" width="89.16" height="51.73" fill="#FFFFFF"/>
+    <path d="M178.23 76.2 L178.23 127.93 M136.94 102.07 L226.1 102.07" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
     <g id="data-CL" class="data" clip-path="url(#clip-0)">
-      <g id="layer-l0-CL" class="layer role-estimate" data-layer="l0" data-table="run0">
+      <g id="layer-e0_0-CL" class="layer role-estimate" data-layer="e0_0" data-table="s0_0">
         <title>run-20261101170310</title>
-        <path d="M158.79 102.07 L235.75 102.07 M158.79 99.37 L158.79 104.77 M235.75 99.37 L235.75 104.77" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="0" data-part="interval"/>
-        <path d="M197.27 98.62 L200.27 102.07 L197.27 105.52 L194.27 102.07 Z" fill="#0072B2" data-row="0"/>
+        <path d="M140.99 102.07 L222.05 102.07 M140.99 99.37 L140.99 104.77 M222.05 99.37 L222.05 104.77" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="0" data-part="interval"/>
+        <path d="M181.52 98.62 L184.52 102.07 L181.52 105.52 L178.52 102.07 Z" fill="#0072B2" data-row="0"/>
       </g>
     </g>
-    <path d="M154.94 76.2 L154.94 127.93 L239.6 127.93" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
-    <text x="194.15" y="142.68" font-size="10.5" fill="#1A1A1A" text-anchor="middle">4</text>
-    <text x="147.94" y="105.48" font-size="10.5" fill="#1A1A1A" text-anchor="end">run-20261101170310</text>
-    <path d="M194.15 127.93 L194.15 131.93 M150.94 102.07 L154.94 102.07" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
-    <rect x="154.94" y="41" width="84.66" height="33.2" fill="#EFEFEF"/>
-    <text x="197.27" y="53.96" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">CL</text>
+    <path d="M136.94 76.2 L136.94 127.93 L226.1 127.93" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="178.23" y="142.68" font-size="10.5" fill="#1A1A1A" text-anchor="middle">4</text>
+    <text x="129.94" y="105.48" font-size="10.5" fill="#1A1A1A" text-anchor="end">run-20261101170310</text>
+    <path d="M178.23 127.93 L178.23 131.93 M132.94 102.07 L136.94 102.07" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="136.94" y="41" width="89.16" height="33.2" fill="#EFEFEF"/>
+    <text x="181.52" y="53.96" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">CL</text>
   </g>
   <g id="panel-V" class="panel">
-    <title>parameter = V</title>
-    <rect x="253.6" y="76.2" width="84.66" height="51.73" fill="#FFFFFF"/>
-    <path d="M257.23 76.2 L257.23 127.93 M297.32 76.2 L297.32 127.93 M337.41 76.2 L337.41 127.93 M253.6 102.07 L338.26 102.07" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <title>item = V</title>
+    <rect x="240.1" y="76.2" width="89.16" height="51.73" fill="#FFFFFF"/>
+    <path d="M243.92 76.2 L243.92 127.93 M286.14 76.2 L286.14 127.93 M328.36 76.2 L328.36 127.93 M240.1 102.07 L329.26 102.07" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
     <g id="data-V" class="data" clip-path="url(#clip-1)">
-      <g id="layer-l0-V" class="layer role-estimate" data-layer="l0" data-table="run0">
+      <g id="layer-e0_0-V" class="layer role-estimate" data-layer="e0_0" data-table="s0_0">
         <title>run-20261101170310</title>
-        <path d="M257.45 102.07 L334.42 102.07 M257.45 99.37 L257.45 104.77 M334.42 99.37 L334.42 104.77" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="1" data-part="interval"/>
-        <path d="M295.93 98.62 L298.93 102.07 L295.93 105.52 L292.93 102.07 Z" fill="#0072B2" data-row="1"/>
+        <path d="M244.16 102.07 L325.21 102.07 M244.16 99.37 L244.16 104.77 M325.21 99.37 L325.21 104.77" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="1" data-part="interval"/>
+        <path d="M284.68 98.62 L287.68 102.07 L284.68 105.52 L281.68 102.07 Z" fill="#0072B2" data-row="1"/>
       </g>
     </g>
-    <path d="M253.6 76.2 L253.6 127.93 L338.26 127.93" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
-    <text x="257.23" y="142.68" font-size="10.5" fill="#1A1A1A" text-anchor="middle">16</text>
-    <text x="297.32" y="142.68" font-size="10.5" fill="#1A1A1A" text-anchor="middle">18</text>
-    <text x="337.41" y="142.68" font-size="10.5" fill="#1A1A1A" text-anchor="middle">20</text>
-    <path d="M257.23 127.93 L257.23 131.93 M297.32 127.93 L297.32 131.93 M337.41 127.93 L337.41 131.93 M249.6 102.07 L253.6 102.07" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
-    <rect x="253.6" y="41" width="84.66" height="33.2" fill="#EFEFEF"/>
-    <text x="295.93" y="53.96" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">V</text>
+    <path d="M240.1 76.2 L240.1 127.93 L329.26 127.93" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="243.92" y="142.68" font-size="10.5" fill="#1A1A1A" text-anchor="middle">16</text>
+    <text x="286.14" y="142.68" font-size="10.5" fill="#1A1A1A" text-anchor="middle">18</text>
+    <text x="328.36" y="142.68" font-size="10.5" fill="#1A1A1A" text-anchor="middle">20</text>
+    <path d="M243.92 127.93 L243.92 131.93 M286.14 127.93 L286.14 131.93 M328.36 127.93 L328.36 131.93 M236.1 102.07 L240.1 102.07" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="240.1" y="41" width="89.16" height="33.2" fill="#EFEFEF"/>
+    <text x="284.68" y="53.96" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">V</text>
   </g>
   <g id="panel-Ka" class="panel">
-    <title>parameter = Ka</title>
-    <rect x="352.26" y="76.2" width="84.66" height="51.73" fill="#FFFFFF"/>
-    <path d="M385.32 76.2 L385.32 127.93 M430.6 76.2 L430.6 127.93 M352.26 102.07 L436.92 102.07" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <title>item = Ka</title>
+    <rect x="343.26" y="76.2" width="89.16" height="51.73" fill="#FFFFFF"/>
+    <path d="M378.08 76.2 L378.08 127.93 M425.76 76.2 L425.76 127.93 M343.26 102.07 L432.42 102.07" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
     <g id="data-Ka" class="data" clip-path="url(#clip-2)">
-      <g id="layer-l0-Ka" class="layer role-estimate" data-layer="l0" data-table="run0">
+      <g id="layer-e0_0-Ka" class="layer role-estimate" data-layer="e0_0" data-table="s0_0">
         <title>run-20261101170310</title>
-        <path d="M356.11 102.07 L433.08 102.07 M356.11 99.37 L356.11 104.77 M433.08 99.37 L433.08 104.77" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="2" data-part="interval"/>
-        <path d="M394.59 98.62 L397.59 102.07 L394.59 105.52 L391.59 102.07 Z" fill="#0072B2" data-row="2"/>
+        <path d="M347.32 102.07 L428.37 102.07 M347.32 99.37 L347.32 104.77 M428.37 99.37 L428.37 104.77" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="2" data-part="interval"/>
+        <path d="M387.84 98.62 L390.84 102.07 L387.84 105.52 L384.84 102.07 Z" fill="#0072B2" data-row="2"/>
       </g>
     </g>
-    <path d="M352.26 76.2 L352.26 127.93 L436.92 127.93" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
-    <text x="385.32" y="142.68" font-size="10.5" fill="#1A1A1A" text-anchor="middle">1.00</text>
-    <text x="430.6" y="142.68" font-size="10.5" fill="#1A1A1A" text-anchor="middle">1.25</text>
-    <path d="M385.32 127.93 L385.32 131.93 M430.6 127.93 L430.6 131.93 M348.26 102.07 L352.26 102.07" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
-    <rect x="352.26" y="41" width="84.66" height="33.2" fill="#EFEFEF"/>
-    <text x="394.59" y="53.96" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">Ka</text>
+    <path d="M343.26 76.2 L343.26 127.93 L432.42 127.93" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="378.08" y="142.68" font-size="10.5" fill="#1A1A1A" text-anchor="middle">1.00</text>
+    <text x="425.76" y="142.68" font-size="10.5" fill="#1A1A1A" text-anchor="middle">1.25</text>
+    <path d="M378.08 127.93 L378.08 131.93 M425.76 127.93 L425.76 131.93 M339.26 102.07 L343.26 102.07" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="343.26" y="41" width="89.16" height="33.2" fill="#EFEFEF"/>
+    <text x="387.84" y="53.96" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">Ka</text>
   </g>
   <g id="panel-SIGMA_ADD" class="panel">
-    <title>parameter = SIGMA_ADD</title>
-    <rect x="450.92" y="76.2" width="84.66" height="51.73" fill="#FFFFFF"/>
-    <path d="M475.51 76.2 L475.51 127.93 M506.32 76.2 L506.32 127.93 M450.92 102.07 L535.59 102.07" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <title>item = SIGMA_ADD</title>
+    <rect x="446.42" y="76.2" width="89.16" height="51.73" fill="#FFFFFF"/>
+    <path d="M472.32 76.2 L472.32 127.93 M504.77 76.2 L504.77 127.93 M446.42 102.07 L535.59 102.07" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
     <g id="data-SIGMA_ADD" class="data" clip-path="url(#clip-3)">
-      <g id="layer-l0-SIGMA_ADD" class="layer role-estimate" data-layer="l0" data-table="run0">
+      <g id="layer-e0_0-SIGMA_ADD" class="layer role-estimate" data-layer="e0_0" data-table="s0_0">
         <title>run-20261101170310</title>
-        <path d="M454.77 102.07 L531.74 102.07 M454.77 99.37 L454.77 104.77 M531.74 99.37 L531.74 104.77" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="3" data-part="interval"/>
-        <path d="M493.25 98.62 L496.25 102.07 L493.25 105.52 L490.25 102.07 Z" fill="#0072B2" data-row="3"/>
+        <path d="M450.48 102.07 L531.53 102.07 M450.48 99.37 L450.48 104.77 M531.53 99.37 L531.53 104.77" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="3" data-part="interval"/>
+        <path d="M491 98.62 L494 102.07 L491 105.52 L488 102.07 Z" fill="#0072B2" data-row="3"/>
       </g>
     </g>
-    <path d="M450.92 76.2 L450.92 127.93 L535.59 127.93" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
-    <text x="475.51" y="142.68" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.02</text>
-    <text x="506.32" y="142.68" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.03</text>
-    <path d="M475.51 127.93 L475.51 131.93 M506.32 127.93 L506.32 131.93 M446.92 102.07 L450.92 102.07" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
-    <rect x="450.92" y="41" width="84.66" height="33.2" fill="#EFEFEF"/>
-    <text x="493.25" y="53.96" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">SIGMA_ADD</text>
+    <path d="M446.42 76.2 L446.42 127.93 L535.59 127.93" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="472.32" y="142.68" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.02</text>
+    <text x="504.77" y="142.68" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.03</text>
+    <path d="M472.32 127.93 L472.32 131.93 M504.77 127.93 L504.77 131.93 M442.42 102.07 L446.42 102.07" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="446.42" y="41" width="89.16" height="33.2" fill="#EFEFEF"/>
+    <text x="491" y="53.96" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">SIGMA_ADD</text>
   </g>
   <g id="panel-SIGMA_PROP" class="panel">
-    <title>parameter = SIGMA_PROP</title>
-    <rect x="154.94" y="194.78" width="84.66" height="51.73" fill="#FFFFFF"/>
-    <path d="M165.19 194.78 L165.19 246.52 M220.6 194.78 L220.6 246.52 M154.94 220.65 L239.6 220.65" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <title>item = SIGMA_PROP</title>
+    <rect x="136.94" y="194.78" width="89.16" height="51.73" fill="#FFFFFF"/>
+    <path d="M147.73 194.78 L147.73 246.52 M206.09 194.78 L206.09 246.52 M136.94 220.65 L226.1 220.65" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
     <g id="data-SIGMA_PROP" class="data" clip-path="url(#clip-4)">
-      <g id="layer-l0-SIGMA_PROP" class="layer role-estimate" data-layer="l0" data-table="run0">
+      <g id="layer-e0_0-SIGMA_PROP" class="layer role-estimate" data-layer="e0_0" data-table="s0_0">
         <title>run-20261101170310</title>
-        <path d="M158.79 220.65 L235.75 220.65 M158.79 217.95 L158.79 223.35 M235.75 217.95 L235.75 223.35" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="4" data-part="interval"/>
-        <path d="M197.27 217.2 L200.27 220.65 L197.27 224.1 L194.27 220.65 Z" fill="#0072B2" data-row="4"/>
+        <path d="M140.99 220.65 L222.05 220.65 M140.99 217.95 L140.99 223.35 M222.05 217.95 L222.05 223.35" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="4" data-part="interval"/>
+        <path d="M181.52 217.2 L184.52 220.65 L181.52 224.1 L178.52 220.65 Z" fill="#0072B2" data-row="4"/>
       </g>
     </g>
-    <path d="M154.94 194.78 L154.94 246.52 L239.6 246.52" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
-    <text x="165.19" y="261.26" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.04</text>
-    <text x="220.6" y="261.26" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.06</text>
-    <text x="147.94" y="224.06" font-size="10.5" fill="#1A1A1A" text-anchor="end">run-20261101170310</text>
-    <path d="M165.19 246.52 L165.19 250.52 M220.6 246.52 L220.6 250.52 M150.94 220.65 L154.94 220.65" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
-    <rect x="154.94" y="159.58" width="84.66" height="33.2" fill="#EFEFEF"/>
-    <text x="197.27" y="172.54" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">SIGMA_PROP</text>
+    <path d="M136.94 194.78 L136.94 246.52 L226.1 246.52" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="147.73" y="261.26" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.04</text>
+    <text x="206.09" y="261.26" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.06</text>
+    <text x="129.94" y="224.06" font-size="10.5" fill="#1A1A1A" text-anchor="end">run-20261101170310</text>
+    <path d="M147.73 246.52 L147.73 250.52 M206.09 246.52 L206.09 250.52 M132.94 220.65 L136.94 220.65" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="136.94" y="159.58" width="89.16" height="33.2" fill="#EFEFEF"/>
+    <text x="181.52" y="172.54" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">SIGMA_PROP</text>
   </g>
   <g id="panel-omega_variance_ETA_CL_" class="panel">
-    <title>parameter = omega_variance[ETA_CL]</title>
-    <rect x="253.6" y="194.78" width="84.66" height="51.73" fill="#FFFFFF"/>
-    <path d="M258.46 194.78 L258.46 246.52 M286.73 194.78 L286.73 246.52 M315 194.78 L315 246.52 M253.6 220.65 L338.26 220.65" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <title>item = omega_variance[ETA_CL]</title>
+    <rect x="240.1" y="194.78" width="89.16" height="51.73" fill="#FFFFFF"/>
+    <path d="M245.21 194.78 L245.21 246.52 M274.99 194.78 L274.99 246.52 M304.76 194.78 L304.76 246.52 M240.1 220.65 L329.26 220.65" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
     <g id="data-omega_variance_ETA_CL_" class="data" clip-path="url(#clip-5)">
-      <g id="layer-l0-omega_variance_ETA_CL_" class="layer role-estimate" data-layer="l0" data-table="run0">
+      <g id="layer-e0_0-omega_variance_ETA_CL_" class="layer role-estimate" data-layer="e0_0" data-table="s0_0">
         <title>run-20261101170310</title>
-        <path d="M257.45 220.65 L334.42 220.65 M257.45 217.95 L257.45 223.35 M334.42 217.95 L334.42 223.35" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="5" data-part="interval"/>
-        <path d="M295.93 217.2 L298.93 220.65 L295.93 224.1 L292.93 220.65 Z" fill="#0072B2" data-row="5"/>
+        <path d="M244.16 220.65 L325.21 220.65 M244.16 217.95 L244.16 223.35 M325.21 217.95 L325.21 223.35" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="5" data-part="interval"/>
+        <path d="M284.68 217.2 L287.68 220.65 L284.68 224.1 L281.68 220.65 Z" fill="#0072B2" data-row="5"/>
       </g>
     </g>
-    <path d="M253.6 194.78 L253.6 246.52 L338.26 246.52" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
-    <text x="258.46" y="261.26" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
-    <text x="286.73" y="261.26" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.01</text>
-    <text x="315" y="261.26" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.02</text>
-    <path d="M258.46 246.52 L258.46 250.52 M286.73 246.52 L286.73 250.52 M315 246.52 L315 250.52 M249.6 220.65 L253.6 220.65" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
-    <rect x="253.6" y="159.58" width="84.66" height="33.2" fill="#EFEFEF"/>
-    <text x="295.93" y="172.54" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">omega_</text>
-    <text x="295.93" y="187.39" font-size="11" fill="#1A1A1A" text-anchor="middle">variance[ET…</text>
+    <path d="M240.1 194.78 L240.1 246.52 L329.26 246.52" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="245.21" y="261.26" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
+    <text x="274.99" y="261.26" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.01</text>
+    <text x="304.76" y="261.26" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.02</text>
+    <path d="M245.21 246.52 L245.21 250.52 M274.99 246.52 L274.99 250.52 M304.76 246.52 L304.76 250.52 M236.1 220.65 L240.1 220.65" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="240.1" y="159.58" width="89.16" height="33.2" fill="#EFEFEF"/>
+    <text x="284.68" y="172.54" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">omega_</text>
+    <text x="284.68" y="187.39" font-size="11" fill="#1A1A1A" text-anchor="middle">variance[ET…</text>
   </g>
   <g id="panel-omega_covariance_ETA_V_ETA_CL_" class="panel">
-    <title>parameter = omega_covariance[ETA_V,ETA_CL]</title>
-    <rect x="352.26" y="194.78" width="84.66" height="51.73" fill="#FFFFFF"/>
-    <path d="M373.29 194.78 L373.29 246.52 M428.35 194.78 L428.35 246.52 M352.26 220.65 L436.92 220.65" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <title>item = omega_covariance[ETA_V,ETA_CL]</title>
+    <rect x="343.26" y="194.78" width="89.16" height="51.73" fill="#FFFFFF"/>
+    <path d="M365.41 194.78 L365.41 246.52 M423.39 194.78 L423.39 246.52 M343.26 220.65 L432.42 220.65" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
     <g id="data-omega_covariance_ETA_V_ETA_CL_" class="data" clip-path="url(#clip-6)">
-      <g id="layer-l0-omega_covariance_ETA_V_ETA_CL_" class="layer role-estimate" data-layer="l0" data-table="run0">
+      <g id="layer-e0_0-omega_covariance_ETA_V_ETA_CL_" class="layer role-estimate" data-layer="e0_0" data-table="s0_0">
         <title>run-20261101170310</title>
-        <path d="M356.11 220.65 L433.08 220.65 M356.11 217.95 L356.11 223.35 M433.08 217.95 L433.08 223.35" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="6" data-part="interval"/>
-        <path d="M394.59 217.2 L397.59 220.65 L394.59 224.1 L391.59 220.65 Z" fill="#0072B2" data-row="6"/>
+        <path d="M347.32 220.65 L428.37 220.65 M347.32 217.95 L347.32 223.35 M428.37 217.95 L428.37 223.35" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="6" data-part="interval"/>
+        <path d="M387.84 217.2 L390.84 220.65 L387.84 224.1 L384.84 220.65 Z" fill="#0072B2" data-row="6"/>
       </g>
     </g>
-    <path d="M352.26 194.78 L352.26 246.52 L436.92 246.52" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
-    <text x="373.29" y="261.26" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
-    <text x="428.35" y="261.26" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.02</text>
-    <path d="M373.29 246.52 L373.29 250.52 M428.35 246.52 L428.35 250.52 M348.26 220.65 L352.26 220.65" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
-    <rect x="352.26" y="159.58" width="84.66" height="33.2" fill="#EFEFEF"/>
-    <text x="394.59" y="172.54" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">omega_</text>
-    <text x="394.59" y="187.39" font-size="11" fill="#1A1A1A" text-anchor="middle">covariance[…</text>
+    <path d="M343.26 194.78 L343.26 246.52 L432.42 246.52" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="365.41" y="261.26" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
+    <text x="423.39" y="261.26" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.02</text>
+    <path d="M365.41 246.52 L365.41 250.52 M423.39 246.52 L423.39 250.52 M339.26 220.65 L343.26 220.65" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="343.26" y="159.58" width="89.16" height="33.2" fill="#EFEFEF"/>
+    <text x="387.84" y="172.54" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">omega_</text>
+    <text x="387.84" y="187.39" font-size="11" fill="#1A1A1A" text-anchor="middle">covariance[…</text>
   </g>
   <g id="panel-omega_variance_ETA_V_" class="panel">
-    <title>parameter = omega_variance[ETA_V]</title>
-    <rect x="450.92" y="194.78" width="84.66" height="51.73" fill="#FFFFFF"/>
-    <path d="M459.73 194.78 L459.73 246.52 M500.55 194.78 L500.55 246.52 M450.92 220.65 L535.59 220.65" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <title>item = omega_variance[ETA_V]</title>
+    <rect x="446.42" y="194.78" width="89.16" height="51.73" fill="#FFFFFF"/>
+    <path d="M455.7 194.78 L455.7 246.52 M498.69 194.78 L498.69 246.52 M446.42 220.65 L535.59 220.65" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
     <g id="data-omega_variance_ETA_V_" class="data" clip-path="url(#clip-7)">
-      <g id="layer-l0-omega_variance_ETA_V_" class="layer role-estimate" data-layer="l0" data-table="run0">
+      <g id="layer-e0_0-omega_variance_ETA_V_" class="layer role-estimate" data-layer="e0_0" data-table="s0_0">
         <title>run-20261101170310</title>
-        <path d="M454.77 220.65 L531.74 220.65 M454.77 217.95 L454.77 223.35 M531.74 217.95 L531.74 223.35" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="7" data-part="interval"/>
-        <path d="M493.25 217.2 L496.25 220.65 L493.25 224.1 L490.25 220.65 Z" fill="#0072B2" data-row="7"/>
+        <path d="M450.48 220.65 L531.53 220.65 M450.48 217.95 L450.48 223.35 M531.53 217.95 L531.53 223.35" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="7" data-part="interval"/>
+        <path d="M491 217.2 L494 220.65 L491 224.1 L488 220.65 Z" fill="#0072B2" data-row="7"/>
       </g>
     </g>
-    <path d="M450.92 194.78 L450.92 246.52 L535.59 246.52" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
-    <text x="459.73" y="261.26" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
-    <text x="500.55" y="261.26" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.025</text>
-    <path d="M459.73 246.52 L459.73 250.52 M500.55 246.52 L500.55 250.52 M446.92 220.65 L450.92 220.65" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
-    <rect x="450.92" y="159.58" width="84.66" height="33.2" fill="#EFEFEF"/>
-    <text x="493.25" y="172.54" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">omega_</text>
-    <text x="493.25" y="187.39" font-size="11" fill="#1A1A1A" text-anchor="middle">variance[ET…</text>
+    <path d="M446.42 194.78 L446.42 246.52 L535.59 246.52" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="455.7" y="261.26" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
+    <text x="498.69" y="261.26" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.025</text>
+    <path d="M455.7 246.52 L455.7 250.52 M498.69 246.52 L498.69 250.52 M442.42 220.65 L446.42 220.65" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="446.42" y="159.58" width="89.16" height="33.2" fill="#EFEFEF"/>
+    <text x="491" y="172.54" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">omega_</text>
+    <text x="491" y="187.39" font-size="11" fill="#1A1A1A" text-anchor="middle">variance[ET…</text>
   </g>
   <g id="panel-omega_covariance_ETA_KA_ETA_CL_" class="panel">
-    <title>parameter = omega_covariance[ETA_KA,ETA_CL]</title>
-    <rect x="154.94" y="313.37" width="84.66" height="51.73" fill="#FFFFFF"/>
-    <path d="M193.67 313.37 L193.67 365.1 M233.96 313.37 L233.96 365.1 M154.94 339.23 L239.6 339.23" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <title>item = omega_covariance[ETA_KA,ETA_CL]</title>
+    <rect x="136.94" y="313.37" width="89.16" height="51.73" fill="#FFFFFF"/>
+    <path d="M177.73 313.37 L177.73 365.1 M220.16 313.37 L220.16 365.1 M136.94 339.23 L226.1 339.23" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
     <g id="data-omega_covariance_ETA_KA_ETA_CL_" class="data" clip-path="url(#clip-8)">
-      <g id="layer-l0-omega_covariance_ETA_KA_ETA_CL_" class="layer role-estimate" data-layer="l0" data-table="run0">
+      <g id="layer-e0_0-omega_covariance_ETA_KA_ETA_CL_" class="layer role-estimate" data-layer="e0_0" data-table="s0_0">
         <title>run-20261101170310</title>
-        <path d="M158.79 339.23 L235.75 339.23 M158.79 336.53 L158.79 341.93 M235.75 336.53 L235.75 341.93" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="8" data-part="interval"/>
-        <path d="M197.27 335.78 L200.27 339.23 L197.27 342.68 L194.27 339.23 Z" fill="#0072B2" data-row="8"/>
+        <path d="M140.99 339.23 L222.05 339.23 M140.99 336.53 L140.99 341.93 M222.05 336.53 L222.05 341.93" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="8" data-part="interval"/>
+        <path d="M181.52 335.78 L184.52 339.23 L181.52 342.68 L178.52 339.23 Z" fill="#0072B2" data-row="8"/>
       </g>
     </g>
-    <path d="M154.94 313.37 L154.94 365.1 L239.6 365.1" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
-    <text x="193.67" y="379.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
-    <text x="233.96" y="379.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.025</text>
-    <text x="147.94" y="342.64" font-size="10.5" fill="#1A1A1A" text-anchor="end">run-20261101170310</text>
-    <path d="M193.67 365.1 L193.67 369.1 M233.96 365.1 L233.96 369.1 M150.94 339.23 L154.94 339.23" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
-    <rect x="154.94" y="278.17" width="84.66" height="33.2" fill="#EFEFEF"/>
-    <text x="197.27" y="291.13" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">omega_</text>
-    <text x="197.27" y="305.98" font-size="11" fill="#1A1A1A" text-anchor="middle">covariance[…</text>
+    <path d="M136.94 313.37 L136.94 365.1 L226.1 365.1" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="177.73" y="379.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
+    <text x="220.16" y="379.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.025</text>
+    <text x="129.94" y="342.64" font-size="10.5" fill="#1A1A1A" text-anchor="end">run-20261101170310</text>
+    <path d="M177.73 365.1 L177.73 369.1 M220.16 365.1 L220.16 369.1 M132.94 339.23 L136.94 339.23" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="136.94" y="278.17" width="89.16" height="33.2" fill="#EFEFEF"/>
+    <text x="181.52" y="291.13" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">omega_</text>
+    <text x="181.52" y="305.98" font-size="11" fill="#1A1A1A" text-anchor="middle">covariance[…</text>
   </g>
   <g id="panel-omega_covariance_ETA_KA_ETA_V_" class="panel">
-    <title>parameter = omega_covariance[ETA_KA,ETA_V]</title>
-    <rect x="253.6" y="313.37" width="84.66" height="51.73" fill="#FFFFFF"/>
-    <path d="M278.09 313.37 L278.09 365.1 M308.6 313.37 L308.6 365.1 M253.6 339.23 L338.26 339.23" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <title>item = omega_covariance[ETA_KA,ETA_V]</title>
+    <rect x="240.1" y="313.37" width="89.16" height="51.73" fill="#FFFFFF"/>
+    <path d="M265.89 313.37 L265.89 365.1 M298.02 313.37 L298.02 365.1 M240.1 339.23 L329.26 339.23" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
     <g id="data-omega_covariance_ETA_KA_ETA_V_" class="data" clip-path="url(#clip-9)">
-      <g id="layer-l0-omega_covariance_ETA_KA_ETA_V_" class="layer role-estimate" data-layer="l0" data-table="run0">
+      <g id="layer-e0_0-omega_covariance_ETA_KA_ETA_V_" class="layer role-estimate" data-layer="e0_0" data-table="s0_0">
         <title>run-20261101170310</title>
-        <path d="M257.45 339.23 L334.42 339.23 M257.45 336.53 L257.45 341.93 M334.42 336.53 L334.42 341.93" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="9" data-part="interval"/>
-        <path d="M295.93 335.78 L298.93 339.23 L295.93 342.68 L292.93 339.23 Z" fill="#0072B2" data-row="9"/>
+        <path d="M244.16 339.23 L325.21 339.23 M244.16 336.53 L244.16 341.93 M325.21 336.53 L325.21 341.93" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="9" data-part="interval"/>
+        <path d="M284.68 335.78 L287.68 339.23 L284.68 342.68 L281.68 339.23 Z" fill="#0072B2" data-row="9"/>
       </g>
     </g>
-    <path d="M253.6 313.37 L253.6 365.1 L338.26 365.1" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
-    <text x="278.09" y="379.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">-0.025</text>
-    <text x="308.6" y="379.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
-    <path d="M278.09 365.1 L278.09 369.1 M308.6 365.1 L308.6 369.1 M249.6 339.23 L253.6 339.23" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
-    <rect x="253.6" y="278.17" width="84.66" height="33.2" fill="#EFEFEF"/>
-    <text x="295.93" y="291.13" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">omega_</text>
-    <text x="295.93" y="305.98" font-size="11" fill="#1A1A1A" text-anchor="middle">covariance[…</text>
+    <path d="M240.1 313.37 L240.1 365.1 L329.26 365.1" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="265.89" y="379.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">-0.025</text>
+    <text x="298.02" y="379.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
+    <path d="M265.89 365.1 L265.89 369.1 M298.02 365.1 L298.02 369.1 M236.1 339.23 L240.1 339.23" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="240.1" y="278.17" width="89.16" height="33.2" fill="#EFEFEF"/>
+    <text x="284.68" y="291.13" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">omega_</text>
+    <text x="284.68" y="305.98" font-size="11" fill="#1A1A1A" text-anchor="middle">covariance[…</text>
   </g>
   <g id="panel-omega_variance_ETA_KA_" class="panel">
-    <title>parameter = omega_variance[ETA_KA]</title>
-    <rect x="352.26" y="313.37" width="84.66" height="51.73" fill="#FFFFFF"/>
-    <path d="M358.86 313.37 L358.86 365.1 M404.96 313.37 L404.96 365.1 M352.26 339.23 L436.92 339.23" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <title>item = omega_variance[ETA_KA]</title>
+    <rect x="343.26" y="313.37" width="89.16" height="51.73" fill="#FFFFFF"/>
+    <path d="M350.21 313.37 L350.21 365.1 M398.76 313.37 L398.76 365.1 M343.26 339.23 L432.42 339.23" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
     <g id="data-omega_variance_ETA_KA_" class="data" clip-path="url(#clip-10)">
-      <g id="layer-l0-omega_variance_ETA_KA_" class="layer role-estimate" data-layer="l0" data-table="run0">
+      <g id="layer-e0_0-omega_variance_ETA_KA_" class="layer role-estimate" data-layer="e0_0" data-table="s0_0">
         <title>run-20261101170310</title>
-        <path d="M356.11 339.23 L433.08 339.23 M356.11 336.53 L356.11 341.93 M433.08 336.53 L433.08 341.93" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="10" data-part="interval"/>
-        <path d="M394.59 335.78 L397.59 339.23 L394.59 342.68 L391.59 339.23 Z" fill="#0072B2" data-row="10"/>
+        <path d="M347.32 339.23 L428.37 339.23 M347.32 336.53 L347.32 341.93 M428.37 336.53 L428.37 341.93" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="10" data-part="interval"/>
+        <path d="M387.84 335.78 L390.84 339.23 L387.84 342.68 L384.84 339.23 Z" fill="#0072B2" data-row="10"/>
       </g>
     </g>
-    <path d="M352.26 313.37 L352.26 365.1 L436.92 365.1" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
-    <text x="358.86" y="379.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
-    <text x="404.96" y="379.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.1</text>
-    <path d="M358.86 365.1 L358.86 369.1 M404.96 365.1 L404.96 369.1 M348.26 339.23 L352.26 339.23" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
-    <rect x="352.26" y="278.17" width="84.66" height="33.2" fill="#EFEFEF"/>
-    <text x="394.59" y="291.13" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">omega_</text>
-    <text x="394.59" y="305.98" font-size="11" fill="#1A1A1A" text-anchor="middle">variance[ET…</text>
+    <path d="M343.26 313.37 L343.26 365.1 L432.42 365.1" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="350.21" y="379.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
+    <text x="398.76" y="379.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.1</text>
+    <path d="M350.21 365.1 L350.21 369.1 M398.76 365.1 L398.76 369.1 M339.26 339.23 L343.26 339.23" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="343.26" y="278.17" width="89.16" height="33.2" fill="#EFEFEF"/>
+    <text x="387.84" y="291.13" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">omega_</text>
+    <text x="387.84" y="305.98" font-size="11" fill="#1A1A1A" text-anchor="middle">variance[ET…</text>
   </g>
-  <text x="345.26" y="397.89" font-size="12" fill="#1A1A1A" text-anchor="middle">estimate</text>
-  <text x="25.14" y="220.65" font-size="12" fill="#1A1A1A" text-anchor="middle" transform="rotate(-90 25.14 220.65)">run</text>
+  <text x="336.26" y="397.89" font-size="12" fill="#1A1A1A" text-anchor="middle">estimate</text>
   <g id="legend" class="legend">
     <title>legend</title>
     <path d="M561.59 79.39 L564.59 82.84 L561.59 86.29 L558.59 82.84 Z" fill="#0072B2"/>
@@ -235,7 +234,7 @@
   </g>
   <g id="notes" class="notes">
     <title>notes</title>
-    <text x="14" y="417.23" font-size="10" fill="#555555">panels by parameter</text>
+    <text x="14" y="417.23" font-size="10" fill="#555555">panels by item</text>
     <text x="14" y="430.73" font-size="10" fill="#555555">run-20261101170310: 95% Wald interval on the natural scale, SD by the delta method (observed_laplace_hessian; coordinate</text>
     <text x="14" y="444.23" font-size="10" fill="#555555">covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward) (qualified)</text>
   </g>

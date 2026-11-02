@@ -173,6 +173,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let run_id = "iov-lumped-uncertainty-comparison".to_string();
     let sim_config = SimulationConfig {
+        grid_rows: Default::default(),
         seed,
         replicates,
         with_random_effects: true,

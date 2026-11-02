@@ -37,6 +37,31 @@ def run(binary, *args):
     return completed.stdout
 
 
+def grid_simulations(binary, scratch):
+    """Dense time-grid simulations (issue #87) for the ridgelines: large, so written to scratch;
+    their seeds make them reproducible."""
+    single = scratch / "single_grid.json"
+    q12h = scratch / "q12h_grid.json"
+    run(binary, "simulate", "validation/basic/fixtures/simple_truth.model.json",
+        "validation/basic/fixtures/simple_population.events.json", "--replicates", "25", "--seed", "87",
+        "--sample-grid", "0:24:0.25", "--output", str(single))
+    run(binary, "simulate", "validation/basic/fixtures/simple_truth.model.json",
+        "validation/plotting/fixtures/q12h.events.json", "--replicates", "25", "--seed", "87",
+        "--sample-grid", "0:108:0.25", "--output", str(q12h))
+    return single, q12h
+
+
+def ridgelines(single, q12h):
+    common = ["--time-unit", "h", "--unit", "mg/L", "--overlap", "4", "--points", "96"]
+    pair = ["--source", f"first dose={q12h}", "--source", f"steady state={q12h}",
+            "--window", "first dose=0:12", "--window", "steady state=96:108"]
+    return [
+        ("ridgeline", ["ridgeline", "--source", f"single dose={single}", *common]),
+        ("ridgeline_first_vs_steady", ["ridgeline", *pair, *common]),
+        ("ridgeline_panels", ["ridgeline", *pair, *common, "--panels"]),
+    ]
+
+
 def builds(root):
     # A frozen copy of the golden run bundle: `just validation` rewrites the original with a new
     # bundle id each run, which every footer and SVG metadata would carry.
@@ -158,19 +183,24 @@ def main():
     figures = []
     with tempfile.TemporaryDirectory() as scratch:
         scratch = Path(scratch)
-        for name, command in builds(root):
-            figure_path = layer / "figures" / f"{name}.figure.json"
-            run(binary, "plot", *command, "--output", str(figure_path.relative_to(root)))
+        single, q12h = grid_simulations(binary, scratch)
+        for name, command in builds(root) + ridgelines(single, q12h):
+            # A ridgeline's figure is large; it is kept beside its gridded simulation in scratch.
+            figure_dir = scratch if name.startswith("ridgeline") else layer / "figures"
+            figure_path = figure_dir / f"{name}.figure.json"
+            spec = str(figure_path.relative_to(root)) if figure_dir != scratch else str(figure_path)
+            run(binary, "plot", *command, "--output", spec)
             figure = json.loads(figure_path.read_text())
-            validated = json.loads(run(binary, "plot", "validate", str(figure_path.relative_to(root))))
+            validated = json.loads(run(binary, "plot", "validate", spec))
             renders = []
             for theme in THEMES:
                 for fmt in ["svg", "png"]:
                     first = scratch / f"{name}-{theme}-1.{fmt}"
                     second = scratch / f"{name}-{theme}-2.{fmt}"
-                    record = json.loads(run(binary, "plot", "render", str(figure_path.relative_to(root)),
+                    size = ["--width", "720", "--height", "860"] if name.startswith("ridgeline") else []
+                    record = json.loads(run(binary, "plot", "render", spec, *size,
                                             "--format", fmt, "--theme", theme, "--output", str(first)))
-                    run(binary, "plot", "render", str(figure_path.relative_to(root)),
+                    run(binary, "plot", "render", spec, *size,
                         "--format", fmt, "--theme", theme, "--output", str(second))
                     a, b = first.read_bytes(), second.read_bytes()
                     if theme == "light":
@@ -193,9 +223,10 @@ def main():
                 for table in figure.get("tables", [])
                 if table["id"] in drawn and table["columns"]
             )
+            shown = [c.replace(str(scratch) + "/", "<grid simulation>/") for c in command]
             figures.append({
                 "name": name,
-                "command": "mantra plot " + " ".join(command),
+                "command": "mantra plot " + " ".join(shown),
                 "analysis": figure.get("analysis"),
                 "title": figure["title"],
                 "valid": validated["valid"],

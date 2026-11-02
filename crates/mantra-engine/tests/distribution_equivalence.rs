@@ -80,6 +80,7 @@ fn library_poisson_equals_the_builtin_poisson_kind() {
             }
         }
         let config = SimulationConfig {
+            grid_rows: Default::default(),
             seed: 5,
             replicates: 1,
             with_random_effects: true,
@@ -144,6 +145,7 @@ fn library_neg_binomial_2_equals_the_builtin_kind_under_phi_equals_one_over_alph
             }
         }
         let config = SimulationConfig {
+            grid_rows: Default::default(),
             seed: 9,
             replicates: 1,
             with_random_effects: true,

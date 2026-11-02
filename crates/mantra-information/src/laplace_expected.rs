@@ -304,6 +304,7 @@ fn expected_information(
     let parameters = theta_parameter_names(model);
     let d = parameters.len();
     let config = SimulationConfig {
+        grid_rows: Default::default(),
         seed: draws.seed,
         replicates: draws.virtual_subjects,
         with_random_effects: true,

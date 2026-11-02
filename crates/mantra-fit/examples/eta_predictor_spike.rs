@@ -95,6 +95,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ..RuntimePolicy::default()
     };
     let sim_config = SimulationConfig {
+        grid_rows: Default::default(),
         seed: 20260910,
         replicates: 1,
         with_random_effects: true,

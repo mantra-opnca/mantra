@@ -720,6 +720,7 @@ fn compute_subject_npde(
     }
 
     let sim_config = SimulationConfig {
+        grid_rows: Default::default(),
         seed: base_seed,
         replicates,
         with_random_effects: true,

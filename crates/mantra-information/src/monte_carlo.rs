@@ -270,6 +270,7 @@ fn expected_fim(
     // score is sliced and labelled over the free coordinates only (issue #61).
     let p = model.free_fixed_parameter_ids().len();
     let sim_config = SimulationConfig {
+        grid_rows: Default::default(),
         seed: config.seed,
         replicates: config.samples,
         with_random_effects: true,
@@ -429,6 +430,7 @@ pub fn monte_carlo_score_information(
         ));
     }
     let sim_config = SimulationConfig {
+        grid_rows: Default::default(),
         seed,
         replicates: samples,
         with_random_effects: true,
@@ -587,6 +589,7 @@ pub fn monte_carlo_occasion_score_information(
         ));
     }
     let config = SimulationConfig {
+        grid_rows: Default::default(),
         seed,
         replicates: samples,
         with_random_effects: true,
@@ -732,6 +735,7 @@ pub fn monte_carlo_group_score_information(
         ));
     }
     let sim_config = SimulationConfig {
+        grid_rows: Default::default(),
         seed,
         replicates: samples,
         with_random_effects: true,
@@ -875,6 +879,7 @@ pub fn monte_carlo_group_chain_score_information(
         ));
     }
     let sim_config = SimulationConfig {
+        grid_rows: Default::default(),
         seed,
         replicates: samples,
         with_random_effects: true,
@@ -1032,6 +1037,7 @@ pub fn monte_carlo_group_occasion_score_information(
         ));
     }
     let sim_config = SimulationConfig {
+        grid_rows: Default::default(),
         seed,
         replicates: samples,
         with_random_effects: true,
@@ -1336,6 +1342,7 @@ mod tests {
         let (model, population) = test_fixture();
         let policy = RuntimePolicy::default();
         let config = SimulationConfig {
+            grid_rows: Default::default(),
             seed: 11,
             replicates: 7,
             with_random_effects: true,

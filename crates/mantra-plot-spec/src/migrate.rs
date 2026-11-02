@@ -10,6 +10,7 @@ use crate::{
 
 fn scale_of(axis: &v1alpha1::Axis) -> Scale {
     Scale::Continuous {
+        reverse: false,
         label: axis.label.clone(),
         unit: axis.unit.clone(),
         transform: match axis.scale {
