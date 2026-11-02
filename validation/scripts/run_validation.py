@@ -39,6 +39,9 @@ import threading
 import time
 from pathlib import Path
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import evidence_provenance  # noqa: E402
+
 PLAN = "validation/dag.json"
 # Lines that bracket the run and run alone, in order: before the lanes, after them.
 PROLOGUE = ("--begin-validation", "compare_validation_reports.py . --begin", "build_validation_examples.py", "cargo build ")
@@ -304,6 +307,8 @@ def main():
     shell[0] = shutil.which(shell[0]) or shell[0]
     jobs = 1 if arguments.serial else (arguments.jobs or min(6, max(2, (os.cpu_count() or 2) // 2)))
     env = environment(dumped, jobs)
+    # Issue #321: every study is stamped with the tree the run started from, asked of git once here.
+    env.setdefault(evidence_provenance.PIN_VARIABLE, evidence_provenance.pin(root))
     logs = root / "target" / "validation-logs"
     logs.mkdir(parents=True, exist_ok=True)
     for old in logs.glob("*.log"):

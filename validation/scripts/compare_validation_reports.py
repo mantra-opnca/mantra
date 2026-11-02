@@ -28,7 +28,11 @@ differs from it (a change of the user's, which the gate must neither judge nor d
 * a new or a deleted file is always substantive.
 
 What is noise is put back as it was (from `HEAD`, or from the copy `--begin` took), so a run that
-moved nothing leaves the tree where it found it.
+moved nothing leaves the tree where it found it. A study in which anything moved in substance is kept
+whole (issue #321): its noise is left as the run wrote it too, so a README or figure rendered from a
+report that moved at the rounding floor is never committed beside the report's old numbers. Git's
+index lock held when the gate is about to put files back fails it by name, with nothing put back;
+the `--begin` record stays, so the gate can be rerun once the lock is gone.
 
 Off the platform the evidence is recorded on (`validation/evidence_platform.json`, issue #294), a
 report may still move in its last bits: the engine's transcendentals are libm's on every platform
@@ -149,7 +153,7 @@ def differing_paths(root):
     """Files under the watched directories that differ from HEAD, untracked ones included. The
     scripts that produce the evidence are code, not evidence: a change to one is a change of the
     working tree, which `--begin` records and the commit gate of `just check` holds."""
-    output = git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--", *WATCHED)
+    output = git(root, "--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--", *WATCHED)
     entries = output.split("\0")
     paths, index = [], 0
     while index < len(entries):
@@ -182,6 +186,11 @@ def committed_blob(root, rev, path):
 
 def at_head(root, path):
     return committed_blob(root, "HEAD", path)
+
+
+def index_lock(root):
+    """Git's index lock of the repository at `root` (a worktree's own where `root` is one)."""
+    return root / git(root, "rev-parse", "--git-path", "index.lock").strip()
 
 
 def digest(data):
@@ -298,18 +307,37 @@ def gate(root, rtol, show, dry_run):
             if result[0] == "substantive":
                 why = "its study's reports moved" if verdicts else "no report of its study moved"
                 result[1] = [("(file)", "derived", f"differs; {why}")]
+    # A study that moved in substance is kept whole: its pages and figures agree with every report.
+    moved_studies = {study_of(path) for path, (verdict, _, _) in results.items() if verdict == "substantive"}
+    moved_studies.discard(None)
+    for path, result in results.items():
+        if result[0] in ("noise", "platform") and study_of(path) in moved_studies:
+            result[0] = "kept"
+    kept = sorted(path for path, (verdict, _, _) in results.items() if verdict == "kept")
     noise = sorted(path for path, (verdict, _, _) in results.items() if verdict == "noise")
     platform = sorted(path for path, (verdict, _, _) in results.items() if verdict == "platform")
     substantive = sorted(path for path, (verdict, _, _) in results.items() if verdict == "substantive")
     if not dry_run:
         from_head = [path for path in noise + platform if results[path][2] == "head"]
+        lock = index_lock(root)
+        if from_head and lock.exists():
+            sys.exit(
+                f"validation gate: {lock} exists, so git cannot put back the {len(from_head)} file(s) that moved"
+                " only in noise; nothing was put back. If no git process is running, remove it and rerun"
+                " `python3 validation/scripts/compare_validation_reports.py . --gate`."
+            )
         if from_head:
-            subprocess.run(
+            restored = subprocess.run(
                 ["git", "restore", "--source=HEAD", "--worktree", "--pathspec-from-file=-", "--pathspec-file-nul"],
                 cwd=root,
                 input="\0".join(from_head).encode(),
-                check=True,
+                capture_output=True,
             )
+            if restored.returncode:
+                sys.exit(
+                    f"validation gate: `git restore` could not put back the {len(from_head)} file(s) that moved only"
+                    f" in noise: {restored.stderr.decode(errors='replace').strip()}"
+                )
         for path in noise + platform:
             if results[path][2] == "begin":
                 shutil.copyfile(before / path, root / path)
@@ -318,6 +346,12 @@ def gate(root, rtol, show, dry_run):
         + (" and were put back" if not dry_run else " (dry run: left as they are)")
         + f"; {len(substantive)} moved in substance"
     )
+    if kept:
+        studies = sorted({study_of(path) for path in kept})
+        print(
+            f"validation gate: {len(kept)} file(s) that moved only in noise were kept with their study, which"
+            f" moved in substance: {', '.join(studies)}"
+        )
     if platform:
         largest = max((relative_move(m) for path in platform for m in results[path][1] if numeric_move(m)), default=0.0)
         print(

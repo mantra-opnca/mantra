@@ -241,6 +241,41 @@ class Gate(unittest.TestCase):
         self.assertNotEqual(gate.returncode, 0)
         self.assertIn("HEAD moved", gate.stderr)
 
+    def test_a_study_that_moved_in_substance_is_kept_whole(self):
+        # Issue #321: a page rendered from a report that moved at the rounding floor stays with it.
+        self.write("validation/study/reports/table.json", {"error": 2.0e-16, "wall_seconds": 1.0})
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "table")
+        self.begin()
+        self.write("validation/study/reports/fit.json", {"estimate": 1.5, "gained": True, "wall_seconds": 3.0})
+        self.write("validation/study/reports/table.json", {"error": 2.5e-16, "wall_seconds": 2.0})
+        self.write("validation/study/README.md", "estimate 1.5, error 2.5e-16\n")
+        self.write("validation/other/reports/table.json", {"rows": [1, 2], "wall_seconds": 4.0})
+        gate = run(self.root, "--gate")
+        self.assertEqual(gate.returncode, 1)
+        self.assertIn("1 file(s) that moved only in noise were kept with their study", gate.stdout)
+        self.assertIn("validation/study", gate.stdout)
+        self.assertEqual(json.loads(self.text("validation/study/reports/table.json")), {"error": 2.5e-16, "wall_seconds": 2.0})
+        self.assertEqual(self.text("validation/study/README.md"), "estimate 1.5, error 2.5e-16\n")
+        # Another study's noise is still put back.
+        self.assertEqual(json.loads(self.text("validation/other/reports/table.json")), {"rows": [1, 2]})
+
+    def test_a_held_index_lock_fails_by_name_and_puts_nothing_back(self):
+        self.begin()
+        self.write("validation/study/reports/fit.json", {"estimate": 1.5, "wall_seconds": 9.0})
+        lock = self.root / ".git" / "index.lock"
+        lock.write_bytes(b"")
+        gate = run(self.root, "--gate")
+        self.assertNotEqual(gate.returncode, 0)
+        self.assertIn("index.lock exists", gate.stderr)
+        self.assertNotIn("Traceback", gate.stderr)
+        self.assertIn('"wall_seconds": 9.0', self.text("validation/study/reports/fit.json"))
+        # The begin record stays: with the lock gone the gate reruns and puts the noise back.
+        lock.unlink()
+        gate = run(self.root, "--gate")
+        self.assertEqual(gate.returncode, 0, gate.stdout + gate.stderr)
+        self.assertIn('"wall_seconds": 3.0', self.text("validation/study/reports/fit.json"))
+
     def test_the_gate_needs_a_begin(self):
         gate = run(self.root, "--gate")
         self.assertNotEqual(gate.returncode, 0)

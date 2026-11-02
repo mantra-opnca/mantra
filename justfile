@@ -1375,8 +1375,8 @@ validation *args:
 
 # Regenerates the every-commit evidence and holds it to the committed copy (issue #174): the first and
 # last lines are `compare_validation_reports.py --begin` and `--gate`. The gate puts back every file
-# that differs only in a timing or machine field, and fails, listing the leaves, on anything else.
-# So a clean run leaves the tree as it found it, and a failing one names what the engine now
+# that differs only in a timing or machine field, and fails, listing the leaves, on anything else;
+# a study with anything moved in substance is kept whole (issue #321). So a clean run leaves the tree as it found it, and a failing one names what the engine now
 # computes differently from the committed evidence; commit that change or fix its cause. Do not edit
 # `validation/` while it runs (a file written during the run is read as the run's). Measured at
 # 95.6 min with a cold build of every example (41.6 min of it) and about 54 min of studies, on the

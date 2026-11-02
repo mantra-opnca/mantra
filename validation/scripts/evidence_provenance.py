@@ -16,9 +16,17 @@ revision reproduces it; commit the code, run the study, then commit the report.
 Both fields are `null` where git cannot answer (an exported tree). `crates/support/
 evidence_provenance.rs` is the same rule for a Rust example, and `test_evidence_provenance.py`
 holds the two path lists equal. `evidence_age.py` reads the stamp back.
+
+Under `just validation` (issue #321) the stamp is the tree the run started from, taken once by
+`run_validation.py` and handed to every study in `MANTRA_EVIDENCE_PROVENANCE` (`pin`; it answers only
+for the tree it was taken at, never for a throwaway repository a test stamps): the run itself
+rewrites `validation/**/fixtures`, so a study asking git mid-run could see a sibling's write as a
+change to the code, and a few hundred concurrent `git status` calls contend for the index lock.
+Every git call here passes `--no-optional-locks`, so asking never writes the index.
 """
 
 import json
+import os
 import pathlib
 import subprocess
 
@@ -33,18 +41,22 @@ CODE_PATHS = (
 )
 # What a result computed by a script can depend on as well.
 SCRIPT_PATHS = ("validation/scripts", ":(glob)validation/**/*.py", "adapters")
+# The stamp of a whole validation run, as `pin` writes it; `crates/support/evidence_provenance.rs`
+# reads the same variable.
+PIN_VARIABLE = "MANTRA_EVIDENCE_PROVENANCE"
 
 
 def _git(root, *args):
     try:
-        done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+        done = subprocess.run(["git", "-C", str(root), "--no-optional-locks", *args],
+                              capture_output=True, text=True)
     except OSError:
         return None
     return done.stdout if done.returncode == 0 else None
 
 
-def provenance(root, scripts=True):
-    """`{"head", "working_tree_dirty"}` for the tree at `root`; `scripts=False` for a Rust example."""
+def from_git(root, scripts=True):
+    """`{"head", "working_tree_dirty"}` asked of git now, whatever the environment holds."""
     head = _git(root, "rev-parse", "HEAD")
     paths = CODE_PATHS + (SCRIPT_PATHS if scripts else ())
     status = _git(root, "status", "--porcelain", "--", *paths)
@@ -52,6 +64,38 @@ def provenance(root, scripts=True):
         "head": head.strip() if head else None,
         "working_tree_dirty": None if status is None else bool(status.strip()),
     }
+
+
+def pin(root):
+    """The stamp of the tree at `root` for both kinds of study, as the value of `PIN_VARIABLE`."""
+    code, scripts = from_git(root, scripts=False), from_git(root, scripts=True)
+    return json.dumps({
+        "root": str(pathlib.Path(root).resolve()),
+        "head": code["head"],
+        "working_tree_dirty": {"code": code["working_tree_dirty"], "scripts": scripts["working_tree_dirty"]},
+    })
+
+
+def pinned(text, root, scripts=True):
+    """The stamp a pin holds for the tree at `root`, or `None` where it is not one or another tree's."""
+    try:
+        value = json.loads(text)
+        head, dirty = value["head"], value["working_tree_dirty"]["scripts" if scripts else "code"]
+        if pathlib.Path(value["root"]).resolve() != pathlib.Path(root).resolve():
+            return None
+    except (ValueError, TypeError, KeyError, OSError):
+        return None
+    if not (head is None or isinstance(head, str)) or not (dirty is None or isinstance(dirty, bool)):
+        return None
+    return {"head": head, "working_tree_dirty": dirty}
+
+
+def provenance(root, scripts=True):
+    """`{"head", "working_tree_dirty"}` for the tree at `root`; `scripts=False` for a Rust example.
+    The run's pin where one is set, else git."""
+    text = os.environ.get(PIN_VARIABLE)
+    stamp = pinned(text, root, scripts) if text else None
+    return stamp if stamp is not None else from_git(root, scripts)
 
 
 def stamp(report, root, scripts=True):

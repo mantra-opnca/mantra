@@ -836,7 +836,10 @@ regenerates the part that reruns on every commit, and the rest is on demand.
 - **The drift gate (issue #174):** `just validation` runs the studies as a dependency graph and ends in
   `compare_validation_reports.py --gate`, which fails on any change the rerun made to the committed
   evidence (timing and machine fields, rounding-floor numbers, SVG ids and dates, and the thread a run was
-  given are put back; anything else is named and left). A change it shows is committed (`just render`
+  given are put back; anything else is named and left, and a study with anything moved in substance is
+  kept whole, its noise included, so its pages match its reports; issue #321). Every study of a run is
+  stamped with the tree the run started from (`MANTRA_EVIDENCE_PROVENANCE`, set by `run_validation.py`),
+  git is asked with `--no-optional-locks`, and a held index lock fails the gate by name. A change it shows is committed (`just render`
   after it), or its cause is fixed. The pinned environment (`SOURCE_DATE_EPOCH`, one BLAS thread,
   `validation/matplotlibrc`) is in the justfile: run a producer by hand under it, or its output is not what
   the gate compares against Python is part of that environment: every recipe's `python3`

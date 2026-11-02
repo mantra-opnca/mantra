@@ -56,7 +56,7 @@ def git(root, *args):
 def dirty(root):
     """Uncommitted changes to what a result depends on (code, fixtures, scripts), not to reports."""
     paths = [*evidence_provenance.CODE_PATHS, *evidence_provenance.SCRIPT_PATHS]
-    return git(root, "status", "--porcelain", "--", *paths).strip()
+    return git(root, "--no-optional-locks", "status", "--porcelain", "--", *paths).strip()
 
 
 def snapshot(root):
