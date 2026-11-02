@@ -432,6 +432,10 @@ The likelihood fits refuse an Omega with more free coordinates than the populati
 covering every Omega coordinate the posterior is proper whatever the subject count, and the refusal
 does not apply: a prior is the way to fit a covariance a small study cannot estimate alone.
 
+A prior-informed fit's objective decomposition (issue #225, `docs/objective-decomposition.md`)
+carries the prior's value at each point as a `population_prior (population)` shared term, so each
+point's total is the objective the fit minimized; it belongs to no endpoint and no subject.
+
 ## 12. Uncertainty under a prior
 
 A prior-informed fit's uncertainty report carries two covariances, never one relabelled as the other:

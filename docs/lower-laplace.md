@@ -64,6 +64,10 @@ Evaluate either law with:
 mantra evaluate-population MODEL EVENTS --population-objective first-order-conditional-gaussian-continuous
 ```
 
+A linearized law's covariance couples each subject's records across endpoints, so it has no
+endpoint terms: its objective decomposition (issue #225, `docs/objective-decomposition.md`) is
+`unavailable` by name (`joint_gaussian_law`).
+
 ## Fits are final estimates of the named law
 
 ```sh
@@ -141,6 +145,10 @@ Censored and aggregate records fail their subject by name.
 On a linear model with an additive residual the expected curvature is the exact one, so the objective
 is `LaplaceContinuous`'s there.
 
+
+Its objective decomposition (issue #225) carries an `expected_curvature_correction`,
+`1/2 ln|H_E| - q/2 ln 2 pi`, in place of the observed Laplace correction; the endpoint terms and the
+prior are the exact mode's.
 ## The prior-moment Gaussian law (research pilot)
 
 `PriorMomentGaussianContinuous` is the pilot proposed on issue #222 (2026-10-28). It is a Gaussian

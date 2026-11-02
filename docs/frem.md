@@ -62,6 +62,10 @@ The conditional-Hessian audit (#271) whitens a FREM block against its conditiona
 `N(m, V)`. An eigenvalue is then 1 where the response data say nothing beyond the covariates, as
 for any other model.
 
+In the objective decomposition (issue #225, `docs/objective-decomposition.md`) the observed
+covariates' term inside the conditional objective is its own shared term, `frem_covariate_term
+(subject)`, beside the random-effect prior and never part of a response endpoint's term.
+
 ## The package
 
 A FREM package is an ordinary package with a `frem` section:

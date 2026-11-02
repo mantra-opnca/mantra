@@ -273,6 +273,18 @@ on a decrease the objective resolves, and the optimizer resumes from it with fre
 run and the one iteration budget (`episode.rs`: every single-level loop is an episode). A clear audit
 is never a minimum certificate; negative curvature left when the resets run out un-converges an
 `escape` fit by name. `validation/saddle_reset` is the evidence.
+Every evaluation and every fit decomposes its objective (issue #225, `docs/objective-decomposition.md`,
+`mantra-engine`'s `objective_decomposition.rs`, `mantra-fit`'s `objective_trace.rs`): each endpoint's
+conditional data NLL **at the joint mode** (never called its marginal likelihood) and the shared terms named
+at their level (the prior by subject, occasion, period and group tier, a group prior once per group; the
+Laplace, quadrature or expected-curvature correction; FREM's covariate term; a mixture's exact
+`-ln w_k + ln P(k|y)`; a population prior), never apportioned. The endpoint terms are recorded by the
+production carriers beside each record's addition (`EndpointTerms`), the parts reconcile to the objective
+within a declared rounding bound (`reconciliation`), the population sums take the objective's own reduction,
+and a fit records every point it adopts (`set_point`/`adopt`/`restore`, a structured `commit`) with the change
+between consecutive ones. First-order Gaussian laws report it unavailable by name. `mantra objective-decomposition`
+prints the tables and compares two runs only on the same data, endpoints aligned by fingerprint.
+`validation/multi_endpoint_likelihood_contributions/` is the evidence (FeRx on demand).
 A population search tests no gradient (issue #306, `docs/global-start.md`). The opt-in `gage` (a
 real-coded GA with the owner's population-management operators) and `cma-es` (Hansen's tutorial,
 IPOP, Hansen 2011 injection) optimizers, and `multistart` (local fits from the package start and

@@ -155,6 +155,10 @@ provider. The bundle holds the request, the result and each stage's result (`sta
 structured one through `mantra uncertainty`, which reads any structure), and refuses a first-order
 one by name.
 
+Each stage's payload carries its own objective decomposition along its own path (issue #225,
+`docs/objective-decomposition.md`); `mantra objective-decomposition` reads a pipeline result at its
+authoritative stage, or at its last stage that ran.
+
 ## In a project
 
 A `fit-pipeline` step submitted with `mantra project submit` runs each stage as an attempt of its

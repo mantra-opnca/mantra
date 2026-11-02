@@ -24,6 +24,10 @@ $$
 At \(n=1\) this is the existing `LaplaceContinuous` subject term, term for term, and a one-node request
 *resolves to* that path (`MarginalApproximation::resolve`), so there is one one-node implementation.
 
+In the objective decomposition (issue #225, `docs/objective-decomposition.md`) a subject's grid
+marginal is its endpoint terms and prior at the mode plus a `quadrature_correction`, the marginal
+minus the conditional objective there, in place of the Laplace correction.
+
 ## Where the choice lives
 
 | Artifact | Carries |

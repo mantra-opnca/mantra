@@ -77,6 +77,10 @@ evaluation (`mantra.first-order-evaluation/v1alpha1`). It contains:
 - record counts (observed, dose, missing, excluded, censored, aggregate);
 - each subject's contribution, and every failure.
 
+The law has no endpoint terms: each subject's records are one joint Gaussian whose covariance
+couples them across endpoints. A first-order fit's objective decomposition (issue #225,
+`docs/objective-decomposition.md`) is therefore `unavailable` by name (`joint_gaussian_law`).
+
 ## What it refuses
 
 Before any subject is evaluated, the objective refuses by name every plan whose density has a

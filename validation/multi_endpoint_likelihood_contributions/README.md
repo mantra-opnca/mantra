@@ -129,9 +129,16 @@ section 2:
 
 ## 6. On demand
 
-- `just on-demand objective-decomposition-overhead`: the evaluation and fit wall time and peak
-  resident set against the revision before issue #225.
-- `just on-demand ferx-objective-decomposition`: FeRx's conditional objective on the two-endpoint
-  case, evaluated at MANTRA's joint mode on each endpoint's records (`validation/ferx/`).
+`just on-demand objective-decomposition-overhead` times `evaluate-population` and a 100-iteration
+`fit` against the revision before issue #225, and requires the same objective bits from both.
+`just on-demand ferx-objective-decomposition` scores each endpoint of FeRx's two-endpoint PK/PD
+case (`validation/ferx/`, issue #23's matched model) with FeRx's own likelihood at MANTRA's joint
+mode. Both reports carry the revision they ran at.
+
+<!-- generated:objective-decomposition-on-demand:begin -->
+The overhead study has not been run (`just on-demand objective-decomposition-overhead`).
+
+The FeRx comparison has not been run (`just on-demand ferx-objective-decomposition`).
+<!-- generated:objective-decomposition-on-demand:end -->
 
 No CI ran any of this (issue #13); the gates were run locally.

@@ -284,7 +284,8 @@ value of the same subject and endpoint. It is documented, with its evidence, in
 ## Hidden-Markov likelihoods: a latent state chain
 
 The `hidden_markov_likelihood` endpoint kind (issue #82, stage 7) puts a latent Markov chain behind an endpoint's
-records. It is documented, with its evidence and a seizure-count worked example, in
+records. In the objective decomposition (issue #225, `docs/objective-decomposition.md`) its term is the forward
+marginal over the endpoint's records, attributed to the endpoint whole (`forward_marginal`), never split per record. It is documented, with its evidence and a seizure-count worked example, in
 [`validation/hidden_markov_likelihoods/README.md`](../validation/hidden_markov_likelihoods/README.md); in short:
 
 ```json

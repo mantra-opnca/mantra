@@ -1961,6 +1961,24 @@ ferx-efficiency:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_ferx_calibration_scaling.py .
     python3 validation/scripts/write_ferx_readme.py .
 
+# Issue #225: FeRx's conditional data NLL of each endpoint of the two-endpoint PK/PD case, at MANTRA's joint
+# modes, against MANTRA's reported endpoint terms. Writes
+# validation/multi_endpoint_likelihood_contributions/reports/ferx_comparison.json (stamped). Seconds once the
+# FeRx harness is built (nightly, native nlopt). On demand.
+ferx-objective-decomposition:
+    cargo build --release -p mantra-cli
+    cd validation/ferx/harness && cargo build --release --bin ferx_endpoint_decomposition
+    python3 validation/scripts/ferx_objective_decomposition.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/objective_decomposition_evidence.py .
+
+# Issue #225: what recording the objective decomposition costs, wall time and peak resident set of
+# evaluate-population and a 100-iteration fit against the revision before it (built in a worktree under
+# target/). Writes validation/multi_endpoint_likelihood_contributions/reports/overhead.json (stamped).
+# Timing run: nothing else may be running. ~10 min cold. On demand.
+objective-decomposition-overhead:
+    python3 validation/scripts/objective_decomposition_overhead.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/objective_decomposition_evidence.py .
+
 # Tier 7 scaling (subjects, observations, dose records, threads), MANTRA vs FeRx (issue #23), with peak RSS. Timing run: nothing else may
 # be running. ~30-60 min. On-demand.
 ferx-scaling:

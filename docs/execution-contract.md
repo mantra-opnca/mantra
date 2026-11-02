@@ -76,6 +76,7 @@ One function sums them all: `mantra_exec::reduce::Accumulator`, handed
 | mixture closure: gradient, Hessian, weight gradient, weight Hessian, weight-parameter cross block, each class's share and expected count | `population_mixture_*_closure*`, the gradient-only forms | subjects |
 | mixture Hessian-vector product and weight block | `PopulationMixtureLaplaceHessianVectorOperator` | subjects |
 | the objective over the subjects two evaluations share, on which a step is judged when either has failed subjects | `FitRunContext::accepts`, `common_subject_objectives`, `reduction_on_surviving_subjects` | subjects |
+| the objective's decomposition: each endpoint's data term and each shared term (issue #225) | `objective_decomposition::attach_population_decomposition`, after every single-level population evaluation | subjects |
 
 A subject that failed and was captured is not a term: the tree is over the subjects that
 evaluated, in canonical order.
@@ -109,7 +110,7 @@ report computed under the relaxed mode says `pairwise_tree` only of the sums in 
 | Sums | Examples | Why they are as they were |
 |---|---|---|
 | inside one subject | records of a likelihood, occasions, quadrature nodes (`OnlineLogSumExp`), mixture classes, members of a group's joint system | they are the unit's kernel, which the two modes share bit for bit |
-| occasion- and group-structured populations | the occasion, group, group-chain and group-occasion objectives, closures and information blocks | their evaluators take settings of their own, without the numerical mode; not extended |
+| occasion- and group-structured populations | the occasion, group, group-chain and group-occasion objectives, closures and information blocks, and their objective decompositions (issue #225) | their evaluators take settings of their own, without the numerical mode; not extended |
 | information matrices and fit metrics | the Fisher-weighted Jacobian (`expected_fim_eta_zero`, `conditional_gauss_newton*`), the Omega and residual expected-information blocks, score outer products, Monte Carlo score information | a metric steers a fit's path and not its optimum; several are public functions that take no runtime policy |
 | the joint simultaneous optimizer's own merit, gradient and arrow system | `mantra-fit::joint_simultaneous` | not extended; its objective evaluations do take the declared order |
 | statistics over replicates and draws | importance-sampling weights and resampling scans, Monte Carlo means and standard errors, simulation-estimation summaries, diagnostics | a prefix scan and a decision threshold are sequential by definition; the rest are not population objectives |

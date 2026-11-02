@@ -591,6 +591,14 @@ def compare(root):
     agreement["failures"] += failures
     agreement["failures"] += check_comparison(load(root, "comparison_report.json"), fit, load(root, "truth_evaluation.json"))
 
+    ferx_path = root / REPORTS / "ferx_comparison.json"
+    if ferx_path.exists() and not json.loads(ferx_path.read_text())["within_tolerance"]:
+        agreement["failures"].append("the FeRx comparison is outside its tolerance")
+    overhead_path = root / REPORTS / "overhead.json"
+    if overhead_path.exists():
+        for case, row in json.loads(overhead_path.read_text())["cases"].items():
+            if not row["same_objective_bits"]:
+                agreement["failures"].append(f"overhead {case}: the objective moved between the revisions")
     mutations.root = root
     agreement["mutations"] = mutations(
         evaluation, load(root, "evaluation_with_failure.json"), load(root, "group_evaluation.json"))
@@ -673,12 +681,54 @@ def mutation_block(root, agreement):
     return table(["Wrong decomposition", "Outcome", "First reason"], [":--", ":--", ":--"], rows)
 
 
+def on_demand_block(root, agreement):
+    lines = []
+    overhead_path = root / REPORTS / "overhead.json"
+    if overhead_path.exists():
+        overhead = json.loads(overhead_path.read_text())
+        rows = []
+        for case, row in overhead["cases"].items():
+            rows.append([case, str(row["current"]["repeats"]),
+                         f"{row['baseline']['median_seconds']:.3f}", f"{row['current']['median_seconds']:.3f}",
+                         f"{row['time_ratio']:.3f}", f"{row['peak_ratio']:.3f}",
+                         "yes" if row["same_objective_bits"] else "**no**"])
+        lines.append(f"Overhead against `{overhead['baseline']}`, run at `{(overhead.get('head') or '')[:8]}` "
+                     f"({overhead['machine']['platform']}, {overhead['machine']['cpu_count']} cores), medians:")
+        lines.append("")
+        lines.append(table(["Command", "Repeats", "Before (s)", "With the decomposition (s)", "Time ratio",
+                            "Peak memory ratio", "Same objective bits"],
+                           [":--", "--:", "--:", "--:", "--:", "--:", ":--"], rows))
+    else:
+        lines.append("The overhead study has not been run (`just on-demand objective-decomposition-overhead`).")
+    lines.append("")
+    ferx_path = root / REPORTS / "ferx_comparison.json"
+    if ferx_path.exists():
+        ferx = json.loads(ferx_path.read_text())
+        endpoints = sorted({r["endpoint"] for r in ferx["rows"]})
+        rows = []
+        for endpoint in endpoints:
+            mine = [r for r in ferx["rows"] if r["endpoint"] == endpoint]
+            rows.append([endpoint, str(len(mine)), str(sum(r["records"] for r in mine)),
+                         f"{max(r['relative_difference'] for r in mine):.1e}"])
+        lines.append(f"FeRx (`{ferx['ferx_commit'][:8]}`) on `{ferx['case']}` at {len(ferx['points'])} declared "
+                     f"points, run at `{(ferx.get('head') or '')[:8]}`: each endpoint's term at MANTRA's joint "
+                     f"mode, FeRx's `individual_nll` on that endpoint's records alone, its dropped `n/2 ln 2 pi` "
+                     f"restored. Tolerance `{ferx['tolerance']:.0e}` relative.")
+        lines.append("")
+        lines.append(table(["Endpoint", "Subject-points", "Records scored", "Worst relative difference"],
+                           [":--", "--:", "--:", "--:"], rows))
+    else:
+        lines.append("The FeRx comparison has not been run (`just on-demand ferx-objective-decomposition`).")
+    return "\n".join(lines)
+
+
 BLOCKS = {
     "objective-decomposition-population": population_block,
     "objective-decomposition-checks": checks_block,
     "objective-decomposition-joint-mode": joint_block,
     "objective-decomposition-fit": fit_block,
     "objective-decomposition-mutations": mutation_block,
+    "objective-decomposition-on-demand": on_demand_block,
 }
 
 

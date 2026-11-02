@@ -23,6 +23,11 @@ coordinate block is laid out endpoint by endpoint. Cross-endpoint residual corre
 modelled (a different, jointly specified likelihood), and per-record combined likelihoods are #82,
 not this issue.
 
+Each endpoint's term of the objective at the joint mode, the shared prior and Laplace correction,
+and their changes along a fit, are reported by every evaluation and fit and printed by `mantra
+objective-decomposition` (issue #225); the evidence is
+[`../multi_endpoint_likelihood_contributions/`](../multi_endpoint_likelihood_contributions/README.md).
+
 ## Evidence (Stage 1, every commit; Stage 2 below)
 
 `cargo test -p mantra-engine --test multi_endpoint` and `cargo test -p mantra-cli --test

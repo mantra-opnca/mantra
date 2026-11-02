@@ -45,7 +45,12 @@ the gradient over `(theta, w)`, not on one with respect to `eta` at fixed `eta`.
    - A line-search method supplies a direction and calls `armijo_backtrack` with a
      `LineSearchPolicy` (add a named constant if it differs from the existing ones).
    - A trust-region method implements `TrustRegionProblem` and calls `run_trust_region`; every
-     trust-region fitter stops on the same rule. `IdentityMetricProblem` covers a fitter whose
+     trust-region fitter stops on the same rule.
+   - Every point the fitter adopts must go through `FitRunContext::set_point`/`adopt` (and an
+     undone step through `restore`), or a structured problem's `commit`, so the objective
+     decomposition records it (issue #225, `docs/objective-decomposition.md`);
+     `crates/mantra-fit/tests/objective_decomposition_trace.rs` fails for a catalog optimizer whose
+     accepted steps it does not see. `IdentityMetricProblem` covers a fitter whose
      closure returns the objective, gradient and conditional-term Hessian together and steps
      under the identity metric; it adds the secant estimate of the log-determinant curvature.
    - Call `catalog::validate_plan_structure` first, so a direct call rejects what the dispatcher

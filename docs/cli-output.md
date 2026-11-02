@@ -149,6 +149,10 @@ Status cannot fill a pipe the caller is not draining, and cannot stall the run:
 A caller that forces status onto stdout or stderr is responsible for draining that pipe. To
 monitor a run from another program, use `--progress-file`.
 
+`mantra objective-decomposition` (issue #225, `docs/objective-decomposition.md`) is the one
+command whose default result is a table, not JSON: it writes the decomposition's tables to stdout,
+and `--format json` writes the full report there or to `--output`.
+
 ## Examples
 
 ```sh
