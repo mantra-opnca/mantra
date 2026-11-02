@@ -1,0 +1,147 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "Fit trace",
+  "analysis": "fit_trace",
+  "tables": [
+    {
+      "id": "t0",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              1.0,
+              2.0,
+              3.0,
+              4.0,
+              5.0,
+              6.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              -28.93464088645177,
+              -31.850529039039277,
+              -32.587978333286706,
+              -32.94260184534841,
+              -32.9841034486063,
+              -32.9843244642556,
+              -32.98432451841072
+            ]
+          }
+        },
+        {
+          "name": "label",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              "iteration 0",
+              "iteration 1",
+              "iteration 2",
+              "iteration 3",
+              "iteration 4",
+              "iteration 5",
+              "iteration 6"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "t1",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              1.0,
+              2.0,
+              3.0,
+              4.0,
+              5.0,
+              6.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.9405798490592219,
+              0.9569872891642051,
+              0.789518913819555,
+              0.1411360933738261,
+              0.02007486086453773,
+              0.00020946505104292245,
+              4.518852686046765e-8
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "l0",
+      "name": "objective",
+      "role": "iteration",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "t0",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "label": "label"
+      }
+    },
+    {
+      "id": "l1",
+      "name": "gradient norm",
+      "role": "other",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "t1",
+      "mapping": {
+        "x": "x",
+        "y": "y"
+      }
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "iteration"
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "value"
+  },
+  "provenance": {
+    "model_id": "simple-population-initial",
+    "model_semantic_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
+    "bundle_id": "run-20261101170310",
+    "run_id": "run-20261101170310",
+    "builder": {
+      "name": "mantra-plot::fit_trace",
+      "version": "0.1.0"
+    },
+    "sources": [
+      {
+        "kind": "run_bundle:fit_estimates",
+        "id": "run-20261101170310",
+        "digest": "sha256:0cf4ce69623c50da50cbdcd9386a043a6f3bdb3a0990d2c34a54c116892a0b9b"
+      }
+    ]
+  }
+}

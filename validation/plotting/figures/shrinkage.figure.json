@@ -1,0 +1,101 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "Eta shrinkage (SD, percent)",
+  "analysis": "eta_shrinkage",
+  "tables": [
+    {
+      "id": "t0",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "ETA_CL",
+              "ETA_V",
+              "ETA_KA"
+            ],
+            "codes": [
+              0,
+              1,
+              2
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              -4.4357343407704475,
+              -0.7965221705566128,
+              -2.4607845378372906
+            ]
+          }
+        },
+        {
+          "name": "label",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              "ETA_CL: empirical SD 0.1202, population SD 0.1151",
+              "ETA_V: empirical SD 0.1444, population SD 0.1433",
+              "ETA_KA: empirical SD 0.2853, population SD 0.2784"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "l0",
+      "name": "sd shrinkage",
+      "role": "other",
+      "geom": {
+        "kind": "bar",
+        "baseline": 0.0
+      },
+      "table": "t0",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "label": "label"
+      }
+    }
+  ],
+  "x": {
+    "kind": "discrete",
+    "label": "random effect",
+    "levels": [
+      "ETA_CL",
+      "ETA_V",
+      "ETA_KA"
+    ]
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "shrinkage %"
+  },
+  "notes": [
+    "epsilon SD shrinkage 17.8% over 64 observations"
+  ],
+  "provenance": {
+    "model_id": "simple-population-initial",
+    "model_semantic_hash": "9d59519220c15581a7295c7bdc5d34974fe693c9797e5537c25180b764f0521b",
+    "bundle_id": "run-20261101170310",
+    "run_id": "run-20261101170310",
+    "builder": {
+      "name": "mantra-plot::eta_shrinkage",
+      "version": "0.1.0"
+    },
+    "sources": [
+      {
+        "kind": "run_bundle:population_diagnostics",
+        "id": "run-20261101170310",
+        "digest": "sha256:14222c025718f787283c13e8e3729ef911d31599eca3d2c078845ba0b9967f66"
+      }
+    ]
+  }
+}

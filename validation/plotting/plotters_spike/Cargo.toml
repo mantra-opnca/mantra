@@ -1,0 +1,15 @@
+# The plotters comparison of issue #87 (`validation/plotting/README.md`): the same small figure
+# drawn with plotters' SVG and bitmap backends, measured for byte reproducibility, metadata and
+# text. A standalone package, outside the workspace: plotters is evidence here, not a dependency.
+[package]
+name = "plotters-spike"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+plotters = { version = "=0.3.7", default-features = false, features = ["svg_backend", "bitmap_backend", "bitmap_encoder", "ab_glyph", "line_series", "area_series", "point_series"] }
+serde_json = "1"
+sha2 = "0.10"

@@ -7,7 +7,8 @@ use mantra_types::math;
 
 use super::{clip, fmt_num, panel};
 use crate::theme::{StateKind, Theme};
-use mantra_api::plot::{Marker as PlotMarker, PlotKind, PlotSpec, Series, SeriesRole};
+use mantra_api::plot::v1alpha1::{Marker as PlotMarker, PlotKind, PlotSpec, Series};
+use mantra_api::plot::SeriesRole;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::symbols::Marker;
@@ -49,27 +50,40 @@ fn role_color(role: SeriesRole, theme: &Theme) -> Color {
         | SeriesRole::Iteration
         | SeriesRole::Eigenvalue
         | SeriesRole::PopulationPredicted
-        | SeriesRole::CovariateMeasurement => theme.state(StateKind::Neutral),
-        SeriesRole::Predicted | SeriesRole::Other | SeriesRole::Estimate => theme.accent(),
+        | SeriesRole::CovariateMeasurement
+        | SeriesRole::ObservedStatistic => theme.state(StateKind::Neutral),
+        SeriesRole::Predicted
+        | SeriesRole::Other
+        | SeriesRole::Estimate
+        | SeriesRole::SimulatedStatistic
+        | SeriesRole::Distribution => theme.accent(),
         SeriesRole::Censored => theme.state(StateKind::Warn),
         SeriesRole::Excluded | SeriesRole::RejectedIteration | SeriesRole::Failed => {
             theme.state(StateKind::Fail)
         }
         SeriesRole::Missing => theme.state(StateKind::Running),
         SeriesRole::Dose => theme.state(StateKind::Ok),
-        SeriesRole::Reset | SeriesRole::Event | SeriesRole::Aggregate => theme.dim(),
+        SeriesRole::Reset
+        | SeriesRole::Event
+        | SeriesRole::Aggregate
+        | SeriesRole::Simulated
+        | SeriesRole::Reference => theme.dim(),
     };
     style.fg.unwrap_or(Color::Reset)
 }
 
-fn is_line(role: SeriesRole) -> bool {
-    matches!(
-        role,
-        SeriesRole::Predicted
-            | SeriesRole::PopulationPredicted
-            | SeriesRole::Iteration
-            | SeriesRole::Other
-    )
+/// Whether a series is drawn as a polyline: a line marker (a spaghetti of replicates, an
+/// interval's edge), or a role that is a line wherever it appears.
+fn is_line(series: &Series) -> bool {
+    series.marker == PlotMarker::Line
+        || matches!(
+            series.role,
+            SeriesRole::Predicted
+                | SeriesRole::PopulationPredicted
+                | SeriesRole::Iteration
+                | SeriesRole::SimulatedStatistic
+                | SeriesRole::Reference
+        )
 }
 
 /// The marker glyph of the series at `index`: its role's glyph, except that the second, third
@@ -192,7 +206,7 @@ fn cursor_series(spec: &PlotSpec) -> Vec<usize> {
         .series
         .iter()
         .enumerate()
-        .filter(|(_, s)| !is_line(s.role) && s.marker != PlotMarker::Bar)
+        .filter(|(_, s)| !is_line(s) && s.marker != PlotMarker::Bar)
         .map(|(i, _)| i)
         .collect();
     if markers.is_empty() {
@@ -276,7 +290,7 @@ fn legend_rows<'a>(spec: &PlotSpec, width: usize, theme: &Theme) -> Vec<Line<'a>
     let mut row: Vec<Span> = Vec::new();
     let mut used = 0usize;
     for (index, s) in spec.series.iter().enumerate() {
-        let glyph = if is_line(s.role)
+        let glyph = if is_line(s)
             && !matches!(
                 s.role,
                 SeriesRole::Predicted | SeriesRole::PopulationPredicted
@@ -371,8 +385,8 @@ pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptio
             if dropped > 0 {
                 notes.push(format!("{dropped} {} points not on a log axis", s.name));
             }
-            let (points, left_out) = windowed(points, is_line(s.role), options.x_window);
-            if !is_line(s.role) {
+            let (points, left_out) = windowed(points, is_line(s), options.x_window);
+            if !is_line(s) {
                 outside += left_out;
             }
             (s, points)
@@ -479,7 +493,7 @@ pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptio
                     }
                     continue;
                 }
-                if is_line(s.role) {
+                if is_line(s) {
                     for pair in points.windows(2) {
                         ctx.draw(&canvas::Line {
                             x1: pair[0].0,
@@ -493,7 +507,7 @@ pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptio
             }
             ctx.layer();
             for (i, (s, points)) in series.iter().enumerate() {
-                if is_line(s.role) {
+                if is_line(s) {
                     continue;
                 }
                 let glyph = if s.marker == PlotMarker::Bar {
@@ -517,7 +531,6 @@ pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptio
             }
             // The point under the cursor, in the accent, over everything else.
             if let Some((s, k)) = cursor_stop {
-                let role = spec.series[s].role;
                 let point = spec.series[s].points[k];
                 let y = if options.log_y {
                     (point.y > 0.0).then(|| math::log10(point.y))
@@ -525,7 +538,7 @@ pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptio
                     Some(point.y)
                 };
                 if let Some(y) = y {
-                    let glyph = if is_line(role) {
+                    let glyph = if is_line(&spec.series[s]) {
                         theme.glyph("●", "*")
                     } else {
                         marker_glyph(spec, s, theme)
@@ -545,7 +558,7 @@ pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptio
     }
     let thinned: Vec<String> = series
         .iter()
-        .filter(|(s, p)| !is_line(s.role) && p.len() > columns)
+        .filter(|(s, p)| !is_line(s) && p.len() > columns)
         .map(|(s, p)| {
             format!(
                 "{} shows 1 of {} markers, extrema kept",

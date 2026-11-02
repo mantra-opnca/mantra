@@ -7,7 +7,7 @@ use crate::app::{App, Focus};
 use crate::theme::{kind_of_status, StateKind};
 use mantra_api::jobs::progress_event::{EventKind, ProgressEvent, Status};
 use mantra_api::jobs::{JobState, ProgressTail};
-use mantra_api::plot::{Axis, Marker, PlotKind, PlotSpec, Point, Series, SeriesRole};
+use mantra_api::plot::{Figure, Geom, Scale, SeriesData, SeriesRole};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
@@ -17,57 +17,32 @@ use ratatui::Frame;
 const KEY: usize = 12;
 
 /// The fit trace of a feed: objective and gradient norm per iteration, rejected steps marked.
-pub fn trace_spec(tail: &ProgressTail) -> PlotSpec {
-    let mut spec = PlotSpec::new(
+pub fn trace_spec(tail: &ProgressTail) -> Figure {
+    let mut spec = Figure::new(
         "fit trace",
-        PlotKind::Line,
-        Axis::new("iteration"),
-        Axis::new("value"),
+        Scale::continuous("iteration"),
+        Scale::continuous("value"),
     );
-    let mut objective = Series {
-        name: "objective".into(),
-        role: SeriesRole::Iteration,
-        marker: Marker::Line,
-        points: Vec::new(),
-        labels: Vec::new(),
-        uncertainty: None,
-    };
-    let mut gradient = Series {
-        name: "gradient norm".into(),
-        role: SeriesRole::Other,
-        marker: Marker::Line,
-        points: Vec::new(),
-        labels: Vec::new(),
-        uncertainty: None,
-    };
-    let mut rejected = Series {
-        name: "rejected step".into(),
-        role: SeriesRole::RejectedIteration,
-        marker: Marker::Point,
-        points: Vec::new(),
-        labels: Vec::new(),
-        uncertainty: None,
-    };
+    spec.analysis = Some("fit_trace".into());
+    let mut objective = SeriesData::new("objective", SeriesRole::Iteration, Geom::Line);
+    let mut gradient = SeriesData::new("gradient norm", SeriesRole::Other, Geom::Line);
+    let mut rejected = SeriesData::new("rejected step", SeriesRole::RejectedIteration, Geom::Point);
     for event in &tail.iterations {
         let x = event.completed.unwrap_or(0) as f64;
         let metrics = event.metrics.clone().unwrap_or_default();
         if let Some(value) = metrics.objective {
-            objective.points.push(Point { x, y: value });
-            objective.labels.push(format!("iteration {}", x as u64));
+            objective.push_labeled(x, value, format!("iteration {}", x as u64));
             if event.rejection.is_some() {
-                rejected.points.push(Point { x, y: value });
-                rejected
-                    .labels
-                    .push(event.rejection.clone().unwrap_or_default());
+                rejected.push_labeled(x, value, event.rejection.clone().unwrap_or_default());
             }
         }
         if let Some(value) = metrics.gradient_norm {
-            gradient.points.push(Point { x, y: value });
+            gradient.push(x, value);
         }
     }
     for series in [objective, gradient, rejected] {
-        if !series.points.is_empty() {
-            spec.series.push(series);
+        if !series.is_empty() {
+            spec.push_series(series);
         }
     }
     if tail.iterations_seen as usize > tail.iterations.len() {
@@ -210,7 +185,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         Paragraph::new(stepper(app, tail)).block(panel("phases", context, false, theme)),
         stepper_area,
     );
-    let spec = trace_spec(tail);
+    let spec = mantra_api::plot::flat(&trace_spec(tail));
     super::plot::render(
         frame,
         plot_area,

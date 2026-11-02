@@ -1,0 +1,934 @@
+//! `mantra.plot-spec/v1alpha2` (issue #87): a figure is data tables, layers that draw them with a
+//! declared geometry, scales, an optional facet layout, annotations, notes and provenance.
+//!
+//! Every scientifically relevant value is in the tables, and every statistic a builder computed
+//! is recorded on its layer ([`StatRecord`]); a renderer reads columns and draws, it never
+//! computes a statistic. Style is not here: a theme resolves it at render time.
+
+use crate::{SeriesRole, PLOT_SPEC_SCHEMA};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// What a column holds about the record a row comes from. A value column is data; the others
+/// keep a mark's record identity so an inspector, a filter or a source export can find the record.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ColumnRole {
+    #[default]
+    Value,
+    Subject,
+    SourceRow,
+    Replicate,
+    Endpoint,
+    /// A label printed for the mark (an inspector's line, a direct label).
+    Label,
+}
+
+/// A column's values. A number is `null` where the record has no finite value; the mark is not
+/// drawn and the builder says why in a note.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ColumnValues {
+    Number {
+        data: Vec<Option<f64>>,
+    },
+    Text {
+        data: Vec<Option<String>>,
+    },
+    /// A categorical variable with its declared level order; `codes` index `levels`.
+    Category {
+        levels: Vec<String>,
+        codes: Vec<Option<u32>>,
+    },
+}
+
+impl ColumnValues {
+    pub fn len(&self) -> usize {
+        match self {
+            Self::Number { data } => data.len(),
+            Self::Text { data } => data.len(),
+            Self::Category { codes, .. } => codes.len(),
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    pub fn kind_name(&self) -> &'static str {
+        match self {
+            Self::Number { .. } => "number",
+            Self::Text { .. } => "text",
+            Self::Category { .. } => "category",
+        }
+    }
+
+    /// The value at `row` as text, for a category or text column.
+    pub fn text_at(&self, row: usize) -> Option<&str> {
+        match self {
+            Self::Text { data } => data.get(row).and_then(|v| v.as_deref()),
+            Self::Category { levels, codes } => codes
+                .get(row)
+                .copied()
+                .flatten()
+                .and_then(|c| levels.get(c as usize))
+                .map(String::as_str),
+            Self::Number { .. } => None,
+        }
+    }
+
+    pub fn number_at(&self, row: usize) -> Option<f64> {
+        match self {
+            Self::Number { data } => data.get(row).copied().flatten(),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Column {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub role: ColumnRole,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+    pub values: ColumnValues,
+}
+
+fn is_default<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
+}
+
+impl Column {
+    pub fn number(name: impl Into<String>, data: Vec<Option<f64>>) -> Self {
+        Self {
+            name: name.into(),
+            role: ColumnRole::Value,
+            unit: None,
+            values: ColumnValues::Number { data },
+        }
+    }
+
+    /// A number column from plain values; a non-finite value becomes `null`.
+    pub fn finite(name: impl Into<String>, values: impl IntoIterator<Item = f64>) -> Self {
+        Self::number(
+            name,
+            values
+                .into_iter()
+                .map(|v| v.is_finite().then_some(v))
+                .collect(),
+        )
+    }
+
+    pub fn text(name: impl Into<String>, role: ColumnRole, data: Vec<Option<String>>) -> Self {
+        Self {
+            name: name.into(),
+            role,
+            unit: None,
+            values: ColumnValues::Text { data },
+        }
+    }
+
+    pub fn category(name: impl Into<String>, levels: Vec<String>, codes: Vec<Option<u32>>) -> Self {
+        Self {
+            name: name.into(),
+            role: ColumnRole::Value,
+            unit: None,
+            values: ColumnValues::Category { levels, codes },
+        }
+    }
+
+    pub fn with_role(mut self, role: ColumnRole) -> Self {
+        self.role = role;
+        self
+    }
+
+    pub fn with_unit(mut self, unit: Option<String>) -> Self {
+        self.unit = unit;
+        self
+    }
+}
+
+/// A named, columnar table. Every column has the table's row count.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DataTable {
+    pub id: String,
+    pub columns: Vec<Column>,
+}
+
+impl DataTable {
+    pub fn new(id: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            columns: Vec::new(),
+        }
+    }
+
+    pub fn with(mut self, column: Column) -> Self {
+        self.columns.push(column);
+        self
+    }
+
+    pub fn column(&self, name: &str) -> Option<&Column> {
+        self.columns.iter().find(|c| c.name == name)
+    }
+
+    pub fn rows(&self) -> usize {
+        self.columns.first().map_or(0, |c| c.values.len())
+    }
+}
+
+/// How marks are drawn. Each geometry reads the mapped columns it names; a renderer that cannot
+/// draw one refuses it by name rather than drawing something else.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Geom {
+    /// A mark at (x, y), shaped by the role; with `xmin`/`xmax` or `ymin`/`ymax` mapped, the
+    /// layer's interval is drawn as whiskers.
+    Point,
+    /// A polyline through (x, y) in row order, one per `group`.
+    Line,
+    /// A step function through (x, y); `hv` holds y until the next x.
+    Step { direction: StepDirection },
+    /// A bar from `baseline` to y at x.
+    Bar {
+        #[serde(default)]
+        baseline: f64,
+        /// Width in x units; absent is a fraction of the closest spacing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        width: Option<f64>,
+    },
+    /// A short vertical mark at x (an event on a timeline).
+    Tick,
+    /// A filled band between `ymin` and `ymax` along x: an interval, so the layer must carry one.
+    Ribbon,
+    /// Whiskers alone, from (`xmin` or x, `ymin` or y) to (`xmax` or x, `ymax` or y): an
+    /// interval, so the layer must carry one.
+    ErrorBar,
+    /// A filled area from `baseline` to y along x (a density).
+    Area {
+        #[serde(default)]
+        baseline: f64,
+    },
+    /// A rectangle per row from (`xmin`, `ymin`) to (`xmax`, `ymax`) (a histogram bin).
+    Rect,
+    /// A segment per row from (x, y) to (`xend`, `yend`).
+    Segment,
+    /// The `label` column's text at (x, y).
+    Text,
+    /// A reference line, drawn across the panel; it reads no table.
+    Reference { line: ReferenceLine },
+}
+
+impl Geom {
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Point => "point",
+            Self::Line => "line",
+            Self::Step { .. } => "step",
+            Self::Bar { .. } => "bar",
+            Self::Tick => "tick",
+            Self::Ribbon => "ribbon",
+            Self::ErrorBar => "error_bar",
+            Self::Area { .. } => "area",
+            Self::Rect => "rect",
+            Self::Segment => "segment",
+            Self::Text => "text",
+            Self::Reference { .. } => "reference",
+        }
+    }
+
+    /// Whether the geometry connects its rows (a line, step, ribbon or area).
+    pub fn is_connected(&self) -> bool {
+        matches!(
+            self,
+            Self::Line | Self::Step { .. } | Self::Ribbon | Self::Area { .. }
+        )
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum StepDirection {
+    /// Horizontal then vertical: the value holds until the next x.
+    Hv,
+    /// Vertical then horizontal.
+    Vh,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ReferenceLine {
+    Horizontal {
+        y: f64,
+    },
+    Vertical {
+        x: f64,
+    },
+    /// y = x.
+    Identity,
+    /// y = intercept + slope x.
+    Line {
+        intercept: f64,
+        slope: f64,
+    },
+}
+
+/// Which columns a layer reads for each position. Only the ones its geometry uses are set.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Mapping {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub xmin: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub xmax: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ymin: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ymax: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub xend: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub yend: Option<String>,
+    /// Rows with the same group value form one line, step or ribbon.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+}
+
+impl Mapping {
+    pub fn xy(x: impl Into<String>, y: impl Into<String>) -> Self {
+        Self {
+            x: Some(x.into()),
+            y: Some(y.into()),
+            ..Self::default()
+        }
+    }
+
+    /// Every mapped column name with the aesthetic it serves.
+    pub fn columns(&self) -> Vec<(&'static str, &str)> {
+        let pairs: [(&'static str, &Option<String>); 10] = [
+            ("x", &self.x),
+            ("y", &self.y),
+            ("xmin", &self.xmin),
+            ("xmax", &self.xmax),
+            ("ymin", &self.ymin),
+            ("ymax", &self.ymax),
+            ("xend", &self.xend),
+            ("yend", &self.yend),
+            ("group", &self.group),
+            ("label", &self.label),
+        ];
+        pairs
+            .into_iter()
+            .filter_map(|(k, v)| v.as_deref().map(|v| (k, v)))
+            .collect()
+    }
+
+    pub fn has_interval(&self) -> bool {
+        self.xmin.is_some() || self.xmax.is_some() || self.ymin.is_some() || self.ymax.is_some()
+    }
+}
+
+/// Whether an interval may be read as the uncertainty its definition names.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "state", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Qualification {
+    /// The source qualified it (a full-rank metric, every draw evaluated).
+    Qualified,
+    /// The source produced it but did not qualify it (a ridged metric, failed draws): drawn,
+    /// and labelled with the reason.
+    Unqualified { reason: String },
+    /// The source states no qualification (a figure migrated from v1alpha1).
+    NotStated,
+}
+
+/// What an interval is: never a bare pair of numbers.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct IntervalDefinition {
+    /// The words a legend or inspector prints (`95% interval of 500 replicates' 5th percentile`).
+    pub description: String,
+    /// Where the interval comes from (`reported covariance`, `simulation replicates`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    /// Its nominal level, in (0, 1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<f64>,
+    /// The chart or scale it was formed on (`log`, `natural`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scale: Option<String>,
+    pub qualification: Qualification,
+}
+
+impl IntervalDefinition {
+    pub fn described(description: impl Into<String>) -> Self {
+        Self {
+            description: description.into(),
+            source: None,
+            level: None,
+            scale: None,
+            qualification: Qualification::NotStated,
+        }
+    }
+}
+
+/// The statistic a builder computed for a layer, recorded so the figure says what it shows.
+/// `identity` is the data as it is.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StatRecord {
+    pub transform: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub algorithm: Option<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub parameters: BTreeMap<String, serde_json::Value>,
+    /// The table the statistic was computed from, where the figure carries it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_table: Option<String>,
+}
+
+impl StatRecord {
+    pub fn identity() -> Self {
+        Self {
+            transform: "identity".to_string(),
+            algorithm: None,
+            parameters: BTreeMap::new(),
+            source_table: None,
+        }
+    }
+
+    pub fn is_identity(&self) -> bool {
+        self.transform == "identity" && self.algorithm.is_none() && self.parameters.is_empty()
+    }
+}
+
+impl Default for StatRecord {
+    fn default() -> Self {
+        Self::identity()
+    }
+}
+
+fn stat_is_identity(stat: &StatRecord) -> bool {
+    stat.is_identity() && stat.source_table.is_none()
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Layer {
+    pub id: String,
+    /// The legend's name for the layer.
+    pub name: String,
+    pub role: SeriesRole,
+    pub geom: Geom,
+    /// The table the layer draws; absent only for a reference line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub table: Option<String>,
+    #[serde(default)]
+    pub mapping: Mapping,
+    #[serde(default, skip_serializing_if = "stat_is_identity")]
+    pub stat: StatRecord,
+    /// Required where the mapping names an interval or the geometry is a ribbon.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interval: Option<IntervalDefinition>,
+    /// Whether the legend lists the layer (a reference line usually is not).
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    pub in_legend: bool,
+    /// The layer whose marks this one's intervals belong to (whiskers kept apart from their
+    /// estimates because they cannot be paired row by row).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attached_to: Option<String>,
+}
+
+fn yes() -> bool {
+    true
+}
+
+fn is_true(value: &bool) -> bool {
+    *value
+}
+
+impl Layer {
+    pub fn new(
+        id: impl Into<String>,
+        name: impl Into<String>,
+        role: SeriesRole,
+        geom: Geom,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            name: name.into(),
+            role,
+            geom,
+            table: None,
+            mapping: Mapping::default(),
+            stat: StatRecord::identity(),
+            interval: None,
+            in_legend: true,
+            attached_to: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Transform {
+    #[default]
+    Linear,
+    Log10,
+    Sqrt,
+}
+
+impl Transform {
+    /// The transformed coordinate, or `None` where the transform is not defined.
+    pub fn apply(self, value: f64) -> Option<f64> {
+        match self {
+            Self::Linear => value.is_finite().then_some(value),
+            Self::Log10 => (value.is_finite() && value > 0.0).then(|| libm::log10(value)),
+            Self::Sqrt => (value.is_finite() && value >= 0.0).then(|| value.sqrt()),
+        }
+    }
+
+    pub fn invert(self, value: f64) -> f64 {
+        match self {
+            Self::Linear => value,
+            Self::Log10 => libm::pow(10.0, value),
+            Self::Sqrt => value * value,
+        }
+    }
+}
+
+/// A position scale. A continuous scale carries its unit and transform; a discrete one its
+/// level order (drawn from the origin: left to right on x, top to bottom on y).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Scale {
+    Continuous {
+        label: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        unit: Option<String>,
+        #[serde(default, skip_serializing_if = "is_default")]
+        transform: Transform,
+        /// Declared limits; absent is the data's range.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        limits: Option<[f64; 2]>,
+        /// Declared breaks; absent is the renderer's tick rule.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        breaks: Option<Vec<f64>>,
+    },
+    Discrete {
+        label: String,
+        levels: Vec<String>,
+    },
+}
+
+impl Scale {
+    pub fn continuous(label: impl Into<String>) -> Self {
+        Self::Continuous {
+            label: label.into(),
+            unit: None,
+            transform: Transform::Linear,
+            limits: None,
+            breaks: None,
+        }
+    }
+
+    pub fn label(&self) -> &str {
+        match self {
+            Self::Continuous { label, .. } | Self::Discrete { label, .. } => label,
+        }
+    }
+
+    pub fn unit(&self) -> Option<&str> {
+        match self {
+            Self::Continuous { unit, .. } => unit.as_deref(),
+            Self::Discrete { .. } => None,
+        }
+    }
+
+    pub fn transform(&self) -> Transform {
+        match self {
+            Self::Continuous { transform, .. } => *transform,
+            Self::Discrete { .. } => Transform::Linear,
+        }
+    }
+
+    pub fn with_unit(mut self, value: Option<String>) -> Self {
+        if let Self::Continuous { unit, .. } = &mut self {
+            *unit = value;
+        }
+        self
+    }
+
+    pub fn with_transform(mut self, value: Transform) -> Self {
+        if let Self::Continuous { transform, .. } = &mut self {
+            *transform = value;
+        }
+        self
+    }
+
+    /// The position of `level` on a discrete scale.
+    pub fn level_index(&self, level: &str) -> Option<usize> {
+        match self {
+            Self::Discrete { levels, .. } => levels.iter().position(|l| l == level),
+            Self::Continuous { .. } => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FacetScales {
+    #[default]
+    Fixed,
+    FreeX,
+    FreeY,
+    Free,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EmptyPanels {
+    /// An empty panel is drawn, labelled empty: the level exists and has no data.
+    #[default]
+    Show,
+    Drop,
+}
+
+/// A facet variable: a category or text column name every faceted table carries, and its level
+/// order. A table without the column is drawn in every panel (a reference, a shared summary).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FacetVariable {
+    pub column: String,
+    pub label: String,
+    pub levels: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Facet {
+    /// One or two variables on rows and columns.
+    Grid {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rows: Option<FacetVariable>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cols: Option<FacetVariable>,
+        #[serde(default, skip_serializing_if = "is_default")]
+        scales: FacetScales,
+        #[serde(default, skip_serializing_if = "is_default")]
+        empty: EmptyPanels,
+    },
+    /// One or two variables' combinations wrapped into `columns` columns.
+    Wrap {
+        variables: Vec<FacetVariable>,
+        columns: u32,
+        #[serde(default, skip_serializing_if = "is_default")]
+        scales: FacetScales,
+        #[serde(default, skip_serializing_if = "is_default")]
+        empty: EmptyPanels,
+    },
+}
+
+impl Facet {
+    pub fn variables(&self) -> Vec<&FacetVariable> {
+        match self {
+            Self::Grid { rows, cols, .. } => rows.iter().chain(cols.iter()).collect(),
+            Self::Wrap { variables, .. } => variables.iter().collect(),
+        }
+    }
+
+    pub fn scales(&self) -> FacetScales {
+        match self {
+            Self::Grid { scales, .. } | Self::Wrap { scales, .. } => *scales,
+        }
+    }
+
+    pub fn empty(&self) -> EmptyPanels {
+        match self {
+            Self::Grid { empty, .. } | Self::Wrap { empty, .. } => *empty,
+        }
+    }
+}
+
+/// One panel: a level of each facet variable, in the facet's variable order. The unfaceted
+/// figure has one panel with no levels.
+#[derive(
+    Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+)]
+pub struct PanelKey(pub Vec<(String, String)>);
+
+impl PanelKey {
+    pub fn level_of(&self, column: &str) -> Option<&str> {
+        self.0
+            .iter()
+            .find(|(c, _)| c == column)
+            .map(|(_, l)| l.as_str())
+    }
+
+    pub fn describe(&self) -> String {
+        self.0
+            .iter()
+            .map(|(c, l)| format!("{c} = {l}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+}
+
+/// A fact printed in one panel (its sample size, failures, an undefined statistic).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PanelNote {
+    pub panel: PanelKey,
+    pub text: String,
+}
+
+/// Text placed in data coordinates.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Annotation {
+    pub text: String,
+    pub x: f64,
+    pub y: f64,
+    /// The panel it belongs to; absent is every panel.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub panel: Option<PanelKey>,
+}
+
+/// A source artifact a figure was built from.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SourceRef {
+    /// `run_bundle`, `simulation_report`, `event_document`, `project_attempt`, ...
+    pub kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    /// `sha256:<hex>` of the bytes read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub digest: Option<String>,
+}
+
+/// The builder that wrote a figure.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BuilderId {
+    pub name: String,
+    pub version: String,
+}
+
+/// What the data came from, so an exported figure still says what it shows.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Provenance {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_semantic_hash: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub events_fingerprint: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bundle_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attempt_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_revision: Option<String>,
+    /// The objective or approximation a derived result is of (`LaplaceContinuous`), or the
+    /// simulation's definition.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective: Option<String>,
+    /// `sha256:<hex>` of the analysis request (a VPC request) the figure was built under.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_digest: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub builder: Option<BuilderId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub endpoint: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sources: Vec<SourceRef>,
+}
+
+/// A versioned extension: a capability a reader must know (`required`) or may ignore.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Extension {
+    /// `<name>/v<N>`.
+    pub capability: String,
+    pub required: bool,
+    #[serde(default)]
+    pub payload: serde_json::Value,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(title = "mantra plot specification")]
+pub struct Figure {
+    /// Always `mantra.plot-spec/v1alpha2`.
+    pub schema_version: String,
+    pub title: String,
+    /// The analysis the figure shows (`residuals_vs_time`, `vpc`), for a footer and a manifest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub analysis: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tables: Vec<DataTable>,
+    pub layers: Vec<Layer>,
+    pub x: Scale,
+    pub y: Scale,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub facet: Option<Facet>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub annotations: Vec<Annotation>,
+    /// Facts printed beside the figure (`3 missing records not drawn`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub panel_notes: Vec<PanelNote>,
+    #[serde(default)]
+    pub provenance: Provenance,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extensions: Vec<Extension>,
+}
+
+impl Figure {
+    pub fn new(title: impl Into<String>, x: Scale, y: Scale) -> Self {
+        Self {
+            schema_version: PLOT_SPEC_SCHEMA.to_string(),
+            title: title.into(),
+            analysis: None,
+            tables: Vec::new(),
+            layers: Vec::new(),
+            x,
+            y,
+            facet: None,
+            annotations: Vec::new(),
+            notes: Vec::new(),
+            panel_notes: Vec::new(),
+            provenance: Provenance::default(),
+            extensions: Vec::new(),
+        }
+    }
+
+    pub fn table(&self, id: &str) -> Option<&DataTable> {
+        self.tables.iter().find(|t| t.id == id)
+    }
+
+    pub fn layer(&self, id: &str) -> Option<&Layer> {
+        self.layers.iter().find(|l| l.id == id)
+    }
+
+    /// The panels in layout order: one empty key without a facet, otherwise every combination
+    /// of the facet variables' levels (rows before columns), less the empty ones where the facet
+    /// drops them.
+    pub fn panels(&self) -> Vec<PanelKey> {
+        let Some(facet) = &self.facet else {
+            return vec![PanelKey::default()];
+        };
+        let mut keys = vec![PanelKey::default()];
+        for variable in facet.variables() {
+            let mut next = Vec::new();
+            for key in &keys {
+                for level in &variable.levels {
+                    let mut k = key.clone();
+                    k.0.push((variable.column.clone(), level.clone()));
+                    next.push(k);
+                }
+            }
+            keys = next;
+        }
+        if facet.empty() == EmptyPanels::Drop {
+            keys.retain(|k| self.panel_row_count(k) > 0);
+        }
+        keys
+    }
+
+    /// Whether `row` of `table` belongs to `panel`. A table without a facet variable's column
+    /// belongs to every panel.
+    pub fn row_in_panel(&self, table: &DataTable, row: usize, panel: &PanelKey) -> bool {
+        panel
+            .0
+            .iter()
+            .all(|(column, level)| match table.column(column) {
+                None => true,
+                Some(c) => c.values.text_at(row) == Some(level.as_str()),
+            })
+    }
+
+    /// The number of rows of faceted tables in `panel`.
+    pub fn panel_row_count(&self, panel: &PanelKey) -> usize {
+        self.tables
+            .iter()
+            .filter(|t| panel.0.iter().any(|(c, _)| t.column(c).is_some()))
+            .map(|t| {
+                (0..t.rows())
+                    .filter(|&r| self.row_in_panel(t, r, panel))
+                    .count()
+            })
+            .sum()
+    }
+
+    /// The capabilities of `required` extensions not in `supported`.
+    pub fn unsupported_extensions(&self, supported: &[&str]) -> Vec<String> {
+        self.extensions
+            .iter()
+            .filter(|e| e.required && !supported.contains(&e.capability.as_str()))
+            .map(|e| e.capability.clone())
+            .collect()
+    }
+
+    /// `sha256:<hex>` of the figure's canonical JSON (RFC 8785): its scientific identity, apart
+    /// from any rendering of it.
+    pub fn digest(&self) -> String {
+        crate::canonical_digest(self)
+    }
+}
+
+pub const PLOT_RENDER_SCHEMA: &str = "mantra.plot-render/v1alpha1";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RenderFormat {
+    Svg,
+    Png,
+}
+
+/// What one rendering of a figure was: the figure and theme it drew, the settings, and the
+/// bytes it wrote. The byte digest is kept apart from the figure's: a font or DPI change alters
+/// the bytes and not the figure.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(title = "mantra plot rendering record")]
+pub struct RenderRecord {
+    /// Always `mantra.plot-render/v1alpha1`.
+    pub schema_version: String,
+    pub format: RenderFormat,
+    /// Where the bytes were written, as given.
+    pub output: String,
+    /// CSS pixels.
+    pub width: f64,
+    pub height: f64,
+    /// Pixels per inch of a raster; recorded for an SVG too, as the size it was laid out for.
+    pub dpi: f64,
+    pub byte_size: u64,
+    /// `sha256:<hex>` of the bytes written.
+    pub byte_digest: String,
+    /// The figure's own digest ([`Figure::digest`]).
+    pub figure_digest: String,
+    pub theme_name: String,
+    pub theme_digest: String,
+    pub renderer: BuilderId,
+    pub font: String,
+    /// What the rendering could not draw, as printed on the figure.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rendered_notes: Vec<String>,
+}

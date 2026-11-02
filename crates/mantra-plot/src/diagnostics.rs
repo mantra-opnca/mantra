@@ -3,7 +3,7 @@
 //! could not be produced is counted, with the report's reason where it names one.
 
 use crate::fit::role_of_state;
-use crate::{Axis, Marker, PlotKind, PlotSpec, Point, Series, SeriesRole};
+use crate::{builder, Figure, Geom, RecordIdentity, ReferenceLine, Scale, SeriesData, SeriesRole};
 use mantra_engine::diagnostics::{PopulationDiagnostics, ResidualRecord};
 use mantra_engine::PredictionRecordState;
 
@@ -109,7 +109,7 @@ pub fn residuals(
     kind: ResidualKind,
     against: ResidualAxis,
     subject: Option<&str>,
-) -> PlotSpec {
+) -> Figure {
     let x_label = match against {
         ResidualAxis::Time => "Time",
         ResidualAxis::Prediction => "Population prediction",
@@ -126,20 +126,20 @@ pub fn residuals(
             x_label.to_lowercase()
         ),
     };
-    let mut spec = PlotSpec::new(
+    let mut figure = Figure::new(
         title,
-        PlotKind::Scatter,
-        Axis::new(x_label),
-        Axis::new(kind.name().to_uppercase()),
+        Scale::continuous(x_label),
+        Scale::continuous(kind.name().to_uppercase()),
     );
-    spec.provenance.subject = subject.map(str::to_string);
+    builder::stamp(&mut figure, "residuals");
+    figure.provenance.subject = subject.map(str::to_string);
     let chosen = report
         .residuals
         .iter()
         .filter(|r| subject.is_none_or(|s| r.subject.0 == s));
     let mut without = 0usize;
     let mut no_x = 0usize;
-    let (mut x_min, mut x_max) = (f64::INFINITY, f64::NEG_INFINITY);
+    let mut drawn = 0usize;
     for role in [
         SeriesRole::Observed,
         SeriesRole::Censored,
@@ -147,14 +147,7 @@ pub fn residuals(
         SeriesRole::Excluded,
         SeriesRole::Missing,
     ] {
-        let mut series = Series {
-            name: role.word().to_string(),
-            role,
-            marker: Marker::Point,
-            points: Vec::new(),
-            labels: Vec::new(),
-            uncertainty: None,
-        };
+        let mut series = SeriesData::new(role.word(), role, Geom::Point);
         for record in chosen
             .clone()
             .filter(|r| role_of_state(state_word(r.record_state)) == role)
@@ -165,37 +158,40 @@ pub fn residuals(
             };
             match (x, kind.of(record)) {
                 (Some(x), Some(y)) => {
-                    series.points.push(Point { x, y });
-                    series
-                        .labels
-                        .push(format!("{} row {}", record.subject.0, record.source_row));
-                    x_min = x_min.min(x);
-                    x_max = x_max.max(x);
+                    series.push_record(
+                        x,
+                        y,
+                        format!("{} row {}", record.subject.0, record.source_row),
+                        RecordIdentity {
+                            subject: Some(record.subject.0.clone()),
+                            source_row: Some(record.source_row as u64),
+                            replicate: None,
+                            endpoint: record.endpoint.as_ref().map(|e| e.0.clone()),
+                        },
+                    );
+                    if x.is_finite() {
+                        drawn += 1;
+                    }
                 }
                 (None, _) => no_x += 1,
                 (_, None) => without += 1,
             }
         }
-        if !series.points.is_empty() {
-            spec.series.push(series);
+        if !series.is_empty() {
+            figure.push_series(series);
         }
     }
-    if x_min.is_finite() {
-        spec.series.push(Series {
-            name: "zero".into(),
-            role: SeriesRole::Other,
-            marker: Marker::Line,
-            points: vec![Point { x: x_min, y: 0.0 }, Point { x: x_max, y: 0.0 }],
-            labels: Vec::new(),
-            uncertainty: None,
-        });
+    if drawn > 0 {
+        figure.push_reference("zero", ReferenceLine::Horizontal { y: 0.0 });
     }
     if without > 0 {
-        spec.notes
+        figure
+            .notes
             .push(format!("{without} records have no {}", kind.name()));
     }
     if no_x > 0 {
-        spec.notes
+        figure
+            .notes
             .push(format!("{no_x} records have no prediction to draw against"));
     }
     for unavailable in report
@@ -203,12 +199,12 @@ pub fn residuals(
         .iter()
         .filter(|u| u.residual == kind.name())
     {
-        spec.notes.push(format!(
+        figure.notes.push(format!(
             "{} unavailable for {} records: {}",
             unavailable.residual, unavailable.affected_records, unavailable.reason
         ));
     }
-    spec
+    figure
 }
 
 /// The observations of `subject` (or of every subject) in a diagnostics report by record state,
@@ -218,7 +214,7 @@ pub fn residuals(
 pub fn observations_with_predictions(
     report: &PopulationDiagnostics,
     subject: Option<&str>,
-) -> PlotSpec {
+) -> Figure {
     let subjects: Vec<String> = subjects(report);
     let chosen: Vec<&str> = subjects
         .iter()
@@ -248,55 +244,65 @@ pub fn observations_with_predictions(
         Some(id) => format!("Observations (subject {id})"),
         None => "Observations".to_string(),
     };
-    let mut spec = crate::fit::observations_with_predictions(&title, &predictions, subject);
+    let mut figure = crate::fit::observations_with_predictions(&title, &predictions, subject);
+    builder::stamp(&mut figure, "diagnostics_observations_with_predictions");
     let without_ipred = report
         .residuals
         .iter()
         .filter(|r| subject.is_none_or(|id| r.subject.0 == id) && r.ipred.is_none())
         .count();
     if without_ipred > 0 {
-        spec.notes.push(format!(
+        figure.notes.push(format!(
             "{without_ipred} records have no individual prediction and are not drawn"
         ));
     }
-    spec
+    figure
 }
 
 /// SD shrinkage per random effect as bars, in percent, with the empirical and population SDs
 /// as labels; a bar per effect, in the report's order.
-pub fn eta_shrinkage(report: &PopulationDiagnostics) -> PlotSpec {
-    let mut spec = PlotSpec::new(
+pub fn eta_shrinkage(report: &PopulationDiagnostics) -> Figure {
+    let mut figure = Figure::new(
         "Eta shrinkage (SD, percent)",
-        PlotKind::Bar,
-        Axis::new("random effect"),
-        Axis::new("shrinkage %"),
+        Scale::Discrete {
+            label: "random effect".into(),
+            levels: report
+                .eta_shrinkage
+                .iter()
+                .map(|e| e.name.clone())
+                .collect(),
+        },
+        Scale::continuous("shrinkage %"),
     );
-    let mut series = Series {
-        name: "sd shrinkage".into(),
-        role: SeriesRole::Other,
-        marker: Marker::Bar,
-        points: Vec::new(),
-        labels: Vec::new(),
-        uncertainty: None,
-    };
-    for (index, effect) in report.eta_shrinkage.iter().enumerate() {
-        series.points.push(Point {
-            x: index as f64,
-            y: effect.sd_shrinkage_percent,
-        });
+    builder::stamp(&mut figure, "eta_shrinkage");
+    let mut series = SeriesData::new(
+        "sd shrinkage",
+        SeriesRole::Other,
+        Geom::Bar {
+            baseline: 0.0,
+            width: None,
+        },
+    );
+    let mut x = Vec::new();
+    let mut y = Vec::new();
+    for effect in &report.eta_shrinkage {
+        x.push(effect.name.clone());
+        y.push(effect.sd_shrinkage_percent);
         series.labels.push(format!(
             "{}: empirical SD {:.4}, population SD {:.4}",
             effect.name, effect.empirical_sd, effect.population_sd
         ));
     }
-    if !series.points.is_empty() {
-        spec.series.push(series);
+    if !x.is_empty() {
+        series.x = crate::Positions::Levels(x);
+        series.y = crate::Positions::finite(y);
+        figure.push_series(series);
     }
-    spec.notes.push(format!(
+    figure.notes.push(format!(
         "epsilon SD shrinkage {:.1}% over {} observations",
         report.epsilon_shrinkage.sd_shrinkage_percent, report.epsilon_shrinkage.observation_count
     ));
-    spec
+    figure
 }
 
 #[cfg(test)]
@@ -315,7 +321,12 @@ mod tests {
     #[test]
     fn residuals_are_drawn_by_state_with_a_zero_line_and_absent_ones_counted() {
         let report = report();
-        let cwres = residuals(&report, ResidualKind::Cwres, ResidualAxis::Time, None);
+        let cwres = crate::flat(&residuals(
+            &report,
+            ResidualKind::Cwres,
+            ResidualAxis::Time,
+            None,
+        ));
         let drawn = report
             .residuals
             .iter()
@@ -324,19 +335,24 @@ mod tests {
         assert_eq!(cwres.point_count(), drawn + 2);
         assert_eq!(cwres.series.last().unwrap().name, "zero");
         // NPDE was not requested in the golden bundle: every record is counted, none drawn.
-        let npde = residuals(&report, ResidualKind::Npde, ResidualAxis::Prediction, None);
+        let npde = crate::flat(&residuals(
+            &report,
+            ResidualKind::Npde,
+            ResidualAxis::Prediction,
+            None,
+        ));
         assert_eq!(npde.point_count(), 0);
         assert!(
             npde.notes.iter().any(|n| n.ends_with("have no npde")),
             "{:?}",
             npde.notes
         );
-        let one = residuals(
+        let one = crate::flat(&residuals(
             &report,
             ResidualKind::Iwres,
             ResidualAxis::Prediction,
             Some(&report.subjects[0].subject.0),
-        );
+        ));
         assert!(one.point_count() < cwres.point_count());
         assert_eq!(one.x.label, "Population prediction");
         assert_eq!(ResidualKind::parse("CWRES"), Some(ResidualKind::Cwres));
@@ -348,13 +364,13 @@ mod tests {
     fn a_report_s_observations_carry_both_predictions_for_one_subject() {
         let mut report = report();
         let subject = report.subjects[0].subject.0.clone();
-        let all = observations_with_predictions(&report, None);
+        let all = crate::flat(&observations_with_predictions(&report, None));
         assert!(all.notes.iter().any(|n| n.contains("select a subject")));
         assert!(all.series.iter().all(|s| !matches!(
             s.role,
             SeriesRole::Predicted | SeriesRole::PopulationPredicted
         )));
-        let one = observations_with_predictions(&report, Some(&subject));
+        let one = crate::flat(&observations_with_predictions(&report, Some(&subject)));
         let roles: Vec<SeriesRole> = one.series.iter().map(|s| s.role).collect();
         assert!(roles.contains(&SeriesRole::Observed), "{roles:?}");
         assert!(roles.contains(&SeriesRole::Predicted), "{roles:?}");
@@ -394,7 +410,7 @@ mod tests {
             .position(|r| r.subject.0 == subject)
             .unwrap();
         report.residuals[index].ipred = None;
-        let fewer = observations_with_predictions(&report, Some(&subject));
+        let fewer = crate::flat(&observations_with_predictions(&report, Some(&subject)));
         assert!(fewer
             .notes
             .iter()
@@ -404,10 +420,10 @@ mod tests {
     #[test]
     fn shrinkage_is_one_bar_per_effect_in_percent() {
         let report = report();
-        let spec = eta_shrinkage(&report);
-        assert_eq!(spec.kind, PlotKind::Bar);
+        let spec = crate::flat(&eta_shrinkage(&report));
+        assert_eq!(spec.kind, crate::v1alpha1::PlotKind::Bar);
         assert_eq!(spec.series[0].points.len(), report.eta_shrinkage.len());
-        assert_eq!(spec.series[0].marker, Marker::Bar);
+        assert_eq!(spec.series[0].marker, crate::v1alpha1::Marker::Bar);
         assert!(spec.series[0].labels[0].starts_with(&report.eta_shrinkage[0].name));
         assert!(spec.notes[0].starts_with("epsilon SD shrinkage"));
         assert_eq!(subjects(&report).len(), report.subjects.len());
@@ -447,7 +463,12 @@ mod tests {
                 reason: "V is not positive definite for one subject".into(),
                 affected_records: 8,
             });
-        let spec = residuals(&report, ResidualKind::Cwres, ResidualAxis::Prediction, None);
+        let spec = crate::flat(&residuals(
+            &report,
+            ResidualKind::Cwres,
+            ResidualAxis::Prediction,
+            None,
+        ));
         let roles: Vec<SeriesRole> = spec.series.iter().map(|s| s.role).collect();
         for role in [
             SeriesRole::Censored,
@@ -466,12 +487,12 @@ mod tests {
             .iter()
             .any(|n| n.starts_with("cwres unavailable for 8 records")));
         assert!(spec.title.starts_with("CWRES vs population prediction"));
-        let time = residuals(
+        let time = crate::flat(&residuals(
             &report,
             ResidualKind::Cwres,
             ResidualAxis::Time,
             Some("simple-01"),
-        );
+        ));
         assert!(time.title.contains("(subject simple-01)"));
     }
 }

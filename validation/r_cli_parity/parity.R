@@ -29,6 +29,8 @@ parity_cases <- function() {
   composition <- "validation/model_composition/fixtures"
   parity <- "validation/r_cli_parity/fixtures"
   store <- "validation/project/fixtures/store"
+  plot_bundle <- "validation/plotting/fixtures/golden_bundle"
+  plot_figure <- "validation/plotting/fixtures/timeline.figure.json"
   oral_model <- file.path(fx, "one_compartment_oral.model.json")
   oral_events <- file.path(fx, "one_compartment_oral.events.json")
   iov_model <- file.path(fx, "one_compartment_oral_iov_formulation.model.json")
@@ -598,6 +600,46 @@ parity_cases <- function() {
         "validation/multi_endpoint_likelihood_contributions/reports/fit.json",
         "--against", "validation/multi_endpoint_likelihood_contributions/reports/truth_evaluation.json",
         "--format", "json", "--subjects", "3")),
+    # Issue #87: every `mantra plot` builder from committed artifacts, the renderer's SVG bytes and
+    # its rendering record (`output` holds each side's own path), validation, migration, a theme.
+    case("plot timeline", "plot timeline",
+      function(out) mantra::mantra_plot_timeline(oral_events, subject = "subject-1"),
+      function(out) c("plot", "timeline", oral_events, "--subject", "subject-1")),
+    case("plot observations", "plot observations",
+      function(out) mantra::mantra_plot_observations(plot_bundle, diagnostics = plot_bundle,
+        subject = "simple-01"),
+      function(out) c("plot", "observations", plot_bundle, "--diagnostics", plot_bundle,
+        "--subject", "simple-01")),
+    case("plot residuals", "plot residuals",
+      function(out) mantra::mantra_plot_residuals(plot_bundle, kind = "cwres", against = "prediction"),
+      function(out) c("plot", "residuals", plot_bundle, "--kind", "cwres", "--against", "prediction")),
+    case("plot shrinkage", "plot shrinkage",
+      function(out) mantra::mantra_plot_shrinkage(plot_bundle),
+      function(out) c("plot", "shrinkage", plot_bundle)),
+    case("plot simulation", "plot simulation",
+      function(out) mantra::mantra_plot_simulation(
+        "validation/simulation/reports/oral_simulation_replicates.json", replicate = 0),
+      function(out) c("plot", "simulation", "validation/simulation/reports/oral_simulation_replicates.json",
+        "--replicate", "0")),
+    case("plot trace", "plot trace",
+      function(out) mantra::mantra_plot_trace(plot_bundle),
+      function(out) c("plot", "trace", plot_bundle)),
+    case("plot render", "plot render",
+      function(out) mantra::mantra_plot_render(plot_figure, format = "svg",
+        output = file.path(out, "figure.svg"), theme = "print", status = "draft"),
+      function(out) c("plot", "render", plot_figure, "--format", "svg",
+        "--output", file.path(out, "figure.svg"), "--theme", "print", "--status", "draft"),
+      report = "stdout", files = "figure.svg", volatile = "^output$"),
+    case("plot validate", "plot validate",
+      function(out) mantra::mantra_plot_validate(plot_figure),
+      function(out) c("plot", "validate", plot_figure),
+      report = "stdout"),
+    case("plot migrate", "plot migrate",
+      function(out) mantra::mantra_plot_migrate("validation/project/fixtures/plot_spec_event_timeline.v1alpha1.json"),
+      function(out) c("plot", "migrate", "validation/project/fixtures/plot_spec_event_timeline.v1alpha1.json")),
+    case("plot theme", "plot theme",
+      function(out) mantra::mantra_plot_theme("dark"),
+      function(out) c("plot", "theme", "dark")),
     case("project ls", "project ls",
       function(out) mantra::mantra_project_ls(project = store),
       function(out) c("project", "ls", "--project", store),

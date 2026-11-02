@@ -15,6 +15,7 @@ pub mod decomposition_cli;
 pub mod frem_cli;
 pub mod jobs_cli;
 pub mod model_cli;
+pub mod plot_cli;
 pub mod prior_cli;
 pub mod progress;
 pub mod project_cli;
@@ -179,6 +180,7 @@ impl Command {
             Command::Model { action } => (action.name(), true),
             Command::Frem { action } => (action.name(), true),
             Command::Prior { action } => (action.name(), true),
+            Command::Plot { action } => (action.name(), true),
             Command::Job { action } => (action.name(), true),
             Command::SuperviseJob { .. } => ("supervise-job", false),
         }
@@ -1566,6 +1568,12 @@ enum Command {
         #[command(subcommand)]
         action: prior_cli::PriorCommand,
     },
+    /// Plots (issue #87, `docs/plotting.md`): build a `mantra.plot-spec/v1alpha2` figure from a
+    /// run artifact, check or migrate one, and draw one as SVG or PNG under a theme.
+    Plot {
+        #[command(subcommand)]
+        action: plot_cli::PlotCommand,
+    },
     /// Detached local jobs (issue #189, `docs/job-contract.md`): submit a `mantra` command as a
     /// job that outlives the terminal or session that submitted it, list, report, reattach to,
     /// cancel and reconcile jobs under a jobs root.
@@ -2844,7 +2852,15 @@ PFIM; issue #49)",
         ),
         (
             "plot-spec.schema.json",
-            contract_schema::<plot::PlotSpec>(plot::PLOT_SPEC_SCHEMA, "MANTRA plot specification")?,
+            contract_schema::<plot::Figure>(plot::PLOT_SPEC_SCHEMA, "MANTRA plot specification")?,
+        ),
+        (
+            "plot-theme.schema.json",
+            contract_schema::<plot::Theme>(plot::PLOT_THEME_SCHEMA, "MANTRA plot theme")?,
+        ),
+        (
+            "plot-render.schema.json",
+            contract_schema::<plot::RenderRecord>(plot::PLOT_RENDER_SCHEMA, "MANTRA plot rendering record")?,
         ),
         (
             "fit-pipeline-request.schema.json",
@@ -2940,7 +2956,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 64] = [
+        let cases: [(&str, &[&str]); 66] = [
             (
                 "model-package.schema.json",
                 &[
@@ -3253,6 +3269,8 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                 "plot-spec.schema.json",
                 &["validation/project/fixtures/plot_spec_event_timeline.json"],
             ),
+            ("plot-theme.schema.json", &["validation/plotting/fixtures/theme_light.json"]),
+            ("plot-render.schema.json", &["validation/plotting/fixtures/render_record.json"]),
             (
                 "step-analysis.schema.json",
                 &["validation/project/fixtures/store/steps/step-001/source/analysis.json"],
@@ -7297,6 +7315,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
         Command::Model { action } => return model_cli::run(ctx, action),
         Command::Frem { action } => return frem_cli::run(ctx, action),
         Command::Prior { action } => return prior_cli::run(ctx, action),
+        Command::Plot { action } => return plot_cli::run(ctx, action),
         Command::Job { action } => return jobs_cli::run(ctx, action),
         Command::SuperviseJob { job_dir } => return jobs_cli::supervise(ctx, &job_dir),
     }
@@ -7707,6 +7726,7 @@ mod tests {
             assert_eq!(kind(leaf), "model", "{leaf}");
         }
         assert_eq!(kind("model show"), "text");
+        assert_eq!(kind("plot render"), "file");
         for leaf in [
             "model check",
             "model kinds",

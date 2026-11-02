@@ -2215,6 +2215,13 @@
     321,
     334
    ]
+  },
+  {
+   "command": "python3 validation/scripts/plotting_evidence.py .",
+   "seconds": 5.0,
+   "after": [
+    208
+   ]
   }
  ],
  "epilogue": [

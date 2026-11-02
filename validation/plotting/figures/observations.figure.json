@@ -1,0 +1,245 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "Observations (subject simple-01)",
+  "analysis": "observations_with_predictions",
+  "tables": [
+    {
+      "id": "t0",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.25,
+              0.5,
+              1.0,
+              2.0,
+              4.0,
+              8.0,
+              12.0,
+              24.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.87918612,
+              1.65906643,
+              2.47995942,
+              3.00818168,
+              2.28188875,
+              1.18775728,
+              0.5874012,
+              0.06690114
+            ]
+          }
+        },
+        {
+          "name": "label",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              "simple-01 row 1",
+              "simple-01 row 2",
+              "simple-01 row 3",
+              "simple-01 row 4",
+              "simple-01 row 5",
+              "simple-01 row 6",
+              "simple-01 row 7",
+              "simple-01 row 8"
+            ]
+          }
+        },
+        {
+          "name": "subject",
+          "role": "subject",
+          "values": {
+            "kind": "text",
+            "data": [
+              "simple-01",
+              "simple-01",
+              "simple-01",
+              "simple-01",
+              "simple-01",
+              "simple-01",
+              "simple-01",
+              "simple-01"
+            ]
+          }
+        },
+        {
+          "name": "source_row",
+          "role": "source_row",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.0,
+              2.0,
+              3.0,
+              4.0,
+              5.0,
+              6.0,
+              7.0,
+              8.0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "t1",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.25,
+              0.5,
+              1.0,
+              2.0,
+              4.0,
+              8.0,
+              12.0,
+              24.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.9230916131122886,
+              1.603988490344563,
+              2.4447979624775633,
+              2.9470845839440116,
+              2.441512603132338,
+              1.1993394757179157,
+              0.5659153793306149,
+              0.05914493467519381
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "t2",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.25,
+              0.5,
+              1.0,
+              2.0,
+              4.0,
+              8.0,
+              12.0,
+              24.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.2517939150329602,
+              2.1459540504358885,
+              3.186730487097838,
+              3.659590390117114,
+              2.782554725508042,
+              1.1747901137899242,
+              0.4790811422469363,
+              0.03236608693212235
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "l0",
+      "name": "observed",
+      "role": "observed",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "t0",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "label": "label"
+      }
+    },
+    {
+      "id": "l1",
+      "name": "individual prediction",
+      "role": "predicted",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "t1",
+      "mapping": {
+        "x": "x",
+        "y": "y"
+      }
+    },
+    {
+      "id": "l2",
+      "name": "population prediction",
+      "role": "population_predicted",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "t2",
+      "mapping": {
+        "x": "x",
+        "y": "y"
+      }
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "Time",
+    "unit": "h"
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "Observation",
+    "unit": "mg/L"
+  },
+  "provenance": {
+    "model_id": "simple-population-initial",
+    "model_semantic_hash": "9d59519220c15581a7295c7bdc5d34974fe693c9797e5537c25180b764f0521b",
+    "events_fingerprint": "ad297742ad13ea31e8757d17d8d8a7df2995be42c7c1a7c5560fc097fc9a318d",
+    "bundle_id": "run-20261101170310",
+    "run_id": "run-20261101170310",
+    "builder": {
+      "name": "mantra-plot::observations_with_predictions",
+      "version": "0.1.0"
+    },
+    "subject": "simple-01",
+    "sources": [
+      {
+        "kind": "run_bundle:events",
+        "id": "run-20261101170310",
+        "digest": "sha256:4205ec0acebe71c745c9585b44ebac0124232468fcd00965319b692e5fb16fcf"
+      },
+      {
+        "kind": "run_bundle:population_diagnostics",
+        "id": "run-20261101170310",
+        "digest": "sha256:14222c025718f787283c13e8e3729ef911d31599eca3d2c078845ba0b9967f66"
+      }
+    ]
+  }
+}

@@ -664,7 +664,17 @@ crates/
                        issue's nine workflows as one project under `just validation`, R driving the seventh;
                        and garbage collection by reachability (`gc.rs`, `mantra project gc`): run outputs only,
                        refs/comparisons/decisions/leases as roots, a `collected` payload state, `gc.lock`
-  mantra-plot          `mantra.plot-spec/v1alpha1` and its builders (#189; the plotters engine is #87)
+  mantra-plot-spec     `mantra.plot-spec/v1alpha2` (#87, docs/plotting.md): tables with record identity, layers
+                       (geometry, mapping, role, recorded stat, interval definition with its qualification),
+                       scales, facets, notes, provenance, versioned extensions refused by name; v1alpha1 a
+                       read-only migration input and the per-panel flat view the terminal draws; themes
+                       (`mantra.plot-theme/v1alpha1`, resolved by JSON merge patches) and the rendering record.
+                       Depends on no model, engine, builder or renderer crate (a test holds it)
+  mantra-plot          the builders (#189, #87): typed artifacts in, figures out, every record state its own
+                       layer, nothing dropped silently
+  mantra-plot-render   SVG written by MANTRA and the same SVG rasterized to PNG by resvg with the bundled DejaVu
+                       Sans (#87): one drawing path, byte-reproducible, provenance in `<metadata>`, footer and
+                       watermark; `mantra plot`; plotters measured, not used (`validation/plotting`)
   mantra-screening     population-aware model screening (#50, docs/model-screening.md, maturity
                        `research_fixture`): a typed request over a shipped mechanism catalog (`catalog/v1.json`),
                        canonical candidate enumeration through the authoring operations and composition

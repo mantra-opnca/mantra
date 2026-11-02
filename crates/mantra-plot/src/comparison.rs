@@ -5,7 +5,10 @@
 //! series. The inputs are the few values the plots read, filled by whoever holds the
 //! comparison record; a comparison's names (attempt ids) are the series names.
 
-use crate::{Axis, AxisScale, Band, Marker, PlotKind, PlotSpec, Point, Series, SeriesRole};
+use crate::{
+    builder, Figure, Geom, IntervalDefinition, Scale, SeriesData, SeriesInterval, SeriesRole,
+    Transform,
+};
 
 /// One side's estimate of one parameter, as the comparison reports it.
 #[derive(Debug, Clone, PartialEq)]
@@ -63,7 +66,7 @@ pub fn estimate_differences(
     rows: &[EstimateRow],
     interval_definition: Option<&str>,
     standard_deviation_definition: Option<&str>,
-) -> PlotSpec {
+) -> Figure {
     let title = match candidates {
         [one] => format!("estimates: {one} relative to {reference}"),
         _ => format!("estimates relative to {reference}"),
@@ -74,24 +77,17 @@ pub fn estimate_differences(
                 .standard_deviation
                 .is_some_and(|sd| sd.is_finite() && sd > 0.0)
         });
-    let mut spec = PlotSpec::new(
+    let mut spec = Figure::new(
         title,
-        PlotKind::Scatter,
         if standardized {
-            Axis {
-                label: "difference from the reference".into(),
-                unit: Some("reference sd".into()),
-                scale: AxisScale::Linear,
-            }
+            Scale::continuous("difference from the reference")
+                .with_unit(Some("reference sd".into()))
         } else {
-            Axis {
-                label: "relative difference".into(),
-                unit: Some("%".into()),
-                scale: AxisScale::Linear,
-            }
+            Scale::continuous("relative difference").with_unit(Some("%".into()))
         },
-        Axis::new("parameter"),
+        Scale::continuous("parameter"),
     );
+    builder::stamp(&mut spec, "estimate_differences");
     // A value's x against the row's reference: in the reference's standard deviations, or in
     // percent of the reference estimate.
     // The difference, or why the row has none on this scale.
@@ -116,9 +112,9 @@ pub fn estimate_differences(
         }
     };
     struct Side {
-        series: Series,
-        lower: Vec<Point>,
-        upper: Vec<Point>,
+        series: SeriesData,
+        lower: Vec<Option<f64>>,
+        upper: Vec<Option<f64>>,
         whisker: Whisker,
         not_shared: Vec<String>,
     }
@@ -142,14 +138,7 @@ pub fn estimate_differences(
                 Whisker::None
             };
             Side {
-                series: Series {
-                    name: name.to_string(),
-                    role,
-                    marker: Marker::Point,
-                    points: Vec::new(),
-                    labels: Vec::new(),
-                    uncertainty: None,
-                },
+                series: SeriesData::new(name, role, Geom::Point),
                 lower: Vec::new(),
                 upper: Vec::new(),
                 whisker,
@@ -182,8 +171,7 @@ pub fn estimate_differences(
                     }
                 }
             };
-            side.series.points.push(Point { x, y });
-            side.series.labels.push(row.parameter.clone());
+            side.series.push_labeled(x, y, row.parameter.clone());
             let bounds = match side.whisker {
                 Whisker::Interval => point.interval,
                 Whisker::StandardDeviation => point
@@ -191,12 +179,15 @@ pub fn estimate_differences(
                     .map(|sd| (point.estimate - sd, point.estimate + sd)),
                 Whisker::None => None,
             };
+            let (mut lower_x, mut upper_x) = (None, None);
             if let Some((lower, upper)) = bounds {
                 if let (Ok(lower), Ok(upper)) = (scaled(lower, row), scaled(upper, row)) {
-                    side.lower.push(Point { x: lower, y });
-                    side.upper.push(Point { x: upper, y });
+                    lower_x = lower.is_finite().then_some(lower);
+                    upper_x = upper.is_finite().then_some(upper);
                 }
             }
+            side.lower.push(lower_x);
+            side.upper.push(upper_x);
         }
     }
     let interval_words = interval_definition
@@ -245,14 +236,20 @@ pub fn estimate_differences(
     }
     for side in sides {
         let mut series = side.series;
-        if !side.lower.is_empty() {
-            series.uncertainty = Some(Band {
-                definition: match side.whisker {
-                    Whisker::Interval => interval_words.clone(),
-                    _ => standard_deviation_words.clone(),
+        if side.lower.iter().any(Option::is_some) {
+            let (description, source) = match side.whisker {
+                Whisker::Interval => (interval_words.clone(), "declared interval"),
+                _ => (standard_deviation_words.clone(), "standard deviation"),
+            };
+            series.interval = Some(SeriesInterval {
+                definition: IntervalDefinition {
+                    source: Some(source.into()),
+                    ..IntervalDefinition::described(description)
                 },
-                lower: side.lower,
-                upper: side.upper,
+                xmin: Some(side.lower),
+                xmax: Some(side.upper),
+                ymin: None,
+                ymax: None,
             });
         }
         if !side.not_shared.is_empty() && series.role == SeriesRole::Estimate {
@@ -262,7 +259,7 @@ pub fn estimate_differences(
                 side.not_shared.join(", ")
             ));
         }
-        spec.series.push(series);
+        spec.push_series(series);
     }
     spec
 }
@@ -284,21 +281,17 @@ pub struct SpectrumRun {
 /// null cutoff of each as a line and the operator and chart named in the title. A run whose
 /// operator or chart differs from the first's is still drawn and its difference is a note:
 /// the spectra are then not of one metric.
-pub fn information_spectrum(runs: &[SpectrumRun], relative_tolerance: f64) -> PlotSpec {
+pub fn information_spectrum(runs: &[SpectrumRun], relative_tolerance: f64) -> Figure {
     let title = match runs.first() {
         Some(first) => format!("{} · {}", first.operator, first.chart),
         None => "metric spectrum".into(),
     };
-    let mut spec = PlotSpec::new(
+    let mut spec = Figure::new(
         title,
-        PlotKind::Spectrum,
-        Axis::new("index (sorted)"),
-        Axis {
-            label: "eigenvalue".into(),
-            unit: None,
-            scale: AxisScale::Log10,
-        },
+        Scale::continuous("index (sorted)"),
+        Scale::continuous("eigenvalue").with_transform(Transform::Log10),
     );
+    builder::stamp(&mut spec, "information_spectrum");
     spec.notes.push(format!(
         "null cutoff {relative_tolerance:e} of the largest eigenvalue"
     ));
@@ -312,40 +305,25 @@ pub fn information_spectrum(runs: &[SpectrumRun], relative_tolerance: f64) -> Pl
         values.sort_by(|a, b| b.partial_cmp(a).unwrap_or(std::cmp::Ordering::Equal));
         let below = values.iter().filter(|v| **v <= run.rank_tolerance).count();
         let nonpositive = values.iter().filter(|v| **v <= 0.0).count();
-        spec.series.push(Series {
-            name: run.name.clone(),
-            role: SeriesRole::Eigenvalue,
-            marker: Marker::Point,
-            points: values
-                .iter()
-                .enumerate()
-                .map(|(i, v)| Point { x: i as f64, y: *v })
-                .collect(),
-            labels: values
-                .iter()
-                .enumerate()
-                .map(|(i, v)| format!("{} eigenvalue {i}: {v:.3e}", run.name))
-                .collect(),
-            uncertainty: None,
-        });
+        let mut eigenvalues =
+            SeriesData::new(run.name.clone(), SeriesRole::Eigenvalue, Geom::Point);
+        for (i, v) in values.iter().enumerate() {
+            eigenvalues.push_labeled(
+                i as f64,
+                *v,
+                format!("{} eigenvalue {i}: {v:.3e}", run.name),
+            );
+        }
+        spec.push_series(eigenvalues);
         let last = values.len().saturating_sub(1) as f64;
-        spec.series.push(Series {
-            name: format!("{} null cutoff", run.name),
-            role: SeriesRole::Other,
-            marker: Marker::Line,
-            points: vec![
-                Point {
-                    x: 0.0,
-                    y: run.rank_tolerance,
-                },
-                Point {
-                    x: last,
-                    y: run.rank_tolerance,
-                },
-            ],
-            labels: Vec::new(),
-            uncertainty: None,
-        });
+        spec.push_series(
+            SeriesData::new(
+                format!("{} null cutoff", run.name),
+                SeriesRole::Other,
+                Geom::Line,
+            )
+            .points(&[(0.0, run.rank_tolerance), (last, run.rank_tolerance)]),
+        );
         spec.notes.push(format!(
             "{}: {} of {} at or below the cutoff {:.3e}; {}{}",
             run.name,
@@ -390,13 +368,13 @@ pub fn subject_term_differences(
     reference: &str,
     candidate: &str,
     rows: &[SubjectDifferenceRow],
-) -> PlotSpec {
-    let mut spec = PlotSpec::new(
+) -> Figure {
+    let mut spec = Figure::new(
         format!("{objective_name} subject terms: {candidate} − {reference}"),
-        PlotKind::Bar,
-        Axis::new("subject (sorted by |difference|)"),
-        Axis::new("difference of objective term"),
+        Scale::continuous("subject (sorted by |difference|)"),
+        Scale::continuous("difference of objective term"),
     );
+    builder::stamp(&mut spec, "subject_term_differences");
     let mut ordered: Vec<&SubjectDifferenceRow> = rows.iter().collect();
     ordered.sort_by(|a, b| match (a.difference, b.difference) {
         (Some(x), Some(y)) => y
@@ -408,62 +386,57 @@ pub fn subject_term_differences(
         (None, Some(_)) => std::cmp::Ordering::Greater,
         (None, None) => a.subject.cmp(&b.subject),
     });
-    let mut compared = Series {
-        name: "compared".into(),
-        role: SeriesRole::Observed,
-        marker: Marker::Bar,
-        points: Vec::new(),
-        labels: Vec::new(),
-        uncertainty: None,
-    };
-    let mut failed = Series {
-        name: "failed".into(),
-        role: SeriesRole::Failed,
-        marker: Marker::Bar,
-        points: Vec::new(),
-        labels: Vec::new(),
-        uncertainty: None,
-    };
-    let mut other = Series {
-        name: "not compared".into(),
-        role: SeriesRole::Excluded,
-        marker: Marker::Bar,
-        points: Vec::new(),
-        labels: Vec::new(),
-        uncertainty: None,
-    };
+    let mut compared = SeriesData::new(
+        "compared",
+        SeriesRole::Observed,
+        Geom::Bar {
+            baseline: 0.0,
+            width: None,
+        },
+    );
+    let mut failed = SeriesData::new(
+        "failed",
+        SeriesRole::Failed,
+        Geom::Bar {
+            baseline: 0.0,
+            width: None,
+        },
+    );
+    let mut other = SeriesData::new(
+        "not compared",
+        SeriesRole::Excluded,
+        Geom::Bar {
+            baseline: 0.0,
+            width: None,
+        },
+    );
     for (index, row) in ordered.iter().enumerate() {
         let x = index as f64;
         match (row.difference, row.status.as_str()) {
             (Some(difference), _) => {
-                compared.points.push(Point { x, y: difference });
-                compared
-                    .labels
-                    .push(format!("{}: {difference:+.4}", row.subject));
+                compared.push_labeled(x, difference, format!("{}: {difference:+.4}", row.subject));
             }
             (None, "failed") => {
-                failed.points.push(Point { x, y: 0.0 });
-                failed.labels.push(format!("{}: failed", row.subject));
+                failed.push_labeled(x, 0.0, format!("{}: failed", row.subject));
             }
             (None, status) => {
-                other.points.push(Point { x, y: 0.0 });
-                other.labels.push(format!("{}: {status}", row.subject));
+                other.push_labeled(x, 0.0, format!("{}: {status}", row.subject));
             }
         }
     }
     spec.notes.push(format!(
         "{} subjects: {} compared, {} failed, {} not compared",
         rows.len(),
-        compared.points.len(),
-        failed.points.len(),
-        other.points.len()
+        compared.len(),
+        failed.len(),
+        other.len()
     ));
-    spec.series.push(compared);
-    if !failed.points.is_empty() {
-        spec.series.push(failed);
+    spec.push_series(compared);
+    if !failed.is_empty() {
+        spec.push_series(failed);
     }
-    if !other.points.is_empty() {
-        spec.series.push(other);
+    if !other.is_empty() {
+        spec.push_series(other);
     }
     spec
 }
@@ -494,13 +467,13 @@ mod tests {
                 candidates: vec![None],
             },
         ];
-        let spec = estimate_differences(
+        let spec = crate::flat(&estimate_differences(
             "a",
             &["b"],
             &rows,
             Some("draw quantiles 0.025 and 0.975"),
             None,
-        );
+        ));
         assert_eq!(spec.title, "estimates: b relative to a");
         // SIGMA_ADD's reference states no standard deviation: the axis is percent.
         assert_eq!(spec.x.unit.as_deref(), Some("%"));
@@ -534,13 +507,13 @@ mod tests {
                 Some(point(3.0, None, None)),
             ],
         }];
-        let spec = estimate_differences(
+        let spec = crate::flat(&estimate_differences(
             "a",
             &["b", "c"],
             &rows,
             None,
             Some("full_observed_laplace_hessian · model_declared_product"),
-        );
+        ));
         assert_eq!(spec.title, "estimates relative to a");
         assert_eq!(spec.series.len(), 3);
         // The reference states a standard deviation for every parameter: x is in units of it,
@@ -577,7 +550,7 @@ mod tests {
             reference: point(4.0, None, None),
             candidates: vec![Some(point(5.0, None, None))],
         }];
-        let none = estimate_differences("a", &["b"], &bare, None, None);
+        let none = crate::flat(&estimate_differences("a", &["b"], &bare, None, None));
         assert_eq!(
             none.x.unit.as_deref(),
             Some("%"),
@@ -596,7 +569,13 @@ mod tests {
             reference: point(4.0, Some(0.4), Some((3.6, 4.4))),
             candidates: vec![Some(point(5.0, Some(1.0), None))],
         }];
-        let spec = estimate_differences("a", &["b"], &mixed, Some("draw quantiles"), Some("m"));
+        let spec = crate::flat(&estimate_differences(
+            "a",
+            &["b"],
+            &mixed,
+            Some("draw quantiles"),
+            Some("m"),
+        ));
         assert!(spec
             .notes
             .iter()
@@ -618,15 +597,15 @@ mod tests {
             reference: point(0.0, None, Some((-1.0, 1.0))),
             candidates: vec![Some(point(0.5, None, None))],
         }];
-        let spec = estimate_differences("a", &["b"], &rows, None, None);
+        let spec = crate::flat(&estimate_differences("a", &["b"], &rows, None, None));
         assert!(spec.series[1].points.is_empty());
         assert!(spec
             .notes
             .iter()
             .any(|n| n == "not estimated by b: Z: reference estimate is 0"));
-        let empty = information_spectrum(&[], 1e-10);
+        let empty = crate::flat(&information_spectrum(&[], 1e-10));
         assert_eq!(empty.title, "metric spectrum");
-        let negative = information_spectrum(
+        let negative = crate::flat(&information_spectrum(
             &[SpectrumRun {
                 name: "n".into(),
                 operator: "o".into(),
@@ -636,7 +615,7 @@ mod tests {
                 outcome: "regularized_indefinite".into(),
             }],
             1e-10,
-        );
+        ));
         assert!(negative
             .notes
             .iter()
@@ -663,9 +642,8 @@ mod tests {
                 outcome: "positive_definite".into(),
             },
         ];
-        let spec = information_spectrum(&runs, 1e-10);
-        assert_eq!(spec.kind, PlotKind::Spectrum);
-        assert_eq!(spec.y.scale, AxisScale::Log10);
+        let spec = crate::flat(&information_spectrum(&runs, 1e-10));
+        assert_eq!(spec.y.scale, crate::v1alpha1::AxisScale::Log10);
         assert_eq!(spec.series[0].points[0].y, 100.0);
         assert_eq!(spec.series[1].role, SeriesRole::Other);
         assert_eq!(spec.series[1].points[0].y, 1e-8);
@@ -703,7 +681,12 @@ mod tests {
                 status: "no observations".into(),
             },
         ];
-        let spec = subject_term_differences("LaplaceContinuous", "a", "b", &rows);
+        let spec = crate::flat(&subject_term_differences(
+            "LaplaceContinuous",
+            "a",
+            "b",
+            &rows,
+        ));
         assert_eq!(spec.series.len(), 3);
         assert_eq!(spec.series[0].labels[0], "s3: +2.0000");
         assert_eq!(spec.series[1].role, SeriesRole::Failed);

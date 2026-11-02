@@ -281,12 +281,16 @@ impl ModelCommand {
 
 /// What a command's stdout is, for a binding (issue #59): `model` for an editing arm of
 /// `mantra model`, whose report names the package it wrote and which R wraps as a model it can
-/// pass on; `text` for `model show`, whose default output is not JSON; `report` for everything
+/// pass on; `text` for `model show`, whose default output is not JSON; `file` for `plot render`,
+/// which writes the file `--output` names and prints its record; `report` for everything
 /// else, one JSON document.
 pub fn result_kind(command: &str) -> &'static str {
     match command {
         "model show" => "text",
         "model check" | "model kinds" | "model templates" => "report",
+        // `plot render` writes the image it is given with `--output` and prints its rendering
+        // record (issue #87): `--output` is not the report's destination.
+        "plot render" => "file",
         name if name.starts_with("model ") => "model",
         _ => "report",
     }

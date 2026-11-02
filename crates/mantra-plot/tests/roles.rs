@@ -3,7 +3,8 @@
 
 use mantra_data::{DoseAdministration, EventKind, EventRecord};
 use mantra_plot::timeline::{event_timeline, observations_vs_time};
-use mantra_plot::{Axis, PlotKind, PlotSpec, Point, SeriesRole};
+use mantra_plot::v1alpha1::{Axis, PlotKind, PlotSpec, Point};
+use mantra_plot::SeriesRole;
 use mantra_types::SubjectId;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -12,24 +13,7 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-const ROLES: [SeriesRole; 16] = [
-    SeriesRole::Observed,
-    SeriesRole::Predicted,
-    SeriesRole::PopulationPredicted,
-    SeriesRole::Censored,
-    SeriesRole::Excluded,
-    SeriesRole::Missing,
-    SeriesRole::Aggregate,
-    SeriesRole::Dose,
-    SeriesRole::Reset,
-    SeriesRole::Event,
-    SeriesRole::Iteration,
-    SeriesRole::RejectedIteration,
-    SeriesRole::Eigenvalue,
-    SeriesRole::Failed,
-    SeriesRole::Estimate,
-    SeriesRole::Other,
-];
+const ROLES: [SeriesRole; 22] = SeriesRole::ALL;
 
 #[test]
 fn every_role_has_a_glyph_an_ascii_stand_in_and_a_word() {
@@ -63,10 +47,10 @@ fn a_spec_knows_its_bounds_and_point_count_and_skips_non_finite_points() {
     let mut spec = PlotSpec::new("t", PlotKind::Scatter, Axis::new("x"), Axis::new("y"));
     assert!(spec.bounds().is_none());
     assert_eq!(spec.point_count(), 0);
-    let mut series = mantra_plot::Series {
+    let mut series = mantra_plot::v1alpha1::Series {
         name: "s".into(),
         role: SeriesRole::Other,
-        marker: mantra_plot::Marker::Point,
+        marker: mantra_plot::v1alpha1::Marker::Point,
         points: vec![
             Point { x: 1.0, y: 5.0 },
             Point { x: 3.0, y: -2.0 },
@@ -211,7 +195,7 @@ fn the_timeline_places_every_record_kind_in_its_own_role_and_reads_each_plotted_
             },
         ),
     ];
-    let timeline = event_timeline(&document, None);
+    let timeline = mantra_plot::flat(&event_timeline(&document, None));
     let roles: Vec<SeriesRole> = timeline.series.iter().map(|s| s.role).collect();
     for role in [
         SeriesRole::Dose,
@@ -225,8 +209,8 @@ fn the_timeline_places_every_record_kind_in_its_own_role_and_reads_each_plotted_
     ] {
         assert!(roles.contains(&role), "{role:?} missing from {roles:?}");
     }
-    let observations = observations_vs_time(&document, Some("a"));
+    let observations = mantra_plot::flat(&observations_vs_time(&document, Some("a")));
     assert!(observations.point_count() >= 3);
-    let none = observations_vs_time(&document, Some("nobody"));
+    let none = mantra_plot::flat(&observations_vs_time(&document, Some("nobody")));
     assert_eq!(none.point_count(), 0);
 }

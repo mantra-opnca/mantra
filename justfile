@@ -1747,11 +1747,27 @@ validation-serial:
     ./target/release/mantra objective-decomposition validation/multi_endpoint_likelihood_contributions/reports/fit.json --against validation/multi_endpoint_likelihood_contributions/reports/truth_evaluation.json --format json --subjects 0 --output validation/multi_endpoint_likelihood_contributions/reports/comparison_report.json
     ./target/release/examples/objective_decomposition_evidence .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/objective_decomposition_evidence.py .
+    python3 validation/scripts/plotting_evidence.py .
     python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/evidence_age.py . --record-validation
     python3 validation/scripts/compare_validation_reports.py . --gate
 
+
+# Plot specification and renderer evidence (issue #87, validation/plotting/README.md): every
+# `mantra plot` builder from committed artifacts, rendered as SVG and PNG under the three built-in
+# themes twice, bytes compared. A few seconds; part of `just validation`.
+plotting-evidence:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/plotting_evidence.py .
+    python3 validation/scripts/render_plotting.py .
+
+# The plotters comparison of issue #87: the same figure through plotters' SVG and bitmap backends
+# (validation/plotting/plotters_spike, outside the workspace), measured for byte reproducibility,
+# accessible metadata and DPI. On demand: plotters is evidence, not a dependency.
+plotting-plotters-spike:
+    python3 validation/scripts/plotters_spike.py .
+    python3 validation/scripts/render_plotting.py .
 
 # Issue #93's population-level recovery check (K/KTR/N recovery for Savic transit into
 # generic_ode): a real 30-subject cohort fit plus a naive (N-fixed-at-1) control, checked against

@@ -10,9 +10,11 @@ publish.workspace = true
 [dependencies]
 mantra-data = { path = "../mantra-data" }
 mantra-engine = { path = "../mantra-engine" }
+mantra-plot-spec = { path = "../mantra-plot-spec" }
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+mantra-plot-render = { path = "../mantra-plot-render" }
 mantra-types = { path = "../mantra-types" }

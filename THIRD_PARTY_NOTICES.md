@@ -21,3 +21,18 @@ The engine treats `mol` as dimensionless, as UCUM does. MANTRA keeps amount of s
 dimension with a small tokenizer of its own over the already-validated code (`mantra_types::units`);
 a native amount-of-substance dimension in the engine would remove it. No upstream request has been
 filed.
+
+## DejaVu Sans (Bitstream Vera licence and public domain)
+
+`crates/mantra-plot-render/fonts/DejaVuSans.ttf` and `DejaVuSans-Bold.ttf` are bundled into the
+plot renderer (issue #87) so that a rendered PNG never depends on the fonts installed where it runs.
+They are the files matplotlib ships. DejaVu fonts are (c) Bitstream (Bitstream Vera Fonts copyright),
+with DejaVu changes in the public domain and glyphs imported from Arev fonts (c) Tavmjong Bah; the full
+licence is `crates/mantra-plot-render/fonts/LICENSE_DEJAVU`, which travels with the fonts.
+
+## The SVG rasterizer (resvg and its dependencies)
+
+The plot renderer rasterizes its SVG with `resvg` and `usvg` (Apache-2.0 OR MIT), `tiny-skia`
+(BSD-3-Clause), `fontdb` and `harfrust` (MIT), `ttf-parser`, `skrifa`, `read-fonts`, `png`, `kurbo`
+and `svgtypes` (MIT OR Apache-2.0). Plotters (MIT) is not a dependency: it is measured in
+`validation/plotting/plotters_spike`, a package outside the workspace.

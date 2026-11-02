@@ -11,7 +11,9 @@ step receipt; `validation/project/fixtures/`; the step analysis request of issue
 of issue #290: the comparison, the decision, the run table and the project archive; and the worked
 example's records: the data correction, the staleness report and the lineage; and the garbage
 collection report), the job records (issue
-#189: request, supervisor, exit), the plot specification, and the model screening request,
+#189: request, supervisor, exit), the plot specification (`mantra.plot-spec/v1alpha2`; v1alpha1 is a
+read-only migration input), the plot theme and the plot rendering record (issue #87;
+`validation/plotting/fixtures/`), and the model screening request,
 mechanism catalog, candidate graph and report (issue #50; `fixtures/screening/`,
 `crates/mantra-screening/catalog/v1.json`), and the covariate screening request and report
 (issue #85; `fixtures/screening/wt_covariates.*`), and the FREM construction request and report,

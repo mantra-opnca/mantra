@@ -1,0 +1,21 @@
+[package]
+name = "mantra-plot-render"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# Draws a `mantra.plot-spec/v1alpha2` figure as SVG and PNG (issue #87). It depends on the spec
+# only: never on a model, engine or builder crate.
+[dependencies]
+libm.workspace = true
+mantra-plot-spec = { path = "../mantra-plot-spec" }
+resvg = { version = "0.49", default-features = false, features = ["text"] }
+png = "0.18"
+serde_json.workspace = true
+ttf-parser = "0.25"
+
+[dev-dependencies]
+png = "0.18"

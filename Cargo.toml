@@ -21,6 +21,8 @@ members = [
   "crates/mantra-interop",
   "crates/mantra-jobs",
   "crates/mantra-plot",
+  "crates/mantra-plot-spec",
+  "crates/mantra-plot-render",
   "crates/mantra-project",
   "crates/mantra-screening",
   "crates/mantra-tui",

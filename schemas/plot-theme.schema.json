@@ -1,0 +1,549 @@
+{
+  "$defs": {
+    "Colors": {
+      "additionalProperties": false,
+      "description": "Colours as `#rrggbb`.",
+      "properties": {
+        "axis": {
+          "type": "string"
+        },
+        "background": {
+          "type": "string"
+        },
+        "footer": {
+          "type": "string"
+        },
+        "grid": {
+          "type": "string"
+        },
+        "muted": {
+          "type": "string"
+        },
+        "panel": {
+          "type": "string"
+        },
+        "strip_background": {
+          "type": "string"
+        },
+        "strip_text": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "watermark": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "background",
+        "panel",
+        "text",
+        "muted",
+        "axis",
+        "grid",
+        "strip_background",
+        "strip_text",
+        "footer",
+        "watermark"
+      ],
+      "type": "object"
+    },
+    "Dash": {
+      "enum": [
+        "solid",
+        "dashed",
+        "dotted",
+        "dash_dot"
+      ],
+      "type": "string"
+    },
+    "Footer": {
+      "additionalProperties": false,
+      "properties": {
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/FooterField"
+          },
+          "type": "array"
+        },
+        "separator": {
+          "type": "string"
+        },
+        "visible": {
+          "description": "Hiding the caption never removes the machine-readable provenance.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "visible",
+        "fields",
+        "separator"
+      ],
+      "type": "object"
+    },
+    "FooterField": {
+      "description": "A field of the footer caption, in the order the theme lists them.",
+      "oneOf": [
+        {
+          "const": "title",
+          "description": "The figure's title and analysis.",
+          "type": "string"
+        },
+        {
+          "const": "model",
+          "description": "The model id and a short semantic-hash prefix.",
+          "type": "string"
+        },
+        {
+          "const": "run",
+          "description": "The run, bundle or attempt id.",
+          "type": "string"
+        },
+        {
+          "const": "revision",
+          "description": "The project revision.",
+          "type": "string"
+        },
+        {
+          "const": "endpoint",
+          "description": "The endpoint, stratum or subject shown.",
+          "type": "string"
+        },
+        {
+          "const": "objective",
+          "description": "The objective or simulation definition.",
+          "type": "string"
+        },
+        {
+          "const": "status",
+          "description": "The figure's lifecycle status.",
+          "type": "string"
+        },
+        {
+          "const": "figure_id",
+          "description": "The short figure id that resolves to its manifest.",
+          "type": "string"
+        },
+        {
+          "const": "software",
+          "description": "The software that drew it.",
+          "type": "string"
+        }
+      ]
+    },
+    "LegendPosition": {
+      "enum": [
+        "right",
+        "bottom",
+        "hidden"
+      ],
+      "type": "string"
+    },
+    "Lines": {
+      "additionalProperties": false,
+      "properties": {
+        "axis": {
+          "format": "double",
+          "type": "number"
+        },
+        "data": {
+          "format": "double",
+          "type": "number"
+        },
+        "grid": {
+          "format": "double",
+          "type": "number"
+        },
+        "interval": {
+          "format": "double",
+          "type": "number"
+        },
+        "reference": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "axis",
+        "grid",
+        "data",
+        "reference",
+        "interval"
+      ],
+      "type": "object"
+    },
+    "MarkerShape": {
+      "oneOf": [
+        {
+          "enum": [
+            "circle",
+            "triangle",
+            "square",
+            "diamond",
+            "cross",
+            "plus",
+            "filled_diamond",
+            "filled_triangle",
+            "filled_square"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "arrow",
+          "description": "An upward arrow (a dose).",
+          "type": "string"
+        },
+        {
+          "const": "disc",
+          "description": "A filled shape of the same outline as `circle`.",
+          "type": "string"
+        },
+        {
+          "const": "ring",
+          "description": "A ring inside a ring (a covariate measurement).",
+          "type": "string"
+        },
+        {
+          "const": "none",
+          "description": "No mark: a role drawn only as a line.",
+          "type": "string"
+        }
+      ]
+    },
+    "Palettes": {
+      "additionalProperties": false,
+      "properties": {
+        "diverging": {
+          "description": "Low through midpoint to high.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "qualitative": {
+          "description": "Categorical colours; a role names one by index.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "sequential": {
+          "description": "Low to high, for a tile's value.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "qualitative",
+        "sequential",
+        "diverging"
+      ],
+      "type": "object"
+    },
+    "RoleStyle": {
+      "additionalProperties": false,
+      "description": "How a role is drawn: a palette colour, a marker shape and a line dash, so no role is told\napart by colour alone.",
+      "properties": {
+        "color": {
+          "description": "An index into the qualitative palette.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "dash": {
+          "$ref": "#/$defs/Dash"
+        },
+        "opacity": {
+          "description": "In (0, 1].",
+          "format": "double",
+          "type": "number"
+        },
+        "role": {
+          "$ref": "#/$defs/SeriesRole"
+        },
+        "shape": {
+          "$ref": "#/$defs/MarkerShape"
+        }
+      },
+      "required": [
+        "role",
+        "color",
+        "shape",
+        "dash",
+        "opacity"
+      ],
+      "type": "object"
+    },
+    "SeriesRole": {
+      "description": "What a series or layer stands for. A renderer maps the role to one glyph everywhere: `↑`\ndose, `○` observed, `△` censored, `✕` excluded, `□` missing, `◇` aggregate.",
+      "oneOf": [
+        {
+          "enum": [
+            "observed",
+            "censored",
+            "excluded",
+            "missing",
+            "aggregate",
+            "dose",
+            "reset",
+            "iteration",
+            "eigenvalue",
+            "other"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "predicted",
+          "description": "An individual prediction (at the subject's conditional mode).",
+          "type": "string"
+        },
+        {
+          "const": "population_predicted",
+          "description": "A population prediction (random effects at their prior mean).",
+          "type": "string"
+        },
+        {
+          "const": "event",
+          "description": "A series event or covariate value: no state action.",
+          "type": "string"
+        },
+        {
+          "const": "covariate_measurement",
+          "description": "A measurement of a covariate process (issue #212), observed or a named missing one.",
+          "type": "string"
+        },
+        {
+          "const": "rejected_iteration",
+          "description": "An iteration whose step was rejected.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "A subject whose evaluation failed: in the denominator, with no value.",
+          "type": "string"
+        },
+        {
+          "const": "estimate",
+          "description": "A parameter estimate (a comparison's candidate beside its reference).",
+          "type": "string"
+        },
+        {
+          "const": "simulated",
+          "description": "A simulated observation or trajectory (a replicate of the design).",
+          "type": "string"
+        },
+        {
+          "const": "observed_statistic",
+          "description": "A statistic of the observed records (a VPC's observed quantile in a bin).",
+          "type": "string"
+        },
+        {
+          "const": "simulated_statistic",
+          "description": "A statistic of simulated replicates (a VPC's simulated quantile, its interval).",
+          "type": "string"
+        },
+        {
+          "const": "reference",
+          "description": "A reference mark: a zero, identity or declared line, never data.",
+          "type": "string"
+        },
+        {
+          "const": "distribution",
+          "description": "A distribution summary (a histogram, density, box or violin).",
+          "type": "string"
+        }
+      ]
+    },
+    "Spacing": {
+      "additionalProperties": false,
+      "properties": {
+        "legend_gap": {
+          "format": "double",
+          "type": "number"
+        },
+        "margin": {
+          "description": "Around the whole figure, in CSS pixels.",
+          "format": "double",
+          "type": "number"
+        },
+        "marker_size": {
+          "format": "double",
+          "type": "number"
+        },
+        "panel_gap": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "margin",
+        "panel_gap",
+        "legend_gap",
+        "marker_size"
+      ],
+      "type": "object"
+    },
+    "Typography": {
+      "additionalProperties": false,
+      "properties": {
+        "axis_title": {
+          "format": "double",
+          "type": "number"
+        },
+        "fallback": {
+          "description": "Families an SVG viewer may fall back to.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "family": {
+          "description": "The family written into an SVG; the rasterizer uses the bundled font of that name.",
+          "type": "string"
+        },
+        "footer": {
+          "format": "double",
+          "type": "number"
+        },
+        "legend": {
+          "format": "double",
+          "type": "number"
+        },
+        "note": {
+          "format": "double",
+          "type": "number"
+        },
+        "strip": {
+          "format": "double",
+          "type": "number"
+        },
+        "tick": {
+          "format": "double",
+          "type": "number"
+        },
+        "title": {
+          "description": "Sizes in CSS pixels.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "family",
+        "fallback",
+        "title",
+        "axis_title",
+        "tick",
+        "legend",
+        "strip",
+        "note",
+        "footer"
+      ],
+      "type": "object"
+    },
+    "Watermark": {
+      "additionalProperties": false,
+      "properties": {
+        "angle": {
+          "description": "Degrees, counter-clockwise.",
+          "format": "double",
+          "type": "number"
+        },
+        "opacity": {
+          "description": "In [0, 1].",
+          "format": "double",
+          "type": "number"
+        },
+        "size": {
+          "format": "double",
+          "type": "number"
+        },
+        "text": {
+          "description": "The text, where one is drawn; a lifecycle state supplies it otherwise.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "visible": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "visible",
+        "opacity",
+        "angle",
+        "size"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.plot-theme/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "colors": {
+      "$ref": "#/$defs/Colors"
+    },
+    "footer": {
+      "$ref": "#/$defs/Footer"
+    },
+    "interval_opacity": {
+      "description": "The ribbon fill's opacity.",
+      "format": "double",
+      "type": "number"
+    },
+    "legend": {
+      "$ref": "#/$defs/LegendPosition"
+    },
+    "lines": {
+      "$ref": "#/$defs/Lines"
+    },
+    "major_grid": {
+      "type": "boolean"
+    },
+    "name": {
+      "type": "string"
+    },
+    "palette": {
+      "$ref": "#/$defs/Palettes"
+    },
+    "roles": {
+      "items": {
+        "$ref": "#/$defs/RoleStyle"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.plot-theme/v1alpha1"
+    },
+    "spacing": {
+      "$ref": "#/$defs/Spacing"
+    },
+    "typography": {
+      "$ref": "#/$defs/Typography"
+    },
+    "watermark": {
+      "$ref": "#/$defs/Watermark"
+    }
+  },
+  "required": [
+    "schema_version",
+    "name",
+    "typography",
+    "colors",
+    "palette",
+    "lines",
+    "spacing",
+    "major_grid",
+    "interval_opacity",
+    "legend",
+    "roles",
+    "footer",
+    "watermark"
+  ],
+  "title": "MANTRA plot theme",
+  "type": "object"
+}

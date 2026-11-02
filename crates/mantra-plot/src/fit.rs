@@ -2,7 +2,7 @@
 //! observations beside its individual prediction. The fit result has no schema of its own, so
 //! the inputs here are the few fields the plots read, filled by whoever parsed the result.
 
-use crate::{Axis, Marker, PlotKind, PlotSpec, Point, Series, SeriesRole};
+use crate::{builder, Figure, Geom, RecordIdentity, Scale, SeriesData, SeriesRole};
 
 /// One outer iteration of a fit, as the trace stores it.
 #[derive(Debug, Clone, PartialEq)]
@@ -34,6 +34,34 @@ pub struct PredictedPoint {
     pub source_row: Option<u64>,
 }
 
+/// The outer iterations a fit result (`estimates.json`) stores, read from its JSON: each one's
+/// `iteration`, `objective`, `gradient_norm` and `rejection_reason`. `None` where the result
+/// holds no `iterations` array.
+pub fn trace_of_result(result: &serde_json::Value) -> Option<Vec<TraceIteration>> {
+    let iterations = result.get("iterations")?.as_array()?;
+    Some(
+        iterations
+            .iter()
+            .map(|it| TraceIteration {
+                iteration: it.get("iteration").and_then(|v| v.as_u64()).unwrap_or(0),
+                objective: it
+                    .get("objective")
+                    .and_then(|v| v.as_f64())
+                    .unwrap_or(f64::NAN),
+                gradient_norm: it
+                    .get("gradient_norm")
+                    .and_then(|v| v.as_f64())
+                    .unwrap_or(f64::NAN),
+                rejection: match it.get("rejection_reason") {
+                    None | Some(serde_json::Value::Null) => None,
+                    Some(serde_json::Value::String(s)) => Some(s.clone()),
+                    Some(other) => Some(other.to_string()),
+                },
+            })
+            .collect(),
+    )
+}
+
 /// The role a record state's observation is drawn under.
 pub fn role_of_state(state: &str) -> SeriesRole {
     match state {
@@ -48,75 +76,49 @@ pub fn role_of_state(state: &str) -> SeriesRole {
 
 /// Objective and gradient norm per outer iteration, each a line, rejected steps as points
 /// labelled with the rejection's name.
-pub fn fit_trace(title: &str, iterations: &[TraceIteration]) -> PlotSpec {
-    let mut spec = PlotSpec::new(
+pub fn fit_trace(title: &str, iterations: &[TraceIteration]) -> Figure {
+    let mut figure = Figure::new(
         title,
-        PlotKind::Line,
-        Axis::new("iteration"),
-        Axis::new("value"),
+        Scale::continuous("iteration"),
+        Scale::continuous("value"),
     );
-    let mut objective = Series {
-        name: "objective".into(),
-        role: SeriesRole::Iteration,
-        marker: Marker::Line,
-        points: Vec::new(),
-        labels: Vec::new(),
-        uncertainty: None,
-    };
-    let mut gradient = Series {
-        name: "gradient norm".into(),
-        role: SeriesRole::Other,
-        marker: Marker::Line,
-        points: Vec::new(),
-        labels: Vec::new(),
-        uncertainty: None,
-    };
-    let mut rejected = Series {
-        name: "rejected step".into(),
-        role: SeriesRole::RejectedIteration,
-        marker: Marker::Point,
-        points: Vec::new(),
-        labels: Vec::new(),
-        uncertainty: None,
-    };
+    builder::stamp(&mut figure, "fit_trace");
+    let mut objective = SeriesData::new("objective", SeriesRole::Iteration, Geom::Line);
+    let mut gradient = SeriesData::new("gradient norm", SeriesRole::Other, Geom::Line);
+    let mut rejected = SeriesData::new("rejected step", SeriesRole::RejectedIteration, Geom::Point);
     for it in iterations {
         let x = it.iteration as f64;
-        objective.points.push(Point { x, y: it.objective });
-        objective.labels.push(format!("iteration {}", it.iteration));
-        gradient.points.push(Point {
-            x,
-            y: it.gradient_norm,
-        });
+        objective.push_labeled(x, it.objective, format!("iteration {}", it.iteration));
+        gradient.push(x, it.gradient_norm);
         if let Some(rejection) = &it.rejection {
-            rejected.points.push(Point { x, y: it.objective });
-            rejected.labels.push(rejection.clone());
+            rejected.push_labeled(x, it.objective, rejection.clone());
         }
     }
     for series in [objective, gradient, rejected] {
-        if !series.points.is_empty() {
-            spec.series.push(series);
+        if !series.is_empty() {
+            figure.push_series(series);
         }
     }
-    spec
+    figure
 }
 
 /// The observations of `subject` (or of every subject) by their record state, and the
 /// selected subject's individual prediction as a line, with its population prediction as a
 /// second line where the points carry one (a note says so where none does). With no subject
-/// selected neither prediction is drawn and the spec says so; a record with no observation is
+/// selected neither prediction is drawn and the figure says so; a record with no observation is
 /// counted.
 pub fn observations_with_predictions(
     title: &str,
     subjects: &[SubjectPredictions],
     subject: Option<&str>,
-) -> PlotSpec {
-    let mut spec = PlotSpec::new(
+) -> Figure {
+    let mut figure = Figure::new(
         title,
-        PlotKind::Scatter,
-        Axis::new("Time"),
-        Axis::new("Observation"),
+        Scale::continuous("Time"),
+        Scale::continuous("Observation"),
     );
-    spec.provenance.subject = subject.map(str::to_string);
+    builder::stamp(&mut figure, "observations_with_predictions");
+    figure.provenance.subject = subject.map(str::to_string);
     let chosen: Vec<&SubjectPredictions> = subjects
         .iter()
         .filter(|s| subject.is_none_or(|id| s.subject == id))
@@ -128,14 +130,7 @@ pub fn observations_with_predictions(
         SeriesRole::Aggregate,
         SeriesRole::Excluded,
     ] {
-        let mut series = Series {
-            name: role.word().to_string(),
-            role,
-            marker: Marker::Point,
-            points: Vec::new(),
-            labels: Vec::new(),
-            uncertainty: None,
-        };
+        let mut series = SeriesData::new(role.word(), role, Geom::Point);
         for s in &chosen {
             for p in s
                 .points
@@ -143,20 +138,22 @@ pub fn observations_with_predictions(
                 .filter(|p| role_of_state(&p.record_state) == role)
             {
                 match p.observation {
-                    Some(y) => {
-                        series.points.push(Point { x: p.time, y });
-                        series.labels.push(format!(
-                            "{} row {}",
-                            s.subject,
-                            p.source_row.unwrap_or(0)
-                        ));
-                    }
+                    Some(y) => series.push_record(
+                        p.time,
+                        y,
+                        format!("{} row {}", s.subject, p.source_row.unwrap_or(0)),
+                        RecordIdentity {
+                            subject: Some(s.subject.clone()),
+                            source_row: p.source_row,
+                            ..RecordIdentity::default()
+                        },
+                    ),
                     None => without_value += 1,
                 }
             }
         }
-        if !series.points.is_empty() {
-            spec.series.push(series);
+        if !series.is_empty() {
+            figure.push_series(series);
         }
     }
     let missing: usize = chosen
@@ -165,57 +162,72 @@ pub fn observations_with_predictions(
         .filter(|p| p.record_state == "missing")
         .count();
     if missing > 0 {
-        spec.notes
+        figure
+            .notes
             .push(format!("{missing} missing records are not drawn"));
     }
     if without_value > 0 {
-        spec.notes.push(format!(
+        figure.notes.push(format!(
             "{without_value} observation-class records have no value to draw"
         ));
     }
-    let mut predicted = Series {
-        name: SeriesRole::Predicted.word().into(),
-        role: SeriesRole::Predicted,
-        marker: Marker::Line,
-        points: Vec::new(),
-        labels: Vec::new(),
-        uncertainty: None,
-    };
-    let mut population = Series {
-        name: SeriesRole::PopulationPredicted.word().into(),
-        role: SeriesRole::PopulationPredicted,
-        marker: Marker::Line,
-        points: Vec::new(),
-        labels: Vec::new(),
-        uncertainty: None,
-    };
+    let mut predicted = SeriesData::new(
+        SeriesRole::Predicted.word(),
+        SeriesRole::Predicted,
+        Geom::Line,
+    );
+    let mut population = SeriesData::new(
+        SeriesRole::PopulationPredicted.word(),
+        SeriesRole::PopulationPredicted,
+        Geom::Line,
+    );
     for s in &chosen {
         for p in &s.points {
-            predicted.points.push(Point {
-                x: p.time,
-                y: p.prediction,
-            });
+            predicted.push(p.time, p.prediction);
             if let Some(y) = p.population_prediction {
-                population.points.push(Point { x: p.time, y });
+                population.push(p.time, y);
             }
         }
     }
-    if !predicted.points.is_empty() {
+    if !predicted.is_empty() {
         if subject.is_some() {
-            spec.series.push(predicted);
-            if population.points.is_empty() {
-                spec.notes.push(
+            figure.push_series(predicted);
+            if population.is_empty() {
+                figure.notes.push(
                     "no population prediction: the artifact has no diagnostics report".into(),
                 );
             } else {
-                spec.series.push(population);
+                figure.push_series(population);
             }
         } else {
-            spec.notes
+            figure
+                .notes
                 .push("select a subject to draw its predictions".into());
         }
     }
-    spec
+    figure
+}
+
+/// `base` (a document's own observations) with the individual and population prediction layers
+/// of `fitted` drawn over it, and `fitted`'s notes about those predictions; the title is
+/// `fitted`'s. The predictions keep their own tables and roles.
+pub fn overlay_predictions(mut base: Figure, fitted: &Figure) -> Figure {
+    for layer in &fitted.layers {
+        if matches!(
+            layer.role,
+            SeriesRole::Predicted | SeriesRole::PopulationPredicted
+        ) {
+            base.adopt_layer(fitted, &layer.id);
+        }
+    }
+    for note in &fitted.notes {
+        if note.contains("select a subject") || note.contains("population prediction") {
+            base.notes.push(note.clone());
+        }
+    }
+    base.title = fitted.title.clone();
+    builder::stamp(&mut base, "observations_with_predictions");
+    base
 }
 
 #[cfg(test)]
@@ -238,12 +250,12 @@ mod tests {
                 rejection: Some("insufficient decrease".into()),
             },
         ];
-        let spec = fit_trace("trace", &iterations);
+        let spec = crate::flat(&fit_trace("trace", &iterations));
         assert_eq!(spec.series.len(), 3);
         let rejected = &spec.series[2];
         assert_eq!(rejected.role, SeriesRole::RejectedIteration);
         assert_eq!(rejected.labels, ["insufficient decrease"]);
-        assert_eq!(fit_trace("empty", &[]).series.len(), 0);
+        assert_eq!(crate::flat(&fit_trace("empty", &[])).series.len(), 0);
     }
 
     #[test]
@@ -277,11 +289,11 @@ mod tests {
                 },
             ],
         }];
-        let all = observations_with_predictions("obs", &subjects, None);
+        let all = crate::flat(&observations_with_predictions("obs", &subjects, None));
         assert!(all.series.iter().all(|s| s.role != SeriesRole::Predicted));
         assert!(all.notes.iter().any(|n| n.contains("select a subject")));
         assert!(all.notes.iter().any(|n| n.starts_with("1 missing")));
-        let one = observations_with_predictions("obs", &subjects, Some("a"));
+        let one = crate::flat(&observations_with_predictions("obs", &subjects, Some("a")));
         let roles: Vec<SeriesRole> = one.series.iter().map(|s| s.role).collect();
         assert_eq!(
             roles,
@@ -302,9 +314,11 @@ mod tests {
             .notes
             .iter()
             .any(|n| n.contains("no population prediction")));
-        assert!(observations_with_predictions("obs", &subjects, Some("b"))
-            .series
-            .is_empty());
+        assert!(
+            crate::flat(&observations_with_predictions("obs", &subjects, Some("b")))
+                .series
+                .is_empty()
+        );
     }
 
     #[test]
@@ -334,7 +348,7 @@ mod tests {
                 },
             ],
         }];
-        let spec = observations_with_predictions("obs", &subjects, Some("a"));
+        let spec = crate::flat(&observations_with_predictions("obs", &subjects, Some("a")));
         assert!(spec
             .notes
             .iter()

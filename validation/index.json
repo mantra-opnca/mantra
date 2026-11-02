@@ -738,6 +738,12 @@
     "runs": "`just pediatric-ads` (smoke tier, run by `just validation`); on demand `just pediatric-ads-full` (30,000 children, 500 trials) and `just pediatric-ads-combined-error` (issue #233)"
   },
   {
+    "dir": "plotting",
+    "evidence": "The plot specification `mantra.plot-spec/v1alpha2`, its builders and the SVG/PNG renderer (issue #87, slice 1): every `mantra plot` builder from committed artifacts, valid against the specification, rendered under the light, dark and print themes as SVG and PNG, each byte-identical on a second render, the rendering record naming the file's digest; the v1alpha1 migration; the plotters comparison; a gallery.",
+    "tier": "every commit",
+    "runs": "`just validation` (`validation/scripts/plotting_evidence.py`); `just plotting-evidence`; the plotters comparison on demand (`just plotting-plotters-spike`); terminal/SVG parity and renderer tests every commit (`cargo test -p mantra-plot --test parity`, `-p mantra-plot-render`, `-p mantra-plot-spec`)"
+  },
+  {
     "dir": "population",
     "evidence": "`LaplaceContinuous` population objective: eta modes, Hessian status, Laplace decomposition and subject-order reduction invariance; the damped-Newton vs Fisher-scoring runtime note (`optimizer_runtime.md`).",
     "tier": "tests",

@@ -60,7 +60,7 @@ fn a_covariate_measurement_has_its_own_lane_glyph_and_ascii_stand_in() {
             },
         ),
     ];
-    let spec = event_timeline(&document, None);
+    let spec = mantra_plot::flat(&event_timeline(&document, None));
     let roles: Vec<SeriesRole> = spec.series.iter().map(|s| s.role).collect();
     assert_eq!(
         roles,
@@ -101,7 +101,13 @@ fn a_candidate_estimate_that_is_not_finite_is_not_drawn() {
             candidates: vec![Some(point(11.0))],
         },
     ];
-    let spec = estimate_differences("a", &["b"], &rows, None, Some("observed information"));
+    let spec = mantra_plot::flat(&estimate_differences(
+        "a",
+        &["b"],
+        &rows,
+        None,
+        Some("observed information"),
+    ));
     let candidate = spec.series.iter().find(|s| s.name == "b").unwrap();
     // Only V is drawn, two reference standard deviations to the right.
     assert_eq!(candidate.labels, ["V"]);
@@ -139,7 +145,13 @@ fn a_reference_estimate_that_is_not_finite_is_named_as_the_reason() {
             candidates: vec![Some(point(11.0))],
         },
     ];
-    let spec = estimate_differences("a", &["b"], &rows, None, Some("observed information"));
+    let spec = mantra_plot::flat(&estimate_differences(
+        "a",
+        &["b"],
+        &rows,
+        None,
+        Some("observed information"),
+    ));
     let candidate = spec.series.iter().find(|s| s.name == "b").unwrap();
     assert_eq!(candidate.labels, ["V"]);
     assert!(

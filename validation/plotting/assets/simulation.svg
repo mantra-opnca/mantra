@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="480" viewBox="0 0 720 480" role="img" aria-labelledby="figure-title figure-desc" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+  <title id="figure-title">Simulated observations (replicate 0)</title>
+  <desc id="figure-desc">Simulated observations (replicate 0). analysis simulated_observations. x: Time; y: Simulated observation. layers: observed (observed, point, 10 rows); censored (censored, point, 1 rows). notes: select a subject and a replicate to draw the prediction; 1 records have no simulated value to draw</desc>
+  <metadata id="mantra-provenance"><![CDATA[{"figure_digest":"sha256:fc1ec5367f06b03a8fec284a91cfb1ccc242562cfb249efa5714c38cf4639136","figure_id":null,"footer":"Simulated observations (replicate 0) [simulated_observations] · model oral-one-compartment 0b1283cddfbd","provenance":{"builder":{"name":"mantra-plot::simulated_observations","version":"0.1.0"},"model_id":"oral-one-compartment","model_semantic_hash":"0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285","sources":[{"digest":"sha256:c6b398618bb1c136321ac7e0720368d5fe798b1909897bb323429cc05456c849","kind":"simulation_report"}]},"rendered_notes":[],"renderer":{"name":"mantra-plot-render","version":"0.1.0"},"schema":"mantra.rendered-figure/v1alpha1","settings":{"dpi":192.0,"font":"DejaVu Sans","height":480.0,"width":720.0},"status":null,"theme":{"base":"light","digest":"sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976","name":"light","patches":[]}}]]></metadata>
+  <defs>
+    <clipPath id="clip-0"><rect x="46.68" y="41" width="558.33" height="337.6"/></clipPath>
+  </defs>
+  <rect x="0" y="0" width="720" height="480" fill="#FFFFFF"/>
+  <text x="14" y="27.92" font-size="15" fill="#1A1A1A" font-weight="bold">Simulated observations (replicate 0)</text>
+  <g id="panel-all" class="panel">
+    <rect x="46.68" y="41" width="558.33" height="337.6" fill="#FFFFFF"/>
+    <path d="M61.26 41 L61.26 378.6 M169.25 41 L169.25 378.6 M277.25 41 L277.25 378.6 M385.24 41 L385.24 378.6 M493.23 41 L493.23 378.6 M601.23 41 L601.23 378.6 M46.68 366.26 L605.01 366.26 M46.68 313.8 L605.01 313.8 M46.68 261.34 L605.01 261.34 M46.68 208.89 L605.01 208.89 M46.68 156.43 L605.01 156.43 M46.68 103.97 L605.01 103.97 M46.68 51.52 L605.01 51.52" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-all" class="data" clip-path="url(#clip-0)">
+      <g id="layer-l0-all" class="layer role-observed" data-layer="l0" data-table="t0">
+        <title>observed</title>
+        <path d="M 69.06 188.74 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="0"/>
+        <path d="M 79.86 56.35 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="1"/>
+        <path d="M 101.46 146.33 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="2"/>
+        <path d="M 144.65 195.93 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="3"/>
+        <path d="M 231.05 301.85 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="4"/>
+        <path d="M 69.06 163.1 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="5"/>
+        <path d="M 79.86 118.01 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="6"/>
+        <path d="M 101.46 137.53 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="7"/>
+        <path d="M 144.65 193.9 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="8"/>
+        <path d="M 231.05 317.32 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="9"/>
+      </g>
+      <g id="layer-l1-all" class="layer role-censored" data-layer="l1" data-table="t1">
+        <title>censored</title>
+        <path d="M579.63 359.95 L582.63 365.65 L576.63 365.65 Z" fill="none" stroke="#CA73A3" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="0"/>
+      </g>
+    </g>
+    <path d="M46.68 41 L46.68 378.6 L605.01 378.6" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="61.26" y="393.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
+    <text x="169.25" y="393.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">5</text>
+    <text x="277.25" y="393.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">10</text>
+    <text x="385.24" y="393.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">15</text>
+    <text x="493.23" y="393.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">20</text>
+    <text x="601.23" y="393.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">25</text>
+    <text x="39.68" y="369.67" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="39.68" y="317.21" font-size="10.5" fill="#1A1A1A" text-anchor="end">1</text>
+    <text x="39.68" y="264.76" font-size="10.5" fill="#1A1A1A" text-anchor="end">2</text>
+    <text x="39.68" y="212.3" font-size="10.5" fill="#1A1A1A" text-anchor="end">3</text>
+    <text x="39.68" y="159.84" font-size="10.5" fill="#1A1A1A" text-anchor="end">4</text>
+    <text x="39.68" y="107.38" font-size="10.5" fill="#1A1A1A" text-anchor="end">5</text>
+    <text x="39.68" y="54.93" font-size="10.5" fill="#1A1A1A" text-anchor="end">6</text>
+    <path d="M61.26 378.6 L61.26 382.6 M169.25 378.6 L169.25 382.6 M277.25 378.6 L277.25 382.6 M385.24 378.6 L385.24 382.6 M493.23 378.6 L493.23 382.6 M601.23 378.6 L601.23 382.6 M42.68 366.26 L46.68 366.26 M42.68 313.8 L46.68 313.8 M42.68 261.34 L46.68 261.34 M42.68 208.89 L46.68 208.89 M42.68 156.43 L46.68 156.43 M42.68 103.97 L46.68 103.97 M42.68 51.52 L46.68 51.52" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+  </g>
+  <text x="325.84" y="411.39" font-size="12" fill="#1A1A1A" text-anchor="middle">Time</text>
+  <text x="25.14" y="209.8" font-size="12" fill="#1A1A1A" text-anchor="middle" transform="rotate(-90 25.14 209.8)">Simulated observation</text>
+  <g id="legend" class="legend">
+    <title>legend</title>
+    <path d="M 628.01 47.64 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="647.01" y="51.21" font-size="11" fill="#1A1A1A">observed</text>
+    <path d="M631.01 63.04 L634.01 68.74 L628.01 68.74 Z" fill="none" stroke="#CA73A3" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="647.01" y="69.91" font-size="11" fill="#1A1A1A">censored</text>
+  </g>
+  <g id="notes" class="notes">
+    <title>notes</title>
+    <text x="14" y="430.73" font-size="10" fill="#555555">select a subject and a replicate to draw the prediction</text>
+    <text x="14" y="444.23" font-size="10" fill="#555555">1 records have no simulated value to draw</text>
+  </g>
+  <g id="footer" class="footer">
+    <title>figure provenance</title>
+    <text x="14" y="462.2" font-size="9" fill="#555555">Simulated observations (replicate 0) [simulated_observations] · model oral-one-compartment 0b1283cddfbd</text>
+  </g>
+</svg>

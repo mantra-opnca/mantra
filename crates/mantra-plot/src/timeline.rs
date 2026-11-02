@@ -2,7 +2,7 @@
 //! time. Every record state keeps its own series; nothing is merged or dropped silently, and a
 //! record that has no value to plot is counted in the spec's notes.
 
-use crate::{Axis, Marker, PlotKind, PlotSpec, Point, Series, SeriesRole};
+use crate::{builder, Figure, Geom, RecordIdentity, Scale, SeriesData, SeriesRole};
 use mantra_data::{CanonicalEventDocument, EventKind, EventRecord};
 
 fn role_of(record: &EventRecord) -> SeriesRole {
@@ -66,69 +66,79 @@ fn selected<'a>(
         .filter(move |record| subject.is_none_or(|id| record.subject.0 == id))
 }
 
+fn identity(record: &EventRecord) -> RecordIdentity {
+    RecordIdentity {
+        subject: Some(record.subject.0.clone()),
+        source_row: Some(record.source_row as u64),
+        replicate: None,
+        endpoint: record.endpoint.as_ref().map(|e| e.0.clone()),
+    }
+}
+
+fn time_scale(document: &CanonicalEventDocument) -> Scale {
+    Scale::continuous("Time").with_unit(document.units.as_ref().map(|u| u.time.clone()))
+}
+
 /// Every record of `subject` (or of the document) as a marker on the time axis, one series per
-/// record state. The series are lanes: with `n` series present the `i`-th has `y = n - 1 - i`,
-/// so the dose lane is the top one, two states at one time never share a cell, and the y axis is
-/// the record state, not a quantity.
-pub fn event_timeline(document: &CanonicalEventDocument, subject: Option<&str>) -> PlotSpec {
-    let mut x = Axis::new("Time");
-    x.unit = document.units.as_ref().map(|u| u.time.clone());
+/// record state. The y axis is the record state, a discrete scale whose levels are the states
+/// present, the dose lane first (on top): two states at one time never share a lane, and the
+/// y axis is not a quantity.
+pub fn event_timeline(document: &CanonicalEventDocument, subject: Option<&str>) -> Figure {
     let title = match subject {
         Some(id) => format!("Event timeline (subject {id})"),
         None => "Event timeline".to_string(),
     };
-    let mut spec = PlotSpec::new(title, PlotKind::Timeline, x, Axis::new("record state"));
-    spec.provenance.subject = subject.map(str::to_string);
-    for role in TIMELINE_ROLES {
-        let mut series = Series {
-            name: role.word().to_string(),
-            role,
-            marker: if role == SeriesRole::Dose {
-                Marker::Tick
-            } else {
-                Marker::Point
-            },
-            points: Vec::new(),
-            labels: Vec::new(),
-            uncertainty: None,
+    let present: Vec<SeriesRole> = TIMELINE_ROLES
+        .into_iter()
+        .filter(|role| selected(document, subject).any(|r| role_of(r) == *role))
+        .collect();
+    let mut figure = Figure::new(
+        title,
+        time_scale(document),
+        Scale::Discrete {
+            label: "record state".into(),
+            levels: present.iter().map(|r| r.word().to_string()).collect(),
+        },
+    );
+    builder::stamp(&mut figure, "event_timeline");
+    figure.provenance.subject = subject.map(str::to_string);
+    for role in present {
+        let geom = if role == SeriesRole::Dose {
+            Geom::Tick
+        } else {
+            Geom::Point
         };
+        let mut series = SeriesData::new(role.word(), role, geom);
         for record in selected(document, subject).filter(|r| role_of(r) == role) {
-            series.points.push(Point {
-                x: record.time,
-                y: 0.0,
-            });
+            series.push_level(record.time, role.word());
+            let n = series.len();
+            series.labels.resize(n - 1, String::new());
             series
                 .labels
                 .push(format!("{} row {}", record.subject.0, record.source_row));
+            series.identity.push(identity(record));
         }
-        if !series.points.is_empty() {
-            spec.series.push(series);
-        }
+        figure.push_series(series);
     }
-    let lanes = spec.series.len();
-    for (i, series) in spec.series.iter_mut().enumerate() {
-        let y = (lanes - 1 - i) as f64;
-        for point in &mut series.points {
-            point.y = y;
-        }
-    }
-    spec
+    figure
 }
 
 /// Observation-class records of `subject` (or of the document) against time: observed values,
 /// censored records at their bounding limit, excluded records at the value they kept, aggregate
 /// summaries. Missing records and excluded records with no value are counted in the notes.
-pub fn observations_vs_time(document: &CanonicalEventDocument, subject: Option<&str>) -> PlotSpec {
-    let mut x = Axis::new("Time");
-    x.unit = document.units.as_ref().map(|u| u.time.clone());
-    let mut y = Axis::new("Observation");
-    y.unit = document.units.as_ref().map(|u| u.concentration.clone());
+pub fn observations_vs_time(document: &CanonicalEventDocument, subject: Option<&str>) -> Figure {
     let title = match subject {
         Some(id) => format!("Observations (subject {id})"),
         None => "Observations".to_string(),
     };
-    let mut spec = PlotSpec::new(title, PlotKind::Scatter, x, y);
-    spec.provenance.subject = subject.map(str::to_string);
+    let mut figure = Figure::new(
+        title,
+        time_scale(document),
+        Scale::continuous("Observation")
+            .with_unit(document.units.as_ref().map(|u| u.concentration.clone())),
+    );
+    builder::stamp(&mut figure, "observations_vs_time");
+    figure.provenance.subject = subject.map(str::to_string);
     let mut without_value = 0usize;
     let mut missing = 0usize;
     for role in [
@@ -137,30 +147,20 @@ pub fn observations_vs_time(document: &CanonicalEventDocument, subject: Option<&
         SeriesRole::Aggregate,
         SeriesRole::Excluded,
     ] {
-        let mut series = Series {
-            name: role.word().to_string(),
-            role,
-            marker: Marker::Point,
-            points: Vec::new(),
-            labels: Vec::new(),
-            uncertainty: None,
-        };
+        let mut series = SeriesData::new(role.word(), role, Geom::Point);
         for record in selected(document, subject).filter(|r| role_of(r) == role) {
             match plotted_value(record) {
-                Some(value) => {
-                    series.points.push(Point {
-                        x: record.time,
-                        y: value,
-                    });
-                    series
-                        .labels
-                        .push(format!("{} row {}", record.subject.0, record.source_row));
-                }
+                Some(value) => series.push_record(
+                    record.time,
+                    value,
+                    format!("{} row {}", record.subject.0, record.source_row),
+                    identity(record),
+                ),
                 None => without_value += 1,
             }
         }
-        if !series.points.is_empty() {
-            spec.series.push(series);
+        if !series.is_empty() {
+            figure.push_series(series);
         }
     }
     for record in selected(document, subject) {
@@ -169,16 +169,16 @@ pub fn observations_vs_time(document: &CanonicalEventDocument, subject: Option<&
         }
     }
     if missing > 0 {
-        spec.notes.push(format!(
+        figure.notes.push(format!(
             "{missing} missing observation records are not drawn"
         ));
     }
     if without_value > 0 {
-        spec.notes.push(format!(
+        figure.notes.push(format!(
             "{without_value} observation-class records have no value to draw"
         ));
     }
-    spec
+    figure
 }
 
 #[cfg(test)]
@@ -198,8 +198,14 @@ mod tests {
     #[test]
     fn the_timeline_keeps_each_record_state_in_its_own_series() {
         let document = oral();
-        let spec = event_timeline(&document, None);
-        assert_eq!(spec.kind, PlotKind::Timeline);
+        let figure = event_timeline(&document, None);
+        assert!(
+            figure.problems(&[]).is_empty(),
+            "{:?}",
+            figure.problems(&[])
+        );
+        let spec = crate::flat(&figure);
+        assert_eq!(spec.kind, crate::v1alpha1::PlotKind::Timeline);
         assert_eq!(spec.point_count(), document.records.len());
         let roles: Vec<SeriesRole> = spec.series.iter().map(|s| s.role).collect();
         assert!(roles.contains(&SeriesRole::Dose));
@@ -209,7 +215,7 @@ mod tests {
             .iter()
             .find(|s| s.role == SeriesRole::Dose)
             .unwrap();
-        assert_eq!(doses.marker, Marker::Tick);
+        assert_eq!(doses.marker, crate::v1alpha1::Marker::Tick);
         assert_eq!(doses.labels.len(), doses.points.len());
         // Lanes: the i-th of n series present sits at y = n - 1 - i, the dose lane on top.
         let lanes = spec.series.len();
@@ -223,9 +229,9 @@ mod tests {
             );
         }
         assert_eq!(spec.y.label, "record state");
-        let json = serde_json::to_string(&spec).unwrap();
-        let back: PlotSpec = serde_json::from_str(&json).unwrap();
-        assert_eq!(back, spec);
+        let json = serde_json::to_string(&figure).unwrap();
+        let back: Figure = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, figure);
     }
 
     #[test]
@@ -253,11 +259,11 @@ mod tests {
                 reason: "assay failure".into(),
             },
         });
-        let spec = observations_vs_time(&document, Some(&first.0));
+        let spec = crate::flat(&observations_vs_time(&document, Some(&first.0)));
         assert_eq!(spec.notes.len(), 2, "{:?}", spec.notes);
         assert!(spec.notes[0].starts_with("1 missing"));
         assert!(spec.series.iter().all(|s| s.role != SeriesRole::Missing));
-        let all = observations_vs_time(&document, None);
+        let all = crate::flat(&observations_vs_time(&document, None));
         assert!(all.point_count() > spec.point_count());
     }
 }

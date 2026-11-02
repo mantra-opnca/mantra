@@ -1,0 +1,26 @@
+{
+  "bitmap_scaling": "a bitmap is drawn at its pixel size: a 2x PNG redraws the figure at 1440x960 with every size in pixels, not the SVG at 192 dpi",
+  "features": [
+    "svg_backend",
+    "bitmap_backend",
+    "bitmap_encoder",
+    "ab_glyph"
+  ],
+  "head": "fb387195fed725d6246ef401f51162eabea4dedf",
+  "plotters_version": "0.3.7",
+  "png_bytes_identical_across_runs": true,
+  "png_has_phys_chunk": false,
+  "png_sha256": "d90fad5ff4ef55641d04c81b3501491e090704affb081b69fb66494140d44346",
+  "png_width_height": [
+    1440,
+    960
+  ],
+  "svg_bytes_identical_across_runs": true,
+  "svg_has_desc": false,
+  "svg_has_metadata": false,
+  "svg_has_role_img": false,
+  "svg_has_title": false,
+  "svg_sha256": "eacb37cdf42946dc4579207224d5246e4bab32552e4ba8c3ede376b29df6d90e",
+  "svg_text_elements": 37,
+  "working_tree_dirty": true
+}

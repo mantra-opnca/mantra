@@ -1,0 +1,1884 @@
+//! A figure and a resolved theme laid out as a [`Scene`]: panels (one, or a facet grid or wrap),
+//! axes with ticks and units, layers drawn in the figure's order, the legend, the notes (the
+//! figure's own, every interval's definition, and what this rendering did not draw), the footer
+//! caption and the watermark.
+
+use crate::scene::{num, polygon, polyline, Anchor, Clip, Element, Fill, Scene, Stroke};
+use crate::{text, ticks, RenderError, RenderSettings};
+use mantra_plot_spec::theme::{
+    Dash, FooterField, LegendPosition, MarkerShape, ResolvedTheme, Theme,
+};
+use mantra_plot_spec::{
+    ColumnValues, DataTable, Facet, FacetScales, Figure, Geom, Layer, PanelKey, Qualification,
+    ReferenceLine, Scale, SeriesRole, StepDirection, Transform,
+};
+use std::collections::BTreeMap;
+
+/// The extension capabilities this renderer draws.
+pub const SUPPORTED_CAPABILITIES: &[&str] = &[];
+
+const TICK: f64 = 4.0;
+
+/// A scale's domain in transformed coordinates, padded.
+#[derive(Debug, Clone, Copy)]
+struct Domain {
+    lo: f64,
+    hi: f64,
+}
+
+impl Domain {
+    fn span(&self) -> f64 {
+        self.hi - self.lo
+    }
+}
+
+/// One position channel's reading of a row: a transformed coordinate, or `None`.
+fn coordinate(scale: &Scale, values: &ColumnValues, row: usize, vertical: bool) -> Option<f64> {
+    match scale {
+        Scale::Continuous { transform, .. } => {
+            values.number_at(row).and_then(|v| transform.apply(v))
+        }
+        Scale::Discrete { levels, .. } => values
+            .text_at(row)
+            .and_then(|v| levels.iter().position(|l| l == v))
+            .map(|i| {
+                if vertical {
+                    (levels.len() - 1 - i) as f64
+                } else {
+                    i as f64
+                }
+            }),
+    }
+}
+
+struct Panel {
+    key: PanelKey,
+    /// Pixel rectangle of the data area.
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+    xd: Domain,
+    yd: Domain,
+    show_x_labels: bool,
+    show_y_labels: bool,
+    strip: Vec<String>,
+    row_strip: Option<String>,
+}
+
+impl Panel {
+    fn px(&self, t: f64) -> f64 {
+        self.x + (t - self.xd.lo) / self.xd.span() * self.w
+    }
+
+    fn py(&self, t: f64) -> f64 {
+        self.y + self.h - (t - self.yd.lo) / self.yd.span() * self.h
+    }
+}
+
+/// How a layer is drawn: its role's style with the layer's own colour and shape where several
+/// layers share a role.
+#[derive(Debug, Clone)]
+struct LayerStyle {
+    color: String,
+    shape: MarkerShape,
+    dash: Dash,
+    opacity: f64,
+}
+
+fn layer_styles(figure: &Figure, theme: &Theme) -> BTreeMap<String, LayerStyle> {
+    let mut seen: BTreeMap<SeriesRole, usize> = BTreeMap::new();
+    let mut named: BTreeMap<(SeriesRole, String), usize> = BTreeMap::new();
+    let mut out = BTreeMap::new();
+    let palette = &theme.palette.qualitative;
+    for layer in &figure.layers {
+        let source = layer
+            .attached_to
+            .as_ref()
+            .and_then(|p| figure.layer(p))
+            .unwrap_or(layer);
+        if layer.attached_to.is_some() {
+            continue;
+        }
+        let style = theme.role(source.role);
+        // Layers with one name and role are one series (a facet's panels, a group's runs):
+        // they share a style, as they share a legend entry.
+        let k = match named.get(&(source.role, source.name.clone())) {
+            Some(k) => *k,
+            None => {
+                let k = *seen.entry(source.role).or_default();
+                seen.insert(source.role, k + 1);
+                named.insert((source.role, source.name.clone()), k);
+                k
+            }
+        };
+        let shape = if k == 0 {
+            style.shape
+        } else {
+            const RING: [MarkerShape; 4] = [
+                MarkerShape::FilledTriangle,
+                MarkerShape::FilledSquare,
+                MarkerShape::Disc,
+                MarkerShape::FilledDiamond,
+            ];
+            match style.shape {
+                MarkerShape::None => MarkerShape::None,
+                _ => RING[(k - 1) % RING.len()],
+            }
+        };
+        out.insert(
+            layer.id.clone(),
+            LayerStyle {
+                color: palette[(style.color + k) % palette.len()].clone(),
+                shape,
+                dash: style.dash,
+                opacity: style.opacity,
+            },
+        );
+    }
+    for layer in &figure.layers {
+        if let Some(parent) = &layer.attached_to {
+            if let Some(style) = out.get(parent).cloned() {
+                out.insert(layer.id.clone(), style);
+            }
+        }
+    }
+    out
+}
+
+/// The columns a layer reads for x and for y.
+fn position_columns(layer: &Layer) -> (Vec<&String>, Vec<&String>) {
+    let m = &layer.mapping;
+    let xs = [&m.x, &m.xmin, &m.xmax, &m.xend]
+        .into_iter()
+        .flatten()
+        .collect();
+    let ys = [&m.y, &m.ymin, &m.ymax, &m.yend]
+        .into_iter()
+        .flatten()
+        .collect();
+    (xs, ys)
+}
+
+fn rows_in(figure: &Figure, table: &DataTable, panel: &PanelKey) -> Vec<usize> {
+    (0..table.rows())
+        .filter(|&r| figure.row_in_panel(table, r, panel))
+        .collect()
+}
+
+/// The transformed range of everything mapped to one axis in `panels`, with the count of
+/// values the transform cannot place, per layer.
+fn data_range(
+    figure: &Figure,
+    panels: &[&PanelKey],
+    vertical: bool,
+    dropped: &mut BTreeMap<(String, String), usize>,
+) -> Option<(f64, f64)> {
+    let scale = if vertical { &figure.y } else { &figure.x };
+    let mut range: Option<(f64, f64)> = None;
+    let mut include = |v: f64| {
+        range = Some(match range {
+            None => (v, v),
+            Some((a, b)) => (a.min(v), b.max(v)),
+        });
+    };
+    for layer in &figure.layers {
+        let Some(table) = layer.table.as_ref().and_then(|t| figure.table(t)) else {
+            continue;
+        };
+        let (xs, ys) = position_columns(layer);
+        let columns = if vertical { ys } else { xs };
+        for panel in panels {
+            for row in rows_in(figure, table, panel) {
+                for name in &columns {
+                    let Some(column) = table.column(name) else {
+                        continue;
+                    };
+                    match coordinate(scale, &column.values, row, vertical) {
+                        Some(t) => include(t),
+                        None => {
+                            if column.values.number_at(row).is_some() {
+                                *dropped
+                                    .entry((layer.name.clone(), panel.describe()))
+                                    .or_default() += 1;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // A bar or area reaches its baseline.
+        if vertical {
+            if let Geom::Bar { baseline, .. } | Geom::Area { baseline } = layer.geom {
+                if let Some(t) = scale.transform().apply(baseline) {
+                    include(t);
+                }
+            }
+        }
+    }
+    range
+}
+
+fn domain(scale: &Scale, range: Option<(f64, f64)>) -> Domain {
+    match scale {
+        Scale::Discrete { levels, .. } => Domain {
+            lo: -0.6,
+            hi: levels.len().max(1) as f64 - 0.4,
+        },
+        Scale::Continuous {
+            transform, limits, ..
+        } => {
+            let declared =
+                limits.and_then(|[a, b]| Some((transform.apply(a)?, transform.apply(b)?)));
+            let (lo, hi) = declared.or(range).unwrap_or((0.0, 1.0));
+            if declared.is_some() {
+                return Domain { lo, hi };
+            }
+            if hi - lo <= f64::EPSILON * lo.abs().max(1.0) {
+                let pad = if lo == 0.0 { 1.0 } else { lo.abs() * 0.1 };
+                return Domain {
+                    lo: lo - pad,
+                    hi: hi + pad,
+                };
+            }
+            let pad = 0.05 * (hi - lo);
+            Domain {
+                lo: lo - pad,
+                hi: hi + pad,
+            }
+        }
+    }
+}
+
+/// The ticks of a domain: (pixel-free transformed position, label).
+fn axis_ticks(scale: &Scale, d: Domain, vertical: bool) -> Vec<(f64, String)> {
+    match scale {
+        Scale::Discrete { levels, .. } => levels
+            .iter()
+            .enumerate()
+            .map(|(i, l)| {
+                let t = if vertical {
+                    (levels.len() - 1 - i) as f64
+                } else {
+                    i as f64
+                };
+                (t, l.clone())
+            })
+            .collect(),
+        Scale::Continuous {
+            transform, breaks, ..
+        } => {
+            let (lo, hi) = (transform.invert(d.lo), transform.invert(d.hi));
+            let values = match breaks {
+                Some(b) => b.clone(),
+                None => ticks::ticks(*transform, lo.min(hi), lo.max(hi)),
+            };
+            let step = match transform {
+                Transform::Linear | Transform::Sqrt => {
+                    (values.len() > 1).then(|| (values[1] - values[0]).abs())
+                }
+                Transform::Log10 => None,
+            };
+            values
+                .into_iter()
+                .filter_map(|v| {
+                    let t = transform.apply(v)?;
+                    (t >= d.lo - 1e-9 * d.span() && t <= d.hi + 1e-9 * d.span())
+                        .then(|| (t, ticks::label(v, step)))
+                })
+                .collect()
+        }
+    }
+}
+
+fn axis_title(scale: &Scale) -> String {
+    match scale.unit() {
+        Some(unit) if !unit.is_empty() => format!("{} ({unit})", scale.label()),
+        _ => scale.label().to_string(),
+    }
+}
+
+fn dash_pixels(dash: Dash, width: f64) -> Vec<f64> {
+    dash.pattern()
+        .map(|p| p.iter().map(|d| d * width.max(1.0)).collect())
+        .unwrap_or_default()
+}
+
+/// The path of a marker of `shape` centred at (x, y), and whether it is filled.
+fn marker(shape: MarkerShape, x: f64, y: f64, size: f64) -> (String, bool) {
+    let r = size / 2.0;
+    let circle = |r: f64| {
+        format!(
+            "M {} {} a {r} {r} 0 1 0 {d} 0 a {r} {r} 0 1 0 -{d} 0 Z",
+            num(x - r),
+            num(y),
+            r = num(r),
+            d = num(2.0 * r)
+        )
+    };
+    match shape {
+        MarkerShape::Circle => (circle(r), false),
+        MarkerShape::Disc | MarkerShape::None => (circle(r), true),
+        MarkerShape::Ring => (format!("{} {}", circle(r), circle(r * 0.45)), false),
+        MarkerShape::Triangle | MarkerShape::FilledTriangle => (
+            polygon(&[(x, y - r * 1.1), (x + r, y + r * 0.8), (x - r, y + r * 0.8)]),
+            shape == MarkerShape::FilledTriangle,
+        ),
+        MarkerShape::Square | MarkerShape::FilledSquare => {
+            let s = r * 0.85;
+            (
+                polygon(&[
+                    (x - s, y - s),
+                    (x + s, y - s),
+                    (x + s, y + s),
+                    (x - s, y + s),
+                ]),
+                shape == MarkerShape::FilledSquare,
+            )
+        }
+        MarkerShape::Diamond | MarkerShape::FilledDiamond => (
+            polygon(&[(x, y - r * 1.15), (x + r, y), (x, y + r * 1.15), (x - r, y)]),
+            shape == MarkerShape::FilledDiamond,
+        ),
+        MarkerShape::Cross => {
+            let s = r * 0.8;
+            (
+                format!(
+                    "{} {}",
+                    polyline(&[(x - s, y - s), (x + s, y + s)]),
+                    polyline(&[(x - s, y + s), (x + s, y - s)])
+                ),
+                false,
+            )
+        }
+        MarkerShape::Plus => (
+            format!(
+                "{} {}",
+                polyline(&[(x - r, y), (x + r, y)]),
+                polyline(&[(x, y - r), (x, y + r)])
+            ),
+            false,
+        ),
+        MarkerShape::Arrow => (
+            format!(
+                "{} {}",
+                polyline(&[(x, y + r * 1.3), (x, y - r * 1.3)]),
+                polyline(&[
+                    (x - r * 0.6, y - r * 0.6),
+                    (x, y - r * 1.3),
+                    (x + r * 0.6, y - r * 0.6)
+                ])
+            ),
+            false,
+        ),
+    }
+}
+
+fn mark_element(
+    style: &LayerStyle,
+    shape: MarkerShape,
+    x: f64,
+    y: f64,
+    size: f64,
+    width: f64,
+    row: Option<usize>,
+) -> Element {
+    let (d, filled) = marker(shape, x, y, size);
+    Element::Path {
+        d,
+        fill: filled.then(|| Fill {
+            color: style.color.clone(),
+            opacity: style.opacity,
+        }),
+        stroke: (!filled).then(|| Stroke {
+            color: style.color.clone(),
+            width,
+            dash: Vec::new(),
+            opacity: style.opacity,
+        }),
+        data: row
+            .map(|r| vec![("row".to_string(), r.to_string())])
+            .unwrap_or_default(),
+    }
+}
+
+/// A whisker from `a` to `b` with short caps across it.
+fn whisker(a: (f64, f64), b: (f64, f64), cap: f64) -> String {
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let length = (dx * dx + dy * dy).sqrt();
+    let mut d = polyline(&[a, b]);
+    if length > 0.0 {
+        let (nx, ny) = (-dy / length * cap, dx / length * cap);
+        d.push(' ');
+        d.push_str(&polyline(&[(a.0 - nx, a.1 - ny), (a.0 + nx, a.1 + ny)]));
+        d.push(' ');
+        d.push_str(&polyline(&[(b.0 - nx, b.1 - ny), (b.0 + nx, b.1 + ny)]));
+    }
+    d
+}
+
+struct LayerReader<'a> {
+    figure: &'a Figure,
+    table: &'a DataTable,
+    layer: &'a Layer,
+    rows: Vec<usize>,
+}
+
+impl LayerReader<'_> {
+    fn get(&self, name: &Option<String>, row: usize, vertical: bool) -> Option<f64> {
+        let column = self.table.column(name.as_ref()?)?;
+        let scale = if vertical {
+            &self.figure.y
+        } else {
+            &self.figure.x
+        };
+        coordinate(scale, &column.values, row, vertical)
+    }
+
+    fn groups(&self) -> Vec<Vec<usize>> {
+        let Some(column) = self
+            .layer
+            .mapping
+            .group
+            .as_ref()
+            .and_then(|g| self.table.column(g))
+        else {
+            return vec![self.rows.clone()];
+        };
+        let mut out: Vec<(Option<String>, Vec<usize>)> = Vec::new();
+        for &r in &self.rows {
+            let key = column.values.text_at(r).map(str::to_string);
+            match out.iter_mut().find(|(k, _)| *k == key) {
+                Some((_, rows)) => rows.push(r),
+                None => out.push((key, vec![r])),
+            }
+        }
+        out.into_iter().map(|(_, rows)| rows).collect()
+    }
+}
+
+/// Consecutive runs of rows that all have a position: a missing value breaks a line, never
+/// joins across it.
+fn runs<T>(rows: &[usize], mut at: impl FnMut(usize) -> Option<T>) -> Vec<Vec<T>> {
+    let mut out = Vec::new();
+    let mut run = Vec::new();
+    for &r in rows {
+        match at(r) {
+            Some(p) => run.push(p),
+            None => {
+                if !run.is_empty() {
+                    out.push(std::mem::take(&mut run));
+                }
+            }
+        }
+    }
+    if !run.is_empty() {
+        out.push(run);
+    }
+    out
+}
+
+fn draw_layer(
+    figure: &Figure,
+    theme: &Theme,
+    panel: &Panel,
+    layer: &Layer,
+    style: &LayerStyle,
+    notes: &mut Vec<String>,
+) -> Option<Element> {
+    let size = theme.spacing.marker_size;
+    let data_width = theme.lines.data;
+    let mut children = Vec::new();
+    let stroke = |width: f64, dash: Dash| Stroke {
+        color: style.color.clone(),
+        width,
+        dash: dash_pixels(dash, width),
+        opacity: style.opacity,
+    };
+    if let Geom::Reference { line } = &layer.geom {
+        let (xs, ys) = (&figure.x, &figure.y);
+        let points: Vec<(f64, f64)> = match line {
+            ReferenceLine::Horizontal { y } => match ys.transform().apply(*y) {
+                Some(t) if matches!(ys, Scale::Continuous { .. }) => {
+                    vec![(panel.x, panel.py(t)), (panel.x + panel.w, panel.py(t))]
+                }
+                _ => Vec::new(),
+            },
+            ReferenceLine::Vertical { x } => match xs.transform().apply(*x) {
+                Some(t) if matches!(xs, Scale::Continuous { .. }) => {
+                    vec![(panel.px(t), panel.y), (panel.px(t), panel.y + panel.h)]
+                }
+                _ => Vec::new(),
+            },
+            ReferenceLine::Identity | ReferenceLine::Line { .. } => {
+                let (intercept, slope) = match line {
+                    ReferenceLine::Line { intercept, slope } => (*intercept, *slope),
+                    _ => (0.0, 1.0),
+                };
+                let (a, b) = (
+                    xs.transform().invert(panel.xd.lo),
+                    xs.transform().invert(panel.xd.hi),
+                );
+                (0..=64)
+                    .filter_map(|i| {
+                        let x = a + (b - a) * i as f64 / 64.0;
+                        let tx = xs.transform().apply(x)?;
+                        let ty = ys.transform().apply(intercept + slope * x)?;
+                        Some((panel.px(tx), panel.py(ty)))
+                    })
+                    .collect()
+            }
+        };
+        if points.len() < 2 {
+            notes.push(format!(
+                "{}: the reference line is outside the scale",
+                layer.name
+            ));
+            return None;
+        }
+        return Some(Element::Path {
+            d: polyline(&points),
+            fill: None,
+            stroke: Some(stroke(theme.lines.reference, style.dash)),
+            data: Vec::new(),
+        });
+    }
+    let table = figure.table(layer.table.as_ref()?)?;
+    let reader = LayerReader {
+        figure,
+        table,
+        layer,
+        rows: rows_in(figure, table, &panel.key),
+    };
+    let m = &layer.mapping;
+    let xy = |r: usize| -> Option<(f64, f64)> {
+        Some((
+            panel.px(reader.get(&m.x, r, false)?),
+            panel.py(reader.get(&m.y, r, true)?),
+        ))
+    };
+    let interval_ends = |r: usize| -> Option<((f64, f64), (f64, f64))> {
+        if !m.has_interval() {
+            return None;
+        }
+        let any = [
+            (&m.xmin, false),
+            (&m.xmax, false),
+            (&m.ymin, true),
+            (&m.ymax, true),
+        ]
+        .iter()
+        .any(|(c, vertical)| c.is_some() && reader.get(c, r, *vertical).is_some());
+        if !any {
+            return None;
+        }
+        let x0 = if m.xmin.is_some() {
+            reader.get(&m.xmin, r, false)
+        } else {
+            reader.get(&m.x, r, false)
+        }?;
+        let x1 = if m.xmax.is_some() {
+            reader.get(&m.xmax, r, false)
+        } else {
+            reader.get(&m.x, r, false)
+        }?;
+        let y0 = if m.ymin.is_some() {
+            reader.get(&m.ymin, r, true)
+        } else {
+            reader.get(&m.y, r, true)
+        }?;
+        let y1 = if m.ymax.is_some() {
+            reader.get(&m.ymax, r, true)
+        } else {
+            reader.get(&m.y, r, true)
+        }?;
+        Some(((panel.px(x0), panel.py(y0)), (panel.px(x1), panel.py(y1))))
+    };
+    // A whisker the source did not qualify is dashed on the mark itself, not only in the notes.
+    let whisker_dash = match layer.interval.as_ref().map(|i| &i.qualification) {
+        Some(Qualification::Qualified) | None => Dash::Solid,
+        Some(_) => Dash::Dashed,
+    };
+    let shape = if style.shape == MarkerShape::None {
+        MarkerShape::Disc
+    } else {
+        style.shape
+    };
+    match &layer.geom {
+        Geom::Point => {
+            for &r in &reader.rows {
+                if let Some((a, b)) = interval_ends(r) {
+                    children.push(Element::Path {
+                        d: whisker(a, b, size * 0.45),
+                        fill: None,
+                        stroke: Some(stroke(theme.lines.interval, whisker_dash)),
+                        data: vec![
+                            ("row".into(), r.to_string()),
+                            ("part".into(), "interval".into()),
+                        ],
+                    });
+                }
+                if let Some((x, y)) = xy(r) {
+                    children.push(mark_element(
+                        style,
+                        shape,
+                        x,
+                        y,
+                        size,
+                        theme.lines.interval,
+                        Some(r),
+                    ));
+                }
+            }
+        }
+        Geom::ErrorBar => {
+            for &r in &reader.rows {
+                if let Some((a, b)) = interval_ends(r) {
+                    children.push(Element::Path {
+                        d: whisker(a, b, size * 0.45),
+                        fill: None,
+                        stroke: Some(stroke(theme.lines.interval, whisker_dash)),
+                        data: vec![
+                            ("row".into(), r.to_string()),
+                            ("part".into(), "interval".into()),
+                        ],
+                    });
+                }
+            }
+        }
+        Geom::Line | Geom::Step { .. } => {
+            for group in reader.groups() {
+                for run in runs(&group, xy) {
+                    let points = match &layer.geom {
+                        Geom::Step { direction } => {
+                            let mut stepped = Vec::new();
+                            for (i, p) in run.iter().enumerate() {
+                                if i > 0 {
+                                    let q = run[i - 1];
+                                    stepped.push(match direction {
+                                        StepDirection::Hv => (p.0, q.1),
+                                        StepDirection::Vh => (q.0, p.1),
+                                    });
+                                }
+                                stepped.push(*p);
+                            }
+                            stepped
+                        }
+                        _ => run,
+                    };
+                    if points.len() == 1 {
+                        children.push(mark_element(
+                            style,
+                            MarkerShape::Disc,
+                            points[0].0,
+                            points[0].1,
+                            size * 0.5,
+                            data_width,
+                            None,
+                        ));
+                    } else {
+                        children.push(Element::Path {
+                            d: polyline(&points),
+                            fill: None,
+                            stroke: Some(stroke(data_width, style.dash)),
+                            data: Vec::new(),
+                        });
+                    }
+                }
+            }
+        }
+        Geom::Area { baseline } => {
+            let base = figure
+                .y
+                .transform()
+                .apply(*baseline)
+                .map(|t| panel.py(t))
+                .unwrap_or(panel.y + panel.h);
+            for group in reader.groups() {
+                for run in runs(&group, xy) {
+                    let mut points = run.clone();
+                    points.push((run[run.len() - 1].0, base));
+                    points.push((run[0].0, base));
+                    children.push(Element::Path {
+                        d: polygon(&points),
+                        fill: Some(Fill {
+                            color: style.color.clone(),
+                            opacity: theme.interval_opacity,
+                        }),
+                        stroke: None,
+                        data: Vec::new(),
+                    });
+                    children.push(Element::Path {
+                        d: polyline(&run),
+                        fill: None,
+                        stroke: Some(stroke(data_width, style.dash)),
+                        data: Vec::new(),
+                    });
+                }
+            }
+        }
+        Geom::Ribbon => {
+            for group in reader.groups() {
+                let edges = |r: usize| {
+                    let x = panel.px(reader.get(&m.x, r, false)?);
+                    Some((
+                        x,
+                        panel.py(reader.get(&m.ymin, r, true)?),
+                        panel.py(reader.get(&m.ymax, r, true)?),
+                    ))
+                };
+                for run in runs(&group, edges) {
+                    let mut points: Vec<(f64, f64)> = run.iter().map(|p| (p.0, p.1)).collect();
+                    points.extend(run.iter().rev().map(|p| (p.0, p.2)));
+                    children.push(Element::Path {
+                        d: polygon(&points),
+                        fill: Some(Fill {
+                            color: style.color.clone(),
+                            opacity: theme.interval_opacity,
+                        }),
+                        stroke: None,
+                        data: Vec::new(),
+                    });
+                }
+            }
+        }
+        Geom::Bar { baseline, width } => {
+            let base = figure
+                .y
+                .transform()
+                .apply(*baseline)
+                .map(|t| panel.py(t))
+                .unwrap_or(panel.y + panel.h);
+            let mut xs: Vec<f64> = reader
+                .rows
+                .iter()
+                .filter_map(|&r| xy(r).map(|p| p.0))
+                .collect();
+            xs.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+            xs.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
+            let spacing = xs
+                .windows(2)
+                .map(|w| w[1] - w[0])
+                .fold(f64::INFINITY, f64::min);
+            let pixel_width = match (width, &figure.x) {
+                (
+                    Some(w),
+                    Scale::Continuous {
+                        transform: Transform::Linear,
+                        ..
+                    },
+                ) => w / panel.xd.span() * panel.w,
+                _ if matches!(figure.x, Scale::Discrete { .. }) => 0.7 * panel.w / panel.xd.span(),
+                _ if spacing.is_finite() => 0.8 * spacing,
+                _ => (panel.w * 0.1).min(24.0),
+            };
+            for &r in &reader.rows {
+                if let Some((x, y)) = xy(r) {
+                    children.push(Element::Rect {
+                        x: x - pixel_width / 2.0,
+                        y: y.min(base),
+                        w: pixel_width,
+                        h: (y - base).abs(),
+                        fill: Some(Fill {
+                            color: style.color.clone(),
+                            opacity: 0.75 * style.opacity,
+                        }),
+                        stroke: Some(stroke(theme.lines.axis * 0.8, Dash::Solid)),
+                        data: vec![("row".into(), r.to_string())],
+                    });
+                }
+            }
+        }
+        Geom::Tick => {
+            for &r in &reader.rows {
+                if let Some((x, y)) = xy(r) {
+                    let (d, _) = if style.shape == MarkerShape::Arrow {
+                        marker(MarkerShape::Arrow, x, y, size * 1.4)
+                    } else {
+                        (polyline(&[(x, y - size), (x, y + size)]), false)
+                    };
+                    children.push(Element::Path {
+                        d,
+                        fill: None,
+                        stroke: Some(stroke(theme.lines.data, Dash::Solid)),
+                        data: vec![("row".into(), r.to_string())],
+                    });
+                }
+            }
+        }
+        Geom::Rect => {
+            for &r in &reader.rows {
+                let corners = (|| {
+                    Some((
+                        panel.px(reader.get(&m.xmin, r, false)?),
+                        panel.px(reader.get(&m.xmax, r, false)?),
+                        panel.py(reader.get(&m.ymin, r, true)?),
+                        panel.py(reader.get(&m.ymax, r, true)?),
+                    ))
+                })();
+                if let Some((x0, x1, y0, y1)) = corners {
+                    children.push(Element::Rect {
+                        x: x0.min(x1),
+                        y: y0.min(y1),
+                        w: (x1 - x0).abs(),
+                        h: (y1 - y0).abs(),
+                        fill: Some(Fill {
+                            color: style.color.clone(),
+                            opacity: 0.6 * style.opacity,
+                        }),
+                        stroke: Some(stroke(theme.lines.axis * 0.8, Dash::Solid)),
+                        data: vec![("row".into(), r.to_string())],
+                    });
+                }
+            }
+        }
+        Geom::Segment => {
+            for &r in &reader.rows {
+                let ends = (|| {
+                    Some((
+                        xy(r)?,
+                        (
+                            panel.px(reader.get(&m.xend, r, false)?),
+                            panel.py(reader.get(&m.yend, r, true)?),
+                        ),
+                    ))
+                })();
+                if let Some((a, b)) = ends {
+                    children.push(Element::Path {
+                        d: polyline(&[a, b]),
+                        fill: None,
+                        stroke: Some(stroke(data_width, style.dash)),
+                        data: vec![("row".into(), r.to_string())],
+                    });
+                }
+            }
+        }
+        Geom::Text => {
+            let labels = m.label.as_ref().and_then(|l| table.column(l));
+            for &r in &reader.rows {
+                if let (Some((x, y)), Some(label)) =
+                    (xy(r), labels.and_then(|c| c.values.text_at(r)))
+                {
+                    children.push(Element::Text {
+                        x,
+                        y,
+                        text: label.to_string(),
+                        size: theme.typography.note,
+                        anchor: Anchor::Middle,
+                        bold: false,
+                        color: style.color.clone(),
+                        opacity: style.opacity,
+                        rotate: 0.0,
+                    });
+                }
+            }
+        }
+        Geom::Reference { .. } => unreachable!("drawn above"),
+    }
+    Some(Element::Group {
+        id: Some(format!("layer-{}-{}", layer.id, panel_slug(&panel.key))),
+        class: Some(format!("layer role-{}", role_slug(layer.role))),
+        title: Some(layer.name.clone()),
+        clip: None,
+        data: vec![
+            ("layer".into(), layer.id.clone()),
+            ("table".into(), table.id.clone()),
+        ],
+        children,
+    })
+}
+
+fn role_slug(role: SeriesRole) -> String {
+    role.word().replace(' ', "-")
+}
+
+fn panel_slug(key: &PanelKey) -> String {
+    if key.0.is_empty() {
+        return "all".into();
+    }
+    key.0
+        .iter()
+        .map(|(_, l)| {
+            l.chars()
+                .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join("-")
+}
+
+/// The figure's notes as the reader sees them: its own, each interval's definition with its
+/// qualification, and what this rendering could not draw.
+fn figure_notes(figure: &Figure, rendered: &[String]) -> Vec<String> {
+    let mut notes: Vec<String> = figure.notes.clone();
+    notes.extend(
+        figure
+            .panel_notes
+            .iter()
+            .filter(|n| n.panel.0.is_empty())
+            .map(|n| n.text.clone()),
+    );
+    for layer in &figure.layers {
+        if let Some(interval) = &layer.interval {
+            let qualification = match &interval.qualification {
+                Qualification::Qualified => "qualified".to_string(),
+                Qualification::Unqualified { reason } => format!("unqualified: {reason}"),
+                Qualification::NotStated => "qualification not stated".to_string(),
+            };
+            let note = format!("{}: {} ({qualification})", layer.name, interval.description);
+            if !notes.contains(&note) {
+                notes.push(note);
+            }
+        }
+    }
+    notes.extend(rendered.iter().cloned());
+    notes
+}
+
+fn short_hash(hash: &str) -> String {
+    hash.trim_start_matches("sha256:")
+        .chars()
+        .take(12)
+        .collect()
+}
+
+/// The footer caption's fields, in the theme's order; a field with no value is left out.
+pub fn footer_text(figure: &Figure, theme: &Theme, settings: &RenderSettings) -> String {
+    let p = &figure.provenance;
+    let alias = |id: &str| {
+        settings
+            .aliases
+            .get(id)
+            .cloned()
+            .unwrap_or_else(|| id.to_string())
+    };
+    let mut parts = Vec::new();
+    for field in &theme.footer.fields {
+        let value = match field {
+            FooterField::Title => Some(match &figure.analysis {
+                Some(a) => format!("{} [{a}]", figure.title),
+                None => figure.title.clone(),
+            }),
+            FooterField::Model => match (&p.model_id, &p.model_semantic_hash) {
+                (Some(id), Some(h)) => Some(format!("model {} {}", alias(id), short_hash(h))),
+                (None, Some(h)) => Some(format!("model {}", short_hash(h))),
+                (Some(id), None) => Some(format!("model {}", alias(id))),
+                (None, None) => None,
+            },
+            FooterField::Run => p
+                .run_id
+                .as_ref()
+                .or(p.attempt_id.as_ref())
+                .or(p.bundle_id.as_ref())
+                .map(|id| format!("run {}", alias(id))),
+            FooterField::Revision => p
+                .project_revision
+                .as_ref()
+                .map(|r| format!("revision {}", alias(r))),
+            FooterField::Endpoint => match (&p.endpoint, &p.subject) {
+                (Some(e), Some(s)) => Some(format!("endpoint {e}, subject {}", alias(s))),
+                (Some(e), None) => Some(format!("endpoint {e}")),
+                (None, Some(s)) => Some(format!("subject {}", alias(s))),
+                (None, None) => None,
+            },
+            FooterField::Objective => p.objective.clone(),
+            FooterField::Status => settings.status.clone(),
+            FooterField::FigureId => settings.figure_id.as_ref().map(|f| format!("figure {f}")),
+            FooterField::Software => Some(settings.software.clone()),
+        };
+        if let Some(v) = value {
+            parts.push(v);
+        }
+    }
+    parts.join(&theme.footer.separator)
+}
+
+struct Grid {
+    rows: usize,
+    cols: usize,
+    /// (row, column) of each panel of `figure.panels()`.
+    cells: Vec<(usize, usize)>,
+}
+
+fn grid(figure: &Figure, panels: &[PanelKey]) -> Grid {
+    match &figure.facet {
+        None => Grid {
+            rows: 1,
+            cols: 1,
+            cells: vec![(0, 0)],
+        },
+        Some(Facet::Grid { rows, cols, .. }) => {
+            let nr = rows.as_ref().map_or(1, |v| v.levels.len().max(1));
+            let nc = cols.as_ref().map_or(1, |v| v.levels.len().max(1));
+            let index = |v: &Option<mantra_plot_spec::FacetVariable>, key: &PanelKey| {
+                v.as_ref()
+                    .and_then(|v| {
+                        key.level_of(&v.column)
+                            .and_then(|l| v.levels.iter().position(|x| x == l))
+                    })
+                    .unwrap_or(0)
+            };
+            Grid {
+                rows: nr,
+                cols: nc,
+                cells: panels
+                    .iter()
+                    .map(|k| (index(rows, k), index(cols, k)))
+                    .collect(),
+            }
+        }
+        Some(Facet::Wrap { columns, .. }) => {
+            let cols = (*columns as usize).clamp(1, panels.len().max(1));
+            let rows = panels.len().div_ceil(cols).max(1);
+            Grid {
+                rows,
+                cols,
+                cells: (0..panels.len()).map(|i| (i / cols, i % cols)).collect(),
+            }
+        }
+    }
+}
+
+struct LegendEntry {
+    name: String,
+    layer: String,
+    geom: Geom,
+}
+
+fn legend_entries(figure: &Figure) -> Vec<LegendEntry> {
+    let mut out: Vec<LegendEntry> = Vec::new();
+    for layer in &figure.layers {
+        if !layer.in_legend || layer.attached_to.is_some() {
+            continue;
+        }
+        if out.iter().any(|e| e.name == layer.name) {
+            continue;
+        }
+        out.push(LegendEntry {
+            name: layer.name.clone(),
+            layer: layer.id.clone(),
+            geom: layer.geom.clone(),
+        });
+    }
+    out
+}
+
+fn text_el(x: f64, y: f64, text: &str, size: f64, anchor: Anchor, color: &str) -> Element {
+    Element::Text {
+        x,
+        y,
+        text: text.to_string(),
+        size,
+        anchor,
+        bold: false,
+        color: color.to_string(),
+        opacity: 1.0,
+        rotate: 0.0,
+    }
+}
+
+pub fn layout(
+    figure: &Figure,
+    resolved: &ResolvedTheme,
+    settings: &RenderSettings,
+) -> Result<(Scene, Vec<String>), RenderError> {
+    let problems = figure.problems(SUPPORTED_CAPABILITIES);
+    if !problems.is_empty() {
+        return Err(RenderError::Invalid(
+            problems.iter().map(ToString::to_string).collect(),
+        ));
+    }
+    let theme = &resolved.theme;
+    let ty = &theme.typography;
+    let colors = &theme.colors;
+    let (width, height) = (settings.width, settings.height);
+    let margin = theme.spacing.margin;
+    let mut rendered: Vec<String> = Vec::new();
+
+    let panels = figure.panels();
+    let grid = grid(figure, &panels);
+    let scales = figure
+        .facet
+        .as_ref()
+        .map(Facet::scales)
+        .unwrap_or(FacetScales::Fixed);
+    let free_x = matches!(scales, FacetScales::FreeX | FacetScales::Free);
+    let free_y = matches!(scales, FacetScales::FreeY | FacetScales::Free);
+
+    // Domains, fixed across panels or each panel's own.
+    let mut dropped_x = BTreeMap::new();
+    let mut dropped_y = BTreeMap::new();
+    let all: Vec<&PanelKey> = panels.iter().collect();
+    let shared_x = domain(&figure.x, data_range(figure, &all, false, &mut dropped_x));
+    let shared_y = domain(&figure.y, data_range(figure, &all, true, &mut dropped_y));
+    let mut domains = Vec::new();
+    for key in &panels {
+        let mut scratch = BTreeMap::new();
+        let xd = if free_x {
+            domain(&figure.x, data_range(figure, &[key], false, &mut scratch))
+        } else {
+            shared_x
+        };
+        let yd = if free_y {
+            domain(&figure.y, data_range(figure, &[key], true, &mut scratch))
+        } else {
+            shared_y
+        };
+        domains.push((xd, yd));
+    }
+    for ((layer, panel), count) in &dropped_x {
+        let place = if panel.is_empty() {
+            String::new()
+        } else {
+            format!(" in panel {panel}")
+        };
+        rendered.push(format!(
+            "{layer}: {count} values not on the {} x scale{place}",
+            transform_word(figure.x.transform())
+        ));
+    }
+    for ((layer, panel), count) in &dropped_y {
+        let place = if panel.is_empty() {
+            String::new()
+        } else {
+            format!(" in panel {panel}")
+        };
+        rendered.push(format!(
+            "{layer}: {count} values not on the {} y scale{place}",
+            transform_word(figure.y.transform())
+        ));
+    }
+
+    // Vertical budget: title, footer, notes.
+    let inner_w = width - 2.0 * margin;
+    let title_lines = text::wrap(&figure.title, ty.title, inner_w);
+    let title_h = title_lines.len() as f64 * ty.title * 1.3 + ty.title * 0.5;
+    let footer = footer_text(figure, theme, settings);
+    let footer_lines = if theme.footer.visible && !footer.is_empty() {
+        text::wrap(&footer, ty.footer, inner_w)
+    } else {
+        Vec::new()
+    };
+    let footer_h = footer_lines.len() as f64 * ty.footer * 1.35
+        + if footer_lines.is_empty() {
+            0.0
+        } else {
+            ty.footer * 0.6
+        };
+
+    // Legend.
+    let entries = legend_entries(figure);
+    let swatch = 26.0;
+    let legend_w = if theme.legend == LegendPosition::Right && !entries.is_empty() {
+        entries
+            .iter()
+            .map(|e| text::width(&e.name, ty.legend, false))
+            .fold(0.0, f64::max)
+            .min(inner_w * 0.3)
+            + swatch
+            + 8.0
+    } else {
+        0.0
+    };
+    let legend_rows_bottom: Vec<Vec<usize>> = if theme.legend == LegendPosition::Bottom {
+        let mut rows = vec![Vec::new()];
+        let mut used = 0.0;
+        for (i, e) in entries.iter().enumerate() {
+            let w = text::width(&e.name, ty.legend, false) + swatch + 18.0;
+            if used + w > inner_w && !rows.last().unwrap().is_empty() {
+                rows.push(Vec::new());
+                used = 0.0;
+            }
+            rows.last_mut().unwrap().push(i);
+            used += w;
+        }
+        rows.retain(|r| !r.is_empty());
+        rows
+    } else {
+        Vec::new()
+    };
+    let legend_bottom_h = legend_rows_bottom.len() as f64 * ty.legend * 1.7;
+
+    // Tick labels and axis titles.
+    let y_ticks: Vec<Vec<(f64, String)>> = domains
+        .iter()
+        .map(|(_, yd)| axis_ticks(&figure.y, *yd, true))
+        .collect();
+    let x_ticks: Vec<Vec<(f64, String)>> = domains
+        .iter()
+        .map(|(xd, _)| axis_ticks(&figure.x, *xd, false))
+        .collect();
+    let y_label_w = y_ticks
+        .iter()
+        .flatten()
+        .map(|(_, l)| text::width(l, ty.tick, false))
+        .fold(0.0, f64::max);
+    let x_label_h = ty.tick * 1.3;
+    let y_title = axis_title(&figure.y);
+    let x_title = axis_title(&figure.x);
+    let y_title_w = if y_title.is_empty() {
+        0.0
+    } else {
+        ty.axis_title * 1.5
+    };
+    let x_title_h = if x_title.is_empty() {
+        0.0
+    } else {
+        ty.axis_title * 1.6
+    };
+
+    // Strips: a column strip on top of each panel; a grid's row strip on the right.
+    let strip_lines = |key: &PanelKey| -> (Vec<String>, Option<String>) {
+        let mut top = Vec::new();
+        let mut side = None;
+        match &figure.facet {
+            None => {}
+            Some(Facet::Grid { rows, cols, .. }) => {
+                if let Some(c) = cols {
+                    top.push(format!(
+                        "{}: {}",
+                        c.label,
+                        key.level_of(&c.column).unwrap_or("")
+                    ));
+                }
+                if let Some(r) = rows {
+                    side = Some(format!(
+                        "{}: {}",
+                        r.label,
+                        key.level_of(&r.column).unwrap_or("")
+                    ));
+                }
+            }
+            Some(Facet::Wrap { variables, .. }) => {
+                top.push(
+                    variables
+                        .iter()
+                        .map(|v| format!("{}: {}", v.label, key.level_of(&v.column).unwrap_or("")))
+                        .collect::<Vec<_>>()
+                        .join(" · "),
+                );
+            }
+        }
+        for note in figure
+            .panel_notes
+            .iter()
+            .filter(|n| n.panel == *key && !key.0.is_empty())
+        {
+            top.push(note.text.clone());
+        }
+        (top, side)
+    };
+    let strips: Vec<(Vec<String>, Option<String>)> = panels.iter().map(strip_lines).collect();
+    let strip_rows = strips.iter().map(|s| s.0.len()).max().unwrap_or(0);
+    let strip_h = if strip_rows > 0 {
+        strip_rows as f64 * ty.strip * 1.35 + ty.strip * 0.5
+    } else {
+        0.0
+    };
+    let side_strip_w = if strips.iter().any(|s| s.1.is_some()) {
+        ty.strip * 1.8
+    } else {
+        0.0
+    };
+
+    // The notes, wrapped; their height is known before the panels are placed.
+    let notes_preview = figure_notes(figure, &rendered);
+    let note_lines: Vec<String> = notes_preview
+        .iter()
+        .flat_map(|n| text::wrap(n, ty.note, inner_w))
+        .collect();
+    let notes_h = if note_lines.is_empty() {
+        0.0
+    } else {
+        note_lines.len() as f64 * ty.note * 1.35 + ty.note * 0.6
+    };
+
+    let plot_top = margin + title_h;
+    let plot_bottom = height - margin - footer_h - notes_h - legend_bottom_h;
+    let plot_left = margin + y_title_w + y_label_w + TICK + 4.0;
+    let plot_right = width
+        - margin
+        - if legend_w > 0.0 {
+            legend_w + theme.spacing.legend_gap
+        } else {
+            0.0
+        }
+        - side_strip_w;
+    let gap = theme.spacing.panel_gap;
+    let gap_x = gap + if free_y { y_label_w + TICK + 4.0 } else { 0.0 };
+    let gap_y = gap + strip_h + if free_x { x_label_h + TICK } else { 0.0 };
+    let block_w = plot_right - plot_left;
+    let block_h = plot_bottom - plot_top - x_label_h - TICK - x_title_h;
+    let panel_w = (block_w - gap_x * (grid.cols as f64 - 1.0)) / grid.cols as f64;
+    let panel_h = (block_h - strip_h - gap_y * (grid.rows as f64 - 1.0)) / grid.rows as f64;
+    if panel_w < 40.0 || panel_h < 30.0 {
+        return Err(RenderError::TooSmall(format!(
+            "{width}x{height} leaves {}x{} pixels for each of {} panels ({}x{}); give a larger size",
+            panel_w.max(0.0).round(),
+            panel_h.max(0.0).round(),
+            panels.len(),
+            grid.rows,
+            grid.cols
+        )));
+    }
+    let last_row_of_col = |c: usize| {
+        grid.cells
+            .iter()
+            .filter(|(_, cc)| *cc == c)
+            .map(|(r, _)| *r)
+            .max()
+            .unwrap_or(0)
+    };
+    let mut placed = Vec::new();
+    for (i, key) in panels.iter().enumerate() {
+        let (r, c) = grid.cells[i];
+        let (xd, yd) = domains[i];
+        placed.push(Panel {
+            key: key.clone(),
+            x: plot_left + c as f64 * (panel_w + gap_x),
+            y: plot_top + strip_h + r as f64 * (panel_h + gap_y),
+            w: panel_w,
+            h: panel_h,
+            xd,
+            yd,
+            show_x_labels: free_x || r == last_row_of_col(c),
+            show_y_labels: free_y || c == 0,
+            strip: strips[i].0.clone(),
+            row_strip: if c == grid.cols - 1 {
+                strips[i].1.clone()
+            } else {
+                None
+            },
+        });
+    }
+
+    let styles = layer_styles(figure, theme);
+    let mut elements = vec![Element::Rect {
+        x: 0.0,
+        y: 0.0,
+        w: width,
+        h: height,
+        fill: Some(Fill::solid(&colors.background)),
+        stroke: None,
+        data: Vec::new(),
+    }];
+    for (i, line) in title_lines.iter().enumerate() {
+        elements.push(Element::Text {
+            x: margin,
+            y: margin + text::ascent(ty.title) + i as f64 * ty.title * 1.3,
+            text: line.clone(),
+            size: ty.title,
+            anchor: Anchor::Start,
+            bold: true,
+            color: colors.text.clone(),
+            opacity: 1.0,
+            rotate: 0.0,
+        });
+    }
+    let mut clips = Vec::new();
+    for (i, panel) in placed.iter().enumerate() {
+        let mut panel_children = vec![Element::Rect {
+            x: panel.x,
+            y: panel.y,
+            w: panel.w,
+            h: panel.h,
+            fill: Some(Fill::solid(&colors.panel)),
+            stroke: None,
+            data: Vec::new(),
+        }];
+        let xt = &x_ticks[i];
+        let yt = &y_ticks[i];
+        if theme.major_grid {
+            let mut d = String::new();
+            for (t, _) in xt {
+                let x = panel.px(*t);
+                d.push_str(&polyline(&[(x, panel.y), (x, panel.y + panel.h)]));
+                d.push(' ');
+            }
+            for (t, _) in yt {
+                let y = panel.py(*t);
+                d.push_str(&polyline(&[(panel.x, y), (panel.x + panel.w, y)]));
+                d.push(' ');
+            }
+            if !d.is_empty() {
+                panel_children.push(Element::Path {
+                    d: d.trim_end().to_string(),
+                    fill: None,
+                    stroke: Some(Stroke::solid(&colors.grid, theme.lines.grid)),
+                    data: Vec::new(),
+                });
+            }
+        }
+        let clip_id = format!("clip-{}", i);
+        clips.push(Clip {
+            id: clip_id.clone(),
+            x: panel.x,
+            y: panel.y,
+            w: panel.w,
+            h: panel.h,
+        });
+        let mut data_children = Vec::new();
+        for layer in &figure.layers {
+            let Some(style) = styles.get(&layer.id) else {
+                continue;
+            };
+            if let Some(element) = draw_layer(figure, theme, panel, layer, style, &mut rendered) {
+                data_children.push(element);
+            }
+        }
+        for annotation in &figure.annotations {
+            if annotation.panel.as_ref().is_some_and(|p| *p != panel.key) {
+                continue;
+            }
+            let (Some(tx), Some(ty_)) = (
+                figure.x.transform().apply(annotation.x),
+                figure.y.transform().apply(annotation.y),
+            ) else {
+                continue;
+            };
+            data_children.push(text_el(
+                panel.px(tx),
+                panel.py(ty_),
+                &annotation.text,
+                ty.note,
+                Anchor::Start,
+                &colors.text,
+            ));
+        }
+        if panel_row_empty(figure, &panel.key) {
+            data_children.push(text_el(
+                panel.x + panel.w / 2.0,
+                panel.y + panel.h / 2.0,
+                "no data in this panel",
+                ty.note,
+                Anchor::Middle,
+                &colors.muted,
+            ));
+        }
+        panel_children.push(Element::Group {
+            id: Some(format!("data-{}", panel_slug(&panel.key))),
+            class: Some("data".into()),
+            title: None,
+            clip: Some(clip_id),
+            data: Vec::new(),
+            children: data_children,
+        });
+        // Axes: a frame on the left and bottom, ticks and labels where the panel shows them.
+        let axis = Stroke::solid(&colors.axis, theme.lines.axis);
+        panel_children.push(Element::Path {
+            d: polyline(&[
+                (panel.x, panel.y),
+                (panel.x, panel.y + panel.h),
+                (panel.x + panel.w, panel.y + panel.h),
+            ]),
+            fill: None,
+            stroke: Some(axis.clone()),
+            data: Vec::new(),
+        });
+        let mut tick_d = String::new();
+        for (t, label) in xt {
+            let x = panel.px(*t);
+            tick_d.push_str(&polyline(&[
+                (x, panel.y + panel.h),
+                (x, panel.y + panel.h + TICK),
+            ]));
+            tick_d.push(' ');
+            if panel.show_x_labels {
+                panel_children.push(text_el(
+                    x,
+                    panel.y + panel.h + TICK + text::ascent(ty.tick) + 1.0,
+                    label,
+                    ty.tick,
+                    Anchor::Middle,
+                    &colors.text,
+                ));
+            }
+        }
+        for (t, label) in yt {
+            let y = panel.py(*t);
+            tick_d.push_str(&polyline(&[(panel.x - TICK, y), (panel.x, y)]));
+            tick_d.push(' ');
+            if panel.show_y_labels {
+                panel_children.push(text_el(
+                    panel.x - TICK - 3.0,
+                    y + text::ascent(ty.tick) * 0.35,
+                    label,
+                    ty.tick,
+                    Anchor::End,
+                    &colors.text,
+                ));
+            }
+        }
+        if !tick_d.is_empty() {
+            panel_children.push(Element::Path {
+                d: tick_d.trim_end().to_string(),
+                fill: None,
+                stroke: Some(axis),
+                data: Vec::new(),
+            });
+        }
+        if !panel.strip.is_empty() {
+            panel_children.push(Element::Rect {
+                x: panel.x,
+                y: panel.y - strip_h,
+                w: panel.w,
+                h: strip_h - 2.0,
+                fill: Some(Fill::solid(&colors.strip_background)),
+                stroke: None,
+                data: Vec::new(),
+            });
+            for (k, line) in panel.strip.iter().enumerate() {
+                let clipped = clip_text(line, ty.strip, panel.w - 6.0);
+                panel_children.push(Element::Text {
+                    x: panel.x + panel.w / 2.0,
+                    y: panel.y - strip_h
+                        + ty.strip * 0.25
+                        + text::ascent(ty.strip)
+                        + k as f64 * ty.strip * 1.35,
+                    text: clipped,
+                    size: ty.strip,
+                    anchor: Anchor::Middle,
+                    bold: k == 0,
+                    color: colors.strip_text.clone(),
+                    opacity: 1.0,
+                    rotate: 0.0,
+                });
+            }
+        }
+        if let Some(side) = &panel.row_strip {
+            panel_children.push(Element::Rect {
+                x: panel.x + panel.w + 2.0,
+                y: panel.y,
+                w: side_strip_w - 2.0,
+                h: panel.h,
+                fill: Some(Fill::solid(&colors.strip_background)),
+                stroke: None,
+                data: Vec::new(),
+            });
+            let cx = panel.x + panel.w + 2.0 + (side_strip_w - 2.0) / 2.0;
+            let cy = panel.y + panel.h / 2.0;
+            panel_children.push(Element::Text {
+                x: cx,
+                y: cy,
+                text: clip_text(side, ty.strip, panel.h - 6.0),
+                size: ty.strip,
+                anchor: Anchor::Middle,
+                bold: true,
+                color: colors.strip_text.clone(),
+                opacity: 1.0,
+                rotate: 90.0,
+            });
+        }
+        elements.push(Element::Group {
+            id: Some(format!("panel-{}", panel_slug(&panel.key))),
+            class: Some("panel".into()),
+            title: (!panel.key.0.is_empty()).then(|| panel.key.describe()),
+            clip: None,
+            data: Vec::new(),
+            children: panel_children,
+        });
+    }
+    // Axis titles, centred on the panel block.
+    let block_left = plot_left;
+    let block_right = placed.iter().map(|p| p.x + p.w).fold(plot_left, f64::max);
+    let block_top = placed.iter().map(|p| p.y).fold(f64::INFINITY, f64::min);
+    let block_bottom = placed.iter().map(|p| p.y + p.h).fold(0.0, f64::max);
+    if !x_title.is_empty() {
+        elements.push(text_el(
+            (block_left + block_right) / 2.0,
+            block_bottom + TICK + x_label_h + text::ascent(ty.axis_title) + 4.0,
+            &clip_text(&x_title, ty.axis_title, block_right - block_left),
+            ty.axis_title,
+            Anchor::Middle,
+            &colors.text,
+        ));
+    }
+    if !y_title.is_empty() {
+        let x = margin + text::ascent(ty.axis_title);
+        let y = (block_top + block_bottom) / 2.0;
+        elements.push(Element::Text {
+            x,
+            y,
+            text: clip_text(&y_title, ty.axis_title, block_bottom - block_top),
+            size: ty.axis_title,
+            anchor: Anchor::Middle,
+            bold: false,
+            color: colors.text.clone(),
+            opacity: 1.0,
+            rotate: -90.0,
+        });
+    }
+    // Legend.
+    if !entries.is_empty() && theme.legend != LegendPosition::Hidden {
+        let mut legend = Vec::new();
+        let row_h = ty.legend * 1.7;
+        let place = |x: f64, y: f64, entry: &LegendEntry, legend: &mut Vec<Element>| {
+            let Some(style) = styles.get(&entry.layer) else {
+                return;
+            };
+            let cy = y - text::ascent(ty.legend) * 0.35;
+            match &entry.geom {
+                Geom::Ribbon | Geom::Area { .. } | Geom::Rect | Geom::Bar { .. } => {
+                    legend.push(Element::Rect {
+                        x,
+                        y: cy - ty.legend * 0.45,
+                        w: swatch - 6.0,
+                        h: ty.legend * 0.9,
+                        fill: Some(Fill {
+                            color: style.color.clone(),
+                            opacity: if matches!(entry.geom, Geom::Ribbon | Geom::Area { .. }) {
+                                theme.interval_opacity.max(0.3)
+                            } else {
+                                0.75
+                            },
+                        }),
+                        stroke: None,
+                        data: Vec::new(),
+                    })
+                }
+                Geom::Line | Geom::Step { .. } | Geom::Segment | Geom::Reference { .. } => legend
+                    .push(Element::Path {
+                        d: polyline(&[(x, cy), (x + swatch - 6.0, cy)]),
+                        fill: None,
+                        stroke: Some(Stroke {
+                            color: style.color.clone(),
+                            width: theme.lines.data,
+                            dash: dash_pixels(style.dash, theme.lines.data),
+                            opacity: style.opacity,
+                        }),
+                        data: Vec::new(),
+                    }),
+                _ => {
+                    let shape = if style.shape == MarkerShape::None {
+                        MarkerShape::Disc
+                    } else {
+                        style.shape
+                    };
+                    legend.push(mark_element(
+                        style,
+                        shape,
+                        x + (swatch - 6.0) / 2.0,
+                        cy,
+                        theme.spacing.marker_size,
+                        theme.lines.interval,
+                        None,
+                    ));
+                }
+            }
+            legend.push(text_el(
+                x + swatch,
+                y,
+                &clip_text(&entry.name, ty.legend, legend_w.max(inner_w) - swatch),
+                ty.legend,
+                Anchor::Start,
+                &colors.text,
+            ));
+        };
+        match theme.legend {
+            LegendPosition::Right => {
+                let x = width - margin - legend_w;
+                for (i, entry) in entries.iter().enumerate() {
+                    place(
+                        x,
+                        plot_top + strip_h + text::ascent(ty.legend) + i as f64 * row_h,
+                        entry,
+                        &mut legend,
+                    );
+                }
+            }
+            LegendPosition::Bottom => {
+                let top = plot_bottom + 2.0;
+                for (r, row) in legend_rows_bottom.iter().enumerate() {
+                    let mut x = margin;
+                    for &i in row {
+                        let y = top + text::ascent(ty.legend) + r as f64 * row_h;
+                        place(x, y, &entries[i], &mut legend);
+                        x += text::width(&entries[i].name, ty.legend, false) + swatch + 18.0;
+                    }
+                }
+            }
+            LegendPosition::Hidden => {}
+        }
+        elements.push(Element::Group {
+            id: Some("legend".into()),
+            class: Some("legend".into()),
+            title: Some("legend".into()),
+            clip: None,
+            data: Vec::new(),
+            children: legend,
+        });
+    }
+    // Notes: recomputed now that drawing may have added rendered-view facts.
+    let notes = figure_notes(figure, &rendered);
+    let mut lines: Vec<String> = notes
+        .iter()
+        .flat_map(|n| text::wrap(n, ty.note, inner_w))
+        .collect();
+    if lines.len() > note_lines.len() {
+        // A fact found while drawing (a reference outside the scale) is still printed: it
+        // takes the space the notes were given, and the figure says so.
+        let keep = note_lines.len().saturating_sub(1);
+        let extra = lines.len() - keep;
+        lines.truncate(keep);
+        lines.push(format!("{extra} more note lines in the figure's metadata"));
+    }
+    let notes_top = height - margin - footer_h - notes_h + ty.note * 0.6;
+    let mut note_elements = Vec::new();
+    for (i, line) in lines.iter().enumerate() {
+        note_elements.push(text_el(
+            margin,
+            notes_top + text::ascent(ty.note) + i as f64 * ty.note * 1.35,
+            line,
+            ty.note,
+            Anchor::Start,
+            &colors.muted,
+        ));
+    }
+    if !note_elements.is_empty() {
+        elements.push(Element::Group {
+            id: Some("notes".into()),
+            class: Some("notes".into()),
+            title: Some("notes".into()),
+            clip: None,
+            data: Vec::new(),
+            children: note_elements,
+        });
+    }
+    // Footer caption, inside the canvas so a crop of the margins keeps it.
+    if !footer_lines.is_empty() {
+        let top = height - margin - footer_lines.len() as f64 * ty.footer * 1.35;
+        let children = footer_lines
+            .iter()
+            .enumerate()
+            .map(|(i, line)| {
+                text_el(
+                    margin,
+                    top + text::ascent(ty.footer) + i as f64 * ty.footer * 1.35,
+                    line,
+                    ty.footer,
+                    Anchor::Start,
+                    &colors.footer,
+                )
+            })
+            .collect();
+        elements.push(Element::Group {
+            id: Some("footer".into()),
+            class: Some("footer".into()),
+            title: Some("figure provenance".into()),
+            clip: None,
+            data: Vec::new(),
+            children,
+        });
+    }
+    // Watermark: a presentation status, drawn over the panels.
+    let watermark = settings
+        .watermark
+        .clone()
+        .or_else(|| theme.watermark.text.clone());
+    if let (true, Some(mark)) = (theme.watermark.visible, watermark) {
+        elements.push(Element::Group {
+            id: Some("watermark".into()),
+            class: Some("watermark".into()),
+            title: Some(format!("watermark: {mark}")),
+            clip: None,
+            data: Vec::new(),
+            children: vec![Element::Text {
+                x: width / 2.0,
+                y: height / 2.0 + text::ascent(theme.watermark.size) * 0.35,
+                text: mark,
+                size: theme.watermark.size,
+                anchor: Anchor::Middle,
+                bold: true,
+                color: colors.watermark.clone(),
+                opacity: theme.watermark.opacity,
+                rotate: -theme.watermark.angle,
+            }],
+        });
+    }
+    let description = describe(figure, &notes);
+    let metadata = serde_json::json!({
+        "schema": crate::RENDERED_METADATA_SCHEMA,
+        "renderer": {"name": "mantra-plot-render", "version": crate::VERSION},
+        "figure_digest": figure.digest(),
+        "theme": {"name": theme.name, "digest": resolved.digest, "base": resolved.base, "patches": resolved.patch_digests},
+        "settings": {"width": width, "height": height, "dpi": settings.dpi, "font": text::FAMILY},
+        "provenance": figure.provenance,
+        "figure_id": settings.figure_id,
+        "status": settings.status,
+        "footer": footer,
+        "rendered_notes": rendered,
+    });
+    let mut family = vec![theme.typography.family.clone()];
+    family.extend(theme.typography.fallback.iter().cloned());
+    Ok((
+        Scene {
+            width,
+            height,
+            title: figure.title.clone(),
+            description,
+            metadata,
+            font_family: family.join(", "),
+            clips,
+            elements,
+        },
+        rendered,
+    ))
+}
+
+fn panel_row_empty(figure: &Figure, key: &PanelKey) -> bool {
+    !key.0.is_empty() && figure.panel_row_count(key) == 0
+}
+
+fn transform_word(t: Transform) -> &'static str {
+    match t {
+        Transform::Linear => "linear",
+        Transform::Log10 => "log10",
+        Transform::Sqrt => "square-root",
+    }
+}
+
+/// `text` shortened with an ellipsis to fit `limit`; never silently cut.
+fn clip_text(text: &str, size: f64, limit: f64) -> String {
+    if text::width(text, size, false) <= limit {
+        return text.to_string();
+    }
+    let mut out: String = text.to_string();
+    while !out.is_empty() && text::width(&format!("{out}…"), size, false) > limit {
+        out.pop();
+    }
+    format!("{out}…")
+}
+
+fn describe(figure: &Figure, notes: &[String]) -> String {
+    let mut parts = vec![figure.title.clone()];
+    if let Some(analysis) = &figure.analysis {
+        parts.push(format!("analysis {analysis}"));
+    }
+    parts.push(format!(
+        "x: {}; y: {}",
+        axis_title(&figure.x),
+        axis_title(&figure.y)
+    ));
+    let layers: Vec<String> = figure
+        .layers
+        .iter()
+        .map(|l| {
+            let rows = l
+                .table
+                .as_ref()
+                .and_then(|t| figure.table(t))
+                .map_or(0, |t| t.rows());
+            format!(
+                "{} ({}, {}, {rows} rows)",
+                l.name,
+                l.role.word(),
+                l.geom.name()
+            )
+        })
+        .collect();
+    parts.push(format!("layers: {}", layers.join("; ")));
+    if !notes.is_empty() {
+        parts.push(format!("notes: {}", notes.join("; ")));
+    }
+    parts.join(". ")
+}

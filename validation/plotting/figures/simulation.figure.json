@@ -1,0 +1,243 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "Simulated observations (replicate 0)",
+  "analysis": "simulated_observations",
+  "tables": [
+    {
+      "id": "t0",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.5,
+              1.0,
+              2.0,
+              4.0,
+              8.0,
+              0.5,
+              1.0,
+              2.0,
+              4.0,
+              8.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              3.384004215150858,
+              5.907932149540172,
+              4.192523098892336,
+              3.2470270383321287,
+              1.2278464248588712,
+              3.872902905133191,
+              4.732451505602181,
+              4.360345322223636,
+              3.285646778221919,
+              0.9330012546456203
+            ]
+          }
+        },
+        {
+          "name": "label",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              "subject-1 replicate 0 row 1",
+              "subject-1 replicate 0 row 2",
+              "subject-1 replicate 0 row 3",
+              "subject-1 replicate 0 row 4",
+              "subject-1 replicate 0 row 5",
+              "subject-2 replicate 0 row 8",
+              "subject-2 replicate 0 row 9",
+              "subject-2 replicate 0 row 10",
+              "subject-2 replicate 0 row 11",
+              "subject-2 replicate 0 row 12"
+            ]
+          }
+        },
+        {
+          "name": "subject",
+          "role": "subject",
+          "values": {
+            "kind": "text",
+            "data": [
+              "subject-1",
+              "subject-1",
+              "subject-1",
+              "subject-1",
+              "subject-1",
+              "subject-2",
+              "subject-2",
+              "subject-2",
+              "subject-2",
+              "subject-2"
+            ]
+          }
+        },
+        {
+          "name": "source_row",
+          "role": "source_row",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.0,
+              2.0,
+              3.0,
+              4.0,
+              5.0,
+              8.0,
+              9.0,
+              10.0,
+              11.0,
+              12.0
+            ]
+          }
+        },
+        {
+          "name": "replicate",
+          "role": "replicate",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "t1",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              24.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.05725375264579418
+            ]
+          }
+        },
+        {
+          "name": "label",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              "subject-1 replicate 0 row 6"
+            ]
+          }
+        },
+        {
+          "name": "subject",
+          "role": "subject",
+          "values": {
+            "kind": "text",
+            "data": [
+              "subject-1"
+            ]
+          }
+        },
+        {
+          "name": "source_row",
+          "role": "source_row",
+          "values": {
+            "kind": "number",
+            "data": [
+              6.0
+            ]
+          }
+        },
+        {
+          "name": "replicate",
+          "role": "replicate",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "l0",
+      "name": "observed",
+      "role": "observed",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "t0",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "label": "label"
+      }
+    },
+    {
+      "id": "l1",
+      "name": "censored",
+      "role": "censored",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "t1",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "label": "label"
+      }
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "Time"
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "Simulated observation"
+  },
+  "notes": [
+    "select a subject and a replicate to draw the prediction",
+    "1 records have no simulated value to draw"
+  ],
+  "provenance": {
+    "model_id": "oral-one-compartment",
+    "model_semantic_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+    "builder": {
+      "name": "mantra-plot::simulated_observations",
+      "version": "0.1.0"
+    },
+    "sources": [
+      {
+        "kind": "simulation_report",
+        "digest": "sha256:c6b398618bb1c136321ac7e0720368d5fe798b1909897bb323429cc05456c849"
+      }
+    ]
+  }
+}

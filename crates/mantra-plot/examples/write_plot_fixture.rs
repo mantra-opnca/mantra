@@ -8,8 +8,7 @@ fn main() {
         .document;
     let subject = document.records[0].subject.0.clone();
     let spec = mantra_plot::timeline::event_timeline(&document, Some(&subject));
-    let mut out = serde_json::to_vec_pretty(&spec).expect("spec");
-    out.push(b'\n');
+    let out = mantra_plot::to_json(&spec);
     let path = "validation/project/fixtures/plot_spec_event_timeline.json";
     std::fs::write(path, out).expect("write");
     println!("wrote {path}");

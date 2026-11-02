@@ -3,7 +3,7 @@
 //! series, failures counted in the notes rather than dropped.
 
 use crate::fit::role_of_state;
-use crate::{Axis, Marker, PlotKind, PlotSpec, Point, Series, SeriesRole};
+use crate::{builder, Figure, Geom, RecordIdentity, Scale, SeriesData, SeriesRole};
 use mantra_engine::{PredictionRecordState, SimulationReport};
 
 fn state_word(state: PredictionRecordState) -> &'static str {
@@ -35,20 +35,22 @@ pub fn simulated_observations(
     report: &SimulationReport,
     subject: Option<&str>,
     replicate: Option<usize>,
-) -> PlotSpec {
+) -> Figure {
     let title = match (subject, replicate) {
         (Some(s), Some(r)) => format!("Simulated observations (subject {s}, replicate {r})"),
         (Some(s), None) => format!("Simulated observations (subject {s}, every replicate)"),
         (None, Some(r)) => format!("Simulated observations (replicate {r})"),
         (None, None) => "Simulated observations".to_string(),
     };
-    let mut spec = PlotSpec::new(
+    let mut figure = Figure::new(
         title,
-        PlotKind::Scatter,
-        Axis::new("Time"),
-        Axis::new("Simulated observation"),
+        Scale::continuous("Time"),
+        Scale::continuous("Simulated observation"),
     );
-    spec.provenance.subject = subject.map(str::to_string);
+    builder::stamp(&mut figure, "simulated_observations");
+    figure.provenance.subject = subject.map(str::to_string);
+    figure.provenance.model_semantic_hash = Some(report.model_hash.clone());
+    figure.provenance.model_id = Some(report.model_id.0.clone());
     let chosen = report.records.iter().filter(|r| {
         subject.is_none_or(|s| r.subject.0 == s) && replicate.is_none_or(|k| r.replicate == k)
     });
@@ -60,57 +62,48 @@ pub fn simulated_observations(
         SeriesRole::Excluded,
         SeriesRole::Missing,
     ] {
-        let mut series = Series {
-            name: role.word().to_string(),
-            role,
-            marker: Marker::Point,
-            points: Vec::new(),
-            labels: Vec::new(),
-            uncertainty: None,
-        };
+        let mut series = SeriesData::new(role.word(), role, Geom::Point);
         for record in chosen
             .clone()
             .filter(|r| role_of_state(state_word(r.record_state)) == role)
         {
             match record.simulated_observation {
-                Some(y) => {
-                    series.points.push(Point { x: record.time, y });
-                    series.labels.push(format!(
+                Some(y) => series.push_record(
+                    record.time,
+                    y,
+                    format!(
                         "{} replicate {} row {}",
                         record.subject.0, record.replicate, record.source_row
-                    ));
-                }
+                    ),
+                    RecordIdentity {
+                        subject: Some(record.subject.0.clone()),
+                        source_row: Some(record.source_row as u64),
+                        replicate: Some(record.replicate as u64),
+                        endpoint: record.endpoint.as_ref().map(|e| e.0.clone()),
+                    },
+                ),
                 None => without_value += 1,
             }
         }
-        if !series.points.is_empty() {
-            spec.series.push(series);
+        if !series.is_empty() {
+            figure.push_series(series);
         }
     }
     if let (Some(_), Some(k)) = (subject, replicate) {
-        let mut predicted = Series {
-            name: "prediction".into(),
-            role: SeriesRole::Predicted,
-            marker: Marker::Line,
-            points: Vec::new(),
-            labels: Vec::new(),
-            uncertainty: None,
-        };
+        let mut predicted = SeriesData::new("prediction", SeriesRole::Predicted, Geom::Line);
         for record in chosen.clone().filter(|r| r.replicate == k) {
-            predicted.points.push(Point {
-                x: record.time,
-                y: record.prediction,
-            });
+            predicted.push(record.time, record.prediction);
         }
-        if !predicted.points.is_empty() {
-            spec.series.push(predicted);
+        if !predicted.is_empty() {
+            figure.push_series(predicted);
         }
     } else if chosen.clone().next().is_some() {
-        spec.notes
+        figure
+            .notes
             .push("select a subject and a replicate to draw the prediction".into());
     }
     if without_value > 0 {
-        spec.notes.push(format!(
+        figure.notes.push(format!(
             "{without_value} records have no simulated value to draw"
         ));
     }
@@ -122,14 +115,14 @@ pub fn simulated_observations(
         })
         .count();
     if failures > 0 {
-        spec.notes.push(format!(
+        figure.notes.push(format!(
             "{failures} subject-replicate simulations failed and are in the denominator"
         ));
     }
     if let Some(reason) = &report.simulation_failure {
-        spec.notes.push(format!("simulation failed: {reason}"));
+        figure.notes.push(format!("simulation failed: {reason}"));
     }
-    spec
+    figure
 }
 
 #[cfg(test)]
@@ -150,7 +143,7 @@ mod tests {
         let report = report();
         let names = subjects(&report);
         assert!(!names.is_empty());
-        let all = simulated_observations(&report, None, None);
+        let all = crate::flat(&simulated_observations(&report, None, None));
         let with_value = report
             .records
             .iter()
@@ -170,7 +163,7 @@ mod tests {
             all.notes
         );
         assert!(all.series.iter().all(|s| s.role != SeriesRole::Predicted));
-        let one = simulated_observations(&report, Some(&names[0]), Some(0));
+        let one = crate::flat(&simulated_observations(&report, Some(&names[0]), Some(0)));
         let per_replicate: Vec<_> = report
             .records
             .iter()
@@ -183,7 +176,7 @@ mod tests {
         assert_eq!(one.point_count(), drawn + per_replicate.len());
         assert!(one.series.iter().any(|s| s.role == SeriesRole::Predicted));
         assert!(!one.notes.iter().any(|n| n.contains("select a subject")));
-        let replicate_only = simulated_observations(&report, None, Some(1));
+        let replicate_only = crate::flat(&simulated_observations(&report, None, Some(1)));
         assert_eq!(
             replicate_only.point_count(),
             report
@@ -203,7 +196,7 @@ mod tests {
         .unwrap();
         let report: SimulationReport = serde_json::from_slice(&bytes).unwrap();
         assert!(!report.failures.is_empty());
-        let spec = simulated_observations(&report, None, None);
+        let spec = crate::flat(&simulated_observations(&report, None, None));
         assert!(
             spec.notes
                 .iter()
@@ -217,10 +210,12 @@ mod tests {
     fn titles_name_the_selection_every_state_keeps_its_series_and_a_total_failure_is_a_note() {
         let mut report = report();
         let names = subjects(&report);
-        assert!(simulated_observations(&report, Some(&names[0]), None)
-            .title
-            .contains("every replicate"));
-        assert!(simulated_observations(&report, None, Some(2))
+        assert!(
+            crate::flat(&simulated_observations(&report, Some(&names[0]), None))
+                .title
+                .contains("every replicate")
+        );
+        assert!(crate::flat(&simulated_observations(&report, None, Some(2)))
             .title
             .ends_with("(replicate 2)"));
         for (i, state) in [
@@ -233,7 +228,7 @@ mod tests {
         {
             report.records[i].record_state = *state;
         }
-        let spec = simulated_observations(&report, None, None);
+        let spec = crate::flat(&simulated_observations(&report, None, None));
         let roles: Vec<SeriesRole> = spec.series.iter().map(|s| s.role).collect();
         for role in [
             SeriesRole::Aggregate,
@@ -248,7 +243,7 @@ mod tests {
         ))
         .unwrap();
         let total: SimulationReport = serde_json::from_slice(&bytes).unwrap();
-        let spec = simulated_observations(&total, None, None);
+        let spec = crate::flat(&simulated_observations(&total, None, None));
         assert!(
             spec.notes
                 .iter()

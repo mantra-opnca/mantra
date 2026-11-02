@@ -1,0 +1,18 @@
+{
+  "schema_version": "mantra.plot-render/v1alpha1",
+  "format": "svg",
+  "output": "target/plot_fixture.svg",
+  "width": 720.0,
+  "height": 480.0,
+  "dpi": 192.0,
+  "byte_size": 6494,
+  "byte_digest": "sha256:b47322c85cef169350badfd1a951bbb24743afd76271adbfd922f6cebcc02e4d",
+  "figure_digest": "sha256:b245ef614a9935cdac85ec33edb826b5b16d06f9d35b3cf17c85e7c5f6f93b74",
+  "theme_name": "light",
+  "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976",
+  "renderer": {
+    "name": "mantra-plot-render",
+    "version": "0.1.0"
+  },
+  "font": "DejaVu Sans"
+}

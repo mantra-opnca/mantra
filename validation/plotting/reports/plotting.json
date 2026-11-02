@@ -1,0 +1,637 @@
+{
+  "figures": [
+    {
+      "analysis": "event_timeline",
+      "command": "mantra plot timeline fixtures/one_compartment_oral.events.json --subject subject-1",
+      "figure_digest": "sha256:b245ef614a9935cdac85ec33edb826b5b16d06f9d35b3cf17c85e7c5f6f93b74",
+      "layers": 3,
+      "name": "timeline",
+      "notes": [],
+      "renders": [
+        {
+          "byte_digest": "sha256:b47322c85cef169350badfd1a951bbb24743afd76271adbfd922f6cebcc02e4d",
+          "bytes": 6494,
+          "figure_digest": "sha256:b245ef614a9935cdac85ec33edb826b5b16d06f9d35b3cf17c85e7c5f6f93b74",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:26ab9ae61dff822ca5fcb996dba23f5801ede9164ceaba021be7f45be557ab6e",
+          "bytes": 34053,
+          "figure_digest": "sha256:b245ef614a9935cdac85ec33edb826b5b16d06f9d35b3cf17c85e7c5f6f93b74",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:4391c84d3485d24f064536e0eaae4f90748d76fa870ac706468d3be16da30ba4",
+          "bytes": 6492,
+          "figure_digest": "sha256:b245ef614a9935cdac85ec33edb826b5b16d06f9d35b3cf17c85e7c5f6f93b74",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:943d428e26bb3d31625610545338a5abf9df6ff06a26023f3506f095b12dddb4",
+          "bytes": 37962,
+          "figure_digest": "sha256:b245ef614a9935cdac85ec33edb826b5b16d06f9d35b3cf17c85e7c5f6f93b74",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:f575064e19e970f40146b6b3337334ffe92c7537458b6c165efd3c229193e211",
+          "bytes": 6494,
+          "figure_digest": "sha256:b245ef614a9935cdac85ec33edb826b5b16d06f9d35b3cf17c85e7c5f6f93b74",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        },
+        {
+          "byte_digest": "sha256:ac66b575ce38b114e404fbf70b633c10aaae69cdfac16822fb9612bf02770f7a",
+          "bytes": 34199,
+          "figure_digest": "sha256:b245ef614a9935cdac85ec33edb826b5b16d06f9d35b3cf17c85e7c5f6f93b74",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        }
+      ],
+      "rows": 7,
+      "sources": [
+        {
+          "digest": "sha256:cbff91fc7496503ce18b1c052681804e46bba7c0748071b98da6ff114daa671f",
+          "kind": "events"
+        }
+      ],
+      "tables": 3,
+      "title": "Event timeline (subject subject-1)",
+      "valid": true
+    },
+    {
+      "analysis": "observations_with_predictions",
+      "command": "mantra plot observations validation/plotting/fixtures/golden_bundle --diagnostics validation/plotting/fixtures/golden_bundle --subject simple-01",
+      "figure_digest": "sha256:f0b6a2548835d5d63b2f1eb66edb567100dde620a939224f8285536d28e43068",
+      "layers": 3,
+      "name": "observations",
+      "notes": [],
+      "renders": [
+        {
+          "byte_digest": "sha256:e6b46d3af39a276f541102ba2cb4d498945d78fb7d9d36e68d5afd615ff4a68c",
+          "bytes": 8057,
+          "figure_digest": "sha256:f0b6a2548835d5d63b2f1eb66edb567100dde620a939224f8285536d28e43068",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:dccdbbc53364fe15cb4da8b5bda19d1ec3055b2cb212a916a194f10cc0e601ed",
+          "bytes": 66375,
+          "figure_digest": "sha256:f0b6a2548835d5d63b2f1eb66edb567100dde620a939224f8285536d28e43068",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:3650a0e6685d765e0e0cd68f6daadcc8e5808cbd0c94673796a822f65c77c8eb",
+          "bytes": 8055,
+          "figure_digest": "sha256:f0b6a2548835d5d63b2f1eb66edb567100dde620a939224f8285536d28e43068",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:8ef99440e81bb06b9a9b2eaa0dce3231785bbc92b641a84cc6fc6e3f7a100af9",
+          "bytes": 71564,
+          "figure_digest": "sha256:f0b6a2548835d5d63b2f1eb66edb567100dde620a939224f8285536d28e43068",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:23938812e7178fa974838256fe895b9a7ab67890951ea6005525eca28aa63fda",
+          "bytes": 8057,
+          "figure_digest": "sha256:f0b6a2548835d5d63b2f1eb66edb567100dde620a939224f8285536d28e43068",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        },
+        {
+          "byte_digest": "sha256:fffb941fef727c049d198bc9f9204581cb557c99767fd187f614170243e60daa",
+          "bytes": 63163,
+          "figure_digest": "sha256:f0b6a2548835d5d63b2f1eb66edb567100dde620a939224f8285536d28e43068",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        }
+      ],
+      "rows": 24,
+      "sources": [
+        {
+          "digest": "sha256:4205ec0acebe71c745c9585b44ebac0124232468fcd00965319b692e5fb16fcf",
+          "id": "run-20261101170310",
+          "kind": "run_bundle:events"
+        },
+        {
+          "digest": "sha256:14222c025718f787283c13e8e3729ef911d31599eca3d2c078845ba0b9967f66",
+          "id": "run-20261101170310",
+          "kind": "run_bundle:population_diagnostics"
+        }
+      ],
+      "tables": 3,
+      "title": "Observations (subject simple-01)",
+      "valid": true
+    },
+    {
+      "analysis": "residuals",
+      "command": "mantra plot residuals validation/plotting/fixtures/golden_bundle --kind cwres --against time",
+      "figure_digest": "sha256:7ef0afc052dafa792df05d3e3d7ad831549b871635e455c450431fa890279372",
+      "layers": 2,
+      "name": "cwres_vs_time",
+      "notes": [],
+      "renders": [
+        {
+          "byte_digest": "sha256:78a0d755053e8399f45405a387d48322752828bf73026bf500509c1b7c9d0ab5",
+          "bytes": 16247,
+          "figure_digest": "sha256:7ef0afc052dafa792df05d3e3d7ad831549b871635e455c450431fa890279372",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:8ee824788d2fecae41115769229cbc75836aa209847be4548c04d4696b041fce",
+          "bytes": 47670,
+          "figure_digest": "sha256:7ef0afc052dafa792df05d3e3d7ad831549b871635e455c450431fa890279372",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:ee6a0632e91db1aa6667c49afe22e23e86f73ce5a20381fd0db449036a08542b",
+          "bytes": 16245,
+          "figure_digest": "sha256:7ef0afc052dafa792df05d3e3d7ad831549b871635e455c450431fa890279372",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:0996193a293be19771373a5f9a3811a728ff3fdcee4973f494a291c37eafcfb8",
+          "bytes": 53159,
+          "figure_digest": "sha256:7ef0afc052dafa792df05d3e3d7ad831549b871635e455c450431fa890279372",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:84a526ff75c74bfd82d5442a254946ba14f1f3334b72fa29fd1cfb87039a87eb",
+          "bytes": 16247,
+          "figure_digest": "sha256:7ef0afc052dafa792df05d3e3d7ad831549b871635e455c450431fa890279372",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        },
+        {
+          "byte_digest": "sha256:9319d37864f46a8ce2856fd03e0385b7ae8deb79acea5902db3c66a382f4e7c9",
+          "bytes": 48024,
+          "figure_digest": "sha256:7ef0afc052dafa792df05d3e3d7ad831549b871635e455c450431fa890279372",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        }
+      ],
+      "rows": 64,
+      "sources": [
+        {
+          "digest": "sha256:14222c025718f787283c13e8e3729ef911d31599eca3d2c078845ba0b9967f66",
+          "id": "run-20261101170310",
+          "kind": "run_bundle:population_diagnostics"
+        }
+      ],
+      "tables": 1,
+      "title": "CWRES vs time",
+      "valid": true
+    },
+    {
+      "analysis": "residuals",
+      "command": "mantra plot residuals validation/plotting/fixtures/golden_bundle --kind cwres --against prediction",
+      "figure_digest": "sha256:1297b93859610ab5935aaca4a2ce82167c280414d9021fd69cfac30bb84243fe",
+      "layers": 2,
+      "name": "cwres_vs_prediction",
+      "notes": [],
+      "renders": [
+        {
+          "byte_digest": "sha256:849bf33defafd3e34f4cd87af019daed40416b8fa940459af83838c3f6d110a6",
+          "bytes": 16102,
+          "figure_digest": "sha256:1297b93859610ab5935aaca4a2ce82167c280414d9021fd69cfac30bb84243fe",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:6b8b1c87cf44c85b128b09ce19eeac68f9a47828440a250bdde226f19555d831",
+          "bytes": 51065,
+          "figure_digest": "sha256:1297b93859610ab5935aaca4a2ce82167c280414d9021fd69cfac30bb84243fe",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:798959450f1fc0251671f142bc72e2b0bcfe3ed47aa0985d0a3b8c506e313443",
+          "bytes": 16100,
+          "figure_digest": "sha256:1297b93859610ab5935aaca4a2ce82167c280414d9021fd69cfac30bb84243fe",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:050dfe94d06f8588314d279e558dd1db15b0602b115b47af6016cc529562e141",
+          "bytes": 57425,
+          "figure_digest": "sha256:1297b93859610ab5935aaca4a2ce82167c280414d9021fd69cfac30bb84243fe",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:2c7fe2c22c66bbf98ca45b05a13367d1f0ce61d554b5054ae9318ef545b207b6",
+          "bytes": 16102,
+          "figure_digest": "sha256:1297b93859610ab5935aaca4a2ce82167c280414d9021fd69cfac30bb84243fe",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        },
+        {
+          "byte_digest": "sha256:53b9b454dc2e2c9dbcf3a3826140f22e9b3c129ccd9cfdb0f55e1aaf311c25a3",
+          "bytes": 51111,
+          "figure_digest": "sha256:1297b93859610ab5935aaca4a2ce82167c280414d9021fd69cfac30bb84243fe",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        }
+      ],
+      "rows": 64,
+      "sources": [
+        {
+          "digest": "sha256:14222c025718f787283c13e8e3729ef911d31599eca3d2c078845ba0b9967f66",
+          "id": "run-20261101170310",
+          "kind": "run_bundle:population_diagnostics"
+        }
+      ],
+      "tables": 1,
+      "title": "CWRES vs population prediction",
+      "valid": true
+    },
+    {
+      "analysis": "eta_shrinkage",
+      "command": "mantra plot shrinkage validation/plotting/fixtures/golden_bundle",
+      "figure_digest": "sha256:445fb400a31b271d3496faf77e53172c9ab7be7ab8c0466bd015c4d7f805521c",
+      "layers": 1,
+      "name": "shrinkage",
+      "notes": [
+        "epsilon SD shrinkage 17.8% over 64 observations"
+      ],
+      "renders": [
+        {
+          "byte_digest": "sha256:a83dde597f07d2cd3382b9be0bce5b763ad9fcc04c52bb1a9adfda01191cb7d7",
+          "bytes": 5258,
+          "figure_digest": "sha256:445fb400a31b271d3496faf77e53172c9ab7be7ab8c0466bd015c4d7f805521c",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:3ad2d09db37c135779ea4869a8e99890f721bc3f18187a4d5c7773f163d47914",
+          "bytes": 36677,
+          "figure_digest": "sha256:445fb400a31b271d3496faf77e53172c9ab7be7ab8c0466bd015c4d7f805521c",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:9a3dc19767b09abb9cbfc276b0a5cba3e91095268848ea0e8b034c70f47d304a",
+          "bytes": 5256,
+          "figure_digest": "sha256:445fb400a31b271d3496faf77e53172c9ab7be7ab8c0466bd015c4d7f805521c",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:481cf5b4d5babe24b88425038638a07ba3e91054f479ce570c28f693597dd0d7",
+          "bytes": 40665,
+          "figure_digest": "sha256:445fb400a31b271d3496faf77e53172c9ab7be7ab8c0466bd015c4d7f805521c",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:e9a08522f9f87fa210ea3d2a8ef428f1bd6dcaabc56fca4cd5c1154201578f01",
+          "bytes": 5258,
+          "figure_digest": "sha256:445fb400a31b271d3496faf77e53172c9ab7be7ab8c0466bd015c4d7f805521c",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        },
+        {
+          "byte_digest": "sha256:550411115dcdc41e012672ee03208891cd84bfad24267c23903137bc0ac60024",
+          "bytes": 36578,
+          "figure_digest": "sha256:445fb400a31b271d3496faf77e53172c9ab7be7ab8c0466bd015c4d7f805521c",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        }
+      ],
+      "rows": 3,
+      "sources": [
+        {
+          "digest": "sha256:14222c025718f787283c13e8e3729ef911d31599eca3d2c078845ba0b9967f66",
+          "id": "run-20261101170310",
+          "kind": "run_bundle:population_diagnostics"
+        }
+      ],
+      "tables": 1,
+      "title": "Eta shrinkage (SD, percent)",
+      "valid": true
+    },
+    {
+      "analysis": "simulated_observations",
+      "command": "mantra plot simulation validation/simulation/reports/oral_simulation_replicates.json --replicate 0",
+      "figure_digest": "sha256:fc1ec5367f06b03a8fec284a91cfb1ccc242562cfb249efa5714c38cf4639136",
+      "layers": 2,
+      "name": "simulation",
+      "notes": [
+        "select a subject and a replicate to draw the prediction",
+        "1 records have no simulated value to draw"
+      ],
+      "renders": [
+        {
+          "byte_digest": "sha256:1a4af4f9428149485707051e7ffbb5d6694698964b53f58bf7cca76d7a297407",
+          "bytes": 7863,
+          "figure_digest": "sha256:fc1ec5367f06b03a8fec284a91cfb1ccc242562cfb249efa5714c38cf4639136",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:c2c16c3ca4075a8ae9894a136d3808fe1e886eefa2db78af7e1d841d3a68d23c",
+          "bytes": 47041,
+          "figure_digest": "sha256:fc1ec5367f06b03a8fec284a91cfb1ccc242562cfb249efa5714c38cf4639136",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:eb01fa87af2bc4cbb2f99fd3f819eb9680301b9c8767cb880f29ec460422b3cc",
+          "bytes": 7861,
+          "figure_digest": "sha256:fc1ec5367f06b03a8fec284a91cfb1ccc242562cfb249efa5714c38cf4639136",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:6c3f797fa5ae6cc8e2ed3df141c670234464193ed6517f84bf43cfb89ccee4ce",
+          "bytes": 52258,
+          "figure_digest": "sha256:fc1ec5367f06b03a8fec284a91cfb1ccc242562cfb249efa5714c38cf4639136",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:10903237ddaa4211a56663416ed1dc1406de3f204d4de6c1048ffab67c4ad376",
+          "bytes": 7863,
+          "figure_digest": "sha256:fc1ec5367f06b03a8fec284a91cfb1ccc242562cfb249efa5714c38cf4639136",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        },
+        {
+          "byte_digest": "sha256:45014fdf7a92b71bfed1fbcdf0bafa67efbfea984ec482988df59682409aeb3e",
+          "bytes": 47068,
+          "figure_digest": "sha256:fc1ec5367f06b03a8fec284a91cfb1ccc242562cfb249efa5714c38cf4639136",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        }
+      ],
+      "rows": 11,
+      "sources": [
+        {
+          "digest": "sha256:c6b398618bb1c136321ac7e0720368d5fe798b1909897bb323429cc05456c849",
+          "kind": "simulation_report"
+        }
+      ],
+      "tables": 2,
+      "title": "Simulated observations (replicate 0)",
+      "valid": true
+    },
+    {
+      "analysis": "fit_trace",
+      "command": "mantra plot trace validation/plotting/fixtures/golden_bundle",
+      "figure_digest": "sha256:ed2a643451f6e650625854eed99ef1f8d3b5a5e1b1f3db2e05d0da9108456d67",
+      "layers": 2,
+      "name": "fit_trace",
+      "notes": [],
+      "renders": [
+        {
+          "byte_digest": "sha256:d7ebb578e3f9102595ebd6a679f1ac2f7b994ee80ee3d7143184504de574d2be",
+          "bytes": 5652,
+          "figure_digest": "sha256:ed2a643451f6e650625854eed99ef1f8d3b5a5e1b1f3db2e05d0da9108456d67",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:be649019cc3fccb4146a7537a9bc1f39ba4718aa32dfa1af075101773e284abb",
+          "bytes": 31250,
+          "figure_digest": "sha256:ed2a643451f6e650625854eed99ef1f8d3b5a5e1b1f3db2e05d0da9108456d67",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976"
+        },
+        {
+          "byte_digest": "sha256:74778dfb65f8c58ea6c7f2ac62bff76ac98c8b0bd3821df6e3215607a35f87db",
+          "bytes": 5650,
+          "figure_digest": "sha256:ed2a643451f6e650625854eed99ef1f8d3b5a5e1b1f3db2e05d0da9108456d67",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:bd1c8a0ca81e45aef00a81df117145523f52a5b68707c73267df09f88b0acf95",
+          "bytes": 34317,
+          "figure_digest": "sha256:ed2a643451f6e650625854eed99ef1f8d3b5a5e1b1f3db2e05d0da9108456d67",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:88cdba9a1ca927267be5866c90e74f684166a9a683fa4e6ba8a3695696d4ce5a"
+        },
+        {
+          "byte_digest": "sha256:35357c414e9082e1d6d5362bb68b15d6b0b9d4998d8b9688b432df96c0742171",
+          "bytes": 5652,
+          "figure_digest": "sha256:ed2a643451f6e650625854eed99ef1f8d3b5a5e1b1f3db2e05d0da9108456d67",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        },
+        {
+          "byte_digest": "sha256:67b0d645ea23011642326a46330b47458a01ee4738074a27c7a68c81c6a2c67a",
+          "bytes": 30618,
+          "figure_digest": "sha256:ed2a643451f6e650625854eed99ef1f8d3b5a5e1b1f3db2e05d0da9108456d67",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:cb7990252e9a558be5b4d3e561512bf7ac1efa69a4989732d542ba88a7914b21"
+        }
+      ],
+      "rows": 14,
+      "sources": [
+        {
+          "digest": "sha256:0cf4ce69623c50da50cbdcd9386a043a6f3bdb3a0990d2c34a54c116892a0b9b",
+          "id": "run-20261101170310",
+          "kind": "run_bundle:fit_estimates"
+        }
+      ],
+      "tables": 2,
+      "title": "Fit trace",
+      "valid": true
+    }
+  ],
+  "head": "fb387195fed725d6246ef401f51162eabea4dedf",
+  "migration": {
+    "layers": 3,
+    "migrated": true,
+    "migrated_schema_version": "mantra.plot-spec/v1alpha2",
+    "source": "validation/project/fixtures/plot_spec_event_timeline.v1alpha1.json",
+    "source_schema_version": "mantra.plot-spec/v1alpha1",
+    "valid": true
+  },
+  "schema": "mantra.plotting-evidence/v1alpha1",
+  "themes": [
+    "light",
+    "dark",
+    "print"
+  ],
+  "working_tree_dirty": true
+}

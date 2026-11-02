@@ -103,6 +103,12 @@
   "cli-progress": {
    "class": "core"
   },
+  "clocks-replicates": {
+   "class": "heavy"
+  },
+  "clocks-replicates-smoke": {
+   "class": "core"
+  },
   "closure-step-size-grids-full": {
    "class": "core"
   },
@@ -164,10 +170,10 @@
   "decision-uncertainty": {
    "class": "core"
   },
-  "derived-metrics": {
+  "derived-events": {
    "class": "core"
   },
-  "derived-events": {
+  "derived-metrics": {
    "class": "core"
   },
   "design-allocation": {
@@ -264,14 +270,6 @@
   "explore-coverage": {
    "class": "core"
   },
-  "ferx-lower-laplace-timing": {
-   "class": "heavy",
-   "external": "the FeRx harness (nightly Rust, native nlopt)"
-  },
-  "ferx-lower-laplace-calibration": {
-   "class": "heavy",
-   "external": "the FeRx harness (nightly Rust, native nlopt)"
-  },
   "ferx-calibration": {
    "class": "heavy",
    "external": "the FeRx harness (nightly Rust, native nlopt)"
@@ -281,6 +279,14 @@
    "external": "the FeRx harness (nightly Rust, native nlopt)"
   },
   "ferx-fixed-point": {
+   "class": "heavy",
+   "external": "the FeRx harness (nightly Rust, native nlopt)"
+  },
+  "ferx-lower-laplace-calibration": {
+   "class": "heavy",
+   "external": "the FeRx harness (nightly Rust, native nlopt)"
+  },
+  "ferx-lower-laplace-timing": {
    "class": "heavy",
    "external": "the FeRx harness (nightly Rust, native nlopt)"
   },
@@ -493,11 +499,11 @@
   "intrinsic-hessian-ablation": {
    "class": "record"
   },
-  "iov-fit-occasion-spike": {
-   "class": "core"
-  },
   "iov-fit-k181": {
    "class": "heavy"
+  },
+  "iov-fit-occasion-spike": {
+   "class": "core"
   },
   "iov-fitting-spike": {
    "class": "record"
@@ -629,20 +635,20 @@
   "objective-decomposition-overhead": {
    "class": "record"
   },
-  "occasion-kernels": {
-   "class": "core"
-  },
   "occasion-first-order-k181": {
    "class": "heavy"
   },
   "occasion-first-order-kernels": {
    "class": "core"
   },
-  "occasion-logdet-backend-spike": {
-   "class": "default"
-  },
   "occasion-iteration-cost-k181": {
    "class": "record"
+  },
+  "occasion-kernels": {
+   "class": "core"
+  },
+  "occasion-logdet-backend-spike": {
+   "class": "default"
   },
   "occasion-metric-density": {
    "class": "default"
@@ -685,6 +691,13 @@
   },
   "plateau-rule-study": {
    "class": "heavy"
+  },
+  "plotting-evidence": {
+   "class": "core"
+  },
+  "plotting-plotters-spike": {
+   "class": "record",
+   "external": "plotters from crates.io, built outside the workspace"
   },
   "population-prior": {
    "class": "core"
@@ -826,12 +839,6 @@
   },
   "weak-direction-probes-outcomes": {
    "class": "heavy"
-  },
-  "clocks-replicates": {
-   "class": "heavy"
-  },
-  "clocks-replicates-smoke": {
-   "class": "core"
   }
  }
 }

@@ -181,7 +181,7 @@ fn a_trace_from_a_window_names_how_many_iterations_it_kept() {
     }
     tail.feed(feed.as_bytes());
     assert_eq!(tail.iterations_seen, 7);
-    let spec = trace_spec(&tail);
+    let spec = mantra_api::plot::flat(&trace_spec(&tail));
     assert_eq!(spec.notes, ["last 3 of 7 iterations kept"]);
     let objective = &spec.series[0];
     assert_eq!(objective.name, "objective");

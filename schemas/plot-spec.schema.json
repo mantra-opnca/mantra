@@ -1,16 +1,579 @@
 {
   "$defs": {
-    "Axis": {
+    "Annotation": {
+      "additionalProperties": false,
+      "description": "Text placed in data coordinates.",
+      "properties": {
+        "panel": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PanelKey"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The panel it belongs to; absent is every panel."
+        },
+        "text": {
+          "type": "string"
+        },
+        "x": {
+          "format": "double",
+          "type": "number"
+        },
+        "y": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "text",
+        "x",
+        "y"
+      ],
+      "type": "object"
+    },
+    "BuilderId": {
+      "additionalProperties": false,
+      "description": "The builder that wrote a figure.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "type": "object"
+    },
+    "Column": {
       "additionalProperties": false,
       "properties": {
+        "name": {
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/ColumnRole"
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "values": {
+          "$ref": "#/$defs/ColumnValues"
+        }
+      },
+      "required": [
+        "name",
+        "values"
+      ],
+      "type": "object"
+    },
+    "ColumnRole": {
+      "description": "What a column holds about the record a row comes from. A value column is data; the others\nkeep a mark's record identity so an inspector, a filter or a source export can find the record.",
+      "oneOf": [
+        {
+          "enum": [
+            "value",
+            "subject",
+            "source_row",
+            "replicate",
+            "endpoint"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "label",
+          "description": "A label printed for the mark (an inspector's line, a direct label).",
+          "type": "string"
+        }
+      ]
+    },
+    "ColumnValues": {
+      "description": "A column's values. A number is `null` where the record has no finite value; the mark is not\ndrawn and the builder says why in a note.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "data": {
+              "items": {
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "number",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "data"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "data": {
+              "items": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "text",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "data"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A categorical variable with its declared level order; `codes` index `levels`.",
+          "properties": {
+            "codes": {
+              "items": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "category",
+              "type": "string"
+            },
+            "levels": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "levels",
+            "codes"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DataTable": {
+      "additionalProperties": false,
+      "description": "A named, columnar table. Every column has the table's row count.",
+      "properties": {
+        "columns": {
+          "items": {
+            "$ref": "#/$defs/Column"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "columns"
+      ],
+      "type": "object"
+    },
+    "EmptyPanels": {
+      "oneOf": [
+        {
+          "enum": [
+            "drop"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "show",
+          "description": "An empty panel is drawn, labelled empty: the level exists and has no data.",
+          "type": "string"
+        }
+      ]
+    },
+    "Extension": {
+      "additionalProperties": false,
+      "description": "A versioned extension: a capability a reader must know (`required`) or may ignore.",
+      "properties": {
+        "capability": {
+          "description": "`<name>/v<N>`.",
+          "type": "string"
+        },
+        "payload": {
+          "default": null
+        },
+        "required": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "capability",
+        "required"
+      ],
+      "type": "object"
+    },
+    "Facet": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "One or two variables on rows and columns.",
+          "properties": {
+            "cols": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/FacetVariable"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "empty": {
+              "$ref": "#/$defs/EmptyPanels"
+            },
+            "kind": {
+              "const": "grid",
+              "type": "string"
+            },
+            "rows": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/FacetVariable"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "scales": {
+              "$ref": "#/$defs/FacetScales"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One or two variables' combinations wrapped into `columns` columns.",
+          "properties": {
+            "columns": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "empty": {
+              "$ref": "#/$defs/EmptyPanels"
+            },
+            "kind": {
+              "const": "wrap",
+              "type": "string"
+            },
+            "scales": {
+              "$ref": "#/$defs/FacetScales"
+            },
+            "variables": {
+              "items": {
+                "$ref": "#/$defs/FacetVariable"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "variables",
+            "columns"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "FacetScales": {
+      "enum": [
+        "fixed",
+        "free_x",
+        "free_y",
+        "free"
+      ],
+      "type": "string"
+    },
+    "FacetVariable": {
+      "additionalProperties": false,
+      "description": "A facet variable: a category or text column name every faceted table carries, and its level\norder. A table without the column is drawn in every panel (a reference, a shared summary).",
+      "properties": {
+        "column": {
+          "type": "string"
+        },
         "label": {
           "type": "string"
         },
-        "scale": {
-          "$ref": "#/$defs/AxisScale",
-          "default": "linear"
+        "levels": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "column",
+        "label",
+        "levels"
+      ],
+      "type": "object"
+    },
+    "Geom": {
+      "description": "How marks are drawn. Each geometry reads the mapped columns it names; a renderer that cannot\ndraw one refuses it by name rather than drawing something else.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A mark at (x, y), shaped by the role; with `xmin`/`xmax` or `ymin`/`ymax` mapped, the\nlayer's interval is drawn as whiskers.",
+          "properties": {
+            "kind": {
+              "const": "point",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
         },
-        "unit": {
+        {
+          "additionalProperties": false,
+          "description": "A polyline through (x, y) in row order, one per `group`.",
+          "properties": {
+            "kind": {
+              "const": "line",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A step function through (x, y); `hv` holds y until the next x.",
+          "properties": {
+            "direction": {
+              "$ref": "#/$defs/StepDirection"
+            },
+            "kind": {
+              "const": "step",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "direction"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A bar from `baseline` to y at x.",
+          "properties": {
+            "baseline": {
+              "default": 0.0,
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "bar",
+              "type": "string"
+            },
+            "width": {
+              "description": "Width in x units; absent is a fraction of the closest spacing.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A short vertical mark at x (an event on a timeline).",
+          "properties": {
+            "kind": {
+              "const": "tick",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A filled band between `ymin` and `ymax` along x: an interval, so the layer must carry one.",
+          "properties": {
+            "kind": {
+              "const": "ribbon",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Whiskers alone, from (`xmin` or x, `ymin` or y) to (`xmax` or x, `ymax` or y): an\ninterval, so the layer must carry one.",
+          "properties": {
+            "kind": {
+              "const": "error_bar",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A filled area from `baseline` to y along x (a density).",
+          "properties": {
+            "baseline": {
+              "default": 0.0,
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "area",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A rectangle per row from (`xmin`, `ymin`) to (`xmax`, `ymax`) (a histogram bin).",
+          "properties": {
+            "kind": {
+              "const": "rect",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A segment per row from (x, y) to (`xend`, `yend`).",
+          "properties": {
+            "kind": {
+              "const": "segment",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The `label` column's text at (x, y).",
+          "properties": {
+            "kind": {
+              "const": "text",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A reference line, drawn across the panel; it reads no table.",
+          "properties": {
+            "kind": {
+              "const": "reference",
+              "type": "string"
+            },
+            "line": {
+              "$ref": "#/$defs/ReferenceLine"
+            }
+          },
+          "required": [
+            "kind",
+            "line"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "IntervalDefinition": {
+      "additionalProperties": false,
+      "description": "What an interval is: never a bare pair of numbers.",
+      "properties": {
+        "description": {
+          "description": "The words a legend or inspector prints (`95% interval of 500 replicates' 5th percentile`).",
+          "type": "string"
+        },
+        "level": {
+          "description": "Its nominal level, in (0, 1).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "qualification": {
+          "$ref": "#/$defs/Qualification"
+        },
+        "scale": {
+          "description": "The chart or scale it was formed on (`log`, `natural`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "description": "Where the interval comes from (`reported covariance`, `simulation replicates`).",
           "type": [
             "string",
             "null"
@@ -18,81 +581,201 @@
         }
       },
       "required": [
-        "label"
+        "description",
+        "qualification"
       ],
       "type": "object"
     },
-    "AxisScale": {
-      "enum": [
-        "linear",
-        "log10"
-      ],
-      "type": "string"
-    },
-    "Band": {
+    "Layer": {
       "additionalProperties": false,
-      "description": "An uncertainty band around a series, with the definition the values carry.",
       "properties": {
-        "definition": {
-          "description": "`95% interval from the reported covariance`, ... — never a bare number.",
+        "attached_to": {
+          "description": "The layer whose marks this one's intervals belong to (whiskers kept apart from their\nestimates because they cannot be paired row by row).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "geom": {
+          "$ref": "#/$defs/Geom"
+        },
+        "id": {
           "type": "string"
         },
-        "lower": {
-          "items": {
-            "$ref": "#/$defs/Point"
-          },
-          "type": "array"
+        "in_legend": {
+          "description": "Whether the legend lists the layer (a reference line usually is not).",
+          "type": "boolean"
         },
-        "upper": {
-          "items": {
-            "$ref": "#/$defs/Point"
-          },
-          "type": "array"
+        "interval": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IntervalDefinition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Required where the mapping names an interval or the geometry is a ribbon."
+        },
+        "mapping": {
+          "$ref": "#/$defs/Mapping",
+          "default": {}
+        },
+        "name": {
+          "description": "The legend's name for the layer.",
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/SeriesRole"
+        },
+        "stat": {
+          "$ref": "#/$defs/StatRecord"
+        },
+        "table": {
+          "description": "The table the layer draws; absent only for a reference line.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
-        "definition",
-        "lower",
-        "upper"
+        "id",
+        "name",
+        "role",
+        "geom"
       ],
       "type": "object"
     },
-    "Marker": {
-      "enum": [
-        "point",
-        "line",
-        "tick",
-        "bar"
-      ],
-      "type": "string"
+    "Mapping": {
+      "additionalProperties": false,
+      "description": "Which columns a layer reads for each position. Only the ones its geometry uses are set.",
+      "properties": {
+        "group": {
+          "description": "Rows with the same group value form one line, step or ribbon.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "x": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "xend": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "xmax": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "xmin": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "y": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "yend": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ymax": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ymin": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
     },
-    "PlotKind": {
-      "oneOf": [
-        {
-          "enum": [
-            "scatter",
-            "line",
-            "bar"
-          ],
-          "type": "string"
+    "PanelKey": {
+      "description": "One panel: a level of each facet variable, in the facet's variable order. The unfaceted\nfigure has one panel with no levels.",
+      "items": {
+        "maxItems": 2,
+        "minItems": 2,
+        "prefixItems": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "string"
+          }
+        ],
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "PanelNote": {
+      "additionalProperties": false,
+      "description": "A fact printed in one panel (its sample size, failures, an undefined statistic).",
+      "properties": {
+        "panel": {
+          "$ref": "#/$defs/PanelKey"
         },
-        {
-          "const": "timeline",
-          "description": "Markers along one axis: an event timeline.",
-          "type": "string"
-        },
-        {
-          "const": "spectrum",
-          "description": "Sorted values, as an eigenvalue spectrum.",
+        "text": {
           "type": "string"
         }
-      ]
+      },
+      "required": [
+        "panel",
+        "text"
+      ],
+      "type": "object"
     },
-    "PlotProvenance": {
+    "Provenance": {
       "additionalProperties": false,
-      "description": "What the data came from, so an exported plot still says what it shows.",
+      "description": "What the data came from, so an exported figure still says what it shows.",
       "properties": {
+        "attempt_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "builder": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BuilderId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "bundle_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "endpoint": {
           "type": [
             "string",
             "null"
@@ -104,7 +787,33 @@
             "null"
           ]
         },
+        "model_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "model_semantic_hash": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "objective": {
+          "description": "The objective or approximation a derived result is of (`LaplaceContinuous`), or the\nsimulation's definition.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "project_revision": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "request_digest": {
+          "description": "`sha256:<hex>` of the analysis request (a VPC request) the figure was built under.",
           "type": [
             "string",
             "null"
@@ -116,6 +825,12 @@
             "null"
           ]
         },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/SourceRef"
+          },
+          "type": "array"
+        },
         "subject": {
           "type": [
             "string",
@@ -125,70 +840,216 @@
       },
       "type": "object"
     },
-    "Point": {
-      "additionalProperties": false,
-      "properties": {
-        "x": {
-          "format": "double",
-          "type": "number"
-        },
-        "y": {
-          "format": "double",
-          "type": "number"
-        }
-      },
-      "required": [
-        "x",
-        "y"
-      ],
-      "type": "object"
-    },
-    "Series": {
-      "additionalProperties": false,
-      "properties": {
-        "labels": {
-          "description": "One label per point, where a point has one (a subject id, a record's source row).",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "marker": {
-          "$ref": "#/$defs/Marker",
-          "default": "point"
-        },
-        "name": {
-          "type": "string"
-        },
-        "points": {
-          "items": {
-            "$ref": "#/$defs/Point"
-          },
-          "type": "array"
-        },
-        "role": {
-          "$ref": "#/$defs/SeriesRole"
-        },
-        "uncertainty": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Band"
-            },
-            {
-              "type": "null"
+    "Qualification": {
+      "description": "Whether an interval may be read as the uncertainty its definition names.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The source qualified it (a full-rank metric, every draw evaluated).",
+          "properties": {
+            "state": {
+              "const": "qualified",
+              "type": "string"
             }
-          ]
+          },
+          "required": [
+            "state"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The source produced it but did not qualify it (a ridged metric, failed draws): drawn,\nand labelled with the reason.",
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "state": {
+              "const": "unqualified",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state",
+            "reason"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The source states no qualification (a figure migrated from v1alpha1).",
+          "properties": {
+            "state": {
+              "const": "not_stated",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state"
+          ],
+          "type": "object"
         }
-      },
-      "required": [
-        "name",
-        "role",
-        "points"
-      ],
-      "type": "object"
+      ]
+    },
+    "ReferenceLine": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "horizontal",
+              "type": "string"
+            },
+            "y": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "y"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "vertical",
+              "type": "string"
+            },
+            "x": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "x"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "y = x.",
+          "properties": {
+            "kind": {
+              "const": "identity",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "y = intercept + slope x.",
+          "properties": {
+            "intercept": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "line",
+              "type": "string"
+            },
+            "slope": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "intercept",
+            "slope"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Scale": {
+      "description": "A position scale. A continuous scale carries its unit and transform; a discrete one its\nlevel order (drawn from the origin: left to right on x, top to bottom on y).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "breaks": {
+              "description": "Declared breaks; absent is the renderer's tick rule.",
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "continuous",
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            },
+            "limits": {
+              "description": "Declared limits; absent is the data's range.",
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "transform": {
+              "$ref": "#/$defs/Transform"
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "label"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "discrete",
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            },
+            "levels": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "label",
+            "levels"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "SeriesRole": {
-      "description": "What a series stands for. A renderer maps the role to one glyph everywhere: `↑` dose,\n`○` observed, `△` censored, `✕` excluded, `□` missing, `◇` aggregate.",
+      "description": "What a series or layer stands for. A renderer maps the role to one glyph everywhere: `↑`\ndose, `○` observed, `△` censored, `✕` excluded, `□` missing, `◇` aggregate.",
       "oneOf": [
         {
           "enum": [
@@ -239,34 +1100,176 @@
           "const": "estimate",
           "description": "A parameter estimate (a comparison's candidate beside its reference).",
           "type": "string"
+        },
+        {
+          "const": "simulated",
+          "description": "A simulated observation or trajectory (a replicate of the design).",
+          "type": "string"
+        },
+        {
+          "const": "observed_statistic",
+          "description": "A statistic of the observed records (a VPC's observed quantile in a bin).",
+          "type": "string"
+        },
+        {
+          "const": "simulated_statistic",
+          "description": "A statistic of simulated replicates (a VPC's simulated quantile, its interval).",
+          "type": "string"
+        },
+        {
+          "const": "reference",
+          "description": "A reference mark: a zero, identity or declared line, never data.",
+          "type": "string"
+        },
+        {
+          "const": "distribution",
+          "description": "A distribution summary (a histogram, density, box or violin).",
+          "type": "string"
         }
       ]
+    },
+    "SourceRef": {
+      "additionalProperties": false,
+      "description": "A source artifact a figure was built from.",
+      "properties": {
+        "digest": {
+          "description": "`sha256:<hex>` of the bytes read.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "description": "`run_bundle`, `simulation_report`, `event_document`, `project_attempt`, ...",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "StatRecord": {
+      "additionalProperties": false,
+      "description": "The statistic a builder computed for a layer, recorded so the figure says what it shows.\n`identity` is the data as it is.",
+      "properties": {
+        "algorithm": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "parameters": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "source_table": {
+          "description": "The table the statistic was computed from, where the figure carries it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "transform": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "transform"
+      ],
+      "type": "object"
+    },
+    "StepDirection": {
+      "oneOf": [
+        {
+          "const": "hv",
+          "description": "Horizontal then vertical: the value holds until the next x.",
+          "type": "string"
+        },
+        {
+          "const": "vh",
+          "description": "Vertical then horizontal.",
+          "type": "string"
+        }
+      ]
+    },
+    "Transform": {
+      "enum": [
+        "linear",
+        "log10",
+        "sqrt"
+      ],
+      "type": "string"
     }
   },
-  "$id": "mantra.plot-spec/v1alpha1",
+  "$id": "mantra.plot-spec/v1alpha2",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
-    "kind": {
-      "$ref": "#/$defs/PlotKind"
+    "analysis": {
+      "description": "The analysis the figure shows (`residuals_vs_time`, `vpc`), for a footer and a manifest.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "annotations": {
+      "items": {
+        "$ref": "#/$defs/Annotation"
+      },
+      "type": "array"
+    },
+    "extensions": {
+      "items": {
+        "$ref": "#/$defs/Extension"
+      },
+      "type": "array"
+    },
+    "facet": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Facet"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "layers": {
+      "items": {
+        "$ref": "#/$defs/Layer"
+      },
+      "type": "array"
     },
     "notes": {
-      "description": "Facts the renderer prints beside the plot (`3 missing records not drawn`).",
+      "description": "Facts printed beside the figure (`3 missing records not drawn`).",
       "items": {
         "type": "string"
       },
       "type": "array"
     },
+    "panel_notes": {
+      "items": {
+        "$ref": "#/$defs/PanelNote"
+      },
+      "type": "array"
+    },
     "provenance": {
-      "$ref": "#/$defs/PlotProvenance",
+      "$ref": "#/$defs/Provenance",
       "default": {}
     },
     "schema_version": {
-      "const": "mantra.plot-spec/v1alpha1"
+      "const": "mantra.plot-spec/v1alpha2"
     },
-    "series": {
+    "tables": {
       "items": {
-        "$ref": "#/$defs/Series"
+        "$ref": "#/$defs/DataTable"
       },
       "type": "array"
     },
@@ -274,19 +1277,18 @@
       "type": "string"
     },
     "x": {
-      "$ref": "#/$defs/Axis"
+      "$ref": "#/$defs/Scale"
     },
     "y": {
-      "$ref": "#/$defs/Axis"
+      "$ref": "#/$defs/Scale"
     }
   },
   "required": [
     "schema_version",
     "title",
-    "kind",
+    "layers",
     "x",
-    "y",
-    "series"
+    "y"
   ],
   "title": "MANTRA plot specification",
   "type": "object"

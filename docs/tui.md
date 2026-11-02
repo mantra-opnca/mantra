@@ -93,9 +93,11 @@ glyph for the same state, and the states are never merged.
 
 ## Plots
 
-A plot is a `mantra.plot-spec/v1alpha1` (`crates/mantra-plot`): data plus what it is, so the
-terminal renderer and a raster renderer (issue #87) draw the same thing. The terminal renderer
-(`views/plot.rs`) draws lines on a braille canvas and markers as their glyphs, prints the axis
+A plot is a `mantra.plot-spec/v1alpha2` figure (`crates/mantra-plot-spec`, built by
+`crates/mantra-plot`; `docs/plotting.md`): data plus what it is, so the terminal renderer and the
+SVG/PNG renderer of `mantra plot render` (issue #87) draw the same thing. The terminal renderer
+(`views/plot.rs`) draws each panel's flat view (`Figure::flatten`: role-tagged series of points, a
+ribbon as its two edges, a geometry the flat view cannot hold named in the notes) on a braille canvas and markers as their glyphs, prints the axis
 ranges and units under the canvas (notes that do not fit beside them take a row of their own),
 keeps a cursor (`←`/`→`, `[`/`]`, `Home`/`End`) that walks every marker of every series in x
 order (a censored or excluded point is a stop like an observed one; on a line plot, the first
@@ -147,7 +149,8 @@ record strip, and `n`/`p` all set it, and the plot, the strip and the inspector 
 mode search, diagnostics or predictions) follow. `Esc` in any panel returns to every subject
 while one is selected (the plot's and the strip's context read `subject ID · Esc all`), and only
 then to the palette. The plots are `mantra_plot`'s builders
-(`fit`, `simulation`, `diagnostics`, `timeline`), so a raster renderer draws the same spec.
+(`fit`, `simulation`, `diagnostics`, `timeline`), so `mantra plot` writes the same figure and the
+SVG/PNG renderer draws it (`crates/mantra-plot/tests/parity.rs` holds the two to the same marks).
 
 Scientific names stay scientific: the objective by its name (`LaplaceContinuous`,
 `AdaptiveGaussHermiteContinuous (n = 3)`), convergence as `converged`, `converged at the noise
@@ -246,7 +249,7 @@ prev|save [NAME]|clear]`, `decide A|B|ATTEMPT|indeterminate RATIONALE`, `search 
 thread: the main loop polls input with a 50 ms timeout, ticks the feeds, and draws only when the
 state changed (`App::dirty`), so an idle workspace redraws nothing. The terminal is put back on
 drop and from the panic hook first. `ratatui-image` is evaluated as the transport for rendered
-figures and is not wired in Stage 0: there is no rasterizer to transport yet (issue #87), and the
+figures and is not wired: the rasterizer exists since issue #87 (`mantra plot render`), and the
 portable views are the ones the workspace must stand on.
 
 Modules: `app` (state and actions), `command` (registry and palette), `open` (what is opened,

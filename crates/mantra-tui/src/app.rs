@@ -10,7 +10,8 @@ use crate::views::{self, clip};
 use mantra_api::data::EventRecord;
 use mantra_api::jobs::{self, JobState};
 use mantra_api::plot::diagnostics::{ResidualAxis, ResidualKind};
-use mantra_api::plot::{self, AxisScale, PlotSpec, SeriesRole};
+use mantra_api::plot::v1alpha1::{AxisScale, PlotSpec};
+use mantra_api::plot::{self, Figure};
 use mantra_api::project::comparison::{
     CandidateResult, Comparison, RankingVerdict, UncertaintyVerdict,
 };
@@ -406,7 +407,7 @@ impl App {
     /// spectra draw every compared candidate beside the reference, each named by its letter;
     /// the subject terms are a difference against the reference, so they draw the candidate
     /// the table shows.
-    fn comparison_spec(&self, view: CompareView) -> Option<PlotSpec> {
+    fn comparison_figure(&self, view: CompareView) -> Option<Figure> {
         let state = self.comparison.as_ref()?;
         let comparison = &state.comparison;
         let reference = &comparison.results[0];
@@ -548,7 +549,7 @@ impl App {
                 spec
             }
         };
-        spec.provenance.run_id = Some(reference.attempt_id.clone());
+        spec.provenance.attempt_id = Some(reference.attempt_id.clone());
         Some(spec)
     }
 
@@ -661,8 +662,13 @@ impl App {
         Some((Some(p.prediction), None))
     }
 
-    /// The plot the main panel shows now.
+    /// The plot the main panel shows now, as the terminal draws it: the flat view of the figure.
     pub fn plot_spec(&self) -> Option<PlotSpec> {
+        self.plot_figure().map(|f| plot::flat(&f))
+    }
+
+    /// The figure the main panel shows now.
+    pub fn plot_figure(&self) -> Option<Figure> {
         let entry = self.selected_entry()?;
         match self.view {
             MainView::Observations => {
@@ -673,8 +679,6 @@ impl App {
                 };
                 let spec = match entry.events() {
                     Some(events) => {
-                        let mut spec =
-                            plot::timeline::observations_vs_time(events, self.subject.as_deref());
                         // The fit's individual prediction of the selected subject, drawn over
                         // the document's own observations.
                         let fitted = plot::fit::observations_with_predictions(
@@ -682,23 +686,10 @@ impl App {
                             &predictions,
                             self.subject.as_deref(),
                         );
-                        for predicted in fitted.series.into_iter().filter(|s| {
-                            matches!(
-                                s.role,
-                                SeriesRole::Predicted | SeriesRole::PopulationPredicted
-                            )
-                        }) {
-                            spec.series.push(predicted);
-                        }
-                        for note in fitted.notes {
-                            if note.contains("select a subject")
-                                || note.contains("population prediction")
-                            {
-                                spec.notes.push(note);
-                            }
-                        }
-                        spec.title = title;
-                        spec
+                        plot::fit::overlay_predictions(
+                            plot::timeline::observations_vs_time(events, self.subject.as_deref()),
+                            &fitted,
+                        )
                     }
                     None if !predictions.is_empty() => plot::fit::observations_with_predictions(
                         &title,
@@ -753,7 +744,7 @@ impl App {
                 self.subject.as_deref(),
             )),
             MainView::Shrinkage => Some(plot::diagnostics::eta_shrinkage(entry.diagnostics()?)),
-            MainView::Compare(view) => self.comparison_spec(view),
+            MainView::Compare(view) => self.comparison_figure(view),
         }
     }
 

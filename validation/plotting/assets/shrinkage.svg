@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="480" viewBox="0 0 720 480" role="img" aria-labelledby="figure-title figure-desc" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+  <title id="figure-title">Eta shrinkage (SD, percent)</title>
+  <desc id="figure-desc">Eta shrinkage (SD, percent). analysis eta_shrinkage. x: random effect; y: shrinkage %. layers: sd shrinkage (other, bar, 3 rows). notes: epsilon SD shrinkage 17.8% over 64 observations</desc>
+  <metadata id="mantra-provenance"><![CDATA[{"figure_digest":"sha256:445fb400a31b271d3496faf77e53172c9ab7be7ab8c0466bd015c4d7f805521c","figure_id":null,"footer":"Eta shrinkage (SD, percent) [eta_shrinkage] · model simple-population-initial 9d59519220c1 · run run-20261101170310","provenance":{"builder":{"name":"mantra-plot::eta_shrinkage","version":"0.1.0"},"bundle_id":"run-20261101170310","model_id":"simple-population-initial","model_semantic_hash":"9d59519220c15581a7295c7bdc5d34974fe693c9797e5537c25180b764f0521b","run_id":"run-20261101170310","sources":[{"digest":"sha256:14222c025718f787283c13e8e3729ef911d31599eca3d2c078845ba0b9967f66","id":"run-20261101170310","kind":"run_bundle:population_diagnostics"}]},"rendered_notes":[],"renderer":{"name":"mantra-plot-render","version":"0.1.0"},"schema":"mantra.rendered-figure/v1alpha1","settings":{"dpi":192.0,"font":"DejaVu Sans","height":480.0,"width":720.0},"status":null,"theme":{"base":"light","digest":"sha256:64061a108194be91ea1d44ad3d708e7bbf8f825bbcb328a4fd0994e94d345976","name":"light","patches":[]}}]]></metadata>
+  <defs>
+    <clipPath id="clip-0"><rect x="50.47" y="41" width="535.21" height="351.1"/></clipPath>
+  </defs>
+  <rect x="0" y="0" width="720" height="480" fill="#FFFFFF"/>
+  <text x="14" y="27.92" font-size="15" fill="#1A1A1A" font-weight="bold">Eta shrinkage (SD, percent)</text>
+  <g id="panel-all" class="panel">
+    <rect x="50.47" y="41" width="535.21" height="351.1" fill="#FFFFFF"/>
+    <path d="M150.82 41 L150.82 392.1 M318.07 41 L318.07 392.1 M485.32 41 L485.32 392.1 M50.47 344.79 L585.68 344.79 M50.47 272.83 L585.68 272.83 M50.47 200.87 L585.68 200.87 M50.47 128.92 L585.68 128.92 M50.47 56.96 L585.68 56.96" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-all" class="data" clip-path="url(#clip-0)">
+      <g id="layer-l0-all" class="layer role-other" data-layer="l0" data-table="t0">
+        <title>sd shrinkage</title>
+        <rect x="92.28" y="56.96" width="117.08" height="319.18" fill="#009E73" fill-opacity="0.75" stroke="#009E73" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="0"/>
+        <rect x="259.53" y="56.96" width="117.08" height="57.32" fill="#009E73" fill-opacity="0.75" stroke="#009E73" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="1"/>
+        <rect x="426.79" y="56.96" width="117.08" height="177.07" fill="#009E73" fill-opacity="0.75" stroke="#009E73" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="2"/>
+      </g>
+    </g>
+    <path d="M50.47 41 L50.47 392.1 L585.68 392.1" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="150.82" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">ETA_CL</text>
+    <text x="318.07" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">ETA_V</text>
+    <text x="485.32" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">ETA_KA</text>
+    <text x="43.47" y="348.2" font-size="10.5" fill="#1A1A1A" text-anchor="end">-4</text>
+    <text x="43.47" y="276.24" font-size="10.5" fill="#1A1A1A" text-anchor="end">-3</text>
+    <text x="43.47" y="204.28" font-size="10.5" fill="#1A1A1A" text-anchor="end">-2</text>
+    <text x="43.47" y="132.33" font-size="10.5" fill="#1A1A1A" text-anchor="end">-1</text>
+    <text x="43.47" y="60.37" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <path d="M150.82 392.1 L150.82 396.1 M318.07 392.1 L318.07 396.1 M485.32 392.1 L485.32 396.1 M46.47 344.79 L50.47 344.79 M46.47 272.83 L50.47 272.83 M46.47 200.87 L50.47 200.87 M46.47 128.92 L50.47 128.92 M46.47 56.96 L50.47 56.96" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+  </g>
+  <text x="318.07" y="424.89" font-size="12" fill="#1A1A1A" text-anchor="middle">random effect</text>
+  <text x="25.14" y="216.55" font-size="12" fill="#1A1A1A" text-anchor="middle" transform="rotate(-90 25.14 216.55)">shrinkage %</text>
+  <g id="legend" class="legend">
+    <title>legend</title>
+    <rect x="601.68" y="42.69" width="20" height="9.9" fill="#009E73" fill-opacity="0.75"/>
+    <text x="627.68" y="51.21" font-size="11" fill="#1A1A1A">sd shrinkage</text>
+  </g>
+  <g id="notes" class="notes">
+    <title>notes</title>
+    <text x="14" y="444.23" font-size="10" fill="#555555">epsilon SD shrinkage 17.8% over 64 observations</text>
+  </g>
+  <g id="footer" class="footer">
+    <title>figure provenance</title>
+    <text x="14" y="462.2" font-size="9" fill="#555555">Eta shrinkage (SD, percent) [eta_shrinkage] · model simple-population-initial 9d59519220c1 · run run-20261101170310</text>
+  </g>
+</svg>

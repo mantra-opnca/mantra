@@ -1,0 +1,107 @@
+{
+  "$defs": {
+    "BuilderId": {
+      "additionalProperties": false,
+      "description": "The builder that wrote a figure.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "type": "object"
+    },
+    "RenderFormat": {
+      "enum": [
+        "svg",
+        "png"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "mantra.plot-render/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What one rendering of a figure was: the figure and theme it drew, the settings, and the\nbytes it wrote. The byte digest is kept apart from the figure's: a font or DPI change alters\nthe bytes and not the figure.",
+  "properties": {
+    "byte_digest": {
+      "description": "`sha256:<hex>` of the bytes written.",
+      "type": "string"
+    },
+    "byte_size": {
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "dpi": {
+      "description": "Pixels per inch of a raster; recorded for an SVG too, as the size it was laid out for.",
+      "format": "double",
+      "type": "number"
+    },
+    "figure_digest": {
+      "description": "The figure's own digest ([`Figure::digest`]).",
+      "type": "string"
+    },
+    "font": {
+      "type": "string"
+    },
+    "format": {
+      "$ref": "#/$defs/RenderFormat"
+    },
+    "height": {
+      "format": "double",
+      "type": "number"
+    },
+    "output": {
+      "description": "Where the bytes were written, as given.",
+      "type": "string"
+    },
+    "rendered_notes": {
+      "description": "What the rendering could not draw, as printed on the figure.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "renderer": {
+      "$ref": "#/$defs/BuilderId"
+    },
+    "schema_version": {
+      "const": "mantra.plot-render/v1alpha1"
+    },
+    "theme_digest": {
+      "type": "string"
+    },
+    "theme_name": {
+      "type": "string"
+    },
+    "width": {
+      "description": "CSS pixels.",
+      "format": "double",
+      "type": "number"
+    }
+  },
+  "required": [
+    "schema_version",
+    "format",
+    "output",
+    "width",
+    "height",
+    "dpi",
+    "byte_size",
+    "byte_digest",
+    "figure_digest",
+    "theme_name",
+    "theme_digest",
+    "renderer",
+    "font"
+  ],
+  "title": "MANTRA plot rendering record",
+  "type": "object"
+}
