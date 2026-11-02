@@ -90,7 +90,7 @@
       "relative_tolerance": 1e-6,
       "maximum_refinements": 20
     },
-    "threads": 14,
+    "threads": 2,
     "metrics": [
       {
         "resolved": {
@@ -134,7 +134,7 @@
     ],
     "individual_effects": {
       "artifact_kind": "population_evaluation",
-      "artifact_sha256": "631056cbee6b97918fb52dc7a89b9f49d58f15d95417a5d55c6369715646e52c",
+      "artifact_sha256": "0297994a42f642813d0aa91f32ebefc3942c3b9f4d7ffa2540858a04cd727866",
       "subject": "subject-2",
       "artifact_model_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
       "eta_labels": [

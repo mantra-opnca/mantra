@@ -154,7 +154,7 @@ its joint gradient and Hessian over `[fixed_log; eta]`, and the population `Lapl
 objective.
 
 <!-- generated:lowering-headline:begin -->
-212 analytical fixtures: 146 lowered and compared against their closed forms (132 of them through the joint Hessian), 41 lowered without a comparison the generated design could make, 25 refused by name. The largest prediction gap is 2.99e-09 and the largest conditional NLL, gradient or Hessian gap 1.23e-10, at ODE tolerances rtol 1.00e-10, atol 1.00e-12.
+214 analytical fixtures: 148 lowered and compared against their closed forms (134 of them through the joint Hessian), 41 lowered without a comparison the generated design could make, 25 refused by name. The largest prediction gap is 2.99e-09 and the largest conditional NLL, gradient or Hessian gap 1.23e-10, at ODE tolerances rtol 1.00e-10, atol 1.00e-12.
 <!-- generated:lowering-headline:end -->
 
 <!-- generated:lowering-summary:begin -->
@@ -164,7 +164,7 @@ objective.
 | `mammillary_linear` | 24 | 11 | 2 | 11 | 1.18e-14 | 1.58e-13 | 3.55e-13 | 6.56e-13 | 6.93e-14 |
 | `one_compartment_michaelis_menten` | 2 | 1 | 1 | 0 | 9.88e-10 | 9.13e-12 | 4.50e-12 | 5.81e-12 | 1.08e-12 |
 | `transit_absorption_linear` | 5 | 4 | 1 | 0 | 2.99e-09 | 2.61e-11 | 4.14e-11 | 1.23e-10 | 7.12e-11 |
-| `matrix_exponential` | 8 | 7 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `matrix_exponential` | 10 | 9 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `one_compartment_zero_order_elimination` | 2 | 0 | 0 | 2 | n/a | n/a | n/a | n/a | n/a |
 <!-- generated:lowering-summary:end -->
 

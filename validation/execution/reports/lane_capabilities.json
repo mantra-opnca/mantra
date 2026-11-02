@@ -129,7 +129,7 @@
       "second_order_in_lanes": false
     },
     {
-      "checked_in_models": 8,
+      "checked_in_models": 10,
       "doses_in_lanes": [
         "bolus_dose",
         "extravascular_dose",
@@ -160,7 +160,7 @@
       "second_order_in_lanes": false
     }
   ],
-  "models_found": 388,
+  "models_found": 390,
   "models_not_compiled": 15,
   "passes": [
     {

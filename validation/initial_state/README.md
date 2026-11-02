@@ -57,14 +57,14 @@ Scaled error is `|engine - oracle| / (1 + |oracle|)`, maximised over every obser
 
 | Kernel | Scenario | Oracle | value | 1st | 2nd | 3rd | Entries (3rd) |
 |---|---|---|---|---|---|---|---|
-| `one_compartment_linear` | baseline + dose + full reset | Jet3 closed form A0 exp(-k t) | 1.1e-16 (4.4e-16) | 6.2e-16 (8.9e-16) | 1.0e-15 (1.9e-15) | 2.3e-15 (5.3e-15) | 1125 |
-| `mammillary_linear` | baseline + dose + full and partial reset | Jet3 matrix exponential (expm_jet) | 3.0e-16 (1.3e-15) | 1.5e-15 (2.4e-15) | 1.9e-15 (2.0e-15) | 3.8e-15 (4.4e-15) | 3087 |
+| `one_compartment_linear` | baseline + dose + full reset | Jet3 closed form A0 exp(-k t) | 2.2e-16 (8.9e-16) | 5.4e-16 (1.3e-15) | 5.4e-16 (1.0e-15) | 1.9e-15 (4.4e-15) | 1125 |
+| `mammillary_linear` | baseline + dose + full and partial reset | Jet3 matrix exponential (expm_jet) | 3.0e-16 (1.3e-15) | 1.5e-15 (2.4e-15) | 1.7e-15 (1.9e-15) | 4.4e-15 (5.0e-15) | 3087 |
 | `matrix_exponential` | baseline + dose + full and partial reset | Jet3 matrix exponential (expm_jet) | 1.2e-15 (5.7e-14) | 1.3e-15 (5.0e-14) | 1.1e-14 (3.6e-14) | 4.5e-15 (5.3e-14) | 3087 |
 | `generic_ode` | baseline + dose + full and partial reset | Jet3 matrix exponential (expm_jet) | 3.2e-9 (5.6e-8) | 4.1e-8 (1.8e-7) | 2.8e-7 (5.2e-7) | 3.8e-7 (1.8e-6) | 3087 |
-| `one_compartment_michaelis_menten` | baseline + dose + full reset | Jet3 Lambert-W closed form (michaelis_menten_state_jet) | 5.7e-16 (1.3e-15) | 9.3e-16 (2.0e-15) | 2.8e-15 (3.1e-15) | 1.6e-14 (2.0e-14) | 1944 |
-| `one_compartment_michaelis_menten` | exactly-zero parameter baseline + dose + full reset | Jet3 Lambert-W closed form (michaelis_menten_state_jet) | 2.1e-16 (4.4e-16) | 3.0e-16 (4.4e-16) | 6.7e-16 (7.1e-16) | 2.0e-15 (2.7e-15) | 1944 |
+| `one_compartment_michaelis_menten` | baseline + dose + full reset | Jet3 Lambert-W closed form (michaelis_menten_state_jet) | 6.4e-16 (2.2e-15) | 8.9e-16 (2.2e-15) | 3.3e-15 (3.6e-15) | 1.8e-14 (2.3e-14) | 1944 |
+| `one_compartment_michaelis_menten` | exactly-zero parameter baseline + dose + full reset | Jet3 Lambert-W closed form (michaelis_menten_state_jet) | 2.2e-16 (4.4e-16) | 3.5e-16 (4.4e-16) | 6.7e-16 (7.1e-16) | 1.7e-15 (2.7e-15) | 1944 |
 | `one_compartment_zero_order_elimination` | baseline + dose + full reset, clamp active | Jet3 clamped linear decay (zero_order_elimination_jet) | 1.1e-16 (4.4e-16) | 1.1e-16 (4.4e-16) | 1.1e-16 (4.4e-16) | 9.6e-16 (4.0e-15) | 1125 |
-| `transit_absorption_linear` | baseline alone + full reset (no dose history) | Jet3 matrix exponential of the disposition (baseline only) | 5.2e-16 (8.9e-16) | 5.5e-16 (8.9e-16) | 5.9e-16 (1.3e-15) | 3.8e-15 (4.3e-15) | 6561 |
+| `transit_absorption_linear` | baseline alone + full reset (no dose history) | Jet3 matrix exponential of the disposition (baseline only) | 5.2e-16 (8.9e-16) | 5.5e-16 (8.9e-16) | 5.9e-16 (1.3e-15) | 4.4e-15 (5.0e-15) | 6561 |
 
 Tolerances are about two orders of magnitude above the errors measured when the table was built: `1e-12/1e-11/1e-10/1e-9` (value/1st/2nd/3rd) for the closed-form and Lambert-W kernels, `1e-8/1e-7/1e-6/1e-6` for the diffsol-backed `generic_ode`, whose default solver tolerance is amplified by each differentiation. `transit_absorption_linear` is measured on baseline and reset only: dose-history sensitivities (through the transit count `n`) have no independent higher-order oracle and are not part of the baseline claim.
 
