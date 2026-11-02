@@ -100,6 +100,9 @@ pub(crate) struct Jumps<T> {
     switches: Vec<MovingSwitchInstant<T>>,
     doses: Vec<DelayedDose<T>>,
     spreads: Vec<SpreadDose<T>>,
+    /// Every deferred dose's administration instant, by its record's source row, including one
+    /// that falls after the last record (issue #317: a processed window's edge may be cut there).
+    administered: Vec<(usize, T)>,
     /// The number of compartments, when the model spreads doses (its input slots), else zero.
     inputs: usize,
     /// The subject's last record time: nothing later is observed.
@@ -148,6 +151,7 @@ impl<T: DualNumber> Jumps<T> {
             switches: Vec::new(),
             doses: Vec::new(),
             spreads: Vec::new(),
+            administered: Vec::new(),
             inputs,
             last,
             fixed_jumps,
@@ -207,23 +211,27 @@ impl<T: DualNumber> Jumps<T> {
         Ok(jumps)
     }
 
-    /// Queues a dose resolved at its nominal record to be applied at its shifted `time`: a stop
-    /// in `breakpoints` there, unless it falls after the subject's last record.
+    /// Queues a dose resolved at its nominal record (at source row `row`) to be applied at its
+    /// shifted `time`: a stop in `breakpoints` there, unless it falls after the subject's last
+    /// record.
     pub(crate) fn defer_dose(
         &mut self,
         breakpoints: &mut Vec<SeriesCovariateBreakpoint>,
+        row: usize,
         time: &crate::dose_events::EventTime<T>,
         index: usize,
         amount: T,
     ) -> Result<()> {
-        if time.value > self.last {
-            return Ok(());
-        }
         let dimension = amount.dimension();
-        let time = time
+        let shifted = time
             .dual
             .clone()
             .unwrap_or_else(|| T::constant(time.value, dimension));
+        self.administered.push((row, shifted.clone()));
+        if time.value > self.last {
+            return Ok(());
+        }
+        let time = shifted;
         if time.has_derivatives() {
             self.check_alone(time.value(), "a dose whose lag is a model parameter")?;
             if self.switches.iter().any(|s| s.time.value() == time.value())
@@ -246,6 +254,25 @@ impl<T: DualNumber> Jumps<T> {
             amount,
         });
         Ok(())
+    }
+
+    /// The administration instant of the deferred dose of source row `row`, with its
+    /// derivatives: `None` where that dose was applied at its record.
+    pub(crate) fn administered(&self, row: usize) -> Option<&T> {
+        self.administered
+            .iter()
+            .find(|(r, _)| *r == row)
+            .map(|(_, time)| time)
+    }
+
+    /// What a stop of `breakpoints` is to the jumps: `Some(Some(instant))` for a deferred dose's
+    /// (its administration instant, with its derivatives), `Some(None)` for a moving switch's or a
+    /// spread dose's corner's, `None` for any other stop.
+    pub(crate) fn stop_instant(&self, id: &SemanticId) -> Option<Option<&T>> {
+        if let Some(index) = id.0.strip_prefix(DOSE_STOP) {
+            return Some(index.parse::<usize>().ok().map(|k| &self.doses[k].time));
+        }
+        (id.0.starts_with(SWITCH_STOP) || id.0.starts_with(SPREAD_STOP)).then_some(None)
     }
 
     /// Queues a dose resolved at its nominal record (at `record_time`) whose arrival is spread

@@ -110,8 +110,13 @@ value renamed under its namespace and its meaning intact.
   never a row position. `select: last` on an anchored or interval window is the **most recent**
   window: cut again at every matching anchor, the value is the latest closed window's (the latest
   dosing interval's AUC, trough or peak), held until the next closes; an integral reads the
-  quadrature's change over that window. A window cut at the administration instant of a dose whose lag, rate or
-  duration the model supplies would move with the parameters; it is refused by name.
+  quadrature's change over that window. Rolling windows that overlap (a 24 h window after every
+  dose of a 12 h regimen) have no one most recent window and are refused by name.
+  A window cut at the administration instant of a dose whose lag the model supplies (`basis:
+  administration` with a model `dose_values` lag) has an edge that moves with the parameters: the
+  solve resolves it when it reaches the dose's record and carries its derivatives (below). An edge
+  cut at an infusion's start or end where the model supplies dose values, or at a spread dose
+  (`lag_spread`), is refused by name.
 - **Availability.** `after_window`: the subject's realized metric, held from the instant the window
   closes (before every record at its end on its `before` side, after them on its `after` side).
   Before that it has no value: a read in the dynamics, a dose or an initial value is refused at
@@ -137,7 +142,13 @@ every other metric is reduced by the same algorithm the report path uses, over b
 the states the solve passes through, its located instants (a peak, a crossing) refined by Newton
 steps and carried exactly through the flow in the derivative algebra (`Tangent` for the source's
 time derivative). Ties, plateaus, tangential crossings and an extremum stationary on an edge have
-no derivative and refuse one by name. Occasion, group and adjoint paths, and the matrix-exponential
+no derivative and refuse one by name. A moving window edge `a(p) = tau(p) + offset` is stopped at
+its value `a0`, and every read there is the state at `a0` flowed by `a - a0` (value zero, the
+edge's derivatives) along the trajectory the window's interior continues, exact in the same
+algebra: the integral is the quadrature flowed at both edges, a time inside the window moves with
+its start, an extremum or a duration's stretch at an edge is read at the flowed state, and an
+average or fraction divides by the moving length. A moving edge that falls on a record, a covariate
+change or another moving instant has a one-sided derivative and is refused by name. Occasion, group and adjoint paths, and the matrix-exponential
 backend, refuse a processed value by name. The evidence is section 6 of
 [`validation/model_composition/`](../validation/model_composition/).
 

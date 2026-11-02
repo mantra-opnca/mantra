@@ -475,8 +475,10 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   `has_processed`, unguarded early reads refused), evaluated inside each subject's solve
   (`mantra-engine`'s `processed.rs`): integrals by hidden quadrature compartments, every other metric by
   the report path's reducer (`trajectory::reduce_metric`) over branch solves, located instants carried
-  exactly through the flow (`tangent.rs`); a moving window edge and nondifferentiable cases are
-  refused by name. Section 6 of the same evidence.
+  exactly through the flow (`tangent.rs`); a window edge cut at a dose whose lag the model supplies
+  is resolved when the solve reaches the dose and read at the state flowed by its moving offset
+  (`switch_jumps::flow`), and nondifferentiable cases, overlapping rolling windows and a moving
+  edge on a record are refused by name. Section 6 of the same evidence.
 - Authoring is a command surface over the file, never a second model object (#59,
   `docs/model-authoring.md`): `mantra model` (and `mantra_model_*()` in R, which pipe) applies
   `mantra-authoring`'s typed operation vocabulary — the one `mantra project transform` records —

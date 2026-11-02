@@ -890,6 +890,29 @@ declare (issue #303)",
     Ok(instants)
 }
 
+/// The dose records a `dose` anchor matches, in canonical order (issue #317: a processed window
+/// cut at the administration of a dose whose lag the model supplies resolves its edge from each).
+pub(crate) fn dose_anchor_records<'a>(
+    subject: &'a SubjectEvents,
+    anchor: &TimeAnchor,
+) -> Vec<&'a EventRecord> {
+    let TimeAnchor::Dose { administration, .. } = anchor else {
+        return Vec::new();
+    };
+    subject
+        .events
+        .iter()
+        .filter(|record| match &record.event {
+            EventKind::Dose {
+                administration: route,
+                tags,
+                ..
+            } => route_matches(*administration, *route) && tag_matches(anchor, tags),
+            _ => false,
+        })
+        .collect()
+}
+
 fn no_rule(compiled: &AnchorReader, what: &str, block: &str) -> MantraError {
     MantraError::Validation(format!(
         "`{}` anchors on the start of {what}, but the model declares no {block}, whose rule is what \

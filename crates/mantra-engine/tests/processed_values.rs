@@ -541,36 +541,219 @@ fn a_steady_state_that_is_not_reached_is_refused_by_name() {
     assert!(error.contains("model-based reference predictor"), "{error}");
 }
 
-#[test]
-fn a_window_whose_edge_moves_with_a_model_lag_is_refused_by_name() {
-    let values = vec![processed(
-        "AUC24",
-        json!({"kind": "integral"}),
-        json!({"kind": "anchored", "anchor": {"kind": "dose", "basis": "administration"},
-               "select": "first", "start_offset": 0.0, "end_offset": 24.0,
-               "start_side": "after", "end_side": "before"}),
-        "mg.h/L",
-    )];
+/// The model with a second route: an extravascular dose straight into the central compartment
+/// whose lag the model supplies, `LAG exp(ETA_LAG)` (`LAG = 0.5`); the intravenous route has none.
+fn lagged(values: Vec<Value>) -> ExecutableModelPlan {
     let mut document = model(values);
     let scientific = &mut document["scientific_model"];
     scientific["parameters"].as_array_mut().unwrap().push(json!(
-        {"id": "LAG", "value": 0.5, "unit": {"symbol": "h"}, "domain": "positive", "role": "structural"}));
+        {"id": "LAG", "value": LAG, "unit": {"symbol": "h"}, "domain": "positive", "role": "structural"}));
+    scientific["random_effects"] = json!([{"id": "IIV", "effects": ["ETA_CL", "ETA_LAG"],
+                                          "covariance": [[0.09, 0.0], [0.0, 0.04]]}]);
     scientific["individual_parameters"]
         .as_array_mut()
         .unwrap()
-        .push(json!(
-        {"id": "LAG_i", "unit": {"symbol": "h"}, "expression": {"op": "fixed", "id": "LAG"}}));
-    scientific["components"][0]["dosing"]["iv"]["dose_values"] =
-        json!({"lag": {"source": "individual", "id": "LAG_i"}});
-    let plan = compile(&document).unwrap();
-    let subject = subject_of(vec![dose(0.0), observation(30.0, "AUC24")]);
+        .push(json!({"id": "LAG_i", "unit": {"symbol": "h"},
+            "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "LAG"},
+                {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_LAG"}}]}}));
+    scientific["components"][0]["dosing"]["extravascular"] = json!({"kind": "direct",
+        "compartment": "central", "dose_values": {"lag": {"source": "individual", "id": "LAG_i"}}});
+    compile(&document).unwrap()
+}
+
+const LAG: f64 = 0.5;
+
+fn oral(time: f64) -> Value {
+    json!({"time": time, "kind": "dose", "administration": "extravascular", "amount": 100.0})
+}
+
+fn after_lagged_dose(start: f64, end: f64) -> Value {
+    json!({"kind": "anchored",
+           "anchor": {"kind": "dose", "basis": "administration", "administration": "extravascular"},
+           "select": "first", "start_offset": start, "end_offset": end,
+           "start_side": "after", "end_side": "before"})
+}
+
+#[test]
+fn a_window_cut_at_a_lagged_administration_moves_with_the_lag() {
+    // An intravenous dose at 0 and an oral one at 12, given at tau = 12 + LAG: the window
+    // [tau, tau + 6] after it, and the interval from the first dose to it.
+    let interval = json!({"kind": "anchor_interval",
+                          "anchor": {"kind": "dose", "basis": "administration"},
+                          "select": "first", "start_side": "after", "end_side": "before"});
+    let values = vec![
+        processed(
+            "AUC",
+            json!({"kind": "integral"}),
+            after_lagged_dose(0.0, 6.0),
+            "mg.h/L",
+        ),
+        processed(
+            "CAVG",
+            json!({"kind": "time_weighted_average"}),
+            after_lagged_dose(0.0, 6.0),
+            "mg/L",
+        ),
+        processed(
+            "CMAX",
+            json!({"kind": "maximum"}),
+            after_lagged_dose(0.0, 6.0),
+            "mg/L",
+        ),
+        processed(
+            "CEND",
+            json!({"kind": "value_at_time", "time": 6.0, "event_side": "before"}),
+            after_lagged_dose(0.0, 6.0),
+            "mg/L",
+        ),
+        processed(
+            "TABOVE",
+            json!({"kind": "duration_above", "threshold": 5.0, "boundary": "strict"}),
+            after_lagged_dose(0.0, 6.0),
+            "h",
+        ),
+        processed(
+            "CLATE",
+            json!({"kind": "value_at_time", "time": 2.0, "event_side": "after"}),
+            after_lagged_dose(1.0, 5.0),
+            "mg/L",
+        ),
+        processed("AUCI", json!({"kind": "integral"}), interval, "mg.h/L"),
+    ];
+    let plan = lagged(values);
+    let mut records = vec![dose(0.0), oral(12.0)];
+    for id in ["AUC", "CAVG", "CMAX", "CEND", "TABOVE", "CLATE", "AUCI"] {
+        records.push(observation(30.0, id));
+    }
+    let subject = subject_of(records);
+    let at = |eta_lag: f64| -> Vec<f64> {
+        simulate_subject(
+            &plan,
+            &subject,
+            &[0.0, eta_lag],
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap()
+        .iter()
+        .map(|p| p.prediction)
+        .collect()
+    };
+    // Each value and its derivative in the lag, by closed form: the concentration is
+    // `C0 exp(-K t)` from the first dose plus `C0 exp(-K (t - tau))` from tau on.
+    let tau = 12.0 + LAG;
+    let first = |t: f64| single(t);
+    let both = |t: f64| single(t) + single(t - tau);
+    let auc = single_integral(tau, tau + 6.0) + single_integral(0.0, 6.0);
+    let d_auc = first(tau + 6.0) - first(tau);
+    // Above 5 from tau until `t_c`, where `C0 exp(-K t_c) (1 + exp(K tau)) = 5`.
+    let t_c = math::ln(C0 * (1.0 + math::exp(K * tau)) / 5.0) / K;
+    let d_t_c = math::exp(K * tau) / (1.0 + math::exp(K * tau));
+    let expected = [
+        (auc, d_auc),
+        (auc / 6.0, d_auc / 6.0),
+        (both(tau), -K * first(tau)),
+        (both(tau + 6.0), -K * first(tau + 6.0)),
+        (t_c - tau, d_t_c - 1.0),
+        (both(tau + 3.0), -K * first(tau + 3.0)),
+        // The interval [0, tau): its end reads the trajectory before the oral dose.
+        (single_integral(0.0, tau), first(tau)),
+    ];
+    let values = at(0.0);
+    let rows = mantra_engine::simulate_subject_with_sensitivities(
+        &plan,
+        &subject,
+        &[0.0, 0.0],
+        GenericOdeSolverPolicy::default(),
+    )
+    .unwrap();
+    let h = 1e-4;
+    let (up, down) = (at(h), at(-h));
+    for (k, (value, derivative)) in expected.into_iter().enumerate() {
+        assert_rel(values[k], value, 1e-6);
+        assert_rel(rows[k].prediction.prediction, value, 1e-6);
+        // d/dETA_LAG = LAG d/dLAG at ETA_LAG = 0.
+        assert_rel(rows[k].eta_derivatives[1], LAG * derivative, 1e-5);
+        assert_rel((up[k] - down[k]) / (2.0 * h), LAG * derivative, 1e-5);
+    }
+}
+
+#[test]
+fn a_moving_edge_on_a_dose_that_moves_with_it_reads_the_window_side() {
+    // Oral doses at 0 and 12, each given LAG later, and an intravenous one at 0: the 12 h window
+    // after the first oral dose ends exactly where the second arrives, both moving with the lag.
+    // Its integral reads the concentration just before that dose: a read after it would add the
+    // dose's own jump, `C0`, to the derivative.
+    let plan = lagged(vec![processed(
+        "AUC",
+        json!({"kind": "integral"}),
+        after_lagged_dose(0.0, 12.0),
+        "mg.h/L",
+    )]);
+    let subject = subject_of(vec![
+        dose(0.0),
+        oral(0.0),
+        oral(12.0),
+        observation(30.0, "AUC"),
+    ]);
+    let rows = mantra_engine::simulate_subject_with_sensitivities(
+        &plan,
+        &subject,
+        &[0.0, 0.0],
+        GenericOdeSolverPolicy::default(),
+    )
+    .unwrap();
+    let auc = single_integral(LAG, 12.0 + LAG) + single_integral(0.0, 12.0);
+    assert_rel(rows[0].prediction.prediction, auc, 1e-6);
+    let d_auc = single(12.0 + LAG) - single(LAG);
+    assert_rel(rows[0].eta_derivatives[1], LAG * d_auc, 1e-5);
+}
+
+#[test]
+fn a_moving_window_edge_on_a_record_is_refused_by_name() {
+    // The oral dose given at 12.5 cuts the window there, where an intravenous dose also falls.
+    let plan = lagged(vec![processed(
+        "AUC",
+        json!({"kind": "integral"}),
+        after_lagged_dose(0.0, 6.0),
+        "mg.h/L",
+    )]);
+    let subject = subject_of(vec![
+        dose(0.0),
+        oral(12.0),
+        dose(12.0 + LAG),
+        observation(30.0, "AUC"),
+    ]);
+    let error = simulate_subject(
+        &plan,
+        &subject,
+        &[0.0, 0.0],
+        GenericOdeSolverPolicy::default(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("source row 2"), "{error}");
+    assert!(error.contains("one-sided"), "{error}");
+}
+
+#[test]
+fn overlapping_rolling_windows_are_refused_by_name() {
+    // A 24 h window after every dose, dosed every 12 h: which window is the most recent is
+    // ambiguous.
+    let plan = compile(&model(vec![processed(
+        "AUC",
+        json!({"kind": "integral"}),
+        json!({"kind": "anchored", "anchor": {"kind": "dose", "basis": "record"},
+               "select": "last", "start_offset": 0.0, "end_offset": 24.0,
+               "start_side": "after", "end_side": "before"}),
+        "mg.h/L",
+    )]))
+    .unwrap();
+    let subject = subject_of(vec![dose(0.0), dose(12.0), observation(40.0, "AUC")]);
     let error = simulate_subject(&plan, &subject, &[0.0], GenericOdeSolverPolicy::default())
         .unwrap_err()
         .to_string();
-    assert!(
-        error.contains("window with a moving edge is not supported"),
-        "{error}"
-    );
+    assert!(error.contains("overlap"), "{error}");
+    assert!(error.contains("[0, 24]"), "{error}");
 }
 
 #[test]

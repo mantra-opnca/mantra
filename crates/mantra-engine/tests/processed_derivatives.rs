@@ -6,6 +6,11 @@
 //! absorption rate). A value's derivatives are wrong under any plausible shortcut: the envelope
 //! theorem alone (no motion of the instant: wrong second order), a crossing time held fixed (a
 //! duration with no derivative), or a quadrature read at the wrong edge.
+//!
+//! The [`Variant::Lagged`] model fixes the absorption rate and lets the model supply each dose's
+//! lag, `LAG exp(ETA_LAG)`; the window is the 12 h after the second dose's administration, so both
+//! its edges move with the lag while the first dose's tail inside it does not: every value moves
+//! with the lag, and a window whose edges stood still would give the wrong derivatives.
 #![allow(clippy::needless_range_loop)]
 
 use mantra_data::{compile_event_document, CanonicalEventDocument, SubjectEvents};
@@ -59,7 +64,27 @@ fn unit(id: &str) -> &'static str {
     }
 }
 
-fn model() -> ExecutableModelPlan {
+/// The two models every derivative is checked on.
+#[derive(Debug, Clone, Copy)]
+enum Variant {
+    /// Absorption-rate effect, the first dose interval on its records.
+    Interval,
+    /// A model-supplied lag, the window cut at the second dose's administration.
+    Lagged,
+}
+
+const VARIANTS: [Variant; 2] = [Variant::Interval, Variant::Lagged];
+
+fn model(variant: Variant) -> ExecutableModelPlan {
+    let window = match variant {
+        Variant::Interval => json!({"kind": "anchor_interval",
+            "anchor": {"kind": "dose", "basis": "record"},
+            "select": "first", "start_side": "after", "end_side": "before"}),
+        Variant::Lagged => json!({"kind": "anchored",
+            "anchor": {"kind": "dose", "basis": "administration"},
+            "select": {"index": 2}, "start_offset": 0.0, "end_offset": 12.0,
+            "start_side": "after", "end_side": "before"}),
+    };
     let processed: Vec<Value> = METRICS
         .iter()
         .map(|(id, metric)| {
@@ -69,8 +94,7 @@ fn model() -> ExecutableModelPlan {
                                           "denominator": {"op": "fixed", "id": "V"}},
                            "unit": {"symbol": "mg/L"}, "estimand": "continuous_prediction"},
                 "metric": serde_json::from_str::<Value>(metric).unwrap(),
-                "window": {"kind": "anchor_interval", "anchor": {"kind": "dose", "basis": "record"},
-                           "select": "first", "start_side": "after", "end_side": "before"},
+                "window": window,
                 "availability": {"kind": "after_window", "before": {"kind": "refused"}},
                 "unit": {"symbol": unit(id)}
             })
@@ -80,6 +104,7 @@ fn model() -> ExecutableModelPlan {
         json!({"id": "CL", "value": 2.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"}),
         json!({"id": "V", "value": 10.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"}),
         json!({"id": "KA", "value": 1.0, "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"}),
+        json!({"id": "LAG", "value": 0.5, "unit": {"symbol": "h"}, "domain": "positive", "role": "structural"}),
     ];
     let mut outputs = Vec::new();
     let mut endpoints = Vec::new();
@@ -99,17 +124,31 @@ fn model() -> ExecutableModelPlan {
         json!({"op": "multiply", "args": [{"op": "fixed", "id": p},
                                           {"op": "exp", "arg": {"op": "random_effect", "id": e}}]})
     };
+    let (second_effect, ka, lag) = match variant {
+        Variant::Interval => ("ETA_KA", rate("KA", "ETA_KA"), None),
+        Variant::Lagged => (
+            "ETA_LAG",
+            json!({"op": "fixed", "id": "KA"}),
+            Some(rate("LAG", "ETA_LAG")),
+        ),
+    };
+    let mut individual = vec![
+        json!({"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": rate("CL", "ETA_CL")}),
+        json!({"id": "KA_i", "unit": {"symbol": "1/h"}, "expression": ka}),
+    ];
+    let mut route = json!({"kind": "direct", "compartment": "depot"});
+    if let Some(lag) = lag {
+        individual.push(json!({"id": "LAG_i", "unit": {"symbol": "h"}, "expression": lag}));
+        route["dose_values"] = json!({"lag": {"source": "individual", "id": "LAG_i"}});
+    }
     let document = json!({
         "schema_version": "mantra.model-package/v1alpha5",
         "scientific_model": {
             "id": "processed-oral",
             "parameters": parameters,
-            "random_effects": [{"id": "IIV", "effects": ["ETA_CL", "ETA_KA"],
+            "random_effects": [{"id": "IIV", "effects": ["ETA_CL", second_effect],
                                 "covariance": [[0.09, 0.0], [0.0, 0.04]]}],
-            "individual_parameters": [
-                {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": rate("CL", "ETA_CL")},
-                {"id": "KA_i", "unit": {"symbol": "1/h"}, "expression": rate("KA", "ETA_KA")}
-            ],
+            "individual_parameters": individual,
             "components": [{"kind": "generic_ode", "id": "pk", "compartments": ["depot", "central"],
                 "derivatives": [
                     {"op": "negate", "arg": {"op": "multiply", "args": [{"op": "individual", "id": "KA_i"}, {"op": "state", "id": "depot"}]}},
@@ -119,7 +158,7 @@ fn model() -> ExecutableModelPlan {
                                                              "denominator": {"op": "fixed", "id": "V"}},
                                                             {"op": "state", "id": "central"}]}}
                 ],
-                "dosing": {"mode": "routes", "extravascular": {"kind": "direct", "compartment": "depot"}},
+                "dosing": {"mode": "routes", "extravascular": route},
                 "state_units": {"depot": {"symbol": "mg"}, "central": {"symbol": "mg"}}}],
             "endpoints": endpoints,
             "interface": {"outputs": outputs},
@@ -133,13 +172,18 @@ fn model() -> ExecutableModelPlan {
         .unwrap()
 }
 
-fn subject() -> SubjectEvents {
+fn subject(variant: Variant) -> SubjectEvents {
+    // Read once every window has closed.
+    let read = match variant {
+        Variant::Interval => 24.0,
+        Variant::Lagged => 40.0,
+    };
     let mut records = vec![
         json!({"time": 0.0, "kind": "dose", "administration": "extravascular", "amount": 100.0}),
         json!({"time": 12.0, "kind": "dose", "administration": "extravascular", "amount": 100.0}),
     ];
     for (id, _) in METRICS {
-        records.push(json!({"time": 24.0, "kind": "observation", "value": 1.0, "endpoint": id}));
+        records.push(json!({"time": read, "kind": "observation", "value": 1.0, "endpoint": id}));
     }
     let records: Vec<Value> = records
         .into_iter()
@@ -181,24 +225,30 @@ fn shifted(k: usize, h: f64) -> Vec<f64> {
     eta
 }
 
-fn values(plan: &ExecutableModelPlan, eta: &[f64]) -> Vec<f64> {
-    simulate_subject(plan, &subject(), eta, policy())
+fn values(plan: &(ExecutableModelPlan, SubjectEvents), eta: &[f64]) -> Vec<f64> {
+    let (plan, subject) = plan;
+    simulate_subject(plan, subject, eta, policy())
         .unwrap()
         .iter()
         .map(|p| p.prediction)
         .collect()
 }
 
-fn gradients(plan: &ExecutableModelPlan, eta: &[f64]) -> Vec<Vec<f64>> {
-    simulate_subject_with_sensitivities(plan, &subject(), eta, policy())
+fn gradients(plan: &(ExecutableModelPlan, SubjectEvents), eta: &[f64]) -> Vec<Vec<f64>> {
+    let (plan, subject) = plan;
+    simulate_subject_with_sensitivities(plan, subject, eta, policy())
         .unwrap()
         .into_iter()
         .map(|row| row.eta_derivatives)
         .collect()
 }
 
-fn hessians(plan: &ExecutableModelPlan, eta: &[f64]) -> Vec<(Vec<f64>, Vec<Vec<f64>>)> {
-    simulate_subject_with_second_order_sensitivities(plan, &subject(), eta, policy())
+fn hessians(
+    plan: &(ExecutableModelPlan, SubjectEvents),
+    eta: &[f64],
+) -> Vec<(Vec<f64>, Vec<Vec<f64>>)> {
+    let (plan, subject) = plan;
+    simulate_subject_with_second_order_sensitivities(plan, subject, eta, policy())
         .unwrap()
         .into_iter()
         .map(|row| (row.eta_gradient, row.eta_hessian))
@@ -221,7 +271,13 @@ fn difference(f: impl Fn(f64) -> f64, h: f64) -> f64 {
 #[test]
 #[ignore = "heavy: run with just check-heavy"]
 fn first_order_carriers_are_the_slopes_of_the_values() {
-    let plan = model();
+    for variant in VARIANTS {
+        first_order(variant);
+    }
+}
+
+fn first_order(variant: Variant) {
+    let plan = (model(variant), subject(variant));
     let exact = gradients(&plan, &ETA);
     let base = values(&plan, &ETA);
     for k in 0..2 {
@@ -231,7 +287,7 @@ fn first_order_carriers_are_the_slopes_of_the_values() {
             .collect();
         for (m, (id, _)) in METRICS.iter().enumerate() {
             close(
-                &format!("{id} d/deta{k}"),
+                &format!("{variant:?} {id} d/deta{k}"),
                 exact[m][k],
                 fd[m],
                 base[m].abs(),
@@ -244,14 +300,20 @@ fn first_order_carriers_are_the_slopes_of_the_values() {
 #[test]
 #[ignore = "heavy: run with just check-heavy"]
 fn second_order_carriers_are_the_slopes_of_the_first() {
-    let plan = model();
+    for variant in VARIANTS {
+        second_order(variant);
+    }
+}
+
+fn second_order(variant: Variant) {
+    let plan = (model(variant), subject(variant));
     let exact = hessians(&plan, &ETA);
     let first = gradients(&plan, &ETA);
     for (m, (id, _)) in METRICS.iter().enumerate() {
         for k in 0..2 {
             // The second-order solve's gradient is the first-order one.
             close(
-                &format!("{id} gradient {k}"),
+                &format!("{variant:?} {id} gradient {k}"),
                 exact[m].0[k],
                 first[m][k],
                 first[m][k].abs(),
@@ -265,7 +327,7 @@ fn second_order_carriers_are_the_slopes_of_the_first() {
             for j in 0..2 {
                 let fd = difference(|s| gradients(&plan, &shifted(k, s))[m][j], h);
                 close(
-                    &format!("{id} d2/deta{j}deta{k}"),
+                    &format!("{variant:?} {id} d2/deta{j}deta{k}"),
                     exact[m].1[j][k],
                     fd,
                     first[m][j].abs().max(exact[m].1[j][k].abs()),
@@ -279,11 +341,17 @@ fn second_order_carriers_are_the_slopes_of_the_first() {
 #[test]
 #[ignore = "heavy: run with just check-heavy"]
 fn third_order_carriers_are_the_slopes_of_the_second() {
-    let plan = model();
-    let e = plan.fixed_parameter_ids.len();
+    for variant in VARIANTS {
+        third_order(variant);
+    }
+}
+
+fn third_order(variant: Variant) {
+    let plan = (model(variant), subject(variant));
+    let e = plan.0.fixed_parameter_ids.len();
     let higher = simulate_subject_with_joint_higher_order_sensitivities(
-        &plan,
-        &subject(),
+        &plan.0,
+        &plan.1,
         &ETA,
         GradingPolicy::Dense,
         policy(),
@@ -296,7 +364,7 @@ fn third_order_carriers_are_the_slopes_of_the_second() {
         for j in 0..2 {
             for k in 0..2 {
                 close(
-                    &format!("{id} hessian {j}{k}"),
+                    &format!("{variant:?} {id} hessian {j}{k}"),
                     higher[m].dual.d2[e + j][e + k],
                     second[m].1[j][k],
                     second[m].1[j][k].abs().max(1.0),
@@ -307,14 +375,20 @@ fn third_order_carriers_are_the_slopes_of_the_second() {
         for i in 0..2 {
             let fd = difference(|s| hessians(&plan, &shifted(i, s))[m].1[0][1], h);
             let d3 = higher[m].dual.d3[[e, e + 1, e + i]];
-            close(&format!("{id} d3 01{i}"), d3, fd, fd.abs().max(1.0), 1e-5);
+            close(
+                &format!("{variant:?} {id} d3 01{i}"),
+                d3,
+                fd,
+                fd.abs().max(1.0),
+                1e-5,
+            );
         }
     }
     // The fourth order, which the Laplace closure's curvature reads, against the third.
     let joint = |eta: Vec<f64>| {
         simulate_subject_with_joint_higher_order_sensitivities(
-            &plan,
-            &subject(),
+            &plan.0,
+            &plan.1,
             &eta,
             GradingPolicy::Dense,
             policy(),
@@ -328,7 +402,7 @@ fn third_order_carriers_are_the_slopes_of_the_second() {
         for (m, (id, _)) in METRICS.iter().enumerate() {
             let d4 = higher[m].dual.d4[[e, e, e + 1, e + i]];
             close(
-                &format!("{id} d4 001{i}"),
+                &format!("{variant:?} {id} d4 001{i}"),
                 d4,
                 fd[m],
                 fd[m].abs().max(1.0),
@@ -342,20 +416,26 @@ fn third_order_carriers_are_the_slopes_of_the_second() {
 /// at the default tolerances.
 #[test]
 fn every_order_carries_the_same_lower_derivatives() {
-    let plan = model();
+    for variant in VARIANTS {
+        same_lower_derivatives(variant);
+    }
+}
+
+fn same_lower_derivatives(variant: Variant) {
+    let plan = model(variant);
+    let subject = subject(variant);
     let default = GenericOdeSolverPolicy::default();
-    let first: Vec<Vec<f64>> =
-        simulate_subject_with_sensitivities(&plan, &subject(), &ETA, default)
-            .unwrap()
-            .into_iter()
-            .map(|row| row.eta_derivatives)
-            .collect();
+    let first: Vec<Vec<f64>> = simulate_subject_with_sensitivities(&plan, &subject, &ETA, default)
+        .unwrap()
+        .into_iter()
+        .map(|row| row.eta_derivatives)
+        .collect();
     let second =
-        simulate_subject_with_second_order_sensitivities(&plan, &subject(), &ETA, default).unwrap();
+        simulate_subject_with_second_order_sensitivities(&plan, &subject, &ETA, default).unwrap();
     for (m, (id, _)) in METRICS.iter().enumerate() {
         for k in 0..2 {
             close(
-                &format!("{id} gradient {k}"),
+                &format!("{variant:?} {id} gradient {k}"),
                 second[m].eta_gradient[k],
                 first[m][k],
                 first[m][k].abs(),

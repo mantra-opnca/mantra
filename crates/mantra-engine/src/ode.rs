@@ -5005,6 +5005,9 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                 Some(crate::dose_events::DoseSite::subject(&mut scheduler)),
                 Some((&mut jumps, &mut breakpoints)),
             )?;
+            if matches!(record.event, EventKind::Dose { .. }) {
+                processed.on_dose(model, subject, record, &jumps, &mut breakpoints)?;
+            }
             if !is_observation_like(&record.event) && processed.wants(record.time) {
                 processed.on_action(record.time, &processed_snapshot!(state, fixed));
             }
@@ -5187,6 +5190,9 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
             Some(crate::dose_events::DoseSite::subject(&mut scheduler)),
             Some((&mut jumps, &mut breakpoints)),
         )?;
+        if matches!(record.event, EventKind::Dose { .. }) {
+            processed.on_dose(model, subject, record, &jumps, &mut breakpoints)?;
+        }
         if !is_observation_like(&record.event) && processed.wants(record.time) {
             processed.on_action(record.time, &processed_snapshot!(state, fixed));
         }
@@ -5601,7 +5607,7 @@ fn defer_lagged_dose<T: DualNumber>(
             Some(width) => {
                 jumps.defer_spread_dose(breakpoints, record.time, time, index, amount, width)
             }
-            None => jumps.defer_dose(breakpoints, time, index, amount),
+            None => jumps.defer_dose(breakpoints, record.source_row, time, index, amount),
         },
         OdeDoseEffect::Transit { .. } => Err(MantraError::Unsupported(
             "a lagged model dose into a transit-dosed generic_ode is not supported: its absorption \
@@ -9666,6 +9672,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
                             &time,
                             action,
                         )?;
+                        processed.on_dose(model, subject, record, &jumps, &mut breakpoints)?;
                         i += 1;
                         continue;
                     }
@@ -9683,6 +9690,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
                         )
                     }
                 }
+                processed.on_dose(model, subject, record, &jumps, &mut breakpoints)?;
             }
             EventKind::SeriesEvent { .. }
             | EventKind::CovariateValue { .. }
@@ -12372,6 +12380,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                             &time,
                             action,
                         )?;
+                        processed.on_dose(model, subject, record, &jumps, &mut breakpoints)?;
                         i += 1;
                         continue;
                     }
@@ -12389,6 +12398,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                         )
                     }
                 }
+                processed.on_dose(model, subject, record, &jumps, &mut breakpoints)?;
             }
             EventKind::SeriesEvent { .. }
             | EventKind::CovariateValue { .. }
