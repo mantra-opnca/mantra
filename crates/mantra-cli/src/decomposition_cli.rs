@@ -733,8 +733,9 @@ pub fn render_text(report: &ObjectiveDecompositionReport) -> String {
                     r.observed, r.censored, r.aggregate, r.missing, r.excluded
                 ),
                 r.scored.to_string(),
-                e.failed_subject_records
-                    .map_or("-".into(), |f| (f.observed + f.censored + f.aggregate).to_string()),
+                e.failed_subject_records.map_or("-".into(), |f| {
+                    (f.observed + f.censored + f.aggregate).to_string()
+                }),
                 num(e.data_nll),
                 num(e.data_ofv),
             ]

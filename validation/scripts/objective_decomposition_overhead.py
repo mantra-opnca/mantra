@@ -109,7 +109,7 @@ def main():
         "cases": rows,
     }
     evidence_provenance.stamp(report, root)
-    (root / OUT).write_text(json.dumps(report, indent=2) + "\n")
+    (root / OUT).write_bytes((json.dumps(report, indent=2) + "\n").encode())
     print(json.dumps(rows, indent=2))
     if not all(rows[case]["same_objective_bits"] for case in rows):
         raise SystemExit("the objective moved between the revisions")

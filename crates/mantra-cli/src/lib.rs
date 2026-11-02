@@ -2942,13 +2942,6 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
         let root = Path::new(".");
         let cases: [(&str, &[&str]); 64] = [
             (
-                "objective-decomposition-report.schema.json",
-                &[
-                    "validation/multi_endpoint_likelihood_contributions/reports/fit_report.json",
-                    "validation/multi_endpoint_likelihood_contributions/reports/comparison_report.json",
-                ],
-            ),
-            (
                 "model-package.schema.json",
                 &[
                     "fixtures/one_compartment_oral.model.json",
@@ -3267,6 +3260,13 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "population-prior.schema.json",
                 &["fixtures/population_prior/one_compartment_oral.prior.json"],
+            ),
+            (
+                "objective-decomposition-report.schema.json",
+                &[
+                    "validation/multi_endpoint_likelihood_contributions/reports/fit_report.json",
+                    "validation/multi_endpoint_likelihood_contributions/reports/comparison_report.json",
+                ],
             ),
         ];
         for (schema_name, paths) in cases {

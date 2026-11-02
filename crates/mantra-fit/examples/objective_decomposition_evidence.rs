@@ -29,11 +29,12 @@ fn sha256_hex(bytes: &[u8]) -> String {
 
 fn thread_invariance(root: &std::path::Path) -> Value {
     let fixtures = root.join("validation/multi_endpoint_likelihood_contributions/fixtures");
-    let plan = load_model_package(&std::fs::read(fixtures.join("three_endpoint.model.json")).unwrap())
-        .unwrap()
-        .package
-        .compile()
-        .unwrap();
+    let plan =
+        load_model_package(&std::fs::read(fixtures.join("three_endpoint.model.json")).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
     let events = mantra_data::load_event_document(
         &std::fs::read(
             root.join("validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json"),
@@ -81,7 +82,11 @@ fn thread_invariance(root: &std::path::Path) -> Value {
 }
 
 fn mixture() -> Value {
-    let plan = two_class_mixture_model(CL_SLOW, CL_FAST, json!({"kind": "fixed", "values": [0.5, 0.5]}));
+    let plan = two_class_mixture_model(
+        CL_SLOW,
+        CL_FAST,
+        json!({"kind": "fixed", "values": [0.5, 0.5]}),
+    );
     let population = balanced_truth_population();
     let evaluation = evaluate_population(&plan, &population, &RuntimePolicy::default()).unwrap();
     let mut worst_identity: f64 = 0.0;

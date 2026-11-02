@@ -251,6 +251,8 @@
   "validation/model_composition/flattened/pkpd_irm.model.json": "5b5b5c633009458e17b52c375d06dfc48b69e5f49cf3c8b02ca81d64ff6ab08d",
   "validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json": "308577365eb1d3741944a4640c4dcc6a2a95b4a865e8458a2234d41210876545",
   "validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint_initial.model.json": "21919236cbfedb1b401368ab6d7939a58ab77c6739b24e92bb6ac62b1730667a",
+  "validation/multi_endpoint_likelihood_contributions/fixtures/parent_only.model.json": "fda27a8299e6db4c4500f10a24c0c4ff84752dd8dfefc15597f13c4e502d13c3",
+  "validation/multi_endpoint_likelihood_contributions/fixtures/three_endpoint.model.json": "1de247e0df572aa46131a60f6fd06ef750070a3f83521d8999bea1ab9b6a38a2",
   "validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json": "32ad1d8a37ca8a9db39a7a413b9ce533fa57241391be86b026276ca9067e56d9",
   "validation/nested_random_effects/fixtures/one_compartment_period_recovery.naive.model.json": "e61e4e6dc51a0577cd47292612e24cc677dc5dbd5b0b733a8306f90fb7d8cea5",
   "validation/observed_lag_likelihoods/fixtures/binary_markov.model.json": "7481289e71811c70f9d94d11d3288f0c1b793944d8d888697e4e82f58590b0c6",

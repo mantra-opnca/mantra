@@ -288,6 +288,10 @@
    "class": "heavy",
    "external": "the FeRx harness (nightly Rust, native nlopt)"
   },
+  "ferx-objective-decomposition": {
+   "class": "core",
+   "external": "the FeRx harness (nightly Rust, native nlopt)"
+  },
   "ferx-optimizer-benchmark": {
    "class": "heavy",
    "external": "the FeRx harness (nightly Rust, native nlopt)"
@@ -620,6 +624,9 @@
    "class": "core"
   },
   "newton-block-triangular-spike": {
+   "class": "record"
+  },
+  "objective-decomposition-overhead": {
    "class": "record"
   },
   "occasion-kernels": {

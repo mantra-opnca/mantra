@@ -105,7 +105,7 @@ def main():
             if not path.exists() or path.read_text() != text:
                 stale.append(name)
             continue
-        path.write_text(text)
+        path.write_bytes((text).encode())
         print(f"wrote {path.relative_to(ROOT)}")
     if stale:
         sys.exit(f"stale fixtures (rerun without --check): {', '.join(stale)}")

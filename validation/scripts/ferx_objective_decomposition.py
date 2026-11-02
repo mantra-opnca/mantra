@@ -65,7 +65,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         for point in points:
             model_path = Path(tmp) / f"{point['id']}.model.json"
-            model_path.write_text(json.dumps(mantra_model(template, point)))
+            model_path.write_bytes((json.dumps(mantra_model(template, point))).encode())
             evaluation_path = Path(tmp) / f"{point['id']}.evaluation.json"
             run([MANTRA, "evaluate-population", model_path, CASE / "mantra/events.json",
                  "--output", evaluation_path])
@@ -74,7 +74,7 @@ def main():
             ferx_point = {k: v for k, v in point["ferx"].items() if k in ("theta", "omega", "sigma")}
             ferx_point["eta"] = etas
             ferx_point_path = Path(tmp) / f"{point['id']}.ferx.json"
-            ferx_point_path.write_text(json.dumps(ferx_point))
+            ferx_point_path.write_bytes((json.dumps(ferx_point)).encode())
             ferx = json.loads(run([FERX, CASE / "ferx/model.ferx", CASE / "ferx/data.csv", ferx_point_path]))
             by_subject = {s["subject"]: s for s in ferx["subjects"]}
             for subject in evaluation["subjects"]:
@@ -105,7 +105,7 @@ def main():
         "within_tolerance": worst <= RELATIVE_TOLERANCE,
     }
     evidence_provenance.stamp(report, ROOT)
-    OUT.write_text(json.dumps(report, indent=2) + "\n")
+    OUT.write_bytes((json.dumps(report, indent=2) + "\n").encode())
     print(f"wrote {OUT.relative_to(ROOT)}: {len(rows)} rows, worst relative difference {worst:.2e}")
     if not report["within_tolerance"]:
         raise SystemExit("MANTRA's and FeRx's endpoint terms disagree beyond the tolerance")
