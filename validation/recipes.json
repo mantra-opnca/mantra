@@ -1139,7 +1139,7 @@
    "seconds": 19.3
   },
   "model-composition-flatten-full": {
-   "head": "c4277ccde7d161641b993e2da1a7e20c6a4ef087",
+   "head": "e25fafb58905b036790b46041c2cc61bdc2eb0b6",
    "reports": [
     "validation/model_composition/flattened/auc_driven.model.json",
     "validation/model_composition/flattened/auc_driven.record.json",
@@ -1159,6 +1159,8 @@
     "validation/model_composition/flattened/cmax_driven.record.json",
     "validation/model_composition/flattened/disconnected_pk_biomarker.model.json",
     "validation/model_composition/flattened/disconnected_pk_biomarker.record.json",
+    "validation/model_composition/flattened/lagged_auc_driven.model.json",
+    "validation/model_composition/flattened/lagged_auc_driven.record.json",
     "validation/model_composition/flattened/pkpd_biomarker.model.json",
     "validation/model_composition/flattened/pkpd_biomarker.record.json",
     "validation/model_composition/flattened/pkpd_effect_emax.model.json",
@@ -1168,7 +1170,7 @@
     "validation/model_composition/reports/error_matrix.json",
     "validation/model_composition/reports/flatten_oracle.json"
    ],
-   "seconds": 1506.0
+   "seconds": 835.8
   },
   "model-composition-omega-structure-full": {
    "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",

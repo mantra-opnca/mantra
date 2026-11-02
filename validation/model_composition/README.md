@@ -269,7 +269,7 @@ those data:
 - an `Rtr` fit of each from the declared point, its objective and every parameter matched by id.
 
 <!-- generated:flatten-headline:begin -->
-Computed at `c4277ccde7` by `just model-composition-flatten-full`. 11 of 11 compositions agree with their monoliths exactly (a gap of zero) in the objective and the joint derivatives, and 11 of 11 fits reach exactly the monolith's optimum, every parameter included. 30 of 30 invalid compositions are refused with the reason they are invalid for.
+Computed at `e25fafb589` by `just model-composition-flatten-full`. 12 of 12 compositions agree with their monoliths exactly (a gap of zero) in the objective and the joint derivatives, and 12 of 12 fits reach exactly the monolith's optimum, every parameter included. 30 of 30 invalid compositions are refused with the reason they are invalid for.
 <!-- generated:flatten-headline:end -->
 
 ![Each composition as the record describes it: children, links, processing nodes, dose owner, feedback](assets/composition_graphs.png)
@@ -288,6 +288,7 @@ Computed at `c4277ccde7` by `just model-composition-flatten-full`. 11 of 11 comp
 | processed: the first interval's Cmax drives a response | 2 | 1 |  | 3 | 9 | 3 in 2 | 2 | 0 | 0 | 0 | 0 | 8 / 8 |
 | processed: a reference steady-state Cavg drives a response | 2 | 1 |  | 3 | 9 | 3 in 2 | 2 | 0 | 0 | 0 | 0 | 30 / 30 |
 | nested: a flattened PKPD's time below a threshold drives a score | 2 | 1 |  | 4 | 13 | 4 in 3 | 3 | 0 | 0 | 0 | 0 | 12 / 12 |
+| processed: AUC after a lagged administration drives a response | 2 | 1 |  | 3 | 9 | 4 in 3 | 2 | 0 | 0 | 0 | 0 | 30 / 30 |
 <!-- generated:flatten-oracle:end -->
 
 **A gap of exactly zero** is the claim. A flattened composition is not an approximation of the
@@ -316,6 +317,7 @@ What each flattening did, from its record (`validation/model_composition/flatten
 | processed: the first interval's Cmax drives a response | `pk` (one compartment linear), `er` (generic ode) | `processing.CMAX1` to `er.EXPO_IN` | `processing.CMAX1` | `pk` |  |  |
 | processed: a reference steady-state Cavg drives a response | `pk` (one compartment linear), `er` (generic ode) | `processing.CAVGSS` to `er.EXPO_IN` | `processing.CAVGSS` | `pk` |  |  |
 | nested: a flattened PKPD's time below a threshold drives a score | `inner` (generic ode), `clinical` (generic ode) | `processing.TBELOW` to `clinical.TB_IN` | `processing.TBELOW` | `inner` |  |  |
+| processed: AUC after a lagged administration drives a response | `pk` (generic ode), `tox` (generic ode) | `processing.AUC24L` to `tox.AUC_IN` | `processing.AUC24L` | `pk` |  |  |
 <!-- generated:flatten-records:end -->
 
 **Every way a composition can be wrong is refused by name.** Each row mutates a valid composition
