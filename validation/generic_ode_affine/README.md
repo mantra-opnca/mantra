@@ -56,21 +56,21 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | verdict | packages |
 |:--|--:|
 | affine | 15 |
-| affine, with constant input | 24 |
-| not affine | 61 |
+| affine, with constant input | 32 |
+| not affine | 65 |
 | does not compile | 2 |
-| **total** | 102 |
+| **total** | 114 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
 | reason (a package may have several) | packages |
 |:--|--:|
 | product of state-reading factors | 9 |
-| state in a denominator | 26 |
+| state in a denominator | 29 |
 | nonlinear operation on the state | 2 |
 | coefficient reads a smooth covariate | 5 |
 | transit input | 9 |
-| term reads the event time | 13 |
+| term reads the event time | 14 |
 <!-- generated:affine-survey-reasons:end -->
 
 ![Survey of checked-in generic_ode packages](assets/affine_survey.svg)
@@ -150,13 +150,20 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `validation/mbma/fixtures/biomarker_meta_analysis.naive.model.json` | 2 | not affine | state in a denominator in dBiomarker/dt |
 | `validation/mbma/fixtures/biomarker_meta_analysis.trial_nested.model.json` | 2 | not affine | state in a denominator in dBiomarker/dt |
 | `validation/model_composition/fixtures/auc_driven_monolith.model.json` | 4 | not affine | state in a denominator in dtox.Y/dt |
+| `validation/model_composition/fixtures/auc_window_driven_clock_monolith.model.json` | 4 | not affine | term reads the event time in dtox.Y/dt; term reads the event time in dprocessing.AUC24/dt |
+| `validation/model_composition/fixtures/auc_window_driven_monolith.model.json` | 3 | affine, with constant input | 4 rates, 1 constant terms |
 | `validation/model_composition/fixtures/autoinduction_monolith.model.json` | 3 | not affine | product of state-reading factors in dpk.central/dt; state in a denominator in denz.E/dt |
 | `validation/model_composition/fixtures/biomarker_buildup.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
+| `validation/model_composition/fixtures/biomarker_duration_er_monolith.model.json` | 4 | not affine | state in a denominator in dinner.pd.R/dt |
+| `validation/model_composition/fixtures/cavg_ss_driven_monolith.model.json` | 3 | affine, with constant input | 4 rates, 1 constant terms |
 | `validation/model_composition/fixtures/chain_four_monolith.model.json` | 5 | not affine | state in a denominator in dirm.R/dt |
 | `validation/model_composition/fixtures/chain_three_monolith.model.json` | 4 | not affine | state in a denominator in dirm.R/dt |
+| `validation/model_composition/fixtures/clinical_score.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
+| `validation/model_composition/fixtures/cmax_driven_monolith.model.json` | 3 | affine, with constant input | 4 rates, 1 constant terms |
 | `validation/model_composition/fixtures/cumulative_exposure.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
 | `validation/model_composition/fixtures/disconnected_pk_biomarker.model.json` | 3 | affine, with constant input | 4 rates, 1 constant terms |
 | `validation/model_composition/fixtures/enzyme_turnover.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
+| `validation/model_composition/fixtures/exposure_response.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
 | `validation/model_composition/fixtures/marker.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
 | `validation/model_composition/fixtures/pd_effect_biophase.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
 | `validation/model_composition/fixtures/pd_effect_emax.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
@@ -165,10 +172,15 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `validation/model_composition/fixtures/pkpd_effect_emax_monolith.model.json` | 3 | affine | 5 rates, 0 constant terms |
 | `validation/model_composition/fixtures/pkpd_irm_monolith.model.json` | 3 | not affine | state in a denominator in dpd.R/dt |
 | `validation/model_composition/flattened/auc_driven.model.json` | 4 | not affine | state in a denominator in dtox.Y/dt |
+| `validation/model_composition/flattened/auc_window_driven.model.json` | 3 | affine, with constant input | 4 rates, 1 constant terms |
 | `validation/model_composition/flattened/autoinduction.model.json` | 3 | not affine | product of state-reading factors in dpk.central/dt; state in a denominator in denz.E/dt |
+| `validation/model_composition/flattened/biomarker_duration_er.model.json` | 4 | not affine | state in a denominator in dinner.pd.R/dt |
+| `validation/model_composition/flattened/cavg_ss_driven.model.json` | 3 | affine, with constant input | 4 rates, 1 constant terms |
 | `validation/model_composition/flattened/chain_four.model.json` | 5 | not affine | state in a denominator in dirm.R/dt |
 | `validation/model_composition/flattened/chain_three.model.json` | 4 | not affine | state in a denominator in dirm.R/dt |
+| `validation/model_composition/flattened/cmax_driven.model.json` | 3 | affine, with constant input | 4 rates, 1 constant terms |
 | `validation/model_composition/flattened/disconnected_pk_biomarker.model.json` | 3 | affine, with constant input | 4 rates, 1 constant terms |
+| `validation/model_composition/flattened/pkpd_biomarker.model.json` | 3 | not affine | state in a denominator in dpd.R/dt |
 | `validation/model_composition/flattened/pkpd_effect_emax.model.json` | 3 | affine | 5 rates, 0 constant terms |
 | `validation/model_composition/flattened/pkpd_irm.model.json` | 3 | not affine | state in a denominator in dpd.R/dt |
 | `validation/observed_lag_likelihoods/fixtures/seizure_clustering.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |

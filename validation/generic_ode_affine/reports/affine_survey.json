@@ -1015,6 +1015,36 @@
       ]
     },
     {
+      "path": "validation/model_composition/fixtures/auc_window_driven_clock_monolith.model.json",
+      "model": "auc-window-driven",
+      "compartments": 4,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "tox.Y",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        },
+        {
+          "compartment": "processing.AUC24",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/model_composition/fixtures/auc_window_driven_monolith.model.json",
+      "model": "auc-window-driven",
+      "compartments": 3,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 4,
+      "constant_terms": 1
+    },
+    {
       "path": "validation/model_composition/fixtures/autoinduction_monolith.model.json",
       "model": "autoinduction",
       "compartments": 3,
@@ -1042,6 +1072,30 @@
       "compiles": true,
       "affine": true,
       "nonzero_rates": 1,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/model_composition/fixtures/biomarker_duration_er_monolith.model.json",
+      "model": "biomarker-duration-er",
+      "compartments": 4,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "inner.pd.R",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/model_composition/fixtures/cavg_ss_driven_monolith.model.json",
+      "model": "cavg-ss-driven",
+      "compartments": 3,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 4,
       "constant_terms": 1
     },
     {
@@ -1075,6 +1129,24 @@
       ]
     },
     {
+      "path": "validation/model_composition/fixtures/clinical_score.model.json",
+      "model": "clinical-score",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/model_composition/fixtures/cmax_driven_monolith.model.json",
+      "model": "cmax-driven",
+      "compartments": 3,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 4,
+      "constant_terms": 1
+    },
+    {
       "path": "validation/model_composition/fixtures/cumulative_exposure.model.json",
       "model": "cumulative-exposure",
       "compartments": 1,
@@ -1095,6 +1167,15 @@
     {
       "path": "validation/model_composition/fixtures/enzyme_turnover.model.json",
       "model": "enzyme-turnover",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/model_composition/fixtures/exposure_response.model.json",
+      "model": "exposure-response",
       "compartments": 1,
       "compiles": true,
       "affine": true,
@@ -1186,6 +1267,15 @@
       ]
     },
     {
+      "path": "validation/model_composition/flattened/auc_window_driven.model.json",
+      "model": "auc-window-driven",
+      "compartments": 3,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 4,
+      "constant_terms": 1
+    },
+    {
       "path": "validation/model_composition/flattened/autoinduction.model.json",
       "model": "autoinduction",
       "compartments": 3,
@@ -1205,6 +1295,30 @@
           }
         }
       ]
+    },
+    {
+      "path": "validation/model_composition/flattened/biomarker_duration_er.model.json",
+      "model": "biomarker-duration-er",
+      "compartments": 4,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "inner.pd.R",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/model_composition/flattened/cavg_ss_driven.model.json",
+      "model": "cavg-ss-driven",
+      "compartments": 3,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 4,
+      "constant_terms": 1
     },
     {
       "path": "validation/model_composition/flattened/chain_four.model.json",
@@ -1237,6 +1351,15 @@
       ]
     },
     {
+      "path": "validation/model_composition/flattened/cmax_driven.model.json",
+      "model": "cmax-driven",
+      "compartments": 3,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 4,
+      "constant_terms": 1
+    },
+    {
       "path": "validation/model_composition/flattened/disconnected_pk_biomarker.model.json",
       "model": "disconnected-pair",
       "compartments": 3,
@@ -1244,6 +1367,21 @@
       "affine": true,
       "nonzero_rates": 4,
       "constant_terms": 1
+    },
+    {
+      "path": "validation/model_composition/flattened/pkpd_biomarker.model.json",
+      "model": "pkpd-biomarker",
+      "compartments": 3,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "pd.R",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
     },
     {
       "path": "validation/model_composition/flattened/pkpd_effect_emax.model.json",
