@@ -1,0 +1,1168 @@
+{
+  "$defs": {
+    "ComparedEndpoint": {
+      "additionalProperties": false,
+      "description": "One endpoint of the input against the endpoint of the other input with the same records.",
+      "properties": {
+        "against_data_nll": {
+          "format": "double",
+          "type": "number"
+        },
+        "against_endpoint": {
+          "type": "string"
+        },
+        "data_nll": {
+          "format": "double",
+          "type": "number"
+        },
+        "delta_nll": {
+          "description": "`data_nll - against_data_nll`: negative where the input's term is lower.",
+          "format": "double",
+          "type": "number"
+        },
+        "delta_ofv": {
+          "format": "double",
+          "type": "number"
+        },
+        "endpoint": {
+          "type": "string"
+        },
+        "likelihood_differs": {
+          "description": "The two endpoints score their records under different likelihood declarations.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "endpoint",
+        "against_endpoint",
+        "likelihood_differs",
+        "data_nll",
+        "against_data_nll",
+        "delta_nll",
+        "delta_ofv"
+      ],
+      "type": "object"
+    },
+    "ComparedShared": {
+      "additionalProperties": false,
+      "description": "One shared term of either input against the other's.",
+      "properties": {
+        "against_nll": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "delta_nll": {
+          "description": "Absent where only one input has the term.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "level": {
+          "$ref": "#/$defs/TermLevel"
+        },
+        "nll": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "term": {
+          "$ref": "#/$defs/SharedTermKind"
+        },
+        "tier": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "term",
+        "level"
+      ],
+      "type": "object"
+    },
+    "Comparison": {
+      "additionalProperties": false,
+      "description": "The input against `--against`.",
+      "properties": {
+        "against": {
+          "$ref": "#/$defs/InputSummary"
+        },
+        "against_total_nll": {
+          "format": "double",
+          "type": "number"
+        },
+        "delta_total_nll": {
+          "description": "`total_nll - against_total_nll`.",
+          "format": "double",
+          "type": "number"
+        },
+        "delta_total_ofv": {
+          "format": "double",
+          "type": "number"
+        },
+        "endpoints": {
+          "items": {
+            "$ref": "#/$defs/ComparedEndpoint"
+          },
+          "type": "array"
+        },
+        "model_differs": {
+          "description": "The two inputs were evaluated under different model packages.",
+          "type": "boolean"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "same_units": {
+          "description": "The two inputs summed the same number of units with the same number of failures.",
+          "type": "boolean"
+        },
+        "shared": {
+          "items": {
+            "$ref": "#/$defs/ComparedShared"
+          },
+          "type": "array"
+        },
+        "total_nll": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "against",
+        "model_differs",
+        "same_units",
+        "endpoints",
+        "shared",
+        "total_nll",
+        "against_total_nll",
+        "delta_total_nll",
+        "delta_total_ofv",
+        "notes"
+      ],
+      "type": "object"
+    },
+    "CorrectionCarrier": {
+      "description": "The carrier a structured Laplace correction was read from, where it is not the full-width\nHessian at the joint mode.",
+      "oneOf": [
+        {
+          "const": "block_elimination_truncated",
+          "description": "The arrow form of the washout-truncated Hessian at the block-elimination root.",
+          "type": "string"
+        },
+        {
+          "const": "shrunk_lifted_mode",
+          "description": "The full-width Hessian at the mode lifted from a screened (shrunk) search.",
+          "type": "string"
+        }
+      ]
+    },
+    "DecompositionStatus": {
+      "description": "Whether a decomposition is given.",
+      "oneOf": [
+        {
+          "enum": [
+            "available"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "unavailable": {
+              "properties": {
+                "detail": {
+                  "type": "string"
+                },
+                "reason": {
+                  "$ref": "#/$defs/UnavailableReason"
+                }
+              },
+              "required": [
+                "reason",
+                "detail"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "unavailable"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "EndpointAttribution": {
+      "description": "How an endpoint's data term is formed.",
+      "oneOf": [
+        {
+          "const": "per_record",
+          "description": "The sum of the endpoint's records' own terms.",
+          "type": "string"
+        },
+        {
+          "const": "forward_marginal",
+          "description": "A `hidden_markov_likelihood`'s forward-algorithm marginal over the endpoint's records: one\nterm for the endpoint, with no per-record share.",
+          "type": "string"
+        }
+      ]
+    },
+    "EndpointContribution": {
+      "additionalProperties": false,
+      "description": "One endpoint's conditional data term at the joint mode.",
+      "properties": {
+        "attribution": {
+          "$ref": "#/$defs/EndpointAttribution"
+        },
+        "data_nll": {
+          "description": "`D_e`, the endpoint's conditional data negative log-likelihood at the joint mode. A\ndensity's term may be negative. Zero for an endpoint with no scored record.",
+          "format": "double",
+          "type": "number"
+        },
+        "data_ofv": {
+          "description": "`2 D_e`.",
+          "format": "double",
+          "type": "number"
+        },
+        "endpoint": {
+          "type": "string"
+        },
+        "failed_subject_records": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EndpointRecordCounts"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "At population level, the records of subjects whose evaluation failed: in no term, and\ncounted here rather than dropped. Absent when no subject failed."
+        },
+        "fingerprint": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EndpointFingerprint"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "likelihood": {
+          "description": "The likelihood kind the endpoint was authored with.",
+          "type": "string"
+        },
+        "records": {
+          "$ref": "#/$defs/EndpointRecordCounts"
+        }
+      },
+      "required": [
+        "endpoint",
+        "likelihood",
+        "attribution",
+        "records",
+        "data_nll",
+        "data_ofv"
+      ],
+      "type": "object"
+    },
+    "EndpointDelta": {
+      "additionalProperties": false,
+      "description": "One endpoint's change between two points.",
+      "properties": {
+        "delta_nll": {
+          "format": "double",
+          "type": "number"
+        },
+        "delta_ofv": {
+          "format": "double",
+          "type": "number"
+        },
+        "endpoint": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "endpoint",
+        "delta_nll",
+        "delta_ofv"
+      ],
+      "type": "object"
+    },
+    "EndpointFingerprint": {
+      "additionalProperties": false,
+      "description": "What identifies an endpoint's data across runs: its likelihood declaration and the records it\nscores. Stamped by the CLI and the fit's closing evaluation, never per trial. Two runs' rows\nare aligned by it, never by position or display name alone.",
+      "properties": {
+        "likelihood_digest": {
+          "description": "SHA-256 of the endpoint's canonical likelihood declaration.",
+          "type": "string"
+        },
+        "records_digest": {
+          "description": "SHA-256 of the endpoint's observation-class records in (subject, source row) order:\ntime, state, value, limits, exclusion reason and summary statistics.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "likelihood_digest",
+        "records_digest"
+      ],
+      "type": "object"
+    },
+    "EndpointRecordCounts": {
+      "additionalProperties": false,
+      "description": "An endpoint's observation-class records by state. `scored` is what the production carrier\nscored, which is `observed + censored + aggregate` whenever the decomposition is available.",
+      "properties": {
+        "aggregate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "censored": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "excluded": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "missing": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "observed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "scored": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "observed",
+        "censored",
+        "aggregate",
+        "missing",
+        "excluded",
+        "scored"
+      ],
+      "type": "object"
+    },
+    "EvaluationSource": {
+      "additionalProperties": false,
+      "description": "Semantic hash of the model package and event fingerprint behind an evaluation artifact.",
+      "properties": {
+        "event_fingerprint": {
+          "type": "string"
+        },
+        "model_hash": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "model_hash",
+        "event_fingerprint"
+      ],
+      "type": "object"
+    },
+    "InputKind": {
+      "description": "What kind of document an input was.",
+      "enum": [
+        "population_evaluation",
+        "occasion_population_evaluation",
+        "group_modes_evaluation",
+        "first_order_evaluation",
+        "fit_result",
+        "iterative_two_stage_result",
+        "stage_result",
+        "pipeline_result"
+      ],
+      "type": "string"
+    },
+    "InputSummary": {
+      "additionalProperties": false,
+      "description": "One input as the report names it.",
+      "properties": {
+        "bundle_id": {
+          "description": "The bundle the document was read from.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/InputKind"
+        },
+        "objective_name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvaluationSource"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stage": {
+          "description": "The stage a stage or pipeline result's decomposition is read from.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "kind",
+        "objective_name"
+      ],
+      "type": "object"
+    },
+    "MemberTerms": {
+      "additionalProperties": false,
+      "description": "A group-level unit's member's terms.",
+      "properties": {
+        "endpoints": {
+          "items": {
+            "$ref": "#/$defs/EndpointContribution"
+          },
+          "type": "array"
+        },
+        "shared": {
+          "items": {
+            "$ref": "#/$defs/SharedTerm"
+          },
+          "type": "array"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "endpoints",
+        "shared"
+      ],
+      "type": "object"
+    },
+    "MixtureAssignment": {
+      "description": "How a population mixture's subjects enter the population tables.",
+      "oneOf": [
+        {
+          "const": "map_class",
+          "description": "Each subject's terms are its MAP class's, plus that class's `mixture_marginalization`.",
+          "type": "string"
+        }
+      ]
+    },
+    "ObjectiveScale": {
+      "additionalProperties": false,
+      "description": "The canonical scale names of a decomposition.",
+      "properties": {
+        "canonical": {
+          "description": "Always `negative_log_likelihood`: every `*_nll` value.",
+          "type": "string"
+        },
+        "ofv": {
+          "description": "Always `two_times_negative_log_likelihood`: every `*_ofv` value, `OFV = 2 NLL`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "canonical",
+        "ofv"
+      ],
+      "type": "object"
+    },
+    "PathSummary": {
+      "additionalProperties": false,
+      "description": "A fit's path, as the report gives it.",
+      "properties": {
+        "accepted_points": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "initial_to_final": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Transition"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trace_kind": {
+          "$ref": "#/$defs/TraceKind"
+        },
+        "transitions": {
+          "items": {
+            "$ref": "#/$defs/Transition"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "trace_kind",
+        "accepted_points",
+        "transitions"
+      ],
+      "type": "object"
+    },
+    "PointLabel": {
+      "description": "A point of the fit, as a transition names it.",
+      "oneOf": [
+        {
+          "enum": [
+            "initial",
+            "final"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "accepted": {
+              "properties": {
+                "step": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "step"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "accepted"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PopulationObjectiveDecomposition": {
+      "additionalProperties": false,
+      "description": "The population objective decomposed.",
+      "properties": {
+        "endpoints": {
+          "items": {
+            "$ref": "#/$defs/EndpointContribution"
+          },
+          "type": "array"
+        },
+        "failed_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mixture_assignment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MixtureAssignment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "objective_name": {
+          "type": "string"
+        },
+        "reconciliation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Reconciliation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reduction": {
+          "$ref": "#/$defs/ReductionOrder",
+          "description": "The order the subjects' terms were summed in, the objective's own."
+        },
+        "scale": {
+          "$ref": "#/$defs/ObjectiveScale"
+        },
+        "shared": {
+          "items": {
+            "$ref": "#/$defs/SharedTerm"
+          },
+          "type": "array"
+        },
+        "status": {
+          "$ref": "#/$defs/DecompositionStatus"
+        },
+        "total_nll": {
+          "description": "The population objective, bit for bit. Absent exactly when it is.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "total_ofv": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "total_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "units_in_terms": {
+          "description": "The units summed: subjects, or group-level units.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "status",
+        "objective_name",
+        "scale",
+        "reduction",
+        "endpoints",
+        "shared",
+        "units_in_terms",
+        "total_subjects",
+        "failed_subjects"
+      ],
+      "type": "object"
+    },
+    "Reconciliation": {
+      "additionalProperties": false,
+      "description": "The decomposition's parts against the total they decompose.",
+      "properties": {
+        "additions": {
+          "description": "The additions behind the total and the terms, `n` in the bound.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "magnitude": {
+          "description": "The sum of the magnitudes those additions add, `M` in the bound.",
+          "format": "double",
+          "type": "number"
+        },
+        "residual": {
+          "description": "The total minus `sum_of_terms`.",
+          "format": "double",
+          "type": "number"
+        },
+        "sum_of_terms": {
+          "description": "The endpoint data terms plus the shared terms.",
+          "format": "double",
+          "type": "number"
+        },
+        "tolerance": {
+          "description": "The declared bound `2 gamma_n M` on `|residual|` from rounding alone.",
+          "format": "double",
+          "type": "number"
+        },
+        "within_tolerance": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "sum_of_terms",
+        "residual",
+        "additions",
+        "magnitude",
+        "tolerance",
+        "within_tolerance"
+      ],
+      "type": "object"
+    },
+    "ReductionOrder": {
+      "description": "The order in which per-task results are combined.",
+      "oneOf": [
+        {
+          "const": "ordered_left_fold",
+          "description": "Tasks are mapped in parallel into an index-ordered list and folded serially from the left.",
+          "type": "string"
+        },
+        {
+          "const": "pairwise_tree",
+          "description": "The index-ordered list is summed in adjacent pairs, level by level, an unpaired last term\ncarried up unchanged: the shape a reduction takes when it is itself run in parallel. The\nshape depends on the number of terms and on nothing else.",
+          "type": "string"
+        }
+      ]
+    },
+    "SharedDelta": {
+      "additionalProperties": false,
+      "description": "One shared term's change between two points.",
+      "properties": {
+        "delta_nll": {
+          "format": "double",
+          "type": "number"
+        },
+        "delta_ofv": {
+          "format": "double",
+          "type": "number"
+        },
+        "level": {
+          "$ref": "#/$defs/TermLevel"
+        },
+        "term": {
+          "$ref": "#/$defs/SharedTermKind"
+        },
+        "tier": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "term",
+        "level",
+        "delta_nll",
+        "delta_ofv"
+      ],
+      "type": "object"
+    },
+    "SharedTerm": {
+      "additionalProperties": false,
+      "description": "One shared term.",
+      "properties": {
+        "blocks": {
+          "description": "How many prior blocks or evaluation units the term sums: a group prior's is the number of\ngroups, never the number of members.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "carrier": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CorrectionCarrier"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dimension": {
+          "description": "The dimension the term is over (a prior's effects, a correction's integrated coordinates).",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "level": {
+          "$ref": "#/$defs/TermLevel"
+        },
+        "nll": {
+          "format": "double",
+          "type": "number"
+        },
+        "nodes_per_dimension": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "ofv": {
+          "format": "double",
+          "type": "number"
+        },
+        "term": {
+          "$ref": "#/$defs/SharedTermKind"
+        },
+        "tier": {
+          "description": "The group tier of a group-level prior.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "term",
+        "level",
+        "nll",
+        "ofv",
+        "blocks"
+      ],
+      "type": "object"
+    },
+    "SharedTermKind": {
+      "description": "What a shared (non-endpoint) term is.",
+      "oneOf": [
+        {
+          "const": "random_effect_prior",
+          "description": "The random-effect prior's negative log density at the mode, fully normalized\n(`1/2 x' Sigma^-1 x + 1/2 ln|Sigma| + d/2 ln 2 pi` over the level's blocks).",
+          "type": "string"
+        },
+        {
+          "const": "frem_covariate_term",
+          "description": "A FREM subject's observed-covariate term `-ln p(z_O | w)` (issue #212).",
+          "type": "string"
+        },
+        {
+          "const": "laplace_correction",
+          "description": "`1/2 ln|H| - q/2 ln 2 pi` at the mode, `H` the conditional Hessian over the integrated\nrandom effects.",
+          "type": "string"
+        },
+        {
+          "const": "expected_curvature_correction",
+          "description": "`LaplaceExpectedCurvatureContinuous`'s correction, `1/2 ln|H_E| - q/2 ln 2 pi`.",
+          "type": "string"
+        },
+        {
+          "const": "quadrature_correction",
+          "description": "An adaptive Gauss-Hermite marginal minus the conditional objective at the mode.",
+          "type": "string"
+        },
+        {
+          "const": "mixture_marginalization",
+          "description": "`L_i - L_ik = -ln w_k + ln P(k | y_i)`: what a population mixture's marginal adds to the\nreference class's own term.",
+          "type": "string"
+        },
+        {
+          "const": "population_prior",
+          "description": "A declared population prior's negative log density (issue #202).",
+          "type": "string"
+        }
+      ]
+    },
+    "SubjectObjectiveDecomposition": {
+      "additionalProperties": false,
+      "description": "One evaluation unit's (a subject's, or a group-level unit's) term of the objective decomposed.",
+      "properties": {
+        "conditional_nll": {
+          "description": "The conditional objective at the mode: the endpoint terms, the prior and any FREM term.",
+          "format": "double",
+          "type": "number"
+        },
+        "endpoints": {
+          "description": "Every declared endpoint in declaration order, those with no records included.",
+          "items": {
+            "$ref": "#/$defs/EndpointContribution"
+          },
+          "type": "array"
+        },
+        "members": {
+          "description": "A group-level unit's members: each one's endpoint terms and the priors added for it. A\nmember has no Laplace correction of its own, and its terms are not a term of the\nobjective: the unit's are.",
+          "items": {
+            "$ref": "#/$defs/MemberTerms"
+          },
+          "type": "array"
+        },
+        "objective_nll": {
+          "description": "The unit's term of the population objective, bit for bit (`laplace_nll`).",
+          "format": "double",
+          "type": "number"
+        },
+        "objective_ofv": {
+          "format": "double",
+          "type": "number"
+        },
+        "reconciliation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Reconciliation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "shared": {
+          "items": {
+            "$ref": "#/$defs/SharedTerm"
+          },
+          "type": "array"
+        },
+        "status": {
+          "$ref": "#/$defs/DecompositionStatus"
+        }
+      },
+      "required": [
+        "status",
+        "objective_nll",
+        "objective_ofv",
+        "conditional_nll",
+        "endpoints",
+        "shared"
+      ],
+      "type": "object"
+    },
+    "TermLevel": {
+      "description": "The level a shared term is added at.",
+      "oneOf": [
+        {
+          "enum": [
+            "subject",
+            "occasion",
+            "period",
+            "group",
+            "population"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "unit",
+          "description": "A group-level evaluation unit as a whole (its Laplace correction).",
+          "type": "string"
+        }
+      ]
+    },
+    "TraceKind": {
+      "description": "What a fit's points are.",
+      "oneOf": [
+        {
+          "const": "optimizer_iterations",
+          "description": "The points an optimizer accepted, each a value of the declared objective.",
+          "type": "string"
+        },
+        {
+          "const": "expectation_maximization",
+          "description": "The points an expectation-maximization stage adopted, each a complete evaluation of the\ndeclared objective.",
+          "type": "string"
+        },
+        {
+          "const": "population_search",
+          "description": "A population search: it accepts no steps from a point, so there are none between the\ninitial and the final point.",
+          "type": "string"
+        },
+        {
+          "const": "joint_merit",
+          "description": "The joint-simultaneous step: its iterations step a merit over the fixed and random effects\ntogether, so no point between the initial and the final one is a value of the declared\nobjective.",
+          "type": "string"
+        }
+      ]
+    },
+    "Transition": {
+      "additionalProperties": false,
+      "description": "The change between two points, `after - before`.",
+      "properties": {
+        "comparable": {
+          "type": "boolean"
+        },
+        "delta_total_nll": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "delta_total_ofv": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "endpoints": {
+          "items": {
+            "$ref": "#/$defs/EndpointDelta"
+          },
+          "type": "array"
+        },
+        "from": {
+          "$ref": "#/$defs/PointLabel"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "residual": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "shared": {
+          "items": {
+            "$ref": "#/$defs/SharedDelta"
+          },
+          "type": "array"
+        },
+        "sum_of_deltas": {
+          "description": "The endpoint and shared changes summed, against the change of the total.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "to": {
+          "$ref": "#/$defs/PointLabel"
+        },
+        "tolerance": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "within_tolerance": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "comparable"
+      ],
+      "type": "object"
+    },
+    "UnavailableReason": {
+      "description": "Why a decomposition is not given.",
+      "oneOf": [
+        {
+          "const": "joint_gaussian_law",
+          "description": "The objective is a joint Gaussian law of each subject's records (the first-order,\nconditional first-order and prior-moment laws): its covariance couples records across\nendpoints, so it has no endpoint terms.",
+          "type": "string"
+        },
+        {
+          "const": "scored_count_mismatch",
+          "description": "The carrier that computed the objective scored a different number of an endpoint's records\nthan the subject has observed, censored and aggregate records.",
+          "type": "string"
+        },
+        {
+          "const": "not_recorded",
+          "description": "The evaluation path did not record endpoint terms.",
+          "type": "string"
+        },
+        {
+          "const": "subject_unavailable",
+          "description": "A subject's decomposition is unavailable, so the population's is.",
+          "type": "string"
+        }
+      ]
+    },
+    "UnitDecomposition": {
+      "additionalProperties": false,
+      "description": "One unit's decomposition at a point.",
+      "properties": {
+        "decomposition": {
+          "$ref": "#/$defs/SubjectObjectiveDecomposition"
+        },
+        "unit": {
+          "description": "The subject, or the group-level unit's label.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "unit",
+        "decomposition"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.objective-decomposition-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The report.",
+  "properties": {
+    "comparison": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Comparison"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "input": {
+      "$ref": "#/$defs/InputSummary"
+    },
+    "path": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PathSummary"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "population": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PopulationObjectiveDecomposition"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The decomposition at the reported point (a fit's final point)."
+    },
+    "schema_version": {
+      "const": "mantra.objective-decomposition-report/v1alpha1"
+    },
+    "status": {
+      "$ref": "#/$defs/DecompositionStatus"
+    },
+    "units": {
+      "description": "Each unit's decomposition, as many as `--subjects` asks for.",
+      "items": {
+        "$ref": "#/$defs/UnitDecomposition"
+      },
+      "type": "array"
+    },
+    "units_total": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "input",
+    "status",
+    "units",
+    "units_total"
+  ],
+  "title": "MANTRA objective decomposition report",
+  "type": "object"
+}

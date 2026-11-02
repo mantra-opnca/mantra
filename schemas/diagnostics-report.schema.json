@@ -1573,11 +1573,17 @@
       "properties": {
         "conventional_delta_cv_percent": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "conventional_integration_cv_percent": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "domain": {
           "$ref": "#/$defs/ParameterDomain"
@@ -1587,19 +1593,31 @@
         },
         "intrinsic_riemannian_dispersion": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "natural_mean": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "natural_standard_deviation": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "natural_variance": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "omega": {
           "format": "double",
@@ -1622,12 +1640,6 @@
         "domain",
         "typical_value",
         "omega",
-        "intrinsic_riemannian_dispersion",
-        "conventional_integration_cv_percent",
-        "conventional_delta_cv_percent",
-        "natural_mean",
-        "natural_variance",
-        "natural_standard_deviation",
         "provenance"
       ],
       "type": "object"

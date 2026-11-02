@@ -100,7 +100,56 @@
           "lloq": null,
           "exclusion_reason": null
         }
-      ]
+      ],
+      "objective_decomposition": {
+        "status": "available",
+        "objective_nll": -6.09153539984565,
+        "objective_ofv": -12.1830707996913,
+        "conditional_nll": -13.25778013982664,
+        "endpoints": [
+          {
+            "endpoint": "DV",
+            "likelihood": "combined_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 8,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 8
+            },
+            "data_nll": -11.952694276144376,
+            "data_ofv": -23.905388552288752
+          }
+        ],
+        "shared": [
+          {
+            "term": "random_effect_prior",
+            "level": "subject",
+            "nll": -1.3050858636822646,
+            "ofv": -2.6101717273645293,
+            "dimension": 3,
+            "blocks": 1
+          },
+          {
+            "term": "laplace_correction",
+            "level": "subject",
+            "nll": 7.166244739980989,
+            "ofv": 14.332489479961978,
+            "dimension": 3,
+            "blocks": 1
+          }
+        ],
+        "reconciliation": {
+          "sum_of_terms": -6.091535399845651,
+          "residual": 8.881784197001252e-16,
+          "additions": 21,
+          "magnitude": 48.310086367255266,
+          "tolerance": 4.505337497350783e-13,
+          "within_tolerance": true
+        }
+      }
     },
     {
       "subject": "simple-02",
@@ -196,7 +245,56 @@
           "lloq": null,
           "exclusion_reason": null
         }
-      ]
+      ],
+      "objective_decomposition": {
+        "status": "available",
+        "objective_nll": -6.060023136685372,
+        "objective_ofv": -12.120046273370743,
+        "conditional_nll": -13.203971410566337,
+        "endpoints": [
+          {
+            "endpoint": "DV",
+            "likelihood": "combined_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 8,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 8
+            },
+            "data_nll": -12.36157970572806,
+            "data_ofv": -24.72315941145612
+          }
+        ],
+        "shared": [
+          {
+            "term": "random_effect_prior",
+            "level": "subject",
+            "nll": -0.8423917048382781,
+            "ofv": -1.6847834096765562,
+            "dimension": 3,
+            "blocks": 1
+          },
+          {
+            "term": "laplace_correction",
+            "level": "subject",
+            "nll": 7.143948273880966,
+            "ofv": 14.287896547761932,
+            "dimension": 3,
+            "blocks": 1
+          }
+        ],
+        "reconciliation": {
+          "sum_of_terms": -6.060023136685372,
+          "residual": 0.0,
+          "additions": 21,
+          "magnitude": 49.07404849716233,
+          "tolerance": 4.5765836384622e-13,
+          "within_tolerance": true
+        }
+      }
     },
     {
       "subject": "simple-03",
@@ -292,7 +390,56 @@
           "lloq": null,
           "exclusion_reason": null
         }
-      ]
+      ],
+      "objective_decomposition": {
+        "status": "available",
+        "objective_nll": -0.024919673766843342,
+        "objective_ofv": -0.049839347533686684,
+        "conditional_nll": -7.437102517344696,
+        "endpoints": [
+          {
+            "endpoint": "DV",
+            "likelihood": "combined_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 8,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 8
+            },
+            "data_nll": -6.223143234268889,
+            "data_ofv": -12.446286468537778
+          }
+        ],
+        "shared": [
+          {
+            "term": "random_effect_prior",
+            "level": "subject",
+            "nll": -1.2139592830758075,
+            "ofv": -2.427918566151615,
+            "dimension": 3,
+            "blocks": 1
+          },
+          {
+            "term": "laplace_correction",
+            "level": "subject",
+            "nll": 7.4121828435778525,
+            "ofv": 14.824365687155705,
+            "dimension": 3,
+            "blocks": 1
+          }
+        ],
+        "reconciliation": {
+          "sum_of_terms": -0.024919673766843786,
+          "residual": 4.440892098500626e-16,
+          "additions": 21,
+          "magnitude": 31.104171906740035,
+          "tolerance": 2.9007356962720003e-13,
+          "within_tolerance": true
+        }
+      }
     },
     {
       "subject": "simple-04",
@@ -388,7 +535,56 @@
           "lloq": null,
           "exclusion_reason": null
         }
-      ]
+      ],
+      "objective_decomposition": {
+        "status": "available",
+        "objective_nll": -3.6391240447495803,
+        "objective_ofv": -7.278248089499161,
+        "conditional_nll": -11.011581001391407,
+        "endpoints": [
+          {
+            "endpoint": "DV",
+            "likelihood": "combined_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 8,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 8
+            },
+            "data_nll": -8.691965382198594,
+            "data_ofv": -17.38393076439719
+          }
+        ],
+        "shared": [
+          {
+            "term": "random_effect_prior",
+            "level": "subject",
+            "nll": -2.319615619192814,
+            "ofv": -4.639231238385628,
+            "dimension": 3,
+            "blocks": 1
+          },
+          {
+            "term": "laplace_correction",
+            "level": "subject",
+            "nll": 7.372456956641827,
+            "ofv": 14.744913913283654,
+            "dimension": 3,
+            "blocks": 1
+          }
+        ],
+        "reconciliation": {
+          "sum_of_terms": -3.6391240447495816,
+          "residual": 1.3322676295501878e-15,
+          "additions": 21,
+          "magnitude": 39.71682234364872,
+          "tolerance": 3.703940572992735e-13,
+          "within_tolerance": true
+        }
+      }
     },
     {
       "subject": "simple-05",
@@ -484,7 +680,56 @@
           "lloq": null,
           "exclusion_reason": null
         }
-      ]
+      ],
+      "objective_decomposition": {
+        "status": "available",
+        "objective_nll": -3.8978403409031475,
+        "objective_ofv": -7.795680681806295,
+        "conditional_nll": -11.179357010751534,
+        "endpoints": [
+          {
+            "endpoint": "DV",
+            "likelihood": "combined_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 8,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 8
+            },
+            "data_nll": -9.370581200678462,
+            "data_ofv": -18.741162401356924
+          }
+        ],
+        "shared": [
+          {
+            "term": "random_effect_prior",
+            "level": "subject",
+            "nll": -1.808775810073073,
+            "ofv": -3.617551620146146,
+            "dimension": 3,
+            "blocks": 1
+          },
+          {
+            "term": "laplace_correction",
+            "level": "subject",
+            "nll": 7.281516669848386,
+            "ofv": 14.563033339696773,
+            "dimension": 3,
+            "blocks": 1
+          }
+        ],
+        "reconciliation": {
+          "sum_of_terms": -3.897840340903149,
+          "residual": 1.3322676295501878e-15,
+          "additions": 21,
+          "magnitude": 42.51171471067498,
+          "tolerance": 3.964588696999355e-13,
+          "within_tolerance": true
+        }
+      }
     },
     {
       "subject": "simple-06",
@@ -580,7 +825,56 @@
           "lloq": null,
           "exclusion_reason": null
         }
-      ]
+      ],
+      "objective_decomposition": {
+        "status": "available",
+        "objective_nll": -5.660219914712611,
+        "objective_ofv": -11.320439829425222,
+        "conditional_nll": -12.988188730715878,
+        "endpoints": [
+          {
+            "endpoint": "DV",
+            "likelihood": "combined_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 8,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 8
+            },
+            "data_nll": -10.428160788287903,
+            "data_ofv": -20.856321576575805
+          }
+        ],
+        "shared": [
+          {
+            "term": "random_effect_prior",
+            "level": "subject",
+            "nll": -2.5600279424279755,
+            "ofv": -5.120055884855951,
+            "dimension": 3,
+            "blocks": 1
+          },
+          {
+            "term": "laplace_correction",
+            "level": "subject",
+            "nll": 7.327968816003267,
+            "ofv": 14.655937632006534,
+            "dimension": 3,
+            "blocks": 1
+          }
+        ],
+        "reconciliation": {
+          "sum_of_terms": -5.660219914712611,
+          "residual": 0.0,
+          "additions": 21,
+          "magnitude": 44.99142798243155,
+          "tolerance": 4.195843617576265e-13,
+          "within_tolerance": true
+        }
+      }
     },
     {
       "subject": "simple-07",
@@ -676,7 +970,56 @@
           "lloq": null,
           "exclusion_reason": null
         }
-      ]
+      ],
+      "objective_decomposition": {
+        "status": "available",
+        "objective_nll": -4.7144603777659455,
+        "objective_ofv": -9.428920755531891,
+        "conditional_nll": -11.957922753741551,
+        "endpoints": [
+          {
+            "endpoint": "DV",
+            "likelihood": "combined_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 8,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 8
+            },
+            "data_nll": -10.999819076200895,
+            "data_ofv": -21.99963815240179
+          }
+        ],
+        "shared": [
+          {
+            "term": "random_effect_prior",
+            "level": "subject",
+            "nll": -0.958103677540656,
+            "ofv": -1.916207355081312,
+            "dimension": 3,
+            "blocks": 1
+          },
+          {
+            "term": "laplace_correction",
+            "level": "subject",
+            "nll": 7.243462375975605,
+            "ofv": 14.48692475195121,
+            "dimension": 3,
+            "blocks": 1
+          }
+        ],
+        "reconciliation": {
+          "sum_of_terms": -4.7144603777659455,
+          "residual": 0.0,
+          "additions": 21,
+          "magnitude": 45.10447858128321,
+          "tolerance": 4.2063865733108583e-13,
+          "within_tolerance": true
+        }
+      }
     },
     {
       "subject": "simple-08",
@@ -772,7 +1115,117 @@
           "lloq": null,
           "exclusion_reason": null
         }
-      ]
+      ],
+      "objective_decomposition": {
+        "status": "available",
+        "objective_nll": -2.895980560177152,
+        "objective_ofv": -5.791961120354304,
+        "conditional_nll": -10.326194362842113,
+        "endpoints": [
+          {
+            "endpoint": "DV",
+            "likelihood": "combined_normal",
+            "attribution": "per_record",
+            "records": {
+              "observed": 8,
+              "censored": 0,
+              "aggregate": 0,
+              "missing": 0,
+              "excluded": 0,
+              "scored": 8
+            },
+            "data_nll": -9.512735268165693,
+            "data_ofv": -19.025470536331387
+          }
+        ],
+        "shared": [
+          {
+            "term": "random_effect_prior",
+            "level": "subject",
+            "nll": -0.81345909467642,
+            "ofv": -1.62691818935284,
+            "dimension": 3,
+            "blocks": 1
+          },
+          {
+            "term": "laplace_correction",
+            "level": "subject",
+            "nll": 7.4302138026649605,
+            "ofv": 14.860427605329921,
+            "dimension": 3,
+            "blocks": 1
+          }
+        ],
+        "reconciliation": {
+          "sum_of_terms": -2.8959805601771524,
+          "residual": 4.440892098500626e-16,
+          "additions": 21,
+          "magnitude": 40.611472927357966,
+          "tolerance": 3.7873745538631157e-13,
+          "within_tolerance": true
+        }
+      }
     }
-  ]
+  ],
+  "objective_decomposition": {
+    "status": "available",
+    "objective_name": "LaplaceContinuous",
+    "scale": {
+      "canonical": "negative_log_likelihood",
+      "ofv": "two_times_negative_log_likelihood"
+    },
+    "reduction": "ordered_left_fold",
+    "total_nll": -32.9841034486063,
+    "total_ofv": -65.9682068972126,
+    "endpoints": [
+      {
+        "endpoint": "DV",
+        "likelihood": "combined_normal",
+        "attribution": "per_record",
+        "records": {
+          "observed": 64,
+          "censored": 0,
+          "aggregate": 0,
+          "missing": 0,
+          "excluded": 0,
+          "scored": 64
+        },
+        "data_nll": -79.54067893167289,
+        "data_ofv": -159.08135786334577,
+        "fingerprint": {
+          "likelihood_digest": "9985ac69a6f30b7e2353f471c83c2620d9df25ceb506350a711f69d5cdaba604",
+          "records_digest": "27929b7450292511fb5038833859d3d90a3165f54c5b8aa3911931c8716fc8d2"
+        }
+      }
+    ],
+    "shared": [
+      {
+        "term": "random_effect_prior",
+        "level": "subject",
+        "nll": -11.821418995507289,
+        "ofv": -23.642837991014577,
+        "dimension": 24,
+        "blocks": 8
+      },
+      {
+        "term": "laplace_correction",
+        "level": "subject",
+        "nll": 58.377994478573854,
+        "ofv": 116.75598895714771,
+        "dimension": 24,
+        "blocks": 8
+      }
+    ],
+    "units_in_terms": 8,
+    "total_subjects": 8,
+    "failed_subjects": 0,
+    "reconciliation": {
+      "sum_of_terms": -32.98410344860632,
+      "residual": 2.1316282072803006e-14,
+      "additions": 195,
+      "magnitude": 374.4083267651603,
+      "tolerance": 3.2422786108914104e-11,
+      "within_tolerance": true
+    }
+  }
 }

@@ -151,6 +151,10 @@ pub struct FitObjectiveDecomposition {
     pub status: DecompositionStatus,
     pub objective_name: String,
     pub trace_kind: TraceKind,
+    /// The model and events the fit ran on, stamped by the CLI with each point's endpoint
+    /// fingerprints, so two runs are compared only where their data are the same.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<mantra_engine::EvaluationSource>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub initial: Option<PointDecomposition>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -166,6 +170,23 @@ pub struct FitObjectiveDecomposition {
 }
 
 impl FitObjectiveDecomposition {
+    /// Stamps the model and events the fit ran on, and each point's endpoint fingerprints.
+    pub fn stamp(
+        &mut self,
+        source: mantra_engine::EvaluationSource,
+        fingerprints: &[mantra_engine::objective_decomposition::EndpointFingerprint],
+    ) {
+        self.source = Some(source);
+        let points = self
+            .initial
+            .iter_mut()
+            .chain(self.final_point.iter_mut())
+            .chain(self.accepted.iter_mut().map(|a| &mut a.point));
+        for point in points {
+            point.population.stamp_fingerprints(fingerprints);
+        }
+    }
+
     /// A fit whose objective has no decomposition, for `reason`.
     pub fn unavailable(objective_name: &str, reason: UnavailableReason, detail: &str) -> Self {
         Self {
@@ -175,6 +196,7 @@ impl FitObjectiveDecomposition {
             },
             objective_name: objective_name.into(),
             trace_kind: TraceKind::OptimizerIterations,
+            source: None,
             initial: None,
             accepted: Vec::new(),
             final_point: None,
@@ -390,6 +412,7 @@ impl AcceptedDecompositions {
             status,
             objective_name: objective_name.into(),
             trace_kind,
+            source: None,
             initial: self.initial,
             accepted: self.accepted,
             final_point,

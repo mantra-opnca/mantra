@@ -1,7 +1,7 @@
 {
   "schema_version": "mantra.run-bundle/v1alpha1",
-  "bundle_id": "run-20261101170310",
-  "created_at": "2026-11-01T17:03:10Z",
+  "bundle_id": "run-20261102095334",
+  "created_at": "2026-11-02T09:53:34Z",
   "engine_version": "0.1.0",
   "command": "fit",
   "status": "success",
@@ -45,8 +45,8 @@
       "name": "estimates",
       "path": "estimates.json",
       "kind": "fit_estimates",
-      "sha256": "40f2738e5b1d4f2d247eede35375b013a7ef333866a5ea06220ffe236f0cbf79",
-      "size_bytes": 143834
+      "sha256": "0cf4ce69623c50da50cbdcd9386a043a6f3bdb3a0990d2c34a54c116892a0b9b",
+      "size_bytes": 215137
     },
     {
       "name": "configuration",
@@ -59,8 +59,8 @@
       "name": "subject-results",
       "path": "subject-results.json",
       "kind": "population_evaluation",
-      "sha256": "0fc913ede3f68086ba035d7105b060b558a3dd262796609f9ac91e749a5394d7",
-      "size_bytes": 21724
+      "sha256": "09285a88223b1792103f284219e249fce944f7334fe2db7debce4122f73db34b",
+      "size_bytes": 35032
     },
     {
       "name": "diagnostics",

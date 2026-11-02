@@ -1114,3 +1114,85 @@ pub(crate) fn group_unit_decomposition(
     }
     Ok(out)
 }
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// Each endpoint's fingerprint, in declaration order: the digest of its authored likelihood
+/// declaration and of its observation-class records in canonical subject order, each record
+/// without its source row (as the event fingerprint leaves it out). Two runs' endpoint rows are
+/// aligned by these, never by position or name alone.
+pub fn endpoint_fingerprints(
+    model: &ExecutableModelPlan,
+    population: &mantra_data::SegmentedPopulation,
+) -> Result<Vec<EndpointFingerprint>> {
+    let serialize = |value: &dyn erased::Serialize| -> Result<String> {
+        value
+            .to_json()
+            .map_err(|error| MantraError::Serialization(error.to_string()))
+    };
+    let mut subjects: Vec<&SubjectEvents> = population.subjects.iter().collect();
+    subjects.sort_by(|a, b| a.subject.cmp(&b.subject));
+    let mut records: Vec<Vec<String>> = vec![Vec::new(); model.endpoints.len()];
+    for subject in subjects {
+        for record in &subject.events {
+            if !matches!(
+                record.event,
+                EventKind::Observation { .. }
+                    | EventKind::CensoredObservation { .. }
+                    | EventKind::AggregateObservation { .. }
+                    | EventKind::MissingObservation
+                    | EventKind::ExcludedObservation { .. }
+            ) {
+                continue;
+            }
+            let mut value = serde_json::to_value(record)
+                .map_err(|error| MantraError::Serialization(error.to_string()))?;
+            if let Some(object) = value.as_object_mut() {
+                object.remove("source_row");
+            }
+            records[model.endpoint_index(record.endpoint.as_ref())?].push(serialize(&value)?);
+        }
+    }
+    model
+        .endpoints
+        .iter()
+        .zip(records)
+        .map(|(endpoint, records)| {
+            let likelihood = match model.model.endpoints.iter().find(|e| e.id == endpoint.id) {
+                Some(source) => serialize(&source.likelihood)?,
+                None => format!("{:?}", endpoint.residual),
+            };
+            Ok(EndpointFingerprint {
+                likelihood_digest: sha256_hex(likelihood.as_bytes()),
+                records_digest: sha256_hex(records.join("\n").as_bytes()),
+            })
+        })
+        .collect()
+}
+
+mod erased {
+    /// A value serialized to JSON text, behind one object-safe signature.
+    pub trait Serialize {
+        fn to_json(&self) -> serde_json::Result<String>;
+    }
+    impl<T: serde::Serialize> Serialize for T {
+        fn to_json(&self) -> serde_json::Result<String> {
+            serde_json::to_string(self)
+        }
+    }
+}
+
+impl PopulationObjectiveDecomposition {
+    /// Stamps each endpoint's fingerprint (in declaration order) on this decomposition.
+    pub fn stamp_fingerprints(&mut self, fingerprints: &[EndpointFingerprint]) {
+        for (endpoint, fingerprint) in self.endpoints.iter_mut().zip(fingerprints) {
+            endpoint.fingerprint = Some(fingerprint.clone());
+        }
+    }
+}

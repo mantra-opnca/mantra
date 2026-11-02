@@ -200,7 +200,7 @@ pub struct EtaShrinkage {
 /// A number that is `NaN` where it was not computed, which JSON writes as `null`: read back as
 /// `NaN`, so a report that says "not computed" round-trips (found under issue #50, where an
 /// occasion-aware fit's diagnostics, which run no residual pass, could not be read back).
-fn number_or_null_as_nan<'de, D: serde::Deserializer<'de>>(
+pub(crate) fn number_or_null_as_nan<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> std::result::Result<f64, D::Error> {
     Option::<f64>::deserialize(deserializer).map(|value| value.unwrap_or(f64::NAN))

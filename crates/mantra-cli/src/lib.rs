@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+pub mod decomposition_cli;
 pub mod frem_cli;
 pub mod jobs_cli;
 pub mod model_cli;
@@ -169,6 +170,9 @@ impl Command {
             Command::FitPipeline { output, .. } => ("fit-pipeline", output.is_none()),
             Command::VerifyBundle { output, .. } => ("verify-bundle", output.is_none()),
             Command::Optimizers => ("optimizers", true),
+            Command::ObjectiveDecomposition { output, .. } => {
+                ("objective-decomposition", output.is_none())
+            }
             Command::Schema { .. } => ("schema", false),
             Command::Ui { .. } => ("ui", false),
             Command::Project { action } => (action.name(), true),
@@ -1496,6 +1500,25 @@ enum Command {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Reports an objective decomposed into each endpoint's conditional data term at the joint
+    /// mode and the shared terms (issue #225, `docs/objective-decomposition.md`): at population
+    /// and unit level, and along a fit's accepted points. Reads a population evaluation, a fit
+    /// result, a stage or pipeline result, or a run bundle. With `--against`, compares two inputs
+    /// on the same data, aligning endpoints by their records and refusing different data or
+    /// objectives; a different model is allowed and marked.
+    ObjectiveDecomposition {
+        input: PathBuf,
+        /// A second input to compare with: deltas are the input minus this one.
+        #[arg(long)]
+        against: Option<PathBuf>,
+        #[arg(long, default_value = "text", value_parser = ["text", "json"])]
+        format: String,
+        /// How many units to list: a count, or `all`.
+        #[arg(long, default_value = "20")]
+        subjects: String,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// Prints the population optimizer catalog as JSON (issue #231): each optimizer's public
     /// name, the other spellings `--optimizer` accepts, its family and status, and what it
     /// supports. Scripts and bindings read this instead of keeping their own list.
@@ -1641,6 +1664,27 @@ struct StructuredFit<'a> {
     overwrite: bool,
 }
 
+/// The model and events an evaluation or fit ran on, and its endpoints' fingerprints (issue
+/// #225), for stamping its objective decomposition.
+fn decomposition_stamp(
+    package: &model::ModelPackage,
+    events: &Path,
+    plan: &model::ExecutableModelPlan,
+    population: &data::SegmentedPopulation,
+) -> Result<(
+    engine::EvaluationSource,
+    Vec<engine::objective_decomposition::EndpointFingerprint>,
+)> {
+    let source = engine::EvaluationSource {
+        model_hash: package.semantic_hash().map_err(anyhow::Error::msg)?,
+        event_fingerprint: data::semantic_fingerprint(&load_events(events)?.document)
+            .map_err(anyhow::Error::msg)?,
+    };
+    let fingerprints = engine::objective_decomposition::endpoint_fingerprints(plan, population)
+        .map_err(anyhow::Error::msg)?;
+    Ok((source, fingerprints))
+}
+
 /// Fits an occasion- or group-level plan with its structure's fitter, stepped by the optimizer
 /// the structure lists (issues #185, #314), estimates its uncertainty with its structure's
 /// provider and writes the result and its bundle: one site for what the removed `fit-occasion`,
@@ -1666,6 +1710,11 @@ fn fit_structured(ctx: &Ctx<'_>, run: StructuredFit<'_>) -> Result<()> {
     );
     let mut result = fit::fit_resolved(run.plan, run.population, run.policy, &run.resolved)
         .map_err(anyhow::Error::msg)?;
+    let (stamp_source, fingerprints) =
+        decomposition_stamp(run.package, run.events, run.plan, run.population)?;
+    if let Some(d) = result.objective_decomposition_mut() {
+        d.stamp(stamp_source, &fingerprints);
+    }
     ctx.warn_conditional_hessian_audit(result.conditional_hessian_audit());
     if let fit::AnyFitResult::Occasion(occasion) = &result {
         ctx.progress.failures(
@@ -2830,6 +2879,13 @@ PFIM; issue #49)",
             contract_schema::<information::FirstOrderEvaluationReport>(
                 information::FIRST_ORDER_EVALUATION_SCHEMA,
                 "MANTRA first-order Gaussian objective evaluation",
+            )?,
+        ),
+        (
+            "objective-decomposition-report.schema.json",
+            contract_schema::<decomposition_cli::ObjectiveDecompositionReport>(
+                decomposition_cli::OBJECTIVE_DECOMPOSITION_REPORT_SCHEMA,
+                "MANTRA objective decomposition report",
             )?,
         ),
         (
@@ -5106,11 +5162,8 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 generic_ode_solver,
                 ..model::RuntimePolicy::default()
             };
-            let source = engine::EvaluationSource {
-                model_hash: package.semantic_hash().map_err(anyhow::Error::msg)?,
-                event_fingerprint: data::semantic_fingerprint(&load_events(&events)?.document)
-                    .map_err(anyhow::Error::msg)?,
-            };
+            let (source, fingerprints) =
+                decomposition_stamp(&package, &events, &plan, &population)?;
             if let Some(point) = first_order_point {
                 let variant = first_order_information_variant(first_order_information.as_deref());
                 let evaluation = information::first_order_gaussian::gaussian_law_evaluation(
@@ -5156,6 +5209,9 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     .and_then(|evaluation| evaluation.modes(&plan))
                 }
                 .map_err(anyhow::Error::msg)?;
+                if let Some(d) = result.objective_decomposition.as_deref_mut() {
+                    d.stamp_fingerprints(&fingerprints);
+                }
                 result.source = Some(source);
                 ctx.write_json(&result, output.as_deref())?;
             } else if plan.occasion_block.is_some() {
@@ -5190,11 +5246,17 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     &settings,
                 )
                 .map_err(anyhow::Error::msg)?;
+                if let Some(d) = result.objective_decomposition.as_deref_mut() {
+                    d.stamp_fingerprints(&fingerprints);
+                }
                 result.source = Some(source);
                 ctx.write_json(&result, output.as_deref())?;
             } else {
                 let mut result = engine::evaluate_population(&plan, &population, &policy)
                     .map_err(anyhow::Error::msg)?;
+                if let Some(d) = result.objective_decomposition.as_deref_mut() {
+                    d.stamp_fingerprints(&fingerprints);
+                }
                 result.source = Some(source);
                 ctx.write_json(&result, output.as_deref())?;
             }
@@ -6468,6 +6530,20 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             let mut result =
                 fit::fit_with_optimizer(opt_kind, &plan, &population, &policy, &config)
                     .map_err(anyhow::Error::msg)?;
+            {
+                let (stamp_source, fingerprints) =
+                    decomposition_stamp(&package, &events, &plan, &population)?;
+                if let Some(d) = result.objective_decomposition.as_deref_mut() {
+                    d.stamp(stamp_source, &fingerprints);
+                }
+                if let Some(d) = result
+                    .population_evaluation
+                    .objective_decomposition
+                    .as_deref_mut()
+                {
+                    d.stamp_fingerprints(&fingerprints);
+                }
+            }
             ctx.progress.failures(
                 "failed_subjects",
                 result.population_evaluation.failures.len(),
@@ -7183,6 +7259,22 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             if !valid {
                 return Ok(Exit::Failure);
             }
+        }
+        Command::ObjectiveDecomposition {
+            input,
+            against,
+            format,
+            subjects,
+            output,
+        } => {
+            decomposition_cli::run(
+                ctx,
+                &input,
+                against.as_deref(),
+                &format,
+                &subjects,
+                output.as_deref(),
+            )?;
         }
         Command::Optimizers => {
             let catalog: Vec<&fit::OptimizerSpec> = fit::OptimizerKind::ALL

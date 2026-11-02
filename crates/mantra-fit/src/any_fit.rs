@@ -657,7 +657,7 @@ impl AnyFitResult {
         each!(self, r => r.objective_decomposition.as_deref())
     }
 
-    pub(crate) fn objective_decomposition_mut(
+    pub fn objective_decomposition_mut(
         &mut self,
     ) -> Option<&mut crate::objective_trace::FitObjectiveDecomposition> {
         each!(self, r => r.objective_decomposition.as_deref_mut())

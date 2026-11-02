@@ -201,11 +201,25 @@ pub struct ParameterVariabilityDiagnostic {
     pub domain: ParameterDomain,
     pub typical_value: f64,
     pub omega: f64,
+    // A moment that overflows at a large Omega is not finite, which JSON writes as `null`: read
+    // back as `NaN`, so a fit result carrying it round-trips (found under issue #225).
+    #[serde(deserialize_with = "crate::diagnostics::number_or_null_as_nan")]
+    #[schemars(with = "Option<f64>")]
     pub intrinsic_riemannian_dispersion: f64,
+    #[serde(deserialize_with = "crate::diagnostics::number_or_null_as_nan")]
+    #[schemars(with = "Option<f64>")]
     pub conventional_integration_cv_percent: f64,
+    #[serde(deserialize_with = "crate::diagnostics::number_or_null_as_nan")]
+    #[schemars(with = "Option<f64>")]
     pub conventional_delta_cv_percent: f64,
+    #[serde(deserialize_with = "crate::diagnostics::number_or_null_as_nan")]
+    #[schemars(with = "Option<f64>")]
     pub natural_mean: f64,
+    #[serde(deserialize_with = "crate::diagnostics::number_or_null_as_nan")]
+    #[schemars(with = "Option<f64>")]
     pub natural_variance: f64,
+    #[serde(deserialize_with = "crate::diagnostics::number_or_null_as_nan")]
+    #[schemars(with = "Option<f64>")]
     pub natural_standard_deviation: f64,
     pub provenance: VariabilityProvenance,
 }
@@ -810,6 +824,28 @@ pub fn evaluate_shash_diagnostics(eta_id: &str, etas: &[f64]) -> Result<ShashEbe
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A moment that overflows at a large Omega (`exp` of a variance in the hundreds) is written
+    /// as `null` and read back as `NaN`: the fit result that carries it reads back (issue #225).
+    #[test]
+    fn a_diagnostic_whose_moment_overflowed_round_trips() {
+        let mut diagnostic = compute_parameter_variability(
+            "CL",
+            "ETA_CL",
+            &ParameterDomain::Positive,
+            10.0,
+            0.3,
+            32,
+            None,
+        )
+        .unwrap();
+        diagnostic.natural_mean = f64::INFINITY;
+        let json = serde_json::to_string(&diagnostic).unwrap();
+        assert!(json.contains("\"natural_mean\":null"), "{json}");
+        let back: ParameterVariabilityDiagnostic = serde_json::from_str(&json).unwrap();
+        assert!(back.natural_mean.is_nan());
+        assert_eq!(back.natural_variance, diagnostic.natural_variance);
+    }
 
     #[test]
     fn test_gauss_hermite_moments() {
