@@ -55,11 +55,11 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 <!-- generated:affine-survey-summary:begin -->
 | verdict | packages |
 |:--|--:|
-| affine | 15 |
-| affine, with constant input | 32 |
+| affine | 16 |
+| affine, with constant input | 34 |
 | not affine | 65 |
 | does not compile | 2 |
-| **total** | 114 |
+| **total** | 117 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
@@ -164,11 +164,13 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `validation/model_composition/fixtures/disconnected_pk_biomarker.model.json` | 3 | affine, with constant input | 4 rates, 1 constant terms |
 | `validation/model_composition/fixtures/enzyme_turnover.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
 | `validation/model_composition/fixtures/exposure_response.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
+| `validation/model_composition/fixtures/lagged_auc_driven_monolith.model.json` | 3 | affine, with constant input | 4 rates, 1 constant terms |
 | `validation/model_composition/fixtures/marker.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
 | `validation/model_composition/fixtures/pd_effect_biophase.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
 | `validation/model_composition/fixtures/pd_effect_emax.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
 | `validation/model_composition/fixtures/pd_irm.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
 | `validation/model_composition/fixtures/pk_oral_amount.model.json` | 2 | affine | 3 rates, 0 constant terms |
+| `validation/model_composition/fixtures/pk_oral_lagged.model.json` | 2 | affine | 3 rates, 0 constant terms |
 | `validation/model_composition/fixtures/pkpd_effect_emax_monolith.model.json` | 3 | affine | 5 rates, 0 constant terms |
 | `validation/model_composition/fixtures/pkpd_irm_monolith.model.json` | 3 | not affine | state in a denominator in dpd.R/dt |
 | `validation/model_composition/flattened/auc_driven.model.json` | 4 | not affine | state in a denominator in dtox.Y/dt |
@@ -180,6 +182,7 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `validation/model_composition/flattened/chain_three.model.json` | 4 | not affine | state in a denominator in dirm.R/dt |
 | `validation/model_composition/flattened/cmax_driven.model.json` | 3 | affine, with constant input | 4 rates, 1 constant terms |
 | `validation/model_composition/flattened/disconnected_pk_biomarker.model.json` | 3 | affine, with constant input | 4 rates, 1 constant terms |
+| `validation/model_composition/flattened/lagged_auc_driven.model.json` | 3 | affine, with constant input | 4 rates, 1 constant terms |
 | `validation/model_composition/flattened/pkpd_biomarker.model.json` | 3 | not affine | state in a denominator in dpd.R/dt |
 | `validation/model_composition/flattened/pkpd_effect_emax.model.json` | 3 | affine | 5 rates, 0 constant terms |
 | `validation/model_composition/flattened/pkpd_irm.model.json` | 3 | not affine | state in a denominator in dpd.R/dt |

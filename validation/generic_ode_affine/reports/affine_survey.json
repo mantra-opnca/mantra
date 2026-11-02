@@ -1183,6 +1183,15 @@
       "constant_terms": 1
     },
     {
+      "path": "validation/model_composition/fixtures/lagged_auc_driven_monolith.model.json",
+      "model": "lagged-auc-driven",
+      "compartments": 3,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 4,
+      "constant_terms": 1
+    },
+    {
       "path": "validation/model_composition/fixtures/marker.model.json",
       "model": "marker",
       "compartments": 1,
@@ -1221,6 +1230,15 @@
     {
       "path": "validation/model_composition/fixtures/pk_oral_amount.model.json",
       "model": "pk-oral-amount",
+      "compartments": 2,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 3,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/model_composition/fixtures/pk_oral_lagged.model.json",
+      "model": "pk-oral-lagged",
       "compartments": 2,
       "compiles": true,
       "affine": true,
@@ -1362,6 +1380,15 @@
     {
       "path": "validation/model_composition/flattened/disconnected_pk_biomarker.model.json",
       "model": "disconnected-pair",
+      "compartments": 3,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 4,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/model_composition/flattened/lagged_auc_driven.model.json",
+      "model": "lagged-auc-driven",
       "compartments": 3,
       "compiles": true,
       "affine": true,

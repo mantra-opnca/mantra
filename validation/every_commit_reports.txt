@@ -437,6 +437,8 @@ validation/model_composition/reports/error_matrix.json
 validation/model_composition/reports/flatten_oracle_smoke.json
 validation/model_composition/reports/lowering_oracle.json
 validation/model_composition/reports/omega_structure_smoke.json
+validation/model_composition/reports/processed_oracle.json
+validation/model_composition/reports/processed_reference.json
 validation/model_composition/reports/sequential_recovery_smoke.json
 validation/model_composition/reports/step_traces.json
 validation/multi_endpoint/reports/diagnostics.json
