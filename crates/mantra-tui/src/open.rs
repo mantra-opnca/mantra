@@ -69,7 +69,7 @@ impl ParameterSummary {
     }
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct PredictionSummary {
     #[serde(default)]
     pub time: f64,
@@ -77,8 +77,7 @@ pub struct PredictionSummary {
     pub prediction: f64,
     #[serde(default)]
     pub observation: Option<f64>,
-    #[serde(default)]
-    pub record_state: String,
+    pub record_state: mantra_api::engine::PredictionRecordState,
     #[serde(default)]
     pub source_row: Option<u64>,
     /// The record's endpoint index (absent for the first).

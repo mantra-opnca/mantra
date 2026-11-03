@@ -3,6 +3,7 @@
 //! the inputs here are the few fields the plots read, filled by whoever parsed the result.
 
 use crate::{builder, Figure, Geom, RecordIdentity, Scale, SeriesData, SeriesRole};
+use mantra_engine::PredictionRecordState;
 
 /// One outer iteration of a fit, as the trace stores it.
 #[derive(Debug, Clone, PartialEq)]
@@ -29,8 +30,8 @@ pub struct PredictedPoint {
     /// The population prediction at the record (random effects at their prior mean), where a
     /// diagnostics report supplied one; the fit result itself carries none.
     pub population_prediction: Option<f64>,
-    /// `observed`, `censored`, `aggregate`, `missing` or `excluded`: the record's own state.
-    pub record_state: String,
+    /// The record's own state.
+    pub record_state: PredictionRecordState,
     pub source_row: Option<u64>,
     /// The record's endpoint, where the model has several: lines are never joined across them.
     pub endpoint: Option<String>,
@@ -64,15 +65,14 @@ pub fn trace_of_result(result: &serde_json::Value) -> Option<Vec<TraceIteration>
     )
 }
 
-/// The role a record state's observation is drawn under.
-pub fn role_of_state(state: &str) -> SeriesRole {
+/// The role a record state's observation is drawn under: every state its own.
+pub fn role_of(state: PredictionRecordState) -> SeriesRole {
     match state {
-        "observed" => SeriesRole::Observed,
-        "censored" => SeriesRole::Censored,
-        "aggregate" => SeriesRole::Aggregate,
-        "missing" => SeriesRole::Missing,
-        "excluded" => SeriesRole::Excluded,
-        _ => SeriesRole::Other,
+        PredictionRecordState::Observed => SeriesRole::Observed,
+        PredictionRecordState::Censored => SeriesRole::Censored,
+        PredictionRecordState::Aggregate => SeriesRole::Aggregate,
+        PredictionRecordState::Missing => SeriesRole::Missing,
+        PredictionRecordState::Excluded => SeriesRole::Excluded,
     }
 }
 
@@ -134,11 +134,7 @@ pub fn observations_with_predictions(
     ] {
         let mut series = SeriesData::new(role.word(), role, Geom::Point);
         for s in &chosen {
-            for p in s
-                .points
-                .iter()
-                .filter(|p| role_of_state(&p.record_state) == role)
-            {
+            for p in s.points.iter().filter(|p| role_of(p.record_state) == role) {
                 match p.observation {
                     Some(y) => series.push_record(
                         p.time,
@@ -162,7 +158,7 @@ pub fn observations_with_predictions(
     let missing: usize = chosen
         .iter()
         .flat_map(|s| s.points.iter())
-        .filter(|p| p.record_state == "missing")
+        .filter(|p| p.record_state == PredictionRecordState::Missing)
         .count();
     if missing > 0 {
         figure
@@ -290,7 +286,7 @@ mod tests {
                     prediction: 2.0,
                     observation: Some(2.1),
                     population_prediction: Some(2.5),
-                    record_state: "observed".into(),
+                    record_state: PredictionRecordState::Observed,
                     source_row: Some(1),
                     endpoint: None,
                 },
@@ -299,7 +295,7 @@ mod tests {
                     prediction: 1.0,
                     observation: Some(0.5),
                     population_prediction: Some(1.5),
-                    record_state: "censored".into(),
+                    record_state: PredictionRecordState::Censored,
                     source_row: Some(2),
                     endpoint: None,
                 },
@@ -308,7 +304,7 @@ mod tests {
                     prediction: 0.5,
                     observation: None,
                     population_prediction: None,
-                    record_state: "missing".into(),
+                    record_state: PredictionRecordState::Missing,
                     source_row: Some(3),
                     endpoint: None,
                 },
@@ -348,10 +344,15 @@ mod tests {
 
     #[test]
     fn every_record_state_has_a_role_and_a_valueless_record_is_counted() {
-        assert_eq!(role_of_state("aggregate"), SeriesRole::Aggregate);
-        assert_eq!(role_of_state("excluded"), SeriesRole::Excluded);
-        assert_eq!(role_of_state("missing"), SeriesRole::Missing);
-        assert_eq!(role_of_state("something"), SeriesRole::Other);
+        assert_eq!(
+            role_of(PredictionRecordState::Aggregate),
+            SeriesRole::Aggregate
+        );
+        assert_eq!(
+            role_of(PredictionRecordState::Excluded),
+            SeriesRole::Excluded
+        );
+        assert_eq!(role_of(PredictionRecordState::Missing), SeriesRole::Missing);
         let subjects = vec![SubjectPredictions {
             subject: "a".into(),
             points: vec![
@@ -360,7 +361,7 @@ mod tests {
                     prediction: 2.0,
                     observation: None,
                     population_prediction: None,
-                    record_state: "excluded".into(),
+                    record_state: PredictionRecordState::Excluded,
                     source_row: None,
                     endpoint: None,
                 },
@@ -369,7 +370,7 @@ mod tests {
                     prediction: 2.0,
                     observation: Some(3.0),
                     population_prediction: None,
-                    record_state: "aggregate".into(),
+                    record_state: PredictionRecordState::Aggregate,
                     source_row: Some(4),
                     endpoint: None,
                 },

@@ -274,7 +274,10 @@ An event-time endpoint (`exponential_tte`, or the `exponential`, `weibull`, `wei
 `log_logistic` or `lognormal` distribution) is checked by Kaplan-Meier curves.
 
 - **Records:** a record's value is its event time. A record censored above its limit is right-censored
-  there; a left- or interval-censored one is refused by name.
+  there; a left- or interval-censored one is refused by name. The derived-metric check reads event
+  times by the same function (`records::observed_event_time`, `simulated_event_time`), and the
+  Kaplan-Meier curve is the Aalen-Johansen estimate of one cause (`incidence::aalen_johansen`), so the
+  two checks share one estimator and one tie rule.
 - **Selection:** `select` takes baseline covariate conditions only ("Selecting records").
 - **Administrative censoring:** `administrative_censoring` censors event times beyond it, observed and
   simulated alike. The simulator draws an event time at an observed event record with no limit, so

@@ -78,6 +78,9 @@ pub fn lines(app: &App) -> Vec<Line<'static>> {
         if let Some(label) = point.label {
             out.push(kv("record", label, KEY, theme));
         }
+        if let Some(endpoint) = &point.endpoint {
+            out.push(kv("endpoint", endpoint.clone(), KEY, theme));
+        }
         // The predictions at the record under the cursor, from the artifact's own reports.
         if let (Some(subject), Some(row)) = (point.subject, point.source_row) {
             if let Some((ipred, pred)) = app.predictions_at(&subject, row) {

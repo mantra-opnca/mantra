@@ -1,0 +1,150 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "population_laplace_nll_observed_hessian (none - exact total derivative (observed curvature) of the full laplace_nll objective at the realized data and current theta; conditional mode differentiated exactly: the conditional_nll term via the implicit function theorem, and the Laplace log-determinant term's exact curvature via third/fourth-order derivatives of the conditional objective (closed-form for any Omega-direction pair, via Omega^-1's own exact matrix-calculus derivative) composed with first- and second-order implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this quantity) · log-positive (fixed effects, residual parameters); log-cholesky (Omega)",
+  "analysis": "geometry_spectrum",
+  "tables": [
+    {
+      "id": "t0",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              1.0,
+              2.0,
+              3.0,
+              4.0,
+              5.0,
+              6.0,
+              7.0,
+              8.0,
+              9.0,
+              10.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              914.5882413333389,
+              422.5491919960384,
+              282.8269831322263,
+              93.77884666945744,
+              89.81546859900634,
+              87.76393402309134,
+              54.89346786356063,
+              16.688362004807633,
+              14.480572552974838,
+              11.019102917957309,
+              10.37219429283362
+            ]
+          }
+        },
+        {
+          "name": "label",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              "geometry eigenvalue 0: 9.146e2",
+              "geometry eigenvalue 1: 4.225e2",
+              "geometry eigenvalue 2: 2.828e2",
+              "geometry eigenvalue 3: 9.378e1",
+              "geometry eigenvalue 4: 8.982e1",
+              "geometry eigenvalue 5: 8.776e1",
+              "geometry eigenvalue 6: 5.489e1",
+              "geometry eigenvalue 7: 1.669e1",
+              "geometry eigenvalue 8: 1.448e1",
+              "geometry eigenvalue 9: 1.102e1",
+              "geometry eigenvalue 10: 1.037e1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "t1",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              10.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              9.14588241333339e-8,
+              9.14588241333339e-8
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "l0",
+      "name": "geometry",
+      "role": "eigenvalue",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "t0",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "label": "label"
+      }
+    },
+    {
+      "id": "l1",
+      "name": "geometry null cutoff",
+      "role": "other",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "t1",
+      "mapping": {
+        "x": "x",
+        "y": "y"
+      }
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "index (sorted)"
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "eigenvalue",
+    "transform": "log10"
+  },
+  "notes": [
+    "null cutoff 1e-10 of the largest eigenvalue",
+    "geometry: 0 of 11 at or below the cutoff 9.146e-8; numerical rank 11 of 11",
+    "condition number over the resolved directions 8.818e1"
+  ],
+  "provenance": {
+    "builder": {
+      "name": "mantra-plot::geometry_spectrum",
+      "version": "0.1.0"
+    },
+    "sources": [
+      {
+        "kind": "parameter_uncertainty_report",
+        "digest": "sha256:9f684eaf9cc7c215ea1046bdd88451a6010301e1d575660722b153a209d1306a"
+      }
+    ]
+  }
+}

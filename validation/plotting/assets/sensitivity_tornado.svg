@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="480" viewBox="0 0 720 480" role="img" aria-labelledby="figure-title figure-desc" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+  <title id="figure-title">auc value sensitivity (subject simple-01)</title>
+  <desc id="figure-desc">auc value sensitivity (subject simple-01). analysis metric_tornado. x: relative sensitivity of auc (value); y: . layers: bars (distribution, polygon, 24 rows); reference (reference, reference, 0 rows). notes: bars: one-at-a-time local sensitivity: each bar is minus to plus the relative sensitivity of the parameter, the others at the anchor; auc value at the anchor: 23.809524; largest central-difference truncation estimate 1.668e-9; Sensitivity of the #64 derived metric under the typical realisation, central finite difference; definition relative ((d y / d c) / y); chart each parameter&#39;s model chart coordinate (log for a positive parameter).; CentralFiniteDifference source; anchor model</desc>
+  <metadata id="mantra-provenance"><![CDATA[{"figure_digest":"sha256:31ca9949db906c9d3e88b9ddd11694ddb805277f3bc1820fbd34a3638dda4032","figure_id":null,"footer":"auc value sensitivity (subject simple-01) [metric_tornado] · subject simple-01","notes":["bars: one-at-a-time local sensitivity: each bar is minus to plus the relative sensitivity of the parameter, the others at the anchor","auc value at the anchor: 23.809524","largest central-difference truncation estimate 1.668e-9","Sensitivity of the #64 derived metric under the typical realisation, central finite difference; definition relative ((d y / d c) / y); chart each parameter's model chart coordinate (log for a positive parameter).","CentralFiniteDifference source; anchor model"],"provenance":{"builder":{"name":"mantra-plot::metric_tornado","version":"0.1.0"},"sources":[{"digest":"sha256:b7aafee6be34f5626d3d91a516e435e3b775f9cca134465c5b982411010aae10","kind":"local_sensitivity_report"}],"subject":"simple-01"},"rendered_notes":[],"renderer":{"name":"mantra-plot-render","version":"0.1.0"},"schema":"mantra.rendered-figure/v1alpha1","settings":{"dpi":192.0,"font":"DejaVu Sans","height":480.0,"width":720.0},"status":null,"theme":{"base":"light","digest":"sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4","name":"light","patches":[]}}]]></metadata>
+  <defs>
+    <clipPath id="clip-0"><rect x="35.32" y="41" width="535.43" height="283.6"/></clipPath>
+  </defs>
+  <rect x="0" y="0" width="720" height="480" fill="#FFFFFF"/>
+  <text x="14" y="27.92" font-size="15" fill="#1A1A1A" font-weight="bold">auc value sensitivity (subject simple-01)</text>
+  <g id="panel-all" class="panel">
+    <rect x="35.32" y="41" width="535.43" height="283.6" fill="#FFFFFF"/>
+    <path d="M59.66 41 L59.66 324.6 M120.5 41 L120.5 324.6 M181.35 41 L181.35 324.6 M242.19 41 L242.19 324.6 M303.04 41 L303.04 324.6 M363.88 41 L363.88 324.6 M424.72 41 L424.72 324.6 M485.57 41 L485.57 324.6 M546.41 41 L546.41 324.6 M35.32 94.18 L570.75 94.18 M35.32 182.8 L570.75 182.8 M35.32 271.43 L570.75 271.43" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-all" class="data" clip-path="url(#clip-0)">
+      <g id="layer-l0-all" class="layer role-distribution" data-layer="l0" data-table="bars">
+        <title>bars</title>
+        <path d="M303.04 125.19 L546.41 125.19 L546.41 63.16 L303.04 63.16 Z" fill="#0072B2" fill-opacity="0.85" stroke="#0072B2" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M303.04 125.19 L59.66 125.19 L59.66 63.16 L303.04 63.16 Z" fill="#D55E00" fill-opacity="0.85" stroke="#0072B2" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M303.04 213.82 L303.04 213.82 L303.04 151.78 L303.04 151.78 Z" fill="#0072B2" fill-opacity="0.85" stroke="#0072B2" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M303.04 213.82 L303.04 213.82 L303.04 151.78 L303.04 151.78 Z" fill="#D55E00" fill-opacity="0.85" stroke="#0072B2" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M303.04 302.44 L303.04 302.44 L303.04 240.41 L303.04 240.41 Z" fill="#0072B2" fill-opacity="0.85" stroke="#0072B2" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M303.04 302.44 L303.04 302.44 L303.04 240.41 L303.04 240.41 Z" fill="#D55E00" fill-opacity="0.85" stroke="#0072B2" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <path d="M303.04 41 L303.04 324.6" fill="none" stroke="#5A5A5A" stroke-width="1" stroke-dasharray="1 2" stroke-linejoin="round" stroke-linecap="butt"/>
+    </g>
+    <path d="M35.32 41 L35.32 324.6 L570.75 324.6" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="59.66" y="339.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">-1.00</text>
+    <text x="120.5" y="339.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">-0.75</text>
+    <text x="181.35" y="339.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">-0.50</text>
+    <text x="242.19" y="339.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">-0.25</text>
+    <text x="303.04" y="339.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
+    <text x="363.88" y="339.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.25</text>
+    <text x="424.72" y="339.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.50</text>
+    <text x="485.57" y="339.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.75</text>
+    <text x="546.41" y="339.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">1.00</text>
+    <text x="28.32" y="97.59" font-size="10.5" fill="#1A1A1A" text-anchor="end">CL</text>
+    <text x="28.32" y="186.21" font-size="10.5" fill="#1A1A1A" text-anchor="end">V</text>
+    <text x="28.32" y="274.84" font-size="10.5" fill="#1A1A1A" text-anchor="end">Ka</text>
+    <path d="M59.66 324.6 L59.66 328.6 M120.5 324.6 L120.5 328.6 M181.35 324.6 L181.35 328.6 M242.19 324.6 L242.19 328.6 M303.04 324.6 L303.04 328.6 M363.88 324.6 L363.88 328.6 M424.72 324.6 L424.72 328.6 M485.57 324.6 L485.57 328.6 M546.41 324.6 L546.41 328.6 M31.32 94.18 L35.32 94.18 M31.32 182.8 L35.32 182.8 M31.32 271.43 L35.32 271.43" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+  </g>
+  <text x="303.04" y="357.39" font-size="12" fill="#1A1A1A" text-anchor="middle">relative sensitivity of auc (value)</text>
+  <g id="legend" class="legend">
+    <title>legend</title>
+    <text x="586.75" y="62.21" font-size="11" fill="#1A1A1A">step</text>
+    <rect x="586.75" y="69.6" width="14" height="11" fill="#0072B2"/>
+    <text x="606.75" y="78.28" font-size="11" fill="#1A1A1A">parameter down</text>
+    <rect x="586.75" y="87.2" width="14" height="11" fill="#D55E00"/>
+    <text x="606.75" y="95.88" font-size="11" fill="#1A1A1A">parameter up</text>
+  </g>
+  <g id="notes" class="notes">
+    <title>notes</title>
+    <text x="14" y="376.73" font-size="10" fill="#555555">bars: one-at-a-time local sensitivity: each bar is minus to plus the relative sensitivity of the parameter, the others at the anchor</text>
+    <text x="14" y="390.23" font-size="10" fill="#555555">auc value at the anchor: 23.809524</text>
+    <text x="14" y="403.73" font-size="10" fill="#555555">largest central-difference truncation estimate 1.668e-9</text>
+    <text x="14" y="417.23" font-size="10" fill="#555555">Sensitivity of the #64 derived metric under the typical realisation, central finite difference; definition relative ((d y / d c) / y); chart each</text>
+    <text x="14" y="430.73" font-size="10" fill="#555555">parameter&#39;s model chart coordinate (log for a positive parameter).</text>
+    <text x="14" y="444.23" font-size="10" fill="#555555">CentralFiniteDifference source; anchor model</text>
+  </g>
+  <g id="footer" class="footer">
+    <title>figure provenance</title>
+    <text x="14" y="462.2" font-size="9" fill="#555555">auc value sensitivity (subject simple-01) [metric_tornado] · subject simple-01</text>
+  </g>
+</svg>

@@ -28,7 +28,7 @@ use crate::incidence::{
     aalen_johansen, at_risk_pairs, earliest, incidence_at, Estimator, EventPoint, EventStratum,
     IncidencePoint, Outcome, OutcomeCounts, PrevalentShare, RuleOutcome,
 };
-use crate::records::{simulated_value, CheckRecord, RecordKey, SimulatedValue};
+use crate::records::{simulated_value, CheckRecord, EventTime, RecordKey, SimulatedValue};
 use crate::vpc::{
     digest, quantile_of, sorted, Binning, Correction, FailurePolicy, Stratify, VpcRequest,
     VpcSummary, XVariable, VPC_REQUEST_SCHEMA,
@@ -473,14 +473,6 @@ impl DerivedMetricVpcRequest {
 // One subject on one side
 // ---------------------------------------------------------------------------------------------
 
-/// An event-time endpoint's record on one side.
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum EventTimeValue {
-    Event(f64),
-    Censored(f64),
-    Absent,
-}
-
 /// A metric's result for one subject on one side: the engine's, or why it could not run.
 #[derive(Debug, Clone, PartialEq)]
 enum Computed {
@@ -515,7 +507,7 @@ struct SubjectSide {
     metrics: BTreeMap<String, Computed>,
     /// Per series view: each visit read (time, source row) with its derived value, where known.
     series: BTreeMap<String, Vec<(f64, usize, Option<f64>)>>,
-    event_times: BTreeMap<String, EventTimeValue>,
+    event_times: BTreeMap<String, EventTime>,
     /// Where a terminal event ended follow-up.
     end: Option<f64>,
     /// Whether a visit after `end` went unread.
@@ -575,39 +567,25 @@ fn simulated_visit(r: &SimulatedRecord, lloq: Option<f64>) -> Result<Option<Visi
     })
 }
 
-fn observed_event_time(r: &CheckRecord) -> Result<EventTimeValue, String> {
-    match (r.state, r.value, r.lloq, r.uloq) {
-        (PredictionRecordState::Observed, Some(t), _, _) if t.is_finite() => {
-            Ok(EventTimeValue::Event(t))
-        }
-        (PredictionRecordState::Censored, _, None, Some(u)) => Ok(EventTimeValue::Censored(u)),
-        _ => Err(format!(
-            "{}: a left- or interval-censored event time has no treatment here (only a \
-             right-censored one does)",
-            where_(r)
-        )),
-    }
+fn observed_event_time(r: &CheckRecord) -> Result<EventTime, String> {
+    crate::records::observed_event_time(r)?
+        .ok_or_else(|| format!("{}: a {:?} record holds no event time", where_(r), r.state))
 }
 
-fn simulated_event_time(r: &SimulatedRecord) -> Result<EventTimeValue, String> {
-    match simulated_value(r) {
-        SimulatedValue::Value(t) => Ok(EventTimeValue::Event(t)),
-        SimulatedValue::CensoredAbove => {
-            Ok(EventTimeValue::Censored(r.uloq.expect("censored above")))
-        }
-        SimulatedValue::Censored => Err(format!(
+fn simulated_event_time(r: &SimulatedRecord) -> Result<EventTime, String> {
+    crate::records::simulated_event_time(simulated_value(r), r.uloq).ok_or_else(|| {
+        format!(
             "the simulated event time of {} is censored below a limit, which has no treatment here",
             sim_where(r)
-        )),
-        SimulatedValue::Absent | SimulatedValue::Unfollowed => Ok(EventTimeValue::Absent),
-    }
+        )
+    })
 }
 
 /// What one side of one subject reads: visits per endpoint and event times, before follow-up is
 /// applied; `None` visits are absent.
 type Raw = (
     BTreeMap<String, Vec<(f64, usize, Option<VisitValue>)>>,
-    BTreeMap<String, EventTimeValue>,
+    BTreeMap<String, EventTime>,
 );
 
 /// The computation shared by every side: follow-up, then each metric, then each series view.
@@ -624,10 +602,7 @@ impl Context<'_> {
             event_times,
             ..SubjectSide::default()
         };
-        if side
-            .event_times
-            .values()
-            .any(|v| *v == EventTimeValue::Absent)
+        if side.event_times.values().any(|v| *v == EventTime::Absent)
             || visits
                 .values()
                 .any(|list| list.iter().any(|(_, _, v)| v.is_none()))
@@ -640,7 +615,7 @@ impl Context<'_> {
             .follow_up_ends_at
             .iter()
             .filter_map(|e| match side.event_times.get(e) {
-                Some(EventTimeValue::Event(t)) => Some(*t),
+                Some(EventTime::Event(t)) => Some(*t),
                 _ => None,
             })
             .fold(None, |m: Option<f64>, t| Some(m.map_or(t, |m| m.min(t))));
@@ -787,8 +762,8 @@ fn event_of(
     }
     match source {
         EventSource::EndpointEventTime { endpoint } => match side.event_times.get(endpoint) {
-            Some(EventTimeValue::Event(t)) => RuleOutcome::Event(*t),
-            Some(EventTimeValue::Censored(t)) => RuleOutcome::Censored(*t),
+            Some(EventTime::Event(t)) => RuleOutcome::Event(*t),
+            Some(EventTime::Censored(t)) => RuleOutcome::Censored(*t),
             _ => RuleOutcome::Absent,
         },
         EventSource::FirstOf { sources } => {
@@ -1282,7 +1257,7 @@ pub fn summarize(
             // A failed subject simulation: nothing of the subject in this replicate.
             for (e, as_time) in &endpoints {
                 if *as_time {
-                    times.insert(e.clone(), EventTimeValue::Absent);
+                    times.insert(e.clone(), EventTime::Absent);
                 }
             }
             return Ok((visits, times));

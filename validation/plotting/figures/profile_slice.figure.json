@@ -1,0 +1,231 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "Profile of the laplace continuous observed nll along log_CL",
+  "analysis": "exploration_slice",
+  "tables": [
+    {
+      "id": "points",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.1350845252893227,
+              1.1850845252893227,
+              1.2350845252893228,
+              1.2850845252893226,
+              1.3350845252893226,
+              1.3850845252893227,
+              1.4350845252893227,
+              1.4850845252893228,
+              1.5350845252893228,
+              1.5850845252893226,
+              1.6350845252893227,
+              1.685084525289323,
+              1.7350845252893228
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              -25.95807445166653,
+              -27.326383983305412,
+              -28.871097652553477,
+              -30.548543862283832,
+              -32.120200956717945,
+              -32.9665718093669,
+              -32.50418316586277,
+              -31.080093624172825,
+              -29.397505228335426,
+              -27.80178034045436,
+              -26.37799496491879,
+              -25.12302609411609,
+              -24.013276448590954
+            ]
+          }
+        },
+        {
+          "name": "state",
+          "values": {
+            "kind": "text",
+            "data": [
+              "evaluated",
+              "evaluated",
+              "evaluated",
+              "evaluated",
+              "evaluated",
+              "evaluated",
+              "evaluated",
+              "evaluated",
+              "evaluated",
+              "evaluated",
+              "evaluated",
+              "evaluated",
+              "evaluated"
+            ]
+          }
+        },
+        {
+          "name": "point",
+          "role": "source_row",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              1.0,
+              2.0,
+              3.0,
+              4.0,
+              5.0,
+              6.0,
+              7.0,
+              8.0,
+              9.0,
+              10.0,
+              11.0,
+              12.0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "state0",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.1350845252893227,
+              1.1850845252893227,
+              1.2350845252893228,
+              1.2850845252893226,
+              1.3350845252893226,
+              1.3850845252893227,
+              1.4350845252893227,
+              1.4850845252893228,
+              1.5350845252893228,
+              1.5850845252893226,
+              1.6350845252893227,
+              1.685084525289323,
+              1.7350845252893228
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              -25.95807445166653,
+              -27.326383983305412,
+              -28.871097652553477,
+              -30.548543862283832,
+              -32.120200956717945,
+              -32.9665718093669,
+              -32.50418316586277,
+              -31.080093624172825,
+              -29.397505228335426,
+              -27.80178034045436,
+              -26.37799496491879,
+              -25.12302609411609,
+              -24.013276448590954
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "line",
+      "name": "laplace continuous observed nll",
+      "role": "predicted",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "points",
+      "mapping": {
+        "x": "x",
+        "y": "y"
+      }
+    },
+    {
+      "id": "p0",
+      "name": "evaluated",
+      "role": "observed",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "state0",
+      "mapping": {
+        "x": "x",
+        "y": "y"
+      }
+    },
+    {
+      "id": "l2",
+      "name": "anchor",
+      "role": "reference",
+      "geom": {
+        "kind": "reference",
+        "line": {
+          "kind": "vertical",
+          "x": 1.4350845252893227
+        }
+      },
+      "mapping": {},
+      "in_legend": false
+    },
+    {
+      "id": "l3",
+      "name": "95% profile set",
+      "role": "reference",
+      "geom": {
+        "kind": "reference",
+        "line": {
+          "kind": "horizontal",
+          "y": -31.045842399019833
+        }
+      },
+      "mapping": {},
+      "in_legend": false
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "log_CL (log_positive)"
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "laplace continuous observed nll"
+  },
+  "notes": [
+    "95% profile set (wilks_chi_square): the minimum -32.9666 plus 1.9207; crossings 1.3009 and 1.4861",
+    "profiled nuisance coordinates; conditional eta modes solved per subject at each candidate (no reuse of anchor modes); Laplace log-determinant included exactly",
+    "observed-data LaplaceContinuous population negative log likelihood; subject conditional modes re-solved for every point under the runtime policy",
+    "13 of 13 points evaluated (0 failed, 0 profiles not converged, 0 at a bound)"
+  ],
+  "provenance": {
+    "model_id": "simple-population-initial",
+    "model_semantic_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
+    "bundle_id": "run-20261103175043-ff8d",
+    "run_id": "run-20261103175043-ff8d",
+    "builder": {
+      "name": "mantra-plot::exploration_slice",
+      "version": "0.1.0"
+    },
+    "sources": [
+      {
+        "kind": "run_bundle:surface_exploration_report",
+        "id": "run-20261103175043-ff8d",
+        "digest": "sha256:383a00c8b5880b4e8d7d1d9950aa51663b65d3075c5362a851da7760b48e8957"
+      }
+    ]
+  }
+}

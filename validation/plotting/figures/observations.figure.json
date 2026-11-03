@@ -125,6 +125,57 @@
               0.05914493467519381
             ]
           }
+        },
+        {
+          "name": "label",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              "simple-01 row 1",
+              "simple-01 row 2",
+              "simple-01 row 3",
+              "simple-01 row 4",
+              "simple-01 row 5",
+              "simple-01 row 6",
+              "simple-01 row 7",
+              "simple-01 row 8"
+            ]
+          }
+        },
+        {
+          "name": "subject",
+          "role": "subject",
+          "values": {
+            "kind": "text",
+            "data": [
+              "simple-01",
+              "simple-01",
+              "simple-01",
+              "simple-01",
+              "simple-01",
+              "simple-01",
+              "simple-01",
+              "simple-01"
+            ]
+          }
+        },
+        {
+          "name": "source_row",
+          "role": "source_row",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.0,
+              2.0,
+              3.0,
+              4.0,
+              5.0,
+              6.0,
+              7.0,
+              8.0
+            ]
+          }
         }
       ]
     },
@@ -162,6 +213,57 @@
               0.03236608693212235
             ]
           }
+        },
+        {
+          "name": "label",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              "simple-01 row 1",
+              "simple-01 row 2",
+              "simple-01 row 3",
+              "simple-01 row 4",
+              "simple-01 row 5",
+              "simple-01 row 6",
+              "simple-01 row 7",
+              "simple-01 row 8"
+            ]
+          }
+        },
+        {
+          "name": "subject",
+          "role": "subject",
+          "values": {
+            "kind": "text",
+            "data": [
+              "simple-01",
+              "simple-01",
+              "simple-01",
+              "simple-01",
+              "simple-01",
+              "simple-01",
+              "simple-01",
+              "simple-01"
+            ]
+          }
+        },
+        {
+          "name": "source_row",
+          "role": "source_row",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.0,
+              2.0,
+              3.0,
+              4.0,
+              5.0,
+              6.0,
+              7.0,
+              8.0
+            ]
+          }
         }
       ]
     }
@@ -191,7 +293,8 @@
       "table": "t1",
       "mapping": {
         "x": "x",
-        "y": "y"
+        "y": "y",
+        "label": "label"
       }
     },
     {
@@ -204,7 +307,8 @@
       "table": "t2",
       "mapping": {
         "x": "x",
-        "y": "y"
+        "y": "y",
+        "label": "label"
       }
     }
   ],

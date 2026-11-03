@@ -11,9 +11,10 @@
 //! than its largest time and is undefined beyond it, unless it reached zero (the last subject had
 //! the event).
 
-use crate::records::{CheckRecord, RecordKey, SimulatedValue};
+use crate::records::{
+    observed_event_time, simulated_event_time, CheckRecord, EventTime, RecordKey, SimulatedValue,
+};
 use crate::vpc::{digest, quantile_of, sorted, ExcludedRecord, FailurePolicy, Stratify};
-use mantra_engine::PredictionRecordState;
 use mantra_types::quantile::QuantileType;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -116,38 +117,26 @@ pub struct KaplanMeierStep {
     pub survival: f64,
 }
 
-/// The Kaplan–Meier steps of `observations`, and their largest time.
+/// The Kaplan–Meier steps of `observations`, and their largest time: the Aalen–Johansen estimate
+/// of one cause (`crate::incidence::aalen_johansen`), its event-free curve.
 pub fn kaplan_meier(observations: &[Observation]) -> (Vec<KaplanMeierStep>, f64) {
-    let mut sorted_obs = observations.to_vec();
-    sorted_obs.sort_by(|a, b| a.time.partial_cmp(&b.time).expect("finite times"));
-    let mut steps = Vec::new();
-    let mut at_risk = sorted_obs.len();
-    let mut survival = 1.0;
-    let mut i = 0;
-    while i < sorted_obs.len() {
-        let t = sorted_obs[i].time;
-        let mut j = i;
-        let mut events = 0usize;
-        while j < sorted_obs.len() && sorted_obs[j].time == t {
-            if sorted_obs[j].event {
-                events += 1;
-            }
-            j += 1;
-        }
-        if events > 0 {
-            survival *= 1.0 - events as f64 / at_risk as f64;
-            steps.push(KaplanMeierStep {
-                time: t,
-                at_risk,
-                events,
-                survival,
-            });
-        }
-        at_risk -= j - i;
-        i = j;
-    }
-    let last = sorted_obs.last().map_or(0.0, |o| o.time);
-    (steps, last)
+    let pairs: Vec<(f64, Option<usize>)> = observations
+        .iter()
+        .map(|o| (o.time, o.event.then_some(0)))
+        .collect();
+    let (steps, last) = crate::incidence::aalen_johansen(&pairs, 1);
+    (
+        steps
+            .into_iter()
+            .map(|s| KaplanMeierStep {
+                time: s.time,
+                at_risk: s.at_risk,
+                events: s.events[0],
+                survival: s.event_free,
+            })
+            .collect(),
+        last,
+    )
 }
 
 /// The curve read at `t`: `None` beyond its largest time, unless it reached zero there (the
@@ -263,25 +252,18 @@ pub fn summarize(
     let mut other_states: BTreeMap<String, usize> = BTreeMap::new();
     let mut compared: Vec<(&CheckRecord, Observation)> = Vec::new();
     for r in inputs.records.iter().filter(|r| r.endpoint == endpoint) {
-        let observation = match (r.state, r.value, r.lloq, r.uloq) {
-            (PredictionRecordState::Observed, Some(t), _, _) => Observation {
+        let observation = match observed_event_time(r)? {
+            Some(EventTime::Event(t)) => Observation {
                 time: t,
                 event: true,
             },
-            (PredictionRecordState::Censored, _, None, Some(u)) => Observation {
+            Some(EventTime::Censored(u)) => Observation {
                 time: u,
                 event: false,
             },
-            (PredictionRecordState::Censored, ..) => {
-                return Err(format!(
-                    "subject {} source row {}: a left- or interval-censored event time has no Kaplan-Meier \
-                     treatment (only a right-censored one does)",
-                    r.subject, r.source_row
-                ))
-            }
-            (other, ..) => {
+            Some(EventTime::Absent) | None => {
                 *other_states
-                    .entry(format!("{other:?}").to_lowercase())
+                    .entry(format!("{:?}", r.state).to_lowercase())
                     .or_default() += 1;
                 continue;
             }
@@ -332,26 +314,26 @@ pub fn summarize(
         for rep in 0..inputs.replicates {
             let mut sims = Vec::with_capacity(members.len());
             for (r, _) in &members {
-                let o = match inputs.simulated[&r.key()][rep] {
-                    SimulatedValue::Value(t) => Observation {
+                // A Kaplan-Meier check reads no terminal event: `Unfollowed` is never drawn here.
+                let o = match simulated_event_time(inputs.simulated[&r.key()][rep], r.uloq) {
+                    Some(EventTime::Event(t)) => Observation {
                         time: t,
                         event: true,
                     },
-                    SimulatedValue::CensoredAbove => Observation {
-                        time: r.uloq.expect("censored above its limit"),
+                    Some(EventTime::Censored(u)) => Observation {
+                        time: u,
                         event: false,
                     },
-                    SimulatedValue::Censored => {
+                    Some(EventTime::Absent) => {
+                        absent += 1;
+                        continue;
+                    }
+                    None => {
                         return Err(format!(
                             "the simulated event time of subject {} source row {} in replicate {rep} is censored \
                              below a limit, which a Kaplan-Meier check has no treatment for",
                             r.subject, r.source_row
                         ))
-                    }
-                    // A Kaplan-Meier check reads no terminal event: `Unfollowed` is never drawn here.
-                    SimulatedValue::Absent | SimulatedValue::Unfollowed => {
-                        absent += 1;
-                        continue;
                     }
                 };
                 sims.push(administratively(o, limit));

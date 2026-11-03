@@ -114,7 +114,10 @@ note, every record state keeps its own layer, failures stay in the denominator.
 | `uncertainty::forest`, `correlation`, `spectrum` | parameter uncertainty reports | `forest U...`, `correlation U`, `spectrum U` |
 | `forest::exposure_rows` + `forest::forest` | derived metric reports, one per scenario | `exposure-forest --source L=M... --reference L` |
 | `simulation::trajectories`, `envelope` | a simulation report | `trajectories S`, `envelope S` |
-| `comparison::*` | a project comparison | (the comparison workspace of `mantra ui`) |
+| `project_comparison::comparison_figure` (over `comparison::*`) | a project comparison | `comparison --project P CMP [--view estimates\|spectrum\|subjects] [--candidate A]`, and the comparison workspace of `mantra ui` |
+| `slices::exploration_slice` | a surface exploration (`mantra explore`) | `slice BUNDLE` or `slice REPORT --points POINTS` |
+| `slices::profile_probe_slices`, `geometry_spectrum` | a geometry report (`mantra geometry`) | `slice GEOMETRY`, `spectrum GEOMETRY` |
+| `sensitivity::trajectory_figure`, `tornado_figure` | a local sensitivity report (`mantra explore-sensitivity`) | `sensitivity S [--view trajectory\|tornado]` |
 
 A builder that splits by a group (endpoints, strata, sources, effects, scenarios) draws the groups in a
 panel each or overlaid in one panel in their own colours, the caller's choice (`mantra_plot::GroupLayout`,
@@ -126,12 +129,38 @@ simulated envelope keep each record's endpoint, each endpoint's prediction is it
 envelope's quantiles are formed per endpoint, and the figure is split by endpoint (panels on their own
 y scale by default, since endpoints keep their own units).
 
+### Comparisons, slices and sensitivities
+
+`project_comparison.rs` resolves a project comparison record (`docs/project-contract.md`) into the
+comparison builders' rows once, for `mantra plot comparison` and for the workspace alike: every
+candidate's estimates beside the reference's, every run's metric spectrum, or one candidate's subject
+(or group) terms against the reference's, each run named by its letter (`A` the reference) and attempt;
+an incompatible ranking or uncommensurate uncertainty is printed, never drawn as a common contrast.
+`slices.rs` draws the objective along declared directions as the reports that evaluated it hold it: a
+surface exploration on a tensor grid over one coordinate as a curve (held or profiled; the request's
+profile confidence set as its threshold line, with the crossings the report computed), over two as
+tiles; any other design has no slice and is refused by name; the point table is read from the bundle
+or `--points` and must be the one whose digest the report names. A geometry report's profile probes
+are a panel per probe (a direction under each scaling the request named), the profiled objective's
+change beside the declared information's quadratic prediction `1/2 t^2 lambda`, failed points counted;
+`mantra plot spectrum` reads a geometry report's spectrum as it reads an uncertainty report's, the
+information's kind, expectation, random-effect treatment and chart named. `sensitivity.rs` draws a local
+sensitivity report as the report states its numbers: a trajectory target's sensitivities of one
+subject's prediction against time (parameters overlaid or a panel each, every endpoint its own line), a
+derived-metric target as a tornado of one subject's metric, each bar minus to plus the parameter's
+sensitivity under the report's definition, ranked by length, its statement printed, an undefined entry
+named.
+
 ### Random effects
 
 `random_effects.rs` (`mantra plot random-effects`) reads a diagnostics report's empirical Bayes
 estimates: each subject-level effect (`--level subject`, the etas) or each occasion-level effect pooled
-across occasions (`--level occasion`, the kappas; estimated coordinates only, a pinned or marginalized
-one counted). `--view distribution` draws each effect's density histogram with the prior `N(0, omega)`
+across occasions (`--level occasion`, the kappas against `N(0, pi)`; estimated coordinates only, a
+pinned or marginalized one counted), or each group-level effect with one value per group (`--level
+group`, a group whose mode search did not converge counted). The per-occasion and per-group values are
+the report's detail arrays, which `mantra diagnostics` keeps only when its occasion or group diagnostics
+request sets `include_subject_detail` or `include_group_detail`; a report of the rollups alone is
+refused with that name. Period-level effects have no diagnostics report, so no view. `--view distribution` draws each effect's density histogram with the prior `N(0, omega)`
 density over it and, where the report's SHASH diagnostic (issue #80, `validation/random_effect_transforms/README.md`)
 fitted one, the fitted SHASH density, read from the report's location, scale, epsilon and delta;
 `qq` the estimates over their prior SD against standard-normal quantiles with the identity line; and
@@ -140,7 +169,14 @@ fitted one, the fitted SHASH density, read from the report's location, scale, ep
 without a value counted. Each effect's panel states its `n`, SD shrinkage (which pulls the estimates
 towards zero and narrows them below the prior) and the SHASH test's p-values; the diagnostic's
 classification is a note. Effects are panels or overlaid (`--layout`), at most `--max-panels`, the rest
-counted; `--standardized` divides each estimate by its prior SD.
+counted; `--standardized` divides each estimate by its prior SD. The SHASH density is the engine's
+(`mantra_engine::variability::shash_density`, the exponential of minus one observation's term of the
+objective the diagnostic minimizes), and every normal curve a builder draws is
+`stat::standard_normal_density`.
+
+The flat view a terminal draws carries each point's record (`records`: subject, source row, replicate,
+endpoint) from the figure's identity columns, so a reader never takes a record from a label's words; a
+v1alpha1 document, which has none, still reads `<subject> row N` from its labels.
 
 Every builder's argument may be a run bundle directory, verified before anything is read; the figure
 then names the bundle, and a report built at its own model (a fit's diagnostics, at the fitted model)
@@ -314,8 +350,10 @@ draws four kinds of figure under the built-ins and under two combinations of the
 an array whole (RFC 7396), so a patch to `roles` lists every role.
 
 **Display labels** (`labels`, `mantra_plot_spec::labels`) write an id as it is read: `rule_sets`
-(`greek`: `omega_variance[ETA_CL]` as `ω²(CL)`, `omega_covariance[ETA_V,ETA_CL]` as `ω(V, CL)`,
-`pi_variance[...]` as `π²(...)`, `ETA_CL` as `η_CL`, `KAPPA_CL` as `κ_CL`, `SIGMA_ADD` as `σ_add`),
+(`greek`: `omega_variance[ETA_CL]` as `ω²(CL)`, `omega_covariance[ETA_V,ETA_CL]` as `ω(V, CL)`, the
+occasion level's `pi_variance[KAPPA_CL]` as `π²(CL)` and the period level's `rho_variance[...]` as
+`ρ²(...)` with their covariances, the group level's `sigma_group_variance[...]` and
+`sigma_group_covariance[...]`, `ETA_CL` as `η_CL`, `KAPPA_CL` as `κ_CL`, `SIGMA_ADD` as `σ_add`),
 declared `rules` (a pattern of literal text and `{name}` placeholders, each matching identifier
 characters, with a Unicode and an ASCII output that may write `{name:lower}`), tried first, and
 `abbreviations`, exact substitutions of a whole word or of a value a rule captured, tried before

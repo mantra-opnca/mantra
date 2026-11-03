@@ -27,6 +27,8 @@ pub enum Level {
     Subject,
     /// Occasion-level effects (kappas), each pooled across occasions.
     Occasion,
+    /// Group-level effects (group kappas), one value per group.
+    Group,
 }
 
 impl Level {
@@ -34,6 +36,7 @@ impl Level {
         match self {
             Self::Subject => "eta",
             Self::Occasion => "kappa",
+            Self::Group => "group kappa",
         }
     }
 
@@ -41,6 +44,7 @@ impl Level {
         match self {
             Self::Subject => "omega",
             Self::Occasion => "pi",
+            Self::Group => "sigma_group",
         }
     }
 }
@@ -55,16 +59,15 @@ pub struct ShashFit {
 }
 
 impl ShashFit {
-    /// The sinh-arcsinh density (Jones & Pewsey 2009) at `x`: `r = (x - mu) / sigma`,
-    /// `u = delta asinh(r) - epsilon`, `f = delta cosh(u) exp(-sinh(u)^2 / 2) /
-    /// (sigma sqrt(2 pi (1 + r^2)))`, the parameterization `mantra_engine::variability` fits.
+    /// The fitted density at `x` (`mantra_engine::variability::shash_density`).
     pub fn density(&self, x: f64) -> f64 {
-        use mantra_types::math;
-        let r = (x - self.location) / self.scale;
-        let u = self.delta * math::asinh(r) - self.epsilon;
-        let s = math::sinh(u);
-        self.delta * math::cosh(u) * math::exp(-0.5 * s * s)
-            / (self.scale * (2.0 * std::f64::consts::PI * (1.0 + r * r)).sqrt())
+        mantra_engine::variability::shash_density(
+            x,
+            self.location,
+            self.scale,
+            self.epsilon,
+            self.delta,
+        )
     }
 }
 
@@ -196,6 +199,13 @@ pub fn kappa_samples(report: &PopulationDiagnostics) -> Result<Vec<EffectSample>
                 .into(),
         );
     }
+    if occasions.subjects.is_empty() {
+        return Err(
+            "the report keeps no per-occasion kappas, only their rollups: run `mantra diagnostics` \
+             with an occasion diagnostics request that sets `include_subject_detail`"
+                .into(),
+        );
+    }
     let shape: BTreeMap<&str, &mantra_engine::occasion_diagnostics::KappaShapeDiagnostic> =
         occasions
             .kappa_shape
@@ -266,6 +276,83 @@ pub fn kappa_samples(report: &PopulationDiagnostics) -> Result<Vec<EffectSample>
                 shash,
                 shash_note,
                 shash_classification: fit.map(|f| f.diagnostic_classification.clone()),
+            }
+        })
+        .collect())
+}
+
+/// The group-level effects' estimates, one value per group: a group whose mode search did not
+/// converge is counted, never drawn.
+pub fn group_kappa_samples(report: &PopulationDiagnostics) -> Result<Vec<EffectSample>, String> {
+    use mantra_engine::group_diagnostics::GroupKappaShrinkage as G;
+    let Some(groups) = &report.kappa_group_shrinkage else {
+        return Err(
+            "the model has no group-level effects: the report holds no group kappas".into(),
+        );
+    };
+    let mut dims: Vec<(String, f64, Option<f64>)> = Vec::new();
+    for entry in &groups.kappa_group_shrinkage {
+        let (name, variance, pooled) = match entry {
+            G::PosteriorVariance(s) => (&s.name, s.population_variance, None),
+            G::Pooled(s) => (&s.name, s.population_variance, Some(s.sd_shrinkage_percent)),
+            G::Stratified(s) => (&s.name, s.population_variance, None),
+            G::PerGroup(s) => (&s.name, s.population_variance, None),
+            G::GeometryFirst(_) => continue,
+        };
+        match dims.iter_mut().find(|(n, _, _)| n == name) {
+            Some(d) => d.2 = d.2.or(pooled),
+            None => dims.push((name.clone(), variance, pooled)),
+        }
+    }
+    if dims.is_empty() {
+        return Err(
+            "the report's group-level section names no kappa dimension: request a group kappa \
+             shrinkage candidate from `mantra diagnostics`"
+                .into(),
+        );
+    }
+    if groups.groups.is_empty() {
+        return Err(
+            "the report keeps no per-group kappas, only their rollups: run `mantra diagnostics` \
+             with a group diagnostics request that sets `include_group_detail`"
+                .into(),
+        );
+    }
+    Ok(dims
+        .into_iter()
+        .enumerate()
+        .map(|(l, (name, variance, shrinkage))| {
+            let (mut values, mut identity, mut labels) = (Vec::new(), Vec::new(), Vec::new());
+            let mut unconverged = 0usize;
+            for group in &groups.groups {
+                if !group.converged {
+                    unconverged += 1;
+                    continue;
+                }
+                if let Some(v) = group.kappa_group.get(l) {
+                    values.push(*v);
+                    identity.push(RecordIdentity::default());
+                    labels.push(format!("group {}", group.group_label));
+                }
+            }
+            EffectSample {
+                name,
+                population_sd: variance.sqrt(),
+                shrinkage_percent: shrinkage,
+                values,
+                identity,
+                labels,
+                left_out: if unconverged > 0 {
+                    vec![(
+                        "groups whose mode search did not converge".into(),
+                        unconverged,
+                    )]
+                } else {
+                    Vec::new()
+                },
+                shash: None,
+                shash_note: None,
+                shash_classification: None,
             }
         })
         .collect())
@@ -348,7 +435,13 @@ fn finish(
     for s in samples {
         let mut facts = vec![format!("n = {}", s.values.len())];
         if let Some(shrinkage) = s.shrinkage_percent {
-            facts.push(format!("SD shrinkage {shrinkage:.0}%"));
+            // A shrinkage that rounds to zero prints as 0, never -0.
+            let shown = if shrinkage.abs() < 0.5 {
+                0.0
+            } else {
+                shrinkage
+            };
+            facts.push(format!("SD shrinkage {shown:.0}%"));
         }
         for (reason, count) in &s.left_out {
             facts.push(format!("{count} {reason}, not drawn"));
@@ -447,10 +540,10 @@ pub fn distribution_figure(
                 Geom::Line,
             );
             prior.x = Positions::finite(grid.clone());
-            prior.y = Positions::finite(grid.iter().map(|x| {
-                mantra_types::math::exp(-0.5 * (x / sd) * (x / sd))
-                    / (sd * (2.0 * std::f64::consts::PI).sqrt())
-            }));
+            prior.y = Positions::finite(
+                grid.iter()
+                    .map(|x| stat::standard_normal_density(x / sd) / sd),
+            );
             let id = figure.push_series(prior);
             tag(&mut figure, &id, &s.name);
         }

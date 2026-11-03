@@ -207,3 +207,40 @@ pub fn simulated_values_of(
         grid_records,
     })
 }
+
+/// An event-time endpoint's record on one side of a check: the event, a right-censoring at its
+/// limit, or no value (a failed or unfollowed simulation).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum EventTime {
+    Event(f64),
+    Censored(f64),
+    Absent,
+}
+
+/// An observed record's event time: `Ok(None)` for a state that holds none (missing, excluded,
+/// aggregate), refused for a left- or interval-censored one, which has no event-time treatment.
+pub fn observed_event_time(r: &CheckRecord) -> Result<Option<EventTime>, String> {
+    match (r.state, r.value, r.lloq, r.uloq) {
+        (PredictionRecordState::Observed, Some(t), _, _) => Ok(Some(EventTime::Event(t))),
+        (PredictionRecordState::Censored, _, None, Some(u)) => Ok(Some(EventTime::Censored(u))),
+        (PredictionRecordState::Observed | PredictionRecordState::Censored, ..) => Err(format!(
+            "subject {} source row {}: a left- or interval-censored event time has no treatment \
+             (only a right-censored one does)",
+            r.subject, r.source_row
+        )),
+        _ => Ok(None),
+    }
+}
+
+/// A simulated value's event time, `uloq` its record's limit; `None` for a value censored below
+/// a limit, which has no event-time treatment.
+pub fn simulated_event_time(value: SimulatedValue, uloq: Option<f64>) -> Option<EventTime> {
+    match value {
+        SimulatedValue::Value(t) => Some(EventTime::Event(t)),
+        SimulatedValue::CensoredAbove => {
+            Some(EventTime::Censored(uloq.expect("censored above its limit")))
+        }
+        SimulatedValue::Censored => None,
+        SimulatedValue::Absent | SimulatedValue::Unfollowed => Some(EventTime::Absent),
+    }
+}

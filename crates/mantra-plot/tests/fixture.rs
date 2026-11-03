@@ -29,5 +29,15 @@ fn the_v1alpha1_fixture_migrates_to_what_the_builder_writes_today() {
     let today = mantra_plot::timeline::event_timeline(&document, Some(&subject));
     // Same marks, lanes, labels and notes; the builder now also records each mark's record
     // identity and names itself, which v1alpha1 could not.
-    assert_eq!(mantra_plot::flat(&migrated), mantra_plot::flat(&today));
+    let mut flat_today = mantra_plot::flat(&today);
+    for series in &mut flat_today.series {
+        // The record identity is today's own: every mark names its subject and source row.
+        assert_eq!(series.records.len(), series.points.len());
+        assert!(series
+            .records
+            .iter()
+            .all(|r| r.subject.as_deref() == Some(subject.as_str())));
+        series.records.clear();
+    }
+    assert_eq!(mantra_plot::flat(&migrated), flat_today);
 }

@@ -51,6 +51,129 @@ def grid_simulations(binary, scratch):
     return single, q12h
 
 
+GEOMETRY_PROBES = {
+    "schema_version": "mantra.geometry-request/v1alpha2",
+    "information_kind": "population_laplace_nll_observed_hessian",
+    "finite_difference_step": 1e-4, "rank_relative_tolerance": 1e-10, "ill_condition_threshold": 1e8,
+    "fixed_chart_radius": 0.1, "information_distance": 1.0,
+    "information_scaled_chart_radius_cap": 0.5, "weak_direction_count": 2,
+    "profile_probes": {"points_per_side": 3},
+}
+
+
+def analysis_inputs(binary, scratch):
+    """The artifacts the random-effect, slice and sensitivity views read, made in scratch from
+    committed fixtures: a SHASH diagnostics report of the skewed-eta fit, base fits of the weight
+    and sex populations (bundles holding their diagnostics and events), a profile over log CL and a
+    held two-axis exploration,
+    a geometry report with profile probes at the basic fit, and both sensitivity targets."""
+    out = {}
+    transforms = "validation/random_effect_transforms"
+    out["shash"] = scratch / "shash_diagnostics.json"
+    run(binary, "diagnostics", f"{transforms}/reports/shash_skew_only.identity.fitted.model.json",
+        f"{transforms}/fixtures/shash_skew_only.events.json", "--enable-shash", "--output", str(out["shash"]))
+    for name, model, events in [
+        ("weight", "validation/covariates/fixtures/initial_naive.model.json",
+         "validation/covariates/fixtures/population.events.json"),
+        ("sex", "validation/categorical_covariates/fixtures/initial_sex_naive_ocl.model.json",
+         "validation/categorical_covariates/fixtures/population_sex.events.json"),
+    ]:
+        out[name] = scratch / f"{name}_fit"
+        run(binary, "fit", model, events, "--bundle", str(out[name]))
+    # Occasion-level kappas at the committed occasion fit (150 subject-occasions), detail kept.
+    occasion = json.loads(Path("validation/iov_lumped_eta/fixtures/initial_occasion.model.json").read_text())
+    occasion["scientific_model"] = json.loads(
+        Path("validation/iov_lumped_eta/reports/fit_occasion.json").read_text())["model"]
+    fitted_occasion = scratch / "occasion_fitted.model.json"
+    fitted_occasion.write_bytes(json.dumps(occasion).encode())
+    detail = scratch / "occasion_detail.request.json"
+    detail.write_bytes(json.dumps({"schema_version": "mantra.occasion-diagnostics-request/v1alpha1",
+                                   "include_subject_detail": True}).encode())
+    out["kappa"] = scratch / "kappa_diagnostics.json"
+    run(binary, "diagnostics", str(fitted_occasion), "validation/iov_lumped_eta/fixtures/population.events.json",
+        "--occasion-diagnostics-request", str(detail), "--output", str(out["kappa"]))
+    # Group-level kappas: the two-site group design repeated over 24 sites, its observations
+    # simulated from the group model (seed 87), diagnosed at the model's values, detail kept.
+    design = json.loads(Path("fixtures/one_compartment_iv_bolus_group_iov.events.json").read_text())
+    template = [r for r in design["records"] if r["subject"] in ("g0s0", "g0s1")]
+    sites = [f"S{i:02d}" for i in range(24)]
+    records, row = [], 0
+    for i, site in enumerate(sites):
+        for k, subject in enumerate(["g0s0", "g0s1"]):
+            for r in (dict(x) for x in template if x["subject"] == subject):
+                r["subject"], r["source_row"] = f"site{i:02d}-{k}", row
+                row += 1
+                if r["kind"] == "covariate_value":
+                    r["value"] = site
+                records.append(r)
+    design["records"] = records
+    design["covariates"][0]["value"]["levels"] = sites
+    group_model = "fixtures/one_compartment_iv_bolus_group_only.model.json"
+    sites_events = scratch / "sites.events.json"
+    sites_events.write_bytes(json.dumps(design).encode())
+    simulated = scratch / "sites.simulation.json"
+    run(binary, "simulate", group_model, str(sites_events), "--replicates", "1", "--seed", "87",
+        "--output", str(simulated))
+    values = {(r["subject"], r["source_row"]): r.get("simulated_observation")
+              for r in json.loads(simulated.read_text())["records"]}
+    for r in design["records"]:
+        if r["kind"] == "observation" and values.get((r["subject"], r["source_row"])) is not None:
+            r["value"] = values[(r["subject"], r["source_row"])]
+    sites_events.write_bytes(json.dumps(design).encode())
+    group_detail = scratch / "group_detail.request.json"
+    group_detail.write_bytes(json.dumps({"schema_version": "mantra.group-diagnostics-request/v1alpha1",
+                                         "include_group_detail": True}).encode())
+    out["group"] = scratch / "group_diagnostics.json"
+    run(binary, "diagnostics", group_model, str(sites_events), "--group-diagnostics-request",
+        str(group_detail), "--output", str(out["group"]))
+    explore = "validation/explore/fixtures"
+    for name, request in [("profile", "cl_profile"), ("two_axis", "two_axis_held")]:
+        out[name] = scratch / name
+        run(binary, "explore", f"{explore}/simple.model.json", f"{explore}/simple.events.json",
+            f"{explore}/{request}.request.json", "--bundle", str(out[name]))
+    fit = scratch / "basic_fit.json"
+    run(binary, "fit", "validation/basic/fixtures/simple_initial.model.json",
+        "validation/basic/fixtures/simple_population.events.json", "--output", str(fit))
+    package = json.loads(Path("validation/basic/fixtures/simple_initial.model.json").read_text())
+    package["scientific_model"] = json.loads(fit.read_text())["model"]
+    fitted = scratch / "basic_fitted.model.json"
+    fitted.write_bytes(json.dumps(package).encode())
+    request = scratch / "probes.request.json"
+    request.write_bytes(json.dumps(GEOMETRY_PROBES).encode())
+    out["geometry"] = scratch / "geometry.json"
+    run(binary, "geometry", str(fitted), "validation/basic/fixtures/simple_population.events.json",
+        "--request", str(request), "--output", str(out["geometry"]))
+    for target in ["metrics", "trajectory"]:
+        out[f"sensitivity_{target}"] = scratch / f"sensitivity_{target}.json"
+        run(binary, "explore-sensitivity", f"{explore}/simple.model.json", f"{explore}/simple.events.json",
+            f"{explore}/sensitivity_{target}.request.json", "--output", str(out[f"sensitivity_{target}"]))
+    return out
+
+
+def analysis_views(inputs):
+    """The close-out views of issue #87: the random effects against their prior, records of two
+    endpoints in panels, a project comparison, geometry slices and spectra, sensitivities."""
+    i = {k: str(v) for k, v in inputs.items()}
+    store = "validation/project/fixtures/store"
+    return [
+        ("random_effects", ["random-effects", i["shash"]]),
+        ("random_effects_qq", ["random-effects", i["shash"], "--view", "qq", "--layout", "overlay"]),
+        ("random_effects_weight", ["random-effects", i["weight"], "--view", "covariate", "--covariate", "WT"]),
+        ("random_effects_sex", ["random-effects", i["sex"], "--view", "covariate", "--covariate", "SEX"]),
+        ("random_effects_kappa", ["random-effects", i["kappa"], "--level", "occasion"]),
+        ("random_effects_group", ["random-effects", i["group"], "--level", "group", "--view", "qq"]),
+        ("residuals_by_endpoint", ["residuals", "validation/multi_endpoint/reports/diagnostics.json"]),
+        ("comparison_estimates", ["comparison", "--project", store, "compared"]),
+        ("comparison_subjects", ["comparison", "--project", store, "compared", "--view", "subjects"]),
+        ("profile_slice", ["slice", i["profile"]]),
+        ("surface_slice", ["slice", i["two_axis"]]),
+        ("geometry_spectrum", ["spectrum", i["geometry"]]),
+        ("geometry_probes", ["slice", i["geometry"]]),
+        ("sensitivity_trajectory", ["sensitivity", i["sensitivity_trajectory"]]),
+        ("sensitivity_tornado", ["sensitivity", i["sensitivity_metrics"], "--view", "tornado", "--metric", "auc"]),
+    ]
+
+
 def ridgelines(single, q12h):
     common = ["--time-unit", "h", "--unit", "mg/L", "--overlap", "4", "--points", "96"]
     pair = ["--source", f"first dose={q12h}", "--source", f"steady state={q12h}",
@@ -250,6 +373,71 @@ def variants(binary, root, layer, scratch):
     return out
 
 
+# Figures of several panels with notes need a larger page than the default 720 x 480.
+SIZES = {
+    "geometry_probes": ["--width", "900", "--height", "760"],
+    "random_effects": ["--width", "900", "--height", "520"],
+    "random_effects_weight": ["--width", "900", "--height", "520"],
+    "random_effects_sex": ["--width", "900", "--height", "520"],
+    "residuals_by_endpoint": ["--width", "900", "--height", "520"],
+}
+
+LABEL_FIGURES = ["forest", "correlation", "random_effects"]
+
+
+def display_labels(binary, root, layer, scratch):
+    """Each figure drawn under the `greek` display labels (and their ASCII form): what was
+    substituted, that the drawing shows it and never the exact id, and that the figure's digest
+    and the metadata's provenance are the exact figure's."""
+    out = []
+    for figure in LABEL_FIGURES:
+        spec = str((layer / "figures" / f"{figure}.figure.json").relative_to(root))
+        plain_path = scratch / f"labels-plain-{figure}.svg"
+        size = SIZES.get(figure, [])
+        plain = json.loads(run(binary, "plot", "render", spec, *size, "--format", "svg", "--output", str(plain_path)))
+        for patch in ["greek_labels", "ascii_labels"]:
+            patch_path = str((layer / "fixtures" / "themes" / f"{patch}.json").relative_to(root))
+            svg_path = scratch / f"labels-{patch}-{figure}.svg"
+            record = json.loads(run(binary, "plot", "render", spec, *size, "--format", "svg", "--theme-patch",
+                                    patch_path, "--output", str(svg_path)))
+            if patch == "greek_labels":
+                run(binary, "plot", "render", spec, *size, "--format", "png", "--theme-patch", patch_path,
+                    "--output", str(layer / "assets" / f"labels_{figure}.png"))
+            svg = svg_path.read_bytes()
+            text = svg.decode()
+            start = text.index('<metadata id="mantra-provenance">')
+            body = text[:start] + text[text.index("</metadata>", start):]
+            metadata = svg_metadata(svg)
+            applied = record.get("display_labels", [])
+            out.append({
+                "figure": figure,
+                "patch": patch,
+                "substitutions": [{"exact": a["exact"], "shown": a["shown"]} for a in applied],
+                "shown_drawn": all(f">{svg_escape(a['shown'])}<" in body or svg_escape(a["shown"]) in body
+                                   for a in applied),
+                "exact_drawn": [a["exact"] for a in applied if f">{svg_escape(a['exact'])}<" in body],
+                "figure_digest_unchanged": record["figure_digest"] == plain["figure_digest"],
+                "metadata_lists_them": len(metadata.get("display_labels", [])) == len(applied),
+                "metadata_provenance_exact": metadata["provenance"] == svg_metadata(plain_path.read_bytes())["provenance"],
+            })
+    return out
+
+
+def label_failures(entries):
+    failures = []
+    for e in entries:
+        where = f"labels {e['figure']} {e['patch']}"
+        if not e["substitutions"]:
+            failures.append(f"{where}: no id was substituted")
+        if not e["shown_drawn"]:
+            failures.append(f"{where}: a substitution is not drawn")
+        if e["exact_drawn"]:
+            failures.append(f"{where}: exact ids still drawn: {e['exact_drawn']}")
+        if not (e["figure_digest_unchanged"] and e["metadata_lists_them"] and e["metadata_provenance_exact"]):
+            failures.append(f"{where}: the figure, its metadata or its provenance is not the exact one")
+    return failures
+
+
 def variant_failures(theme_variants):
     failures = []
     digests = {v["name"]: {r["theme_digest"] for r in v["renders"]} for v in theme_variants}
@@ -297,7 +485,8 @@ def main():
     with tempfile.TemporaryDirectory() as scratch:
         scratch = Path(scratch)
         single, q12h = grid_simulations(binary, scratch)
-        for name, command in builds(root) + ridgelines(single, q12h):
+        inputs = analysis_inputs(binary, scratch)
+        for name, command in builds(root) + ridgelines(single, q12h) + analysis_views(inputs):
             # A ridgeline's figure is large; it is kept beside its gridded simulation in scratch.
             figure_dir = scratch if name.startswith("ridgeline") else layer / "figures"
             figure_path = figure_dir / f"{name}.figure.json"
@@ -310,7 +499,7 @@ def main():
                 for fmt in ["svg", "png"]:
                     first = scratch / f"{name}-{theme}-1.{fmt}"
                     second = scratch / f"{name}-{theme}-2.{fmt}"
-                    size = ["--width", "720", "--height", "860"] if name.startswith("ridgeline") else []
+                    size = ["--width", "720", "--height", "860"] if name.startswith("ridgeline") else SIZES.get(name, [])
                     record = json.loads(run(binary, "plot", "render", spec, *size,
                                             "--format", fmt, "--theme", theme, "--output", str(first)))
                     run(binary, "plot", "render", spec, *size,
@@ -336,7 +525,7 @@ def main():
                 for table in figure.get("tables", [])
                 if table["id"] in drawn and table["columns"]
             )
-            shown = [c.replace(str(scratch) + "/", "<grid simulation>/") for c in command]
+            shown = [c.replace(str(scratch) + "/", "<scratch>/") for c in command]
             figures.append({
                 "name": name,
                 "command": "mantra plot " + " ".join(shown),
@@ -386,6 +575,7 @@ def main():
                 "identical": identical,
             })
         theme_variants = variants(binary, root, layer, scratch)
+        labels = display_labels(binary, root, layer, scratch)
         # The v1alpha1 fixture, read through the migration.
         old = "validation/project/fixtures/plot_spec_event_timeline.v1alpha1.json"
         migrated_path = scratch / "migrated.json"
@@ -406,6 +596,7 @@ def main():
         "themes": THEMES,
         "catalog": catalog,
         "theme_variants": theme_variants,
+        "display_labels": labels,
         "accessibility": accessibility(binary),
     }
     evidence_provenance.stamp(report, root)
@@ -430,6 +621,7 @@ def main():
         if a["cvd_minimum_delta_e"] is not None and a["cvd_minimum_delta_e"] < 15.0:
             failures.append(f"theme {a['theme']}: palette colours closer than ΔE 15 under simulated CVD")
     failures += variant_failures(theme_variants)
+    failures += label_failures(labels)
     if not report["migration"]["valid"] or report["migration"]["migrated_schema_version"] != "mantra.plot-spec/v1alpha2":
         failures.append("the v1alpha1 fixture does not migrate")
     (layer / "reports" / "plotting.json").write_bytes((json.dumps(report, indent=2, sort_keys=True) + "\n").encode())

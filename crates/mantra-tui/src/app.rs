@@ -194,12 +194,7 @@ impl ComparisonState {
     /// The mark of an attempt in this comparison: `A` for the reference, then `B`, `C`, ...
     /// in the order the candidates were named, every standing counted.
     pub fn letter_of(&self, attempt_id: &str) -> Option<char> {
-        let position = self
-            .comparison
-            .candidates
-            .iter()
-            .position(|c| c.attempt_id == attempt_id)?;
-        char::from_u32('A' as u32 + position as u32)
+        plot::project_comparison::letter_of(&self.comparison, attempt_id)
     }
 
     /// The attempt marked with `letter`, where one is.
@@ -614,148 +609,12 @@ impl App {
     /// the table shows.
     fn comparison_figure(&self, view: CompareView) -> Option<Figure> {
         let state = self.comparison.as_ref()?;
-        let comparison = &state.comparison;
-        let reference = &comparison.results[0];
-        let candidate = state.candidate_result();
-        let named = |result: &CandidateResult| -> String {
-            match state.letter_of(&result.attempt_id) {
-                Some(letter) => format!("{letter} {}", result.attempt_id),
-                None => result.attempt_id.clone(),
-            }
+        let view = match view {
+            CompareView::Estimates => plot::project_comparison::ComparisonView::Estimates,
+            CompareView::Spectrum => plot::project_comparison::ComparisonView::Spectrum,
+            CompareView::Subjects => plot::project_comparison::ComparisonView::Subjects,
         };
-        let mut spec = match view {
-            CompareView::Estimates => {
-                let candidates = &comparison.results[1..];
-                let point =
-                    |p: &project::comparison::ParameterEstimate| plot::comparison::EstimatePoint {
-                        estimate: p.estimate,
-                        standard_deviation: p.standard_deviation,
-                        interval: p.interval.as_ref().map(|i| (i.lower, i.upper)),
-                    };
-                let rows: Vec<plot::comparison::EstimateRow> = reference
-                    .parameters
-                    .iter()
-                    .map(|p| plot::comparison::EstimateRow {
-                        parameter: p.id.clone(),
-                        reference: point(p),
-                        candidates: candidates
-                            .iter()
-                            .map(|c| c.parameters.iter().find(|q| q.id == p.id).map(point))
-                            .collect(),
-                    })
-                    .collect();
-                let interval_definition = comparison
-                    .results
-                    .iter()
-                    .flat_map(|r| r.parameters.iter())
-                    .find_map(|p| p.interval.as_ref().map(|i| i.definition.clone()));
-                // The metric the standard deviations come from: its operator where every
-                // report states the same one, else each report's own.
-                let metrics: BTreeSet<String> = comparison
-                    .results
-                    .iter()
-                    .filter_map(|r| r.spectrum.as_ref())
-                    .map(|s| s.operator.clone())
-                    .collect();
-                let standard_deviation_definition = match metrics.len() {
-                    0 => None,
-                    1 => metrics.iter().next().cloned(),
-                    _ => Some("each report's own metric".to_string()),
-                };
-                let names: Vec<String> = candidates.iter().map(named).collect();
-                let mut spec = plot::comparison::estimate_differences(
-                    &named(reference),
-                    &names.iter().map(String::as_str).collect::<Vec<_>>(),
-                    &rows,
-                    interval_definition.as_deref(),
-                    standard_deviation_definition.as_deref(),
-                );
-                if let UncertaintyVerdict::Incompatible { .. }
-                | UncertaintyVerdict::Unavailable { .. } = &comparison.uncertainty
-                {
-                    spec.notes.insert(
-                        0,
-                        format!(
-                            "uncertainty {}",
-                            match &comparison.uncertainty {
-                                UncertaintyVerdict::Incompatible { .. } => "not commensurate",
-                                _ => "unavailable",
-                            }
-                        ),
-                    );
-                }
-                spec
-            }
-            CompareView::Spectrum => {
-                let runs: Vec<plot::comparison::SpectrumRun> = comparison
-                    .results
-                    .iter()
-                    .filter_map(|r| {
-                        let s = r.spectrum.as_ref()?;
-                        Some(plot::comparison::SpectrumRun {
-                            name: named(r),
-                            operator: s.operator.clone(),
-                            chart: s.chart.clone(),
-                            eigenvalues: s.eigenvalues.clone(),
-                            rank_tolerance: s.rank_tolerance,
-                            outcome: s.outcome.clone(),
-                        })
-                    })
-                    .collect();
-                let mut spec = plot::comparison::information_spectrum(
-                    &runs,
-                    project::comparison::NULL_EIGENVALUE_RELATIVE_TOLERANCE,
-                );
-                if runs.is_empty() {
-                    spec.notes
-                        .push("no uncertainty report with a metric spectrum".into());
-                }
-                spec
-            }
-            CompareView::Subjects => {
-                let candidate_id = candidate.map(|c| c.attempt_id.as_str()).unwrap_or("none");
-                let rows: Vec<plot::comparison::SubjectDifferenceRow> =
-                    views::compare::subject_rows(
-                        comparison,
-                        candidate_id,
-                        state.candidate_letter(),
-                    )
-                    .into_iter()
-                    .map(|(subject, _, _, difference, status)| {
-                        plot::comparison::SubjectDifferenceRow {
-                            subject,
-                            difference,
-                            status: if status.contains("failed") {
-                                "failed".into()
-                            } else if status == "compared" {
-                                "evaluated".into()
-                            } else {
-                                status
-                            },
-                        }
-                    })
-                    .collect();
-                let objective = comparison
-                    .subject_differences
-                    .as_ref()
-                    .map(|d| d.objective_name.as_str())
-                    .unwrap_or(reference.objective_name.as_str());
-                let mut spec = plot::comparison::subject_term_differences(
-                    objective,
-                    &named(reference),
-                    &candidate.map(named).unwrap_or_else(|| "none".into()),
-                    &rows,
-                );
-                if let RankingVerdict::Incompatible { reasons } = &comparison.ranking {
-                    spec.notes.clear();
-                    spec.notes.push("incompatible for direct comparison".into());
-                    spec.notes.extend(reasons.iter().cloned());
-                }
-                spec
-            }
-        };
-        spec.provenance.attempt_id = Some(reference.attempt_id.clone());
-        Some(spec)
+        plot::project_comparison::comparison_figure(&state.comparison, view, state.candidate).ok()
     }
 
     /// The rows of the strip and the subject of each, for the cursor and Enter.
@@ -840,7 +699,7 @@ impl App {
                         population_prediction: p
                             .source_row
                             .and_then(|row| pred.get(&(s.subject.clone(), row)).copied()),
-                        record_state: p.record_state.clone(),
+                        record_state: p.record_state,
                         source_row: p.source_row,
                         endpoint: several.then(|| format!("endpoint {}", p.endpoint + 1)),
                     })

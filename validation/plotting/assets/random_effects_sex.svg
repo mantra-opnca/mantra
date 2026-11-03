@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="520" viewBox="0 0 900 520" role="img" aria-labelledby="figure-title figure-desc" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+  <title id="figure-title">eta estimates by SEX</title>
+  <desc id="figure-desc">eta estimates by SEX. analysis random_effect_covariate. x: SEX; y: eta (empirical Bayes estimate). layers: box (quartiles) (distribution, polygon, 8 rows); box (quartiles) (distribution, line, 12 rows); beyond the whiskers (observed, point, 0 rows); estimate (observed, point, 60 rows); zero (reference, reference, 0 rows). notes: ETA_CL: n = 60; SD shrinkage 0%; SHASH score p = 0.778; ETA_CL, SHASH diagnostic: Gaussian consistent (no significant latent skewness or tail departure)</desc>
+  <metadata id="mantra-provenance"><![CDATA[{"figure_digest":"sha256:554171e85f164ecf79c3c3944436846a81d05a39c284e6835a559ff99523a084","figure_id":null,"footer":"eta estimates by SEX [random_effect_covariate] · model catcov-sex-naive-ocl f7dbf3ed5afb · run run-20261103175040-98eb","notes":["ETA_CL: n = 60; SD shrinkage 0%; SHASH score p = 0.778","ETA_CL, SHASH diagnostic: Gaussian consistent (no significant latent skewness or tail departure)"],"provenance":{"builder":{"name":"mantra-plot::random_effect_covariate","version":"0.1.0"},"bundle_id":"run-20261103175040-98eb","events_fingerprint":"1cf56de2a43582ef2fa0ff09c806be75fbd3bdb1ea3a4d4408e1d1d55064d025","model_id":"catcov-sex-naive-ocl","model_semantic_hash":"f7dbf3ed5afb91f116ac579c2cc4b03fd3a33e10ccc1672cbc304464793d3bda","run_id":"run-20261103175040-98eb","sources":[{"digest":"sha256:541666286a5a726bdec66001cf95b5372fa729502b897c69ddd2286c9fe746a3","id":"run-20261103175040-98eb","kind":"run_bundle:population_diagnostics"},{"digest":"sha256:7311ebb0f854518f4f0cd108664b1e7ab69d999e8a04131d61a4113c7f76f8fb","id":"run-20261103175040-98eb","kind":"run_bundle:events"}]},"rendered_notes":[],"renderer":{"name":"mantra-plot-render","version":"0.1.0"},"schema":"mantra.rendered-figure/v1alpha1","settings":{"dpi":192.0,"font":"DejaVu Sans","height":520.0,"width":900.0},"status":null,"theme":{"base":"light","digest":"sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4","name":"light","patches":[]}}]]></metadata>
+  <defs>
+    <clipPath id="clip-0"><rect x="67.17" y="41" width="654.7" height="377.6"/></clipPath>
+  </defs>
+  <rect x="0" y="0" width="900" height="520" fill="#FFFFFF"/>
+  <text x="14" y="27.92" font-size="15" fill="#1A1A1A" font-weight="bold">eta estimates by SEX</text>
+  <g id="panel-all" class="panel">
+    <rect x="67.17" y="41" width="654.7" height="377.6" fill="#FFFFFF"/>
+    <path d="M245.72 41 L245.72 418.6 M543.31 41 L543.31 418.6 M67.17 386.63 L721.86 386.63 M67.17 334.71 L721.86 334.71 M67.17 282.8 L721.86 282.8 M67.17 230.88 L721.86 230.88 M67.17 178.97 L721.86 178.97 M67.17 127.05 L721.86 127.05 M67.17 75.14 L721.86 75.14" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-all" class="data" clip-path="url(#clip-0)">
+      <g id="layer-l0-all" class="layer role-distribution" data-layer="l0" data-table="t0">
+        <title>box (quartiles)</title>
+        <path d="M156.44 330.59 L335 330.59 L335 204.05 L156.44 204.05 Z" fill="#0072B2" fill-opacity="0.3" stroke="#0072B2" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M454.03 239.98 L632.59 239.98 L632.59 159.37 L454.03 159.37 Z" fill="#0072B2" fill-opacity="0.3" stroke="#0072B2" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-l1-all" class="layer role-distribution" data-layer="l1" data-table="t1">
+        <title>box (quartiles)</title>
+        <path d="M156.44 275.5 L335 275.5" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M245.72 401.44 L245.72 330.59" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M245.72 204.05 L245.72 151.53" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M454.03 208.49 L632.59 208.49" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M543.31 300.99 L543.31 239.98" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M543.31 159.37 L543.31 58.16" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-l2-all" class="layer role-observed" data-layer="l2" data-table="t2">
+        <title>beyond the whiskers</title>
+      </g>
+      <g id="layer-l3-all" class="layer role-observed" data-layer="l3" data-table="t3">
+        <title>estimate</title>
+        <path d="M275.29 335.81 L278.29 341.51 L272.29 341.51 Z" fill="#0072B2" fill-opacity="0.6" data-row="0"/>
+        <path d="M225.91 327.29 L228.91 332.99 L222.91 332.99 Z" fill="#0072B2" fill-opacity="0.6" data-row="1"/>
+        <path d="M242.5 288.53 L245.5 294.23 L239.5 294.23 Z" fill="#0072B2" fill-opacity="0.6" data-row="2"/>
+        <path d="M568.3 232.68 L571.3 238.38 L565.3 238.38 Z" fill="#0072B2" fill-opacity="0.6" data-row="3"/>
+        <path d="M552.43 256.51 L555.43 262.21 L549.43 262.21 Z" fill="#0072B2" fill-opacity="0.6" data-row="4"/>
+        <path d="M560.61 160.23 L563.61 165.93 L557.61 165.93 Z" fill="#0072B2" fill-opacity="0.6" data-row="5"/>
+        <path d="M558.08 246.23 L561.08 251.93 L555.08 251.93 Z" fill="#0072B2" fill-opacity="0.6" data-row="6"/>
+        <path d="M504.59 183.39 L507.59 189.09 L501.59 189.09 Z" fill="#0072B2" fill-opacity="0.6" data-row="7"/>
+        <path d="M590.02 150.8 L593.02 156.5 L587.02 156.5 Z" fill="#0072B2" fill-opacity="0.6" data-row="8"/>
+        <path d="M596.3 169.57 L599.3 175.27 L593.3 175.27 Z" fill="#0072B2" fill-opacity="0.6" data-row="9"/>
+        <path d="M238.6 314.52 L241.6 320.22 L235.6 320.22 Z" fill="#0072B2" fill-opacity="0.6" data-row="10"/>
+        <path d="M201.61 200.75 L204.61 206.45 L198.61 206.45 Z" fill="#0072B2" fill-opacity="0.6" data-row="11"/>
+        <path d="M506.75 297.69 L509.75 303.39 L503.75 303.39 Z" fill="#0072B2" fill-opacity="0.6" data-row="12"/>
+        <path d="M242.65 321.2 L245.65 326.9 L239.65 326.9 Z" fill="#0072B2" fill-opacity="0.6" data-row="13"/>
+        <path d="M529.68 273.66 L532.68 279.36 L526.68 279.36 Z" fill="#0072B2" fill-opacity="0.6" data-row="14"/>
+        <path d="M306.35 184.59 L309.35 190.29 L303.35 190.29 Z" fill="#0072B2" fill-opacity="0.6" data-row="15"/>
+        <path d="M191.67 186.85 L194.67 192.55 L188.67 192.55 Z" fill="#0072B2" fill-opacity="0.6" data-row="16"/>
+        <path d="M596.78 240.68 L599.78 246.38 L593.78 246.38 Z" fill="#0072B2" fill-opacity="0.6" data-row="17"/>
+        <path d="M541.45 282.9 L544.45 288.6 L538.45 288.6 Z" fill="#0072B2" fill-opacity="0.6" data-row="18"/>
+        <path d="M537.4 223.15 L540.4 228.85 L534.4 228.85 Z" fill="#0072B2" fill-opacity="0.6" data-row="19"/>
+        <path d="M183.17 249.92 L186.17 255.62 L180.17 255.62 Z" fill="#0072B2" fill-opacity="0.6" data-row="20"/>
+        <path d="M550.42 219.58 L553.42 225.28 L547.42 225.28 Z" fill="#0072B2" fill-opacity="0.6" data-row="21"/>
+        <path d="M473.97 54.86 L476.97 60.56 L470.97 60.56 Z" fill="#0072B2" fill-opacity="0.6" data-row="22"/>
+        <path d="M272.64 307.44 L275.64 313.14 L269.64 313.14 Z" fill="#0072B2" fill-opacity="0.6" data-row="23"/>
+        <path d="M487.17 157.63 L490.17 163.33 L484.17 163.33 Z" fill="#0072B2" fill-opacity="0.6" data-row="24"/>
+        <path d="M556.6 252.83 L559.6 258.53 L553.6 258.53 Z" fill="#0072B2" fill-opacity="0.6" data-row="25"/>
+        <path d="M509.17 198.88 L512.17 204.58 L506.17 204.58 Z" fill="#0072B2" fill-opacity="0.6" data-row="26"/>
+        <path d="M527.65 205.19 L530.65 210.89 L524.65 210.89 Z" fill="#0072B2" fill-opacity="0.6" data-row="27"/>
+        <path d="M606.68 109.16 L609.68 114.86 L603.68 114.86 Z" fill="#0072B2" fill-opacity="0.6" data-row="28"/>
+        <path d="M495.68 207.4 L498.68 213.1 L492.68 213.1 Z" fill="#0072B2" fill-opacity="0.6" data-row="29"/>
+        <path d="M214.11 369.59 L217.11 375.29 L211.11 375.29 Z" fill="#0072B2" fill-opacity="0.6" data-row="30"/>
+        <path d="M217.02 190.04 L220.02 195.74 L214.02 195.74 Z" fill="#0072B2" fill-opacity="0.6" data-row="31"/>
+        <path d="M496.08 205.55 L499.08 211.25 L493.08 211.25 Z" fill="#0072B2" fill-opacity="0.6" data-row="32"/>
+        <path d="M501.13 196.53 L504.13 202.23 L498.13 202.23 Z" fill="#0072B2" fill-opacity="0.6" data-row="33"/>
+        <path d="M211.17 363.08 L214.17 368.78 L208.17 368.78 Z" fill="#0072B2" fill-opacity="0.6" data-row="34"/>
+        <path d="M599.09 230.51 L602.09 236.21 L596.09 236.21 Z" fill="#0072B2" fill-opacity="0.6" data-row="35"/>
+        <path d="M284.03 224.67 L287.03 230.37 L281.03 230.37 Z" fill="#0072B2" fill-opacity="0.6" data-row="36"/>
+        <path d="M490.36 209.55 L493.36 215.25 L487.36 215.25 Z" fill="#0072B2" fill-opacity="0.6" data-row="37"/>
+        <path d="M605.12 154.5 L608.12 160.2 L602.12 160.2 Z" fill="#0072B2" fill-opacity="0.6" data-row="38"/>
+        <path d="M204.96 317.61 L207.96 323.31 L201.96 323.31 Z" fill="#0072B2" fill-opacity="0.6" data-row="39"/>
+        <path d="M248.57 249.28 L251.57 254.98 L245.57 254.98 Z" fill="#0072B2" fill-opacity="0.6" data-row="40"/>
+        <path d="M264.22 381.2 L267.22 386.9 L261.22 386.9 Z" fill="#0072B2" fill-opacity="0.6" data-row="41"/>
+        <path d="M489.73 206.56 L492.73 212.26 L486.73 212.26 Z" fill="#0072B2" fill-opacity="0.6" data-row="42"/>
+        <path d="M229.45 148.23 L232.45 153.93 L226.45 153.93 Z" fill="#0072B2" fill-opacity="0.6" data-row="43"/>
+        <path d="M590.95 197.21 L593.95 202.91 L587.95 202.91 Z" fill="#0072B2" fill-opacity="0.6" data-row="44"/>
+        <path d="M566.29 274.09 L569.29 279.79 L563.29 279.79 Z" fill="#0072B2" fill-opacity="0.6" data-row="45"/>
+        <path d="M238.2 160.38 L241.2 166.08 L235.2 166.08 Z" fill="#0072B2" fill-opacity="0.6" data-row="46"/>
+        <path d="M209.91 199.34 L212.91 205.04 L206.91 205.04 Z" fill="#0072B2" fill-opacity="0.6" data-row="47"/>
+        <path d="M555.97 294.18 L558.97 299.88 L552.97 299.88 Z" fill="#0072B2" fill-opacity="0.6" data-row="48"/>
+        <path d="M249.1 398.14 L252.1 403.84 L246.1 403.84 Z" fill="#0072B2" fill-opacity="0.6" data-row="49"/>
+        <path d="M190.14 272.2 L193.14 277.9 L187.14 277.9 Z" fill="#0072B2" fill-opacity="0.6" data-row="50"/>
+        <path d="M268.26 335.59 L271.26 341.29 L265.26 341.29 Z" fill="#0072B2" fill-opacity="0.6" data-row="51"/>
+        <path d="M530.48 109.26 L533.48 114.96 L527.48 114.96 Z" fill="#0072B2" fill-opacity="0.6" data-row="52"/>
+        <path d="M580.61 75.25 L583.61 80.95 L577.61 80.95 Z" fill="#0072B2" fill-opacity="0.6" data-row="53"/>
+        <path d="M265.2 240.84 L268.2 246.54 L262.2 246.54 Z" fill="#0072B2" fill-opacity="0.6" data-row="54"/>
+        <path d="M502.17 100.86 L505.17 106.56 L499.17 106.56 Z" fill="#0072B2" fill-opacity="0.6" data-row="55"/>
+        <path d="M533.64 119.16 L536.64 124.86 L530.64 124.86 Z" fill="#0072B2" fill-opacity="0.6" data-row="56"/>
+        <path d="M582.02 199.82 L585.02 205.52 L579.02 205.52 Z" fill="#0072B2" fill-opacity="0.6" data-row="57"/>
+        <path d="M294.66 209.24 L297.66 214.94 L291.66 214.94 Z" fill="#0072B2" fill-opacity="0.6" data-row="58"/>
+        <path d="M518.51 149.58 L521.51 155.28 L515.51 155.28 Z" fill="#0072B2" fill-opacity="0.6" data-row="59"/>
+      </g>
+      <path d="M67.17 230.88 L721.86 230.88" fill="none" stroke="#5A5A5A" stroke-width="1" stroke-dasharray="1 2" stroke-linejoin="round" stroke-linecap="butt"/>
+    </g>
+    <path d="M67.17 41 L67.17 418.6 L721.86 418.6" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="245.72" y="433.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">F</text>
+    <text x="543.31" y="433.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">M</text>
+    <text x="60.17" y="390.04" font-size="10.5" fill="#1A1A1A" text-anchor="end">-0.75</text>
+    <text x="60.17" y="338.12" font-size="10.5" fill="#1A1A1A" text-anchor="end">-0.50</text>
+    <text x="60.17" y="286.21" font-size="10.5" fill="#1A1A1A" text-anchor="end">-0.25</text>
+    <text x="60.17" y="234.29" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="60.17" y="182.38" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.25</text>
+    <text x="60.17" y="130.46" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.50</text>
+    <text x="60.17" y="78.55" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.75</text>
+    <path d="M245.72 418.6 L245.72 422.6 M543.31 418.6 L543.31 422.6 M63.17 386.63 L67.17 386.63 M63.17 334.71 L67.17 334.71 M63.17 282.8 L67.17 282.8 M63.17 230.88 L67.17 230.88 M63.17 178.97 L67.17 178.97 M63.17 127.05 L67.17 127.05 M63.17 75.14 L67.17 75.14" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+  </g>
+  <text x="394.52" y="451.39" font-size="12" fill="#1A1A1A" text-anchor="middle">SEX</text>
+  <text x="25.14" y="229.8" font-size="12" fill="#1A1A1A" text-anchor="middle" transform="rotate(-90 25.14 229.8)">eta (empirical Bayes estimate)</text>
+  <g id="legend" class="legend">
+    <title>legend</title>
+    <path d="M 744.86 47.64 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#0072B2"/>
+    <text x="763.86" y="51.21" font-size="11" fill="#1A1A1A">box (quartiles)</text>
+    <path d="M 744.86 66.34 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="763.86" y="69.91" font-size="11" fill="#1A1A1A">beyond the whiskers</text>
+    <path d="M747.86 81.74 L750.86 87.44 L744.86 87.44 Z" fill="#0072B2" fill-opacity="0.6"/>
+    <text x="763.86" y="88.61" font-size="11" fill="#1A1A1A">estimate</text>
+  </g>
+  <g id="notes" class="notes">
+    <title>notes</title>
+    <text x="14" y="470.73" font-size="10" fill="#555555">ETA_CL: n = 60; SD shrinkage 0%; SHASH score p = 0.778</text>
+    <text x="14" y="484.23" font-size="10" fill="#555555">ETA_CL, SHASH diagnostic: Gaussian consistent (no significant latent skewness or tail departure)</text>
+  </g>
+  <g id="footer" class="footer">
+    <title>figure provenance</title>
+    <text x="14" y="502.2" font-size="9" fill="#555555">eta estimates by SEX [random_effect_covariate] · model catcov-sex-naive-ocl f7dbf3ed5afb · run run-20261103175040-98eb</text>
+  </g>
+</svg>

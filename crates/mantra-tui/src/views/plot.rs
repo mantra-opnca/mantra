@@ -38,10 +38,11 @@ pub struct CursorPoint {
     pub x: f64,
     pub y: f64,
     pub label: Option<String>,
-    /// The record's subject and source row, where the point's label names them
-    /// (`<subject> row N`; a timeline or trace label without a subject gives `None`).
+    /// The record's subject, source row and endpoint, from the figure's record identity (a
+    /// v1alpha1 document, which has none, from its label `<subject> row N`).
     pub subject: Option<String>,
     pub source_row: Option<u64>,
+    pub endpoint: Option<String>,
 }
 
 fn role_color(role: SeriesRole, theme: &Theme) -> Color {
@@ -239,7 +240,8 @@ pub fn cursor_count(spec: &PlotSpec, window: Option<(f64, f64)>) -> usize {
     cursor_points(spec, window).len()
 }
 
-/// The subject and source row a point's label names: the builders write `<subject> row N`.
+/// The subject and source row a v1alpha1 point's label names (`<subject> row N`): read only for
+/// a document that carries no record identity.
 pub fn record_of(label: &str) -> Option<(Option<String>, u64)> {
     let (head, number) = label.trim_end().rsplit_once(' ')?;
     let subject = head.strip_suffix("row")?.trim_end();
@@ -261,14 +263,25 @@ pub fn cursor_point(
     let series = &spec.series[s];
     let point = series.points[k];
     let label = series.labels.get(k).cloned();
-    let record = label.as_deref().and_then(record_of);
+    let (subject, source_row, endpoint) = match series.records.get(k) {
+        Some(r) => (r.subject.clone(), r.source_row, r.endpoint.clone()),
+        None => {
+            let record = label.as_deref().and_then(record_of);
+            (
+                record.as_ref().and_then(|(subject, _)| subject.clone()),
+                record.map(|(_, row)| row),
+                None,
+            )
+        }
+    };
     Some(CursorPoint {
         series: series.name.clone(),
         role: series.role,
         x: point.x,
         y: point.y,
-        subject: record.as_ref().and_then(|(subject, _)| subject.clone()),
-        source_row: record.map(|(_, row)| row),
+        subject,
+        source_row,
+        endpoint,
         label,
     })
 }
@@ -280,7 +293,11 @@ pub fn cursor_for_row(
     source_row: u64,
 ) -> Option<usize> {
     cursor_points(spec, window).iter().position(|&(s, k)| {
-        spec.series[s].labels.get(k).and_then(|l| source_row_of(l)) == Some(source_row)
+        let series = &spec.series[s];
+        match series.records.get(k) {
+            Some(r) => r.source_row == Some(source_row),
+            None => series.labels.get(k).and_then(|l| source_row_of(l)) == Some(source_row),
+        }
     })
 }
 

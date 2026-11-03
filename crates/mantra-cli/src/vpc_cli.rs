@@ -252,10 +252,7 @@ pub(crate) fn run(ctx: &Ctx<'_>, args: VpcArgs) -> Result<()> {
     if let Some(id) = simulation.bundle_id {
         summary.sources.insert("simulation_bundle".into(), id);
     }
-    summary.notes.push(uncertainty_label(
-        simulation.parameter_uncertainty,
-        "the fitted estimates",
-    ));
+    summary.notes.push(label);
     ctx.write_json(&summary, args.output.as_deref())
 }
 

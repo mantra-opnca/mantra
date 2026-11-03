@@ -2,19 +2,9 @@
 //! template predictions against time, by subject and replicate, each record state in its own
 //! series, failures counted in the notes rather than dropped.
 
-use crate::fit::role_of_state;
+use crate::fit::role_of;
 use crate::{builder, Figure, Geom, RecordIdentity, Scale, SeriesData, SeriesRole};
-use mantra_engine::{PredictionRecordState, SimulationReport};
-
-fn state_word(state: PredictionRecordState) -> &'static str {
-    match state {
-        PredictionRecordState::Observed => "observed",
-        PredictionRecordState::Censored => "censored",
-        PredictionRecordState::Aggregate => "aggregate",
-        PredictionRecordState::Missing => "missing",
-        PredictionRecordState::Excluded => "excluded",
-    }
-}
+use mantra_engine::SimulationReport;
 
 /// The subjects of a report, in first-appearance order.
 pub fn subjects(report: &SimulationReport) -> Vec<String> {
@@ -68,10 +58,7 @@ pub fn simulated_observations(
         SeriesRole::Missing,
     ] {
         let mut series = SeriesData::new(role.word(), role, Geom::Point);
-        for record in chosen
-            .clone()
-            .filter(|r| role_of_state(state_word(r.record_state)) == role)
-        {
+        for record in chosen.clone().filter(|r| role_of(r.record_state) == role) {
             match record.simulated_observation {
                 Some(y) => series.push_record(
                     record.time,
@@ -263,6 +250,7 @@ pub fn envelope(
     let (mut t, mut lo, mut mid, mut hi, mut of) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let mut sparse = Vec::new();
+    let mut without_value = 0usize;
     for endpoint in &endpoints {
         let records: Vec<_> = report
             .records
@@ -273,11 +261,9 @@ pub fn envelope(
         times.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
         times.dedup();
         for time in &times {
-            let values: Vec<f64> = records
-                .iter()
-                .filter(|r| r.time == *time)
-                .filter_map(|r| r.simulated_observation)
-                .collect();
+            let at: Vec<_> = records.iter().filter(|r| r.time == *time).collect();
+            let values: Vec<f64> = at.iter().filter_map(|r| r.simulated_observation).collect();
+            without_value += at.len() - values.len();
             if values.len() < minimum {
                 sparse.push(match endpoint {
                     Some(e) => format!("{e} at {time} ({} values)", values.len()),
@@ -304,7 +290,7 @@ pub fn envelope(
         (endpoints.len() > 1).then(|| of.iter().map(|e| e.clone().unwrap_or_default()).collect());
     let stat = crate::StatRecord {
         transform: "quantiles_by_time".into(),
-        algorithm: Some("Hyndman-Fan type 7 quantiles of the simulated observations pooled over subjects and replicates at each distinct time of each endpoint".into()),
+        algorithm: Some("Hyndman-Fan type 7 quantiles of the simulated observations pooled over subjects, replicates and record states at each distinct time of each endpoint".into()),
         parameters: std::collections::BTreeMap::from([
             ("lower".to_string(), serde_json::json!(lower)),
             ("upper".to_string(), serde_json::json!(upper)),
@@ -361,6 +347,17 @@ pub fn envelope(
         figure.notes.push(format!(
             "no envelope where fewer than {minimum} values: {}",
             sparse.join(", ")
+        ));
+    }
+    if without_value > 0 {
+        figure.notes.push(format!(
+            "{without_value} records have no simulated value and are in no quantile"
+        ));
+    }
+    let grid = report.records.iter().filter(|r| r.grid).count();
+    if grid > 0 {
+        figure.notes.push(format!(
+            "{grid} of the records are the simulation's time grid, pooled with the design's"
         ));
     }
     let failures = report.failures.len();
@@ -450,6 +447,7 @@ pub fn time_samples(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mantra_engine::PredictionRecordState;
 
     fn report() -> SimulationReport {
         let bytes = std::fs::read(concat!(

@@ -332,9 +332,15 @@ pub struct Density {
     pub non_finite: usize,
 }
 
+/// The standard normal density at `z`: the Gaussian kernel, and every normal curve a builder
+/// draws (`N(mean, sd)` at `x` is this at `(x - mean) / sd`, over `sd`).
+pub fn standard_normal_density(z: f64) -> f64 {
+    math::exp(-0.5 * z * z) / (2.0 * std::f64::consts::PI).sqrt()
+}
+
 fn kernel_value(kernel: Kernel, u: f64) -> f64 {
     match kernel {
-        Kernel::Gaussian => math::exp(-0.5 * u * u) / (2.0 * std::f64::consts::PI).sqrt(),
+        Kernel::Gaussian => standard_normal_density(u),
         Kernel::Epanechnikov => {
             if u.abs() <= 1.0 {
                 0.75 * (1.0 - u * u)

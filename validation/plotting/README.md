@@ -30,12 +30,12 @@ Regenerate with `python3 validation/scripts/plotting_evidence.py .` (part of `ju
 <!-- summary:start -->
 |  |  |
 |---|---|
-| Figures built from committed artifacts | 17 |
-| Valid against `mantra.plot-spec/v1alpha2` | 17 / 17 |
-| Renders (3 themes x SVG and PNG) | 102 |
-| Byte-identical on a second render | 102 / 102 |
-| Rendering record names the file's digest | 102 / 102 |
-| MANTRA revision | `9bdb9f1d6c` |
+| Figures built from committed artifacts | 32 |
+| Valid against `mantra.plot-spec/v1alpha2` | 32 / 32 |
+| Renders (3 themes x SVG and PNG) | 192 |
+| Byte-identical on a second render | 192 / 192 |
+| Rendering record names the file's digest | 192 / 192 |
+| MANTRA revision | a working tree based at `24ad02c232` with uncommitted changes to the code |
 <!-- summary:end -->
 
 ## Figures
@@ -61,10 +61,25 @@ replicates.
 | `correlation` | `mantra plot correlation validation/plotting/fixtures/golden_bundle` | 4 | 18 | 4 | 6/6 | 21,211 / 140,232 |
 | `spectrum` | `mantra plot spectrum validation/plotting/fixtures/golden_bundle` | 2 | 13 | 2 | 6/6 | 7,768 / 63,802 |
 | `trajectories` | `mantra plot trajectories validation/simulation/reports/oral_simulation_replicates.json --limit 40` | 1 | 120 | 0 | 6/6 | 10,226 / 139,622 |
-| `envelope` | `mantra plot envelope validation/simulation/reports/oral_simulation_replicates.json --minimum 10` | 2 | 12 | 0 | 6/6 | 6,399 / 63,246 |
-| `ridgeline` | `mantra plot ridgeline --source single dose=<grid simulation>/single_grid.json --time-unit h --unit mg/L --overlap 4 --points 96` | 1 | 9506 | 1 | 6/6 | 157,163 / 205,242 |
-| `ridgeline_first_vs_steady` | `mantra plot ridgeline --source first dose=<grid simulation>/q12h_grid.json --source steady state=<grid simulation>/q12h_grid.json --window first dose=0:12 --window steady state=96:108 --time-unit h --unit mg/L --overlap 4 --points 96` | 1 | 9604 | 1 | 6/6 | 158,468 / 359,089 |
-| `ridgeline_panels` | `mantra plot ridgeline --source first dose=<grid simulation>/q12h_grid.json --source steady state=<grid simulation>/q12h_grid.json --window first dose=0:12 --window steady state=96:108 --time-unit h --unit mg/L --overlap 4 --points 96 --panels` | 1 | 9604 | 1 | 6/6 | 160,319 / 273,472 |
+| `envelope` | `mantra plot envelope validation/simulation/reports/oral_simulation_replicates.json --minimum 10` | 2 | 12 | 1 | 6/6 | 6,643 / 65,340 |
+| `ridgeline` | `mantra plot ridgeline --source single dose=<scratch>/single_grid.json --time-unit h --unit mg/L --overlap 4 --points 96` | 1 | 9506 | 1 | 6/6 | 157,163 / 205,242 |
+| `ridgeline_first_vs_steady` | `mantra plot ridgeline --source first dose=<scratch>/q12h_grid.json --source steady state=<scratch>/q12h_grid.json --window first dose=0:12 --window steady state=96:108 --time-unit h --unit mg/L --overlap 4 --points 96` | 1 | 9604 | 1 | 6/6 | 158,468 / 359,089 |
+| `ridgeline_panels` | `mantra plot ridgeline --source first dose=<scratch>/q12h_grid.json --source steady state=<scratch>/q12h_grid.json --window first dose=0:12 --window steady state=96:108 --time-unit h --unit mg/L --overlap 4 --points 96 --layout panels` | 1 | 9604 | 1 | 6/6 | 160,319 / 273,472 |
+| `random_effects` | `mantra plot random-effects <scratch>/shash_diagnostics.json` | 7 | 837 | 3 | 6/6 | 32,505 / 110,486 |
+| `random_effects_qq` | `mantra plot random-effects <scratch>/shash_diagnostics.json --view qq --layout overlay` | 4 | 450 | 6 | 6/6 | 163,723 / 149,265 |
+| `random_effects_weight` | `mantra plot random-effects <scratch>/weight_fit --view covariate --covariate WT` | 2 | 60 | 2 | 6/6 | 17,860 / 77,691 |
+| `random_effects_sex` | `mantra plot random-effects <scratch>/sex_fit --view covariate --covariate SEX` | 5 | 80 | 2 | 6/6 | 14,773 / 66,953 |
+| `random_effects_kappa` | `mantra plot random-effects <scratch>/kappa_diagnostics.json --level occasion` | 2 | 211 | 2 | 6/6 | 12,231 / 68,687 |
+| `random_effects_group` | `mantra plot random-effects <scratch>/group_diagnostics.json --level group --view qq` | 2 | 24 | 1 | 6/6 | 11,698 / 70,670 |
+| `residuals_by_endpoint` | `mantra plot residuals validation/multi_endpoint/reports/diagnostics.json` | 2 | 213 | 1 | 6/6 | 48,129 / 105,642 |
+| `comparison_estimates` | `mantra plot comparison --project validation/project/fixtures/store compared` | 3 | 33 | 1 | 6/6 | 19,909 / 98,984 |
+| `comparison_subjects` | `mantra plot comparison --project validation/project/fixtures/store compared --view subjects` | 1 | 8 | 1 | 6/6 | 7,694 / 59,705 |
+| `profile_slice` | `mantra plot slice <scratch>/profile` | 4 | 26 | 4 | 6/6 | 10,708 / 101,207 |
+| `surface_slice` | `mantra plot slice <scratch>/two_axis` | 3 | 49 | 3 | 6/6 | 15,754 / 81,374 |
+| `geometry_spectrum` | `mantra plot spectrum <scratch>/geometry.json` | 2 | 13 | 3 | 6/6 | 11,210 / 152,028 |
+| `geometry_probes` | `mantra plot slice <scratch>/geometry.json` | 12 | 28 | 7 | 6/6 | 34,948 / 234,578 |
+| `sensitivity_trajectory` | `mantra plot sensitivity <scratch>/sensitivity_trajectory.json` | 2 | 114 | 2 | 6/6 | 9,735 / 76,479 |
+| `sensitivity_tornado` | `mantra plot sensitivity <scratch>/sensitivity_metrics.json --view tornado --metric auc` | 2 | 24 | 5 | 6/6 | 8,206 / 71,271 |
 <!-- figures:end -->
 
 ## Gallery (light theme)
@@ -137,12 +152,85 @@ replicates.
 **Simulated distribution over time** (`ridgeline_panels`)
 
 ![Simulated distribution over time](assets/ridgeline_panels.png)
+
+**Distribution of the eta estimates** (`random_effects`)
+
+![Distribution of the eta estimates](assets/random_effects.png)
+
+**QQ of the standardized eta estimates** (`random_effects_qq`)
+
+![QQ of the standardized eta estimates](assets/random_effects_qq.png)
+
+**eta estimates against WT** (`random_effects_weight`)
+
+![eta estimates against WT](assets/random_effects_weight.png)
+
+**eta estimates by SEX** (`random_effects_sex`)
+
+![eta estimates by SEX](assets/random_effects_sex.png)
+
+**Distribution of the kappa estimates** (`random_effects_kappa`)
+
+![Distribution of the kappa estimates](assets/random_effects_kappa.png)
+
+**QQ of the standardized group kappa estimates** (`random_effects_group`)
+
+![QQ of the standardized group kappa estimates](assets/random_effects_group.png)
+
+**CWRES vs time** (`residuals_by_endpoint`)
+
+![CWRES vs time](assets/residuals_by_endpoint.png)
+
+**estimates relative to A import-20261017-120000-0001** (`comparison_estimates`)
+
+![estimates relative to A import-20261017-120000-0001](assets/comparison_estimates.png)
+
+**LaplaceContinuous subject terms: B import-20261017-120000-0002 − A import-20261017-120000-0001** (`comparison_subjects`)
+
+![LaplaceContinuous subject terms: B import-20261017-120000-0002 − A import-20261017-120000-0001](assets/comparison_subjects.png)
+
+**Profile of the laplace continuous observed nll along log_CL** (`profile_slice`)
+
+![Profile of the laplace continuous observed nll along log_CL](assets/profile_slice.png)
+
+**The laplace continuous observed nll over log_CL and log_V** (`surface_slice`)
+
+![The laplace continuous observed nll over log_CL and log_V](assets/surface_slice.png)
+
+**population_laplace_nll_observed_hessian (none - exact total derivative (observed curvature) of the full laplace_nll objective at the realized data and current theta; conditional mode differentiated exactly: the conditional_nll term via the implicit function theorem, and the Laplace log-determinant term's exact curvature via third/fourth-order derivatives of the conditional objective (closed-form for any Omega-direction pair, via Omega^-1's own exact matrix-calculus derivative) composed with first- and second-order implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this quantity) · log-positive (fixed effects, residual parameters); log-cholesky (Omega)** (`geometry_spectrum`)
+
+![population_laplace_nll_observed_hessian (none - exact total derivative (observed curvature) of the full laplace_nll objective at the realized data and current theta; conditional mode differentiated exactly: the conditional_nll term via the implicit function theorem, and the Laplace log-determinant term's exact curvature via third/fourth-order derivatives of the conditional objective (closed-form for any Omega-direction pair, via Omega^-1's own exact matrix-calculus derivative) composed with first- and second-order implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this quantity) · log-positive (fixed effects, residual parameters); log-cholesky (Omega)](assets/geometry_spectrum.png)
+
+**Profile along the weak directions** (`geometry_probes`)
+
+![Profile along the weak directions](assets/geometry_probes.png)
+
+**Sensitivity of the prediction (subject simple-01)** (`sensitivity_trajectory`)
+
+![Sensitivity of the prediction (subject simple-01)](assets/sensitivity_trajectory.png)
+
+**auc value sensitivity (subject simple-01)** (`sensitivity_tornado`)
+
+![auc value sensitivity (subject simple-01)](assets/sensitivity_tornado.png)
 <!-- gallery:end -->
 
 The last three figures are time ridgelines of dense time-grid simulations (`mantra simulate
 --sample-grid`, 25 replicates of the 8-subject population every 15 minutes, written to scratch: they
 are large and reproducible from their seed): a single dose, and a twice-daily regimen's first dosing
 interval against its ninth (steady state), overlaid and in panels.
+
+The close-out views of issue #87 are made from committed fixtures in scratch (`<scratch>/` above). The
+random-effect views read a fresh SHASH diagnostics report of the 150-subject skewed-eta fit
+(`validation/random_effect_transforms`), where the score test sends ETA_CL to a SHASH fit whose density is
+drawn, and base fits without the covariate of the 60-subject weight and sex populations
+(`validation/covariates`, `validation/categorical_covariates`), whose EBEs carry the left-out effect. The
+kappa views read the occasion-level estimates of the committed occasion fit of `validation/iov_lumped_eta`
+(150 subject-occasions, against `N(0, pi)`) and the group-level estimates of the two-site group design
+repeated over 24 sites, its observations simulated from the group model (seed 87).
+`residuals_by_endpoint` is the two-endpoint diagnostics report of `validation/multi_endpoint`, an
+endpoint a panel. The comparison is the committed project's (`validation/project/fixtures/store`); the
+slices are a profile and a held two-axis exploration of the basic model and the profile probes of a
+geometry report at its fit; the sensitivities are both targets of `mantra explore-sensitivity`.
 
 ## The catalog (slice 2)
 
@@ -287,6 +375,26 @@ does not cover them.
 | ![Observations (subject simple-01) (slides)](assets/theme_slides_observations.png) | ![Estimates relative to the base model (slides)](assets/theme_slides_forest_relative.png) |
 | ![Correlation of the estimates (slides)](assets/theme_slides_tiles.png) | ![Simulated distribution over time (slides)](assets/theme_slides_ridgeline_first_vs_steady.png) |
 <!-- theme_variants:end -->
+
+## Display labels
+
+A theme's display labels (`docs/plotting.md` section 4) write an id as it is read: the `greek` rule set
+(`greek_labels.json`, and its ASCII spelling, `ascii_labels.json`, under `fixtures/themes/`) over three
+figures. The figure itself is never changed: its digest and the provenance in the SVG metadata are the
+exact figure's, and the metadata and the rendering record list every substitution.
+
+<!-- labels:start -->
+| Figure | Theme patch | Ids written otherwise | For example | Drawn as shown, kept exact in the figure and metadata |
+|---|---|---:|---|---|
+| `forest` | `greek_labels` | 8 | `SIGMA_ADD` → σ_add, `SIGMA_PROP` → σ_prop, `omega_covariance[ETA_KA,ETA_CL]` → ω(KA, CL), `omega_covariance[ETA_KA,ETA_V]` → ω(KA, V) (and 4 more) | yes |
+| `forest` | `ascii_labels` | 8 | `SIGMA_ADD` → sigma_add, `SIGMA_PROP` → sigma_prop, `omega_covariance[ETA_KA,ETA_CL]` → omega(KA, CL), `omega_covariance[ETA_KA,ETA_V]` → omega(KA, V) (and 4 more) | yes |
+| `correlation` | `greek_labels` | 8 | `SIGMA_ADD` → σ_add, `SIGMA_PROP` → σ_prop, `omega_covariance[ETA_KA,ETA_CL]` → ω(KA, CL), `omega_covariance[ETA_KA,ETA_V]` → ω(KA, V) (and 4 more) | yes |
+| `correlation` | `ascii_labels` | 8 | `SIGMA_ADD` → sigma_add, `SIGMA_PROP` → sigma_prop, `omega_covariance[ETA_KA,ETA_CL]` → omega(KA, CL), `omega_covariance[ETA_KA,ETA_V]` → omega(KA, V) (and 4 more) | yes |
+| `random_effects` | `greek_labels` | 3 | `ETA_CL` → η_CL, `ETA_KA` → η_KA, `ETA_V` → η_V | yes |
+| `random_effects` | `ascii_labels` | 3 | `ETA_CL` → eta_CL, `ETA_KA` → eta_KA, `ETA_V` → eta_V | yes |
+
+![correlation with display labels](assets/labels_correlation.png) ![forest with display labels](assets/labels_forest.png) ![random_effects with display labels](assets/labels_random_effects.png)
+<!-- labels:end -->
 
 ## Migration of a v1alpha1 figure
 

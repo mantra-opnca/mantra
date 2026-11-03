@@ -1,0 +1,586 @@
+{
+  "schema_version": "mantra.local-sensitivity-report/v1alpha1",
+  "lineage": {
+    "model_sha256": "dd5d0a17e6d7bae24d15f5eda4243a2a5673b9691777b4dff9b0a9641437aae3",
+    "events_sha256": "4205ec0acebe71c745c9585b44ebac0124232468fcd00965319b692e5fb16fcf",
+    "request_sha256": "fb6a84b20115643f33e5fe4218ac4241dd1234718048e0c5ee1d5a9ea67f8684",
+    "runtime_policy_sha256": "50271b81bc4ab969ebeb79ed0715bf3da3667b138a4ba9d8d40157942da7ba4a",
+    "engine_version": "0.1.0"
+  },
+  "anchor_kind": "model",
+  "definition": {
+    "kind": "relative"
+  },
+  "chart": "model_chart",
+  "statement": "Sensitivity of the #64 derived metric under the typical realisation, central finite difference; definition relative ((d y / d c) / y); chart each parameter's model chart coordinate (log for a positive parameter).",
+  "source": "central_finite_difference",
+  "parameters": [
+    "CL",
+    "V",
+    "Ka"
+  ],
+  "coordinate_labels": [
+    "log_CL",
+    "log_V",
+    "log_Ka"
+  ],
+  "natural_values": [
+    4.2,
+    19.0,
+    1.1
+  ],
+  "random_effects": [],
+  "trajectory_rows": [],
+  "metric_rows": [
+    {
+      "subject": "simple-01",
+      "metric": "auc",
+      "quantity": "value",
+      "status": "ok",
+      "value": 23.809523921585964,
+      "sensitivities": [
+        -1.0000000224245897,
+        2.0760140175813683e-8,
+        -1.1101519651265277e-9
+      ],
+      "error_estimate": [
+        1.6682122350175632e-9,
+        9.94759825382298e-13,
+        1.2434497817278725e-13
+      ]
+    },
+    {
+      "subject": "simple-01",
+      "metric": "cmax",
+      "quantity": "value",
+      "status": "ok",
+      "value": 3.515433533697977,
+      "sensitivities": [
+        -0.2535675767388028,
+        -0.7464324233333318,
+        0.25356757919709877
+      ],
+      "error_estimate": [
+        8.381702924313098e-10,
+        7.66059401099047e-10,
+        1.2021985074106567e-9
+      ]
+    },
+    {
+      "subject": "simple-01",
+      "metric": "tmax",
+      "quantity": "time",
+      "status": "ok",
+      "value": 1.8256652679883498,
+      "sensitivities": [
+        -0.37132837148435316,
+        0.37132837148435316,
+        -0.6235661965453128
+      ],
+      "error_estimate": [
+        0.0007239615236144618,
+        0.0007239615236144618,
+        0.002342788702666132
+      ]
+    },
+    {
+      "subject": "simple-01",
+      "metric": "tmax",
+      "quantity": "value",
+      "status": "ok",
+      "value": 3.515433533697977,
+      "sensitivities": [
+        -0.2535675767388028,
+        -0.7464324233333318,
+        0.25356757919709877
+      ],
+      "error_estimate": [
+        8.381702924313098e-10,
+        7.66059401099047e-10,
+        1.2021985074106567e-9
+      ]
+    },
+    {
+      "subject": "simple-02",
+      "metric": "auc",
+      "quantity": "value",
+      "status": "ok",
+      "value": 23.809523921585964,
+      "sensitivities": [
+        -1.0000000224245897,
+        2.0760140175813683e-8,
+        -1.1101519651265277e-9
+      ],
+      "error_estimate": [
+        1.6682122350175632e-9,
+        9.94759825382298e-13,
+        1.2434497817278725e-13
+      ]
+    },
+    {
+      "subject": "simple-02",
+      "metric": "cmax",
+      "quantity": "value",
+      "status": "ok",
+      "value": 3.515433533697977,
+      "sensitivities": [
+        -0.2535675767388028,
+        -0.7464324233333318,
+        0.25356757919709877
+      ],
+      "error_estimate": [
+        8.381702924313098e-10,
+        7.66059401099047e-10,
+        1.2021985074106567e-9
+      ]
+    },
+    {
+      "subject": "simple-02",
+      "metric": "tmax",
+      "quantity": "time",
+      "status": "ok",
+      "value": 1.8256652679883498,
+      "sensitivities": [
+        -0.37132837148435316,
+        0.37132837148435316,
+        -0.6235661965453128
+      ],
+      "error_estimate": [
+        0.0007239615236144618,
+        0.0007239615236144618,
+        0.002342788702666132
+      ]
+    },
+    {
+      "subject": "simple-02",
+      "metric": "tmax",
+      "quantity": "value",
+      "status": "ok",
+      "value": 3.515433533697977,
+      "sensitivities": [
+        -0.2535675767388028,
+        -0.7464324233333318,
+        0.25356757919709877
+      ],
+      "error_estimate": [
+        8.381702924313098e-10,
+        7.66059401099047e-10,
+        1.2021985074106567e-9
+      ]
+    },
+    {
+      "subject": "simple-03",
+      "metric": "auc",
+      "quantity": "value",
+      "status": "ok",
+      "value": 23.809523921585964,
+      "sensitivities": [
+        -1.0000000224245897,
+        2.0760140175813683e-8,
+        -1.1101519651265277e-9
+      ],
+      "error_estimate": [
+        1.6682122350175632e-9,
+        9.94759825382298e-13,
+        1.2434497817278725e-13
+      ]
+    },
+    {
+      "subject": "simple-03",
+      "metric": "cmax",
+      "quantity": "value",
+      "status": "ok",
+      "value": 3.515433533697977,
+      "sensitivities": [
+        -0.2535675767388028,
+        -0.7464324233333318,
+        0.25356757919709877
+      ],
+      "error_estimate": [
+        8.381702924313098e-10,
+        7.66059401099047e-10,
+        1.2021985074106567e-9
+      ]
+    },
+    {
+      "subject": "simple-03",
+      "metric": "tmax",
+      "quantity": "time",
+      "status": "ok",
+      "value": 1.8256652679883498,
+      "sensitivities": [
+        -0.37132837148435316,
+        0.37132837148435316,
+        -0.6235661965453128
+      ],
+      "error_estimate": [
+        0.0007239615236144618,
+        0.0007239615236144618,
+        0.002342788702666132
+      ]
+    },
+    {
+      "subject": "simple-03",
+      "metric": "tmax",
+      "quantity": "value",
+      "status": "ok",
+      "value": 3.515433533697977,
+      "sensitivities": [
+        -0.2535675767388028,
+        -0.7464324233333318,
+        0.25356757919709877
+      ],
+      "error_estimate": [
+        8.381702924313098e-10,
+        7.66059401099047e-10,
+        1.2021985074106567e-9
+      ]
+    },
+    {
+      "subject": "simple-04",
+      "metric": "auc",
+      "quantity": "value",
+      "status": "ok",
+      "value": 23.809523921585964,
+      "sensitivities": [
+        -1.0000000224245897,
+        2.0760140175813683e-8,
+        -1.1101519651265277e-9
+      ],
+      "error_estimate": [
+        1.6682122350175632e-9,
+        9.94759825382298e-13,
+        1.2434497817278725e-13
+      ]
+    },
+    {
+      "subject": "simple-04",
+      "metric": "cmax",
+      "quantity": "value",
+      "status": "ok",
+      "value": 3.515433533697977,
+      "sensitivities": [
+        -0.2535675767388028,
+        -0.7464324233333318,
+        0.25356757919709877
+      ],
+      "error_estimate": [
+        8.381702924313098e-10,
+        7.66059401099047e-10,
+        1.2021985074106567e-9
+      ]
+    },
+    {
+      "subject": "simple-04",
+      "metric": "tmax",
+      "quantity": "time",
+      "status": "ok",
+      "value": 1.8256652679883498,
+      "sensitivities": [
+        -0.37132837148435316,
+        0.37132837148435316,
+        -0.6235661965453128
+      ],
+      "error_estimate": [
+        0.0007239615236144618,
+        0.0007239615236144618,
+        0.002342788702666132
+      ]
+    },
+    {
+      "subject": "simple-04",
+      "metric": "tmax",
+      "quantity": "value",
+      "status": "ok",
+      "value": 3.515433533697977,
+      "sensitivities": [
+        -0.2535675767388028,
+        -0.7464324233333318,
+        0.25356757919709877
+      ],
+      "error_estimate": [
+        8.381702924313098e-10,
+        7.66059401099047e-10,
+        1.2021985074106567e-9
+      ]
+    },
+    {
+      "subject": "simple-05",
+      "metric": "auc",
+      "quantity": "value",
+      "status": "ok",
+      "value": 23.809523921585964,
+      "sensitivities": [
+        -1.0000000224245897,
+        2.0760140175813683e-8,
+        -1.1101519651265277e-9
+      ],
+      "error_estimate": [
+        1.6682122350175632e-9,
+        9.94759825382298e-13,
+        1.2434497817278725e-13
+      ]
+    },
+    {
+      "subject": "simple-05",
+      "metric": "cmax",
+      "quantity": "value",
+      "status": "ok",
+      "value": 3.515433533697977,
+      "sensitivities": [
+        -0.2535675767388028,
+        -0.7464324233333318,
+        0.25356757919709877
+      ],
+      "error_estimate": [
+        8.381702924313098e-10,
+        7.66059401099047e-10,
+        1.2021985074106567e-9
+      ]
+    },
+    {
+      "subject": "simple-05",
+      "metric": "tmax",
+      "quantity": "time",
+      "status": "ok",
+      "value": 1.8256652679883498,
+      "sensitivities": [
+        -0.37132837148435316,
+        0.37132837148435316,
+        -0.6235661965453128
+      ],
+      "error_estimate": [
+        0.0007239615236144618,
+        0.0007239615236144618,
+        0.002342788702666132
+      ]
+    },
+    {
+      "subject": "simple-05",
+      "metric": "tmax",
+      "quantity": "value",
+      "status": "ok",
+      "value": 3.515433533697977,
+      "sensitivities": [
+        -0.2535675767388028,
+        -0.7464324233333318,
+        0.25356757919709877
+      ],
+      "error_estimate": [
+        8.381702924313098e-10,
+        7.66059401099047e-10,
+        1.2021985074106567e-9
+      ]
+    },
+    {
+      "subject": "simple-06",
+      "metric": "auc",
+      "quantity": "value",
+      "status": "ok",
+      "value": 23.809523921585964,
+      "sensitivities": [
+        -1.0000000224245897,
+        2.0760140175813683e-8,
+        -1.1101519651265277e-9
+      ],
+      "error_estimate": [
+        1.6682122350175632e-9,
+        9.94759825382298e-13,
+        1.2434497817278725e-13
+      ]
+    },
+    {
+      "subject": "simple-06",
+      "metric": "cmax",
+      "quantity": "value",
+      "status": "ok",
+      "value": 3.515433533697977,
+      "sensitivities": [
+        -0.2535675767388028,
+        -0.7464324233333318,
+        0.25356757919709877
+      ],
+      "error_estimate": [
+        8.381702924313098e-10,
+        7.66059401099047e-10,
+        1.2021985074106567e-9
+      ]
+    },
+    {
+      "subject": "simple-06",
+      "metric": "tmax",
+      "quantity": "time",
+      "status": "ok",
+      "value": 1.8256652679883498,
+      "sensitivities": [
+        -0.37132837148435316,
+        0.37132837148435316,
+        -0.6235661965453128
+      ],
+      "error_estimate": [
+        0.0007239615236144618,
+        0.0007239615236144618,
+        0.002342788702666132
+      ]
+    },
+    {
+      "subject": "simple-06",
+      "metric": "tmax",
+      "quantity": "value",
+      "status": "ok",
+      "value": 3.515433533697977,
+      "sensitivities": [
+        -0.2535675767388028,
+        -0.7464324233333318,
+        0.25356757919709877
+      ],
+      "error_estimate": [
+        8.381702924313098e-10,
+        7.66059401099047e-10,
+        1.2021985074106567e-9
+      ]
+    },
+    {
+      "subject": "simple-07",
+      "metric": "auc",
+      "quantity": "value",
+      "status": "ok",
+      "value": 23.809523921585964,
+      "sensitivities": [
+        -1.0000000224245897,
+        2.0760140175813683e-8,
+        -1.1101519651265277e-9
+      ],
+      "error_estimate": [
+        1.6682122350175632e-9,
+        9.94759825382298e-13,
+        1.2434497817278725e-13
+      ]
+    },
+    {
+      "subject": "simple-07",
+      "metric": "cmax",
+      "quantity": "value",
+      "status": "ok",
+      "value": 3.515433533697977,
+      "sensitivities": [
+        -0.2535675767388028,
+        -0.7464324233333318,
+        0.25356757919709877
+      ],
+      "error_estimate": [
+        8.381702924313098e-10,
+        7.66059401099047e-10,
+        1.2021985074106567e-9
+      ]
+    },
+    {
+      "subject": "simple-07",
+      "metric": "tmax",
+      "quantity": "time",
+      "status": "ok",
+      "value": 1.8256652679883498,
+      "sensitivities": [
+        -0.37132837148435316,
+        0.37132837148435316,
+        -0.6235661965453128
+      ],
+      "error_estimate": [
+        0.0007239615236144618,
+        0.0007239615236144618,
+        0.002342788702666132
+      ]
+    },
+    {
+      "subject": "simple-07",
+      "metric": "tmax",
+      "quantity": "value",
+      "status": "ok",
+      "value": 3.515433533697977,
+      "sensitivities": [
+        -0.2535675767388028,
+        -0.7464324233333318,
+        0.25356757919709877
+      ],
+      "error_estimate": [
+        8.381702924313098e-10,
+        7.66059401099047e-10,
+        1.2021985074106567e-9
+      ]
+    },
+    {
+      "subject": "simple-08",
+      "metric": "auc",
+      "quantity": "value",
+      "status": "ok",
+      "value": 23.809523921585964,
+      "sensitivities": [
+        -1.0000000224245897,
+        2.0760140175813683e-8,
+        -1.1101519651265277e-9
+      ],
+      "error_estimate": [
+        1.6682122350175632e-9,
+        9.94759825382298e-13,
+        1.2434497817278725e-13
+      ]
+    },
+    {
+      "subject": "simple-08",
+      "metric": "cmax",
+      "quantity": "value",
+      "status": "ok",
+      "value": 3.515433533697977,
+      "sensitivities": [
+        -0.2535675767388028,
+        -0.7464324233333318,
+        0.25356757919709877
+      ],
+      "error_estimate": [
+        8.381702924313098e-10,
+        7.66059401099047e-10,
+        1.2021985074106567e-9
+      ]
+    },
+    {
+      "subject": "simple-08",
+      "metric": "tmax",
+      "quantity": "time",
+      "status": "ok",
+      "value": 1.8256652679883498,
+      "sensitivities": [
+        -0.37132837148435316,
+        0.37132837148435316,
+        -0.6235661965453128
+      ],
+      "error_estimate": [
+        0.0007239615236144618,
+        0.0007239615236144618,
+        0.002342788702666132
+      ]
+    },
+    {
+      "subject": "simple-08",
+      "metric": "tmax",
+      "quantity": "value",
+      "status": "ok",
+      "value": 3.515433533697977,
+      "sensitivities": [
+        -0.2535675767388028,
+        -0.7464324233333318,
+        0.25356757919709877
+      ],
+      "error_estimate": [
+        8.381702924313098e-10,
+        7.66059401099047e-10,
+        1.2021985074106567e-9
+      ]
+    }
+  ],
+  "denominators": {
+    "requested": 32,
+    "ok": 32,
+    "failed": 0,
+    "undefined_entries": 0
+  }
+}

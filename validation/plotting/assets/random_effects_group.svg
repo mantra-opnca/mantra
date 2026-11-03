@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="480" viewBox="0 0 720 480" role="img" aria-labelledby="figure-title figure-desc" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+  <title id="figure-title">QQ of the standardized group kappa estimates</title>
+  <desc id="figure-desc">QQ of the standardized group kappa estimates. analysis random_effect_qq. x: standard normal quantile; y: group kappa / sqrt(sigma_group) (standardized estimate). layers: standardized estimate (observed, point, 24 rows); identity (reference, reference, 0 rows). notes: KAPPA_SITE: n = 24; SD shrinkage -5%</desc>
+  <metadata id="mantra-provenance"><![CDATA[{"figure_digest":"sha256:fe3963609b99b922c97d86bfdcbe39ac01cb90f55fc71d01678aec342d383f0e","figure_id":null,"footer":"QQ of the standardized group kappa estimates [random_effect_qq] · model group-only-cli-smoke 3159e805475c","notes":["KAPPA_SITE: n = 24; SD shrinkage -5%"],"provenance":{"builder":{"name":"mantra-plot::random_effect_qq","version":"0.1.0"},"model_id":"group-only-cli-smoke","model_semantic_hash":"3159e805475c3b1d02bce3c21858fcf05eaf995394c19fd3386cfab046b7991c","sources":[{"digest":"sha256:242676765543e639d2bcaa262999481a6e39b4dfc4bc89bb93e39a69b605d263","kind":"population_diagnostics"}]},"rendered_notes":[],"renderer":{"name":"mantra-plot-render","version":"0.1.0"},"schema":"mantra.rendered-figure/v1alpha1","settings":{"dpi":192.0,"font":"DejaVu Sans","height":480.0,"width":720.0},"status":null,"theme":{"base":"light","digest":"sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4","name":"light","patches":[]}}]]></metadata>
+  <defs>
+    <clipPath id="clip-0"><rect x="60.49" y="41" width="472.05" height="351.1"/></clipPath>
+  </defs>
+  <rect x="0" y="0" width="720" height="480" fill="#FFFFFF"/>
+  <text x="14" y="27.92" font-size="15" fill="#1A1A1A" font-weight="bold">QQ of the standardized group kappa estimates</text>
+  <g id="panel-all" class="panel">
+    <rect x="60.49" y="41" width="472.05" height="351.1" fill="#FFFFFF"/>
+    <path d="M85.82 41 L85.82 392.1 M138.5 41 L138.5 392.1 M191.17 41 L191.17 392.1 M243.84 41 L243.84 392.1 M296.51 41 L296.51 392.1 M349.18 41 L349.18 392.1 M401.85 41 L401.85 392.1 M454.53 41 L454.53 392.1 M507.2 41 L507.2 392.1 M60.49 378.25 L532.53 378.25 M60.49 337.35 L532.53 337.35 M60.49 296.46 L532.53 296.46 M60.49 255.56 L532.53 255.56 M60.49 214.67 L532.53 214.67 M60.49 173.78 L532.53 173.78 M60.49 132.88 L532.53 132.88 M60.49 91.99 L532.53 91.99 M60.49 51.09 L532.53 51.09" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-all" class="data" clip-path="url(#clip-0)">
+      <g id="layer-l0-all" class="layer role-observed" data-layer="l0" data-table="qq0">
+        <title>standardized estimate</title>
+        <path d="M 78.94 376.14 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="0"/>
+        <path d="M 131.9 366.22 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="1"/>
+        <path d="M 160.97 308.41 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="2"/>
+        <path d="M 182.43 305.21 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="3"/>
+        <path d="M 200.06 280.79 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="4"/>
+        <path d="M 215.39 278.31 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="5"/>
+        <path d="M 229.22 275.25 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="6"/>
+        <path d="M 242.02 264.2 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="7"/>
+        <path d="M 254.1 263.42 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="8"/>
+        <path d="M 265.68 257.41 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="9"/>
+        <path d="M 276.94 248.03 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="10"/>
+        <path d="M 288.01 244.34 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="11"/>
+        <path d="M 299.01 242.4 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="12"/>
+        <path d="M 310.08 228.79 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="13"/>
+        <path d="M 321.34 228.48 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="14"/>
+        <path d="M 332.92 171.99 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="15"/>
+        <path d="M 345 166.26 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="16"/>
+        <path d="M 357.8 165.05 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="17"/>
+        <path d="M 371.63 125.53 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="18"/>
+        <path d="M 386.97 117.96 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="19"/>
+        <path d="M 404.59 110.72 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="20"/>
+        <path d="M 426.05 108.91 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="21"/>
+        <path d="M 455.12 108.7 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="22"/>
+        <path d="M 508.08 56.96 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="23"/>
+      </g>
+      <path d="M60.49 397.92 L67.86 392.19 L75.24 386.47 L82.61 380.74 L89.99 375.01 L97.37 369.29 L104.74 363.56 L112.12 357.83 L119.49 352.11 L126.87 346.38 L134.24 340.65 L141.62 334.93 L149 329.2 L156.37 323.47 L163.75 317.75 L171.12 312.02 L178.5 306.3 L185.87 300.57 L193.25 294.84 L200.63 289.12 L208 283.39 L215.38 277.66 L222.75 271.94 L230.13 266.21 L237.51 260.48 L244.88 254.76 L252.26 249.03 L259.63 243.3 L267.01 237.58 L274.38 231.85 L281.76 226.12 L289.14 220.4 L296.51 214.67 L303.89 208.94 L311.26 203.22 L318.64 197.49 L326.01 191.76 L333.39 186.04 L340.77 180.31 L348.14 174.58 L355.52 168.86 L362.89 163.13 L370.27 157.41 L377.64 151.68 L385.02 145.95 L392.4 140.23 L399.77 134.5 L407.15 128.77 L414.52 123.05 L421.9 117.32 L429.27 111.59 L436.65 105.87 L444.03 100.14 L451.4 94.41 L458.78 88.69 L466.15 82.96 L473.53 77.23 L480.9 71.51 L488.28 65.78 L495.66 60.05 L503.03 54.33 L510.41 48.6 L517.78 42.87 L525.16 37.15 L532.53 31.42" fill="none" stroke="#5A5A5A" stroke-width="1" stroke-dasharray="1 2" stroke-linejoin="round" stroke-linecap="butt"/>
+    </g>
+    <path d="M60.49 41 L60.49 392.1 L532.53 392.1" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="85.82" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">-2.0</text>
+    <text x="138.5" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">-1.5</text>
+    <text x="191.17" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">-1.0</text>
+    <text x="243.84" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">-0.5</text>
+    <text x="296.51" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
+    <text x="349.18" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.5</text>
+    <text x="401.85" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">1.0</text>
+    <text x="454.53" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">1.5</text>
+    <text x="507.2" y="406.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">2.0</text>
+    <text x="53.49" y="381.66" font-size="10.5" fill="#1A1A1A" text-anchor="end">-2.0</text>
+    <text x="53.49" y="340.76" font-size="10.5" fill="#1A1A1A" text-anchor="end">-1.5</text>
+    <text x="53.49" y="299.87" font-size="10.5" fill="#1A1A1A" text-anchor="end">-1.0</text>
+    <text x="53.49" y="258.98" font-size="10.5" fill="#1A1A1A" text-anchor="end">-0.5</text>
+    <text x="53.49" y="218.08" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="53.49" y="177.19" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.5</text>
+    <text x="53.49" y="136.29" font-size="10.5" fill="#1A1A1A" text-anchor="end">1.0</text>
+    <text x="53.49" y="95.4" font-size="10.5" fill="#1A1A1A" text-anchor="end">1.5</text>
+    <text x="53.49" y="54.5" font-size="10.5" fill="#1A1A1A" text-anchor="end">2.0</text>
+    <path d="M85.82 392.1 L85.82 396.1 M138.5 392.1 L138.5 396.1 M191.17 392.1 L191.17 396.1 M243.84 392.1 L243.84 396.1 M296.51 392.1 L296.51 396.1 M349.18 392.1 L349.18 396.1 M401.85 392.1 L401.85 396.1 M454.53 392.1 L454.53 396.1 M507.2 392.1 L507.2 396.1 M56.49 378.25 L60.49 378.25 M56.49 337.35 L60.49 337.35 M56.49 296.46 L60.49 296.46 M56.49 255.56 L60.49 255.56 M56.49 214.67 L60.49 214.67 M56.49 173.78 L60.49 173.78 M56.49 132.88 L60.49 132.88 M56.49 91.99 L60.49 91.99 M56.49 51.09 L60.49 51.09" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+  </g>
+  <text x="296.51" y="424.89" font-size="12" fill="#1A1A1A" text-anchor="middle">standard normal quantile</text>
+  <text x="25.14" y="216.55" font-size="12" fill="#1A1A1A" text-anchor="middle" transform="rotate(-90 25.14 216.55)">group kappa / sqrt(sigma_group) (standardized estimate)</text>
+  <g id="legend" class="legend">
+    <title>legend</title>
+    <path d="M 555.53 47.64 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="574.53" y="51.21" font-size="11" fill="#1A1A1A">standardized estimate</text>
+  </g>
+  <g id="notes" class="notes">
+    <title>notes</title>
+    <text x="14" y="444.23" font-size="10" fill="#555555">KAPPA_SITE: n = 24; SD shrinkage -5%</text>
+  </g>
+  <g id="footer" class="footer">
+    <title>figure provenance</title>
+    <text x="14" y="462.2" font-size="9" fill="#555555">QQ of the standardized group kappa estimates [random_effect_qq] · model group-only-cli-smoke 3159e805475c</text>
+  </g>
+</svg>

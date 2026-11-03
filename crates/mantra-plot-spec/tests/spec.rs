@@ -21,6 +21,7 @@ fn v1_series(
             .map(|(i, _)| format!("row {i}"))
             .collect(),
         uncertainty: None,
+        records: Vec::new(),
     }
 }
 

@@ -82,6 +82,35 @@ impl<'a> Reader<'a> {
         }
     }
 
+    /// The record of each row, from the table's identity columns; empty where it has none.
+    fn records(&self) -> Vec<v1alpha1::PointRecord> {
+        let by_role = |role: crate::ColumnRole| {
+            self.table
+                .columns
+                .iter()
+                .find(|c| c.role == role)
+                .map(|c| &c.values)
+        };
+        let (subject, row, replicate, endpoint) = (
+            by_role(crate::ColumnRole::Subject),
+            by_role(crate::ColumnRole::SourceRow),
+            by_role(crate::ColumnRole::Replicate),
+            by_role(crate::ColumnRole::Endpoint),
+        );
+        if subject.is_none() && row.is_none() && replicate.is_none() && endpoint.is_none() {
+            return Vec::new();
+        }
+        self.rows
+            .iter()
+            .map(|&r| v1alpha1::PointRecord {
+                subject: subject.and_then(|v| v.text_at(r)).map(str::to_string),
+                source_row: row.and_then(|v| v.number_at(r)).map(|n| n as u64),
+                replicate: replicate.and_then(|v| v.number_at(r)).map(|n| n as u64),
+                endpoint: endpoint.and_then(|v| v.text_at(r)).map(str::to_string),
+            })
+            .collect()
+    }
+
     fn labels(&self) -> Vec<String> {
         match self.column(self.layer.mapping.label.as_ref()) {
             None => Vec::new(),
@@ -301,6 +330,7 @@ impl Figure {
                             marker,
                             points: sub.rows.iter().map(|&r| sub.point(r)).collect(),
                             labels: sub.labels(),
+                            records: sub.records(),
                             uncertainty: band,
                         });
                     }
@@ -332,6 +362,7 @@ impl Figure {
                                     })
                                     .collect(),
                                 labels: Vec::new(),
+                                records: Vec::new(),
                                 uncertainty: None,
                             });
                         }
@@ -343,6 +374,7 @@ impl Figure {
                     marker: Marker::Point,
                     points: Vec::new(),
                     labels: Vec::new(),
+                    records: Vec::new(),
                     uncertainty: reader.band(),
                 }),
                 (Geom::Rect, None) => {
@@ -361,6 +393,7 @@ impl Figure {
                             })
                             .collect(),
                         labels: reader.labels(),
+                        records: reader.records(),
                         uncertainty: None,
                     });
                     spec.notes.push(format!(
@@ -384,6 +417,7 @@ impl Figure {
                         marker: Marker::Line,
                         points: reference_points(line, bounds),
                         labels: Vec::new(),
+                        records: Vec::new(),
                         uncertainty: None,
                     });
                 }

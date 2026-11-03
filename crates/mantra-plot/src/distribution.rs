@@ -818,10 +818,16 @@ pub fn stacked_bars(
     };
     let (mut bx, mut by, mut bo, mut fill, mut part) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    // A share below zero (or not a number) has no segment to stack; it is named, never drawn.
+    let mut undrawn = Vec::new();
     for (bar, shares) in values {
         let mut bottom = 0.0;
         for (category, v) in categories.iter().zip(shares) {
-            let top = bottom + v.max(0.0);
+            if !(v.is_finite() && *v >= 0.0) {
+                undrawn.push(format!("{bar} / {category} ({v})"));
+                continue;
+            }
+            let top = bottom + v;
             for (dx, y) in [(-0.4, bottom), (0.4, bottom), (0.4, top), (-0.4, top)] {
                 bx.push(bar.clone());
                 by.push(y);
@@ -831,6 +837,12 @@ pub fn stacked_bars(
             }
             bottom = top;
         }
+    }
+    if !undrawn.is_empty() {
+        figure.notes.push(format!(
+            "shares that are negative or not a number are not stacked: {}",
+            undrawn.join(", ")
+        ));
     }
     figure.tables.push(
         DataTable::new("segments")

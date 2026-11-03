@@ -174,6 +174,27 @@ def plotters_block(root):
     ) + f"\n\nRun at {describe(s)}.\n"
 
 
+def labels_block(report):
+    rows = []
+    for e in report["display_labels"]:
+        shown = ", ".join(f"`{x['exact']}` → {x['shown']}" for x in e["substitutions"][:4])
+        more = len(e["substitutions"]) - 4
+        if more > 0:
+            shown += f" (and {more} more)"
+        held = (e["shown_drawn"] and not e["exact_drawn"] and e["figure_digest_unchanged"]
+                and e["metadata_lists_them"] and e["metadata_provenance_exact"])
+        rows.append([f"`{e['figure']}`", f"`{e['patch']}`", str(len(e["substitutions"])), shown,
+                     "yes" if held else "no"])
+    text = table(
+        ["Figure", "Theme patch", "Ids written otherwise", "For example", "Drawn as shown, kept exact in the figure and metadata"],
+        ["---", "---", "---:", "---", "---"],
+        rows,
+    )
+    figures = sorted({e["figure"] for e in report["display_labels"]})
+    images = " ".join(f"![{f} with display labels](assets/labels_{f}.png)" for f in figures)
+    return text + "\n\n" + images + "\n"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -191,6 +212,7 @@ def main():
         "catalog_gallery": catalog_gallery_block(report),
         "accessibility": accessibility_block(report),
         "theme_variants": theme_variants_block(report),
+        "labels": labels_block(report),
         "plotters": plotters_block(root),
     }
     if args.check:

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="480" viewBox="0 0 720 480" role="img" aria-labelledby="figure-title figure-desc" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+  <title id="figure-title">LaplaceContinuous subject terms: B import-20261017-120000-0002 − A import-20261017-120000-0001</title>
+  <desc id="figure-desc">LaplaceContinuous subject terms: B import-20261017-120000-0002 − A import-20261017-120000-0001. analysis subject_term_differences. x: subject (sorted by |difference|); y: difference of objective term. layers: compared (observed, bar, 8 rows). notes: 8 subjects: 8 compared, 0 failed, 0 not compared</desc>
+  <metadata id="mantra-provenance"><![CDATA[{"figure_digest":"sha256:ed31a235062ebaba11706b32206cae3e372d235089a0e1f2091b8d04e8e9e8d0","figure_id":null,"footer":"LaplaceContinuous subject terms: B import-20261017-120000-0002 − A import-20261017-120000-0001 [subject_term_differences] · run import-20261017-120000-0001","notes":["8 subjects: 8 compared, 0 failed, 0 not compared"],"provenance":{"attempt_id":"import-20261017-120000-0001","builder":{"name":"mantra-plot::subject_term_differences","version":"0.1.0"},"sources":[{"id":"cmp:6a4c911b2379279f8fb976e73ba82bf4e36e4f458f03749f5cd608329eeb4fb1","kind":"comparison"}]},"rendered_notes":[],"renderer":{"name":"mantra-plot-render","version":"0.1.0"},"schema":"mantra.rendered-figure/v1alpha1","settings":{"dpi":192.0,"font":"DejaVu Sans","height":480.0,"width":720.0},"status":null,"theme":{"base":"light","digest":"sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4","name":"light","patches":[]}}]]></metadata>
+  <defs>
+    <clipPath id="clip-0"><rect x="80.53" y="60.5" width="519.98" height="319.45"/></clipPath>
+  </defs>
+  <rect x="0" y="0" width="720" height="480" fill="#FFFFFF"/>
+  <text x="14" y="27.92" font-size="15" fill="#1A1A1A" font-weight="bold">LaplaceContinuous subject terms: B import-20261017-120000-0002 − A</text>
+  <text x="14" y="47.42" font-size="15" fill="#1A1A1A" font-weight="bold">import-20261017-120000-0001</text>
+  <g id="panel-all" class="panel">
+    <rect x="80.53" y="60.5" width="519.98" height="319.45" fill="#FFFFFF"/>
+    <path d="M104.16 60.5 L104.16 379.95 M171.69 60.5 L171.69 379.95 M239.22 60.5 L239.22 379.95 M306.75 60.5 L306.75 379.95 M374.29 60.5 L374.29 379.95 M441.82 60.5 L441.82 379.95 M509.35 60.5 L509.35 379.95 M576.88 60.5 L576.88 379.95 M80.53 371.65 L600.51 371.65 M80.53 319.8 L600.51 319.8 M80.53 267.94 L600.51 267.94 M80.53 216.09 L600.51 216.09 M80.53 164.23 L600.51 164.23 M80.53 112.38 L600.51 112.38 M80.53 60.52 L600.51 60.52" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-all" class="data" clip-path="url(#clip-0)">
+      <g id="layer-l0-all" class="layer role-observed" data-layer="l0" data-table="t0">
+        <title>compared</title>
+        <rect x="77.15" y="75.02" width="54.02" height="192.92" fill="#000000" fill-opacity="0.75" stroke="#000000" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="0"/>
+        <rect x="144.68" y="267.94" width="54.02" height="97.49" fill="#000000" fill-opacity="0.75" stroke="#000000" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="1"/>
+        <rect x="212.21" y="176.1" width="54.02" height="91.84" fill="#000000" fill-opacity="0.75" stroke="#000000" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="2"/>
+        <rect x="279.74" y="267.94" width="54.02" height="83.19" fill="#000000" fill-opacity="0.75" stroke="#000000" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="3"/>
+        <rect x="347.27" y="267.94" width="54.02" height="79.91" fill="#000000" fill-opacity="0.75" stroke="#000000" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="4"/>
+        <rect x="414.8" y="200.37" width="54.02" height="67.57" fill="#000000" fill-opacity="0.75" stroke="#000000" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="5"/>
+        <rect x="482.33" y="267.94" width="54.02" height="63.62" fill="#000000" fill-opacity="0.75" stroke="#000000" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="6"/>
+        <rect x="549.86" y="267.94" width="54.02" height="22.4" fill="#000000" fill-opacity="0.75" stroke="#000000" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="7"/>
+      </g>
+    </g>
+    <path d="M80.53 60.5 L80.53 379.95 L600.51 379.95" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="104.16" y="394.7" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
+    <text x="171.69" y="394.7" font-size="10.5" fill="#1A1A1A" text-anchor="middle">1</text>
+    <text x="239.22" y="394.7" font-size="10.5" fill="#1A1A1A" text-anchor="middle">2</text>
+    <text x="306.75" y="394.7" font-size="10.5" fill="#1A1A1A" text-anchor="middle">3</text>
+    <text x="374.29" y="394.7" font-size="10.5" fill="#1A1A1A" text-anchor="middle">4</text>
+    <text x="441.82" y="394.7" font-size="10.5" fill="#1A1A1A" text-anchor="middle">5</text>
+    <text x="509.35" y="394.7" font-size="10.5" fill="#1A1A1A" text-anchor="middle">6</text>
+    <text x="576.88" y="394.7" font-size="10.5" fill="#1A1A1A" text-anchor="middle">7</text>
+    <text x="73.53" y="375.06" font-size="10.5" fill="#1A1A1A" text-anchor="end">-0.004</text>
+    <text x="73.53" y="323.21" font-size="10.5" fill="#1A1A1A" text-anchor="end">-0.002</text>
+    <text x="73.53" y="271.35" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="73.53" y="219.5" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.002</text>
+    <text x="73.53" y="167.64" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.004</text>
+    <text x="73.53" y="115.79" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.006</text>
+    <text x="73.53" y="63.93" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.008</text>
+    <path d="M104.16 379.95 L104.16 383.95 M171.69 379.95 L171.69 383.95 M239.22 379.95 L239.22 383.95 M306.75 379.95 L306.75 383.95 M374.29 379.95 L374.29 383.95 M441.82 379.95 L441.82 383.95 M509.35 379.95 L509.35 383.95 M576.88 379.95 L576.88 383.95 M76.53 371.65 L80.53 371.65 M76.53 319.8 L80.53 319.8 M76.53 267.94 L80.53 267.94 M76.53 216.09 L80.53 216.09 M76.53 164.23 L80.53 164.23 M76.53 112.38 L80.53 112.38 M76.53 60.52 L80.53 60.52" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+  </g>
+  <text x="340.52" y="412.74" font-size="12" fill="#1A1A1A" text-anchor="middle">subject (sorted by |difference|)</text>
+  <text x="25.14" y="220.23" font-size="12" fill="#1A1A1A" text-anchor="middle" transform="rotate(-90 25.14 220.23)">difference of objective term</text>
+  <g id="legend" class="legend">
+    <title>legend</title>
+    <rect x="616.51" y="62.19" width="20" height="9.9" fill="#000000" fill-opacity="0.75"/>
+    <text x="642.51" y="70.71" font-size="11" fill="#1A1A1A">compared</text>
+  </g>
+  <g id="notes" class="notes">
+    <title>notes</title>
+    <text x="14" y="432.08" font-size="10" fill="#555555">8 subjects: 8 compared, 0 failed, 0 not compared</text>
+  </g>
+  <g id="footer" class="footer">
+    <title>figure provenance</title>
+    <text x="14" y="450.05" font-size="9" fill="#555555">LaplaceContinuous subject terms: B import-20261017-120000-0002 − A import-20261017-120000-0001 [subject_term_differences] · run</text>
+    <text x="14" y="462.2" font-size="9" fill="#555555">import-20261017-120000-0001</text>
+  </g>
+</svg>

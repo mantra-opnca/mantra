@@ -29,6 +29,7 @@ sha2.workspace = true
 # `agq_parallel_scaling`). Everything else goes through `mantra-exec`.
 rayon.workspace = true
 mantra-geometry = { path = "../mantra-geometry" }
+mantra-predictive-check = { path = "../mantra-predictive-check" }
 mantra-reference = { path = "../mantra-reference" }
 
 # The profiling examples' sampler works through unix signals; elsewhere they refuse (issue #294).

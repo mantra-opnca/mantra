@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="480" viewBox="0 0 720 480" role="img" aria-labelledby="figure-title figure-desc" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+  <title id="figure-title">Distribution of the kappa estimates</title>
+  <desc id="figure-desc">Distribution of the kappa estimates. analysis random_effect_distribution. x: kappa (empirical Bayes estimate); y: density. layers: histogram (distribution, rect, 10 rows); prior N(0, pi) (reference, line, 201 rows). notes: KAPPA_CL: n = 150; SD shrinkage 23%; SHASH score p = 0.309; KAPPA_CL, SHASH diagnostic: Gaussian consistent (no significant latent skewness or tail departure)</desc>
+  <metadata id="mantra-provenance"><![CDATA[{"figure_digest":"sha256:53e7037e25a9847009fffa0bf54f3b1906e9a99ca02b9674f4c6c05a78d7638c","figure_id":null,"footer":"Distribution of the kappa estimates [random_effect_distribution] · model iov-lumped-rq-a-initial-occasion 64b8b30aaee1","notes":["KAPPA_CL: n = 150; SD shrinkage 23%; SHASH score p = 0.309","KAPPA_CL, SHASH diagnostic: Gaussian consistent (no significant latent skewness or tail departure)"],"provenance":{"builder":{"name":"mantra-plot::random_effect_distribution","version":"0.1.0"},"model_id":"iov-lumped-rq-a-initial-occasion","model_semantic_hash":"64b8b30aaee1a0127db5dbe497ed4fe5ea030ff4e56c0a98f82d40afea9b44af","sources":[{"digest":"sha256:7573f9d08b02f34a9b521d74d2016ec4254df4921b2230b1130ef33a52a7ca0a","kind":"population_diagnostics"}]},"rendered_notes":[],"renderer":{"name":"mantra-plot-render","version":"0.1.0"},"schema":"mantra.rendered-figure/v1alpha1","settings":{"dpi":192.0,"font":"DejaVu Sans","height":480.0,"width":720.0},"status":null,"theme":{"base":"light","digest":"sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4","name":"light","patches":[]}}]]></metadata>
+  <defs>
+    <clipPath id="clip-0"><rect x="63.38" y="41" width="522.47" height="337.6"/></clipPath>
+  </defs>
+  <rect x="0" y="0" width="720" height="480" fill="#FFFFFF"/>
+  <text x="14" y="27.92" font-size="15" fill="#1A1A1A" font-weight="bold">Distribution of the kappa estimates</text>
+  <g id="panel-all" class="panel">
+    <rect x="63.38" y="41" width="522.47" height="337.6" fill="#FFFFFF"/>
+    <path d="M86.68 41 L86.68 378.6 M146.16 41 L146.16 378.6 M205.65 41 L205.65 378.6 M265.13 41 L265.13 378.6 M324.61 41 L324.61 378.6 M384.1 41 L384.1 378.6 M443.58 41 L443.58 378.6 M503.06 41 L503.06 378.6 M562.55 41 L562.55 378.6 M63.38 363.25 L585.85 363.25 M63.38 328.43 L585.85 328.43 M63.38 293.61 L585.85 293.61 M63.38 258.79 L585.85 258.79 M63.38 223.97 L585.85 223.97 M63.38 189.15 L585.85 189.15 M63.38 154.33 L585.85 154.33 M63.38 119.51 L585.85 119.51 M63.38 84.69 L585.85 84.69 M63.38 49.87 L585.85 49.87" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-all" class="data" clip-path="url(#clip-0)">
+      <g id="layer-l0-all" class="layer role-distribution" data-layer="l0" data-table="t0">
+        <title>histogram</title>
+        <rect x="224.12" y="279.55" width="23.76" height="83.7" fill="#0072B2" fill-opacity="0.6" stroke="#0072B2" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="0"/>
+        <rect x="247.88" y="270.25" width="23.76" height="93" fill="#0072B2" fill-opacity="0.6" stroke="#0072B2" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="1"/>
+        <rect x="271.64" y="112.15" width="23.76" height="251.11" fill="#0072B2" fill-opacity="0.6" stroke="#0072B2" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="2"/>
+        <rect x="295.39" y="177.25" width="23.76" height="186.01" fill="#0072B2" fill-opacity="0.6" stroke="#0072B2" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="3"/>
+        <rect x="319.15" y="130.75" width="23.76" height="232.51" fill="#0072B2" fill-opacity="0.6" stroke="#0072B2" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="4"/>
+        <rect x="342.9" y="56.35" width="23.76" height="306.91" fill="#0072B2" fill-opacity="0.6" stroke="#0072B2" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="5"/>
+        <rect x="366.66" y="177.25" width="23.76" height="186.01" fill="#0072B2" fill-opacity="0.6" stroke="#0072B2" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="6"/>
+        <rect x="390.41" y="335.35" width="23.76" height="27.9" fill="#0072B2" fill-opacity="0.6" stroke="#0072B2" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="7"/>
+        <rect x="414.17" y="344.65" width="23.76" height="18.6" fill="#0072B2" fill-opacity="0.6" stroke="#0072B2" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="8"/>
+        <rect x="437.92" y="353.95" width="23.76" height="9.3" fill="#0072B2" fill-opacity="0.6" stroke="#0072B2" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-row="9"/>
+      </g>
+      <g id="layer-l1-all" class="layer role-reference" data-layer="l1" data-table="t1">
+        <title>prior N(0, pi)</title>
+        <path d="M87.13 363.18 L89.5 363.17 L91.88 363.15 L94.25 363.13 L96.63 363.11 L99 363.09 L101.38 363.06 L103.75 363.03 L106.13 363 L108.5 362.96 L110.88 362.91 L113.25 362.86 L115.63 362.8 L118 362.73 L120.38 362.65 L122.75 362.57 L125.13 362.47 L127.5 362.35 L129.87 362.23 L132.25 362.08 L134.62 361.92 L137 361.74 L139.37 361.54 L141.75 361.31 L144.12 361.06 L146.5 360.78 L148.87 360.47 L151.25 360.12 L153.62 359.73 L156 359.31 L158.37 358.84 L160.75 358.32 L163.12 357.74 L165.5 357.12 L167.87 356.43 L170.25 355.67 L172.62 354.85 L175 353.95 L177.37 352.97 L179.75 351.91 L182.12 350.75 L184.5 349.51 L186.87 348.16 L189.25 346.7 L191.62 345.14 L194 343.45 L196.37 341.65 L198.75 339.72 L201.12 337.66 L203.5 335.46 L205.87 333.12 L208.25 330.63 L210.62 328 L213 325.22 L215.37 322.28 L217.74 319.19 L220.12 315.93 L222.49 312.52 L224.87 308.95 L227.24 305.23 L229.62 301.34 L231.99 297.3 L234.37 293.11 L236.74 288.77 L239.12 284.29 L241.49 279.68 L243.87 274.94 L246.24 270.07 L248.62 265.1 L250.99 260.03 L253.37 254.86 L255.74 249.63 L258.12 244.32 L260.49 238.97 L262.87 233.59 L265.24 228.19 L267.62 222.79 L269.99 217.41 L272.37 212.06 L274.74 206.77 L277.12 201.56 L279.49 196.43 L281.87 191.42 L284.24 186.54 L286.62 181.81 L288.99 177.26 L291.37 172.89 L293.74 168.73 L296.12 164.8 L298.49 161.12 L300.86 157.69 L303.24 154.55 L305.61 151.69 L307.99 149.13 L310.36 146.9 L312.74 144.98 L315.11 143.41 L317.49 142.17 L319.86 141.29 L322.24 140.75 L324.61 140.57 L326.99 140.75 L329.36 141.29 L331.74 142.17 L334.11 143.41 L336.49 144.98 L338.86 146.9 L341.24 149.13 L343.61 151.69 L345.99 154.55 L348.36 157.69 L350.74 161.12 L353.11 164.8 L355.49 168.73 L357.86 172.89 L360.24 177.26 L362.61 181.81 L364.99 186.54 L367.36 191.42 L369.74 196.43 L372.11 201.56 L374.49 206.77 L376.86 212.06 L379.24 217.41 L381.61 222.79 L383.99 228.19 L386.36 233.59 L388.73 238.97 L391.11 244.32 L393.48 249.63 L395.86 254.86 L398.23 260.03 L400.61 265.1 L402.98 270.07 L405.36 274.94 L407.73 279.68 L410.11 284.29 L412.48 288.77 L414.86 293.11 L417.23 297.3 L419.61 301.34 L421.98 305.23 L424.36 308.95 L426.73 312.52 L429.11 315.93 L431.48 319.19 L433.86 322.28 L436.23 325.22 L438.61 328 L440.98 330.63 L443.36 333.12 L445.73 335.46 L448.11 337.66 L450.48 339.72 L452.86 341.65 L455.23 343.45 L457.61 345.14 L459.98 346.7 L462.36 348.16 L464.73 349.51 L467.11 350.75 L469.48 351.91 L471.85 352.97 L474.23 353.95 L476.6 354.85 L478.98 355.67 L481.35 356.43 L483.73 357.12 L486.1 357.74 L488.48 358.32 L490.85 358.84 L493.23 359.31 L495.6 359.73 L497.98 360.12 L500.35 360.47 L502.73 360.78 L505.1 361.06 L507.48 361.31 L509.85 361.54 L512.23 361.74 L514.6 361.92 L516.98 362.08 L519.35 362.23 L521.73 362.35 L524.1 362.47 L526.48 362.57 L528.85 362.65 L531.23 362.73 L533.6 362.8 L535.98 362.86 L538.35 362.91 L540.73 362.96 L543.1 363 L545.48 363.03 L547.85 363.06 L550.23 363.09 L552.6 363.11 L554.97 363.13 L557.35 363.15 L559.72 363.17 L562.1 363.18" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-dasharray="1.6 3.2" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+    </g>
+    <path d="M63.38 41 L63.38 378.6 L585.85 378.6" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="86.68" y="393.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">-1.00</text>
+    <text x="146.16" y="393.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">-0.75</text>
+    <text x="205.65" y="393.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">-0.50</text>
+    <text x="265.13" y="393.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">-0.25</text>
+    <text x="324.61" y="393.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
+    <text x="384.1" y="393.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.25</text>
+    <text x="443.58" y="393.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.50</text>
+    <text x="503.06" y="393.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.75</text>
+    <text x="562.55" y="393.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">1.00</text>
+    <text x="56.38" y="366.67" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="56.38" y="331.85" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.25</text>
+    <text x="56.38" y="297.03" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.50</text>
+    <text x="56.38" y="262.2" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.75</text>
+    <text x="56.38" y="227.38" font-size="10.5" fill="#1A1A1A" text-anchor="end">1.00</text>
+    <text x="56.38" y="192.56" font-size="10.5" fill="#1A1A1A" text-anchor="end">1.25</text>
+    <text x="56.38" y="157.74" font-size="10.5" fill="#1A1A1A" text-anchor="end">1.50</text>
+    <text x="56.38" y="122.92" font-size="10.5" fill="#1A1A1A" text-anchor="end">1.75</text>
+    <text x="56.38" y="88.1" font-size="10.5" fill="#1A1A1A" text-anchor="end">2.00</text>
+    <text x="56.38" y="53.28" font-size="10.5" fill="#1A1A1A" text-anchor="end">2.25</text>
+    <path d="M86.68 378.6 L86.68 382.6 M146.16 378.6 L146.16 382.6 M205.65 378.6 L205.65 382.6 M265.13 378.6 L265.13 382.6 M324.61 378.6 L324.61 382.6 M384.1 378.6 L384.1 382.6 M443.58 378.6 L443.58 382.6 M503.06 378.6 L503.06 382.6 M562.55 378.6 L562.55 382.6 M59.38 363.25 L63.38 363.25 M59.38 328.43 L63.38 328.43 M59.38 293.61 L63.38 293.61 M59.38 258.79 L63.38 258.79 M59.38 223.97 L63.38 223.97 M59.38 189.15 L63.38 189.15 M59.38 154.33 L63.38 154.33 M59.38 119.51 L63.38 119.51 M59.38 84.69 L63.38 84.69 M59.38 49.87 L63.38 49.87" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+  </g>
+  <text x="324.61" y="411.39" font-size="12" fill="#1A1A1A" text-anchor="middle">kappa (empirical Bayes estimate)</text>
+  <text x="25.14" y="209.8" font-size="12" fill="#1A1A1A" text-anchor="middle" transform="rotate(-90 25.14 209.8)">density</text>
+  <g id="legend" class="legend">
+    <title>legend</title>
+    <rect x="601.85" y="42.69" width="20" height="9.9" fill="#0072B2" fill-opacity="0.75"/>
+    <text x="627.85" y="51.21" font-size="11" fill="#1A1A1A">histogram</text>
+    <path d="M601.85 66.34 L621.85 66.34" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-dasharray="1.6 3.2" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="627.85" y="69.91" font-size="11" fill="#1A1A1A">prior N(0, pi)</text>
+  </g>
+  <g id="notes" class="notes">
+    <title>notes</title>
+    <text x="14" y="430.73" font-size="10" fill="#555555">KAPPA_CL: n = 150; SD shrinkage 23%; SHASH score p = 0.309</text>
+    <text x="14" y="444.23" font-size="10" fill="#555555">KAPPA_CL, SHASH diagnostic: Gaussian consistent (no significant latent skewness or tail departure)</text>
+  </g>
+  <g id="footer" class="footer">
+    <title>figure provenance</title>
+    <text x="14" y="462.2" font-size="9" fill="#555555">Distribution of the kappa estimates [random_effect_distribution] · model iov-lumped-rq-a-initial-occasion 64b8b30aaee1</text>
+  </g>
+</svg>

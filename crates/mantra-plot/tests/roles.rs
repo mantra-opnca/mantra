@@ -65,6 +65,7 @@ fn a_spec_knows_its_bounds_and_point_count_and_skips_non_finite_points() {
         ],
         labels: vec![],
         uncertainty: None,
+        records: Vec::new(),
     };
     spec.series.push(series.clone());
     assert_eq!(spec.bounds(), Some(((1.0, 3.0), (-2.0, 5.0))));

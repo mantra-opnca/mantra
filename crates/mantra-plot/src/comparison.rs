@@ -337,6 +337,14 @@ pub fn information_spectrum(runs: &[SpectrumRun], relative_tolerance: f64) -> Fi
                 String::new()
             }
         ));
+        let non_finite = run.eigenvalues.len() - values.len();
+        if non_finite > 0 {
+            spec.notes.push(format!(
+                "{}: {non_finite} of {} eigenvalues are not finite and are not drawn",
+                run.name,
+                run.eigenvalues.len()
+            ));
+        }
         if let Some(first) = runs.first() {
             if run.operator != first.operator || run.chart != first.chart {
                 spec.notes.push(format!(

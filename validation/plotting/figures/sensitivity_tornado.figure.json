@@ -1,0 +1,263 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "auc value sensitivity (subject simple-01)",
+  "analysis": "metric_tornado",
+  "tables": [
+    {
+      "id": "bars",
+      "columns": [
+        {
+          "name": "item",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "CL",
+              "V",
+              "Ka"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2
+            ]
+          }
+        },
+        {
+          "name": "value",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              1.0000000224245897,
+              1.0000000224245897,
+              0.0,
+              0.0,
+              -1.0000000224245897,
+              -1.0000000224245897,
+              0.0,
+              0.0,
+              -2.0760140175813683e-8,
+              -2.0760140175813683e-8,
+              0.0,
+              0.0,
+              2.0760140175813683e-8,
+              2.0760140175813683e-8,
+              0.0,
+              0.0,
+              1.1101519651265277e-9,
+              1.1101519651265277e-9,
+              0.0,
+              0.0,
+              -1.1101519651265277e-9,
+              -1.1101519651265277e-9,
+              0.0
+            ]
+          }
+        },
+        {
+          "name": "offset",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.35,
+              -0.35,
+              0.35,
+              0.35,
+              -0.35,
+              -0.35,
+              0.35,
+              0.35,
+              -0.35,
+              -0.35,
+              0.35,
+              0.35,
+              -0.35,
+              -0.35,
+              0.35,
+              0.35,
+              -0.35,
+              -0.35,
+              0.35,
+              0.35,
+              -0.35,
+              -0.35,
+              0.35,
+              0.35
+            ]
+          }
+        },
+        {
+          "name": "bar",
+          "values": {
+            "kind": "text",
+            "data": [
+              "CL low",
+              "CL low",
+              "CL low",
+              "CL low",
+              "CL high",
+              "CL high",
+              "CL high",
+              "CL high",
+              "V low",
+              "V low",
+              "V low",
+              "V low",
+              "V high",
+              "V high",
+              "V high",
+              "V high",
+              "Ka low",
+              "Ka low",
+              "Ka low",
+              "Ka low",
+              "Ka high",
+              "Ka high",
+              "Ka high",
+              "Ka high"
+            ]
+          }
+        },
+        {
+          "name": "side",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "parameter down",
+              "parameter up"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "l0",
+      "name": "bars",
+      "role": "distribution",
+      "geom": {
+        "kind": "polygon"
+      },
+      "table": "bars",
+      "mapping": {
+        "x": "value",
+        "y": "item",
+        "group": "bar",
+        "y_offset": "offset",
+        "fill": "side"
+      },
+      "stat": {
+        "transform": "tornado",
+        "algorithm": "one-at-a-time local sensitivity: each bar is minus to plus the relative sensitivity of the parameter, the others at the anchor",
+        "parameters": {
+          "order": "descending bar length",
+          "reference": 0.0
+        }
+      },
+      "in_legend": false
+    },
+    {
+      "id": "l1",
+      "name": "reference",
+      "role": "reference",
+      "geom": {
+        "kind": "reference",
+        "line": {
+          "kind": "vertical",
+          "x": 0.0
+        }
+      },
+      "mapping": {},
+      "in_legend": false
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "relative sensitivity of auc (value)"
+  },
+  "y": {
+    "kind": "discrete",
+    "label": "",
+    "levels": [
+      "CL",
+      "V",
+      "Ka"
+    ]
+  },
+  "notes": [
+    "bars: one-at-a-time local sensitivity: each bar is minus to plus the relative sensitivity of the parameter, the others at the anchor",
+    "auc value at the anchor: 23.809524",
+    "largest central-difference truncation estimate 1.668e-9",
+    "Sensitivity of the #64 derived metric under the typical realisation, central finite difference; definition relative ((d y / d c) / y); chart each parameter's model chart coordinate (log for a positive parameter).",
+    "CentralFiniteDifference source; anchor model"
+  ],
+  "provenance": {
+    "builder": {
+      "name": "mantra-plot::metric_tornado",
+      "version": "0.1.0"
+    },
+    "subject": "simple-01",
+    "sources": [
+      {
+        "kind": "local_sensitivity_report",
+        "digest": "sha256:b7aafee6be34f5626d3d91a516e435e3b775f9cca134465c5b982411010aae10"
+      }
+    ]
+  },
+  "fill": {
+    "kind": "discrete",
+    "label": "step",
+    "levels": [
+      "parameter down",
+      "parameter up"
+    ]
+  }
+}

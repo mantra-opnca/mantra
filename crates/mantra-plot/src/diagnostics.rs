@@ -2,7 +2,7 @@
 //! against the prediction, and the eta shrinkage by random effect. A record whose residual
 //! could not be produced is counted, with the report's reason where it names one.
 
-use crate::fit::role_of_state;
+use crate::fit::role_of;
 use crate::{builder, Figure, Geom, RecordIdentity, ReferenceLine, Scale, SeriesData, SeriesRole};
 use mantra_engine::diagnostics::{PopulationDiagnostics, ResidualRecord};
 use mantra_engine::PredictionRecordState;
@@ -82,16 +82,6 @@ pub enum ResidualAxis {
     Prediction,
 }
 
-fn state_word(state: PredictionRecordState) -> &'static str {
-    match state {
-        PredictionRecordState::Observed => "observed",
-        PredictionRecordState::Censored => "censored",
-        PredictionRecordState::Aggregate => "aggregate",
-        PredictionRecordState::Missing => "missing",
-        PredictionRecordState::Excluded => "excluded",
-    }
-}
-
 /// The subjects of a report, in order.
 pub fn subjects(report: &PopulationDiagnostics) -> Vec<String> {
     report
@@ -148,10 +138,7 @@ pub fn residuals(
         SeriesRole::Missing,
     ] {
         let mut series = SeriesData::new(role.word(), role, Geom::Point);
-        for record in chosen
-            .clone()
-            .filter(|r| role_of_state(state_word(r.record_state)) == role)
-        {
+        for record in chosen.clone().filter(|r| role_of(r.record_state) == role) {
             let x = match against {
                 ResidualAxis::Time => Some(record.time),
                 ResidualAxis::Prediction => record.pred.or(record.ipred),
@@ -234,7 +221,7 @@ pub fn observations_with_predictions(
                     prediction: r.ipred.unwrap_or(f64::NAN),
                     observation: r.observation,
                     population_prediction: r.pred,
-                    record_state: state_word(r.record_state).to_string(),
+                    record_state: r.record_state,
                     source_row: Some(r.source_row as u64),
                     endpoint: r.endpoint.as_ref().map(|e| e.0.clone()),
                 })
@@ -353,7 +340,7 @@ pub fn residual_histogram(
     let grid: Vec<f64> = (0..=200).map(|i| -4.0 + 8.0 * i as f64 / 200.0).collect();
     let normal: Vec<f64> = grid
         .iter()
-        .map(|z| mantra_types::math::exp(-0.5 * z * z) / (2.0 * std::f64::consts::PI).sqrt())
+        .map(|z| crate::stat::standard_normal_density(*z))
         .collect();
     let mut reference =
         SeriesData::new("standard normal density", SeriesRole::Reference, Geom::Line);

@@ -10,9 +10,13 @@ publish.workspace = true
 [dependencies]
 mantra-data = { path = "../mantra-data" }
 mantra-engine = { path = "../mantra-engine" }
+mantra-explore = { path = "../mantra-explore" }
 mantra-fit = { path = "../mantra-fit" }
+mantra-geometry = { path = "../mantra-geometry" }
+mantra-information = { path = "../mantra-information" }
 mantra-plot-spec = { path = "../mantra-plot-spec" }
 mantra-predictive-check = { path = "../mantra-predictive-check" }
+mantra-project = { path = "../mantra-project" }
 mantra-types = { path = "../mantra-types" }
 rand.workspace = true
 rand_chacha.workspace = true

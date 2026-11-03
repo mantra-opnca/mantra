@@ -1,0 +1,796 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "eta estimates by SEX",
+  "analysis": "random_effect_covariate",
+  "tables": [
+    {
+      "id": "t0",
+      "columns": [
+        {
+          "name": "group",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "F",
+              "M"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "name": "value",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.48015997251468473,
+              -0.48015997251468473,
+              0.12921605445507622,
+              0.12921605445507622,
+              -0.04379554713347152,
+              -0.04379554713347152,
+              0.3443793035635998,
+              0.3443793035635998
+            ]
+          }
+        },
+        {
+          "name": "offset",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.3,
+              0.3,
+              0.3,
+              -0.3,
+              -0.3,
+              0.3,
+              0.3,
+              -0.3
+            ]
+          }
+        },
+        {
+          "name": "part",
+          "values": {
+            "kind": "text",
+            "data": [
+              "F box",
+              "F box",
+              "F box",
+              "F box",
+              "M box",
+              "M box",
+              "M box",
+              "M box"
+            ]
+          }
+        },
+        {
+          "name": "effect",
+          "values": {
+            "kind": "text",
+            "data": [
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "t1",
+      "columns": [
+        {
+          "name": "group",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "F",
+              "M"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "name": "value",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.21487925857169465,
+              -0.21487925857169465,
+              -0.8213210897663624,
+              -0.48015997251468473,
+              0.12921605445507622,
+              0.38211474052814,
+              0.10782616641325721,
+              0.10782616641325721,
+              -0.33761409590978947,
+              -0.04379554713347152,
+              0.3443793035635998,
+              0.8317405024187118
+            ]
+          }
+        },
+        {
+          "name": "offset",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.3,
+              0.3,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              -0.3,
+              0.3,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "name": "part",
+          "values": {
+            "kind": "text",
+            "data": [
+              "F median",
+              "F median",
+              "F lower whisker",
+              "F lower whisker",
+              "F upper whisker",
+              "F upper whisker",
+              "M median",
+              "M median",
+              "M lower whisker",
+              "M lower whisker",
+              "M upper whisker",
+              "M upper whisker"
+            ]
+          }
+        },
+        {
+          "name": "effect",
+          "values": {
+            "kind": "text",
+            "data": [
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "t2",
+      "columns": [
+        {
+          "name": "group",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "F",
+              "M"
+            ],
+            "codes": []
+          }
+        },
+        {
+          "name": "value",
+          "values": {
+            "kind": "number",
+            "data": []
+          }
+        },
+        {
+          "name": "effect",
+          "values": {
+            "kind": "text",
+            "data": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "t3",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "F",
+              "M"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              0,
+              0,
+              1,
+              0,
+              1,
+              0,
+              0,
+              1,
+              1,
+              1,
+              0,
+              1,
+              1,
+              0,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              0,
+              0,
+              1,
+              1,
+              0,
+              1,
+              0,
+              1,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              1,
+              1,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1,
+              1,
+              0,
+              1,
+              1,
+              1,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.5211894839063217,
+              -0.48015997251468473,
+              -0.293496823816109,
+              -0.024529004796350794,
+              -0.13931668231068517,
+              0.3243393627578613,
+              -0.08980571107267239,
+              0.21280022242377478,
+              0.36973517215311485,
+              0.27936229930194384,
+              -0.41866298826152804,
+              0.12921605445507622,
+              -0.33761409590978947,
+              -0.45082432558367885,
+              -0.22187471801930983,
+              0.20705372176839,
+              0.19616308681050873,
+              -0.06306208947059225,
+              -0.26641076828293103,
+              0.021322282887406358,
+              -0.10755843412054768,
+              0.03852854624487909,
+              0.8317405024187118,
+              -0.3845735249558447,
+              0.33684857957366837,
+              -0.12157919892537179,
+              0.13822141149231917,
+              0.10782616641325721,
+              0.5702596107183147,
+              0.09718544741880002,
+              -0.6838458582287834,
+              0.18076426449051333,
+              0.10607480285702914,
+              0.1495512710700805,
+              -0.6524846600074367,
+              -0.01412231505288586,
+              0.014013842876450437,
+              0.08685107737214556,
+              0.3519100275535312,
+              -0.4335622779432825,
+              -0.10448343211818309,
+              -0.7397555990657547,
+              0.10121319449641514,
+              0.38211474052814,
+              0.1462565976917293,
+              -0.2239730878182598,
+              0.323639737380643,
+              0.13599114459286862,
+              -0.320693451508192,
+              -0.8213210897663624,
+              -0.21487925857169465,
+              -0.520127121373004,
+              0.5697870084952984,
+              0.7335740162017419,
+              -0.0638395206256526,
+              0.6102240550426916,
+              0.5221177148140017,
+              0.13370121784978964,
+              0.08830741272548256,
+              0.3756031423897082
+            ]
+          }
+        },
+        {
+          "name": "label",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              "sex-001",
+              "sex-002",
+              "sex-003",
+              "sex-004",
+              "sex-005",
+              "sex-006",
+              "sex-007",
+              "sex-008",
+              "sex-009",
+              "sex-010",
+              "sex-011",
+              "sex-012",
+              "sex-013",
+              "sex-014",
+              "sex-015",
+              "sex-016",
+              "sex-017",
+              "sex-018",
+              "sex-019",
+              "sex-020",
+              "sex-021",
+              "sex-022",
+              "sex-023",
+              "sex-024",
+              "sex-025",
+              "sex-026",
+              "sex-027",
+              "sex-028",
+              "sex-029",
+              "sex-030",
+              "sex-031",
+              "sex-032",
+              "sex-033",
+              "sex-034",
+              "sex-035",
+              "sex-036",
+              "sex-037",
+              "sex-038",
+              "sex-039",
+              "sex-040",
+              "sex-041",
+              "sex-042",
+              "sex-043",
+              "sex-044",
+              "sex-045",
+              "sex-046",
+              "sex-047",
+              "sex-048",
+              "sex-049",
+              "sex-050",
+              "sex-051",
+              "sex-052",
+              "sex-053",
+              "sex-054",
+              "sex-055",
+              "sex-056",
+              "sex-057",
+              "sex-058",
+              "sex-059",
+              "sex-060"
+            ]
+          }
+        },
+        {
+          "name": "subject",
+          "role": "subject",
+          "values": {
+            "kind": "text",
+            "data": [
+              "sex-001",
+              "sex-002",
+              "sex-003",
+              "sex-004",
+              "sex-005",
+              "sex-006",
+              "sex-007",
+              "sex-008",
+              "sex-009",
+              "sex-010",
+              "sex-011",
+              "sex-012",
+              "sex-013",
+              "sex-014",
+              "sex-015",
+              "sex-016",
+              "sex-017",
+              "sex-018",
+              "sex-019",
+              "sex-020",
+              "sex-021",
+              "sex-022",
+              "sex-023",
+              "sex-024",
+              "sex-025",
+              "sex-026",
+              "sex-027",
+              "sex-028",
+              "sex-029",
+              "sex-030",
+              "sex-031",
+              "sex-032",
+              "sex-033",
+              "sex-034",
+              "sex-035",
+              "sex-036",
+              "sex-037",
+              "sex-038",
+              "sex-039",
+              "sex-040",
+              "sex-041",
+              "sex-042",
+              "sex-043",
+              "sex-044",
+              "sex-045",
+              "sex-046",
+              "sex-047",
+              "sex-048",
+              "sex-049",
+              "sex-050",
+              "sex-051",
+              "sex-052",
+              "sex-053",
+              "sex-054",
+              "sex-055",
+              "sex-056",
+              "sex-057",
+              "sex-058",
+              "sex-059",
+              "sex-060"
+            ]
+          }
+        },
+        {
+          "name": "offset",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0993561186502021,
+              -0.06658655727778129,
+              -0.01082780594141555,
+              0.08395699711399643,
+              0.03063688384494279,
+              0.058115116602434305,
+              0.049633339161156816,
+              -0.1301298414582114,
+              0.15695719831798707,
+              0.17807649236402126,
+              -0.023928648941194515,
+              -0.14822222510871963,
+              -0.1228627104468001,
+              -0.010315962264897607,
+              -0.04579360404848408,
+              0.20374280174327755,
+              -0.18163691652401034,
+              0.17966636486455995,
+              -0.006266885399079775,
+              -0.019848297069147893,
+              -0.21020115603851736,
+              0.02388219694338538,
+              -0.23301495006182624,
+              0.09044773206458556,
+              -0.1886582928807628,
+              0.04466059327958307,
+              -0.11471028027362877,
+              -0.05263363830489501,
+              0.21293864975143004,
+              -0.16005892092673346,
+              -0.10623301209892208,
+              -0.09645136648478841,
+              -0.15869555015656037,
+              -0.14175272429869915,
+              -0.11608754789792636,
+              0.1874292782976917,
+              0.12872292900196977,
+              -0.17792492427270892,
+              0.20769391457131717,
+              -0.13698819209496288,
+              0.009563441855888364,
+              0.062149316748699196,
+              -0.1800419618410077,
+              -0.054692958120493,
+              0.1600747003786342,
+              0.07722925655916311,
+              -0.025266351071149485,
+              -0.12032660640766472,
+              0.04253693928723301,
+              0.011357741931719508,
+              -0.18678034306277289,
+              0.07574539791299045,
+              -0.043108940763549805,
+              0.12535096692103687,
+              0.06547013398797875,
+              -0.13824202776737174,
+              -0.03248627292044633,
+              0.1300662780248204,
+              0.16446576173560748,
+              -0.0833382686895294
+            ]
+          }
+        },
+        {
+          "name": "effect",
+          "values": {
+            "kind": "text",
+            "data": [
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL",
+              "ETA_CL"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "l0",
+      "name": "box (quartiles)",
+      "role": "distribution",
+      "geom": {
+        "kind": "polygon"
+      },
+      "table": "t0",
+      "mapping": {
+        "x": "group",
+        "y": "value",
+        "group": "part",
+        "x_offset": "offset"
+      },
+      "stat": {
+        "transform": "box",
+        "algorithm": "Tukey box: quartiles, whiskers to the last value within the coefficient times the IQR",
+        "parameters": {
+          "quantile_type": 7,
+          "whisker_coefficient": 1.5
+        },
+        "source_table": "boxes"
+      }
+    },
+    {
+      "id": "l1",
+      "name": "box (quartiles)",
+      "role": "distribution",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "t1",
+      "mapping": {
+        "x": "group",
+        "y": "value",
+        "group": "part",
+        "x_offset": "offset"
+      },
+      "stat": {
+        "transform": "box",
+        "algorithm": "Tukey box: quartiles, whiskers to the last value within the coefficient times the IQR",
+        "parameters": {
+          "quantile_type": 7,
+          "whisker_coefficient": 1.5
+        },
+        "source_table": "lines"
+      },
+      "in_legend": false
+    },
+    {
+      "id": "l2",
+      "name": "beyond the whiskers",
+      "role": "observed",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "t2",
+      "mapping": {
+        "x": "group",
+        "y": "value"
+      },
+      "stat": {
+        "transform": "box",
+        "algorithm": "Tukey box: quartiles, whiskers to the last value within the coefficient times the IQR",
+        "parameters": {
+          "quantile_type": 7,
+          "whisker_coefficient": 1.5
+        },
+        "source_table": "outliers"
+      }
+    },
+    {
+      "id": "l3",
+      "name": "estimate",
+      "role": "observed",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "t3",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "label": "label",
+        "x_offset": "offset"
+      },
+      "opacity": 0.6
+    },
+    {
+      "id": "l4",
+      "name": "zero",
+      "role": "reference",
+      "geom": {
+        "kind": "reference",
+        "line": {
+          "kind": "horizontal",
+          "y": 0.0
+        }
+      },
+      "mapping": {},
+      "in_legend": false
+    }
+  ],
+  "x": {
+    "kind": "discrete",
+    "label": "SEX",
+    "levels": [
+      "F",
+      "M"
+    ]
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "eta (empirical Bayes estimate)"
+  },
+  "notes": [
+    "ETA_CL: n = 60; SD shrinkage 0%; SHASH score p = 0.778",
+    "ETA_CL, SHASH diagnostic: Gaussian consistent (no significant latent skewness or tail departure)"
+  ],
+  "provenance": {
+    "model_id": "catcov-sex-naive-ocl",
+    "model_semantic_hash": "f7dbf3ed5afb91f116ac579c2cc4b03fd3a33e10ccc1672cbc304464793d3bda",
+    "events_fingerprint": "1cf56de2a43582ef2fa0ff09c806be75fbd3bdb1ea3a4d4408e1d1d55064d025",
+    "bundle_id": "run-20261103175040-98eb",
+    "run_id": "run-20261103175040-98eb",
+    "builder": {
+      "name": "mantra-plot::random_effect_covariate",
+      "version": "0.1.0"
+    },
+    "sources": [
+      {
+        "kind": "run_bundle:population_diagnostics",
+        "id": "run-20261103175040-98eb",
+        "digest": "sha256:541666286a5a726bdec66001cf95b5372fa729502b897c69ddd2286c9fe746a3"
+      },
+      {
+        "kind": "run_bundle:events",
+        "id": "run-20261103175040-98eb",
+        "digest": "sha256:7311ebb0f854518f4f0cd108664b1e7ab69d999e8a04131d61a4113c7f76f8fb"
+      }
+    ]
+  }
+}

@@ -1,0 +1,172 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "QQ of the standardized group kappa estimates",
+  "analysis": "random_effect_qq",
+  "tables": [
+    {
+      "id": "qq0",
+      "columns": [
+        {
+          "name": "theoretical",
+          "values": {
+            "kind": "number",
+            "data": [
+              -2.0368341305553495,
+              -1.5341205449145758,
+              -1.2581615596515199,
+              -1.054472452950395,
+              -0.8871465585242647,
+              -0.7415940432681015,
+              -0.6102946106864913,
+              -0.4887764115418613,
+              -0.374095410013627,
+              -0.26414697653084723,
+              -0.1573106845731409,
+              -0.05224518042489834,
+              0.05224518042489848,
+              0.1573106845731409,
+              0.26414697653084707,
+              0.37409541001362717,
+              0.4887764115418613,
+              0.6102946106864909,
+              0.7415940432681015,
+              0.8871465585242647,
+              1.054472452950395,
+              1.258161559651528,
+              1.5341205449145758,
+              2.0368341305553486
+            ]
+          }
+        },
+        {
+          "name": "sample",
+          "values": {
+            "kind": "number",
+            "data": [
+              -1.9742382835712589,
+              -1.8529963082227279,
+              -1.1461359373019022,
+              -1.106988411176651,
+              -0.8083754725746687,
+              -0.7780987805235416,
+              -0.7407397590429295,
+              -0.6056225392678382,
+              -0.596047495890968,
+              -0.5225153665556068,
+              -0.4079102690488079,
+              -0.3627090440120222,
+              -0.3389984177812021,
+              -0.1726473351504252,
+              -0.16886671649040175,
+              0.5218845536906804,
+              0.5919230307471379,
+              0.6067419767412211,
+              1.0898906944698268,
+              1.1824324591679443,
+              1.2709261432980412,
+              1.2931043984732322,
+              1.295677066868915,
+              1.9282825513291755
+            ]
+          }
+        },
+        {
+          "name": "effect",
+          "values": {
+            "kind": "text",
+            "data": [
+              "KAPPA_SITE",
+              "KAPPA_SITE",
+              "KAPPA_SITE",
+              "KAPPA_SITE",
+              "KAPPA_SITE",
+              "KAPPA_SITE",
+              "KAPPA_SITE",
+              "KAPPA_SITE",
+              "KAPPA_SITE",
+              "KAPPA_SITE",
+              "KAPPA_SITE",
+              "KAPPA_SITE",
+              "KAPPA_SITE",
+              "KAPPA_SITE",
+              "KAPPA_SITE",
+              "KAPPA_SITE",
+              "KAPPA_SITE",
+              "KAPPA_SITE",
+              "KAPPA_SITE",
+              "KAPPA_SITE",
+              "KAPPA_SITE",
+              "KAPPA_SITE",
+              "KAPPA_SITE",
+              "KAPPA_SITE"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "l0",
+      "name": "standardized estimate",
+      "role": "observed",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "qq0",
+      "mapping": {
+        "x": "theoretical",
+        "y": "sample"
+      },
+      "stat": {
+        "transform": "normal_qq",
+        "algorithm": "sample order statistics against standard-normal quantiles",
+        "parameters": {
+          "n": 24,
+          "non_finite": 0,
+          "plotting_position_a": 0.5
+        }
+      }
+    },
+    {
+      "id": "l1",
+      "name": "identity",
+      "role": "reference",
+      "geom": {
+        "kind": "reference",
+        "line": {
+          "kind": "line",
+          "intercept": 0.0,
+          "slope": 1.0
+        }
+      },
+      "mapping": {},
+      "in_legend": false
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "standard normal quantile"
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "group kappa / sqrt(sigma_group) (standardized estimate)"
+  },
+  "notes": [
+    "KAPPA_SITE: n = 24; SD shrinkage -5%"
+  ],
+  "provenance": {
+    "model_id": "group-only-cli-smoke",
+    "model_semantic_hash": "3159e805475c3b1d02bce3c21858fcf05eaf995394c19fd3386cfab046b7991c",
+    "builder": {
+      "name": "mantra-plot::random_effect_qq",
+      "version": "0.1.0"
+    },
+    "sources": [
+      {
+        "kind": "population_diagnostics",
+        "digest": "sha256:242676765543e639d2bcaa262999481a6e39b4dfc4bc89bb93e39a69b605d263"
+      }
+    ]
+  }
+}

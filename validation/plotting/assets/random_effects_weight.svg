@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="520" viewBox="0 0 900 520" role="img" aria-labelledby="figure-title figure-desc" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+  <title id="figure-title">eta estimates against WT</title>
+  <desc id="figure-desc">eta estimates against WT. analysis random_effect_covariate. x: WT (kg); y: eta (empirical Bayes estimate). layers: estimate (observed, point, 60 rows); zero (reference, reference, 0 rows). notes: ETA_CL: n = 60; SD shrinkage 0%; SHASH score p = 0.910; ETA_CL, SHASH diagnostic: Gaussian consistent (no significant latent skewness or tail departure)</desc>
+  <metadata id="mantra-provenance"><![CDATA[{"figure_digest":"sha256:23ea9fdd6e864628e45a96d01b6b84e5a18c9330293f717237a9c5a8a37a139f","figure_id":null,"footer":"eta estimates against WT [random_effect_covariate] · model covariates-initial-naive 985ae8caece2 · run run-20261103175039-6990","notes":["ETA_CL: n = 60; SD shrinkage 0%; SHASH score p = 0.910","ETA_CL, SHASH diagnostic: Gaussian consistent (no significant latent skewness or tail departure)"],"provenance":{"builder":{"name":"mantra-plot::random_effect_covariate","version":"0.1.0"},"bundle_id":"run-20261103175039-6990","events_fingerprint":"2c0e3a4c71481735958c9182b782910ecd560b9242088b16eb9f8a639c288fae","model_id":"covariates-initial-naive","model_semantic_hash":"985ae8caece2a62ef006345a8569a6a82f53043629e853d96cc3c566d20ef183","run_id":"run-20261103175039-6990","sources":[{"digest":"sha256:7dd93b8794500bc763ec809b54cd7eb307413b954871f670c67a47c7871449e0","id":"run-20261103175039-6990","kind":"run_bundle:population_diagnostics"},{"digest":"sha256:61db3195ed3a18db1efa669506be63d767dca34dde8d7f1bdea386e7727f0b50","id":"run-20261103175039-6990","kind":"run_bundle:events"}]},"rendered_notes":[],"renderer":{"name":"mantra-plot-render","version":"0.1.0"},"schema":"mantra.rendered-figure/v1alpha1","settings":{"dpi":192.0,"font":"DejaVu Sans","height":520.0,"width":900.0},"status":null,"theme":{"base":"light","digest":"sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4","name":"light","patches":[]}}]]></metadata>
+  <defs>
+    <clipPath id="clip-0"><rect x="67.17" y="41" width="720.43" height="377.6"/></clipPath>
+  </defs>
+  <rect x="0" y="0" width="900" height="520" fill="#FFFFFF"/>
+  <text x="14" y="27.92" font-size="15" fill="#1A1A1A" font-weight="bold">eta estimates against WT</text>
+  <g id="panel-all" class="panel">
+    <rect x="67.17" y="41" width="720.43" height="377.6" fill="#FFFFFF"/>
+    <path d="M127.12 41 L127.12 418.6 M205.98 41 L205.98 418.6 M284.83 41 L284.83 418.6 M363.69 41 L363.69 418.6 M442.55 41 L442.55 418.6 M521.4 41 L521.4 418.6 M600.26 41 L600.26 418.6 M679.12 41 L679.12 418.6 M757.97 41 L757.97 418.6 M67.17 416.82 L787.6 416.82 M67.17 373.34 L787.6 373.34 M67.17 329.86 L787.6 329.86 M67.17 286.37 L787.6 286.37 M67.17 242.89 L787.6 242.89 M67.17 199.41 L787.6 199.41 M67.17 155.93 L787.6 155.93 M67.17 112.45 L787.6 112.45 M67.17 68.97 L787.6 68.97" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-all" class="data" clip-path="url(#clip-0)">
+      <g id="layer-l0-all" class="layer role-observed" data-layer="l0" data-table="t0">
+        <title>estimate</title>
+        <path d="M 292.65 220.3 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="0"/>
+        <path d="M 477.85 249.69 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="1"/>
+        <path d="M 387.14 259.31 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="2"/>
+        <path d="M 258.35 133.08 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="3"/>
+        <path d="M 325.56 225.32 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="4"/>
+        <path d="M 362.16 331.53 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="5"/>
+        <path d="M 255.91 299.51 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="6"/>
+        <path d="M 232.07 289.12 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="7"/>
+        <path d="M 426.83 353.03 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="8"/>
+        <path d="M 210.46 350.14 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="9"/>
+        <path d="M 619.67 131.49 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="10"/>
+        <path d="M 445.03 177.53 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="11"/>
+        <path d="M 339.34 261.21 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="12"/>
+        <path d="M 312.35 192.23 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="13"/>
+        <path d="M 310.05 294.33 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="14"/>
+        <path d="M 466.49 264.1 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="15"/>
+        <path d="M 459.11 229.94 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="16"/>
+        <path d="M 130.31 357.66 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="17"/>
+        <path d="M 241.94 370.6 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="18"/>
+        <path d="M 616.93 216.08 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="19"/>
+        <path d="M 446.26 58.16 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="20"/>
+        <path d="M 604.77 116.13 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="21"/>
+        <path d="M 524.49 196.84 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="22"/>
+        <path d="M 251.13 131.25 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="23"/>
+        <path d="M 231.33 394.29 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="24"/>
+        <path d="M 300.56 189.38 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="25"/>
+        <path d="M 436.02 284.8 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="26"/>
+        <path d="M 466.4 229.42 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="27"/>
+        <path d="M 751.85 131.76 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="28"/>
+        <path d="M 665.22 269.23 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="29"/>
+        <path d="M 146.92 318.25 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="30"/>
+        <path d="M 347.56 145.35 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="31"/>
+        <path d="M 411.87 277.31 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="32"/>
+        <path d="M 96.91 235.79 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="33"/>
+        <path d="M 488.98 265.35 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="34"/>
+        <path d="M 406.17 133.03 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="35"/>
+        <path d="M 361.57 252.23 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="36"/>
+        <path d="M 273.01 313.67 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="37"/>
+        <path d="M 210.07 318.34 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="38"/>
+        <path d="M 420.27 247.44 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="39"/>
+        <path d="M 305.77 401.44 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="40"/>
+        <path d="M 380.66 298.53 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="41"/>
+        <path d="M 447.47 240.28 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="42"/>
+        <path d="M 596.68 170.44 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="43"/>
+        <path d="M 359.69 204.46 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="44"/>
+        <path d="M 488.26 164.55 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="45"/>
+        <path d="M 307.34 203.27 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="46"/>
+        <path d="M 294.02 298.56 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="47"/>
+        <path d="M 361.14 313.15 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="48"/>
+        <path d="M 421.39 218.49 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="49"/>
+        <path d="M 203.77 191.92 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="50"/>
+        <path d="M 313.59 241.6 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="51"/>
+        <path d="M 359.69 275.03 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="52"/>
+        <path d="M 747.94 138.56 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="53"/>
+        <path d="M 212.79 241.02 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="54"/>
+        <path d="M 292.59 255.42 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="55"/>
+        <path d="M 271.3 228.25 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="56"/>
+        <path d="M 317.53 333.69 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="57"/>
+        <path d="M 635.19 201.72 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="58"/>
+        <path d="M 381.84 205.15 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="59"/>
+      </g>
+      <path d="M67.17 242.89 L787.6 242.89" fill="none" stroke="#5A5A5A" stroke-width="1" stroke-dasharray="1 2" stroke-linejoin="round" stroke-linecap="butt"/>
+    </g>
+    <path d="M67.17 41 L67.17 418.6 L787.6 418.6" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="127.12" y="433.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">40</text>
+    <text x="205.98" y="433.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">50</text>
+    <text x="284.83" y="433.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">60</text>
+    <text x="363.69" y="433.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">70</text>
+    <text x="442.55" y="433.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">80</text>
+    <text x="521.4" y="433.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">90</text>
+    <text x="600.26" y="433.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">100</text>
+    <text x="679.12" y="433.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">110</text>
+    <text x="757.97" y="433.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">120</text>
+    <text x="60.17" y="420.23" font-size="10.5" fill="#1A1A1A" text-anchor="end">-0.8</text>
+    <text x="60.17" y="376.75" font-size="10.5" fill="#1A1A1A" text-anchor="end">-0.6</text>
+    <text x="60.17" y="333.27" font-size="10.5" fill="#1A1A1A" text-anchor="end">-0.4</text>
+    <text x="60.17" y="289.79" font-size="10.5" fill="#1A1A1A" text-anchor="end">-0.2</text>
+    <text x="60.17" y="246.31" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="60.17" y="202.82" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.2</text>
+    <text x="60.17" y="159.34" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.4</text>
+    <text x="60.17" y="115.86" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.6</text>
+    <text x="60.17" y="72.38" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.8</text>
+    <path d="M127.12 418.6 L127.12 422.6 M205.98 418.6 L205.98 422.6 M284.83 418.6 L284.83 422.6 M363.69 418.6 L363.69 422.6 M442.55 418.6 L442.55 422.6 M521.4 418.6 L521.4 422.6 M600.26 418.6 L600.26 422.6 M679.12 418.6 L679.12 422.6 M757.97 418.6 L757.97 422.6 M63.17 416.82 L67.17 416.82 M63.17 373.34 L67.17 373.34 M63.17 329.86 L67.17 329.86 M63.17 286.37 L67.17 286.37 M63.17 242.89 L67.17 242.89 M63.17 199.41 L67.17 199.41 M63.17 155.93 L67.17 155.93 M63.17 112.45 L67.17 112.45 M63.17 68.97 L67.17 68.97" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+  </g>
+  <text x="427.38" y="451.39" font-size="12" fill="#1A1A1A" text-anchor="middle">WT (kg)</text>
+  <text x="25.14" y="229.8" font-size="12" fill="#1A1A1A" text-anchor="middle" transform="rotate(-90 25.14 229.8)">eta (empirical Bayes estimate)</text>
+  <g id="legend" class="legend">
+    <title>legend</title>
+    <path d="M 810.6 47.64 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="829.6" y="51.21" font-size="11" fill="#1A1A1A">estimate</text>
+  </g>
+  <g id="notes" class="notes">
+    <title>notes</title>
+    <text x="14" y="470.73" font-size="10" fill="#555555">ETA_CL: n = 60; SD shrinkage 0%; SHASH score p = 0.910</text>
+    <text x="14" y="484.23" font-size="10" fill="#555555">ETA_CL, SHASH diagnostic: Gaussian consistent (no significant latent skewness or tail departure)</text>
+  </g>
+  <g id="footer" class="footer">
+    <title>figure provenance</title>
+    <text x="14" y="502.2" font-size="9" fill="#555555">eta estimates against WT [random_effect_covariate] · model covariates-initial-naive 985ae8caece2 · run run-20261103175039-6990</text>
+  </g>
+</svg>

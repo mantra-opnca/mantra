@@ -90,6 +90,25 @@ pub struct Series {
     pub labels: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uncertainty: Option<Band>,
+    /// One record per point, where the figure's table names the record a mark comes from (the
+    /// flat view of a v1alpha2 figure; a v1alpha1 document has none): a reader takes a point's
+    /// subject, source row, replicate and endpoint from here, never from its label's words.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub records: Vec<PointRecord>,
+}
+
+/// The record a flat point comes from.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PointRecord {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_row: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replicate: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub endpoint: Option<String>,
 }
 
 /// What the data came from, so an exported plot still says what it shows.

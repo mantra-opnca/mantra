@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="480" viewBox="0 0 720 480" role="img" aria-labelledby="figure-title figure-desc" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+  <title id="figure-title">population_laplace_nll_observed_hessian (none - exact total derivative (observed curvature) of the full laplace_nll objective at the realized data and current theta; conditional mode differentiated exactly: the conditional_nll term via the implicit function theorem, and the Laplace log-determinant term&#39;s exact curvature via third/fourth-order derivatives of the conditional objective (closed-form for any Omega-direction pair, via Omega^-1&#39;s own exact matrix-calculus derivative) composed with first- and second-order implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this quantity) · log-positive (fixed effects, residual parameters); log-cholesky (Omega)</title>
+  <desc id="figure-desc">population_laplace_nll_observed_hessian (none - exact total derivative (observed curvature) of the full laplace_nll objective at the realized data and current theta; conditional mode differentiated exactly: the conditional_nll term via the implicit function theorem, and the Laplace log-determinant term&#39;s exact curvature via third/fourth-order derivatives of the conditional objective (closed-form for any Omega-direction pair, via Omega^-1&#39;s own exact matrix-calculus derivative) composed with first- and second-order implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this quantity) · log-positive (fixed effects, residual parameters); log-cholesky (Omega). analysis geometry_spectrum. x: index (sorted); y: eigenvalue. layers: geometry (eigenvalue, point, 11 rows); geometry null cutoff (other, line, 2 rows). notes: null cutoff 1e-10 of the largest eigenvalue; geometry: 0 of 11 at or below the cutoff 9.146e-8; numerical rank 11 of 11; condition number over the resolved directions 8.818e1</desc>
+  <metadata id="mantra-provenance"><![CDATA[{"figure_digest":"sha256:9468be686f868655ab59d40dbc3e646d02961a36e307d682b751cbf0d7dd7d8b","figure_id":null,"footer":"population_laplace_nll_observed_hessian (none - exact total derivative (observed curvature) of the full laplace_nll objective at the realized data and current theta; conditional mode differentiated exactly: the conditional_nll term via the implicit function theorem, and the Laplace log-determinant term's exact curvature via third/fourth-order derivatives of the conditional objective (closed-form for any Omega-direction pair, via Omega^-1's own exact matrix-calculus derivative) composed with first- and second-order implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this quantity) · log-positive (fixed effects, residual parameters); log-cholesky (Omega) [geometry_spectrum]","notes":["null cutoff 1e-10 of the largest eigenvalue","geometry: 0 of 11 at or below the cutoff 9.146e-8; numerical rank 11 of 11","condition number over the resolved directions 8.818e1"],"provenance":{"builder":{"name":"mantra-plot::geometry_spectrum","version":"0.1.0"},"sources":[{"digest":"sha256:9f684eaf9cc7c215ea1046bdd88451a6010301e1d575660722b153a209d1306a","kind":"parameter_uncertainty_report"}]},"rendered_notes":[],"renderer":{"name":"mantra-plot-render","version":"0.1.0"},"schema":"mantra.rendered-figure/v1alpha1","settings":{"dpi":192.0,"font":"DejaVu Sans","height":480.0,"width":720.0},"status":null,"theme":{"base":"light","digest":"sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4","name":"light","patches":[]}}]]></metadata>
+  <defs>
+    <clipPath id="clip-0"><rect x="63.61" y="177.5" width="480.23" height="139"/></clipPath>
+  </defs>
+  <rect x="0" y="0" width="720" height="480" fill="#FFFFFF"/>
+  <text x="14" y="27.92" font-size="15" fill="#1A1A1A" font-weight="bold">population_laplace_nll_observed_hessian (none - exact total derivative (observed</text>
+  <text x="14" y="47.42" font-size="15" fill="#1A1A1A" font-weight="bold">curvature) of the full laplace_nll objective at the realized data and current theta;</text>
+  <text x="14" y="66.92" font-size="15" fill="#1A1A1A" font-weight="bold">conditional mode differentiated exactly: the conditional_nll term via the implicit function</text>
+  <text x="14" y="86.42" font-size="15" fill="#1A1A1A" font-weight="bold">theorem, and the Laplace log-determinant term&#39;s exact curvature via third/fourth-order</text>
+  <text x="14" y="105.92" font-size="15" fill="#1A1A1A" font-weight="bold">derivatives of the conditional objective (closed-form for any Omega-direction pair, via</text>
+  <text x="14" y="125.42" font-size="15" fill="#1A1A1A" font-weight="bold">Omega^-1&#39;s own exact matrix-calculus derivative) composed with first- and second-order</text>
+  <text x="14" y="144.92" font-size="15" fill="#1A1A1A" font-weight="bold">implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this quantity) ·</text>
+  <text x="14" y="164.42" font-size="15" fill="#1A1A1A" font-weight="bold">log-positive (fixed effects, residual parameters); log-cholesky (Omega)</text>
+  <g id="panel-all" class="panel">
+    <rect x="63.61" y="177.5" width="480.23" height="139" fill="#FFFFFF"/>
+    <path d="M85.44 177.5 L85.44 316.5 M172.75 177.5 L172.75 316.5 M260.07 177.5 L260.07 316.5 M347.38 177.5 L347.38 316.5 M434.69 177.5 L434.69 316.5 M522.01 177.5 L522.01 316.5 M63.61 297.06 L543.84 297.06 M63.61 271.78 L543.84 271.78 M63.61 246.51 L543.84 246.51 M63.61 221.24 L543.84 221.24 M63.61 195.96 L543.84 195.96" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-all" class="data" clip-path="url(#clip-0)">
+      <g id="layer-l0-all" class="layer role-eigenvalue" data-layer="l0" data-table="t0">
+        <title>geometry</title>
+        <path d="M 82.44 183.82 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#0072B2" data-row="0"/>
+        <path d="M 126.09 188.06 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#0072B2" data-row="1"/>
+        <path d="M 169.75 190.26 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#0072B2" data-row="2"/>
+        <path d="M 213.41 196.32 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#0072B2" data-row="3"/>
+        <path d="M 257.07 196.55 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#0072B2" data-row="4"/>
+        <path d="M 300.72 196.68 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#0072B2" data-row="5"/>
+        <path d="M 344.38 199.26 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#0072B2" data-row="6"/>
+        <path d="M 388.04 205.79 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#0072B2" data-row="7"/>
+        <path d="M 431.69 206.57 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#0072B2" data-row="8"/>
+        <path d="M 475.35 208.07 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#0072B2" data-row="9"/>
+        <path d="M 519.01 208.4 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#0072B2" data-row="10"/>
+      </g>
+      <g id="layer-l1-all" class="layer role-other" data-layer="l1" data-table="t1">
+        <title>geometry null cutoff</title>
+        <path d="M85.44 310.18 L522.01 310.18" fill="none" stroke="#009E73" stroke-width="1.6" stroke-dasharray="6.4 3.2 1.6 3.2" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+    </g>
+    <path d="M63.61 177.5 L63.61 316.5 L543.84 316.5" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="85.44" y="331.25" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
+    <text x="172.75" y="331.25" font-size="10.5" fill="#1A1A1A" text-anchor="middle">2</text>
+    <text x="260.07" y="331.25" font-size="10.5" fill="#1A1A1A" text-anchor="middle">4</text>
+    <text x="347.38" y="331.25" font-size="10.5" fill="#1A1A1A" text-anchor="middle">6</text>
+    <text x="434.69" y="331.25" font-size="10.5" fill="#1A1A1A" text-anchor="middle">8</text>
+    <text x="522.01" y="331.25" font-size="10.5" fill="#1A1A1A" text-anchor="middle">10</text>
+    <text x="56.61" y="300.47" font-size="10.5" fill="#1A1A1A" text-anchor="end">1e-6</text>
+    <text x="56.61" y="275.19" font-size="10.5" fill="#1A1A1A" text-anchor="end">1e-4</text>
+    <text x="56.61" y="249.92" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.01</text>
+    <text x="56.61" y="224.65" font-size="10.5" fill="#1A1A1A" text-anchor="end">1</text>
+    <text x="56.61" y="199.38" font-size="10.5" fill="#1A1A1A" text-anchor="end">100</text>
+    <path d="M85.44 316.5 L85.44 320.5 M172.75 316.5 L172.75 320.5 M260.07 316.5 L260.07 320.5 M347.38 316.5 L347.38 320.5 M434.69 316.5 L434.69 320.5 M522.01 316.5 L522.01 320.5 M59.61 297.06 L63.61 297.06 M59.61 271.78 L63.61 271.78 M59.61 246.51 L63.61 246.51 M59.61 221.24 L63.61 221.24 M59.61 195.96 L63.61 195.96" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+  </g>
+  <text x="303.72" y="349.29" font-size="12" fill="#1A1A1A" text-anchor="middle">index (sorted)</text>
+  <text x="25.14" y="247" font-size="12" fill="#1A1A1A" text-anchor="middle" transform="rotate(-90 25.14 247)">eigenvalue</text>
+  <g id="legend" class="legend">
+    <title>legend</title>
+    <path d="M 566.84 184.14 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="#0072B2"/>
+    <text x="585.84" y="187.71" font-size="11" fill="#1A1A1A">geometry</text>
+    <path d="M559.84 202.84 L579.84 202.84" fill="none" stroke="#009E73" stroke-width="1.6" stroke-dasharray="6.4 3.2 1.6 3.2" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="585.84" y="206.41" font-size="11" fill="#1A1A1A">geometry null cutoff</text>
+  </g>
+  <g id="notes" class="notes">
+    <title>notes</title>
+    <text x="14" y="368.63" font-size="10" fill="#555555">null cutoff 1e-10 of the largest eigenvalue</text>
+    <text x="14" y="382.13" font-size="10" fill="#555555">geometry: 0 of 11 at or below the cutoff 9.146e-8; numerical rank 11 of 11</text>
+    <text x="14" y="395.63" font-size="10" fill="#555555">condition number over the resolved directions 8.818e1</text>
+  </g>
+  <g id="footer" class="footer">
+    <title>figure provenance</title>
+    <text x="14" y="413.6" font-size="9" fill="#555555">population_laplace_nll_observed_hessian (none - exact total derivative (observed curvature) of the full laplace_nll objective at the realized data and</text>
+    <text x="14" y="425.75" font-size="9" fill="#555555">current theta; conditional mode differentiated exactly: the conditional_nll term via the implicit function theorem, and the Laplace log-determinant term&#39;s</text>
+    <text x="14" y="437.9" font-size="9" fill="#555555">exact curvature via third/fourth-order derivatives of the conditional objective (closed-form for any Omega-direction pair, via Omega^-1&#39;s own exact</text>
+    <text x="14" y="450.05" font-size="9" fill="#555555">matrix-calculus derivative) composed with first- and second-order implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this</text>
+    <text x="14" y="462.2" font-size="9" fill="#555555">quantity) · log-positive (fixed effects, residual parameters); log-cholesky (Omega) [geometry_spectrum]</text>
+  </g>
+</svg>

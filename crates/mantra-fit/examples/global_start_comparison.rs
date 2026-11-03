@@ -1027,13 +1027,6 @@ fn stratum_of(endpoint: Option<&str>, dose: Option<f64>) -> String {
     )
 }
 
-fn percentile(values: &mut [f64], q: f64) -> f64 {
-    values.sort_by(f64::total_cmp);
-    let position = q * (values.len() - 1) as f64;
-    let (low, high) = (position.floor() as usize, position.ceil() as usize);
-    values[low] + (values[high] - values[low]) * (position - low as f64)
-}
-
 /// The observed records by stratum (endpoint and dose), and each stratum's time bins: its
 /// distinct observation times where there are at most twenty, else eight bins of equal count.
 fn observed(fixture: &Fixture) -> (BTreeMap<String, Vec<Value>>, BTreeMap<String, Vec<f64>>) {
@@ -1071,12 +1064,20 @@ fn observed(fixture: &Fixture) -> (BTreeMap<String, Vec<Value>>, BTreeMap<String
                 times
             } else {
                 // Upper edges of eight equal-count bins.
-                let mut all: Vec<f64> = records
+                let all: Vec<f64> = records
                     .iter()
                     .map(|r| r["time"].as_f64().unwrap())
                     .collect();
                 (1..=8)
-                    .map(|b| percentile(&mut all, b as f64 / 8.0))
+                    .map(|b| {
+                        mantra_types::quantile::quantile(
+                            &all,
+                            b as f64 / 8.0,
+                            mantra_types::quantile::QuantileType::Type7,
+                        )
+                        .0
+                        .unwrap_or(f64::NAN)
+                    })
                     .collect()
             };
             (stratum.clone(), edges)
@@ -1085,23 +1086,24 @@ fn observed(fixture: &Fixture) -> (BTreeMap<String, Vec<Value>>, BTreeMap<String
     (points, edges)
 }
 
-fn bin_of(edges: &[f64], time: f64) -> usize {
-    edges
-        .iter()
-        .position(|&e| time <= e + 1e-9)
-        .unwrap_or(edges.len() - 1)
-}
-
-/// A visual predictive check of a fitted package: 100 replicates of the data's own design with
-/// random effects and residual noise; per stratum and time bin, the 5th, 50th and 95th percentile
-/// of each replicate's simulated observations, summarized over replicates by their median and
-/// their 5th and 95th percentiles.
+/// A visual predictive check of a fitted package (`mantra_predictive_check::vpc`, the VPC every
+/// `mantra vpc` computes): 100 replicates of the data's own design with random effects and
+/// residual noise; per stratum (endpoint and dose) and time bin, the 5th, 50th and 95th percentile
+/// of each replicate's simulated observations, summarized over replicates by their median and a
+/// central 90% interval (type 7 throughout). A stratum's bins are its distinct observation times
+/// where it has at most twenty, else eight bins of equal count, as `observed` reports them; a
+/// stratum with records censored below a limit censors the simulated values at its lowest limit.
 fn prediction_bands(
     fixture: &Fixture,
     package: &mantra_model::ScientificModel,
     runtime: &RuntimePolicy,
-    edges: &BTreeMap<String, Vec<f64>>,
 ) -> Value {
+    use mantra_predictive_check::records::{observed_records, simulated_values};
+    use mantra_predictive_check::vpc::{
+        summarize, Binning, Correction, FailurePolicy, VpcInputs, VpcRequest, XVariable,
+        VPC_REQUEST_SCHEMA,
+    };
+    use mantra_types::quantile::QuantileType;
     let plan = match package.compile() {
         Ok(plan) => plan,
         Err(error) => return json!({"failed": error.to_string()}),
@@ -1122,65 +1124,111 @@ fn prediction_bands(
         Ok(report) => report,
         Err(error) => return json!({"failed": error.to_string()}),
     };
-    // A simulated record is the template record of its source row: its stratum is that record's.
-    let strata: BTreeMap<usize, String> = fixture
+    let records = match observed_records(&plan, &fixture.population, runtime) {
+        Ok(records) => records,
+        Err(error) => return json!({"failed": error}),
+    };
+    let first_endpoint = plan.endpoints[0].id.0.clone();
+    let simulated = match simulated_values(&report, &records, &first_endpoint) {
+        Ok(read) => read,
+        Err(error) => return json!({"failed": error}),
+    };
+    let doses: BTreeMap<&str, Option<f64>> = fixture
         .population
         .subjects
         .iter()
-        .flat_map(|s| {
-            let dose = dose_of(s);
-            s.events.iter().map(move |r| {
-                (
-                    r.source_row,
-                    stratum_of(r.endpoint.as_ref().map(|e| e.0.as_str()), dose),
-                )
-            })
-        })
+        .map(|s| (s.subject.0.as_str(), dose_of(s)))
         .collect();
-    // (stratum, bin) -> replicate -> values
-    let mut cells: BTreeMap<(String, usize), BTreeMap<usize, Vec<f64>>> = BTreeMap::new();
-    for record in &report.records {
-        let Some(value) = record.simulated_observation else {
-            continue;
-        };
-        let Some(stratum) = strata.get(&record.source_row).cloned() else {
-            continue;
-        };
-        let Some(edge) = edges.get(&stratum) else {
-            continue;
-        };
-        cells
-            .entry((stratum, bin_of(edge, record.time)))
-            .or_default()
-            .entry(record.replicate)
-            .or_default()
-            .push(value);
+    let mut strata: BTreeMap<_, String> = BTreeMap::new();
+    let x: BTreeMap<_, f64> = records.iter().map(|r| (r.key(), r.time)).collect();
+    for r in &records {
+        let dose = doses.get(r.subject.as_str()).copied().flatten();
+        strata.insert(r.key(), stratum_of(Some(r.endpoint.as_str()), dose));
     }
+    let mut names: Vec<&String> = strata.values().collect();
+    names.sort();
+    names.dedup();
     let mut bands: BTreeMap<String, Vec<Value>> = BTreeMap::new();
-    for ((stratum, bin), replicates) in cells {
-        let mut summary = serde_json::Map::new();
-        summary.insert("bin".into(), json!(bin));
-        summary.insert("upper_edge".into(), json!(edges[&stratum][bin]));
-        for (name, q) in [("p05", 0.05), ("p50", 0.5), ("p95", 0.95)] {
-            let mut per_replicate: Vec<f64> = replicates
-                .values()
-                .map(|values| percentile(&mut values.clone(), q))
+    for name in names {
+        let members: Vec<_> = records
+            .iter()
+            .filter(|r| strata.get(&r.key()) == Some(name))
+            .cloned()
+            .collect();
+        let Some(endpoint) = members.first().map(|r| r.endpoint.clone()) else {
+            continue;
+        };
+        let mut times: Vec<f64> = members.iter().map(|r| r.time).collect();
+        times.sort_by(f64::total_cmp);
+        times.dedup();
+        let lloq = members
+            .iter()
+            .filter(|r| r.state == mantra_engine::PredictionRecordState::Censored)
+            .filter_map(|r| r.lloq)
+            .fold(None, |a: Option<f64>, l| Some(a.map_or(l, |a| a.min(l))));
+        let request = VpcRequest {
+            schema_version: VPC_REQUEST_SCHEMA.into(),
+            endpoint: Some(endpoint.clone()),
+            x: XVariable::Time,
+            binning: if times.len() <= 20 {
+                Binning::DistinctX { maximum: 20 }
+            } else {
+                Binning::EqualCount { bins: 8 }
+            },
+            quantiles: vec![0.05, 0.5, 0.95],
+            quantile_type: QuantileType::Type7,
+            interval: 0.9,
+            stratify: None,
+            select: None,
+            correction: Correction::None,
+            simulated_lloq: lloq,
+            minimum_records: 1,
+            design_assumptions: "the data's own design replayed for every replicate: no adaptive dosing, sampling or dropout".into(),
+            failure_policy: FailurePolicy::KeepInDenominator,
+        };
+        let inputs = VpcInputs {
+            records: &members,
+            x: &x,
+            strata: &strata,
+            simulated: &simulated.values,
+            replicates: simulated.replicates,
+            reference_pred: None,
+            reference_simulated: None,
+        };
+        let summary = match summarize(&request, &endpoint, &inputs) {
+            Ok(summary) => summary,
+            Err(error) => {
+                bands.insert(name.clone(), vec![json!({"failed": error})]);
+                continue;
+            }
+        };
+        for stratum in &summary.strata {
+            let cells = stratum
+                .bins
+                .iter()
+                .enumerate()
+                .map(|(bin, b)| {
+                    let mut cell = serde_json::Map::new();
+                    cell.insert("bin".into(), json!(bin));
+                    cell.insert("upper_edge".into(), json!(b.upper));
+                    for (key, q) in b
+                        .simulated
+                        .iter()
+                        .zip(["p05", "p50", "p95"])
+                        .map(|(q, key)| (key, q))
+                    {
+                        cell.insert(
+                            key.into(),
+                            json!({"low": q.lower, "median": q.median, "high": q.upper}),
+                        );
+                    }
+                    Value::Object(cell)
+                })
                 .collect();
-            summary.insert(
-                name.into(),
-                json!({
-                    "low": percentile(&mut per_replicate, 0.05),
-                    "median": percentile(&mut per_replicate, 0.5),
-                    "high": percentile(&mut per_replicate, 0.95),
-                }),
-            );
+            bands.insert(name.clone(), cells);
         }
-        bands
-            .entry(stratum)
-            .or_default()
-            .push(Value::Object(summary));
     }
-    json!({"replicates": config.replicates, "seed": config.seed, "failed_subject_simulations": report.failures.len(), "strata": bands})
+    json!({"replicates": config.replicates, "seed": config.seed, "failed_subject_simulations": report.failures.len(), "check": "mantra_predictive_check::vpc", "strata": bands})
 }
 
 fn median(mut values: Vec<f64>) -> f64 {
@@ -1670,7 +1718,7 @@ fn main() {
                             result["work"],
                             result["wall_seconds"].as_f64().unwrap_or(0.0)
                         );
-                        let bands = model.map(|m| prediction_bands(fixture, &m, &runtime, &edges));
+                        let bands = model.map(|m| prediction_bands(fixture, &m, &runtime));
                         arms.push(
                             json!({"arm": arm, "result": result, "trace": trace, "bands": bands}),
                         );

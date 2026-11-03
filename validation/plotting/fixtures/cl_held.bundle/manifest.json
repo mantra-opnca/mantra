@@ -1,0 +1,66 @@
+{
+  "schema_version": "mantra.run-bundle/v1alpha1",
+  "bundle_id": "run-20261103170737-2c6a",
+  "created_at": "2026-11-03T17:07:37Z",
+  "engine_version": "0.1.0",
+  "command": "surface-exploration",
+  "status": "success",
+  "environment": {
+    "os": "macos",
+    "arch": "aarch64",
+    "rustc_version": "rustc 1.98.0",
+    "cli_args": [
+      "target/debug/mantra",
+      "explore",
+      "validation/explore/fixtures/simple.model.json",
+      "validation/explore/fixtures/simple.events.json",
+      "validation/explore/fixtures/cl_held.request.json",
+      "--bundle",
+      "validation/plotting/fixtures/cl_held.bundle"
+    ]
+  },
+  "model": {
+    "path": "model/package.json",
+    "model_id": "simple-population-initial",
+    "semantic_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
+    "sha256": "5cb22e4caa296baf543bf11abb608111ec7c843ac77777fb0abe0a239ae6dbc2",
+    "size_bytes": 3536
+  },
+  "events": {
+    "path": "events.json",
+    "sha256": "4205ec0acebe71c745c9585b44ebac0124232468fcd00965319b692e5fb16fcf",
+    "size_bytes": 12042,
+    "record_count": 72,
+    "subject_count": 8
+  },
+  "runtime_policy": {
+    "path": "runtime-policy.json",
+    "sha256": "50271b81bc4ab969ebeb79ed0715bf3da3667b138a4ba9d8d40157942da7ba4a",
+    "size_bytes": 591
+  },
+  "artifacts": [
+    {
+      "name": "request",
+      "path": "request.json",
+      "kind": "surface_exploration_request",
+      "sha256": "80f66e4bdd385f1c5d37f7a232756d6c013731c22efe718496ffd9ce52ca9c49",
+      "size_bytes": 540
+    },
+    {
+      "name": "report",
+      "path": "report.json",
+      "kind": "surface_exploration_report",
+      "sha256": "f4b510b9f4ce61a3c09e4ca736ac17d993491310b395414dcd8dca23af264a57",
+      "size_bytes": 3266
+    },
+    {
+      "name": "points",
+      "path": "points.ndjson",
+      "kind": "surface_exploration_points",
+      "sha256": "06263711c042ed1b9002ae3500cc832ac758cd81144a0dbda4f245be26601086",
+      "size_bytes": 7513
+    }
+  ],
+  "warnings_count": 0,
+  "failures_count": 0
+}

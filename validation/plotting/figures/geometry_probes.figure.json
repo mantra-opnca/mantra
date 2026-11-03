@@ -1,0 +1,541 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "Profile along the weak directions",
+  "analysis": "profile_probe_slices",
+  "tables": [
+    {
+      "id": "probe0",
+      "columns": [
+        {
+          "name": "t",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.1,
+              -0.06666666666666668,
+              -0.03333333333333334,
+              0.0,
+              0.033333333333333326,
+              0.06666666666666665,
+              0.10000000000000003
+            ]
+          }
+        },
+        {
+          "name": "change",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.05160431931952303,
+              0.02299089213226324,
+              0.005757133981830975,
+              0.0,
+              0.005763589378219081,
+              0.023044616674951612,
+              0.051797646586855706
+            ]
+          }
+        },
+        {
+          "name": "quadratic",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.05186097146416811,
+              0.02304932065074139,
+              0.005762330162685347,
+              0.0,
+              0.005762330162685343,
+              0.023049320650741372,
+              0.05186097146416814
+            ]
+          }
+        },
+        {
+          "name": "state",
+          "values": {
+            "kind": "text",
+            "data": [
+              "evaluated",
+              "evaluated",
+              "evaluated",
+              "evaluated",
+              "evaluated",
+              "evaluated",
+              "evaluated"
+            ]
+          }
+        },
+        {
+          "name": "direction",
+          "values": {
+            "kind": "text",
+            "data": [
+              "direction 10, fixed chart radius (λ = 1.037e1)",
+              "direction 10, fixed chart radius (λ = 1.037e1)",
+              "direction 10, fixed chart radius (λ = 1.037e1)",
+              "direction 10, fixed chart radius (λ = 1.037e1)",
+              "direction 10, fixed chart radius (λ = 1.037e1)",
+              "direction 10, fixed chart radius (λ = 1.037e1)",
+              "direction 10, fixed chart radius (λ = 1.037e1)"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "probe1",
+      "columns": [
+        {
+          "name": "t",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.31050219761492287,
+              -0.20700146507661527,
+              -0.10350073253830763,
+              0.0,
+              0.1035007325383076,
+              0.20700146507661527,
+              0.31050219761492287
+            ]
+          }
+        },
+        {
+          "name": "change",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.47922149001544767,
+              0.2180939227523524,
+              0.055263903941416004,
+              0.0,
+              0.05547996069821437,
+              0.22043603148571123,
+              0.4905372288674599
+            ]
+          }
+        },
+        {
+          "name": "quadratic",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.49999999999999994,
+              0.22222222222222224,
+              0.05555555555555556,
+              0.0,
+              0.05555555555555553,
+              0.22222222222222224,
+              0.49999999999999994
+            ]
+          }
+        },
+        {
+          "name": "state",
+          "values": {
+            "kind": "text",
+            "data": [
+              "evaluated",
+              "evaluated",
+              "evaluated",
+              "evaluated",
+              "evaluated",
+              "evaluated",
+              "evaluated"
+            ]
+          }
+        },
+        {
+          "name": "direction",
+          "values": {
+            "kind": "text",
+            "data": [
+              "direction 10, unit information distance (λ = 1.037e1)",
+              "direction 10, unit information distance (λ = 1.037e1)",
+              "direction 10, unit information distance (λ = 1.037e1)",
+              "direction 10, unit information distance (λ = 1.037e1)",
+              "direction 10, unit information distance (λ = 1.037e1)",
+              "direction 10, unit information distance (λ = 1.037e1)",
+              "direction 10, unit information distance (λ = 1.037e1)"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "probe2",
+      "columns": [
+        {
+          "name": "t",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.1,
+              -0.06666666666666668,
+              -0.03333333333333334,
+              0.0,
+              0.033333333333333326,
+              0.06666666666666665,
+              0.10000000000000003
+            ]
+          }
+        },
+        {
+          "name": "change",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.05549520218432491,
+              0.024616135457307564,
+              0.006139193347820537,
+              0.0,
+              0.006101742328993964,
+              0.02431742492583311,
+              0.05449217110111704
+            ]
+          }
+        },
+        {
+          "name": "quadratic",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.05509551458978655,
+              0.024486895373238473,
+              0.006121723843309618,
+              0.0,
+              0.006121723843309614,
+              0.024486895373238456,
+              0.05509551458978658
+            ]
+          }
+        },
+        {
+          "name": "state",
+          "values": {
+            "kind": "text",
+            "data": [
+              "evaluated",
+              "evaluated",
+              "evaluated",
+              "evaluated",
+              "evaluated",
+              "evaluated",
+              "evaluated"
+            ]
+          }
+        },
+        {
+          "name": "direction",
+          "values": {
+            "kind": "text",
+            "data": [
+              "direction 9, fixed chart radius (λ = 1.102e1)",
+              "direction 9, fixed chart radius (λ = 1.102e1)",
+              "direction 9, fixed chart radius (λ = 1.102e1)",
+              "direction 9, fixed chart radius (λ = 1.102e1)",
+              "direction 9, fixed chart radius (λ = 1.102e1)",
+              "direction 9, fixed chart radius (λ = 1.102e1)",
+              "direction 9, fixed chart radius (λ = 1.102e1)"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "probe3",
+      "columns": [
+        {
+          "name": "t",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.30124987842266276,
+              -0.20083325228177518,
+              -0.10041662614088759,
+              0.0,
+              0.10041662614088759,
+              0.20083325228177512,
+              0.30124987842266276
+            ]
+          }
+        },
+        {
+          "name": "change",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.5043167686835588,
+              0.2245159728323003,
+              0.05595979125535422,
+              0.0,
+              0.0549442490820411,
+              0.2166171778743191,
+              0.4789268254275072
+            ]
+          }
+        },
+        {
+          "name": "quadratic",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.5,
+              0.22222222222222224,
+              0.05555555555555556,
+              0.0,
+              0.05555555555555556,
+              0.22222222222222213,
+              0.5
+            ]
+          }
+        },
+        {
+          "name": "state",
+          "values": {
+            "kind": "text",
+            "data": [
+              "evaluated",
+              "evaluated",
+              "evaluated",
+              "evaluated",
+              "evaluated",
+              "evaluated",
+              "evaluated"
+            ]
+          }
+        },
+        {
+          "name": "direction",
+          "values": {
+            "kind": "text",
+            "data": [
+              "direction 9, unit information distance (λ = 1.102e1)",
+              "direction 9, unit information distance (λ = 1.102e1)",
+              "direction 9, unit information distance (λ = 1.102e1)",
+              "direction 9, unit information distance (λ = 1.102e1)",
+              "direction 9, unit information distance (λ = 1.102e1)",
+              "direction 9, unit information distance (λ = 1.102e1)",
+              "direction 9, unit information distance (λ = 1.102e1)"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "profile0",
+      "name": "profiled objective",
+      "role": "observed",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "probe0",
+      "mapping": {
+        "x": "t",
+        "y": "change"
+      }
+    },
+    {
+      "id": "marks0",
+      "name": "profiled objective",
+      "role": "observed",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "probe0",
+      "mapping": {
+        "x": "t",
+        "y": "change"
+      },
+      "in_legend": false
+    },
+    {
+      "id": "quadratic0",
+      "name": "quadratic prediction ½ t² λ",
+      "role": "reference",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "probe0",
+      "mapping": {
+        "x": "t",
+        "y": "quadratic"
+      }
+    },
+    {
+      "id": "profile1",
+      "name": "profiled objective",
+      "role": "observed",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "probe1",
+      "mapping": {
+        "x": "t",
+        "y": "change"
+      },
+      "in_legend": false
+    },
+    {
+      "id": "marks1",
+      "name": "profiled objective",
+      "role": "observed",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "probe1",
+      "mapping": {
+        "x": "t",
+        "y": "change"
+      },
+      "in_legend": false
+    },
+    {
+      "id": "quadratic1",
+      "name": "quadratic prediction ½ t² λ",
+      "role": "reference",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "probe1",
+      "mapping": {
+        "x": "t",
+        "y": "quadratic"
+      },
+      "in_legend": false
+    },
+    {
+      "id": "profile2",
+      "name": "profiled objective",
+      "role": "observed",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "probe2",
+      "mapping": {
+        "x": "t",
+        "y": "change"
+      },
+      "in_legend": false
+    },
+    {
+      "id": "marks2",
+      "name": "profiled objective",
+      "role": "observed",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "probe2",
+      "mapping": {
+        "x": "t",
+        "y": "change"
+      },
+      "in_legend": false
+    },
+    {
+      "id": "quadratic2",
+      "name": "quadratic prediction ½ t² λ",
+      "role": "reference",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "probe2",
+      "mapping": {
+        "x": "t",
+        "y": "quadratic"
+      },
+      "in_legend": false
+    },
+    {
+      "id": "profile3",
+      "name": "profiled objective",
+      "role": "observed",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "probe3",
+      "mapping": {
+        "x": "t",
+        "y": "change"
+      },
+      "in_legend": false
+    },
+    {
+      "id": "marks3",
+      "name": "profiled objective",
+      "role": "observed",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "probe3",
+      "mapping": {
+        "x": "t",
+        "y": "change"
+      },
+      "in_legend": false
+    },
+    {
+      "id": "quadratic3",
+      "name": "quadratic prediction ½ t² λ",
+      "role": "reference",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "probe3",
+      "mapping": {
+        "x": "t",
+        "y": "quadratic"
+      },
+      "in_legend": false
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "distance along the unit eigenvector (chart coordinates)"
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "change of the profiled objective"
+  },
+  "facet": {
+    "kind": "wrap",
+    "variables": [
+      {
+        "column": "direction",
+        "label": "direction",
+        "levels": [
+          "direction 10, fixed chart radius (λ = 1.037e1)",
+          "direction 10, unit information distance (λ = 1.037e1)",
+          "direction 9, fixed chart radius (λ = 1.102e1)",
+          "direction 9, unit information distance (λ = 1.102e1)"
+        ]
+      }
+    ],
+    "columns": 2,
+    "scales": "free"
+  },
+  "notes": [
+    "direction 10, fixed chart radius (λ = 1.037e1): 7 of 7 evaluated, 0 not converged, 0 at a bound, 0 failed: symmetric mean over prediction 0.997",
+    "direction 10, unit information distance (λ = 1.037e1): 7 of 7 evaluated, 0 not converged, 0 at a bound, 0 failed: symmetric mean over prediction 0.970",
+    "direction 9, fixed chart radius (λ = 1.102e1): 7 of 7 evaluated, 0 not converged, 0 at a bound, 0 failed: symmetric mean over prediction 0.998",
+    "direction 9, unit information distance (λ = 1.102e1): 7 of 7 evaluated, 0 not converged, 0 at a bound, 0 failed: symmetric mean over prediction 0.983",
+    "LaplaceContinuous",
+    "profiled over the Euclidean orthogonal complement of the direction in the model's full chart coordinates (every other fixed, residual and covariance coordinate)",
+    "quadratic prediction from population_laplace_nll_observed_hessian (conditional mode differentiated exactly: the conditional_nll term via the implicit function theorem, and the Laplace log-determinant term's exact curvature via third/fourth-order derivatives of the conditional objective (closed-form for any Omega-direction pair, via Omega^-1's own exact matrix-calculus derivative) composed with first- and second-order implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this quantity; log-positive (fixed effects, residual parameters); log-cholesky (Omega))"
+  ],
+  "provenance": {
+    "builder": {
+      "name": "mantra-plot::profile_probe_slices",
+      "version": "0.1.0"
+    },
+    "sources": [
+      {
+        "kind": "surface_exploration_report",
+        "digest": "sha256:9f684eaf9cc7c215ea1046bdd88451a6010301e1d575660722b153a209d1306a"
+      }
+    ]
+  }
+}

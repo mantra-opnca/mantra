@@ -1,0 +1,102 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "LaplaceContinuous subject terms: B import-20261017-120000-0002 − A import-20261017-120000-0001",
+  "analysis": "subject_term_differences",
+  "tables": [
+    {
+      "id": "t0",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              1.0,
+              2.0,
+              3.0,
+              4.0,
+              5.0,
+              6.0,
+              7.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.007440861157649081,
+              -0.0037600260407195663,
+              0.0035422442940848953,
+              -0.003208429400427093,
+              -0.003082246360751384,
+              0.0026062635327992467,
+              -0.002453662310196947,
+              -0.0008639350680166302
+            ]
+          }
+        },
+        {
+          "name": "label",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              "simple-07: +0.0074",
+              "simple-06: -0.0038",
+              "simple-03: +0.0035",
+              "simple-08: -0.0032",
+              "simple-04: -0.0031",
+              "simple-01: +0.0026",
+              "simple-02: -0.0025",
+              "simple-05: -0.0009"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "l0",
+      "name": "compared",
+      "role": "observed",
+      "geom": {
+        "kind": "bar",
+        "baseline": 0.0
+      },
+      "table": "t0",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "label": "label"
+      }
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "subject (sorted by |difference|)"
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "difference of objective term"
+  },
+  "notes": [
+    "8 subjects: 8 compared, 0 failed, 0 not compared"
+  ],
+  "provenance": {
+    "attempt_id": "import-20261017-120000-0001",
+    "builder": {
+      "name": "mantra-plot::subject_term_differences",
+      "version": "0.1.0"
+    },
+    "sources": [
+      {
+        "kind": "comparison",
+        "id": "cmp:6a4c911b2379279f8fb976e73ba82bf4e36e4f458f03749f5cd608329eeb4fb1"
+      }
+    ]
+  }
+}

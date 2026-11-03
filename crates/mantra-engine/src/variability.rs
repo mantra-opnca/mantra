@@ -545,6 +545,19 @@ fn dual_asinh(value: HigherOrderDual) -> Result<HigherOrderDual> {
     value.add_owned(&root).log_owned()
 }
 
+/// The sinh-arcsinh density (Jones & Pewsey 2009) the diagnostic fits, at `x`:
+/// `r = (x - location) / scale`, `u = delta asinh(r) - epsilon`,
+/// `f = delta cosh(u) exp(-sinh(u)^2 / 2) / (scale sqrt(2 pi (1 + r^2)))`, the exponential of
+/// minus one observation's term of the objective [`evaluate_shash_diagnostics`] minimizes. For a
+/// reader that draws a reported fit; with `epsilon = 0` and `delta = 1` it is the normal density.
+pub fn shash_density(x: f64, location: f64, scale: f64, epsilon: f64, delta: f64) -> f64 {
+    let r = (x - location) / scale;
+    let u = delta * math::asinh(r) - epsilon;
+    let s = math::sinh(u);
+    delta * math::cosh(u) * math::exp(-0.5 * s * s)
+        / (scale * (2.0 * std::f64::consts::PI * (1.0 + r * r)).sqrt())
+}
+
 /// Exact SHASH negative log likelihood, gradient, and Hessian on
 /// $(\mu, \zeta=\log\sigma, \epsilon, \tau=\log\delta)$.
 fn shash_chart_objective(xi: &[f64; 4], etas: &[f64]) -> Result<(f64, [f64; 4], [[f64; 4]; 4])> {
@@ -833,6 +846,21 @@ pub fn evaluate_shash_diagnostics(eta_id: &str, etas: &[f64]) -> Result<ShashEbe
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn the_exported_density_is_the_exponential_of_the_fitted_objectives_term() {
+        let (mu, sigma, eps, delta) = (0.2_f64, 0.7_f64, 0.4_f64, 0.8_f64);
+        for x in [-1.3, 0.0, 0.25, 2.1] {
+            let (nll, _, _) =
+                shash_chart_objective(&[mu, math::ln(sigma), eps, math::ln(delta)], &[x]).unwrap();
+            let density = shash_density(x, mu, sigma, eps, delta);
+            assert!(
+                (density - math::exp(-nll)).abs() < 1e-14 * density.max(1.0),
+                "{x}"
+            );
+        }
+    }
+
     use super::*;
 
     /// A moment that overflows at a large Omega (`exp` of a variance in the hundreds) is written

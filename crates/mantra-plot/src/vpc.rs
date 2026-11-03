@@ -8,8 +8,8 @@
 
 use crate::GroupLayout;
 use crate::{
-    builder, Column, ColumnRole, DataTable, EmptyPanels, Facet, FacetScales, FacetVariable, Figure,
-    Geom, IntervalDefinition, Layer, Mapping, Qualification, Scale, SeriesRole, StatRecord,
+    builder, Column, ColumnRole, DataTable, FacetScales, Figure, Geom, IntervalDefinition, Layer,
+    Mapping, Qualification, Scale, SeriesRole, StatRecord,
 };
 use mantra_predictive_check::vpc::{
     Bandwidth, BinlessMethod, Binning, Lambda, VpcSummary, XVariable,
@@ -401,32 +401,28 @@ pub fn vpc_figure(summary: &VpcSummary, options: &VpcFigure) -> Figure {
             figure.notes.push(format!("{censored} censored records are not drawn as points; they count in every percentile"));
         }
     }
-    if overlaid {
-        figure.fill = Some(crate::ColorScale::Discrete {
-            label: summary
-                .request
-                .stratify
-                .as_ref()
-                .map(|s| s.covariate.clone())
-                .unwrap_or_default(),
-            levels: strata.clone(),
-        });
-    } else if stratified {
-        figure.facet = Some(Facet::Wrap {
-            variables: vec![FacetVariable {
-                column: "stratum".into(),
-                label: summary
-                    .request
-                    .stratify
-                    .as_ref()
-                    .map(|s| s.covariate.clone())
-                    .unwrap_or_default(),
-                levels: strata.clone(),
-            }],
-            columns: 2,
-            scales: FacetScales::Fixed,
-            empty: EmptyPanels::Show,
-        });
+    if stratified {
+        let covariate = summary
+            .request
+            .stratify
+            .as_ref()
+            .map(|s| s.covariate.clone())
+            .unwrap_or_default();
+        // A VPC sets no colour of its own, so neither layout is refused; were one, it is said.
+        if let Err(e) = crate::split_by(
+            &mut figure,
+            "stratum",
+            &covariate,
+            strata.clone(),
+            if overlaid {
+                GroupLayout::Overlay
+            } else {
+                GroupLayout::Panels
+            },
+            FacetScales::Fixed,
+        ) {
+            figure.notes.push(e);
+        }
     }
     if let mantra_predictive_check::vpc::Correction::Reference {
         reference_description,
@@ -579,22 +575,22 @@ pub fn censored_fraction_figure(summary: &VpcSummary, options: &VpcFigure) -> Op
         ..Mapping::default()
     });
     figure.layers.extend([ribbon, observed]);
-    if overlaid {
-        figure.fill = Some(crate::ColorScale::Discrete {
-            label: covariate,
-            levels: strata,
-        });
-    } else if stratified {
-        figure.facet = Some(Facet::Wrap {
-            variables: vec![FacetVariable {
-                column: "stratum".into(),
-                label: covariate,
-                levels: strata,
-            }],
-            columns: 2,
-            scales: FacetScales::Fixed,
-            empty: EmptyPanels::Show,
-        });
+    if stratified {
+        // A VPC sets no colour of its own, so neither layout is refused; were one, it is said.
+        if let Err(e) = crate::split_by(
+            &mut figure,
+            "stratum",
+            &covariate,
+            strata,
+            if overlaid {
+                GroupLayout::Overlay
+            } else {
+                GroupLayout::Panels
+            },
+            FacetScales::Fixed,
+        ) {
+            figure.notes.push(e);
+        }
     }
     figure.provenance.model_semantic_hash = summary.sources.get("model_hash").cloned();
     figure.provenance.events_fingerprint = summary.sources.get("events_fingerprint").cloned();
@@ -606,6 +602,7 @@ pub fn censored_fraction_figure(summary: &VpcSummary, options: &VpcFigure) -> Op
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Facet;
     use mantra_engine::PredictionRecordState;
     use mantra_predictive_check::records::{CheckRecord, RecordKey, SimulatedValue};
     use mantra_predictive_check::vpc::{

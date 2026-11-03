@@ -114,7 +114,7 @@
       },
       "stat": {
         "transform": "quantiles_by_time",
-        "algorithm": "Hyndman-Fan type 7 quantiles of the simulated observations pooled over subjects and replicates at each distinct time",
+        "algorithm": "Hyndman-Fan type 7 quantiles of the simulated observations pooled over subjects, replicates and record states at each distinct time of each endpoint",
         "parameters": {
           "lower": 0.05,
           "minimum_values": 5,
@@ -144,7 +144,7 @@
       },
       "stat": {
         "transform": "quantiles_by_time",
-        "algorithm": "Hyndman-Fan type 7 quantiles of the simulated observations pooled over subjects and replicates at each distinct time",
+        "algorithm": "Hyndman-Fan type 7 quantiles of the simulated observations pooled over subjects, replicates and record states at each distinct time of each endpoint",
         "parameters": {
           "lower": 0.05,
           "minimum_values": 5,
@@ -161,6 +161,9 @@
     "kind": "continuous",
     "label": "Simulated observation"
   },
+  "notes": [
+    "10 records have no simulated value and are in no quantile"
+  ],
   "provenance": {
     "model_semantic_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
     "builder": {

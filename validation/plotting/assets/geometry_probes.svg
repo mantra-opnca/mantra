@@ -1,0 +1,304 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="760" viewBox="0 0 900 760" role="img" aria-labelledby="figure-title figure-desc" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+  <title id="figure-title">Profile along the weak directions</title>
+  <desc id="figure-desc">Profile along the weak directions. analysis profile_probe_slices. x: distance along the unit eigenvector (chart coordinates); y: change of the profiled objective. layers: profiled objective (observed, line, 7 rows); profiled objective (observed, point, 7 rows); quadratic prediction ½ t² λ (reference, line, 7 rows); profiled objective (observed, line, 7 rows); profiled objective (observed, point, 7 rows); quadratic prediction ½ t² λ (reference, line, 7 rows); profiled objective (observed, line, 7 rows); profiled objective (observed, point, 7 rows); quadratic prediction ½ t² λ (reference, line, 7 rows); profiled objective (observed, line, 7 rows); profiled objective (observed, point, 7 rows); quadratic prediction ½ t² λ (reference, line, 7 rows). notes: panels by direction; direction 10, fixed chart radius (λ = 1.037e1): 7 of 7 evaluated, 0 not converged, 0 at a bound, 0 failed: symmetric mean over prediction 0.997; direction 10, unit information distance (λ = 1.037e1): 7 of 7 evaluated, 0 not converged, 0 at a bound, 0 failed: symmetric mean over prediction 0.970; direction 9, fixed chart radius (λ = 1.102e1): 7 of 7 evaluated, 0 not converged, 0 at a bound, 0 failed: symmetric mean over prediction 0.998; direction 9, unit information distance (λ = 1.102e1): 7 of 7 evaluated, 0 not converged, 0 at a bound, 0 failed: symmetric mean over prediction 0.983; LaplaceContinuous; profiled over the Euclidean orthogonal complement of the direction in the model&#39;s full chart coordinates (every other fixed, residual and covariance coordinate); quadratic prediction from population_laplace_nll_observed_hessian (conditional mode differentiated exactly: the conditional_nll term via the implicit function theorem, and the Laplace log-determinant term&#39;s exact curvature via third/fourth-order derivatives of the conditional objective (closed-form for any Omega-direction pair, via Omega^-1&#39;s own exact matrix-calculus derivative) composed with first- and second-order implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this quantity; log-positive (fixed effects, residual parameters); log-cholesky (Omega))</desc>
+  <metadata id="mantra-provenance"><![CDATA[{"figure_digest":"sha256:1550d2a8caf143473aa62ede3769cad28fb1c6d6f6f87989a3bb76d86a859549","figure_id":null,"footer":"Profile along the weak directions [profile_probe_slices]","notes":["panels by direction","direction 10, fixed chart radius (λ = 1.037e1): 7 of 7 evaluated, 0 not converged, 0 at a bound, 0 failed: symmetric mean over prediction 0.997","direction 10, unit information distance (λ = 1.037e1): 7 of 7 evaluated, 0 not converged, 0 at a bound, 0 failed: symmetric mean over prediction 0.970","direction 9, fixed chart radius (λ = 1.102e1): 7 of 7 evaluated, 0 not converged, 0 at a bound, 0 failed: symmetric mean over prediction 0.998","direction 9, unit information distance (λ = 1.102e1): 7 of 7 evaluated, 0 not converged, 0 at a bound, 0 failed: symmetric mean over prediction 0.983","LaplaceContinuous","profiled over the Euclidean orthogonal complement of the direction in the model's full chart coordinates (every other fixed, residual and covariance coordinate)","quadratic prediction from population_laplace_nll_observed_hessian (conditional mode differentiated exactly: the conditional_nll term via the implicit function theorem, and the Laplace log-determinant term's exact curvature via third/fourth-order derivatives of the conditional objective (closed-form for any Omega-direction pair, via Omega^-1's own exact matrix-calculus derivative) composed with first- and second-order implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this quantity; log-positive (fixed effects, residual parameters); log-cholesky (Omega))"],"provenance":{"builder":{"name":"mantra-plot::profile_probe_slices","version":"0.1.0"},"sources":[{"digest":"sha256:9f684eaf9cc7c215ea1046bdd88451a6010301e1d575660722b153a209d1306a","kind":"surface_exploration_report"}]},"rendered_notes":[],"renderer":{"name":"mantra-plot-render","version":"0.1.0"},"schema":"mantra.rendered-figure/v1alpha1","settings":{"dpi":192.0,"font":"DejaVu Sans","height":760.0,"width":900.0},"status":null,"theme":{"base":"light","digest":"sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4","name":"light","patches":[]}}]]></metadata>
+  <defs>
+    <clipPath id="clip-0"><rect x="70.06" y="76.2" width="279.66" height="197.03"/></clipPath>
+    <clipPath id="clip-1"><rect x="401.78" y="76.2" width="279.66" height="197.03"/></clipPath>
+    <clipPath id="clip-2"><rect x="70.06" y="340.08" width="279.66" height="197.03"/></clipPath>
+    <clipPath id="clip-3"><rect x="401.78" y="340.08" width="279.66" height="197.03"/></clipPath>
+  </defs>
+  <rect x="0" y="0" width="900" height="760" fill="#FFFFFF"/>
+  <text x="14" y="27.92" font-size="15" fill="#1A1A1A" font-weight="bold">Profile along the weak directions</text>
+  <g id="panel-direction_10__fixed_chart_radius______1_037e1_" class="panel">
+    <title>direction = direction 10, fixed chart radius (λ = 1.037e1)</title>
+    <rect x="70.06" y="76.2" width="279.66" height="197.03" fill="#FFFFFF"/>
+    <path d="M82.77 76.2 L82.77 273.23 M146.33 76.2 L146.33 273.23 M209.89 76.2 L209.89 273.23 M273.45 76.2 L273.45 273.23 M337.01 76.2 L337.01 273.23 M70.06 264.27 L349.72 264.27 M70.06 229.73 L349.72 229.73 M70.06 195.19 L349.72 195.19 M70.06 160.66 L349.72 160.66 M70.06 126.12 L349.72 126.12 M70.06 91.58 L349.72 91.58" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-direction_10__fixed_chart_radius______1_037e1_" class="data" clip-path="url(#clip-0)">
+      <g id="layer-profile0-direction_10__fixed_chart_radius______1_037e1_" class="layer role-observed" data-layer="profile0" data-table="probe0">
+        <title>profiled objective</title>
+        <path d="M82.77 86.04 L125.14 184.87 L167.52 244.39 L209.89 264.27 L252.26 244.36 L294.64 184.68 L337.01 85.37" fill="none" stroke="#000000" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-marks0-direction_10__fixed_chart_radius______1_037e1_" class="layer role-observed" data-layer="marks0" data-table="probe0">
+        <title>profiled objective</title>
+        <path d="M 79.77 86.04 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="0"/>
+        <path d="M 122.14 184.87 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="1"/>
+        <path d="M 164.52 244.39 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="2"/>
+        <path d="M 206.89 264.27 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="3"/>
+        <path d="M 249.26 244.36 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="4"/>
+        <path d="M 291.64 184.68 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="5"/>
+        <path d="M 334.01 85.37 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="6"/>
+      </g>
+      <g id="layer-quadratic0-direction_10__fixed_chart_radius______1_037e1_" class="layer role-reference" data-layer="quadratic0" data-table="probe0">
+        <title>quadratic prediction ½ t² λ</title>
+        <path d="M82.77 85.16 L125.14 184.66 L167.52 244.37 L209.89 264.27 L252.26 244.37 L294.64 184.66 L337.01 85.16" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-dasharray="1.6 3.2" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-profile1-direction_10__fixed_chart_radius______1_037e1_" class="layer role-observed" data-layer="profile1" data-table="probe1">
+        <title>profiled objective</title>
+      </g>
+      <g id="layer-marks1-direction_10__fixed_chart_radius______1_037e1_" class="layer role-observed" data-layer="marks1" data-table="probe1">
+        <title>profiled objective</title>
+      </g>
+      <g id="layer-quadratic1-direction_10__fixed_chart_radius______1_037e1_" class="layer role-reference" data-layer="quadratic1" data-table="probe1">
+        <title>quadratic prediction ½ t² λ</title>
+      </g>
+      <g id="layer-profile2-direction_10__fixed_chart_radius______1_037e1_" class="layer role-observed" data-layer="profile2" data-table="probe2">
+        <title>profiled objective</title>
+      </g>
+      <g id="layer-marks2-direction_10__fixed_chart_radius______1_037e1_" class="layer role-observed" data-layer="marks2" data-table="probe2">
+        <title>profiled objective</title>
+      </g>
+      <g id="layer-quadratic2-direction_10__fixed_chart_radius______1_037e1_" class="layer role-reference" data-layer="quadratic2" data-table="probe2">
+        <title>quadratic prediction ½ t² λ</title>
+      </g>
+      <g id="layer-profile3-direction_10__fixed_chart_radius______1_037e1_" class="layer role-observed" data-layer="profile3" data-table="probe3">
+        <title>profiled objective</title>
+      </g>
+      <g id="layer-marks3-direction_10__fixed_chart_radius______1_037e1_" class="layer role-observed" data-layer="marks3" data-table="probe3">
+        <title>profiled objective</title>
+      </g>
+      <g id="layer-quadratic3-direction_10__fixed_chart_radius______1_037e1_" class="layer role-reference" data-layer="quadratic3" data-table="probe3">
+        <title>quadratic prediction ½ t² λ</title>
+      </g>
+    </g>
+    <path d="M70.06 76.2 L70.06 273.23 L349.72 273.23" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="82.77" y="287.97" font-size="10.5" fill="#1A1A1A" text-anchor="middle">-0.10</text>
+    <text x="146.33" y="287.97" font-size="10.5" fill="#1A1A1A" text-anchor="middle">-0.05</text>
+    <text x="209.89" y="287.97" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
+    <text x="273.45" y="287.97" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.05</text>
+    <text x="337.01" y="287.97" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.10</text>
+    <text x="63.06" y="267.68" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="63.06" y="233.14" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.01</text>
+    <text x="63.06" y="198.61" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.02</text>
+    <text x="63.06" y="164.07" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.03</text>
+    <text x="63.06" y="129.53" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.04</text>
+    <text x="63.06" y="94.99" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.05</text>
+    <path d="M82.77 273.23 L82.77 277.23 M146.33 273.23 L146.33 277.23 M209.89 273.23 L209.89 277.23 M273.45 273.23 L273.45 277.23 M337.01 273.23 L337.01 277.23 M66.06 264.27 L70.06 264.27 M66.06 229.73 L70.06 229.73 M66.06 195.19 L70.06 195.19 M66.06 160.66 L70.06 160.66 M66.06 126.12 L70.06 126.12 M66.06 91.58 L70.06 91.58" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="70.06" y="41" width="279.66" height="33.2" fill="#EFEFEF"/>
+    <text x="209.89" y="53.96" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">direction 10, fixed chart radius (λ = 1.037e1)</text>
+  </g>
+  <g id="panel-direction_10__unit_information_distance______1_037e1_" class="panel">
+    <title>direction = direction 10, unit information distance (λ = 1.037e1)</title>
+    <rect x="401.78" y="76.2" width="279.66" height="197.03" fill="#FFFFFF"/>
+    <path d="M439.26 76.2 L439.26 273.23 M541.61 76.2 L541.61 273.23 M643.96 76.2 L643.96 273.23 M401.78 264.27 L681.44 264.27 M401.78 228.45 L681.44 228.45 M401.78 192.62 L681.44 192.62 M401.78 156.8 L681.44 156.8 M401.78 120.98 L681.44 120.98 M401.78 85.16 L681.44 85.16" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-direction_10__unit_information_distance______1_037e1_" class="data" clip-path="url(#clip-1)">
+      <g id="layer-profile0-direction_10__unit_information_distance______1_037e1_" class="layer role-observed" data-layer="profile0" data-table="probe0">
+        <title>profiled objective</title>
+      </g>
+      <g id="layer-marks0-direction_10__unit_information_distance______1_037e1_" class="layer role-observed" data-layer="marks0" data-table="probe0">
+        <title>profiled objective</title>
+      </g>
+      <g id="layer-quadratic0-direction_10__unit_information_distance______1_037e1_" class="layer role-reference" data-layer="quadratic0" data-table="probe0">
+        <title>quadratic prediction ½ t² λ</title>
+      </g>
+      <g id="layer-profile1-direction_10__unit_information_distance______1_037e1_" class="layer role-observed" data-layer="profile1" data-table="probe1">
+        <title>profiled objective</title>
+        <path d="M414.49 92.6 L456.86 186.14 L499.24 244.47 L541.61 264.27 L583.98 244.39 L626.36 185.3 L668.73 88.55" fill="none" stroke="#000000" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-marks1-direction_10__unit_information_distance______1_037e1_" class="layer role-observed" data-layer="marks1" data-table="probe1">
+        <title>profiled objective</title>
+        <path d="M 411.49 92.6 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="0"/>
+        <path d="M 453.86 186.14 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="1"/>
+        <path d="M 496.24 244.47 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="2"/>
+        <path d="M 538.61 264.27 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="3"/>
+        <path d="M 580.98 244.39 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="4"/>
+        <path d="M 623.36 185.3 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="5"/>
+        <path d="M 665.73 88.55 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="6"/>
+      </g>
+      <g id="layer-quadratic1-direction_10__unit_information_distance______1_037e1_" class="layer role-reference" data-layer="quadratic1" data-table="probe1">
+        <title>quadratic prediction ½ t² λ</title>
+        <path d="M414.49 85.16 L456.86 184.66 L499.24 244.37 L541.61 264.27 L583.98 244.37 L626.36 184.66 L668.73 85.16" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-dasharray="1.6 3.2" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-profile2-direction_10__unit_information_distance______1_037e1_" class="layer role-observed" data-layer="profile2" data-table="probe2">
+        <title>profiled objective</title>
+      </g>
+      <g id="layer-marks2-direction_10__unit_information_distance______1_037e1_" class="layer role-observed" data-layer="marks2" data-table="probe2">
+        <title>profiled objective</title>
+      </g>
+      <g id="layer-quadratic2-direction_10__unit_information_distance______1_037e1_" class="layer role-reference" data-layer="quadratic2" data-table="probe2">
+        <title>quadratic prediction ½ t² λ</title>
+      </g>
+      <g id="layer-profile3-direction_10__unit_information_distance______1_037e1_" class="layer role-observed" data-layer="profile3" data-table="probe3">
+        <title>profiled objective</title>
+      </g>
+      <g id="layer-marks3-direction_10__unit_information_distance______1_037e1_" class="layer role-observed" data-layer="marks3" data-table="probe3">
+        <title>profiled objective</title>
+      </g>
+      <g id="layer-quadratic3-direction_10__unit_information_distance______1_037e1_" class="layer role-reference" data-layer="quadratic3" data-table="probe3">
+        <title>quadratic prediction ½ t² λ</title>
+      </g>
+    </g>
+    <path d="M401.78 76.2 L401.78 273.23 L681.44 273.23" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="439.26" y="287.97" font-size="10.5" fill="#1A1A1A" text-anchor="middle">-0.25</text>
+    <text x="541.61" y="287.97" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
+    <text x="643.96" y="287.97" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.25</text>
+    <text x="394.78" y="267.68" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="394.78" y="231.86" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.1</text>
+    <text x="394.78" y="196.04" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.2</text>
+    <text x="394.78" y="160.21" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.3</text>
+    <text x="394.78" y="124.39" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.4</text>
+    <text x="394.78" y="88.57" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.5</text>
+    <path d="M439.26 273.23 L439.26 277.23 M541.61 273.23 L541.61 277.23 M643.96 273.23 L643.96 277.23 M397.78 264.27 L401.78 264.27 M397.78 228.45 L401.78 228.45 M397.78 192.62 L401.78 192.62 M397.78 156.8 L401.78 156.8 M397.78 120.98 L401.78 120.98 M397.78 85.16 L401.78 85.16" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="401.78" y="41" width="279.66" height="33.2" fill="#EFEFEF"/>
+    <text x="541.61" y="53.96" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">direction 10, unit information distance (λ =</text>
+    <text x="541.61" y="68.81" font-size="11" fill="#1A1A1A" text-anchor="middle">1.037e1)</text>
+  </g>
+  <g id="panel-direction_9__fixed_chart_radius______1_102e1_" class="panel">
+    <title>direction = direction 9, fixed chart radius (λ = 1.102e1)</title>
+    <rect x="70.06" y="340.08" width="279.66" height="197.03" fill="#FFFFFF"/>
+    <path d="M82.77 340.08 L82.77 537.1 M146.33 340.08 L146.33 537.1 M209.89 340.08 L209.89 537.1 M273.45 340.08 L273.45 537.1 M337.01 340.08 L337.01 537.1 M70.06 528.14 L349.72 528.14 M70.06 463.59 L349.72 463.59 M70.06 399.04 L349.72 399.04" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-direction_9__fixed_chart_radius______1_102e1_" class="data" clip-path="url(#clip-2)">
+      <g id="layer-profile0-direction_9__fixed_chart_radius______1_102e1_" class="layer role-observed" data-layer="profile0" data-table="probe0">
+        <title>profiled objective</title>
+      </g>
+      <g id="layer-marks0-direction_9__fixed_chart_radius______1_102e1_" class="layer role-observed" data-layer="marks0" data-table="probe0">
+        <title>profiled objective</title>
+      </g>
+      <g id="layer-quadratic0-direction_9__fixed_chart_radius______1_102e1_" class="layer role-reference" data-layer="quadratic0" data-table="probe0">
+        <title>quadratic prediction ½ t² λ</title>
+      </g>
+      <g id="layer-profile1-direction_9__fixed_chart_radius______1_102e1_" class="layer role-observed" data-layer="profile1" data-table="probe1">
+        <title>profiled objective</title>
+      </g>
+      <g id="layer-marks1-direction_9__fixed_chart_radius______1_102e1_" class="layer role-observed" data-layer="marks1" data-table="probe1">
+        <title>profiled objective</title>
+      </g>
+      <g id="layer-quadratic1-direction_9__fixed_chart_radius______1_102e1_" class="layer role-reference" data-layer="quadratic1" data-table="probe1">
+        <title>quadratic prediction ½ t² λ</title>
+      </g>
+      <g id="layer-profile2-direction_9__fixed_chart_radius______1_102e1_" class="layer role-observed" data-layer="profile2" data-table="probe2">
+        <title>profiled objective</title>
+        <path d="M82.77 349.03 L125.14 448.69 L167.52 508.33 L209.89 528.14 L252.26 508.45 L294.64 449.66 L337.01 352.27" fill="none" stroke="#000000" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-marks2-direction_9__fixed_chart_radius______1_102e1_" class="layer role-observed" data-layer="marks2" data-table="probe2">
+        <title>profiled objective</title>
+        <path d="M 79.77 349.03 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="0"/>
+        <path d="M 122.14 448.69 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="1"/>
+        <path d="M 164.52 508.33 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="2"/>
+        <path d="M 206.89 528.14 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="3"/>
+        <path d="M 249.26 508.45 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="4"/>
+        <path d="M 291.64 449.66 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="5"/>
+        <path d="M 334.01 352.27 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="6"/>
+      </g>
+      <g id="layer-quadratic2-direction_9__fixed_chart_radius______1_102e1_" class="layer role-reference" data-layer="quadratic2" data-table="probe2">
+        <title>quadratic prediction ½ t² λ</title>
+        <path d="M82.77 350.32 L125.14 449.11 L167.52 508.39 L209.89 528.14 L252.26 508.39 L294.64 449.11 L337.01 350.32" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-dasharray="1.6 3.2" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-profile3-direction_9__fixed_chart_radius______1_102e1_" class="layer role-observed" data-layer="profile3" data-table="probe3">
+        <title>profiled objective</title>
+      </g>
+      <g id="layer-marks3-direction_9__fixed_chart_radius______1_102e1_" class="layer role-observed" data-layer="marks3" data-table="probe3">
+        <title>profiled objective</title>
+      </g>
+      <g id="layer-quadratic3-direction_9__fixed_chart_radius______1_102e1_" class="layer role-reference" data-layer="quadratic3" data-table="probe3">
+        <title>quadratic prediction ½ t² λ</title>
+      </g>
+    </g>
+    <path d="M70.06 340.08 L70.06 537.1 L349.72 537.1" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="82.77" y="551.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">-0.10</text>
+    <text x="146.33" y="551.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">-0.05</text>
+    <text x="209.89" y="551.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
+    <text x="273.45" y="551.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.05</text>
+    <text x="337.01" y="551.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.10</text>
+    <text x="63.06" y="531.56" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="63.06" y="467" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.02</text>
+    <text x="63.06" y="402.45" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.04</text>
+    <path d="M82.77 537.1 L82.77 541.1 M146.33 537.1 L146.33 541.1 M209.89 537.1 L209.89 541.1 M273.45 537.1 L273.45 541.1 M337.01 537.1 L337.01 541.1 M66.06 528.14 L70.06 528.14 M66.06 463.59 L70.06 463.59 M66.06 399.04 L70.06 399.04" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="70.06" y="304.88" width="279.66" height="33.2" fill="#EFEFEF"/>
+    <text x="209.89" y="317.84" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">direction 9, fixed chart radius (λ = 1.102e1)</text>
+  </g>
+  <g id="panel-direction_9__unit_information_distance______1_102e1_" class="panel">
+    <title>direction = direction 9, unit information distance (λ = 1.102e1)</title>
+    <rect x="401.78" y="340.08" width="279.66" height="197.03" fill="#FFFFFF"/>
+    <path d="M457.22 340.08 L457.22 537.1 M541.61 340.08 L541.61 537.1 M626 340.08 L626 537.1 M401.78 528.14 L681.44 528.14 M401.78 492.63 L681.44 492.63 M401.78 457.11 L681.44 457.11 M401.78 421.6 L681.44 421.6 M401.78 386.08 L681.44 386.08 M401.78 350.56 L681.44 350.56" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-direction_9__unit_information_distance______1_102e1_" class="data" clip-path="url(#clip-3)">
+      <g id="layer-profile0-direction_9__unit_information_distance______1_102e1_" class="layer role-observed" data-layer="profile0" data-table="probe0">
+        <title>profiled objective</title>
+      </g>
+      <g id="layer-marks0-direction_9__unit_information_distance______1_102e1_" class="layer role-observed" data-layer="marks0" data-table="probe0">
+        <title>profiled objective</title>
+      </g>
+      <g id="layer-quadratic0-direction_9__unit_information_distance______1_102e1_" class="layer role-reference" data-layer="quadratic0" data-table="probe0">
+        <title>quadratic prediction ½ t² λ</title>
+      </g>
+      <g id="layer-profile1-direction_9__unit_information_distance______1_102e1_" class="layer role-observed" data-layer="profile1" data-table="probe1">
+        <title>profiled objective</title>
+      </g>
+      <g id="layer-marks1-direction_9__unit_information_distance______1_102e1_" class="layer role-observed" data-layer="marks1" data-table="probe1">
+        <title>profiled objective</title>
+      </g>
+      <g id="layer-quadratic1-direction_9__unit_information_distance______1_102e1_" class="layer role-reference" data-layer="quadratic1" data-table="probe1">
+        <title>quadratic prediction ½ t² λ</title>
+      </g>
+      <g id="layer-profile2-direction_9__unit_information_distance______1_102e1_" class="layer role-observed" data-layer="profile2" data-table="probe2">
+        <title>profiled objective</title>
+      </g>
+      <g id="layer-marks2-direction_9__unit_information_distance______1_102e1_" class="layer role-observed" data-layer="marks2" data-table="probe2">
+        <title>profiled objective</title>
+      </g>
+      <g id="layer-quadratic2-direction_9__unit_information_distance______1_102e1_" class="layer role-reference" data-layer="quadratic2" data-table="probe2">
+        <title>quadratic prediction ½ t² λ</title>
+      </g>
+      <g id="layer-profile3-direction_9__unit_information_distance______1_102e1_" class="layer role-observed" data-layer="profile3" data-table="probe3">
+        <title>profiled objective</title>
+        <path d="M414.49 349.03 L456.86 448.41 L499.24 508.27 L541.61 528.14 L583.98 508.63 L626.36 451.21 L668.73 358.05" fill="none" stroke="#000000" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-marks3-direction_9__unit_information_distance______1_102e1_" class="layer role-observed" data-layer="marks3" data-table="probe3">
+        <title>profiled objective</title>
+        <path d="M 411.49 349.03 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="0"/>
+        <path d="M 453.86 448.41 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="1"/>
+        <path d="M 496.24 508.27 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="2"/>
+        <path d="M 538.61 528.14 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="3"/>
+        <path d="M 580.98 508.63 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="4"/>
+        <path d="M 623.36 451.21 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="5"/>
+        <path d="M 665.73 358.05 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="6"/>
+      </g>
+      <g id="layer-quadratic3-direction_9__unit_information_distance______1_102e1_" class="layer role-reference" data-layer="quadratic3" data-table="probe3">
+        <title>quadratic prediction ½ t² λ</title>
+        <path d="M414.49 350.56 L456.86 449.22 L499.24 508.41 L541.61 528.14 L583.98 508.41 L626.36 449.22 L668.73 350.56" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-dasharray="1.6 3.2" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+    </g>
+    <path d="M401.78 340.08 L401.78 537.1 L681.44 537.1" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="457.22" y="551.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">-0.2</text>
+    <text x="541.61" y="551.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
+    <text x="626" y="551.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0.2</text>
+    <text x="394.78" y="531.56" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="394.78" y="496.04" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.1</text>
+    <text x="394.78" y="460.52" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.2</text>
+    <text x="394.78" y="425.01" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.3</text>
+    <text x="394.78" y="389.49" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.4</text>
+    <text x="394.78" y="353.98" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.5</text>
+    <path d="M457.22 537.1 L457.22 541.1 M541.61 537.1 L541.61 541.1 M626 537.1 L626 541.1 M397.78 528.14 L401.78 528.14 M397.78 492.63 L401.78 492.63 M397.78 457.11 L401.78 457.11 M397.78 421.6 L401.78 421.6 M397.78 386.08 L401.78 386.08 M397.78 350.56 L401.78 350.56" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="401.78" y="304.88" width="279.66" height="33.2" fill="#EFEFEF"/>
+    <text x="541.61" y="317.84" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">direction 9, unit information distance (λ =</text>
+    <text x="541.61" y="332.69" font-size="11" fill="#1A1A1A" text-anchor="middle">1.102e1)</text>
+  </g>
+  <text x="375.75" y="569.89" font-size="12" fill="#1A1A1A" text-anchor="middle">distance along the unit eigenvector (chart coordinates)</text>
+  <text x="25.14" y="306.65" font-size="12" fill="#1A1A1A" text-anchor="middle" transform="rotate(-90 25.14 306.65)">change of the profiled objective</text>
+  <g id="legend" class="legend">
+    <title>legend</title>
+    <path d="M697.44 82.84 L717.44 82.84" fill="none" stroke="#000000" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="723.44" y="86.41" font-size="11" fill="#1A1A1A">profiled objective</text>
+    <path d="M697.44 101.54 L717.44 101.54" fill="none" stroke="#5A5A5A" stroke-width="1.6" stroke-dasharray="1.6 3.2" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="723.44" y="105.11" font-size="11" fill="#1A1A1A">quadratic prediction ½ t² λ</text>
+  </g>
+  <g id="notes" class="notes">
+    <title>notes</title>
+    <text x="14" y="589.23" font-size="10" fill="#555555">panels by direction</text>
+    <text x="14" y="602.73" font-size="10" fill="#555555">direction 10, fixed chart radius (λ = 1.037e1): 7 of 7 evaluated, 0 not converged, 0 at a bound, 0 failed: symmetric mean over prediction 0.997</text>
+    <text x="14" y="616.23" font-size="10" fill="#555555">direction 10, unit information distance (λ = 1.037e1): 7 of 7 evaluated, 0 not converged, 0 at a bound, 0 failed: symmetric mean over prediction 0.970</text>
+    <text x="14" y="629.73" font-size="10" fill="#555555">direction 9, fixed chart radius (λ = 1.102e1): 7 of 7 evaluated, 0 not converged, 0 at a bound, 0 failed: symmetric mean over prediction 0.998</text>
+    <text x="14" y="643.23" font-size="10" fill="#555555">direction 9, unit information distance (λ = 1.102e1): 7 of 7 evaluated, 0 not converged, 0 at a bound, 0 failed: symmetric mean over prediction 0.983</text>
+    <text x="14" y="656.73" font-size="10" fill="#555555">LaplaceContinuous</text>
+    <text x="14" y="670.23" font-size="10" fill="#555555">profiled over the Euclidean orthogonal complement of the direction in the model&#39;s full chart coordinates (every other fixed, residual and covariance coordinate)</text>
+    <text x="14" y="683.73" font-size="10" fill="#555555">quadratic prediction from population_laplace_nll_observed_hessian (conditional mode differentiated exactly: the conditional_nll term via the implicit function theorem, and</text>
+    <text x="14" y="697.23" font-size="10" fill="#555555">the Laplace log-determinant term&#39;s exact curvature via third/fourth-order derivatives of the conditional objective (closed-form for any Omega-direction pair, via Omega^-1&#39;s</text>
+    <text x="14" y="710.73" font-size="10" fill="#555555">own exact matrix-calculus derivative) composed with first- and second-order implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this quantity;</text>
+    <text x="14" y="724.23" font-size="10" fill="#555555">log-positive (fixed effects, residual parameters); log-cholesky (Omega))</text>
+  </g>
+  <g id="footer" class="footer">
+    <title>figure provenance</title>
+    <text x="14" y="742.2" font-size="9" fill="#555555">Profile along the weak directions [profile_probe_slices]</text>
+  </g>
+</svg>

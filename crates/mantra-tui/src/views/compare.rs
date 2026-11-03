@@ -9,8 +9,7 @@ use super::{clip, fmt_num, heading, kv, kv_styled, panel, short_hash};
 use crate::app::{App, CompareView, Focus, MainView};
 use crate::theme::{kind_of_status, StateKind};
 use mantra_api::project::comparison::{
-    CandidateResult, CheckRule, Comparison, RankingVerdict, Standing, SubjectStatus,
-    UncertaintyVerdict,
+    CandidateResult, CheckRule, RankingVerdict, Standing, SubjectStatus, UncertaintyVerdict,
 };
 use ratatui::layout::{Constraint, Rect};
 use ratatui::style::Modifier;
@@ -35,95 +34,7 @@ fn percent(value: f64, base: f64) -> Option<f64> {
         .then(|| 100.0 * (value - base) / base.abs())
 }
 
-/// A subject's row: its id, the reference's term, the candidate's term, the difference and
-/// the row's standing in words.
-pub type SubjectRow = (String, Option<f64>, Option<f64>, Option<f64>, String);
-
-/// The subjects' rows in the plot's order: by the size of the difference, the compared
-/// subjects first, then the failed and observation-less ones by name.
-/// A comparison's group differences (issue #316) are its rows by unit, in the same strip.
-pub fn subject_rows(comparison: &Comparison, candidate: &str, letter: char) -> Vec<SubjectRow> {
-    type Unit<'a> = (
-        &'a str,
-        Option<f64>,
-        &'a SubjectStatus,
-        &'a std::collections::BTreeMap<
-            String,
-            mantra_api::project::comparison::SubjectCandidateTerm,
-        >,
-    );
-    let units: Vec<Unit<'_>> = match (
-        &comparison.subject_differences,
-        &comparison.group_differences,
-    ) {
-        (Some(differences), _) => differences
-            .rows
-            .iter()
-            .map(|row| {
-                (
-                    row.subject.as_str(),
-                    row.reference_term,
-                    &row.reference_status,
-                    &row.candidates,
-                )
-            })
-            .collect(),
-        (None, Some(differences)) => differences
-            .rows
-            .iter()
-            .map(|row| {
-                (
-                    row.unit.as_str(),
-                    row.reference_term,
-                    &row.reference_status,
-                    &row.candidates,
-                )
-            })
-            .collect(),
-        (None, None) => return Vec::new(),
-    };
-    let mut rows: Vec<SubjectRow> = units
-        .into_iter()
-        .map(|(unit, reference_term, reference_status, candidates)| {
-            let term = candidates.get(candidate);
-            let status = match (reference_status, term.map(|t| &t.status)) {
-                (SubjectStatus::Evaluated, Some(SubjectStatus::Evaluated)) => "compared".into(),
-                (reference, candidate) => {
-                    let mut words = Vec::new();
-                    if reference != &SubjectStatus::Evaluated {
-                        words.push(format!("A {}", reference.word()));
-                    }
-                    match candidate {
-                        Some(status) if *status != SubjectStatus::Evaluated => {
-                            words.push(format!("{letter} {}", status.word()))
-                        }
-                        None => words.push(format!("{letter} not evaluated")),
-                        _ => {}
-                    }
-                    words.join(", ")
-                }
-            };
-            (
-                unit.to_string(),
-                reference_term,
-                term.and_then(|t| t.term),
-                term.and_then(|t| t.difference),
-                status,
-            )
-        })
-        .collect();
-    rows.sort_by(|a, b| match (a.3, b.3) {
-        (Some(x), Some(y)) => y
-            .abs()
-            .partial_cmp(&x.abs())
-            .unwrap_or(std::cmp::Ordering::Equal)
-            .then_with(|| a.0.cmp(&b.0)),
-        (Some(_), None) => std::cmp::Ordering::Less,
-        (None, Some(_)) => std::cmp::Ordering::Greater,
-        (None, None) => a.0.cmp(&b.0),
-    });
-    rows
-}
+pub use mantra_api::plot::project_comparison::{subject_rows, SubjectRow};
 
 /// The header, the column widths and the rows of the strip for the view shown.
 pub fn rows(app: &App) -> (Vec<String>, Vec<Constraint>, Vec<CompareRow>) {

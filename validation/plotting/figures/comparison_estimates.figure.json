@@ -1,0 +1,406 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "estimates relative to A import-20261017-120000-0001",
+  "analysis": "estimate_differences",
+  "tables": [
+    {
+      "id": "t0",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.2333333333333333,
+              0.7666666666666667,
+              1.7666666666666666,
+              2.7666666666666666,
+              3.7666666666666666,
+              4.766666666666667,
+              5.766666666666667,
+              6.766666666666667,
+              7.766666666666667,
+              8.766666666666667,
+              9.766666666666667
+            ]
+          }
+        },
+        {
+          "name": "label",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              "CL",
+              "V",
+              "Ka",
+              "SIGMA_ADD",
+              "SIGMA_PROP",
+              "omega_variance[ETA_CL]",
+              "omega_covariance[ETA_V,ETA_CL]",
+              "omega_variance[ETA_V]",
+              "omega_covariance[ETA_KA,ETA_CL]",
+              "omega_covariance[ETA_KA,ETA_V]",
+              "omega_variance[ETA_KA]"
+            ]
+          }
+        },
+        {
+          "name": "xmin",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.9999999999999992,
+              -1.0000000000000016,
+              -1.0000000000000004,
+              -0.9999999999999999,
+              -1.0000000000000002,
+              -1.0,
+              -1.0,
+              -1.0,
+              -1.0,
+              -1.0,
+              -1.0
+            ]
+          }
+        },
+        {
+          "name": "xmax",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.9999999999999992,
+              1.0000000000000016,
+              1.0000000000000004,
+              1.0000000000000004,
+              1.0000000000000002,
+              0.9999999999999998,
+              1.0000000000000002,
+              0.9999999999999999,
+              1.0,
+              1.0,
+              0.9999999999999999
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "t1",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.0012278704788620904,
+              -0.007025666818332751,
+              0.0005742612793552063,
+              -0.0004463840214806218,
+              -0.0006704996154136432,
+              -0.012696963738697595,
+              -0.008369563923807123,
+              -0.004974893336461349,
+              0.012190456320091147,
+              0.006094745622355087,
+              -0.00261707040857075
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              1.0,
+              2.0,
+              3.0,
+              4.0,
+              5.0,
+              6.0,
+              7.0,
+              8.0,
+              9.0,
+              10.0
+            ]
+          }
+        },
+        {
+          "name": "label",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              "CL",
+              "V",
+              "Ka",
+              "SIGMA_ADD",
+              "SIGMA_PROP",
+              "omega_variance[ETA_CL]",
+              "omega_covariance[ETA_V,ETA_CL]",
+              "omega_variance[ETA_V]",
+              "omega_covariance[ETA_KA,ETA_CL]",
+              "omega_covariance[ETA_KA,ETA_V]",
+              "omega_variance[ETA_KA]"
+            ]
+          }
+        },
+        {
+          "name": "xmin",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.997988106776025,
+              -1.0053765471148115,
+              -0.9988949432072834,
+              -1.000319759964295,
+              -1.000534728144573,
+              -1.0035090772003472,
+              -1.0003490205439942,
+              -1.0009904708302158,
+              -0.9816983753521842,
+              -0.9908814015751565,
+              -1.0011109035909467
+            ]
+          }
+        },
+        {
+          "name": "xmax",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.9955323658183008,
+              0.991325213478146,
+              1.000043465765995,
+              0.9994269919213342,
+              0.9991937289137456,
+              0.9781151497229521,
+              0.9836098926963801,
+              0.9910406841572932,
+              1.0060792879923663,
+              1.0030708928198668,
+              0.9958767627738052
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "t2",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              -7.099343378620838e-9,
+              -4.649517748556203e-9,
+              9.838452096924597e-9,
+              3.4698709115932694e-10,
+              1.5517159622333028e-9,
+              1.9480686057836032e-8,
+              1.3373027747080557e-8,
+              4.955644991781158e-9,
+              -1.0371205427701238e-8,
+              -1.1672584748408915e-9,
+              -9.246624606691422e-9
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.2333333333333333,
+              1.2333333333333334,
+              2.2333333333333334,
+              3.2333333333333334,
+              4.233333333333333,
+              5.233333333333333,
+              6.233333333333333,
+              7.233333333333333,
+              8.233333333333333,
+              9.233333333333333,
+              10.233333333333333
+            ]
+          }
+        },
+        {
+          "name": "label",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              "CL",
+              "V",
+              "Ka",
+              "SIGMA_ADD",
+              "SIGMA_PROP",
+              "omega_variance[ETA_CL]",
+              "omega_covariance[ETA_V,ETA_CL]",
+              "omega_variance[ETA_V]",
+              "omega_covariance[ETA_KA,ETA_CL]",
+              "omega_covariance[ETA_KA,ETA_V]",
+              "omega_variance[ETA_KA]"
+            ]
+          }
+        },
+        {
+          "name": "xmin",
+          "values": {
+            "kind": "number",
+            "data": [
+              -1.000000011669302,
+              -1.000000005548948,
+              -0.9999999887976594,
+              -0.9999999996989574,
+              -0.9999999987970936,
+              -0.9999999948312278,
+              -0.9999999986668376,
+              -0.9999999996049792,
+              -1.0000000172152241,
+              -1.000000001385984,
+              -1.000000001969952
+            ]
+          }
+        },
+        {
+          "name": "xmax",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.9999999974706177,
+              0.9999999962499124,
+              1.0000000084745646,
+              1.0000000003929317,
+              1.0000000019005255,
+              1.0000000337926003,
+              1.0000000254128931,
+              1.0000000095162696,
+              0.9999999964728132,
+              0.9999999990514673,
+              0.9999999834767027
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "l0",
+      "name": "A import-20261017-120000-0001",
+      "role": "observed",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "t0",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "xmin": "xmin",
+        "xmax": "xmax",
+        "label": "label"
+      },
+      "interval": {
+        "description": "±1 standard deviation, full observed Laplace Hessian",
+        "source": "standard deviation",
+        "qualification": {
+          "state": "not_stated"
+        }
+      }
+    },
+    {
+      "id": "l1",
+      "name": "B import-20261017-120000-0002",
+      "role": "estimate",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "t1",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "xmin": "xmin",
+        "xmax": "xmax",
+        "label": "label"
+      },
+      "interval": {
+        "description": "±1 standard deviation, full observed Laplace Hessian",
+        "source": "standard deviation",
+        "qualification": {
+          "state": "not_stated"
+        }
+      }
+    },
+    {
+      "id": "l2",
+      "name": "D import-20261017-120000-0004",
+      "role": "estimate",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "t2",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "xmin": "xmin",
+        "xmax": "xmax",
+        "label": "label"
+      },
+      "interval": {
+        "description": "±1 standard deviation, full observed Laplace Hessian",
+        "source": "standard deviation",
+        "qualification": {
+          "state": "not_stated"
+        }
+      }
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "difference from the reference",
+    "unit": "reference sd"
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "parameter"
+  },
+  "notes": [
+    "whiskers: ±1 standard deviation, full observed Laplace Hessian"
+  ],
+  "provenance": {
+    "attempt_id": "import-20261017-120000-0001",
+    "builder": {
+      "name": "mantra-plot::estimate_differences",
+      "version": "0.1.0"
+    },
+    "sources": [
+      {
+        "kind": "comparison",
+        "id": "cmp:6a4c911b2379279f8fb976e73ba82bf4e36e4f458f03749f5cd608329eeb4fb1"
+      }
+    ]
+  }
+}

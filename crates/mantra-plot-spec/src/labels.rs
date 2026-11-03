@@ -123,7 +123,8 @@ impl DisplayLabels {
     }
 }
 
-/// The `greek` rule set: MANTRA's covariance-cell, residual and random-effect ids.
+/// The `greek` rule set: MANTRA's covariance-cell, residual and random-effect ids, at every level
+/// (Omega; the occasion level's Pi and the period level's Rho; the group level's covariance).
 fn greek() -> Vec<LabelRule> {
     let r = |pattern: &str, unicode: &str, ascii: &str| LabelRule {
         pattern: pattern.into(),
@@ -151,10 +152,23 @@ fn greek() -> Vec<LabelRule> {
             "pi({a}, {b})",
         ),
         r("pi_covariance[{a},{b}]", "π({a}, {b})", "pi({a}, {b})"),
+        r("rho_variance[KAPPA_{a}]", "ρ²({a})", "rho^2({a})"),
+        r("rho_variance[{a}]", "ρ²({a})", "rho^2({a})"),
+        r(
+            "rho_covariance[KAPPA_{a},KAPPA_{b}]",
+            "ρ({a}, {b})",
+            "rho({a}, {b})",
+        ),
+        r("rho_covariance[{a},{b}]", "ρ({a}, {b})", "rho({a}, {b})"),
         r(
             "sigma_group_variance[{a}]",
             "σ²_group({a})",
             "sigma^2_group({a})",
+        ),
+        r(
+            "sigma_group_covariance[{a},{b}]",
+            "σ_group({a}, {b})",
+            "sigma_group({a}, {b})",
         ),
         r("ETA_{a}", "η_{a}", "eta_{a}"),
         r("KAPPA_{a}", "κ_{a}", "kappa_{a}"),
@@ -500,6 +514,11 @@ mod tests {
             ("omega_covariance[ETA_V,ETA_CL]", "ω(V, CL)"),
             ("omega_variance[CL_IOV_OCC1]", "ω²(CL_IOV_OCC1)"),
             ("pi_variance[KAPPA_CL]", "π²(CL)"),
+            ("pi_covariance[KAPPA_A,KAPPA_CL]", "π(A, CL)"),
+            ("rho_variance[KAPPA_PERIOD]", "ρ²(PERIOD)"),
+            ("rho_covariance[KAPPA_A,KAPPA_B]", "ρ(A, B)"),
+            ("sigma_group_covariance[G1,G2]", "σ_group(G1, G2)"),
+            ("KAPPA_CL", "κ_CL"),
             ("ETA_CL", "η_CL"),
             ("SIGMA_ADD", "σ_add"),
             ("CL", "CL"),

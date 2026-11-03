@@ -86,6 +86,32 @@ pub enum EffectLevel {
     Subject,
     /// Occasion-level effects (kappas), pooled per effect across occasions.
     Occasion,
+    /// Group-level effects (group kappas), one per group.
+    Group,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum ComparisonViewArg {
+    /// Every candidate's estimates beside the reference's.
+    Estimates,
+    /// Every run's metric spectrum.
+    Spectrum,
+    /// One candidate's subject (or group) terms against the reference's.
+    Subjects,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum SensitivityView {
+    /// Each parameter's sensitivity of a subject's prediction against time.
+    Trajectory,
+    /// A one-at-a-time tornado of a subject's derived metric.
+    Tornado,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum MetricQuantity {
+    Value,
+    Time,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -290,8 +316,63 @@ pub enum PlotCommand {
     },
     /// The metric's eigenvalues, sorted, with the null cutoff, under its operator and chart.
     Spectrum {
-        /// A parameter uncertainty report, or a run bundle holding one.
+        /// A parameter uncertainty report or a geometry report, or a run bundle holding one.
         source: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// A project comparison (`mantra project compare`) as the workspace draws it: every
+    /// candidate's estimates beside the reference's, every run's metric spectrum, or one
+    /// candidate's subject terms against the reference's; an incompatible pair says why.
+    Comparison {
+        /// The project directory.
+        #[arg(long)]
+        project: PathBuf,
+        /// A comparison id or ref name.
+        comparison: String,
+        #[arg(long, value_enum, default_value_t = ComparisonViewArg::Estimates)]
+        view: ComparisonViewArg,
+        /// The candidate attempt the subjects view draws (default: the first compared).
+        #[arg(long)]
+        candidate: Option<String>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// The objective along declared directions: a surface exploration's tensor-grid slice (a
+    /// curve over one coordinate, held or profiled, a surface over two), or a geometry report's
+    /// profile probes along its weak eigendirections beside their quadratic prediction.
+    Slice {
+        /// A surface exploration's run bundle (or its report, with `--points`), or a geometry
+        /// report with profile probes (or a run bundle holding one).
+        source: PathBuf,
+        /// The exploration's point table (`points.ndjson`), where SOURCE is its report.
+        #[arg(long)]
+        points: Option<PathBuf>,
+        /// A geometry report's directions in a panel each, or overlaid in their own colours.
+        #[arg(long, value_enum, default_value_t = LayoutArg::Panels)]
+        layout: LayoutArg,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// A local sensitivity report (`mantra explore-sensitivity`): each parameter's sensitivity of
+    /// a subject's prediction against time, or a one-at-a-time tornado of a subject's derived
+    /// metric; the report's statement of what every number is printed with it.
+    Sensitivity {
+        /// A local sensitivity report.
+        source: PathBuf,
+        #[arg(long, value_enum, default_value_t = SensitivityView::Trajectory)]
+        view: SensitivityView,
+        /// The subject (default: the report's first).
+        #[arg(long)]
+        subject: Option<String>,
+        /// The tornado's metric (default: the subject's first).
+        #[arg(long)]
+        metric: Option<String>,
+        #[arg(long, value_enum, default_value_t = MetricQuantity::Value)]
+        quantity: MetricQuantity,
+        /// The trajectory's parameters overlaid in their own colours, or a panel each.
+        #[arg(long, value_enum, default_value_t = LayoutArg::Overlay)]
+        layout: LayoutArg,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -476,6 +557,9 @@ impl PlotCommand {
             Self::ExposureForest { .. } => "plot-exposure-forest",
             Self::Correlation { .. } => "plot-correlation",
             Self::Spectrum { .. } => "plot-spectrum",
+            Self::Comparison { .. } => "plot-comparison",
+            Self::Slice { .. } => "plot-slice",
+            Self::Sensitivity { .. } => "plot-sensitivity",
             Self::Trajectories { .. } => "plot-trajectories",
             Self::Envelope { .. } => "plot-envelope",
             Self::Ridgeline { .. } => "plot-ridgeline",
@@ -657,6 +741,18 @@ fn write_figure(ctx: &Ctx, figure: &Figure, output: Option<&Path>) -> Result<()>
     ctx.write_json(figure, output)
 }
 
+/// The `schema_version` a JSON document declares, or empty.
+fn schema_of(bytes: &[u8]) -> String {
+    serde_json::from_slice::<serde_json::Value>(bytes)
+        .ok()
+        .and_then(|v| {
+            v.get("schema_version")
+                .and_then(|s| s.as_str())
+                .map(str::to_string)
+        })
+        .unwrap_or_default()
+}
+
 fn read_spec(path: &Path) -> Result<Figure> {
     let bytes = fs::read(path).with_context(|| format!("read {}", path.display()))?;
     plot::read_figure(&bytes, plot_render::SUPPORTED_CAPABILITIES)
@@ -778,10 +874,12 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             let level = match level {
                 EffectLevel::Subject => effects::Level::Subject,
                 EffectLevel::Occasion => effects::Level::Occasion,
+                EffectLevel::Group => effects::Level::Group,
             };
             let samples = match level {
                 effects::Level::Subject => effects::eta_samples(&report),
                 effects::Level::Occasion => effects::kappa_samples(&report),
+                effects::Level::Group => effects::group_kappa_samples(&report),
             }
             .map_err(|e| anyhow!("{}: {e}", source.display()))?;
             let views = effects::EffectViews {
@@ -1038,10 +1136,159 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             write_figure(ctx, &figure, output.as_deref())?;
         }
         PlotCommand::Spectrum { source, output } => {
-            let (report, read) = uncertainty_of(&source)?;
+            let read = read_source(
+                &source,
+                &["parameter_uncertainty_report", "geometry_report"],
+                "parameter uncertainty or geometry report",
+            )?;
             let name = run_name(&source, &read);
-            let mut figure = plot::uncertainty::spectrum(&name, &report)
-                .ok_or_else(|| anyhow!("{} reports no metric spectrum", source.display()))?;
+            let mut figure =
+                if schema_of(&read.bytes) == mantra_api::geometry::GEOMETRY_REPORT_SCHEMA {
+                    let report: mantra_api::geometry::GeometryReport =
+                        serde_json::from_slice(&read.bytes).with_context(|| {
+                            format!("{} is not a geometry report", source.display())
+                        })?;
+                    plot::slices::geometry_spectrum(&name, &report)
+                } else {
+                    let (report, _) = uncertainty_of(&source)?;
+                    plot::uncertainty::spectrum(&name, &report)
+                        .ok_or_else(|| anyhow!("{} reports no metric spectrum", source.display()))?
+                };
+            stamp_source(&mut figure, &read);
+            write_figure(ctx, &figure, output.as_deref())?;
+        }
+        PlotCommand::Comparison {
+            project,
+            comparison,
+            view,
+            candidate,
+            output,
+        } => {
+            let store = mantra_api::project::Store::open(&project).map_err(anyhow::Error::msg)?;
+            let id = store.resolve(&comparison).map_err(anyhow::Error::msg)?;
+            let record = store.comparison(&id).map_err(anyhow::Error::msg)?;
+            let index = match &candidate {
+                None => 1,
+                Some(attempt) => record
+                    .results
+                    .iter()
+                    .position(|r| &r.attempt_id == attempt)
+                    .filter(|i| *i > 0)
+                    .ok_or_else(|| {
+                        anyhow!(
+                            "{attempt} is not a compared candidate of {id} (candidates: {})",
+                            record.results[1..]
+                                .iter()
+                                .map(|r| r.attempt_id.as_str())
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        )
+                    })?,
+            };
+            if candidate.is_some() && view != ComparisonViewArg::Subjects {
+                bail!("--candidate chooses the subjects view's candidate; the other views draw every run");
+            }
+            let view = match view {
+                ComparisonViewArg::Estimates => plot::project_comparison::ComparisonView::Estimates,
+                ComparisonViewArg::Spectrum => plot::project_comparison::ComparisonView::Spectrum,
+                ComparisonViewArg::Subjects => plot::project_comparison::ComparisonView::Subjects,
+            };
+            let mut figure = plot::project_comparison::comparison_figure(&record, view, index)
+                .map_err(anyhow::Error::msg)?;
+            figure.provenance.sources.push(SourceRef {
+                kind: "comparison".into(),
+                id: Some(id.clone()),
+                digest: None,
+            });
+            write_figure(ctx, &figure, output.as_deref())?;
+        }
+        PlotCommand::Slice {
+            source,
+            points,
+            layout,
+            output,
+        } => {
+            let read = read_source(
+                &source,
+                &["surface_exploration_report", "geometry_report"],
+                "surface exploration or geometry report",
+            )?;
+            let schema = schema_of(&read.bytes);
+            let mut figure = if schema == mantra_api::geometry::GEOMETRY_REPORT_SCHEMA {
+                if points.is_some() {
+                    bail!("--points is a surface exploration's point table; a geometry report holds its probes");
+                }
+                let report: mantra_api::geometry::GeometryReport =
+                    serde_json::from_slice(&read.bytes).with_context(|| {
+                        format!("{} is not a geometry report", source.display())
+                    })?;
+                plot::slices::profile_probe_slices(&report, layout.into())
+                    .map_err(anyhow::Error::msg)?
+            } else {
+                let report: mantra_api::explore::ExplorationReport =
+                    serde_json::from_slice(&read.bytes).with_context(|| {
+                        format!("{} is not a surface exploration report", source.display())
+                    })?;
+                let table = match (&points, source.is_dir()) {
+                    (Some(path), _) => path.clone(),
+                    (None, true) => source.join(&report.point_table.filename),
+                    (None, false) => bail!(
+                        "a surface exploration report's points are its point table: pass --points, or the run bundle"
+                    ),
+                };
+                let text = fs::read_to_string(&table)
+                    .with_context(|| format!("read {}", table.display()))?;
+                let digest = plot::bytes_digest(text.as_bytes());
+                if digest != format!("sha256:{}", report.point_table.sha256) {
+                    bail!(
+                        "{} is not the report's point table: its digest is {digest}, the report names sha256:{}",
+                        table.display(),
+                        report.point_table.sha256
+                    );
+                }
+                let (_, rows) = mantra_api::explore::parse_point_stream(&text)
+                    .map_err(|e| anyhow!("{}: {e}", table.display()))?;
+                plot::slices::exploration_slice(&report, &rows).map_err(anyhow::Error::msg)?
+            };
+            stamp_source(&mut figure, &read);
+            write_figure(ctx, &figure, output.as_deref())?;
+        }
+        PlotCommand::Sensitivity {
+            source,
+            view,
+            subject,
+            metric,
+            quantity,
+            layout,
+            output,
+        } => {
+            let read = read_source(
+                &source,
+                &["local_sensitivity_report"],
+                "local sensitivity report",
+            )?;
+            let report: mantra_api::explore::SensitivityReport =
+                serde_json::from_slice(&read.bytes).with_context(|| {
+                    format!("{} is not a local sensitivity report", source.display())
+                })?;
+            let mut figure = match view {
+                SensitivityView::Trajectory => {
+                    if metric.is_some() || quantity != MetricQuantity::Value {
+                        bail!("--metric and --quantity choose the tornado's metric");
+                    }
+                    plot::sensitivity::trajectory_figure(&report, subject.as_deref(), layout.into())
+                }
+                SensitivityView::Tornado => plot::sensitivity::tornado_figure(
+                    &report,
+                    subject.as_deref(),
+                    metric.as_deref(),
+                    match quantity {
+                        MetricQuantity::Value => "value",
+                        MetricQuantity::Time => "time",
+                    },
+                ),
+            }
+            .map_err(anyhow::Error::msg)?;
             stamp_source(&mut figure, &read);
             write_figure(ctx, &figure, output.as_deref())?;
         }
