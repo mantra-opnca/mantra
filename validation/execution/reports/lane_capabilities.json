@@ -57,7 +57,7 @@
   "issue": 17,
   "kernels": [
     {
-      "checked_in_models": 222,
+      "checked_in_models": 225,
       "doses_in_lanes": [
         "bolus_dose",
         "extravascular_dose",
@@ -144,7 +144,7 @@
       "second_order_in_lanes": false
     },
     {
-      "checked_in_models": 71,
+      "checked_in_models": 73,
       "doses_in_lanes": [],
       "kernel": "generic_ode",
       "plans": "integrated (not proved affine in its state, or kept on the integrator)",
@@ -160,7 +160,7 @@
       "second_order_in_lanes": false
     }
   ],
-  "models_found": 390,
+  "models_found": 395,
   "models_not_compiled": 15,
   "passes": [
     {

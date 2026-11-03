@@ -876,7 +876,7 @@
     {
       "analysis": "simulated_observations",
       "command": "mantra plot simulation validation/simulation/reports/oral_simulation_replicates.json --replicate 0",
-      "figure_digest": "sha256:fc1ec5367f06b03a8fec284a91cfb1ccc242562cfb249efa5714c38cf4639136",
+      "figure_digest": "sha256:8427465550e0cffaa5a144f040dc3fc14c005b2a3055825f98fb6e96e2dfe036",
       "layers": 2,
       "name": "simulation",
       "notes": [
@@ -885,9 +885,9 @@
       ],
       "renders": [
         {
-          "byte_digest": "sha256:f402d964664933b90bcf5f1e2aee71713aecacfd83a25158a95c2562303e76b8",
+          "byte_digest": "sha256:af6c6f08706fba8c28930a9fa969d0a01d78489d4b4295d638842aa09b5846d9",
           "bytes": 7943,
-          "figure_digest": "sha256:fc1ec5367f06b03a8fec284a91cfb1ccc242562cfb249efa5714c38cf4639136",
+          "figure_digest": "sha256:8427465550e0cffaa5a144f040dc3fc14c005b2a3055825f98fb6e96e2dfe036",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -898,7 +898,7 @@
         {
           "byte_digest": "sha256:b6fdc71a38cc31fc029c92198aa3e89bd560045211541b676d8ad729eaaa1b49",
           "bytes": 47670,
-          "figure_digest": "sha256:fc1ec5367f06b03a8fec284a91cfb1ccc242562cfb249efa5714c38cf4639136",
+          "figure_digest": "sha256:8427465550e0cffaa5a144f040dc3fc14c005b2a3055825f98fb6e96e2dfe036",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -907,9 +907,9 @@
           "theme_digest": "sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4"
         },
         {
-          "byte_digest": "sha256:52147b00b050a00bd2319a27305eeaf2a47d8badf90abae07268a0c826b42dc3",
+          "byte_digest": "sha256:abfd1087b6ad956e1a0689d09dab590698f8691e3ef35175b25cbcc549116e4a",
           "bytes": 7941,
-          "figure_digest": "sha256:fc1ec5367f06b03a8fec284a91cfb1ccc242562cfb249efa5714c38cf4639136",
+          "figure_digest": "sha256:8427465550e0cffaa5a144f040dc3fc14c005b2a3055825f98fb6e96e2dfe036",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -920,7 +920,7 @@
         {
           "byte_digest": "sha256:90c0df3d5ba9b492c0fd7f9e69440ddcaeb0e51e1f9d7cb2da7426b699a95b52",
           "bytes": 53007,
-          "figure_digest": "sha256:fc1ec5367f06b03a8fec284a91cfb1ccc242562cfb249efa5714c38cf4639136",
+          "figure_digest": "sha256:8427465550e0cffaa5a144f040dc3fc14c005b2a3055825f98fb6e96e2dfe036",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -929,9 +929,9 @@
           "theme_digest": "sha256:4c51aef2b5b9ed3e912182a39667f7bdfbb39818f78a36e5c041765e9a4d7883"
         },
         {
-          "byte_digest": "sha256:b35fe7a1551dd9c469bc2d18d3beebc2ea7c07536ee8c9fc42e19459f8a59ed6",
+          "byte_digest": "sha256:6a6033e590266ed75d9f99ab2344181beb20a00871ae9801b45251f59589203e",
           "bytes": 7943,
-          "figure_digest": "sha256:fc1ec5367f06b03a8fec284a91cfb1ccc242562cfb249efa5714c38cf4639136",
+          "figure_digest": "sha256:8427465550e0cffaa5a144f040dc3fc14c005b2a3055825f98fb6e96e2dfe036",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -942,7 +942,7 @@
         {
           "byte_digest": "sha256:271894a866e51bfc7d6ddb8b2f10484b337bae905f7529021e505fda94e46d38",
           "bytes": 47694,
-          "figure_digest": "sha256:fc1ec5367f06b03a8fec284a91cfb1ccc242562cfb249efa5714c38cf4639136",
+          "figure_digest": "sha256:8427465550e0cffaa5a144f040dc3fc14c005b2a3055825f98fb6e96e2dfe036",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -954,7 +954,7 @@
       "rows": 11,
       "sources": [
         {
-          "digest": "sha256:c6b398618bb1c136321ac7e0720368d5fe798b1909897bb323429cc05456c849",
+          "digest": "sha256:5c8884390d84888032eaf2e85609b0e8b3981d3b2c04f334bc325369cb725ed8",
           "kind": "simulation_report"
         }
       ],
@@ -1499,15 +1499,15 @@
     {
       "analysis": "simulated_trajectories",
       "command": "mantra plot trajectories validation/simulation/reports/oral_simulation_replicates.json --limit 40",
-      "figure_digest": "sha256:44225c94d016e548917d588a28e2e5bbf2af0e6e93610a29e74aafb1741f0682",
+      "figure_digest": "sha256:a5d49ae4e831f58c42a9366ec3eccb4663074ed70029decac00b5ac683834869",
       "layers": 1,
       "name": "trajectories",
       "notes": [],
       "renders": [
         {
-          "byte_digest": "sha256:7b2515a9c5124f7a6c4a724520a69e1f950e14ec02e13c13d1f93b844ba56412",
+          "byte_digest": "sha256:1e0954b139f6942ff1362ca293eedc49ec83f21b5ae8bc68ba65aa570b44cbda",
           "bytes": 10226,
-          "figure_digest": "sha256:44225c94d016e548917d588a28e2e5bbf2af0e6e93610a29e74aafb1741f0682",
+          "figure_digest": "sha256:a5d49ae4e831f58c42a9366ec3eccb4663074ed70029decac00b5ac683834869",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -1518,7 +1518,7 @@
         {
           "byte_digest": "sha256:5f687dd7999d2a3f4d9855a2dd450eba182d1ac29ae5ef6e67afdbca47c6e2fa",
           "bytes": 139622,
-          "figure_digest": "sha256:44225c94d016e548917d588a28e2e5bbf2af0e6e93610a29e74aafb1741f0682",
+          "figure_digest": "sha256:a5d49ae4e831f58c42a9366ec3eccb4663074ed70029decac00b5ac683834869",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -1527,9 +1527,9 @@
           "theme_digest": "sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4"
         },
         {
-          "byte_digest": "sha256:0b1638b63a176cc7e6e204f9610013e9a937a43bd5c595a4b2890f0899b65093",
+          "byte_digest": "sha256:9a9ae89c5e7cde2a46e4b4ff81496f9e43983d628b128e1c5869eacf03253758",
           "bytes": 10224,
-          "figure_digest": "sha256:44225c94d016e548917d588a28e2e5bbf2af0e6e93610a29e74aafb1741f0682",
+          "figure_digest": "sha256:a5d49ae4e831f58c42a9366ec3eccb4663074ed70029decac00b5ac683834869",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -1540,7 +1540,7 @@
         {
           "byte_digest": "sha256:209661cba328b176ad1c35f46901f06705a99a5956254d98594d579da2fe9f53",
           "bytes": 174124,
-          "figure_digest": "sha256:44225c94d016e548917d588a28e2e5bbf2af0e6e93610a29e74aafb1741f0682",
+          "figure_digest": "sha256:a5d49ae4e831f58c42a9366ec3eccb4663074ed70029decac00b5ac683834869",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -1549,9 +1549,9 @@
           "theme_digest": "sha256:4c51aef2b5b9ed3e912182a39667f7bdfbb39818f78a36e5c041765e9a4d7883"
         },
         {
-          "byte_digest": "sha256:59a4e4fdce9aaa85f65b6027879b206d25d051a13b430c6852775784a57c39e1",
+          "byte_digest": "sha256:4b06255d53f4dd30ab62e08e337628e9cd0b29afc547b09749264dabbffd9819",
           "bytes": 10226,
-          "figure_digest": "sha256:44225c94d016e548917d588a28e2e5bbf2af0e6e93610a29e74aafb1741f0682",
+          "figure_digest": "sha256:a5d49ae4e831f58c42a9366ec3eccb4663074ed70029decac00b5ac683834869",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -1562,7 +1562,7 @@
         {
           "byte_digest": "sha256:db04ee58a6ea28ceda448c1280e371aeb5a924cc0d7580d52f12efab1593ef0b",
           "bytes": 134817,
-          "figure_digest": "sha256:44225c94d016e548917d588a28e2e5bbf2af0e6e93610a29e74aafb1741f0682",
+          "figure_digest": "sha256:a5d49ae4e831f58c42a9366ec3eccb4663074ed70029decac00b5ac683834869",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -1574,7 +1574,7 @@
       "rows": 120,
       "sources": [
         {
-          "digest": "sha256:c6b398618bb1c136321ac7e0720368d5fe798b1909897bb323429cc05456c849",
+          "digest": "sha256:5c8884390d84888032eaf2e85609b0e8b3981d3b2c04f334bc325369cb725ed8",
           "kind": "simulation_report"
         }
       ],
@@ -1585,15 +1585,15 @@
     {
       "analysis": "simulated_envelope",
       "command": "mantra plot envelope validation/simulation/reports/oral_simulation_replicates.json --minimum 10",
-      "figure_digest": "sha256:247e07a3db7feafeba33817b09212cd2c8f446ed2eae4fe98522789b1ed27e82",
+      "figure_digest": "sha256:0f0060cfab68a5d09beb79cc39b6f3242770cbfb2b82885e8a73ecc636cdf7c4",
       "layers": 2,
       "name": "envelope",
       "notes": [],
       "renders": [
         {
-          "byte_digest": "sha256:9996ec6f004c75f08274d60b34cb5991bdd5666d999a0ec252fa6289f68e990d",
+          "byte_digest": "sha256:406f897da5d6a05d9ef2e2917576636b0b61563b3a7676039eee24911bb6d55a",
           "bytes": 6399,
-          "figure_digest": "sha256:247e07a3db7feafeba33817b09212cd2c8f446ed2eae4fe98522789b1ed27e82",
+          "figure_digest": "sha256:0f0060cfab68a5d09beb79cc39b6f3242770cbfb2b82885e8a73ecc636cdf7c4",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -1604,7 +1604,7 @@
         {
           "byte_digest": "sha256:bd97cb6adc7ece0dbdcd711dc87cbfa87b838e1031adf83eaf2cbc97968d5695",
           "bytes": 63246,
-          "figure_digest": "sha256:247e07a3db7feafeba33817b09212cd2c8f446ed2eae4fe98522789b1ed27e82",
+          "figure_digest": "sha256:0f0060cfab68a5d09beb79cc39b6f3242770cbfb2b82885e8a73ecc636cdf7c4",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -1613,9 +1613,9 @@
           "theme_digest": "sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4"
         },
         {
-          "byte_digest": "sha256:e89a8c8aded9ce1ef066b2dc40d9547851eba85817513971427648bc107b5025",
+          "byte_digest": "sha256:87367dedc1114ccf6d53ef257962138ed5b6d857ad08560b2771fcf815278eba",
           "bytes": 6397,
-          "figure_digest": "sha256:247e07a3db7feafeba33817b09212cd2c8f446ed2eae4fe98522789b1ed27e82",
+          "figure_digest": "sha256:0f0060cfab68a5d09beb79cc39b6f3242770cbfb2b82885e8a73ecc636cdf7c4",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -1626,7 +1626,7 @@
         {
           "byte_digest": "sha256:eabeb7ba73cda1f48dda50a26f944e4f76aec907bd2d3f06625ce9b0889c2a2e",
           "bytes": 68083,
-          "figure_digest": "sha256:247e07a3db7feafeba33817b09212cd2c8f446ed2eae4fe98522789b1ed27e82",
+          "figure_digest": "sha256:0f0060cfab68a5d09beb79cc39b6f3242770cbfb2b82885e8a73ecc636cdf7c4",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -1635,9 +1635,9 @@
           "theme_digest": "sha256:4c51aef2b5b9ed3e912182a39667f7bdfbb39818f78a36e5c041765e9a4d7883"
         },
         {
-          "byte_digest": "sha256:2afe267daf72ea7fa1744268965a709e9ae1d1f0a513d8fa4e2bc69d92f23e67",
+          "byte_digest": "sha256:2ff17972edf5a14c6d27b4073fb2a42d1794613e00d44805ab661662dab429d4",
           "bytes": 6399,
-          "figure_digest": "sha256:247e07a3db7feafeba33817b09212cd2c8f446ed2eae4fe98522789b1ed27e82",
+          "figure_digest": "sha256:0f0060cfab68a5d09beb79cc39b6f3242770cbfb2b82885e8a73ecc636cdf7c4",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -1648,7 +1648,7 @@
         {
           "byte_digest": "sha256:c40f8d16ea817a8a995c7e6f8389b06c512cc780cda7304c58a4f7141c013ea3",
           "bytes": 60909,
-          "figure_digest": "sha256:247e07a3db7feafeba33817b09212cd2c8f446ed2eae4fe98522789b1ed27e82",
+          "figure_digest": "sha256:0f0060cfab68a5d09beb79cc39b6f3242770cbfb2b82885e8a73ecc636cdf7c4",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -1660,7 +1660,7 @@
       "rows": 12,
       "sources": [
         {
-          "digest": "sha256:c6b398618bb1c136321ac7e0720368d5fe798b1909897bb323429cc05456c849",
+          "digest": "sha256:5c8884390d84888032eaf2e85609b0e8b3981d3b2c04f334bc325369cb725ed8",
           "kind": "simulation_report"
         }
       ],
@@ -1941,7 +1941,7 @@
       "valid": true
     }
   ],
-  "head": "c5c66a7036dc0f96c1855d557e3af9db69e1d5eb",
+  "head": "9bdb9f1d6c972696e4f7fac0572c9951472dbf13",
   "migration": {
     "layers": 3,
     "migrated": true,

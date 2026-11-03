@@ -2944,6 +2944,34 @@
     },
     {
       "accepted_shapes": [
+        "intravenous bolus",
+        "intravenous finite-duration",
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/nca_check/fixtures/misspecified.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": -10.439464326667382,
+        "generic_ode": -10.439464326667384,
+        "relative_gap": 1.5528321857337788e-16
+      },
+      "max_relative_gap": {
+        "conditional_nll": 2.0455891723825366e-14,
+        "gradient": 2.3950410495334913e-14,
+        "hessian": 2.4724096882942286e-14,
+        "prediction": 9.626624687992839e-15
+      },
+      "smallest_prediction_at_modes": 0.12436165962237171,
+      "status": "lowered",
+      "subjects": 4
+    },
+    {
+      "accepted_shapes": [
         "intravenous bolus"
       ],
       "compartments": [
@@ -4542,6 +4570,57 @@
         "prediction": 8.042015344910105e-16
       },
       "smallest_prediction_at_modes": 0.2487610647041559,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/vpc/fixtures/counts_misspecified.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": 23.445657564733498,
+        "generic_ode": 23.445657564733498,
+        "relative_gap": 0.0
+      },
+      "max_relative_gap": {
+        "conditional_nll": 0.0,
+        "gradient": 9.314589831374977e-15,
+        "hessian": 6.8494098286355864e-15,
+        "prediction": 2.1225940248089727e-15
+      },
+      "smallest_prediction_at_modes": 0.11461734562553519,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/vpc/fixtures/event_times_misspecified.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": 312.7159279894186,
+        "generic_ode": 312.71592798941856,
+        "relative_gap": 1.8119392032503143e-16
+      },
+      "max_relative_gap": {
+        "conditional_nll": 1.742480024514314e-16,
+        "gradient": 3.6503888414256363e-16,
+        "hessian": 1.906227565821122e-15,
+        "prediction": 2.34550323221373e-16
+      },
+      "smallest_prediction_at_modes": 0.00003200016467316651,
       "status": "lowered",
       "subjects": 2
     }

@@ -85,7 +85,7 @@
     "order": null,
     "source_row": 3,
     "kind": "observation",
-    "value": 5.336626118346665
+    "value": 5.336626118346666
   },
   {
     "subject": "S001",
@@ -133,7 +133,7 @@
     "order": null,
     "source_row": 2,
     "kind": "observation",
-    "value": 3.7496072306124324
+    "value": 3.749607230612433
   },
   {
     "subject": "S002",
@@ -189,7 +189,7 @@
     "order": null,
     "source_row": 2,
     "kind": "observation",
-    "value": 6.707864969109825
+    "value": 6.707864969109824
   },
   {
     "subject": "S003",
@@ -205,7 +205,7 @@
     "order": null,
     "source_row": 4,
     "kind": "observation",
-    "value": 4.126570398261809
+    "value": 4.1265703982618085
   },
   {
     "subject": "S003",
@@ -213,7 +213,7 @@
     "order": null,
     "source_row": 5,
     "kind": "observation",
-    "value": 3.327739067725515
+    "value": 3.3277390677255148
   },
   {
     "subject": "S003",
@@ -221,7 +221,7 @@
     "order": null,
     "source_row": 6,
     "kind": "observation",
-    "value": 2.0270306099997955
+    "value": 2.027030609999795
   },
   {
     "subject": "S004",
@@ -405,7 +405,7 @@
     "order": null,
     "source_row": 1,
     "kind": "observation",
-    "value": 5.23875079737792
+    "value": 5.238750797377921
   },
   {
     "subject": "S007",
@@ -413,7 +413,7 @@
     "order": null,
     "source_row": 2,
     "kind": "observation",
-    "value": 6.8173860550288925
+    "value": 6.817386055028893
   },
   {
     "subject": "S007",
@@ -429,7 +429,7 @@
     "order": null,
     "source_row": 4,
     "kind": "observation",
-    "value": 4.114735664141555
+    "value": 4.114735664141556
   },
   {
     "subject": "S007",
@@ -477,7 +477,7 @@
     "order": null,
     "source_row": 3,
     "kind": "observation",
-    "value": 1.1049029705806623
+    "value": 1.1049029705806621
   },
   {
     "subject": "S008",
@@ -573,7 +573,7 @@
     "order": null,
     "source_row": 1,
     "kind": "observation",
-    "value": 1.976688295111152
+    "value": 1.9766882951111524
   },
   {
     "subject": "S010",
@@ -589,7 +589,7 @@
     "order": null,
     "source_row": 3,
     "kind": "observation",
-    "value": 1.3465218692567509
+    "value": 1.346521869256751
   },
   {
     "subject": "S010",
@@ -597,7 +597,7 @@
     "order": null,
     "source_row": 4,
     "kind": "observation",
-    "value": 0.7523450094557582
+    "value": 0.7523450094557583
   },
   {
     "subject": "S010",
@@ -605,7 +605,7 @@
     "order": null,
     "source_row": 5,
     "kind": "observation",
-    "value": 0.25298820432838476
+    "value": 0.2529882043283848
   },
   {
     "subject": "S010",
@@ -613,7 +613,7 @@
     "order": null,
     "source_row": 6,
     "kind": "observation",
-    "value": 0.08031727087457272
+    "value": 0.08031727087457274
   },
   {
     "subject": "S011",
@@ -629,7 +629,7 @@
     "order": null,
     "source_row": 1,
     "kind": "observation",
-    "value": 3.36978788069214
+    "value": 3.369787880692141
   },
   {
     "subject": "S011",
@@ -637,7 +637,7 @@
     "order": null,
     "source_row": 2,
     "kind": "observation",
-    "value": 2.823349805601393
+    "value": 2.8233498056013935
   },
   {
     "subject": "S011",
@@ -645,7 +645,7 @@
     "order": null,
     "source_row": 3,
     "kind": "observation",
-    "value": 3.0246893143961144
+    "value": 3.0246893143961153
   },
   {
     "subject": "S011",
@@ -661,7 +661,7 @@
     "order": null,
     "source_row": 5,
     "kind": "observation",
-    "value": 1.4165372554589812
+    "value": 1.4165372554589815
   },
   {
     "subject": "S011",
@@ -669,7 +669,7 @@
     "order": null,
     "source_row": 6,
     "kind": "observation",
-    "value": 0.8517719047408826
+    "value": 0.8517719047408828
   },
   {
     "subject": "S012",
@@ -685,7 +685,7 @@
     "order": null,
     "source_row": 1,
     "kind": "observation",
-    "value": 14.730414540869317
+    "value": 14.730414540869319
   },
   {
     "subject": "S012",
@@ -813,7 +813,7 @@
     "order": null,
     "source_row": 3,
     "kind": "observation",
-    "value": 2.0151620533144476
+    "value": 2.015162053314447
   },
   {
     "subject": "S014",
@@ -821,7 +821,7 @@
     "order": null,
     "source_row": 4,
     "kind": "observation",
-    "value": 1.3305164910952014
+    "value": 1.3305164910952012
   },
   {
     "subject": "S014",
@@ -829,7 +829,7 @@
     "order": null,
     "source_row": 5,
     "kind": "observation",
-    "value": 0.8700537129739032
+    "value": 0.8700537129739029
   },
   {
     "subject": "S014",
@@ -837,7 +837,7 @@
     "order": null,
     "source_row": 6,
     "kind": "observation",
-    "value": 0.41588028038115743
+    "value": 0.4158802803811573
   },
   {
     "subject": "S015",
@@ -877,7 +877,7 @@
     "order": null,
     "source_row": 4,
     "kind": "observation",
-    "value": 0.9993058573150333
+    "value": 0.9993058573150334
   },
   {
     "subject": "S015",
@@ -1061,7 +1061,7 @@
     "order": null,
     "source_row": 6,
     "kind": "observation",
-    "value": 0.16542148862494777
+    "value": 0.16542148862494774
   },
   {
     "subject": "S019",
@@ -1149,7 +1149,7 @@
     "order": null,
     "source_row": 3,
     "kind": "observation",
-    "value": 8.830444019990548
+    "value": 8.83044401999055
   },
   {
     "subject": "S020",
@@ -1165,7 +1165,7 @@
     "order": null,
     "source_row": 5,
     "kind": "observation",
-    "value": 3.6804802495056452
+    "value": 3.680480249505646
   },
   {
     "subject": "S020",
@@ -1197,7 +1197,7 @@
     "order": null,
     "source_row": 2,
     "kind": "observation",
-    "value": 8.958459500330775
+    "value": 8.958459500330777
   },
   {
     "subject": "S021",
@@ -1357,7 +1357,7 @@
     "order": null,
     "source_row": 1,
     "kind": "observation",
-    "value": 2.0473177488640255
+    "value": 2.047317748864026
   },
   {
     "subject": "S024",
@@ -1365,7 +1365,7 @@
     "order": null,
     "source_row": 2,
     "kind": "observation",
-    "value": 1.7038993986535675
+    "value": 1.7038993986535673
   },
   {
     "subject": "S024",
@@ -1469,7 +1469,7 @@
     "order": null,
     "source_row": 1,
     "kind": "observation",
-    "value": 1.6261363604025676
+    "value": 1.626136360402568
   },
   {
     "subject": "S026",
@@ -1509,7 +1509,7 @@
     "order": null,
     "source_row": 6,
     "kind": "observation",
-    "value": 0.41978797647535376
+    "value": 0.4197879764753539
   },
   {
     "subject": "S027",
@@ -1565,7 +1565,7 @@
     "order": null,
     "source_row": 6,
     "kind": "observation",
-    "value": 0.32206617321109965
+    "value": 0.3220661732110997
   },
   {
     "subject": "S028",
@@ -1717,7 +1717,7 @@
     "order": null,
     "source_row": 4,
     "kind": "observation",
-    "value": 3.3094118979009037
+    "value": 3.3094118979009024
   },
   {
     "subject": "S030",
@@ -1725,7 +1725,7 @@
     "order": null,
     "source_row": 5,
     "kind": "observation",
-    "value": 0.9841285152985951
+    "value": 0.9841285152985947
   },
   {
     "subject": "S030",
@@ -1733,7 +1733,7 @@
     "order": null,
     "source_row": 6,
     "kind": "observation",
-    "value": 0.30644448859956097
+    "value": 0.30644448859956086
   },
   {
     "subject": "S031",
@@ -1789,7 +1789,7 @@
     "order": null,
     "source_row": 6,
     "kind": "observation",
-    "value": 0.35645333882465663
+    "value": 0.35645333882465674
   },
   {
     "subject": "S032",
@@ -1901,7 +1901,7 @@
     "order": null,
     "source_row": 6,
     "kind": "observation",
-    "value": 0.8579166947401637
+    "value": 0.8579166947401636
   },
   {
     "subject": "S034",
@@ -1997,7 +1997,7 @@
     "order": null,
     "source_row": 4,
     "kind": "observation",
-    "value": 2.7101753190805544
+    "value": 2.7101753190805553
   },
   {
     "subject": "S035",
@@ -2005,7 +2005,7 @@
     "order": null,
     "source_row": 5,
     "kind": "observation",
-    "value": 1.6070448547544014
+    "value": 1.6070448547544018
   },
   {
     "subject": "S035",
@@ -2013,7 +2013,7 @@
     "order": null,
     "source_row": 6,
     "kind": "observation",
-    "value": 0.9693277560924638
+    "value": 0.9693277560924644
   },
   {
     "subject": "S036",
@@ -2149,7 +2149,7 @@
     "order": null,
     "source_row": 2,
     "kind": "observation",
-    "value": 35.37895423855654
+    "value": 35.378954238556545
   },
   {
     "subject": "S038",
@@ -2157,7 +2157,7 @@
     "order": null,
     "source_row": 3,
     "kind": "observation",
-    "value": 31.89479816836015
+    "value": 31.894798168360154
   },
   {
     "subject": "S038",
@@ -2173,7 +2173,7 @@
     "order": null,
     "source_row": 5,
     "kind": "observation",
-    "value": 5.96301161504244
+    "value": 5.963011615042438
   },
   {
     "subject": "S038",
@@ -2181,7 +2181,7 @@
     "order": null,
     "source_row": 6,
     "kind": "observation",
-    "value": 3.2853513200919946
+    "value": 3.2853513200919937
   },
   {
     "subject": "S039",
@@ -2381,7 +2381,7 @@
     "order": null,
     "source_row": 3,
     "kind": "observation",
-    "value": 1.8473055907070282
+    "value": 1.847305590707028
   },
   {
     "subject": "S042",
@@ -2397,7 +2397,7 @@
     "order": null,
     "source_row": 5,
     "kind": "observation",
-    "value": 0.5643324637559658
+    "value": 0.5643324637559657
   },
   {
     "subject": "S042",
@@ -2437,7 +2437,7 @@
     "order": null,
     "source_row": 3,
     "kind": "observation",
-    "value": 7.7507720003137
+    "value": 7.750772000313701
   },
   {
     "subject": "S043",
@@ -2445,7 +2445,7 @@
     "order": null,
     "source_row": 4,
     "kind": "observation",
-    "value": 4.285092504723345
+    "value": 4.285092504723344
   },
   {
     "subject": "S043",
@@ -2501,7 +2501,7 @@
     "order": null,
     "source_row": 4,
     "kind": "observation",
-    "value": 1.2512769613575168
+    "value": 1.2512769613575165
   },
   {
     "subject": "S044",
@@ -2509,7 +2509,7 @@
     "order": null,
     "source_row": 5,
     "kind": "observation",
-    "value": 0.6350276434073389
+    "value": 0.6350276434073387
   },
   {
     "subject": "S044",
@@ -2517,7 +2517,7 @@
     "order": null,
     "source_row": 6,
     "kind": "observation",
-    "value": 0.24736887515578526
+    "value": 0.24736887515578512
   },
   {
     "subject": "S045",
@@ -2589,7 +2589,7 @@
     "order": null,
     "source_row": 1,
     "kind": "observation",
-    "value": 7.219847543506431
+    "value": 7.21984754350643
   },
   {
     "subject": "S046",
@@ -2653,7 +2653,7 @@
     "order": null,
     "source_row": 2,
     "kind": "observation",
-    "value": 3.4187302095985803
+    "value": 3.4187302095985808
   },
   {
     "subject": "S047",
@@ -2685,7 +2685,7 @@
     "order": null,
     "source_row": 6,
     "kind": "observation",
-    "value": 0.31183397848668104
+    "value": 0.311833978486681
   },
   {
     "subject": "S048",
@@ -2709,7 +2709,7 @@
     "order": null,
     "source_row": 2,
     "kind": "observation",
-    "value": 2.46309442911841
+    "value": 2.4630944291184105
   },
   {
     "subject": "S048",
@@ -2717,7 +2717,7 @@
     "order": null,
     "source_row": 3,
     "kind": "observation",
-    "value": 2.0700915417937247
+    "value": 2.0700915417937242
   },
   {
     "subject": "S048",
@@ -2725,7 +2725,7 @@
     "order": null,
     "source_row": 4,
     "kind": "observation",
-    "value": 1.682277276363091
+    "value": 1.6822772763630909
   },
   {
     "subject": "S048",
@@ -2757,7 +2757,7 @@
     "order": null,
     "source_row": 1,
     "kind": "observation",
-    "value": 4.992527210666988
+    "value": 4.992527210666989
   },
   {
     "subject": "S049",
@@ -2789,7 +2789,7 @@
     "order": null,
     "source_row": 5,
     "kind": "observation",
-    "value": 1.6373042117714294
+    "value": 1.637304211771429
   },
   {
     "subject": "S049",
@@ -2813,7 +2813,7 @@
     "order": null,
     "source_row": 1,
     "kind": "observation",
-    "value": 7.1609837297395424
+    "value": 7.160983729739542
   },
   {
     "subject": "S050",
@@ -2829,7 +2829,7 @@
     "order": null,
     "source_row": 3,
     "kind": "observation",
-    "value": 5.814341838394717
+    "value": 5.814341838394716
   },
   {
     "subject": "S050",
@@ -2941,7 +2941,7 @@
     "order": null,
     "source_row": 3,
     "kind": "observation",
-    "value": 2.7154173580449035
+    "value": 2.715417358044903
   },
   {
     "subject": "S052",
@@ -2949,7 +2949,7 @@
     "order": null,
     "source_row": 4,
     "kind": "observation",
-    "value": 2.142743672414849
+    "value": 2.1427436724148485
   },
   {
     "subject": "S052",
@@ -2957,7 +2957,7 @@
     "order": null,
     "source_row": 5,
     "kind": "observation",
-    "value": 0.8881962219550924
+    "value": 0.8881962219550922
   },
   {
     "subject": "S052",
@@ -2965,7 +2965,7 @@
     "order": null,
     "source_row": 6,
     "kind": "observation",
-    "value": 0.5529626332769256
+    "value": 0.5529626332769254
   },
   {
     "subject": "S053",
@@ -2997,7 +2997,7 @@
     "order": null,
     "source_row": 3,
     "kind": "observation",
-    "value": 5.029322447510135
+    "value": 5.029322447510134
   },
   {
     "subject": "S053",
@@ -3005,7 +3005,7 @@
     "order": null,
     "source_row": 4,
     "kind": "observation",
-    "value": 3.940050682324635
+    "value": 3.940050682324634
   },
   {
     "subject": "S053",
@@ -3045,7 +3045,7 @@
     "order": null,
     "source_row": 2,
     "kind": "observation",
-    "value": 8.076190698503556
+    "value": 8.076190698503558
   },
   {
     "subject": "S054",
@@ -3069,7 +3069,7 @@
     "order": null,
     "source_row": 5,
     "kind": "observation",
-    "value": 3.0005057625582885
+    "value": 3.000505762558289
   },
   {
     "subject": "S054",
@@ -3093,7 +3093,7 @@
     "order": null,
     "source_row": 1,
     "kind": "observation",
-    "value": 4.640663461892702
+    "value": 4.640663461892703
   },
   {
     "subject": "S055",
@@ -3269,7 +3269,7 @@
     "order": null,
     "source_row": 2,
     "kind": "observation",
-    "value": 2.654683965474172
+    "value": 2.6546839654741725
   },
   {
     "subject": "S058",
@@ -3405,7 +3405,7 @@
     "order": null,
     "source_row": 5,
     "kind": "observation",
-    "value": 0.16414893425820476
+    "value": 0.16414893425820473
   },
   {
     "subject": "S060",
@@ -3437,7 +3437,7 @@
     "order": null,
     "source_row": 2,
     "kind": "observation",
-    "value": 6.724942621359838
+    "value": 6.724942621359839
   },
   {
     "subject": "S061",
@@ -3453,7 +3453,7 @@
     "order": null,
     "source_row": 4,
     "kind": "observation",
-    "value": 3.6826437039091164
+    "value": 3.682643703909117
   },
   {
     "subject": "S061",
@@ -3541,7 +3541,7 @@
     "order": null,
     "source_row": 1,
     "kind": "observation",
-    "value": 2.7261276136004677
+    "value": 2.7261276136004686
   },
   {
     "subject": "S063",
@@ -3557,7 +3557,7 @@
     "order": null,
     "source_row": 3,
     "kind": "observation",
-    "value": 2.554220792912875
+    "value": 2.5542207929128753
   },
   {
     "subject": "S063",
@@ -3581,7 +3581,7 @@
     "order": null,
     "source_row": 6,
     "kind": "observation",
-    "value": 0.37968646518266735
+    "value": 0.3796864651826671
   },
   {
     "subject": "S064",
@@ -3749,7 +3749,7 @@
     "order": null,
     "source_row": 6,
     "kind": "observation",
-    "value": 0.6113078524209161
+    "value": 0.6113078524209159
   },
   {
     "subject": "S067",
@@ -3773,7 +3773,7 @@
     "order": null,
     "source_row": 2,
     "kind": "observation",
-    "value": 12.300881300282128
+    "value": 12.30088130028213
   },
   {
     "subject": "S067",
@@ -4013,7 +4013,7 @@
     "order": null,
     "source_row": 4,
     "kind": "observation",
-    "value": 3.4335734574389623
+    "value": 3.433573457438962
   },
   {
     "subject": "S071",
@@ -4053,7 +4053,7 @@
     "order": null,
     "source_row": 2,
     "kind": "observation",
-    "value": 5.687315533149979
+    "value": 5.68731553314998
   },
   {
     "subject": "S072",
@@ -4109,7 +4109,7 @@
     "order": null,
     "source_row": 2,
     "kind": "observation",
-    "value": 5.873485544479278
+    "value": 5.873485544479279
   },
   {
     "subject": "S073",
@@ -4117,7 +4117,7 @@
     "order": null,
     "source_row": 3,
     "kind": "observation",
-    "value": 5.1285779387219215
+    "value": 5.128577938721921
   },
   {
     "subject": "S073",
@@ -4229,7 +4229,7 @@
     "order": null,
     "source_row": 3,
     "kind": "observation",
-    "value": 3.3503703968765484
+    "value": 3.350370396876548
   },
   {
     "subject": "S075",
@@ -4349,7 +4349,7 @@
     "order": null,
     "source_row": 4,
     "kind": "observation",
-    "value": 1.4581559532262836
+    "value": 1.458155953226284
   },
   {
     "subject": "S077",
@@ -4357,7 +4357,7 @@
     "order": null,
     "source_row": 5,
     "kind": "observation",
-    "value": 0.4670890716109419
+    "value": 0.46708907161094193
   },
   {
     "subject": "S077",
@@ -4365,7 +4365,7 @@
     "order": null,
     "source_row": 6,
     "kind": "observation",
-    "value": 0.20307762399199908
+    "value": 0.2030776239919991
   },
   {
     "subject": "S078",
@@ -4397,7 +4397,7 @@
     "order": null,
     "source_row": 3,
     "kind": "observation",
-    "value": 3.2684955463461036
+    "value": 3.268495546346103
   },
   {
     "subject": "S078",

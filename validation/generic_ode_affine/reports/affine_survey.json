@@ -1580,6 +1580,36 @@
           }
         }
       ]
+    },
+    {
+      "path": "validation/vpc/fixtures/derived_endpoints.model.json",
+      "model": "vpc-derived-endpoints",
+      "compartments": 3,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Bio",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/vpc/fixtures/derived_endpoints_misspecified.model.json",
+      "model": "vpc-derived-endpoints_v_misspecified",
+      "compartments": 3,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Bio",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
     }
   ]
 }

@@ -15003,6 +15003,105 @@
     },
     {
       "exact": {
+        "buckets": 28,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.43548387096774194,
+            "subject_share": 0.4444444444444444
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 2,
+        "singleton_buckets": 20
+      },
+      "fixture": "validation/nca_check/fixtures/observed.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 720,
+          "subjects": 36
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 720
+      },
+      "kind_counts": {
+        "bolus_dose": 24,
+        "censored_left": 39,
+        "excluded_observation": 1,
+        "extravascular_dose": 24,
+        "infusion_start": 24,
+        "infusion_stop": 24,
+        "missing_observation": 1,
+        "observation": 607
+      },
+      "length": {
+        "buckets": 2,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 0.8817204301075269,
+            "subject_share": 0.8888888888888888
+          }
+        },
+        "largest_bucket": 24,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 744,
+      "records_per_subject": {
+        "max": 22,
+        "mean": 20.666666666666668,
+        "min": 20
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.0
+        },
+        "lanes_4": {
+          "padding_per_record": 0.0
+        },
+        "lanes_8": {
+          "padding_per_record": 0.0
+        }
+      },
+      "subjects": 36,
+      "topology": {
+        "buckets": 17,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.7150537634408602,
+            "subject_share": 0.7222222222222222
+          },
+          "lanes_4": {
+            "record_share": 0.43010752688172044,
+            "subject_share": 0.4444444444444444
+          },
+          "lanes_8": {
+            "record_share": 0.43010752688172044,
+            "subject_share": 0.4444444444444444
+          }
+        },
+        "largest_bucket": 8,
+        "singleton_buckets": 10
+      }
+    },
+    {
+      "exact": {
         "buckets": 1,
         "coverage": {
           "lanes_2": {
@@ -17511,6 +17610,98 @@
           }
         },
         "largest_bucket": 600,
+        "singleton_buckets": 0
+      }
+    },
+    {
+      "exact": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          }
+        },
+        "largest_bucket": 8,
+        "singleton_buckets": 0
+      },
+      "fixture": "validation/plotting/fixtures/q12h.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 72,
+          "subjects": 8
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 72
+      },
+      "kind_counts": {
+        "extravascular_dose": 72
+      },
+      "length": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          }
+        },
+        "largest_bucket": 8,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 72,
+      "records_per_subject": {
+        "max": 9,
+        "mean": 9.0,
+        "min": 9
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.0
+        },
+        "lanes_4": {
+          "padding_per_record": 0.0
+        },
+        "lanes_8": {
+          "padding_per_record": 0.0
+        }
+      },
+      "subjects": 8,
+      "topology": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          }
+        },
+        "largest_bucket": 8,
         "singleton_buckets": 0
       }
     },
@@ -21374,9 +21565,759 @@
         "largest_bucket": 8,
         "singleton_buckets": 0
       }
+    },
+    {
+      "exact": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.9777777777777777,
+            "subject_share": 0.9777777777777777
+          },
+          "lanes_4": {
+            "record_share": 0.9777777777777777,
+            "subject_share": 0.9777777777777777
+          },
+          "lanes_8": {
+            "record_share": 0.8888888888888888,
+            "subject_share": 0.8888888888888888
+          }
+        },
+        "largest_bucket": 45,
+        "singleton_buckets": 0
+      },
+      "fixture": "validation/vpc/fixtures/counts.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 405
+      },
+      "kind_counts": {
+        "extravascular_dose": 45,
+        "observation": 315
+      },
+      "length": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.9777777777777777,
+            "subject_share": 0.9777777777777777
+          },
+          "lanes_4": {
+            "record_share": 0.9777777777777777,
+            "subject_share": 0.9777777777777777
+          },
+          "lanes_8": {
+            "record_share": 0.8888888888888888,
+            "subject_share": 0.8888888888888888
+          }
+        },
+        "largest_bucket": 45,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 360,
+      "records_per_subject": {
+        "max": 8,
+        "mean": 8.0,
+        "min": 8
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.0
+        },
+        "lanes_4": {
+          "padding_per_record": 0.0
+        },
+        "lanes_8": {
+          "padding_per_record": 0.0
+        }
+      },
+      "subjects": 45,
+      "topology": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.9777777777777777,
+            "subject_share": 0.9777777777777777
+          },
+          "lanes_4": {
+            "record_share": 0.9777777777777777,
+            "subject_share": 0.9777777777777777
+          },
+          "lanes_8": {
+            "record_share": 0.8888888888888888,
+            "subject_share": 0.8888888888888888
+          }
+        },
+        "largest_bucket": 45,
+        "singleton_buckets": 0
+      }
+    },
+    {
+      "exact": {
+        "buckets": 45,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 1,
+        "singleton_buckets": 45
+      },
+      "fixture": "validation/vpc/fixtures/counts_scattered.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 405
+      },
+      "kind_counts": {
+        "extravascular_dose": 45,
+        "observation": 315
+      },
+      "length": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.9777777777777777,
+            "subject_share": 0.9777777777777777
+          },
+          "lanes_4": {
+            "record_share": 0.9777777777777777,
+            "subject_share": 0.9777777777777777
+          },
+          "lanes_8": {
+            "record_share": 0.8888888888888888,
+            "subject_share": 0.8888888888888888
+          }
+        },
+        "largest_bucket": 45,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 360,
+      "records_per_subject": {
+        "max": 8,
+        "mean": 8.0,
+        "min": 8
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.0
+        },
+        "lanes_4": {
+          "padding_per_record": 0.0
+        },
+        "lanes_8": {
+          "padding_per_record": 0.0
+        }
+      },
+      "subjects": 45,
+      "topology": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.9777777777777777,
+            "subject_share": 0.9777777777777777
+          },
+          "lanes_4": {
+            "record_share": 0.9777777777777777,
+            "subject_share": 0.9777777777777777
+          },
+          "lanes_8": {
+            "record_share": 0.8888888888888888,
+            "subject_share": 0.8888888888888888
+          }
+        },
+        "largest_bucket": 45,
+        "singleton_buckets": 0
+      }
+    },
+    {
+      "exact": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 0.9333333333333333,
+            "subject_share": 0.9333333333333333
+          }
+        },
+        "largest_bucket": 60,
+        "singleton_buckets": 0
+      },
+      "fixture": "validation/vpc/fixtures/derived_endpoints.design.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 1620
+      },
+      "kind_counts": {
+        "bolus_dose": 60,
+        "observation": 1500
+      },
+      "length": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 0.9333333333333333,
+            "subject_share": 0.9333333333333333
+          }
+        },
+        "largest_bucket": 60,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 1560,
+      "records_per_subject": {
+        "max": 26,
+        "mean": 26.0,
+        "min": 26
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.0
+        },
+        "lanes_4": {
+          "padding_per_record": 0.0
+        },
+        "lanes_8": {
+          "padding_per_record": 0.0
+        }
+      },
+      "subjects": 60,
+      "topology": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 0.9333333333333333,
+            "subject_share": 0.9333333333333333
+          }
+        },
+        "largest_bucket": 60,
+        "singleton_buckets": 0
+      }
+    },
+    {
+      "exact": {
+        "buckets": 6,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.9372892784895482,
+            "subject_share": 0.9333333333333333
+          },
+          "lanes_4": {
+            "record_share": 0.8118678354686446,
+            "subject_share": 0.8
+          },
+          "lanes_8": {
+            "record_share": 0.6850977747808497,
+            "subject_share": 0.6666666666666666
+          }
+        },
+        "largest_bucket": 33,
+        "singleton_buckets": 0
+      },
+      "fixture": "validation/vpc/fixtures/derived_endpoints.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 1543
+      },
+      "kind_counts": {
+        "bolus_dose": 60,
+        "censored_left": 11,
+        "censored_right": 42,
+        "observation": 1370
+      },
+      "length": {
+        "buckets": 4,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.9723533378287256,
+            "subject_share": 0.9666666666666667
+          },
+          "lanes_4": {
+            "record_share": 0.8819959541469993,
+            "subject_share": 0.8666666666666667
+          },
+          "lanes_8": {
+            "record_share": 0.825354012137559,
+            "subject_share": 0.8
+          }
+        },
+        "largest_bucket": 42,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 1483,
+      "records_per_subject": {
+        "max": 26,
+        "mean": 24.716666666666665,
+        "min": 18
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.0033715441672285905
+        },
+        "lanes_4": {
+          "padding_per_record": 0.014160485502360081
+        },
+        "lanes_8": {
+          "padding_per_record": 0.019554956169925825
+        }
+      },
+      "subjects": 60,
+      "topology": {
+        "buckets": 6,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.9372892784895482,
+            "subject_share": 0.9333333333333333
+          },
+          "lanes_4": {
+            "record_share": 0.8118678354686446,
+            "subject_share": 0.8
+          },
+          "lanes_8": {
+            "record_share": 0.6850977747808497,
+            "subject_share": 0.6666666666666666
+          }
+        },
+        "largest_bucket": 33,
+        "singleton_buckets": 0
+      }
+    },
+    {
+      "exact": {
+        "buckets": 2,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.9666666666666667,
+            "subject_share": 0.9666666666666667
+          },
+          "lanes_4": {
+            "record_share": 0.9333333333333333,
+            "subject_share": 0.9333333333333333
+          },
+          "lanes_8": {
+            "record_share": 0.8,
+            "subject_share": 0.8
+          }
+        },
+        "largest_bucket": 53,
+        "singleton_buckets": 0
+      },
+      "fixture": "validation/vpc/fixtures/event_times.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 180
+      },
+      "kind_counts": {
+        "bolus_dose": 60,
+        "censored_right": 7,
+        "observation": 53
+      },
+      "length": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 0.9333333333333333,
+            "subject_share": 0.9333333333333333
+          }
+        },
+        "largest_bucket": 60,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 120,
+      "records_per_subject": {
+        "max": 2,
+        "mean": 2.0,
+        "min": 2
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.0
+        },
+        "lanes_4": {
+          "padding_per_record": 0.0
+        },
+        "lanes_8": {
+          "padding_per_record": 0.0
+        }
+      },
+      "subjects": 60,
+      "topology": {
+        "buckets": 2,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.9666666666666667,
+            "subject_share": 0.9666666666666667
+          },
+          "lanes_4": {
+            "record_share": 0.9333333333333333,
+            "subject_share": 0.9333333333333333
+          },
+          "lanes_8": {
+            "record_share": 0.8,
+            "subject_share": 0.8
+          }
+        },
+        "largest_bucket": 53,
+        "singleton_buckets": 0
+      }
+    },
+    {
+      "exact": {
+        "buckets": 2,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.9777777777777777,
+            "subject_share": 0.9777777777777777
+          },
+          "lanes_4": {
+            "record_share": 0.8888888888888888,
+            "subject_share": 0.8888888888888888
+          },
+          "lanes_8": {
+            "record_share": 0.7111111111111111,
+            "subject_share": 0.7111111111111111
+          }
+        },
+        "largest_bucket": 23,
+        "singleton_buckets": 0
+      },
+      "fixture": "validation/vpc/fixtures/observed.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 585
+      },
+      "kind_counts": {
+        "censored_left": 22,
+        "extravascular_dose": 45,
+        "observation": 473
+      },
+      "length": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.9777777777777777,
+            "subject_share": 0.9777777777777777
+          },
+          "lanes_4": {
+            "record_share": 0.9777777777777777,
+            "subject_share": 0.9777777777777777
+          },
+          "lanes_8": {
+            "record_share": 0.8888888888888888,
+            "subject_share": 0.8888888888888888
+          }
+        },
+        "largest_bucket": 45,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 540,
+      "records_per_subject": {
+        "max": 12,
+        "mean": 12.0,
+        "min": 12
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.0
+        },
+        "lanes_4": {
+          "padding_per_record": 0.0
+        },
+        "lanes_8": {
+          "padding_per_record": 0.0
+        }
+      },
+      "subjects": 45,
+      "topology": {
+        "buckets": 2,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.9777777777777777,
+            "subject_share": 0.9777777777777777
+          },
+          "lanes_4": {
+            "record_share": 0.8888888888888888,
+            "subject_share": 0.8888888888888888
+          },
+          "lanes_8": {
+            "record_share": 0.7111111111111111,
+            "subject_share": 0.7111111111111111
+          }
+        },
+        "largest_bucket": 23,
+        "singleton_buckets": 0
+      }
+    },
+    {
+      "exact": {
+        "buckets": 2,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.9777777777777777,
+            "subject_share": 0.9777777777777777
+          },
+          "lanes_4": {
+            "record_share": 0.8888888888888888,
+            "subject_share": 0.8888888888888888
+          },
+          "lanes_8": {
+            "record_share": 0.7111111111111111,
+            "subject_share": 0.7111111111111111
+          }
+        },
+        "largest_bucket": 23,
+        "singleton_buckets": 0
+      },
+      "fixture": "validation/vpc/fixtures/reference.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 585
+      },
+      "kind_counts": {
+        "censored_left": 22,
+        "extravascular_dose": 45,
+        "observation": 473
+      },
+      "length": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.9777777777777777,
+            "subject_share": 0.9777777777777777
+          },
+          "lanes_4": {
+            "record_share": 0.9777777777777777,
+            "subject_share": 0.9777777777777777
+          },
+          "lanes_8": {
+            "record_share": 0.8888888888888888,
+            "subject_share": 0.8888888888888888
+          }
+        },
+        "largest_bucket": 45,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 540,
+      "records_per_subject": {
+        "max": 12,
+        "mean": 12.0,
+        "min": 12
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.0
+        },
+        "lanes_4": {
+          "padding_per_record": 0.0
+        },
+        "lanes_8": {
+          "padding_per_record": 0.0
+        }
+      },
+      "subjects": 45,
+      "topology": {
+        "buckets": 2,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.9777777777777777,
+            "subject_share": 0.9777777777777777
+          },
+          "lanes_4": {
+            "record_share": 0.8888888888888888,
+            "subject_share": 0.8888888888888888
+          },
+          "lanes_8": {
+            "record_share": 0.7111111111111111,
+            "subject_share": 0.7111111111111111
+          }
+        },
+        "largest_bucket": 23,
+        "singleton_buckets": 0
+      }
+    },
+    {
+      "exact": {
+        "buckets": 8,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.8888888888888888,
+            "subject_share": 0.8888888888888888
+          },
+          "lanes_4": {
+            "record_share": 0.6666666666666666,
+            "subject_share": 0.6666666666666666
+          },
+          "lanes_8": {
+            "record_share": 0.4444444444444444,
+            "subject_share": 0.4444444444444444
+          }
+        },
+        "largest_bucket": 16,
+        "singleton_buckets": 2
+      },
+      "fixture": "validation/vpc/fixtures/repeated.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 936
+      },
+      "kind_counts": {
+        "censored_left": 42,
+        "extravascular_dose": 108,
+        "observation": 714
+      },
+      "length": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 0.8888888888888888,
+            "subject_share": 0.8888888888888888
+          }
+        },
+        "largest_bucket": 36,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 864,
+      "records_per_subject": {
+        "max": 24,
+        "mean": 24.0,
+        "min": 24
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.0
+        },
+        "lanes_4": {
+          "padding_per_record": 0.0
+        },
+        "lanes_8": {
+          "padding_per_record": 0.0
+        }
+      },
+      "subjects": 36,
+      "topology": {
+        "buckets": 8,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.8888888888888888,
+            "subject_share": 0.8888888888888888
+          },
+          "lanes_4": {
+            "record_share": 0.6666666666666666,
+            "subject_share": 0.6666666666666666
+          },
+          "lanes_8": {
+            "record_share": 0.4444444444444444,
+            "subject_share": 0.4444444444444444
+          }
+        },
+        "largest_bucket": 16,
+        "singleton_buckets": 2
+      }
     }
   ],
-  "fixtures_found": 230,
+  "fixtures_found": 240,
   "fixtures_unreadable": 1,
   "issue": 17,
   "lane_widths": [

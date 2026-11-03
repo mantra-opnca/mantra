@@ -57,16 +57,16 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 |:--|--:|
 | affine | 16 |
 | affine, with constant input | 34 |
-| not affine | 65 |
+| not affine | 67 |
 | does not compile | 2 |
-| **total** | 117 |
+| **total** | 119 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
 | reason (a package may have several) | packages |
 |:--|--:|
 | product of state-reading factors | 9 |
-| state in a denominator | 29 |
+| state in a denominator | 31 |
 | nonlinear operation on the state | 2 |
 | coefficient reads a smooth covariate | 5 |
 | transit input | 9 |
@@ -198,6 +198,8 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `validation/units/fixtures/cases/ode_derivative_time_against_events.model.json` | 1 | not affine | transit input |
 | `validation/units/fixtures/cases/ode_rate_slot_holds_a_volume.model.json` | 1 | does not compile | Error: validation error: unit check, component generic_ode PK: transit rate `V_i` has L^3 (scale 1.0000000000000002e-3) but must have T^-1 |
 | `validation/units/fixtures/cases/ode_state_unit_against_events.model.json` | 1 | not affine | transit input |
+| `validation/vpc/fixtures/derived_endpoints.model.json` | 3 | not affine | state in a denominator in dBio/dt |
+| `validation/vpc/fixtures/derived_endpoints_misspecified.model.json` | 3 | not affine | state in a denominator in dBio/dt |
 <!-- generated:affine-survey-packages:end -->
 
 </details>
