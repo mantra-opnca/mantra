@@ -156,7 +156,11 @@ def pilot_block(pilot):
             entry = fixture["scenarios"][scenario]
             for arm in entry["arms"]:
                 r = arm["result"]
-                failed = (arm["bands"] or {}).get("failed_subject_simulations")
+                bands = arm["bands"] or {}
+                failed = bands.get("failed_subject_simulations")
+                # The check refuses a simulation that failed as a whole and says so.
+                if failed is None and "failed" in bands:
+                    failed = "all (no check)"
                 rows.append([f"`{name}`", scenario, PILOT_ARMS[arm["arm"]], number(r.get("gap")), number(r.get("success")),
                              number(r.get("converged")), f"{r.get('work', 0):,}", f"{r.get('wall_seconds', 0):.1f}",
                              "—" if failed is None else str(failed)])

@@ -334,7 +334,7 @@ global-start-identifiability:
     python3 validation/global_start/generate_fixtures.py structural
     python3 validation/global_start/generate_fixtures.py gate
 
-# Issue #306 (on demand, minutes): the visual pilot before the comparison. One development start per comparison
+# Issue #306 (on demand, about two hours): the visual pilot before the comparison. One development start per comparison
 # fixture (never a held-out start) fitted by direct rtr, Sobol' multistart, gage and cma-es, each fit's best
 # objective against work, and 100 simulated replicates of every fitted model beside the data
 # (validation/global_start/README.md, "Visual pilot").

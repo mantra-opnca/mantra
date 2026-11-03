@@ -36,6 +36,11 @@ COLOR = {"direct": ds.PINK, "sobol_multistart": ds.BLUE, "gage_full": ds.ORANGE,
 SAME_OPTIMUM = 0.01
 
 
+
+def defined(value):
+    """A summary value, or NaN where the check left it undefined (`null`)."""
+    return float("nan") if value is None else value
+
 def groups(arms):
     """Arms whose fits agree within SAME_OPTIMUM, each group in arm order."""
     found = []
@@ -99,10 +104,14 @@ def main():
                     times = [c["upper_edge"] for c in cells]
                 color = COLOR[group[0]["arm"]]
                 label = ", ".join(LABEL[a["arm"]] for a in group)
+                # A percentile the check leaves undefined (below the censoring limit, too few
+                # values) is a gap in its band, never a value.
                 for q, alpha in (("p05", 0.22), ("p50", 0.32), ("p95", 0.22)):
-                    ax.fill_between(times, [c[q]["low"] for c in cells], [c[q]["high"] for c in cells],
+                    ax.fill_between(times, [defined(c[q]["low"]) for c in cells],
+                                    [defined(c[q]["high"]) for c in cells],
                                     color=color, alpha=alpha, linewidth=0)
-                ax.plot(times, [c["p50"]["median"] for c in cells], color=color, linewidth=1.4, label=label)
+                ax.plot(times, [defined(c["p50"]["median"]) for c in cells], color=color, linewidth=1.4,
+                        label=label)
             plain = [p for p in points if not p["censored"]]
             ax.scatter([p["time"] for p in plain], [p["value"] for p in plain], s=6, color=ds.TEXT_MUTED, alpha=0.45, zorder=3)
             limits = [p for p in points if p["censored"]]
@@ -125,7 +134,7 @@ def main():
                 view = (low - pad, high + pad)
             ax.set_ylim(*view)
             off = [", ".join(LABEL[a["arm"]] for a in group) for group in fits
-                   if not any(view[0] <= c["p50"]["median"] <= view[1]
+                   if not any(c["p50"]["median"] is not None and view[0] <= c["p50"]["median"] <= view[1]
                               for c in group[0]["bands"]["strata"].get(stratum, []))]
             if off:
                 ax.text(0.02, 0.97, "off scale: " + "; ".join(off), transform=ax.transAxes, fontsize=6.5,

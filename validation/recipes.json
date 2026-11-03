@@ -856,6 +856,13 @@
    ],
    "seconds": 697.6
   },
+  "global-start-pilot": {
+   "head": "475c32f85c3b9fbf233c4e99d23ad972b77989d6",
+   "reports": [
+    "validation/global_start/reports/comparison_pilot.json"
+   ],
+   "seconds": 7319.0
+  },
   "global-start-prover": {
    "head": "f859edfad1e8168beff80da55ae9a7c5a8027a75",
    "reports": [

@@ -179,84 +179,92 @@ What the figures show:
   the uncensored viral fixture by 55 nats. On Emax its fit lies within `1.3e-7` of the reference,
   but its polish fit did not converge, so it is not counted as a success.
 - **In the wide box, eight plain `rtr` fits do best.** Sobol' multistart reaches the reference on
-  five of six fixtures in 17 minutes in all. `cma-es` reaches four in 30 minutes: it misses full TMDD
-  by 111 nats and Emax by 201. `gage` reaches three in 32 minutes: it misses TMDD by 1398, uncensored
-  viral dynamics by 40 and Emax by 1058. From the box centre, direct `rtr` reaches two. On the
+  five of six fixtures in 17 minutes in all. `cma-es` reaches four in 35 minutes: it misses full TMDD
+  by 111 nats and Emax by 518. `gage` reaches three in 32 minutes: it misses TMDD by 53, uncensored
+  viral dynamics by 40 and Emax by 1008. From the box centre, direct `rtr` reaches two. On the
   censored viral fixture it cannot even begin: the ODE solve at the centre exceeds its step budget.
-- **No arm finds Emax turnover's optimum from the wide box.** The best, `cma-es`, ends 201 nats
-  above it. The best converged multistart fit ends 431 above. One multistart fit came to within 63
+- **No arm finds Emax turnover's optimum from the wide box.** The best converged fit, the
+  multistart's (the same fit as direct `rtr`'s), ends 431 nats above it; `cma-es` ends 518 above
+  and `gage` 1008. One multistart fit came to within 63
   nats, but it stopped on its iteration cap without converging. In the work trace it is the gap
   between the line's end and the dot. Every arm's concentration bands except direct `rtr`'s
   leave the data by orders of magnitude. (Direct `rtr` and the multistart report the same fit.)
 - **The population searches spent more work than the multistart in the wide box, not less.** They
-  used 4.1 to 4.3 million conditional-objective calls, against 2.3 million for the multistart.
+  used 4.4 to 4.7 million conditional-objective calls, against 2.4 million for the multistart.
   Ranking 600 candidates cold costs more than eight local fits on these fixtures. On S3 and the
   tier-2 fixture every arm takes seconds.
 
+Each fitted model's bands are the visual predictive check every `mantra vpc` computes
+(`mantra_predictive_check::vpc`, `docs/vpc.md`), per endpoint and dose: 100 replicates of the data's own
+design, each replicate's 5th, 50th and 95th percentiles per time bin, then their median and central 90%
+over the replicates (type 7). A stratum with records censored below a limit censors the simulated
+values at its lowest limit, so a percentile below it is undefined and its band has a gap there. A fit
+whose simulation fails as a whole has no check at all, and the table says so (`all (no check)`).
+
 <!-- pilot:start -->
-The pilot was computed at `7bbb9675f8`, from development start 0 (never a held-out start). A success is a converged fit within 0.01 of the reference.
+The pilot was computed at `475c32f85c`, from development start 0 (never a held-out start). A success is a converged fit within 0.01 of the reference.
 
 | Box | Arm | Successes | Work, all fixtures (calls) | Wall, all fixtures (min) |
 |---|---|---:|---:|---:|
-| near | direct `rtr` | 3 of 6 | 205,749 | 2.7 |
-| near | Sobol' multistart | 6 of 6 | 1,447,208 | 16.7 |
-| near | `gage` | 4 of 6 | 1,232,868 | 7.1 |
-| near | `cma-es` | 6 of 6 | 1,107,599 | 6.7 |
+| near | direct `rtr` | 3 of 6 | 205,835 | 2.8 |
+| near | Sobol' multistart | 6 of 6 | 1,455,072 | 16.9 |
+| near | `gage` | 4 of 6 | 1,281,660 | 7.5 |
+| near | `cma-es` | 6 of 6 | 1,142,787 | 6.9 |
 | wide | direct `rtr` | 2 of 6 | 180,051 | 1.0 |
-| wide | Sobol' multistart | 5 of 6 | 2,345,073 | 17.1 |
-| wide | `gage` | 3 of 6 | 4,290,991 | 32.2 |
-| wide | `cma-es` | 4 of 6 | 4,116,239 | 30.3 |
+| wide | Sobol' multistart | 5 of 6 | 2,378,099 | 17.3 |
+| wide | `gage` | 3 of 6 | 4,416,847 | 31.6 |
+| wide | `cma-es` | 4 of 6 | 4,654,463 | 35.3 |
 
 | Fixture | Box | Arm | Objective above the reference | Success | Converged | Work (calls) | Wall (s) | Failed subject simulations (of 100 replicates) |
 |---|---|---|---:|---|---|---:|---:|---:|
-| `calibration_tier2` | near | direct `rtr` | 9848 | no | no | 23,524 | 0.0 | 4000 |
-| `calibration_tier2` | near | Sobol' multistart | -1.742e-08 | yes | yes | 219,282 | 1.0 | 0 |
-| `calibration_tier2` | near | `gage` | -5.315e-09 | yes | yes | 181,943 | 0.2 | 0 |
-| `calibration_tier2` | near | `cma-es` | -2.493e-07 | yes | yes | 138,200 | 0.2 | 0 |
-| `calibration_tier2` | wide | direct `rtr` | 102.8 | no | no | 62,103 | 0.4 | 0 |
-| `calibration_tier2` | wide | Sobol' multistart | -1.827e-08 | yes | yes | 497,737 | 1.3 | 0 |
-| `calibration_tier2` | wide | `gage` | -1.479e-09 | yes | yes | 655,062 | 0.6 | 0 |
+| `calibration_tier2` | near | direct `rtr` | 9848 | no | no | 23,524 | 0.0 | all (no check) |
+| `calibration_tier2` | near | Sobol' multistart | -1.742e-08 | yes | yes | 219,282 | 1.1 | 0 |
+| `calibration_tier2` | near | `gage` | -5.315e-09 | yes | yes | 181,943 | 0.3 | 0 |
+| `calibration_tier2` | near | `cma-es` | -2.493e-07 | yes | yes | 138,200 | 0.3 | 0 |
+| `calibration_tier2` | wide | direct `rtr` | 102.8 | no | no | 62,103 | 0.5 | 0 |
+| `calibration_tier2` | wide | Sobol' multistart | -1.827e-08 | yes | yes | 497,737 | 1.5 | 0 |
+| `calibration_tier2` | wide | `gage` | -1.479e-09 | yes | yes | 655,062 | 0.7 | 0 |
 | `calibration_tier2` | wide | `cma-es` | -1.517e-08 | yes | yes | 450,850 | 0.6 | 0 |
-| `emax_turnover` | near | direct `rtr` | 2.726e-08 | yes | yes | 22,248 | 12.1 | 0 |
-| `emax_turnover` | near | Sobol' multistart | -4.449e-09 | yes | yes | 150,812 | 67.4 | 0 |
-| `emax_turnover` | near | `gage` | 1.303e-07 | no | no | 293,488 | 81.8 | 0 |
-| `emax_turnover` | near | `cma-es` | 7.503e-12 | yes | yes | 269,144 | 83.7 | 0 |
-| `emax_turnover` | wide | direct `rtr` | 431.6 | no | yes | 48,017 | 20.9 | 0 |
-| `emax_turnover` | wide | Sobol' multistart | 431.6 | no | yes | 475,027 | 178.8 | 0 |
-| `emax_turnover` | wide | `gage` | 1058 | no | no | 1,273,115 | 384.4 | 0 |
-| `emax_turnover` | wide | `cma-es` | 201.3 | no | no | 1,540,628 | 734.5 | 0 |
-| `full_tmdd` | near | direct `rtr` | 3.843e-09 | yes | yes | 61,199 | 49.6 | 0 |
-| `full_tmdd` | near | Sobol' multistart | -5.924e-10 | yes | yes | 231,812 | 177.0 | 0 |
-| `full_tmdd` | near | `gage` | -2.482e-08 | yes | yes | 220,100 | 98.5 | 0 |
-| `full_tmdd` | near | `cma-es` | -5.306e-10 | yes | yes | 214,180 | 133.9 | 0 |
-| `full_tmdd` | wide | direct `rtr` | 1036 | no | yes | 19,437 | 9.4 | 0 |
-| `full_tmdd` | wide | Sobol' multistart | 1.127e-08 | yes | yes | 426,808 | 253.1 | 0 |
-| `full_tmdd` | wide | `gage` | 1398 | no | yes | 924,941 | 415.0 | 0 |
-| `full_tmdd` | wide | `cma-es` | 111.4 | no | no | 951,240 | 280.4 | 0 |
+| `emax_turnover` | near | direct `rtr` | 2.726e-08 | yes | yes | 22,248 | 12.0 | 0 |
+| `emax_turnover` | near | Sobol' multistart | -4.449e-09 | yes | yes | 158,292 | 72.3 | 0 |
+| `emax_turnover` | near | `gage` | 1.303e-07 | no | no | 319,917 | 94.3 | 0 |
+| `emax_turnover` | near | `cma-es` | 7.503e-12 | yes | yes | 304,393 | 95.9 | 0 |
+| `emax_turnover` | wide | direct `rtr` | 431.6 | no | yes | 48,017 | 20.4 | 0 |
+| `emax_turnover` | wide | Sobol' multistart | 431.6 | no | yes | 483,814 | 179.0 | 0 |
+| `emax_turnover` | wide | `gage` | 1008 | no | no | 1,388,212 | 385.4 | 0 |
+| `emax_turnover` | wide | `cma-es` | 517.8 | no | no | 2,066,098 | 1015.6 | 0 |
+| `full_tmdd` | near | direct `rtr` | 3.843e-09 | yes | yes | 61,282 | 49.5 | 0 |
+| `full_tmdd` | near | Sobol' multistart | -5.924e-10 | yes | yes | 231,895 | 179.7 | 0 |
+| `full_tmdd` | near | `gage` | -2.482e-08 | yes | yes | 242,463 | 109.9 | 0 |
+| `full_tmdd` | near | `cma-es` | -5.306e-10 | yes | yes | 214,119 | 133.4 | 0 |
+| `full_tmdd` | wide | direct `rtr` | 1036 | no | yes | 19,437 | 9.5 | 0 |
+| `full_tmdd` | wide | Sobol' multistart | 1.127e-08 | yes | yes | 451,061 | 257.9 | 0 |
+| `full_tmdd` | wide | `gage` | 53.24 | no | no | 935,700 | 381.7 | 0 |
+| `full_tmdd` | wide | `cma-es` | 111.4 | no | no | 963,984 | 298.2 | 0 |
 | `s3` | near | direct `rtr` | 218 | no | yes | 42,332 | 0.1 | 0 |
-| `s3` | near | Sobol' multistart | -6.497e-09 | yes | yes | 135,401 | 0.5 | 0 |
-| `s3` | near | `gage` | -9.607e-12 | yes | yes | 150,378 | 0.2 | 0 |
-| `s3` | near | `cma-es` | -7.219e-12 | yes | yes | 146,631 | 0.3 | 0 |
+| `s3` | near | Sobol' multistart | -6.497e-09 | yes | yes | 135,401 | 0.6 | 0 |
+| `s3` | near | `gage` | -9.607e-12 | yes | yes | 150,378 | 0.3 | 0 |
+| `s3` | near | `cma-es` | -7.219e-12 | yes | yes | 146,631 | 0.4 | 0 |
 | `s3` | wide | direct `rtr` | -9.038e-12 | yes | yes | 18,333 | 0.1 | 0 |
-| `s3` | wide | Sobol' multistart | -9.038e-12 | yes | yes | 423,225 | 1.6 | 0 |
+| `s3` | wide | Sobol' multistart | -9.038e-12 | yes | yes | 423,225 | 1.9 | 0 |
 | `s3` | wide | `gage` | -6.948e-09 | yes | yes | 355,909 | 0.5 | 0 |
-| `s3` | wide | `cma-es` | -5.514e-12 | yes | yes | 351,679 | 0.6 | 0 |
-| `tcl_viral` | near | direct `rtr` | 45.38 | no | yes | 34,141 | 83.8 | 0 |
-| `tcl_viral` | near | Sobol' multistart | -1.944e-10 | yes | yes | 398,821 | 392.7 | 0 |
-| `tcl_viral` | near | `gage` | 54.52 | no | no | 197,920 | 124.5 | 77 |
-| `tcl_viral` | near | `cma-es` | -2.024e-10 | yes | yes | 149,741 | 86.8 | 0 |
-| `tcl_viral` | wide | direct `rtr` | 2.324e-07 | yes | yes | 32,131 | 28.1 | 0 |
-| `tcl_viral` | wide | Sobol' multistart | 2.324e-07 | yes | yes | 346,062 | 438.0 | 0 |
-| `tcl_viral` | wide | `gage` | 39.7 | no | no | 687,418 | 899.0 | 0 |
-| `tcl_viral` | wide | `cma-es` | -3.123e-10 | yes | yes | 493,272 | 260.0 | 0 |
-| `tcl_viral_censored` | near | direct `rtr` | 3.172e-07 | yes | yes | 22,305 | 18.0 | 0 |
-| `tcl_viral_censored` | near | Sobol' multistart | -4.204e-09 | yes | yes | 311,080 | 363.3 | 0 |
-| `tcl_viral_censored` | near | `gage` | 8.470e-07 | yes | yes | 189,039 | 120.6 | 0 |
-| `tcl_viral_censored` | near | `cma-es` | 7.476e-08 | yes | yes | 189,703 | 98.8 | 0 |
+| `s3` | wide | `cma-es` | -5.514e-12 | yes | yes | 351,679 | 0.7 | 0 |
+| `tcl_viral` | near | direct `rtr` | 45.38 | no | yes | 34,144 | 89.6 | 0 |
+| `tcl_viral` | near | Sobol' multistart | -1.944e-10 | yes | yes | 399,122 | 398.3 | 0 |
+| `tcl_viral` | near | `gage` | 54.52 | no | no | 197,920 | 124.7 | 77 |
+| `tcl_viral` | near | `cma-es` | -2.024e-10 | yes | yes | 149,741 | 85.4 | 0 |
+| `tcl_viral` | wide | direct `rtr` | 2.324e-07 | yes | yes | 32,131 | 28.5 | 0 |
+| `tcl_viral` | wide | Sobol' multistart | 2.324e-07 | yes | yes | 346,048 | 441.2 | 0 |
+| `tcl_viral` | wide | `gage` | 39.7 | no | no | 687,418 | 895.4 | 0 |
+| `tcl_viral` | wide | `cma-es` | -3.123e-10 | yes | yes | 493,272 | 262.3 | 0 |
+| `tcl_viral_censored` | near | direct `rtr` | 3.172e-07 | yes | yes | 22,305 | 17.9 | 0 |
+| `tcl_viral_censored` | near | Sobol' multistart | -4.204e-09 | yes | yes | 311,080 | 361.3 | 0 |
+| `tcl_viral_censored` | near | `gage` | 8.470e-07 | yes | yes | 189,039 | 119.8 | 0 |
+| `tcl_viral_censored` | near | `cma-es` | 7.476e-08 | yes | yes | 189,703 | 99.6 | 0 |
 | `tcl_viral_censored` | wide | direct `rtr` | — | no | — | 30 | 0.1 | — |
-| `tcl_viral_censored` | wide | Sobol' multistart | -3.515e-09 | yes | yes | 176,214 | 152.9 | 0 |
-| `tcl_viral_censored` | wide | `gage` | 1.119e-08 | yes | yes | 394,546 | 234.2 | 0 |
-| `tcl_viral_censored` | wide | `cma-es` | 8.274e-07 | yes | yes | 328,570 | 542.3 | 0 |
+| `tcl_viral_censored` | wide | Sobol' multistart | -3.515e-09 | yes | yes | 176,214 | 153.7 | 0 |
+| `tcl_viral_censored` | wide | `gage` | 1.119e-08 | yes | yes | 394,546 | 232.9 | 0 |
+| `tcl_viral_censored` | wide | `cma-es` | 8.274e-07 | yes | yes | 328,580 | 540.0 | 0 |
 
 ![calibration_tier2 (near): data and simulations from each fitted model](assets/global-start-pilot-calibration_tier2-near.svg)
 
