@@ -7,8 +7,8 @@ use crate::derived_metrics::report::{
 };
 use crate::derived_metrics::request::{
     DerivedMetricRequest, Detection, IndividualEffectSource, MetricKind, MetricSpec, OutputKind,
-    PopulationSpec, PrevalentConvention, ReferenceSpec, SeriesTransform, TrajectorySpec,
-    DERIVED_METRIC_REQUEST_SCHEMA, DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA1,
+    PopulationSpec, PrevalentConvention, ReferenceSpec, SeriesSpec, SeriesTransform,
+    TrajectorySpec, DERIVED_METRIC_REQUEST_SCHEMA, DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA1,
 };
 use crate::derived_metrics::summaries;
 use crate::derived_metrics::trajectory::{
@@ -242,12 +242,44 @@ fn check_reference(
 
 /// The issue #255 parts of a request, checked before any realisation runs.
 fn validate_v1alpha2(request: &DerivedMetricRequest) -> Result<()> {
-    let continuous = matches!(
-        request.trajectory,
-        TrajectorySpec::ContinuousPrediction { .. }
-    );
+    validate_declarations(
+        &request.series,
+        &request.metrics,
+        &request.trajectory,
+        request.regimen.is_some(),
+    )?;
+    if let Some(summary) = &request.summary {
+        if let Some(interval) = &summary.indicator_interval {
+            if !(interval.level > 0.0 && interval.level < 1.0) {
+                return Err(MantraError::Validation(
+                    "summary.indicator_interval.level must lie in (0, 1)".into(),
+                ));
+            }
+        }
+        if summary
+            .event_time_points
+            .iter()
+            .any(|t| !(t.is_finite() && *t >= 0.0))
+        {
+            return Err(MantraError::Validation(
+                "summary.event_time_points must be finite times since origin, >= 0".into(),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The series and metric declarations of a request for `trajectory` (`regimen`: whether a periodic
+/// regimen replaces the scenario's dosing), checked before any realisation runs.
+pub(crate) fn validate_declarations(
+    series: &[SeriesSpec],
+    metrics: &[MetricSpec],
+    trajectory: &TrajectorySpec,
+    regimen: bool,
+) -> Result<()> {
+    let continuous = matches!(trajectory, TrajectorySpec::ContinuousPrediction { .. });
     let mut series_ids: Vec<&str> = Vec::new();
-    for spec in &request.series {
+    for spec in series {
         if spec.id.trim().is_empty() || series_ids.contains(&spec.id.as_str()) {
             return Err(MantraError::Validation(format!(
                 "series ids must be non-empty and unique (`{}`)",
@@ -263,14 +295,8 @@ fn validate_v1alpha2(request: &DerivedMetricRequest) -> Result<()> {
             }
         }
         if let Some(reference) = spec.transform.reference() {
-            check_reference(
-                reference,
-                &request.trajectory,
-                &format!("series `{}`", spec.id),
-            )?;
-            if request.regimen.is_some()
-                && matches!(reference, ReferenceSpec::DeclaredSeries { .. })
-            {
+            check_reference(reference, trajectory, &format!("series `{}`", spec.id))?;
+            if regimen && matches!(reference, ReferenceSpec::DeclaredSeries { .. }) {
                 return Err(MantraError::Unsupported(format!(
                     "series `{}`: a declared-series reference is on the event document's clock, \
                      which a periodic regimen replaces",
@@ -291,7 +317,7 @@ fn validate_v1alpha2(request: &DerivedMetricRequest) -> Result<()> {
             _ => Ok(()),
         }
     };
-    for metric in &request.metrics {
+    for metric in metrics {
         let label = format!("metric {}", metric.id);
         declared(&metric.series, &label)?;
         if let Some(condition) = metric.kind.condition() {
@@ -358,7 +384,7 @@ fn validate_v1alpha2(request: &DerivedMetricRequest) -> Result<()> {
             }
             MetricKind::ChangeFromReferenceAtTime { reference, .. }
             | MetricKind::PercentChangeFromReferenceAtTime { reference, .. } => {
-                check_reference(reference, &request.trajectory, &label)?
+                check_reference(reference, trajectory, &label)?
             }
             MetricKind::ProbabilityOfCondition { condition, .. } => {
                 if condition.series.is_some() {
@@ -367,7 +393,7 @@ fn validate_v1alpha2(request: &DerivedMetricRequest) -> Result<()> {
                          itself; its condition cannot name a derived series"
                     )));
                 }
-                if matches!(request.trajectory, TrajectorySpec::ObservedOutcome { .. }) {
+                if matches!(trajectory, TrajectorySpec::ObservedOutcome { .. }) {
                     return Err(MantraError::Validation(format!(
                         "{label}: probability_of_condition is the exact tail probability at the \
                          prediction; on an observed_outcome, use condition_at_time (its \
@@ -404,24 +430,6 @@ fn validate_v1alpha2(request: &DerivedMetricRequest) -> Result<()> {
             )));
         }
     }
-    if let Some(summary) = &request.summary {
-        if let Some(interval) = &summary.indicator_interval {
-            if !(interval.level > 0.0 && interval.level < 1.0) {
-                return Err(MantraError::Validation(
-                    "summary.indicator_interval.level must lie in (0, 1)".into(),
-                ));
-            }
-        }
-        if summary
-            .event_time_points
-            .iter()
-            .any(|t| !(t.is_finite() && *t >= 0.0))
-        {
-            return Err(MantraError::Validation(
-                "summary.event_time_points must be finite times since origin, >= 0".into(),
-            ));
-        }
-    }
     Ok(())
 }
 
@@ -438,7 +446,7 @@ fn detection_of(kind: &MetricKind) -> Option<Detection> {
 }
 
 /// `metric` with every convention a default fills written out.
-fn resolve_metric(metric: &MetricSpec, continuous: bool) -> MetricSpec {
+pub(crate) fn resolve_metric(metric: &MetricSpec, continuous: bool) -> MetricSpec {
     let mut resolved = metric.clone();
     let fill = |prevalent: &mut Option<PrevalentConvention>, detection: &mut Option<Detection>| {
         prevalent.get_or_insert(PrevalentConvention::AlreadyMet);

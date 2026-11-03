@@ -889,6 +889,12 @@
           "minimum": 0,
           "type": "integer"
         },
+        "simulated_unfollowed": {
+          "description": "Simulated values after their subject's follow-up ended (a terminal event of a\nderived-metric check): not compared, and not failures.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
         "upper": {
           "format": "double",
           "type": "number"
@@ -1069,6 +1075,12 @@
         },
         "simulated_absent": {
           "description": "Simulated values of the stratum's records that are absent, over every replicate.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "simulated_unfollowed": {
+          "description": "Simulated values after their subject's follow-up ended, over every replicate.",
           "format": "uint",
           "minimum": 0,
           "type": "integer"

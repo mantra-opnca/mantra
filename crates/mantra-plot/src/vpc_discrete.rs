@@ -14,17 +14,17 @@ use crate::{
     FacetVariable, Figure, Geom, IntervalDefinition, Layer, Mapping, Qualification, Scale,
     SeriesRole, StatRecord, StepDirection,
 };
-use mantra_predictive_check::categorical::CategoricalVpcSummary;
+use mantra_predictive_check::categorical::{CategoricalStatistic, CategoricalVpcSummary};
 use mantra_predictive_check::survival::SurvivalVpcSummary;
 use serde_json::json;
 use std::collections::BTreeMap;
 
-fn percent(p: f64) -> String {
+pub(crate) fn percent(p: f64) -> String {
     let s = format!("{:.1}", p * 100.0);
     s.trim_end_matches(".0").to_string()
 }
 
-fn unit_scale(label: &str) -> Scale {
+pub(crate) fn unit_scale(label: &str) -> Scale {
     let mut scale = Scale::continuous(label);
     if let Scale::Continuous { limits, .. } = &mut scale {
         *limits = Some([0.0, 1.0]);
@@ -32,7 +32,7 @@ fn unit_scale(label: &str) -> Scale {
     scale
 }
 
-fn qualification(absent: usize) -> Qualification {
+pub(crate) fn qualification(absent: usize) -> Qualification {
     if absent == 0 {
         Qualification::Qualified
     } else {
@@ -44,7 +44,12 @@ fn qualification(absent: usize) -> Qualification {
     }
 }
 
-fn stat(transform: &str, algorithm: String, replicates: usize, digest: &str) -> StatRecord {
+pub(crate) fn stat(
+    transform: &str,
+    algorithm: String,
+    replicates: usize,
+    digest: &str,
+) -> StatRecord {
     StatRecord {
         transform: transform.into(),
         algorithm: Some(algorithm),
@@ -56,7 +61,7 @@ fn stat(transform: &str, algorithm: String, replicates: usize, digest: &str) -> 
     }
 }
 
-fn stamp(
+pub(crate) fn stamp(
     figure: &mut Figure,
     sources: &BTreeMap<String, String>,
     endpoint: &str,
@@ -73,7 +78,7 @@ fn stamp(
     ));
 }
 
-fn category_column(name: &str, levels: &[String], codes: Vec<Option<u32>>) -> Column {
+pub(crate) fn category_column(name: &str, levels: &[String], codes: Vec<Option<u32>>) -> Column {
     Column::category(name, levels.to_vec(), codes)
 }
 
@@ -86,7 +91,10 @@ pub fn categorical_figure(summary: &CategoricalVpcSummary, layout: StrataLayout)
     let mut figure = Figure::new(
         format!("Categorical VPC · {}", summary.endpoint),
         Scale::continuous(x_label).with_unit(summary.time_unit.clone()),
-        unit_scale("Proportion of records"),
+        unit_scale(match summary.request.statistic {
+            CategoricalStatistic::Proportion => "Proportion of records",
+            CategoricalStatistic::AtLeast => "Proportion of records at or above",
+        }),
     );
     builder::stamp(&mut figure, "categorical_vpc");
     figure.analysis = Some("categorical_vpc".into());

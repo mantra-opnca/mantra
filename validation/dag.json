@@ -2234,6 +2234,11 @@
    "after": []
   },
   {
+   "command": "python3 validation/scripts/vpc_derived_evidence.py .",
+   "seconds": 20.0,
+   "after": []
+  },
+  {
    "command": "python3 validation/scripts/nca_check_evidence.py .",
    "seconds": 5.0,
    "after": []

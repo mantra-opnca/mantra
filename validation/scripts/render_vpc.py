@@ -235,6 +235,58 @@ def discrete_blocks(root):
             "discrete_gallery": "\n".join(lines).rstrip() + "\n"}
 
 
+def derived_blocks(root):
+    """The derived-metric and responder checks (`vpc_derived_evidence.py`)."""
+    path = root / "validation" / "vpc" / "reports" / "derived.json"
+    if not path.exists():
+        return {}
+    r = json.loads(path.read_text())
+    d = r["design"]
+    rows = [
+        ["Design", f"`{d['model']}`: {d['subjects']} subjects, {', '.join(f'{x:g}' for x in d['doses'])} mg; "
+                   f"CP and GRADE at {len(d['visits'])} visits, BIO before the dose and at {len(d['bio_visits']) - 1}; "
+                   f"{d['dropouts']} dropouts before {d['follow_up']:g} h; {d['censored_cp']} CP values below "
+                   f"{d['lloq']:g} mg/L"],
+        ["Simulations", f"{r['simulation']['replicates']} replicates (seed {r['simulation']['seed']}) per check"],
+        ["Values compared with the oracle", f"{sum(c['compared'] for c in r['checks']):,} across {len(r['checks'])} checks"],
+        [f"Disagreements beyond a relative {r['tolerance']:.0e}", str(sum(c["mismatch_count"] for c in r["checks"]))],
+        ["Requests refused by name", f"{sum(x['refused'] and x['phrase_found'] for x in r['refusals'])} of {len(r['refusals'])}"],
+        ["MANTRA revision", describe(r)],
+    ]
+    summary = table(["", ""], ["---", "---"], rows)
+    rows = []
+    for c in r["checks"]:
+        kind = "derived metrics" if c["kind"] == "derived" else "categorical, at or above"
+        views = ", ".join(f"{v['name']} ({v['kind']})" for v in c["views"]) or "grade by visit"
+        rows.append([f"`{c['name']}`", kind, c["description"], views, f"{c['compared']:,}", str(c["mismatch_count"]),
+                     f"{c['outside_interval']} of {c['statistics']}"])
+    checks = table(["Check", "Kind", "What", "Views", "Values compared", "Disagreements",
+                    "Observed outside the 90% interval"],
+                   ["---", "---", "---", "---", "---:", "---:", "---:"], rows)
+    main = next(c for c in r["checks"] if c["name"] == "derived")
+    rows = []
+    for m in main["metrics"]:
+        st = m["statuses"]
+        fmt = lambda counts: ", ".join(f"{v} {k}" for k, v in sorted(counts.items()))
+        rows.append([f"`{m['metric']}`", m["endpoint"], fmt(st["observed"]), fmt(st["simulated"]),
+                     (st.get("first_failure") or "").replace("|", "\\|")])
+    statuses = table(["Metric", "Endpoint", "Observed subjects", "Simulated subject-replicates", "First failure"],
+                     ["---", "---", "---", "---", "---"], rows)
+    rows = [[x["case"], "yes" if x["refused"] and x["phrase_found"] else "**no**", x["message"].replace("|", "\\|")]
+            for x in r["refusals"]]
+    refusals = table(["Request", "Refused by name", "Message"], ["---", "---", "---"], rows)
+    lines = []
+    for c in r["checks"]:
+        for f in c["figures"]:
+            title = c["description"] if f["view"] is None else f"{c['description']}: `{f['view']}`"
+            lines.append(f"**{title}** (`{c['name']}`)")
+            lines.append("")
+            lines.append(f"![{title}]({f['figure']})")
+            lines.append("")
+    return {"derived_summary": summary, "derived_checks": checks, "derived_statuses": statuses,
+            "derived_refusals": refusals, "derived_gallery": "\n".join(lines).rstrip() + "\n"}
+
+
 def mgcv_blocks(root):
     """The penalized logit against mgcv (`vpc_mgcv_comparison.py`, on demand)."""
     path = root / "validation" / "vpc" / "reports" / "mgcv_comparison.json"
@@ -269,6 +321,7 @@ def main():
         "selection": selection_block(root, report),
         "r_comparison": r_block(root),
         **discrete_blocks(root),
+        **derived_blocks(root),
         **mgcv_blocks(root),
     }
     if args.check:

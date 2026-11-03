@@ -282,6 +282,17 @@ pub fn apply(
     endpoint: &str,
     records: Vec<CheckRecord>,
 ) -> Result<(Vec<CheckRecord>, SelectionRecord), String> {
+    apply_to(selection, population, &[endpoint.to_string()], records)
+}
+
+/// [`apply`] to the records of several endpoints at once (an event-defined check reads each
+/// endpoint its rules name); the records of any other endpoint pass through uncounted.
+pub fn apply_to(
+    selection: &RecordSelection,
+    population: &SegmentedPopulation,
+    endpoints: &[String],
+    records: Vec<CheckRecord>,
+) -> Result<(Vec<CheckRecord>, SelectionRecord), String> {
     let mut seen_levels: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
     let mut reason_of: BTreeMap<RecordKey, LeftOutReason> = BTreeMap::new();
     let mut subject_reason: BTreeMap<String, Option<LeftOutReason>> = BTreeMap::new();
@@ -330,7 +341,7 @@ pub fn apply(
             }
         }
     }
-    let of_endpoint = |r: &CheckRecord| r.endpoint == endpoint;
+    let of_endpoint = |r: &CheckRecord| endpoints.contains(&r.endpoint);
     let total = records.iter().filter(|r| of_endpoint(r)).count();
     let subjects: BTreeSet<&str> = records
         .iter()

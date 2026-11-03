@@ -1,0 +1,1060 @@
+{
+  "schema_version": "mantra.derived-metric-vpc-summary/v1alpha1",
+  "request": {
+    "schema_version": "mantra.derived-metric-vpc-request/v1alpha1",
+    "derived": [
+      {
+        "endpoint": "BIO",
+        "series": [
+          {
+            "id": "cfb",
+            "transform": {
+              "kind": "absolute_change_from_reference",
+              "reference": {
+                "kind": "observed_schedule_value",
+                "time": 0.0
+              },
+              "direction": "increase"
+            }
+          },
+          {
+            "id": "pct",
+            "transform": {
+              "kind": "percent_change_from_reference",
+              "reference": {
+                "kind": "observed_schedule_value",
+                "time": 0.0
+              },
+              "direction": "increase"
+            }
+          }
+        ],
+        "metrics": [
+          {
+            "id": "fall_25",
+            "kind": "first_sustained_attainment",
+            "condition": {
+              "series": "pct",
+              "comparison": "less_than_or_equal",
+              "threshold": -25.0
+            },
+            "sustained_for": 4.0,
+            "detection": "visit_time"
+          },
+          {
+            "id": "responder_8h",
+            "kind": "condition_at_time",
+            "condition": {
+              "series": "cfb",
+              "comparison": "less_than_or_equal",
+              "threshold": -30.0
+            },
+            "time": 8.0
+          }
+        ],
+        "interpolation": "linear_trapezoid"
+      },
+      {
+        "endpoint": "CP",
+        "metrics": [
+          {
+            "id": "cp_episode",
+            "kind": "episodes",
+            "condition": {
+              "comparison": "greater_than_or_equal",
+              "threshold": 3.0
+            },
+            "events": {
+              "exit_threshold": 2.4,
+              "minimum_dwell": 3.0
+            },
+            "prevalent": "count_as_incident",
+            "detection": "visit_time"
+          },
+          {
+            "id": "cmax",
+            "kind": "maximum"
+          },
+          {
+            "id": "time_above_2",
+            "kind": "duration_above",
+            "threshold": 2.0,
+            "boundary": "strict"
+          }
+        ],
+        "interpolation": "linear_trapezoid",
+        "simulated_lloq": 0.2
+      },
+      {
+        "endpoint": "GRADE",
+        "metrics": [
+          {
+            "id": "grade_3",
+            "kind": "first_attainment",
+            "condition": {
+              "comparison": "greater_than_or_equal",
+              "threshold": 3.0
+            },
+            "prevalent": "count_as_incident",
+            "detection": "visit_time"
+          },
+          {
+            "id": "grade_episodes",
+            "kind": "episode_count",
+            "condition": {
+              "comparison": "greater_than_or_equal",
+              "threshold": 3.0
+            },
+            "prevalent": "count_as_incident",
+            "detection": "visit_time"
+          }
+        ],
+        "interpolation": "linear_trapezoid"
+      }
+    ],
+    "views": [
+      {
+        "kind": "incidence",
+        "name": "fall_25",
+        "event": {
+          "name": "25% fall held 4 h",
+          "source": {
+            "kind": "metric",
+            "metric": "fall_25"
+          }
+        },
+        "competing": [
+          {
+            "name": "dropout",
+            "source": {
+              "kind": "endpoint_event_time",
+              "endpoint": "DROP"
+            }
+          }
+        ],
+        "times": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          7.0,
+          8.0,
+          9.0,
+          10.0,
+          11.0,
+          12.0,
+          13.0,
+          14.0,
+          15.0,
+          16.0,
+          17.0,
+          18.0,
+          19.0,
+          20.0,
+          21.0,
+          22.0,
+          23.0,
+          24.0
+        ],
+        "administrative_censoring": 24.0
+      },
+      {
+        "kind": "distribution",
+        "name": "cmax",
+        "metric": "cmax",
+        "quantiles": [
+          0.1,
+          0.5,
+          0.9
+        ]
+      }
+    ],
+    "follow_up_ends_at": [
+      "DROP"
+    ],
+    "quantile_type": "type7",
+    "interval": 0.9,
+    "select": {
+      "covariates": [
+        {
+          "kind": "levels",
+          "covariate": "DOSEGRP",
+          "levels": [
+            "100 mg",
+            "200 mg"
+          ]
+        }
+      ]
+    },
+    "design_assumptions": "visits as recorded to each subject's dropout; dropout drawn by the model",
+    "failure_policy": "keep_in_denominator"
+  },
+  "request_digest": "sha256:3e34a72b02b4fb37718f97018c529f6f2d5ef8ecdc3c0ee82cb29055e5768f69",
+  "resolved_metrics": [
+    {
+      "id": "fall_25",
+      "kind": "first_sustained_attainment",
+      "condition": {
+        "series": "pct",
+        "comparison": "less_than_or_equal",
+        "threshold": -25.0
+      },
+      "sustained_for": 4.0,
+      "prevalent": "already_met",
+      "detection": "visit_time"
+    },
+    {
+      "id": "responder_8h",
+      "kind": "condition_at_time",
+      "condition": {
+        "series": "cfb",
+        "comparison": "less_than_or_equal",
+        "threshold": -30.0
+      },
+      "time": 8.0
+    },
+    {
+      "id": "cp_episode",
+      "kind": "episodes",
+      "condition": {
+        "comparison": "greater_than_or_equal",
+        "threshold": 3.0
+      },
+      "events": {
+        "exit_threshold": 2.4,
+        "minimum_dwell": 3.0
+      },
+      "prevalent": "count_as_incident",
+      "detection": "visit_time"
+    },
+    {
+      "id": "cmax",
+      "kind": "maximum"
+    },
+    {
+      "id": "time_above_2",
+      "kind": "duration_above",
+      "threshold": 2.0,
+      "boundary": "strict"
+    },
+    {
+      "id": "grade_3",
+      "kind": "first_attainment",
+      "condition": {
+        "comparison": "greater_than_or_equal",
+        "threshold": 3.0
+      },
+      "prevalent": "count_as_incident",
+      "detection": "visit_time"
+    },
+    {
+      "id": "grade_episodes",
+      "kind": "episode_count",
+      "condition": {
+        "comparison": "greater_than_or_equal",
+        "threshold": 3.0
+      },
+      "prevalent": "count_as_incident",
+      "detection": "visit_time"
+    }
+  ],
+  "time_unit": "h",
+  "replicates": 200,
+  "views": [
+    {
+      "kind": "incidence",
+      "name": "fall_25",
+      "estimator": "aalen_johansen",
+      "causes": [
+        "25% fall held 4 h",
+        "dropout"
+      ],
+      "strata": [
+        {
+          "name": "all",
+          "observed": {
+            "subjects": 40,
+            "events": [
+              36,
+              0
+            ],
+            "censored": 4,
+            "prevalent": 0
+          },
+          "simulated": {
+            "subjects": 8000,
+            "events": [
+              6939,
+              884
+            ],
+            "censored": 177,
+            "prevalent": 0,
+            "follow_up_ended": 2809
+          },
+          "observed_curve": [
+            {
+              "time": 2.0,
+              "at_risk": 40,
+              "events": [
+                4,
+                0
+              ],
+              "incidence": [
+                0.1,
+                0.0
+              ],
+              "event_free": 0.9
+            },
+            {
+              "time": 4.0,
+              "at_risk": 36,
+              "events": [
+                22,
+                0
+              ],
+              "incidence": [
+                0.65,
+                0.0
+              ],
+              "event_free": 0.35
+            },
+            {
+              "time": 8.0,
+              "at_risk": 14,
+              "events": [
+                10,
+                0
+              ],
+              "incidence": [
+                0.9,
+                0.0
+              ],
+              "event_free": 0.09999999999999999
+            }
+          ],
+          "observed_last": 20.0,
+          "points": [
+            {
+              "time": 0.0,
+              "at_risk": 40,
+              "causes": [
+                {
+                  "cause": "25% fall held 4 h",
+                  "observed": 0.0,
+                  "median": 0.0,
+                  "lower": 0.0,
+                  "upper": 0.0,
+                  "defined_replicates": 200
+                },
+                {
+                  "cause": "dropout",
+                  "observed": 0.0,
+                  "median": 0.0,
+                  "lower": 0.0,
+                  "upper": 0.0,
+                  "defined_replicates": 200
+                }
+              ]
+            },
+            {
+              "time": 1.0,
+              "at_risk": 40,
+              "causes": [
+                {
+                  "cause": "25% fall held 4 h",
+                  "observed": 0.0,
+                  "median": 0.0,
+                  "lower": 0.0,
+                  "upper": 0.0,
+                  "defined_replicates": 200
+                },
+                {
+                  "cause": "dropout",
+                  "observed": 0.0,
+                  "median": 0.0,
+                  "lower": 0.0,
+                  "upper": 0.025,
+                  "defined_replicates": 200
+                }
+              ]
+            },
+            {
+              "time": 2.0,
+              "at_risk": 40,
+              "causes": [
+                {
+                  "cause": "25% fall held 4 h",
+                  "observed": 0.1,
+                  "median": 0.075,
+                  "lower": 0.024999999999999998,
+                  "upper": 0.175,
+                  "defined_replicates": 200
+                },
+                {
+                  "cause": "dropout",
+                  "observed": 0.0,
+                  "median": 0.0,
+                  "lower": 0.0,
+                  "upper": 0.05,
+                  "defined_replicates": 200
+                }
+              ]
+            },
+            {
+              "time": 3.0,
+              "at_risk": 36,
+              "causes": [
+                {
+                  "cause": "25% fall held 4 h",
+                  "observed": 0.1,
+                  "median": 0.075,
+                  "lower": 0.024999999999999998,
+                  "upper": 0.175,
+                  "defined_replicates": 200
+                },
+                {
+                  "cause": "dropout",
+                  "observed": 0.0,
+                  "median": 0.025,
+                  "lower": 0.0,
+                  "upper": 0.051249999999999574,
+                  "defined_replicates": 200
+                }
+              ]
+            },
+            {
+              "time": 4.0,
+              "at_risk": 36,
+              "causes": [
+                {
+                  "cause": "25% fall held 4 h",
+                  "observed": 0.65,
+                  "median": 0.675,
+                  "lower": 0.5499999999999999,
+                  "upper": 0.7762499999999997,
+                  "defined_replicates": 200
+                },
+                {
+                  "cause": "dropout",
+                  "observed": 0.0,
+                  "median": 0.025,
+                  "lower": 0.0,
+                  "upper": 0.07500000000000001,
+                  "defined_replicates": 200
+                }
+              ]
+            },
+            {
+              "time": 5.0,
+              "at_risk": 14,
+              "causes": [
+                {
+                  "cause": "25% fall held 4 h",
+                  "observed": 0.65,
+                  "median": 0.675,
+                  "lower": 0.5499999999999999,
+                  "upper": 0.7762499999999997,
+                  "defined_replicates": 200
+                },
+                {
+                  "cause": "dropout",
+                  "observed": 0.0,
+                  "median": 0.049999999999999996,
+                  "lower": 0.0,
+                  "upper": 0.1,
+                  "defined_replicates": 200
+                }
+              ]
+            },
+            {
+              "time": 6.0,
+              "at_risk": 14,
+              "causes": [
+                {
+                  "cause": "25% fall held 4 h",
+                  "observed": 0.65,
+                  "median": 0.675,
+                  "lower": 0.5499999999999999,
+                  "upper": 0.7762499999999997,
+                  "defined_replicates": 200
+                },
+                {
+                  "cause": "dropout",
+                  "observed": 0.0,
+                  "median": 0.05,
+                  "lower": 0.0,
+                  "upper": 0.125,
+                  "defined_replicates": 200
+                }
+              ]
+            },
+            {
+              "time": 7.0,
+              "at_risk": 14,
+              "causes": [
+                {
+                  "cause": "25% fall held 4 h",
+                  "observed": 0.65,
+                  "median": 0.675,
+                  "lower": 0.5499999999999999,
+                  "upper": 0.7762499999999997,
+                  "defined_replicates": 200
+                },
+                {
+                  "cause": "dropout",
+                  "observed": 0.0,
+                  "median": 0.075,
+                  "lower": 0.0,
+                  "upper": 0.15,
+                  "defined_replicates": 200
+                }
+              ]
+            },
+            {
+              "time": 8.0,
+              "at_risk": 14,
+              "causes": [
+                {
+                  "cause": "25% fall held 4 h",
+                  "observed": 0.9,
+                  "median": 0.875,
+                  "lower": 0.7737499999999996,
+                  "upper": 0.95,
+                  "defined_replicates": 200
+                },
+                {
+                  "cause": "dropout",
+                  "observed": 0.0,
+                  "median": 0.07500000000000001,
+                  "lower": 0.024999999999999998,
+                  "upper": 0.175,
+                  "defined_replicates": 200
+                }
+              ]
+            },
+            {
+              "time": 9.0,
+              "at_risk": 4,
+              "causes": [
+                {
+                  "cause": "25% fall held 4 h",
+                  "observed": 0.9,
+                  "median": 0.875,
+                  "lower": 0.7737499999999996,
+                  "upper": 0.95,
+                  "defined_replicates": 200
+                },
+                {
+                  "cause": "dropout",
+                  "observed": 0.0,
+                  "median": 0.09999999999999998,
+                  "lower": 0.024999999999999998,
+                  "upper": 0.175,
+                  "defined_replicates": 200
+                }
+              ]
+            },
+            {
+              "time": 10.0,
+              "at_risk": 4,
+              "causes": [
+                {
+                  "cause": "25% fall held 4 h",
+                  "observed": 0.9,
+                  "median": 0.875,
+                  "lower": 0.7737499999999996,
+                  "upper": 0.95,
+                  "defined_replicates": 200
+                },
+                {
+                  "cause": "dropout",
+                  "observed": 0.0,
+                  "median": 0.09999999999999999,
+                  "lower": 0.024999999999999998,
+                  "upper": 0.175,
+                  "defined_replicates": 200
+                }
+              ]
+            },
+            {
+              "time": 11.0,
+              "at_risk": 4,
+              "causes": [
+                {
+                  "cause": "25% fall held 4 h",
+                  "observed": 0.9,
+                  "median": 0.875,
+                  "lower": 0.7737499999999996,
+                  "upper": 0.95,
+                  "defined_replicates": 200
+                },
+                {
+                  "cause": "dropout",
+                  "observed": 0.0,
+                  "median": 0.09999999999999999,
+                  "lower": 0.024999999999999998,
+                  "upper": 0.1762499999999996,
+                  "defined_replicates": 200
+                }
+              ]
+            },
+            {
+              "time": 12.0,
+              "at_risk": 4,
+              "causes": [
+                {
+                  "cause": "25% fall held 4 h",
+                  "observed": 0.9,
+                  "median": 0.875,
+                  "lower": 0.7749999999999999,
+                  "upper": 0.95,
+                  "defined_replicates": 200
+                },
+                {
+                  "cause": "dropout",
+                  "observed": 0.0,
+                  "median": 0.09999999999999999,
+                  "lower": 0.04874999999999993,
+                  "upper": 0.19999999999999998,
+                  "defined_replicates": 200
+                }
+              ]
+            },
+            {
+              "time": 13.0,
+              "at_risk": 3,
+              "causes": [
+                {
+                  "cause": "25% fall held 4 h",
+                  "observed": 0.9,
+                  "median": 0.875,
+                  "lower": 0.7749999999999999,
+                  "upper": 0.95,
+                  "defined_replicates": 200
+                },
+                {
+                  "cause": "dropout",
+                  "observed": 0.0,
+                  "median": 0.09999999999999999,
+                  "lower": 0.04874999999999993,
+                  "upper": 0.19999999999999998,
+                  "defined_replicates": 200
+                }
+              ]
+            },
+            {
+              "time": 14.0,
+              "at_risk": 3,
+              "causes": [
+                {
+                  "cause": "25% fall held 4 h",
+                  "observed": 0.9,
+                  "median": 0.875,
+                  "lower": 0.7749999999999999,
+                  "upper": 0.95,
+                  "defined_replicates": 200
+                },
+                {
+                  "cause": "dropout",
+                  "observed": 0.0,
+                  "median": 0.09999999999999999,
+                  "lower": 0.04999999999999999,
+                  "upper": 0.19999999999999998,
+                  "defined_replicates": 200
+                }
+              ]
+            },
+            {
+              "time": 15.0,
+              "at_risk": 3,
+              "causes": [
+                {
+                  "cause": "25% fall held 4 h",
+                  "observed": 0.9,
+                  "median": 0.875,
+                  "lower": 0.7749999999999999,
+                  "upper": 0.95,
+                  "defined_replicates": 200
+                },
+                {
+                  "cause": "dropout",
+                  "observed": 0.0,
+                  "median": 0.09999999999999999,
+                  "lower": 0.04999999999999999,
+                  "upper": 0.19999999999999998,
+                  "defined_replicates": 200
+                }
+              ]
+            },
+            {
+              "time": 16.0,
+              "at_risk": 3,
+              "causes": [
+                {
+                  "cause": "25% fall held 4 h",
+                  "observed": 0.9,
+                  "median": 0.875,
+                  "lower": 0.7749999999999999,
+                  "upper": 0.95,
+                  "defined_replicates": 200
+                },
+                {
+                  "cause": "dropout",
+                  "observed": 0.0,
+                  "median": 0.09999999999999999,
+                  "lower": 0.04999999999999999,
+                  "upper": 0.19999999999999998,
+                  "defined_replicates": 200
+                }
+              ]
+            },
+            {
+              "time": 17.0,
+              "at_risk": 3,
+              "causes": [
+                {
+                  "cause": "25% fall held 4 h",
+                  "observed": 0.9,
+                  "median": 0.875,
+                  "lower": 0.7749999999999999,
+                  "upper": 0.95,
+                  "defined_replicates": 200
+                },
+                {
+                  "cause": "dropout",
+                  "observed": 0.0,
+                  "median": 0.09999999999999999,
+                  "lower": 0.04999999999999999,
+                  "upper": 0.19999999999999998,
+                  "defined_replicates": 200
+                }
+              ]
+            },
+            {
+              "time": 18.0,
+              "at_risk": 3,
+              "causes": [
+                {
+                  "cause": "25% fall held 4 h",
+                  "observed": 0.9,
+                  "median": 0.875,
+                  "lower": 0.7749999999999999,
+                  "upper": 0.95,
+                  "defined_replicates": 200
+                },
+                {
+                  "cause": "dropout",
+                  "observed": 0.0,
+                  "median": 0.09999999999999999,
+                  "lower": 0.04999999999999999,
+                  "upper": 0.19999999999999998,
+                  "defined_replicates": 200
+                }
+              ]
+            },
+            {
+              "time": 19.0,
+              "at_risk": 3,
+              "causes": [
+                {
+                  "cause": "25% fall held 4 h",
+                  "observed": 0.9,
+                  "median": 0.875,
+                  "lower": 0.7749999999999999,
+                  "upper": 0.95,
+                  "defined_replicates": 200
+                },
+                {
+                  "cause": "dropout",
+                  "observed": 0.0,
+                  "median": 0.09999999999999999,
+                  "lower": 0.04999999999999999,
+                  "upper": 0.19999999999999998,
+                  "defined_replicates": 200
+                }
+              ]
+            },
+            {
+              "time": 20.0,
+              "at_risk": 3,
+              "causes": [
+                {
+                  "cause": "25% fall held 4 h",
+                  "observed": 0.9,
+                  "median": 0.875,
+                  "lower": 0.7749999999999999,
+                  "upper": 0.95,
+                  "defined_replicates": 200
+                },
+                {
+                  "cause": "dropout",
+                  "observed": 0.0,
+                  "median": 0.1,
+                  "lower": 0.04999999999999999,
+                  "upper": 0.19999999999999998,
+                  "defined_replicates": 200
+                }
+              ]
+            },
+            {
+              "time": 21.0,
+              "at_risk": 0,
+              "causes": [
+                {
+                  "cause": "25% fall held 4 h",
+                  "median": 0.875,
+                  "lower": 0.7749999999999999,
+                  "upper": 0.95,
+                  "defined_replicates": 200
+                },
+                {
+                  "cause": "dropout",
+                  "median": 0.1,
+                  "lower": 0.04999999999999999,
+                  "upper": 0.19999999999999998,
+                  "defined_replicates": 200
+                }
+              ]
+            },
+            {
+              "time": 22.0,
+              "at_risk": 0,
+              "causes": [
+                {
+                  "cause": "25% fall held 4 h",
+                  "median": 0.875,
+                  "lower": 0.7749999999999999,
+                  "upper": 0.95,
+                  "defined_replicates": 200
+                },
+                {
+                  "cause": "dropout",
+                  "median": 0.1,
+                  "lower": 0.04999999999999999,
+                  "upper": 0.19999999999999998,
+                  "defined_replicates": 200
+                }
+              ]
+            },
+            {
+              "time": 23.0,
+              "at_risk": 0,
+              "causes": [
+                {
+                  "cause": "25% fall held 4 h",
+                  "median": 0.875,
+                  "lower": 0.7749999999999999,
+                  "upper": 0.95,
+                  "defined_replicates": 200
+                },
+                {
+                  "cause": "dropout",
+                  "median": 0.1,
+                  "lower": 0.04999999999999999,
+                  "upper": 0.19999999999999998,
+                  "defined_replicates": 200
+                }
+              ]
+            },
+            {
+              "time": 24.0,
+              "at_risk": 0,
+              "causes": [
+                {
+                  "cause": "25% fall held 4 h",
+                  "median": 0.875,
+                  "lower": 0.7749999999999999,
+                  "upper": 0.95,
+                  "defined_replicates": 200
+                },
+                {
+                  "cause": "dropout",
+                  "median": 0.1,
+                  "lower": 0.04999999999999999,
+                  "upper": 0.19999999999999998,
+                  "defined_replicates": 200
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "distribution",
+      "name": "cmax",
+      "metric": "cmax",
+      "strata": [
+        {
+          "name": "all",
+          "values": 40,
+          "without_value": 0,
+          "quantiles": [
+            {
+              "p": 0.1,
+              "observed": 3.56775,
+              "median": 3.2465151026059464,
+              "lower": 2.8167052120517577,
+              "upper": 3.7878401104406927,
+              "defined_replicates": 200
+            },
+            {
+              "p": 0.5,
+              "observed": 5.05473,
+              "median": 5.594490207565531,
+              "lower": 5.028631309591603,
+              "upper": 6.384739391577471,
+              "defined_replicates": 200
+            },
+            {
+              "p": 0.9,
+              "observed": 8.861562000000001,
+              "median": 9.870887297073509,
+              "lower": 8.682456111845042,
+              "upper": 11.438033433131437,
+              "defined_replicates": 200
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "metric": "fall_25",
+      "endpoint": "BIO",
+      "statuses": {
+        "observed": {
+          "ok": 40
+        },
+        "simulated": {
+          "ok": 8000
+        }
+      }
+    },
+    {
+      "metric": "responder_8h",
+      "endpoint": "BIO",
+      "statuses": {
+        "observed": {
+          "ok": 40
+        },
+        "simulated": {
+          "failed": 704,
+          "ok": 7296
+        },
+        "first_failure": "validation error: condition_at_time t=8 is not one of the scheduled times; a sampled trajectory has no value between its samples"
+      }
+    },
+    {
+      "metric": "cp_episode",
+      "endpoint": "CP",
+      "statuses": {
+        "observed": {
+          "ok": 40
+        },
+        "simulated": {
+          "failed": 9,
+          "ok": 7991
+        },
+        "first_failure": "no visit of `CP`"
+      }
+    },
+    {
+      "metric": "cmax",
+      "endpoint": "CP",
+      "statuses": {
+        "observed": {
+          "ok": 40
+        },
+        "simulated": {
+          "empty_window": 27,
+          "failed": 9,
+          "ok": 7964
+        },
+        "first_failure": "no visit of `CP`"
+      }
+    },
+    {
+      "metric": "time_above_2",
+      "endpoint": "CP",
+      "statuses": {
+        "observed": {
+          "ok": 40
+        },
+        "simulated": {
+          "empty_window": 27,
+          "failed": 9,
+          "ok": 7964
+        },
+        "first_failure": "no visit of `CP`"
+      }
+    },
+    {
+      "metric": "grade_3",
+      "endpoint": "GRADE",
+      "statuses": {
+        "observed": {
+          "ok": 40
+        },
+        "simulated": {
+          "failed": 9,
+          "ok": 7991
+        },
+        "first_failure": "no visit of `GRADE`"
+      }
+    },
+    {
+      "metric": "grade_episodes",
+      "endpoint": "GRADE",
+      "statuses": {
+        "observed": {
+          "ok": 40
+        },
+        "simulated": {
+          "failed": 9,
+          "ok": 7991
+        },
+        "first_failure": "no visit of `GRADE`"
+      }
+    }
+  ],
+  "subjects": 40,
+  "simulated_absent": 0,
+  "follow_up_ended": {
+    "observed": 0,
+    "simulated": 2809
+  },
+  "visits": {
+    "observed": 904,
+    "simulated_first_replicate": 960
+  },
+  "other_states": {},
+  "selection": {
+    "records": 1423,
+    "kept": 944,
+    "subjects": 60,
+    "kept_subjects": 40,
+    "left_out": [
+      {
+        "reason": "covariate",
+        "records": 479,
+        "subjects": 20
+      }
+    ]
+  },
+  "notes": [
+    "the replicates are simulated on a design of 960 visits (the first replicate) where the observed data hold 904: subject-level metrics read each simulated subject's own visits, a series view the observed records",
+    "follow-up ends at an event of `DROP`: no visit after it is read, observed or simulated (0 observed subjects, 2809 simulated subject-replicates had a later visit)",
+    "declared selection: 944 of 1423 records (40 of 60 subjects) compared; left out 479 by covariate",
+    "fixed-estimate check: every replicate simulates the package's own values"
+  ],
+  "sources": {
+    "events_fingerprint": "67c0319620c9f857b60f8c38247dd77c77cf8d72d74f9c73b10e372de6b1788a",
+    "model_hash": "1548711db2a08f4030a7a540342837da7312854ff19902782949bf8513fbc1c3",
+    "simulation_seed": "287"
+  }
+}

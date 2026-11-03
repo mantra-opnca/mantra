@@ -1021,7 +1021,8 @@ pub fn instances(
                             lloq: own_lloq.or(request.simulated_lloq),
                         },
                         SimulatedValue::CensoredAbove => ProfileValue::Above,
-                        SimulatedValue::Absent => {
+                        // An NCA check reads no terminal event: `Unfollowed` is never drawn here.
+                        SimulatedValue::Absent | SimulatedValue::Unfollowed => {
                             missing = true;
                             break;
                         }

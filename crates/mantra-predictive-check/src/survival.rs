@@ -8,7 +8,8 @@
 //! it the simulated curves would follow every subject for ever while the observed ones do not.
 //! Left- and interval-censored records are refused by name. At one time events are counted before
 //! censorings (a subject censored at `t` is at risk at `t`). A curve is read at a time no later
-//! than its largest time and is undefined beyond it.
+//! than its largest time and is undefined beyond it, unless it reached zero (the last subject had
+//! the event).
 
 use crate::records::{CheckRecord, RecordKey, SimulatedValue};
 use crate::vpc::{digest, quantile_of, sorted, ExcludedRecord, FailurePolicy, Stratify};
@@ -149,9 +150,10 @@ pub fn kaplan_meier(observations: &[Observation]) -> (Vec<KaplanMeierStep>, f64)
     (steps, last)
 }
 
-/// The curve read at `t`: `None` beyond its largest time.
+/// The curve read at `t`: `None` beyond its largest time, unless it reached zero there (the
+/// last subject had the event, so the curve cannot move again).
 pub fn survival_at(steps: &[KaplanMeierStep], last: f64, t: f64) -> Option<f64> {
-    if t > last {
+    if t > last && steps.last().is_none_or(|s| s.survival != 0.0) {
         return None;
     }
     Some(
@@ -346,7 +348,8 @@ pub fn summarize(
                             r.subject, r.source_row
                         ))
                     }
-                    SimulatedValue::Absent => {
+                    // A Kaplan-Meier check reads no terminal event: `Unfollowed` is never drawn here.
+                    SimulatedValue::Absent | SimulatedValue::Unfollowed => {
                         absent += 1;
                         continue;
                     }
@@ -448,5 +451,8 @@ mod tests {
         assert_eq!(survival_at(&steps, last, 2.5), Some(0.8 * 0.75));
         assert_eq!(survival_at(&steps, last, 4.0), Some(s));
         assert_eq!(survival_at(&steps, last, 4.5), None);
+        // A curve that reaches zero stays there.
+        let (steps, last) = kaplan_meier(&[o(1.0, true), o(2.0, true)]);
+        assert_eq!(survival_at(&steps, last, 9.0), Some(0.0));
     }
 }

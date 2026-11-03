@@ -98,6 +98,9 @@ pub enum SimulatedValue {
     /// Above the record's own upper limit.
     CensoredAbove,
     Absent,
+    /// After the simulated subject's follow-up ended (a declared terminal event of a derived-metric
+    /// check, `docs/vpc.md`): the record is not in that replicate, which is not a failure.
+    Unfollowed,
 }
 
 /// The simulated values of the design's records.
@@ -124,12 +127,9 @@ pub fn simulated_values(
     simulated_values_of(report, records.iter().map(CheckRecord::key), first_endpoint)
 }
 
-/// [`simulated_values`] for the design's record keys alone.
-pub fn simulated_values_of(
-    report: &SimulationReport,
-    keys: impl IntoIterator<Item = RecordKey>,
-    first_endpoint: &str,
-) -> Result<SimulatedValues, String> {
+/// Refuses a simulation that failed as a whole, or drew no random effects or no residual noise:
+/// it is not a predictive distribution of the records.
+pub fn predictive(report: &SimulationReport) -> Result<(), String> {
     if let Some(failure) = &report.simulation_failure {
         return Err(format!("the simulation failed as a whole: {failure}"));
     }
@@ -145,7 +145,29 @@ pub fn simulated_values_of(
             }
         ));
     }
-    let replicates = p.replicates;
+    Ok(())
+}
+
+/// The simulated value of one record: its drawn value, or below or above its template's limit.
+pub fn simulated_value(record: &mantra_engine::SimulatedRecord) -> SimulatedValue {
+    match (record.simulated_observation, record.record_state) {
+        (Some(v), PredictionRecordState::Censored) if record.uloq.is_some_and(|u| v > u) => {
+            SimulatedValue::CensoredAbove
+        }
+        (_, PredictionRecordState::Censored) => SimulatedValue::Censored,
+        (Some(v), _) => SimulatedValue::Value(v),
+        (None, _) => SimulatedValue::Absent,
+    }
+}
+
+/// [`simulated_values`] for the design's record keys alone.
+pub fn simulated_values_of(
+    report: &SimulationReport,
+    keys: impl IntoIterator<Item = RecordKey>,
+    first_endpoint: &str,
+) -> Result<SimulatedValues, String> {
+    predictive(report)?;
+    let replicates = report.provenance.replicates;
     let mut values: BTreeMap<RecordKey, Vec<SimulatedValue>> = keys
         .into_iter()
         .map(|key| (key, vec![SimulatedValue::Absent; replicates]))
@@ -177,14 +199,7 @@ pub fn simulated_values_of(
         };
         // The simulator re-derives each drawn value's state against its template record's own
         // limits: a value censored there is censored here, below or above as the limit is.
-        *slot = match (r.simulated_observation, r.record_state) {
-            (Some(v), PredictionRecordState::Censored) if r.uloq.is_some_and(|u| v > u) => {
-                SimulatedValue::CensoredAbove
-            }
-            (_, PredictionRecordState::Censored) => SimulatedValue::Censored,
-            (Some(v), _) => SimulatedValue::Value(v),
-            (None, _) => SimulatedValue::Absent,
-        };
+        *slot = simulated_value(r);
     }
     Ok(SimulatedValues {
         values,

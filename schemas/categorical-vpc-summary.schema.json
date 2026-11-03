@@ -93,7 +93,7 @@
           "type": "number"
         },
         "observed_counts": {
-          "description": "Observed records per category.",
+          "description": "Observed records per declared category, whatever the statistic.",
           "items": {
             "format": "uint",
             "minimum": 0,
@@ -384,6 +384,21 @@
       ],
       "type": "object"
     },
+    "CategoricalStatistic": {
+      "description": "What a categorical check reports of a bin's (or a grid point's) categories.",
+      "oneOf": [
+        {
+          "const": "proportion",
+          "description": "The proportion in each category.",
+          "type": "string"
+        },
+        {
+          "const": "at_least",
+          "description": "For an ordered endpoint (counts, or levels declared ascending), the proportion at or above\neach category but the first, `P(Y >= k)`: responders at each level. Summed within each\nreplicate before the interval across replicates is taken.",
+          "type": "string"
+        }
+      ]
+    },
     "CategoricalStratum": {
       "additionalProperties": false,
       "properties": {
@@ -464,6 +479,10 @@
             }
           ],
           "description": "The records compared (`docs/vpc.md`, \"Selecting records\"): a time window, dose numbers\nand baseline covariate levels, applied alike to the observed and the simulated side."
+        },
+        "statistic": {
+          "$ref": "#/$defs/CategoricalStatistic",
+          "description": "The proportion in each category (the default) or at or above each."
         },
         "stratify": {
           "anyOf": [
@@ -1101,6 +1120,7 @@
   "description": "`mantra.categorical-vpc-summary/v1alpha1`.",
   "properties": {
     "categories": {
+      "description": "What each reported proportion is of: a category, or `>= ` a category (`statistic:\nat_least`).",
       "items": {
         "type": "string"
       },

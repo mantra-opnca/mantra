@@ -1,0 +1,21 @@
+{
+  "schema_version": "mantra.categorical-vpc-request/v1alpha1",
+  "endpoint": "GRADE",
+  "x": {
+    "kind": "time"
+  },
+  "binning": {
+    "kind": "distinct_x",
+    "maximum": 20
+  },
+  "categories": {
+    "kind": "counts",
+    "maximum": 4
+  },
+  "statistic": "at_least",
+  "quantile_type": "type7",
+  "interval": 0.9,
+  "minimum_records": 5,
+  "design_assumptions": "visits as recorded to each subject's dropout",
+  "failure_policy": "keep_in_denominator"
+}

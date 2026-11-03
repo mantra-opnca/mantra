@@ -297,7 +297,8 @@ pub enum PlotCommand {
     /// interval and median against the observed percentile, strata in panels or overlaid in
     /// colours; with `--censored-fraction` the fraction below the limit per bin instead.
     Vpc {
-        /// A `mantra.vpc-summary/v1alpha1`.
+        /// A `mantra.vpc-summary/v1alpha1`, or a categorical, Kaplan-Meier or derived-metric
+        /// check's summary.
         source: PathBuf,
         /// The compared records themselves, beneath the statistics.
         #[arg(long)]
@@ -311,6 +312,9 @@ pub enum PlotCommand {
         /// The endpoint's unit (the time unit is the events').
         #[arg(long)]
         unit: Option<String>,
+        /// For a derived-metric check, the view drawn, by name (the first where absent).
+        #[arg(long)]
+        view: Option<String>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -1021,6 +1025,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             overlay,
             censored_fraction,
             unit,
+            view,
             output,
         } => {
             let read = read_source(&source, &["vpc_summary"], "VPC summary")?;
@@ -1037,7 +1042,26 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             } else {
                 plot::vpc::StrataLayout::Panels
             };
-            use mantra_api::predictive_check::{categorical, survival};
+            use mantra_api::predictive_check::{categorical, derived, survival};
+            if schema != derived::DERIVED_METRIC_VPC_SUMMARY_SCHEMA && view.is_some() {
+                bail!("--view names a view of a derived-metric check; this summary is {schema}");
+            }
+            if schema == derived::DERIVED_METRIC_VPC_SUMMARY_SCHEMA {
+                if points || censored_fraction || unit.is_some() {
+                    bail!("--points, --censored-fraction and --unit draw a continuous VPC; this summary is {schema}");
+                }
+                let summary: derived::DerivedMetricVpcSummary = serde_json::from_slice(&read.bytes)
+                    .with_context(|| {
+                        format!("{} is not a derived-metric VPC summary", source.display())
+                    })?;
+                let index = plot::vpc_derived::view_index(&summary, view.as_deref())
+                    .map_err(anyhow::Error::msg)?;
+                let mut figure = plot::vpc_derived::derived_figure(&summary, index, layout)
+                    .map_err(anyhow::Error::msg)?;
+                stamp_source(&mut figure, &read);
+                write_figure(ctx, &figure, output.as_deref())?;
+                return Ok(Exit::Success);
+            }
             if schema == categorical::CATEGORICAL_VPC_SUMMARY_SCHEMA
                 || schema == survival::SURVIVAL_VPC_SUMMARY_SCHEMA
             {

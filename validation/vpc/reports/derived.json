@@ -1,0 +1,1014 @@
+{
+  "schema_version": "mantra.validation.vpc-derived/v1",
+  "design": {
+    "model": "validation/vpc/fixtures/derived_endpoints.model.json",
+    "subjects": 60,
+    "doses": [
+      50.0,
+      100.0,
+      200.0
+    ],
+    "visits": [
+      0.5,
+      1.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      12.0,
+      16.0,
+      24.0
+    ],
+    "bio_visits": [
+      0.0,
+      2.0,
+      4.0,
+      8.0,
+      12.0,
+      24.0
+    ],
+    "lloq": 0.2,
+    "follow_up": 24.0,
+    "dropout_read_at": 24.0,
+    "dropouts": 18,
+    "censored_cp": 11,
+    "visit_records": 1363
+  },
+  "simulation": {
+    "replicates": 200,
+    "seed": 287,
+    "observed_seed": 7087
+  },
+  "tolerance": 1e-12,
+  "checks": [
+    {
+      "name": "derived",
+      "kind": "derived",
+      "description": "Every view: change from baseline, three incidences, a responder share, three distributions",
+      "views": [
+        {
+          "name": "cfb",
+          "kind": "series"
+        },
+        {
+          "name": "fall_25",
+          "kind": "incidence"
+        },
+        {
+          "name": "grade_3_or_dropout",
+          "kind": "incidence"
+        },
+        {
+          "name": "cp_episode",
+          "kind": "incidence"
+        },
+        {
+          "name": "responder_8h",
+          "kind": "proportion"
+        },
+        {
+          "name": "cmax",
+          "kind": "distribution"
+        },
+        {
+          "name": "time_above_2",
+          "kind": "distribution"
+        },
+        {
+          "name": "grade_episodes",
+          "kind": "distribution"
+        }
+      ],
+      "metrics": [
+        {
+          "metric": "fall_25",
+          "endpoint": "BIO",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "ok": 12000
+            }
+          }
+        },
+        {
+          "metric": "responder_8h",
+          "endpoint": "BIO",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "failed": 906,
+              "ok": 11094
+            },
+            "first_failure": "validation error: condition_at_time t=8 is not one of the scheduled times; a sampled trajectory has no value between its samples"
+          }
+        },
+        {
+          "metric": "cp_episode",
+          "endpoint": "CP",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "failed": 14,
+              "ok": 11986
+            },
+            "first_failure": "no visit of `CP`"
+          }
+        },
+        {
+          "metric": "cmax",
+          "endpoint": "CP",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "empty_window": 33,
+              "failed": 14,
+              "ok": 11953
+            },
+            "first_failure": "no visit of `CP`"
+          }
+        },
+        {
+          "metric": "time_above_2",
+          "endpoint": "CP",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "empty_window": 33,
+              "failed": 14,
+              "ok": 11953
+            },
+            "first_failure": "no visit of `CP`"
+          }
+        },
+        {
+          "metric": "grade_3",
+          "endpoint": "GRADE",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "failed": 14,
+              "ok": 11986
+            },
+            "first_failure": "no visit of `GRADE`"
+          }
+        },
+        {
+          "metric": "grade_episodes",
+          "endpoint": "GRADE",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "failed": 14,
+              "ok": 11986
+            },
+            "first_failure": "no visit of `GRADE`"
+          }
+        }
+      ],
+      "selection": null,
+      "follow_up_ended": {
+        "observed": 0,
+        "simulated": 3661
+      },
+      "control": false,
+      "comparison": false,
+      "strata": [
+        "all"
+      ],
+      "compared": 887,
+      "mismatch_count": 0,
+      "mismatches": [],
+      "outside_interval": 3,
+      "statistics": 31,
+      "figures": [
+        {
+          "view": "cfb",
+          "figure": "assets/derived_cfb.png"
+        },
+        {
+          "view": "fall_25",
+          "figure": "assets/derived_fall_25.png"
+        },
+        {
+          "view": "grade_3_or_dropout",
+          "figure": "assets/derived_grade_3_or_dropout.png"
+        },
+        {
+          "view": "cp_episode",
+          "figure": "assets/derived_cp_episode.png"
+        },
+        {
+          "view": "responder_8h",
+          "figure": "assets/derived_responder_8h.png"
+        },
+        {
+          "view": "cmax",
+          "figure": "assets/derived_cmax.png"
+        },
+        {
+          "view": "time_above_2",
+          "figure": "assets/derived_time_above_2.png"
+        },
+        {
+          "view": "grade_episodes",
+          "figure": "assets/derived_grade_episodes.png"
+        }
+      ]
+    },
+    {
+      "name": "derived_stratified",
+      "kind": "derived",
+      "description": "The change from baseline and the competing-risk incidence per dose group",
+      "views": [
+        {
+          "name": "cfb",
+          "kind": "series"
+        },
+        {
+          "name": "fall_25",
+          "kind": "incidence"
+        }
+      ],
+      "metrics": [
+        {
+          "metric": "fall_25",
+          "endpoint": "BIO",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "ok": 12000
+            }
+          }
+        },
+        {
+          "metric": "responder_8h",
+          "endpoint": "BIO",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "failed": 906,
+              "ok": 11094
+            },
+            "first_failure": "validation error: condition_at_time t=8 is not one of the scheduled times; a sampled trajectory has no value between its samples"
+          }
+        },
+        {
+          "metric": "cp_episode",
+          "endpoint": "CP",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "failed": 14,
+              "ok": 11986
+            },
+            "first_failure": "no visit of `CP`"
+          }
+        },
+        {
+          "metric": "cmax",
+          "endpoint": "CP",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "empty_window": 33,
+              "failed": 14,
+              "ok": 11953
+            },
+            "first_failure": "no visit of `CP`"
+          }
+        },
+        {
+          "metric": "time_above_2",
+          "endpoint": "CP",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "empty_window": 33,
+              "failed": 14,
+              "ok": 11953
+            },
+            "first_failure": "no visit of `CP`"
+          }
+        },
+        {
+          "metric": "grade_3",
+          "endpoint": "GRADE",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "failed": 14,
+              "ok": 11986
+            },
+            "first_failure": "no visit of `GRADE`"
+          }
+        },
+        {
+          "metric": "grade_episodes",
+          "endpoint": "GRADE",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "failed": 14,
+              "ok": 11986
+            },
+            "first_failure": "no visit of `GRADE`"
+          }
+        }
+      ],
+      "selection": null,
+      "follow_up_ended": {
+        "observed": 0,
+        "simulated": 3661
+      },
+      "control": false,
+      "comparison": false,
+      "strata": [
+        "DOSEGRP = 100 mg",
+        "DOSEGRP = 200 mg",
+        "DOSEGRP = 50 mg"
+      ],
+      "compared": 1247,
+      "mismatch_count": 0,
+      "mismatches": [],
+      "outside_interval": 2,
+      "statistics": 60,
+      "figures": [
+        {
+          "view": "cfb",
+          "figure": "assets/derived_stratified_cfb.png"
+        },
+        {
+          "view": "fall_25",
+          "figure": "assets/derived_stratified_fall_25.png"
+        }
+      ]
+    },
+    {
+      "name": "derived_selected",
+      "kind": "derived",
+      "description": "Declared selection: the 100 and 200 mg groups",
+      "views": [
+        {
+          "name": "fall_25",
+          "kind": "incidence"
+        },
+        {
+          "name": "cmax",
+          "kind": "distribution"
+        }
+      ],
+      "metrics": [
+        {
+          "metric": "fall_25",
+          "endpoint": "BIO",
+          "statuses": {
+            "observed": {
+              "ok": 40
+            },
+            "simulated": {
+              "ok": 8000
+            }
+          }
+        },
+        {
+          "metric": "responder_8h",
+          "endpoint": "BIO",
+          "statuses": {
+            "observed": {
+              "ok": 40
+            },
+            "simulated": {
+              "failed": 704,
+              "ok": 7296
+            },
+            "first_failure": "validation error: condition_at_time t=8 is not one of the scheduled times; a sampled trajectory has no value between its samples"
+          }
+        },
+        {
+          "metric": "cp_episode",
+          "endpoint": "CP",
+          "statuses": {
+            "observed": {
+              "ok": 40
+            },
+            "simulated": {
+              "failed": 9,
+              "ok": 7991
+            },
+            "first_failure": "no visit of `CP`"
+          }
+        },
+        {
+          "metric": "cmax",
+          "endpoint": "CP",
+          "statuses": {
+            "observed": {
+              "ok": 40
+            },
+            "simulated": {
+              "empty_window": 27,
+              "failed": 9,
+              "ok": 7964
+            },
+            "first_failure": "no visit of `CP`"
+          }
+        },
+        {
+          "metric": "time_above_2",
+          "endpoint": "CP",
+          "statuses": {
+            "observed": {
+              "ok": 40
+            },
+            "simulated": {
+              "empty_window": 27,
+              "failed": 9,
+              "ok": 7964
+            },
+            "first_failure": "no visit of `CP`"
+          }
+        },
+        {
+          "metric": "grade_3",
+          "endpoint": "GRADE",
+          "statuses": {
+            "observed": {
+              "ok": 40
+            },
+            "simulated": {
+              "failed": 9,
+              "ok": 7991
+            },
+            "first_failure": "no visit of `GRADE`"
+          }
+        },
+        {
+          "metric": "grade_episodes",
+          "endpoint": "GRADE",
+          "statuses": {
+            "observed": {
+              "ok": 40
+            },
+            "simulated": {
+              "failed": 9,
+              "ok": 7991
+            },
+            "first_failure": "no visit of `GRADE`"
+          }
+        }
+      ],
+      "selection": {
+        "records": 1423,
+        "kept": 944,
+        "subjects": 60,
+        "kept_subjects": 40,
+        "left_out": [
+          {
+            "reason": "covariate",
+            "records": 479,
+            "subjects": 20
+          }
+        ]
+      },
+      "follow_up_ended": {
+        "observed": 0,
+        "simulated": 2809
+      },
+      "control": false,
+      "comparison": false,
+      "strata": [
+        "all"
+      ],
+      "compared": 346,
+      "mismatch_count": 0,
+      "mismatches": [],
+      "outside_interval": 1,
+      "statistics": 5,
+      "figures": [
+        {
+          "view": "fall_25",
+          "figure": "assets/derived_selected_fall_25.png"
+        }
+      ]
+    },
+    {
+      "name": "derived_control",
+      "kind": "derived",
+      "description": "Every view on a model with twice the truth's volume",
+      "views": [
+        {
+          "name": "cfb",
+          "kind": "series"
+        },
+        {
+          "name": "fall_25",
+          "kind": "incidence"
+        },
+        {
+          "name": "grade_3_or_dropout",
+          "kind": "incidence"
+        },
+        {
+          "name": "cp_episode",
+          "kind": "incidence"
+        },
+        {
+          "name": "responder_8h",
+          "kind": "proportion"
+        },
+        {
+          "name": "cmax",
+          "kind": "distribution"
+        },
+        {
+          "name": "time_above_2",
+          "kind": "distribution"
+        },
+        {
+          "name": "grade_episodes",
+          "kind": "distribution"
+        }
+      ],
+      "metrics": [
+        {
+          "metric": "fall_25",
+          "endpoint": "BIO",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "ok": 12000
+            }
+          }
+        },
+        {
+          "metric": "responder_8h",
+          "endpoint": "BIO",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "failed": 1131,
+              "ok": 10869
+            },
+            "first_failure": "validation error: condition_at_time t=8 is not one of the scheduled times; a sampled trajectory has no value between its samples"
+          }
+        },
+        {
+          "metric": "cp_episode",
+          "endpoint": "CP",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "failed": 22,
+              "ok": 11978
+            },
+            "first_failure": "no visit of `CP`"
+          }
+        },
+        {
+          "metric": "cmax",
+          "endpoint": "CP",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "empty_window": 35,
+              "failed": 22,
+              "ok": 11943
+            },
+            "first_failure": "no visit of `CP`"
+          }
+        },
+        {
+          "metric": "time_above_2",
+          "endpoint": "CP",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "empty_window": 35,
+              "failed": 22,
+              "ok": 11943
+            },
+            "first_failure": "no visit of `CP`"
+          }
+        },
+        {
+          "metric": "grade_3",
+          "endpoint": "GRADE",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "failed": 22,
+              "ok": 11978
+            },
+            "first_failure": "no visit of `GRADE`"
+          }
+        },
+        {
+          "metric": "grade_episodes",
+          "endpoint": "GRADE",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "failed": 22,
+              "ok": 11978
+            },
+            "first_failure": "no visit of `GRADE`"
+          }
+        }
+      ],
+      "selection": null,
+      "follow_up_ended": {
+        "observed": 0,
+        "simulated": 4465
+      },
+      "control": true,
+      "comparison": false,
+      "strata": [
+        "all"
+      ],
+      "compared": 887,
+      "mismatch_count": 0,
+      "mismatches": [],
+      "outside_interval": 18,
+      "statistics": 31,
+      "figures": [
+        {
+          "view": "cfb",
+          "figure": "assets/derived_control_cfb.png"
+        },
+        {
+          "view": "fall_25",
+          "figure": "assets/derived_control_fall_25.png"
+        }
+      ]
+    },
+    {
+      "name": "derived_observed_design",
+      "kind": "derived",
+      "description": "Every view with the true model simulated on the observed design, whose visits end at each observed dropout",
+      "views": [
+        {
+          "name": "cfb",
+          "kind": "series"
+        },
+        {
+          "name": "fall_25",
+          "kind": "incidence"
+        },
+        {
+          "name": "grade_3_or_dropout",
+          "kind": "incidence"
+        },
+        {
+          "name": "cp_episode",
+          "kind": "incidence"
+        },
+        {
+          "name": "responder_8h",
+          "kind": "proportion"
+        },
+        {
+          "name": "cmax",
+          "kind": "distribution"
+        },
+        {
+          "name": "time_above_2",
+          "kind": "distribution"
+        },
+        {
+          "name": "grade_episodes",
+          "kind": "distribution"
+        }
+      ],
+      "metrics": [
+        {
+          "metric": "fall_25",
+          "endpoint": "BIO",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "ok": 12000
+            }
+          }
+        },
+        {
+          "metric": "responder_8h",
+          "endpoint": "BIO",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "failed": 890,
+              "ok": 11110
+            },
+            "first_failure": "validation error: condition_at_time t=8 is not one of the scheduled times; a sampled trajectory has no value between its samples"
+          }
+        },
+        {
+          "metric": "cp_episode",
+          "endpoint": "CP",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "failed": 12,
+              "ok": 11988
+            },
+            "first_failure": "no visit of `CP`"
+          }
+        },
+        {
+          "metric": "cmax",
+          "endpoint": "CP",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "empty_window": 34,
+              "failed": 12,
+              "ok": 11954
+            },
+            "first_failure": "no visit of `CP`"
+          }
+        },
+        {
+          "metric": "time_above_2",
+          "endpoint": "CP",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "empty_window": 34,
+              "failed": 12,
+              "ok": 11954
+            },
+            "first_failure": "no visit of `CP`"
+          }
+        },
+        {
+          "metric": "grade_3",
+          "endpoint": "GRADE",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "failed": 12,
+              "ok": 11988
+            },
+            "first_failure": "no visit of `GRADE`"
+          }
+        },
+        {
+          "metric": "grade_episodes",
+          "endpoint": "GRADE",
+          "statuses": {
+            "observed": {
+              "ok": 60
+            },
+            "simulated": {
+              "failed": 12,
+              "ok": 11988
+            },
+            "first_failure": "no visit of `GRADE`"
+          }
+        }
+      ],
+      "selection": null,
+      "follow_up_ended": {
+        "observed": 0,
+        "simulated": 3064
+      },
+      "control": false,
+      "comparison": true,
+      "strata": [
+        "all"
+      ],
+      "compared": 887,
+      "mismatch_count": 0,
+      "mismatches": [],
+      "outside_interval": 4,
+      "statistics": 31,
+      "figures": [
+        {
+          "view": "cfb",
+          "figure": "assets/derived_observed_design_cfb.png"
+        },
+        {
+          "view": "fall_25",
+          "figure": "assets/derived_observed_design_fall_25.png"
+        }
+      ]
+    },
+    {
+      "name": "responders",
+      "kind": "responders",
+      "description": "Grades at or above 1, 2, 3 and 4 at each visit time",
+      "views": [],
+      "metrics": null,
+      "selection": null,
+      "follow_up_ended": null,
+      "control": false,
+      "comparison": false,
+      "strata": [
+        "all"
+      ],
+      "compared": 181,
+      "mismatch_count": 0,
+      "mismatches": [],
+      "outside_interval": 0,
+      "statistics": 36,
+      "figures": [
+        {
+          "view": null,
+          "figure": "assets/responders.png"
+        }
+      ]
+    },
+    {
+      "name": "responders_kernel",
+      "kind": "responders",
+      "description": "Binless: kernel proportions at or above each grade, bandwidth 1.5 h",
+      "views": [],
+      "metrics": null,
+      "selection": null,
+      "follow_up_ended": null,
+      "control": false,
+      "comparison": false,
+      "strata": [
+        "all"
+      ],
+      "compared": 501,
+      "mismatch_count": 0,
+      "mismatches": [],
+      "outside_interval": 5,
+      "statistics": 100,
+      "figures": [
+        {
+          "view": null,
+          "figure": "assets/responders_kernel.png"
+        }
+      ]
+    },
+    {
+      "name": "responders_control",
+      "kind": "responders",
+      "description": "The responder check on the misspecified model",
+      "views": [],
+      "metrics": null,
+      "selection": null,
+      "follow_up_ended": null,
+      "control": true,
+      "comparison": false,
+      "strata": [
+        "all"
+      ],
+      "compared": 181,
+      "mismatch_count": 0,
+      "mismatches": [],
+      "outside_interval": 27,
+      "statistics": 36,
+      "figures": [
+        {
+          "view": null,
+          "figure": "assets/responders_control.png"
+        }
+      ]
+    }
+  ],
+  "refusals": [
+    {
+      "case": "an incidence of an interval-detected event",
+      "refused": true,
+      "message": "Error: the derived-metric VPC request is invalid: views[0].event.source: `x` declares interval detection, which makes every event time interval-censored; its incidence needs a Turnbull estimator this check does not compute (declare visit_time or linear_interpolation)",
+      "expected_phrase": "needs a Turnbull estimator",
+      "phrase_found": true
+    },
+    {
+      "case": "an event without a detection rule",
+      "refused": true,
+      "message": "Error: the derived-metric VPC request is invalid: derived[0] (`GRADE`): validation error: metric x: an event on a sampled schedule needs an explicit `detection` (visit_time, interval or linear_interpolation): nothing is known between visits",
+      "expected_phrase": "needs an explicit `detection`",
+      "phrase_found": true
+    },
+    {
+      "case": "a change from the residual-free trajectory",
+      "refused": true,
+      "message": "Error: the derived-metric VPC request is invalid: derived[0] (`BIO`): unsupported feature: series `cfb`: a trajectory_value reference reads the residual-free prediction, which a recorded visit does not have; use observed_schedule_value",
+      "expected_phrase": "a recorded visit does not have",
+      "phrase_found": true
+    },
+    {
+      "case": "an incidence of a maximum",
+      "refused": true,
+      "message": "Error: the derived-metric VPC request is invalid: views[0].event.source: `cmax` is not an event: an incidence reads first_attainment, first_sustained_attainment, time_to_condition or episodes",
+      "expected_phrase": "is not an event",
+      "phrase_found": true
+    },
+    {
+      "case": "a distribution of an indicator",
+      "refused": true,
+      "message": "Error: the derived-metric VPC request is invalid: views[0].metric: `responder_8h` is not a scalar, time, fraction or count (an event time is an incidence, an indicator a proportion, a series a series view)",
+      "expected_phrase": "is not a scalar, time, fraction or count",
+      "phrase_found": true
+    },
+    {
+      "case": "a proportion of a maximum",
+      "refused": true,
+      "message": "Error: the derived-metric VPC request is invalid: views[0].metric: `cmax` is not an indicator (a proportion reads condition_at_time, any_condition or all_condition)",
+      "expected_phrase": "is not an indicator",
+      "phrase_found": true
+    },
+    {
+      "case": "metrics on an event-time endpoint",
+      "refused": true,
+      "message": "Error: endpoint `DROP` is a time-to-event endpoint: its record is an event time, which an incidence view reads (`endpoint_event_time`), not a value derived metrics reduce",
+      "expected_phrase": "is a time-to-event endpoint",
+      "phrase_found": true
+    },
+    {
+      "case": "an endpoint read as visits and as an event time",
+      "refused": true,
+      "message": "Error: the derived-metric VPC request is invalid: `DROP` is read both as visits (derived metrics) and as an event time; an endpoint is one or the other",
+      "expected_phrase": "is read both as visits",
+      "phrase_found": true
+    },
+    {
+      "case": "follow-up ended by a concentration",
+      "refused": true,
+      "message": "Error: endpoint `CP` has a continuous residual error, not an event time: a Kaplan-Meier check reads event times (exponential_tte or a time-to-event distribution)",
+      "expected_phrase": "not an event time",
+      "phrase_found": true
+    },
+    {
+      "case": "a selection by time window",
+      "refused": true,
+      "message": "Error: the derived-metric VPC request is invalid: select: a derived-metric check selects subjects by baseline covariates only; the metrics are read from the record times, so a time window or dose number would select on what is compared",
+      "expected_phrase": "selects subjects by baseline covariates only",
+      "phrase_found": true
+    },
+    {
+      "case": "two views of one name",
+      "refused": true,
+      "message": "Error: the derived-metric VPC request is invalid: views[1].name: `cmax` is named twice",
+      "expected_phrase": "is named twice",
+      "phrase_found": true
+    },
+    {
+      "case": "at or above levels declared out of order",
+      "refused": true,
+      "message": "Error: the categorical VPC request is invalid: statistic: at_least reads ordered categories; declare the levels ascending",
+      "expected_phrase": "declare the levels ascending",
+      "phrase_found": true
+    }
+  ],
+  "head": "aa468e48b965795a7529a871d334e2c4d718c585",
+  "working_tree_dirty": true
+}

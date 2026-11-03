@@ -65,6 +65,23 @@ impl Categories {
     }
 }
 
+/// What a categorical check reports of a bin's (or a grid point's) categories.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CategoricalStatistic {
+    /// The proportion in each category.
+    #[default]
+    Proportion,
+    /// For an ordered endpoint (counts, or levels declared ascending), the proportion at or above
+    /// each category but the first, `P(Y >= k)`: responders at each level. Summed within each
+    /// replicate before the interval across replicates is taken.
+    AtLeast,
+}
+
+fn is_proportion(s: &CategoricalStatistic) -> bool {
+    *s == CategoricalStatistic::Proportion
+}
+
 /// How a categorical check groups its records on x, in each stratum.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -140,6 +157,9 @@ pub struct CategoricalVpcRequest {
     /// Edges, equal-count or distinct-x bins, or a binless smooth.
     pub binning: CategoricalBinning,
     pub categories: Categories,
+    /// The proportion in each category (the default) or at or above each.
+    #[serde(default, skip_serializing_if = "is_proportion")]
+    pub statistic: CategoricalStatistic,
     /// The sample quantile definition of the interval across replicates and of each bin's x.
     pub quantile_type: QuantileType,
     pub interval: f64,
@@ -155,6 +175,38 @@ pub struct CategoricalVpcRequest {
 }
 
 impl CategoricalVpcRequest {
+    /// The labels of what is reported: each category, or `>= ` each category but the first.
+    pub fn reported_labels(&self) -> Vec<String> {
+        let labels = self.categories.labels();
+        match self.statistic {
+            CategoricalStatistic::Proportion => labels,
+            CategoricalStatistic::AtLeast => match &self.categories {
+                Categories::Counts { maximum } => {
+                    (1..=*maximum).map(|k| format!(">= {k}")).collect()
+                }
+                Categories::Levels { .. } => {
+                    labels[1..].iter().map(|l| format!(">= {l}")).collect()
+                }
+            },
+        }
+    }
+
+    /// What is reported of one side's category proportions.
+    fn reported(&self, shares: Vec<f64>) -> Vec<f64> {
+        match self.statistic {
+            CategoricalStatistic::Proportion => shares,
+            CategoricalStatistic::AtLeast => {
+                let mut out = vec![0.0; shares.len() - 1];
+                let mut tail = 0.0;
+                for c in (1..shares.len()).rev() {
+                    tail += shares[c];
+                    out[c - 1] = tail;
+                }
+                out
+            }
+        }
+    }
+
     pub fn problems(&self) -> Vec<String> {
         let mut out = Vec::new();
         if self.schema_version != CATEGORICAL_VPC_REQUEST_SCHEMA {
@@ -232,6 +284,19 @@ impl CategoricalVpcRequest {
             }
             Categories::Counts { .. } => {}
         }
+        if let (CategoricalStatistic::AtLeast, Categories::Levels { levels }) =
+            (self.statistic, &self.categories)
+        {
+            if levels
+                .windows(2)
+                .any(|w| w[1].partial_cmp(&w[0]) != Some(std::cmp::Ordering::Greater))
+            {
+                out.push(
+                    "statistic: at_least reads ordered categories; declare the levels ascending"
+                        .into(),
+                );
+            }
+        }
         if !(self.interval > 0.0 && self.interval < 1.0) {
             out.push(format!("interval: {} is not in (0, 1)", self.interval));
         }
@@ -276,7 +341,7 @@ pub struct CategoricalBin {
     /// The median x of the bin's records.
     pub x: f64,
     pub records: usize,
-    /// Observed records per category.
+    /// Observed records per declared category, whatever the statistic.
     pub observed_counts: Vec<usize>,
     pub proportions: Vec<CategoryProportion>,
     /// Simulated values the bin's records should have had over every replicate, and of those the
@@ -390,6 +455,8 @@ pub struct CategoricalVpcSummary {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub time_unit: Option<String>,
     pub replicates: usize,
+    /// What each reported proportion is of: a category, or `>= ` a category (`statistic:
+    /// at_least`).
     pub categories: Vec<String>,
     pub strata: Vec<CategoricalStratum>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -429,6 +496,8 @@ pub fn summarize(
     }
     let labels = request.categories.labels();
     let k = labels.len();
+    let reported_labels = request.reported_labels();
+    let k_out = reported_labels.len();
     let mut excluded = Vec::new();
     let mut other_states: BTreeMap<String, usize> = BTreeMap::new();
     let mut compared: Vec<(&CheckRecord, usize)> = Vec::new();
@@ -499,9 +568,16 @@ pub fn summarize(
                 else {
                     unreachable!("only a binless check has no binning")
                 };
-                let binless =
-                    binless_stratum(request, method, *grid_points, &in_stratum, inputs, &labels)
-                        .map_err(|e| format!("stratum `{name}`: {e}"))?;
+                let binless = binless_stratum(
+                    request,
+                    method,
+                    *grid_points,
+                    &in_stratum,
+                    inputs,
+                    &labels,
+                    &reported_labels,
+                )
+                .map_err(|e| format!("stratum `{name}`: {e}"))?;
                 absent_total += binless.simulated_absent;
                 strata.push(CategoricalStratum {
                     name: name.clone(),
@@ -547,7 +623,7 @@ pub fn summarize(
             }
             let n = records.len();
             // Each replicate's proportions over its present values.
-            let mut per_category: Vec<Vec<f64>> = vec![Vec::new(); k];
+            let mut per_category: Vec<Vec<f64>> = vec![Vec::new(); k_out];
             let mut absent = 0usize;
             for rep in 0..inputs.replicates {
                 let mut counts = vec![0usize; k];
@@ -568,8 +644,9 @@ pub fn summarize(
                     }
                 }
                 if present >= request.minimum_records {
-                    for c in 0..k {
-                        per_category[c].push(counts[c] as f64 / present as f64);
+                    let shares = counts.iter().map(|c| *c as f64 / present as f64).collect();
+                    for (c, v) in request.reported(shares).into_iter().enumerate() {
+                        per_category[c].push(v);
                     }
                 }
             }
@@ -579,13 +656,20 @@ pub fn summarize(
                 ));
             }
             absent_total += absent;
-            let proportions = (0..k)
+            let observed = (n >= request.minimum_records).then(|| {
+                request.reported(
+                    observed_counts
+                        .iter()
+                        .map(|c| *c as f64 / n as f64)
+                        .collect(),
+                )
+            });
+            let proportions = (0..k_out)
                 .map(|c| {
                     let reps = sorted(per_category[c].clone());
                     CategoryProportion {
-                        category: labels[c].clone(),
-                        observed: (n >= request.minimum_records)
-                            .then(|| observed_counts[c] as f64 / n as f64),
+                        category: reported_labels[c].clone(),
+                        observed: observed.as_ref().map(|o| o[c]),
                         median: quantile_of(&reps, 0.5, request.quantile_type),
                         lower: quantile_of(&reps, lower_p, request.quantile_type),
                         upper: quantile_of(&reps, 1.0 - lower_p, request.quantile_type),
@@ -649,7 +733,7 @@ pub fn summarize(
         endpoint: endpoint.into(),
         time_unit: None,
         replicates: inputs.replicates,
-        categories: labels,
+        categories: reported_labels,
         strata,
         excluded,
         other_states,
@@ -703,6 +787,7 @@ fn binless_stratum(
     records: &[(&CheckRecord, usize)],
     inputs: &CategoricalInputs,
     labels: &[String],
+    reported_labels: &[String],
 ) -> Result<BinlessCategorical, String> {
     let k = labels.len();
     let xs: Vec<f64> = records.iter().map(|(r, _)| inputs.x[&r.key()]).collect();
@@ -783,12 +868,12 @@ fn binless_stratum(
                 if n_eff < minimum as f64 {
                     observed_reason[g] = Some(format!("fewer than {minimum} effective records"));
                 } else {
-                    observed_curve[g] = Some(shares);
+                    observed_curve[g] = Some(request.reported(shares));
                 }
                 for (rep, values) in replicates.iter().enumerate() {
                     let (shares, n_eff) = kernel_proportions(values, &weights, k);
                     if n_eff >= minimum as f64 {
-                        simulated[rep][g] = Some(shares);
+                        simulated[rep][g] = Some(request.reported(shares));
                     }
                 }
             }
@@ -869,7 +954,7 @@ fn binless_stratum(
             match &fits[chosen] {
                 Ok(fit) => {
                     for (g, at) in grid.iter().enumerate() {
-                        observed_curve[g] = fit.probabilities(*at);
+                        observed_curve[g] = fit.probabilities(*at).map(|p| request.reported(p));
                     }
                 }
                 Err(e) => {
@@ -892,7 +977,7 @@ fn binless_stratum(
                     Ok(fit) => {
                         smoothing.replicate_objectives.push(Some(fit.objective));
                         for (g, at) in grid.iter().enumerate() {
-                            simulated[rep][g] = fit.probabilities(*at);
+                            simulated[rep][g] = fit.probabilities(*at).map(|p| request.reported(p));
                         }
                     }
                     Err(reason) => {
@@ -913,7 +998,7 @@ fn binless_stratum(
         .map(|(g, at)| CategoricalPoint {
             x: *at,
             effective_records: effective_records[g],
-            proportions: (0..k)
+            proportions: (0..reported_labels.len())
                 .map(|c| {
                     let reps = sorted(
                         simulated
@@ -922,7 +1007,7 @@ fn binless_stratum(
                             .collect(),
                     );
                     CategoryProportion {
-                        category: labels[c].clone(),
+                        category: reported_labels[c].clone(),
                         observed: observed_curve[g].as_ref().map(|p| p[c]),
                         median: quantile_of(&reps, 0.5, request.quantile_type),
                         lower: quantile_of(&reps, lower_p, request.quantile_type),
@@ -946,7 +1031,32 @@ fn binless_stratum(
 
 #[cfg(test)]
 mod tests {
-    use super::Categories;
+    use super::{CategoricalStatistic, CategoricalVpcRequest, Categories};
+
+    #[test]
+    fn at_least_reports_the_upper_tail_of_each_category_but_the_first() {
+        let mut request: CategoricalVpcRequest = serde_json::from_value(serde_json::json!({
+            "schema_version": "mantra.categorical-vpc-request/v1alpha1",
+            "x": {"kind": "time"},
+            "binning": {"kind": "distinct_x", "maximum": 5},
+            "categories": {"kind": "counts", "maximum": 3},
+            "quantile_type": "type7", "interval": 0.9, "minimum_records": 1,
+            "design_assumptions": "test", "failure_policy": "keep_in_denominator"
+        }))
+        .unwrap();
+        assert_eq!(request.statistic, CategoricalStatistic::Proportion);
+        request.statistic = CategoricalStatistic::AtLeast;
+        assert_eq!(request.reported_labels(), vec![">= 1", ">= 2", ">= 3"]);
+        let tail = request.reported(vec![0.1, 0.2, 0.3, 0.4]);
+        let expected = [0.9, 0.7, 0.4];
+        for (a, b) in tail.iter().zip(expected) {
+            assert!((a - b).abs() < 1e-15);
+        }
+        request.categories = Categories::Levels {
+            levels: vec![2.0, 1.0],
+        };
+        assert!(request.problems().iter().any(|p| p.contains("ascending")));
+    }
 
     #[test]
     fn values_fall_in_their_declared_categories() {

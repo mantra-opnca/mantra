@@ -940,6 +940,111 @@ pub(crate) fn evaluate_observed(
     )
 }
 
+/// What a recorded visit cannot give: a `trajectory_value` reference (the residual-free
+/// prediction) and `probability_of_condition` (the endpoint's law at a prediction), refused by name.
+pub(crate) fn refuse_unrecorded(series_specs: &[SeriesSpec], metrics: &[MetricSpec]) -> Result<()> {
+    use crate::derived_metrics::request::ReferenceSpec;
+    let trajectory_reference = |reference: Option<&ReferenceSpec>| {
+        matches!(reference, Some(ReferenceSpec::TrajectoryValue { .. }))
+    };
+    for spec in series_specs {
+        if trajectory_reference(spec.transform.reference()) {
+            return Err(MantraError::Unsupported(format!(
+                "series `{}`: a trajectory_value reference reads the residual-free prediction, which \
+                 a recorded visit does not have; use observed_schedule_value",
+                spec.id
+            )));
+        }
+    }
+    for spec in metrics {
+        let reference = match &spec.kind {
+            MetricKind::ChangeFromReferenceAtTime { reference, .. }
+            | MetricKind::PercentChangeFromReferenceAtTime { reference, .. } => Some(reference),
+            _ => None,
+        };
+        if trajectory_reference(reference) {
+            return Err(MantraError::Unsupported(format!(
+                "metric {}: a trajectory_value reference reads the residual-free prediction, which a \
+                 recorded visit does not have; use observed_schedule_value",
+                spec.id
+            )));
+        }
+        if matches!(spec.kind, MetricKind::ProbabilityOfCondition { .. }) {
+            return Err(MantraError::Unsupported(format!(
+                "metric {}: probability_of_condition reads the endpoint's law at a prediction, which a \
+                 recorded visit does not have; use condition_at_time",
+                spec.id
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Every metric on one subject's recorded visits (issue #87, a predictive check): the visits are
+/// data, observed or simulated, each known or beyond a reporting limit, reduced exactly as an
+/// `observed_outcome` schedule's drawn samples under `drop_flagged` are. A recorded visit has no
+/// residual-free trajectory behind it, so a `trajectory_value` reference and
+/// `probability_of_condition` are refused by name; a record's own order says which side of a
+/// coincident dose it is on, so no `event_side` is asked for.
+pub(crate) fn evaluate_visits(
+    scenario: &SubjectEvents,
+    metrics: &[MetricSpec],
+    series_specs: &[SeriesSpec],
+    visits: &[(f64, Bounded)],
+    interpolation: SampleInterpolation,
+    numerics: &NumericsPolicy,
+    discontinuities: &[f64],
+) -> Result<Vec<MetricResult>> {
+    refuse_unrecorded(series_specs, metrics)?;
+    if visits.is_empty() {
+        return Err(MantraError::Validation("no visit to reduce".into()));
+    }
+    let times: Vec<f64> = visits.iter().map(|v| v.0).collect();
+    let samples: Vec<(f64, f64)> = visits
+        .iter()
+        .filter_map(|(t, b)| b.value().map(|v| (*t, v)))
+        .collect();
+    let kept: Vec<f64> = samples.iter().map(|s| s.0).collect();
+    let counts = NoiseCounts {
+        censored: visits.len() - samples.len(),
+        non_positive: samples.iter().filter(|s| s.1 <= 0.0).count(),
+    };
+    let extended = if metrics.iter().any(is_extended) {
+        let slot = SampledSeries {
+            times: times.clone(),
+            values: visits.iter().map(|(_, b)| Ok(*b)).collect(),
+            shortened: vec![false; times.len()],
+        };
+        Some(sampled_inputs(
+            series_specs,
+            slot,
+            SampledContext {
+                scenario,
+                predictions: &[],
+                observed: true,
+                interpolation,
+            },
+            numerics,
+            None,
+        )?)
+    } else {
+        None
+    };
+    reduce_samples(
+        &samples,
+        &kept,
+        metrics,
+        interpolation,
+        numerics,
+        discontinuities,
+        0,
+        Some(counts),
+        None,
+        None,
+        extended.as_ref(),
+    )
+}
+
 fn inside_window(discontinuities: &[f64], times: &[f64]) -> Vec<f64> {
     discontinuities
         .iter()

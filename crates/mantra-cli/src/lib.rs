@@ -2984,6 +2984,20 @@ PFIM; issue #49)",
             )?,
         ),
         (
+            "derived-metric-vpc-request.schema.json",
+            contract_schema::<mantra_api::predictive_check::derived::DerivedMetricVpcRequest>(
+                mantra_api::predictive_check::derived::DERIVED_METRIC_VPC_REQUEST_SCHEMA,
+                "MANTRA derived-metric visual predictive check request",
+            )?,
+        ),
+        (
+            "derived-metric-vpc-summary.schema.json",
+            contract_schema::<mantra_api::predictive_check::derived::DerivedMetricVpcSummary>(
+                mantra_api::predictive_check::derived::DERIVED_METRIC_VPC_SUMMARY_SCHEMA,
+                "MANTRA derived-metric visual predictive check summary",
+            )?,
+        ),
+        (
             "nca-check-request.schema.json",
             contract_schema::<mantra_api::predictive_check::nca::NcaCheckRequest>(
                 mantra_api::predictive_check::nca::NCA_REQUEST_SCHEMA,
@@ -3091,7 +3105,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 74] = [
+        let cases: [(&str, &[&str]); 76] = [
             (
                 "model-package.schema.json",
                 &[
@@ -3435,6 +3449,20 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "survival-vpc-summary.schema.json",
                 &["validation/vpc/reports/summaries/survival_stratified.json"],
+            ),
+            (
+                "derived-metric-vpc-request.schema.json",
+                &[
+                    "validation/vpc/fixtures/requests/derived.json",
+                    "validation/vpc/fixtures/requests/derived_selected.json",
+                ],
+            ),
+            (
+                "derived-metric-vpc-summary.schema.json",
+                &[
+                    "validation/vpc/reports/summaries/derived.json",
+                    "validation/vpc/reports/summaries/derived_stratified.json",
+                ],
             ),
             (
                 "nca-check-request.schema.json",

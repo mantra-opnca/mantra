@@ -686,7 +686,12 @@ crates/
                        dose number, baseline covariates; read from the design only, left-out records counted by
                        reason; never on observed values); a discrete endpoint by category proportions (`categorical.rs`; binned, or binless by
                        kernel proportions or a symmetric penalized multinomial logit, `multinomial_spline.rs`), an
-                       event time by Kaplan-Meier curves (`survival.rs`), state endpoints refused by name.
+                       event time by Kaplan-Meier curves (`survival.rs`), state endpoints refused by name; derived metrics
+                       (`derived.rs`: series and metrics in the derived-metric vocabulary, computed per subject on observed
+                       and simulated visits by `sampled_profile::metrics_on_visits`, the planned design's own visits on the
+                       simulated side, a terminal event ending follow-up) as a series VPC, cumulative incidence (Kaplan-Meier
+                       or Aalen-Johansen, `incidence.rs`), responder shares or quantiles over subjects; `statistic: at_least`
+                       for ordinal responders.
                        `validation/vpc`: NumPy/HiGHS and pure-Python oracles every commit, R `vpc` and
                        `quantreg::rqss`, and the logit against `mgcv::gam`, on demand. `mantra nca-check`
                        (`nca.rs`, docs/nca-check.md): one declared NCA recipe on every observed profile and the same

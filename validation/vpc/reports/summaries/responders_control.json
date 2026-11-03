@@ -1,0 +1,491 @@
+{
+  "schema_version": "mantra.categorical-vpc-summary/v1alpha1",
+  "request": {
+    "schema_version": "mantra.categorical-vpc-request/v1alpha1",
+    "endpoint": "GRADE",
+    "x": {
+      "kind": "time"
+    },
+    "binning": {
+      "kind": "distinct_x",
+      "maximum": 20
+    },
+    "categories": {
+      "kind": "counts",
+      "maximum": 4
+    },
+    "statistic": "at_least",
+    "quantile_type": "type7",
+    "interval": 0.9,
+    "minimum_records": 5,
+    "design_assumptions": "visits as recorded to each subject's dropout",
+    "failure_policy": "keep_in_denominator"
+  },
+  "request_digest": "sha256:d98d4b817f6fd65edc43094e36b1ea2ac998b268ce60ba32df11031ca4d75ad2",
+  "endpoint": "GRADE",
+  "time_unit": "h",
+  "replicates": 200,
+  "categories": [
+    ">= 1",
+    ">= 2",
+    ">= 3",
+    ">= 4"
+  ],
+  "strata": [
+    {
+      "name": "all",
+      "bins": [
+        {
+          "lower": 0.5,
+          "upper": 0.5,
+          "x": 0.5,
+          "records": 60,
+          "observed_counts": [
+            9,
+            20,
+            11,
+            8,
+            12
+          ],
+          "proportions": [
+            {
+              "category": ">= 1",
+              "observed": 0.8500000000000001,
+              "median": 0.6166666666666667,
+              "lower": 0.5166666666666666,
+              "upper": 0.7,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 2",
+              "observed": 0.5166666666666667,
+              "median": 0.31666666666666665,
+              "lower": 0.21666666666666667,
+              "upper": 0.38416666666666643,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 3",
+              "observed": 0.33333333333333337,
+              "median": 0.15000000000000002,
+              "lower": 0.08333333333333333,
+              "upper": 0.21666666666666667,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 4",
+              "observed": 0.2,
+              "median": 0.06666666666666667,
+              "lower": 0.03333333333333333,
+              "upper": 0.13333333333333333,
+              "defined_replicates": 200
+            }
+          ],
+          "simulated_expected": 12000,
+          "simulated_absent": 0
+        },
+        {
+          "lower": 1.0,
+          "upper": 1.0,
+          "x": 1.0,
+          "records": 60,
+          "observed_counts": [
+            7,
+            10,
+            12,
+            9,
+            22
+          ],
+          "proportions": [
+            {
+              "category": ">= 1",
+              "observed": 0.8833333333333332,
+              "median": 0.7333333333333334,
+              "lower": 0.6658333333333333,
+              "upper": 0.8333333333333333,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 2",
+              "observed": 0.7166666666666666,
+              "median": 0.4666666666666667,
+              "lower": 0.3666666666666667,
+              "upper": 0.5674999999999997,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 3",
+              "observed": 0.5166666666666666,
+              "median": 0.2833333333333333,
+              "lower": 0.2,
+              "upper": 0.3674999999999997,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 4",
+              "observed": 0.36666666666666664,
+              "median": 0.16666666666666666,
+              "lower": 0.08333333333333333,
+              "upper": 0.23333333333333334,
+              "defined_replicates": 200
+            }
+          ],
+          "simulated_expected": 12000,
+          "simulated_absent": 0
+        },
+        {
+          "lower": 2.0,
+          "upper": 2.0,
+          "x": 2.0,
+          "records": 60,
+          "observed_counts": [
+            4,
+            7,
+            8,
+            8,
+            33
+          ],
+          "proportions": [
+            {
+              "category": ">= 1",
+              "observed": 0.9333333333333333,
+              "median": 0.8166666666666667,
+              "lower": 0.7333333333333334,
+              "upper": 0.9,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 2",
+              "observed": 0.8166666666666667,
+              "median": 0.5833333333333333,
+              "lower": 0.5,
+              "upper": 0.6833333333333333,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 3",
+              "observed": 0.6833333333333333,
+              "median": 0.3833333333333333,
+              "lower": 0.3158333333333333,
+              "upper": 0.4666666666666667,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 4",
+              "observed": 0.55,
+              "median": 0.25,
+              "lower": 0.18333333333333332,
+              "upper": 0.3333333333333333,
+              "defined_replicates": 200
+            }
+          ],
+          "simulated_expected": 12000,
+          "simulated_absent": 0
+        },
+        {
+          "lower": 4.0,
+          "upper": 4.0,
+          "x": 4.0,
+          "records": 60,
+          "observed_counts": [
+            2,
+            8,
+            8,
+            9,
+            33
+          ],
+          "proportions": [
+            {
+              "category": ">= 1",
+              "observed": 0.9666666666666667,
+              "median": 0.8333333333333333,
+              "lower": 0.75,
+              "upper": 0.8841666666666663,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 2",
+              "observed": 0.8333333333333334,
+              "median": 0.6,
+              "lower": 0.5158333333333333,
+              "upper": 0.6841666666666664,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 3",
+              "observed": 0.7000000000000001,
+              "median": 0.4,
+              "lower": 0.31666666666666665,
+              "upper": 0.5,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 4",
+              "observed": 0.55,
+              "median": 0.26666666666666666,
+              "lower": 0.2,
+              "upper": 0.3333333333333333,
+              "defined_replicates": 200
+            }
+          ],
+          "simulated_expected": 12000,
+          "simulated_absent": 0
+        },
+        {
+          "lower": 6.0,
+          "upper": 6.0,
+          "x": 6.0,
+          "records": 60,
+          "observed_counts": [
+            4,
+            10,
+            14,
+            12,
+            20
+          ],
+          "proportions": [
+            {
+              "category": ">= 1",
+              "observed": 0.9333333333333332,
+              "median": 0.8166666666666667,
+              "lower": 0.7333333333333333,
+              "upper": 0.8841666666666664,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 2",
+              "observed": 0.7666666666666666,
+              "median": 0.5666666666666667,
+              "lower": 0.5,
+              "upper": 0.6666666666666666,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 3",
+              "observed": 0.5333333333333333,
+              "median": 0.3666666666666667,
+              "lower": 0.3,
+              "upper": 0.44999999999999996,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 4",
+              "observed": 0.3333333333333333,
+              "median": 0.23333333333333334,
+              "lower": 0.15,
+              "upper": 0.31666666666666665,
+              "defined_replicates": 200
+            }
+          ],
+          "simulated_expected": 12000,
+          "simulated_absent": 0
+        },
+        {
+          "lower": 8.0,
+          "upper": 8.0,
+          "x": 8.0,
+          "records": 60,
+          "observed_counts": [
+            9,
+            12,
+            9,
+            6,
+            24
+          ],
+          "proportions": [
+            {
+              "category": ">= 1",
+              "observed": 0.8500000000000001,
+              "median": 0.7833333333333333,
+              "lower": 0.7158333333333332,
+              "upper": 0.8666666666666667,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 2",
+              "observed": 0.65,
+              "median": 0.5333333333333333,
+              "lower": 0.43333333333333335,
+              "upper": 0.6174999999999997,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 3",
+              "observed": 0.5,
+              "median": 0.33333333333333337,
+              "lower": 0.25,
+              "upper": 0.41666666666666663,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 4",
+              "observed": 0.4,
+              "median": 0.2,
+              "lower": 0.11666666666666667,
+              "upper": 0.26666666666666666,
+              "defined_replicates": 200
+            }
+          ],
+          "simulated_expected": 12000,
+          "simulated_absent": 0
+        },
+        {
+          "lower": 12.0,
+          "upper": 12.0,
+          "x": 12.0,
+          "records": 57,
+          "observed_counts": [
+            13,
+            14,
+            11,
+            7,
+            12
+          ],
+          "proportions": [
+            {
+              "category": ">= 1",
+              "observed": 0.7719298245614035,
+              "median": 0.7192982456140351,
+              "lower": 0.6491228070175439,
+              "upper": 0.8070175438596491,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 2",
+              "observed": 0.5263157894736842,
+              "median": 0.43859649122807015,
+              "lower": 0.3333333333333333,
+              "upper": 0.5263157894736842,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 3",
+              "observed": 0.3333333333333333,
+              "median": 0.22807017543859648,
+              "lower": 0.15789473684210525,
+              "upper": 0.3157894736842105,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 4",
+              "observed": 0.21052631578947367,
+              "median": 0.12280701754385964,
+              "lower": 0.07017543859649122,
+              "upper": 0.19298245614035087,
+              "defined_replicates": 200
+            }
+          ],
+          "simulated_expected": 11400,
+          "simulated_absent": 0
+        },
+        {
+          "lower": 16.0,
+          "upper": 16.0,
+          "x": 16.0,
+          "records": 53,
+          "observed_counts": [
+            14,
+            24,
+            6,
+            2,
+            7
+          ],
+          "proportions": [
+            {
+              "category": ">= 1",
+              "observed": 0.7358490566037736,
+              "median": 0.6603773584905661,
+              "lower": 0.5471698113207548,
+              "upper": 0.7358490566037736,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 2",
+              "observed": 0.2830188679245283,
+              "median": 0.3584905660377359,
+              "lower": 0.24528301886792453,
+              "upper": 0.4528301886792453,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 3",
+              "observed": 0.16981132075471697,
+              "median": 0.169811320754717,
+              "lower": 0.09433962264150944,
+              "upper": 0.24528301886792453,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 4",
+              "observed": 0.1320754716981132,
+              "median": 0.07547169811320754,
+              "lower": 0.018867924528301886,
+              "upper": 0.1320754716981132,
+              "defined_replicates": 200
+            }
+          ],
+          "simulated_expected": 10600,
+          "simulated_absent": 0
+        },
+        {
+          "lower": 24.0,
+          "upper": 24.0,
+          "x": 24.0,
+          "records": 42,
+          "observed_counts": [
+            27,
+            11,
+            1,
+            3,
+            0
+          ],
+          "proportions": [
+            {
+              "category": ">= 1",
+              "observed": 0.35714285714285715,
+              "median": 0.5,
+              "lower": 0.40476190476190477,
+              "upper": 0.5952380952380952,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 2",
+              "observed": 0.09523809523809523,
+              "median": 0.21428571428571427,
+              "lower": 0.11904761904761904,
+              "upper": 0.30952380952380953,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 3",
+              "observed": 0.07142857142857142,
+              "median": 0.07142857142857142,
+              "lower": 0.023809523809523808,
+              "upper": 0.14285714285714285,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 4",
+              "observed": 0.0,
+              "median": 0.023809523809523808,
+              "lower": 0.0,
+              "upper": 0.07142857142857142,
+              "defined_replicates": 200
+            }
+          ],
+          "simulated_expected": 8400,
+          "simulated_absent": 0
+        }
+      ]
+    }
+  ],
+  "other_states": {},
+  "notes": [
+    "fixed-estimate check: every replicate simulates the package's own values"
+  ],
+  "sources": {
+    "events_fingerprint": "67c0319620c9f857b60f8c38247dd77c77cf8d72d74f9c73b10e372de6b1788a",
+    "model_hash": "4643fff5cac00c6588327b8485be1ae1bf284f4e29e63e33b0e1fcd1c45cbb37",
+    "simulation_seed": "287"
+  }
+}

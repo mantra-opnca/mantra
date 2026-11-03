@@ -551,7 +551,7 @@ def km(obs):
 
 
 def km_at(steps, last, t):
-    if t > last:
+    if t > last and not (steps and steps[-1][3] == 0.0):
         return None
     s = 1.0
     for step in steps:

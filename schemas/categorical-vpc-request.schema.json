@@ -179,6 +179,21 @@
         }
       ]
     },
+    "CategoricalStatistic": {
+      "description": "What a categorical check reports of a bin's (or a grid point's) categories.",
+      "oneOf": [
+        {
+          "const": "proportion",
+          "description": "The proportion in each category.",
+          "type": "string"
+        },
+        {
+          "const": "at_least",
+          "description": "For an ordered endpoint (counts, or levels declared ascending), the proportion at or above\neach category but the first, `P(Y >= k)`: responders at each level. Summed within each\nreplicate before the interval across replicates is taken.",
+          "type": "string"
+        }
+      ]
+    },
     "Categories": {
       "description": "The categories a record's value falls in.",
       "oneOf": [
@@ -591,6 +606,10 @@
         }
       ],
       "description": "The records compared (`docs/vpc.md`, \"Selecting records\"): a time window, dose numbers\nand baseline covariate levels, applied alike to the observed and the simulated side."
+    },
+    "statistic": {
+      "$ref": "#/$defs/CategoricalStatistic",
+      "description": "The proportion in each category (the default) or at or above each."
     },
     "stratify": {
       "anyOf": [

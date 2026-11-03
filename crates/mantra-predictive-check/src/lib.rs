@@ -5,6 +5,8 @@
 
 pub mod binless;
 pub mod categorical;
+pub mod derived;
+pub mod incidence;
 pub mod multinomial_spline;
 pub mod nca;
 pub mod opnca;
@@ -789,6 +791,118 @@ pub fn survival_vpc(
         summary.notes.push(s.note());
     }
     summary.selection = prepared.selection.clone();
+    summary.sources = source_identities(&sources);
+    Ok(summary)
+}
+
+/// Derived metrics read a continuous or discrete endpoint's values.
+fn valued_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<(), String> {
+    if event_time_endpoint(plan, index).is_ok() {
+        return Err(format!(
+            "endpoint `{}` is a time-to-event endpoint: its record is an event time, which an \
+             incidence view reads (`endpoint_event_time`), not a value derived metrics reduce",
+            plan.endpoints[index].id.0
+        ));
+    }
+    if discrete_endpoint(plan, index).is_ok() {
+        return Ok(());
+    }
+    continuous_endpoint(plan, index).map(|_| ()).map_err(|e| {
+        format!("{e}; derived metrics read the values of a continuous or discrete endpoint")
+    })
+}
+
+/// The derived-metric VPC of `sources` under `request` (`docs/vpc.md`, "Derived-metric checks").
+pub fn derived_metric_vpc(
+    sources: VpcSources,
+    request: &derived::DerivedMetricVpcRequest,
+    policy: &RuntimePolicy,
+) -> Result<derived::DerivedMetricVpcSummary, String> {
+    if sources.simulation.model_hash != sources.model_hash {
+        return Err(format!(
+            "the simulation is of the model with semantic hash {}, not the fitted model ({}): \
+             simulate the fitted model (`mantra simulate --fit`)",
+            sources.simulation.model_hash, sources.model_hash
+        ));
+    }
+    if sources.reference.is_some() {
+        return Err("a reference dataset corrects a continuous VPC only".into());
+    }
+    let problems = request.problems();
+    if !problems.is_empty() {
+        return Err(format!(
+            "the derived-metric VPC request is invalid: {}",
+            problems.join("; ")
+        ));
+    }
+    let plan = sources.plan;
+    let endpoints: Vec<String> = plan.endpoints.iter().map(|e| e.id.0.clone()).collect();
+    let read_endpoints = request.endpoints();
+    for (endpoint, as_time) in &read_endpoints {
+        let index = endpoints
+            .iter()
+            .position(|e| e == endpoint)
+            .ok_or_else(|| {
+                format!(
+                    "the model has no endpoint `{endpoint}` (it has {})",
+                    endpoints.join(", ")
+                )
+            })?;
+        if *as_time {
+            event_time_endpoint(plan, index)?;
+        } else {
+            valued_endpoint(plan, index)?;
+        }
+    }
+    let records = observed_records(plan, sources.population, policy)?;
+    records::predictive(sources.simulation)?;
+    let replicates = sources.simulation.provenance.replicates;
+    if replicates < 2 {
+        return Err(format!(
+            "a VPC needs at least two simulated replicates ({replicates} given)"
+        ));
+    }
+    let grid_records = sources.simulation.records.iter().filter(|r| r.grid).count();
+    let mut strata = BTreeMap::new();
+    if let Some(stratify) = &request.stratify {
+        for subject in &sources.population.subjects {
+            strata.insert(subject.subject.0.clone(), stratum_of(stratify, subject)?);
+        }
+    }
+    let names: Vec<String> = read_endpoints.iter().map(|(e, _)| e.clone()).collect();
+    let (records, selection) = match &request.select {
+        None => (records, None),
+        Some(s) => {
+            let (kept, record) = selection::apply_to(s, sources.population, &names, records)?;
+            (kept, Some(record))
+        }
+    };
+    let mut summary = derived::summarize(
+        request,
+        &derived::DerivedInputs {
+            records: &records,
+            population: sources.population,
+            strata: &strata,
+            simulation: sources.simulation,
+            first_endpoint: &endpoints[0],
+        },
+    )?;
+    summary.time_unit = sources.time_unit.clone();
+    for view in &mut summary.views {
+        if let derived::ViewSummary::Series {
+            summary: series, ..
+        } = view
+        {
+            series.time_unit = sources.time_unit.clone();
+        }
+    }
+    summary
+        .notes
+        .extend(failure_notes(sources.simulation, grid_records));
+    if let Some(s) = &selection {
+        summary.notes.push(s.note());
+    }
+    summary.selection = selection;
     summary.sources = source_identities(&sources);
     Ok(summary)
 }

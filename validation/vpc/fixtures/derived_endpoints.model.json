@@ -1,0 +1,469 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "vpc-derived-endpoints",
+    "parameters": [
+      {
+        "id": "CL",
+        "value": 2.0,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "V",
+        "value": 20.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "Ka",
+        "value": 1.0,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "BASE",
+        "value": 100.0,
+        "unit": {
+          "symbol": "U"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "KOUT",
+        "value": 0.2,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "IMAX",
+        "value": 0.8,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "IC50",
+        "value": 2.0,
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA_PROP",
+        "value": 0.15,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      },
+      {
+        "id": "SIGMA_BIO",
+        "value": 5.0,
+        "unit": {
+          "symbol": "U"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      },
+      {
+        "id": "SHIFT",
+        "value": -6.5,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "real",
+        "role": "residual"
+      },
+      {
+        "id": "K",
+        "value": 1.5,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_CL",
+          "ETA_V",
+          "ETA_KA",
+          "ETA_BASE"
+        ],
+        "covariance": [
+          [
+            0.09,
+            0.01,
+            0.0,
+            0.0
+          ],
+          [
+            0.01,
+            0.09,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.16,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.04
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "CL"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_CL"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "V"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_V"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "Ka_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "Ka"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_KA"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BASE_i",
+        "unit": {
+          "symbol": "U"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "BASE"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_BASE"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "KIN_i",
+        "unit": {
+          "symbol": "U/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "individual",
+              "id": "BASE_i"
+            },
+            {
+              "op": "fixed",
+              "id": "KOUT"
+            }
+          ]
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "PKPD",
+        "compartments": [
+          "Depot",
+          "Cc",
+          "Bio"
+        ],
+        "derivatives": [
+          {
+            "op": "negate",
+            "arg": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "individual",
+                  "id": "Ka_i"
+                },
+                {
+                  "op": "state",
+                  "id": "Depot"
+                }
+              ]
+            }
+          },
+          {
+            "op": "subtract",
+            "left": {
+              "op": "divide",
+              "numerator": {
+                "op": "multiply",
+                "args": [
+                  {
+                    "op": "individual",
+                    "id": "Ka_i"
+                  },
+                  {
+                    "op": "state",
+                    "id": "Depot"
+                  }
+                ]
+              },
+              "denominator": {
+                "op": "individual",
+                "id": "V_i"
+              }
+            },
+            "right": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "divide",
+                  "numerator": {
+                    "op": "individual",
+                    "id": "CL_i"
+                  },
+                  "denominator": {
+                    "op": "individual",
+                    "id": "V_i"
+                  }
+                },
+                {
+                  "op": "state",
+                  "id": "Cc"
+                }
+              ]
+            }
+          },
+          {
+            "op": "subtract",
+            "left": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "individual",
+                  "id": "KIN_i"
+                },
+                {
+                  "op": "subtract",
+                  "left": {
+                    "op": "constant",
+                    "value": 1.0
+                  },
+                  "right": {
+                    "op": "divide",
+                    "numerator": {
+                      "op": "multiply",
+                      "args": [
+                        {
+                          "op": "fixed",
+                          "id": "IMAX"
+                        },
+                        {
+                          "op": "state",
+                          "id": "Cc"
+                        }
+                      ]
+                    },
+                    "denominator": {
+                      "op": "add",
+                      "args": [
+                        {
+                          "op": "fixed",
+                          "id": "IC50"
+                        },
+                        {
+                          "op": "state",
+                          "id": "Cc"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            "right": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "KOUT"
+                },
+                {
+                  "op": "state",
+                  "id": "Bio"
+                }
+              ]
+            }
+          }
+        ],
+        "dosing": {
+          "mode": "direct",
+          "dose_compartment": "Depot"
+        },
+        "initial_state": {
+          "Bio": {
+            "source": "individual",
+            "id": "BASE_i"
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "CP",
+        "component": "PKPD",
+        "prediction": {
+          "compartment": {
+            "id": "Cc"
+          }
+        },
+        "likelihood": {
+          "kind": "proportional_normal",
+          "sigma_prop": "SIGMA_PROP"
+        }
+      },
+      {
+        "id": "BIO",
+        "component": "PKPD",
+        "prediction": {
+          "compartment": {
+            "id": "Bio"
+          }
+        },
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "SIGMA_BIO"
+        }
+      },
+      {
+        "id": "GRADE",
+        "component": "PKPD",
+        "prediction": {
+          "compartment": {
+            "id": "Cc"
+          }
+        },
+        "likelihood": {
+          "kind": "poisson"
+        }
+      },
+      {
+        "id": "DROP",
+        "component": "PKPD",
+        "prediction": {
+          "compartment": {
+            "id": "Cc"
+          }
+        },
+        "likelihood": {
+          "kind": "distribution",
+          "family": "weibull_ph",
+          "parameters": {
+            "lambda": {
+              "shifted": {
+                "link": "log",
+                "shift": {
+                  "residual": {
+                    "id": "SHIFT"
+                  }
+                }
+              }
+            },
+            "k": {
+              "residual": {
+                "id": "K"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [],
+  "extensions": {}
+}

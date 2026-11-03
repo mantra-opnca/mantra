@@ -326,7 +326,7 @@
           "median": 0.16666666666666674,
           "lower": 0.0666666666666667,
           "upper": 0.2666666666666667,
-          "defined_replicates": 199
+          "defined_replicates": 200
         },
         {
           "time": 6.0,
@@ -335,7 +335,7 @@
           "median": 0.1333333333333334,
           "lower": 0.03333333333333335,
           "upper": 0.2333333333333334,
-          "defined_replicates": 198
+          "defined_replicates": 200
         },
         {
           "time": 6.5,
@@ -343,35 +343,35 @@
           "at_risk": 4,
           "median": 0.10000000000000003,
           "lower": 0.03333333333333335,
-          "upper": 0.17999999999999933,
-          "defined_replicates": 193
+          "upper": 0.16833333333333284,
+          "defined_replicates": 200
         },
         {
           "time": 7.0,
           "observed": 0.1333333333333334,
           "at_risk": 4,
           "median": 0.0666666666666667,
-          "lower": 0.03333333333333335,
+          "lower": 0.0,
           "upper": 0.1333333333333334,
-          "defined_replicates": 177
+          "defined_replicates": 200
         },
         {
           "time": 7.5,
           "observed": 0.0666666666666667,
           "at_risk": 2,
-          "median": 0.0666666666666667,
-          "lower": 0.03333333333333335,
+          "median": 0.03333333333333335,
+          "lower": 0.0,
           "upper": 0.1333333333333334,
-          "defined_replicates": 153
+          "defined_replicates": 200
         },
         {
           "time": 8.0,
           "observed": 0.0666666666666667,
           "at_risk": 2,
           "median": 0.03333333333333335,
-          "lower": 0.03333333333333335,
+          "lower": 0.0,
           "upper": 0.10000000000000003,
-          "defined_replicates": 132
+          "defined_replicates": 200
         }
       ],
       "simulated_absent": 0

@@ -370,6 +370,10 @@ pub struct VpcBin {
     /// Of those, absent (a failed subject simulation, no value drawn).
     pub simulated_absent: usize,
     pub replicates_with_absent_values: usize,
+    /// Simulated values after their subject's follow-up ended (a terminal event of a
+    /// derived-metric check): not compared, and not failures.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub simulated_unfollowed: usize,
 }
 
 /// A compared record on the check's scale: its x, its (corrected) value or none where it is
@@ -395,6 +399,9 @@ pub struct VpcStratum {
     pub points: Vec<VpcPoint>,
     /// Simulated values of the stratum's records that are absent, over every replicate.
     pub simulated_absent: usize,
+    /// Simulated values after their subject's follow-up ended, over every replicate.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub simulated_unfollowed: usize,
     /// A binless stratum's smoothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub smoothing: Option<Smoothing>,
@@ -453,6 +460,10 @@ pub struct VpcInputs<'a> {
     pub reference_pred: Option<&'a BTreeMap<RecordKey, f64>>,
     /// The reference dataset's simulated values per record (the variability correction).
     pub reference_simulated: Option<&'a BTreeMap<RecordKey, Vec<SimulatedValue>>>,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 pub(crate) fn sorted(mut values: Vec<f64>) -> Vec<f64> {
@@ -755,6 +766,7 @@ pub fn summarize(
                 bins: out.bins,
                 points: out.points,
                 simulated_absent: out.simulated_absent,
+                simulated_unfollowed: out.simulated_unfollowed,
                 smoothing: Some(out.smoothing),
             });
             continue;
@@ -911,6 +923,7 @@ pub fn summarize(
             let mut per_quantile: Vec<Vec<f64>> = vec![Vec::new(); request.quantiles.len()];
             let mut fractions = Vec::new();
             let mut absent_total = 0usize;
+            let mut unfollowed = 0usize;
             let mut replicates_with_absent = 0usize;
             for k in 0..inputs.replicates {
                 let mut values = Vec::new();
@@ -937,6 +950,7 @@ pub fn summarize(
                         }
                         SimulatedValue::CensoredAbove => values.push(f64::INFINITY),
                         SimulatedValue::Absent => absent += 1,
+                        SimulatedValue::Unfollowed => unfollowed += 1,
                     }
                 }
                 absent_total += absent;
@@ -994,15 +1008,23 @@ pub fn summarize(
                 simulated_expected: kept.len() * inputs.replicates,
                 simulated_absent: absent_total,
                 replicates_with_absent_values: replicates_with_absent,
+                simulated_unfollowed: unfollowed,
             });
         }
         strata.push(VpcStratum {
             name: name.clone(),
             simulated_absent: bins.iter().map(|b| b.simulated_absent).sum(),
+            simulated_unfollowed: bins.iter().map(|b| b.simulated_unfollowed).sum(),
             bins,
             points,
             smoothing: None,
         });
+    }
+    let unfollowed: usize = strata.iter().map(|s| s.simulated_unfollowed).sum();
+    if unfollowed > 0 {
+        notes.push(format!(
+            "{unfollowed} simulated values come after their subject's follow-up ended (a terminal event) and are not compared"
+        ));
     }
     let absent: usize = strata.iter().map(|s| s.simulated_absent).sum();
     if absent > 0 {

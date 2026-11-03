@@ -14,11 +14,12 @@ use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The three VPC requests, told apart by their `schema_version`.
+/// The four VPC requests, told apart by their `schema_version`.
 enum VpcKind {
     Continuous(VpcRequest),
     Categorical(check::categorical::CategoricalVpcRequest),
     Survival(check::survival::SurvivalVpcRequest),
+    Derived(check::derived::DerivedMetricVpcRequest),
 }
 
 pub(crate) struct VpcArgs {
@@ -139,6 +140,9 @@ pub(crate) fn run(ctx: &Ctx<'_>, args: VpcArgs) -> Result<()> {
         check::survival::SURVIVAL_VPC_REQUEST_SCHEMA => VpcKind::Survival(
             serde_json::from_value(raw).map_err(|e| parse("Kaplan-Meier VPC request", e))?,
         ),
+        check::derived::DERIVED_METRIC_VPC_REQUEST_SCHEMA => VpcKind::Derived(
+            serde_json::from_value(raw).map_err(|e| parse("derived-metric VPC request", e))?,
+        ),
         _ => VpcKind::Continuous(serde_json::from_value(raw).map_err(|e| parse("VPC request", e))?),
     };
     let (package, population) = ctx.load(&args.model, &args.events)?;
@@ -208,6 +212,18 @@ pub(crate) fn run(ctx: &Ctx<'_>, args: VpcArgs) -> Result<()> {
             }
             let mut summary =
                 check::survival_vpc(sources, &request, &policy).map_err(anyhow::Error::msg)?;
+            if let Some(id) = simulation.bundle_id {
+                summary.sources.insert("simulation_bundle".into(), id);
+            }
+            summary.notes.push(label);
+            return ctx.write_json(&summary, args.output.as_deref());
+        }
+        VpcKind::Derived(request) => {
+            if reference_population.is_some() {
+                bail!("a reference dataset corrects a continuous VPC only");
+            }
+            let mut summary = check::derived_metric_vpc(sources, &request, &policy)
+                .map_err(anyhow::Error::msg)?;
             if let Some(id) = simulation.bundle_id {
                 summary.sources.insert("simulation_bundle".into(), id);
             }

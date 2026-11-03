@@ -19,7 +19,8 @@ every subject on 100 mg. It runs `mantra vpc` for ten declared checks (`fixtures
   weight stratum).
 
 Three more checks declare a record selection, on a repeated-dose population of their own (see
-"Declared record selection" below).
+"Declared record selection" below). Categorical, Kaplan-Meier and derived-metric checks (a change from
+baseline, responders, competing events, scalars over subjects) have sections of their own below.
 
 A NumPy oracle then recomputes every statistic of every bin and compares it within a relative
 `1e-9`. The oracle shares no code with the Rust check. It has its own type 7 quantile written out,
@@ -144,7 +145,7 @@ It takes a few seconds and runs in `just validation` (`just vpc-evidence` alone)
 | Values compared with the oracle | 7,762 across 14 checks |
 | Disagreements beyond a relative 1e-12 (1e-07 for a logit fit) | 0 |
 | Requests refused by name | 11 of 11 |
-| MANTRA revision | `e1d051b0e6` |
+| MANTRA revision | a working tree based at `aa468e48b9` with uncommitted changes to the code |
 <!-- discrete_summary:end -->
 
 <!-- discrete_checks:start -->
@@ -255,6 +256,171 @@ replicate:
 
 ![The first check on a Weibull shape of 1 (exponential) instead of 1.6](assets/survival_control.png)
 <!-- discrete_gallery:end -->
+
+## Derived-metric checks
+
+A derived-metric check (`docs/vpc.md`, "Derived-metric checks") compares quantities derived from the
+records, declared in the derived-metric vocabulary, with the same quantities derived from each replicate.
+`validation/scripts/vpc_derived_evidence.py` builds one design for it
+(`fixtures/derived_endpoints.model.json`, a `generic_ode`): 60 subjects on 50, 100 or 200 mg orally, a
+concentration `CP` and a Poisson grade `GRADE` read at nine visits to 24 h, a biomarker `BIO` (an indirect
+response whose input the concentration inhibits) read before the dose and at five visits, and a dropout
+`DROP` whose Weibull hazard rises with the concentration. The observed data are one simulation of the
+model; a subject's visits after its dropout are not in them. The replicates are simulated on the planned
+design (`fixtures/derived_endpoints.design.events.json`, every visit a subject would have had), and the
+dropout ends each simulated subject's follow-up (`follow_up_ends_at`).
+
+The checks derive the biomarker's change and percent change from its pre-dose visit, a sustained fall of
+25% (held 4 h), a responder at 8 h (a fall of 30 or more), the first grade of 3 or more, the first episode
+of a concentration of at least 3 mg/L (lasting while above 2.4, at least 3 h), Cmax, the time above 2 mg/L
+and the number of grade episodes. The views: the change from baseline as a VPC of its quantiles; the
+sustained fall against dropout as competing events (Aalen-Johansen); grade 3 or dropout as a composite and
+the concentration episode (Kaplan-Meier); the responder share; and the quantiles over subjects of the
+three scalars. The grade and episode metrics declare `prevalent: count_as_incident`, since their first
+visit is after the dose.
+
+An independent pure-Python oracle reads the event documents and simulation reports alone. From the
+documented rules it computes every metric of every observed subject and of the same subject in each
+replicate (visit states with censored values, the change series, first and sustained attainment,
+episodes under hysteresis and a dwell, the maximum, the time above a threshold, the terminal follow-up),
+then every view, and compares each value within a relative `1e-12`, with every metric's results by
+status. A misspecified control (twice the truth's volume) runs every view. The same request is also run
+on a simulation of the observed design, whose visits end at each observed dropout. Here most dropouts
+come after the visits that decide the metrics, so the two agree closely; a dropout earlier and more
+tied to exposure carries the observed schedule's selection into every replicate (`docs/vpc.md`). In the outside-the-interval column an incidence curve counts once per stratum and
+cause, as outside where it leaves the interval at half or more of its times: its time points are not
+independent. Two responder checks report the share of grades at or above each level by visit
+(`statistic: at_least`), binned and by kernel proportions, against the same oracle's tails.
+
+<!-- derived_summary:start -->
+|  |  |
+|---|---|
+| Design | `validation/vpc/fixtures/derived_endpoints.model.json`: 60 subjects, 50, 100, 200 mg; CP and GRADE at 9 visits, BIO before the dose and at 5; 18 dropouts before 24 h; 11 CP values below 0.2 mg/L |
+| Simulations | 200 replicates (seed 287) per check |
+| Values compared with the oracle | 5,117 across 8 checks |
+| Disagreements beyond a relative 1e-12 | 0 |
+| Requests refused by name | 12 of 12 |
+| MANTRA revision | a working tree based at `aa468e48b9` with uncommitted changes to the code |
+<!-- derived_summary:end -->
+
+<!-- derived_checks:start -->
+| Check | Kind | What | Views | Values compared | Disagreements | Observed outside the 90% interval |
+|---|---|---|---|---:|---:|---:|
+| `derived` | derived metrics | Every view: change from baseline, three incidences, a responder share, three distributions | cfb (series), fall_25 (incidence), grade_3_or_dropout (incidence), cp_episode (incidence), responder_8h (proportion), cmax (distribution), time_above_2 (distribution), grade_episodes (distribution) | 887 | 0 | 3 of 31 |
+| `derived_stratified` | derived metrics | The change from baseline and the competing-risk incidence per dose group | cfb (series), fall_25 (incidence) | 1,247 | 0 | 2 of 60 |
+| `derived_selected` | derived metrics | Declared selection: the 100 and 200 mg groups | fall_25 (incidence), cmax (distribution) | 346 | 0 | 1 of 5 |
+| `derived_control` | derived metrics | Every view on a model with twice the truth's volume | cfb (series), fall_25 (incidence), grade_3_or_dropout (incidence), cp_episode (incidence), responder_8h (proportion), cmax (distribution), time_above_2 (distribution), grade_episodes (distribution) | 887 | 0 | 18 of 31 |
+| `derived_observed_design` | derived metrics | Every view with the true model simulated on the observed design, whose visits end at each observed dropout | cfb (series), fall_25 (incidence), grade_3_or_dropout (incidence), cp_episode (incidence), responder_8h (proportion), cmax (distribution), time_above_2 (distribution), grade_episodes (distribution) | 887 | 0 | 4 of 31 |
+| `responders` | categorical, at or above | Grades at or above 1, 2, 3 and 4 at each visit time | grade by visit | 181 | 0 | 0 of 36 |
+| `responders_kernel` | categorical, at or above | Binless: kernel proportions at or above each grade, bandwidth 1.5 h | grade by visit | 501 | 0 | 5 of 100 |
+| `responders_control` | categorical, at or above | The responder check on the misspecified model | grade by visit | 181 | 0 | 27 of 36 |
+<!-- derived_checks:end -->
+
+Every metric's results in `derived`, by status: a subject whose follow-up ended before 8 h has no visit
+there, so its responder metric fails by name and is undecided in the share.
+
+<!-- derived_statuses:start -->
+| Metric | Endpoint | Observed subjects | Simulated subject-replicates | First failure |
+|---|---|---|---|---|
+| `fall_25` | BIO | 60 ok | 12000 ok |  |
+| `responder_8h` | BIO | 60 ok | 906 failed, 11094 ok | validation error: condition_at_time t=8 is not one of the scheduled times; a sampled trajectory has no value between its samples |
+| `cp_episode` | CP | 60 ok | 14 failed, 11986 ok | no visit of `CP` |
+| `cmax` | CP | 60 ok | 33 empty_window, 14 failed, 11953 ok | no visit of `CP` |
+| `time_above_2` | CP | 60 ok | 33 empty_window, 14 failed, 11953 ok | no visit of `CP` |
+| `grade_3` | GRADE | 60 ok | 14 failed, 11986 ok | no visit of `GRADE` |
+| `grade_episodes` | GRADE | 60 ok | 14 failed, 11986 ok | no visit of `GRADE` |
+<!-- derived_statuses:end -->
+
+<!-- derived_refusals:start -->
+| Request | Refused by name | Message |
+|---|---|---|
+| an incidence of an interval-detected event | yes | Error: the derived-metric VPC request is invalid: views[0].event.source: `x` declares interval detection, which makes every event time interval-censored; its incidence needs a Turnbull estimator this check does not compute (declare visit_time or linear_interpolation) |
+| an event without a detection rule | yes | Error: the derived-metric VPC request is invalid: derived[0] (`GRADE`): validation error: metric x: an event on a sampled schedule needs an explicit `detection` (visit_time, interval or linear_interpolation): nothing is known between visits |
+| a change from the residual-free trajectory | yes | Error: the derived-metric VPC request is invalid: derived[0] (`BIO`): unsupported feature: series `cfb`: a trajectory_value reference reads the residual-free prediction, which a recorded visit does not have; use observed_schedule_value |
+| an incidence of a maximum | yes | Error: the derived-metric VPC request is invalid: views[0].event.source: `cmax` is not an event: an incidence reads first_attainment, first_sustained_attainment, time_to_condition or episodes |
+| a distribution of an indicator | yes | Error: the derived-metric VPC request is invalid: views[0].metric: `responder_8h` is not a scalar, time, fraction or count (an event time is an incidence, an indicator a proportion, a series a series view) |
+| a proportion of a maximum | yes | Error: the derived-metric VPC request is invalid: views[0].metric: `cmax` is not an indicator (a proportion reads condition_at_time, any_condition or all_condition) |
+| metrics on an event-time endpoint | yes | Error: endpoint `DROP` is a time-to-event endpoint: its record is an event time, which an incidence view reads (`endpoint_event_time`), not a value derived metrics reduce |
+| an endpoint read as visits and as an event time | yes | Error: the derived-metric VPC request is invalid: `DROP` is read both as visits (derived metrics) and as an event time; an endpoint is one or the other |
+| follow-up ended by a concentration | yes | Error: endpoint `CP` has a continuous residual error, not an event time: a Kaplan-Meier check reads event times (exponential_tte or a time-to-event distribution) |
+| a selection by time window | yes | Error: the derived-metric VPC request is invalid: select: a derived-metric check selects subjects by baseline covariates only; the metrics are read from the record times, so a time window or dose number would select on what is compared |
+| two views of one name | yes | Error: the derived-metric VPC request is invalid: views[1].name: `cmax` is named twice |
+| at or above levels declared out of order | yes | Error: the categorical VPC request is invalid: statistic: at_least reads ordered categories; declare the levels ascending |
+<!-- derived_refusals:end -->
+
+<!-- derived_gallery:start -->
+**Every view: change from baseline, three incidences, a responder share, three distributions: `cfb`** (`derived`)
+
+![Every view: change from baseline, three incidences, a responder share, three distributions: `cfb`](assets/derived_cfb.png)
+
+**Every view: change from baseline, three incidences, a responder share, three distributions: `fall_25`** (`derived`)
+
+![Every view: change from baseline, three incidences, a responder share, three distributions: `fall_25`](assets/derived_fall_25.png)
+
+**Every view: change from baseline, three incidences, a responder share, three distributions: `grade_3_or_dropout`** (`derived`)
+
+![Every view: change from baseline, three incidences, a responder share, three distributions: `grade_3_or_dropout`](assets/derived_grade_3_or_dropout.png)
+
+**Every view: change from baseline, three incidences, a responder share, three distributions: `cp_episode`** (`derived`)
+
+![Every view: change from baseline, three incidences, a responder share, three distributions: `cp_episode`](assets/derived_cp_episode.png)
+
+**Every view: change from baseline, three incidences, a responder share, three distributions: `responder_8h`** (`derived`)
+
+![Every view: change from baseline, three incidences, a responder share, three distributions: `responder_8h`](assets/derived_responder_8h.png)
+
+**Every view: change from baseline, three incidences, a responder share, three distributions: `cmax`** (`derived`)
+
+![Every view: change from baseline, three incidences, a responder share, three distributions: `cmax`](assets/derived_cmax.png)
+
+**Every view: change from baseline, three incidences, a responder share, three distributions: `time_above_2`** (`derived`)
+
+![Every view: change from baseline, three incidences, a responder share, three distributions: `time_above_2`](assets/derived_time_above_2.png)
+
+**Every view: change from baseline, three incidences, a responder share, three distributions: `grade_episodes`** (`derived`)
+
+![Every view: change from baseline, three incidences, a responder share, three distributions: `grade_episodes`](assets/derived_grade_episodes.png)
+
+**The change from baseline and the competing-risk incidence per dose group: `cfb`** (`derived_stratified`)
+
+![The change from baseline and the competing-risk incidence per dose group: `cfb`](assets/derived_stratified_cfb.png)
+
+**The change from baseline and the competing-risk incidence per dose group: `fall_25`** (`derived_stratified`)
+
+![The change from baseline and the competing-risk incidence per dose group: `fall_25`](assets/derived_stratified_fall_25.png)
+
+**Declared selection: the 100 and 200 mg groups: `fall_25`** (`derived_selected`)
+
+![Declared selection: the 100 and 200 mg groups: `fall_25`](assets/derived_selected_fall_25.png)
+
+**Every view on a model with twice the truth's volume: `cfb`** (`derived_control`)
+
+![Every view on a model with twice the truth's volume: `cfb`](assets/derived_control_cfb.png)
+
+**Every view on a model with twice the truth's volume: `fall_25`** (`derived_control`)
+
+![Every view on a model with twice the truth's volume: `fall_25`](assets/derived_control_fall_25.png)
+
+**Every view with the true model simulated on the observed design, whose visits end at each observed dropout: `cfb`** (`derived_observed_design`)
+
+![Every view with the true model simulated on the observed design, whose visits end at each observed dropout: `cfb`](assets/derived_observed_design_cfb.png)
+
+**Every view with the true model simulated on the observed design, whose visits end at each observed dropout: `fall_25`** (`derived_observed_design`)
+
+![Every view with the true model simulated on the observed design, whose visits end at each observed dropout: `fall_25`](assets/derived_observed_design_fall_25.png)
+
+**Grades at or above 1, 2, 3 and 4 at each visit time** (`responders`)
+
+![Grades at or above 1, 2, 3 and 4 at each visit time](assets/responders.png)
+
+**Binless: kernel proportions at or above each grade, bandwidth 1.5 h** (`responders_kernel`)
+
+![Binless: kernel proportions at or above each grade, bandwidth 1.5 h](assets/responders_kernel.png)
+
+**The responder check on the misspecified model** (`responders_control`)
+
+![The responder check on the misspecified model](assets/responders_control.png)
+<!-- derived_gallery:end -->
 
 ## Declared record selection
 

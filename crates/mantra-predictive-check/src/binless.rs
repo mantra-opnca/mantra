@@ -19,6 +19,7 @@ pub(crate) struct StratumOut {
     pub points: Vec<VpcPoint>,
     pub smoothing: Smoothing,
     pub simulated_absent: usize,
+    pub simulated_unfollowed: usize,
     pub without_variability: usize,
 }
 
@@ -296,7 +297,7 @@ fn simulated_on_scale(
         SimulatedValue::Value(y) => Some(correct(y)),
         SimulatedValue::Censored => Some(f64::NEG_INFINITY),
         SimulatedValue::CensoredAbove => Some(f64::INFINITY),
-        SimulatedValue::Absent => None,
+        SimulatedValue::Absent | SimulatedValue::Unfollowed => None,
     }
 }
 
@@ -463,9 +464,21 @@ pub(crate) fn stratum(
                 .collect()
         })
         .collect();
-    let absent: Vec<usize> = replicates
+    let simulated_unfollowed: usize = kept
         .iter()
-        .map(|values| values.iter().filter(|v| v.is_none()).count())
+        .map(|r| {
+            inputs.simulated[&r.key()]
+                .iter()
+                .filter(|v| **v == SimulatedValue::Unfollowed)
+                .count()
+        })
+        .sum();
+    let absent: Vec<usize> = (0..inputs.replicates)
+        .map(|k| {
+            kept.iter()
+                .filter(|r| inputs.simulated[&r.key()][k] == SimulatedValue::Absent)
+                .count()
+        })
         .collect();
     let simulated_absent: usize = absent.iter().sum();
     let replicates_with_absent = absent.iter().filter(|a| **a > 0).count();
@@ -671,6 +684,7 @@ pub(crate) fn stratum(
             simulated_expected: kept.len() * inputs.replicates,
             simulated_absent,
             replicates_with_absent_values: replicates_with_absent,
+            simulated_unfollowed: 0,
         });
     }
     Ok(StratumOut {
@@ -687,6 +701,7 @@ pub(crate) fn stratum(
             prediction_lambda,
         },
         simulated_absent,
+        simulated_unfollowed,
         without_variability,
     })
 }

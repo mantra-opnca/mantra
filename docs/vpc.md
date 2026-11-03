@@ -224,6 +224,11 @@ checked by the proportion of each bin's records in each category.
   and counted), and the summary gives the replicates' median and interval.
 - **Too few records:** fewer than `minimum_records` values leave a side's proportions undefined.
 - **Not compared:** censored, missing, excluded and aggregate records are counted in `other_states`.
+- **Responders, `statistic: at_least`:** for ordered categories (counts, or levels declared ascending)
+  the check reports the proportion at or above each category but the first, `P(Y >= k)`, in place of
+  each category's. Each replicate's proportions are summed into its tails before the interval across
+  replicates is taken, and the observed tails are formed the same way; binned and binless alike.
+  `categories` then names `>= k`; `observed_counts` stay per declared category.
 - **Summary:** `mantra.categorical-vpc-summary/v1alpha1`.
 
 ### Binless categorical checks
@@ -276,9 +281,104 @@ An event-time endpoint (`exponential_tte`, or the `exponential`, `weibull`, `wei
   without it the replicates would follow every subject for ever.
 - **The estimate:** the product-limit estimate, events counted before censorings at one time.
 - **Reading it:** each curve is read at the declared `times`, and is undefined beyond its own largest
-  time. The summary gives the observed curve's steps, its value and number at risk at each time, and
+  time unless it reached zero there (the last subject had the event, so it cannot move again). The summary gives the observed curve's steps, its value and number at risk at each time, and
   the replicates' median and interval there, overall or per stratum.
 - **Summary:** `mantra.survival-vpc-summary/v1alpha1`.
+
+## Derived-metric checks: `mantra.derived-metric-vpc-request/v1alpha1`
+
+Quantities derived from the records, rather than the records themselves, are checked against the same
+quantities derived from each replicate: a change from baseline, a responder at an assessment, the time
+to a threshold, an episode, Cmax, a time above a threshold. They are declared in the derived-metric
+vocabulary (`docs/derived-metrics.md`; `mantra_model::metric_contract`), never in the model, and computed
+by the derived-metric engine's own sampled reduction
+(`mantra_engine::derived_metrics::sampled_profile::metrics_on_visits`), the same code the derived-metric
+reports run on an `observed_outcome` schedule.
+
+```json
+{"schema_version": "mantra.derived-metric-vpc-request/v1alpha1",
+ "derived": [{"endpoint": "BIO", "interpolation": "linear_trapezoid",
+              "series": [{"id": "pct", "transform": {"kind": "percent_change_from_reference", "direction": "increase",
+                          "reference": {"kind": "observed_schedule_value", "time": 0.0}}}],
+              "metrics": [{"id": "fall_25", "kind": "first_sustained_attainment", "sustained_for": 4.0,
+                           "detection": "visit_time",
+                           "condition": {"series": "pct", "comparison": "less_than_or_equal", "threshold": -25.0}}]}],
+ "views": [{"kind": "incidence", "name": "fall_25", "times": [0, 4, 8, 12, 24],
+            "event": {"name": "25% fall held 4 h", "source": {"kind": "metric", "metric": "fall_25"}},
+            "competing": [{"name": "dropout", "source": {"kind": "endpoint_event_time", "endpoint": "DROP"}}]}],
+ "follow_up_ends_at": ["DROP"], "quantile_type": "type7", "interval": 0.9,
+ "design_assumptions": "...", "failure_policy": "keep_in_denominator"}
+```
+
+- **What is derived:** `derived` lists, per endpoint, its declared `series` and `metrics` and the
+  `interpolation` between visits, checked by the derived-metric request's own rules. Metric ids are unique
+  over the request. A derived endpoint is continuous or discrete; a time-to-event endpoint is refused
+  (its record is an event time, which an incidence view reads).
+- **Visits:** a subject's visits of an endpoint are its records observed or censored at a limit, in time
+  order; missing and excluded records are not visits on either side. A censored visit is known to lie
+  beyond its limit, as an `observed_outcome` sample removed under `drop_flagged` is, so it settles a
+  condition where the limit lies on the right side of its threshold and leaves it unknown otherwise.
+  `simulated_lloq` censors simulated values below it, as the observed records' limits censor theirs.
+- **No residual-free trajectory:** a recorded visit has none behind it, so a `trajectory_value`
+  reference and `probability_of_condition` are refused by name; a change from baseline reads the visit
+  itself (`observed_schedule_value`), a declared covariate or a declared series.
+- **One subject at a time:** every metric is computed for each observed subject and for the same
+  subject in each replicate, each metric on its own, so a metric that cannot run for a subject (a time
+  its schedule does not have) fails alone. `metrics` in the summary counts every metric's results by
+  status (`ok`, `indeterminate`, `empty_window`, ..., `failed` with the first reason): the
+  denominators.
+- **Follow-up:** `follow_up_ends_at` names time-to-event endpoints (death, dropout) whose event ends a
+  subject's follow-up: no visit after it is read, observed or simulated. The simulation draws each
+  endpoint independently given the random effects, so without it a simulated subject would be read past
+  its own simulated dropout. An event a metric could no longer see is censored at the terminal event
+  where every visit it read settles its condition, and at the terminal event where the endpoint had no
+  visit before it.
+- **The simulated design:** each simulated subject's visits are its own records in the simulation. A
+  simulation of the observed design gives every replicate the observed visits; where dropout depends
+  on what is compared, the observed visit schedule then carries it into every replicate (an observed
+  high-exposure subject who dropped out early takes its short schedule into each replicate, where its
+  exposure is drawn afresh). Simulating the planned design (every visit a subject would have had) with
+  the dropout ending follow-up removes that: the summary records both visit counts (`visits`) and says
+  which it was. `validation/vpc/README.md` shows the two side by side.
+- **Selection and strata:** `select` takes baseline covariate conditions only; `stratify` is per
+  subject, as elsewhere.
+
+Each view names one comparison:
+
+- **`series {endpoint, series, x, binning, quantiles, minimum_records}`:** a declared series (or the
+  endpoint's own values) at every visit, compared as an ordinary VPC of its quantiles with the continuous
+  check's binning and binless smoothing; its summary is a `mantra.vpc-summary/v1alpha1` whose
+  `endpoint` is the view's name. It compares records: the observed records and the same records'
+  simulated values; a record after the simulated subject's end of follow-up is not compared
+  (`simulated_unfollowed`, not a failure), and a visit whose derived value is unknown (a censored visit
+  or reference) is not compared and is counted.
+- **`incidence {event, competing, times, administrative_censoring}`:** the cumulative incidence of
+  `event` read at `times`. An event is a derived event-time metric (`first_attainment`,
+  `first_sustained_attainment`, `time_to_condition`), the start of the first counted episode of an
+  `episodes` metric (hysteresis by `exit_threshold`, `minimum_dwell`, the prevalence convention), a model
+  time-to-event endpoint (`endpoint_event_time`), or the first of several (`first_of`: the earliest
+  event, right-censored at the earliest censoring where that comes first). One event is Kaplan-Meier,
+  reported as `1 - S`; with `competing` events each cause's incidence is Aalen-Johansen,
+  `F_k(t_j) = F_k(t_{j-1}) + S(t_{j-1}) d_kj / n_j`, never `1 - KM` of a cause with the others
+  censored. A condition already met at the first visit under `prevalent: already_met` leaves the
+  subject out of the risk set (counted as prevalent, and the observed share against the replicates'),
+  an outcome the records do not settle is counted as indeterminate, and interval detection is refused
+  by name (it needs a Turnbull estimator). A curve is undefined beyond its largest time unless no
+  subject is left event-free.
+- **`proportion {metric}`:** the share of subjects whose indicator (`condition_at_time`,
+  `any_condition`, `all_condition`) holds, of those it is decided for; undecided and failed subjects are
+  counted.
+- **`distribution {metric, quantiles}`:** the declared quantiles over subjects of a scalar, time,
+  fraction or count metric (Cmax, an AUC, a duration above a threshold, an episode count), each against
+  the replicates' interval of the same quantile; subjects without a value are counted.
+
+Ordinal and count responders by visit are a categorical check with `statistic: at_least`; "ever reached
+level k" is a `first_attainment` of `>= k` as an incidence. Every interval is the replicates' median and
+`interval`, Hyndman-Fan type `quantile_type`.
+
+- **Summary:** `mantra.derived-metric-vpc-summary/v1alpha1`: the request, the resolved metrics, each
+  view's comparison, every metric's statuses, the subjects, absent subject-replicates, follow-up ended
+  per side and the visit counts.
 
 ## The figure
 
@@ -297,3 +397,9 @@ check draws curves at its grid points, without points, and states its smoothing 
 are rows of panels, or overlaid in colours with `--overlay`. For a Kaplan-Meier check it draws the observed
 curve as a step function to its last time over the replicates' interval and median at the declared
 times. Strata are panels, or overlaid with `--overlay`.
+
+For a derived-metric check `mantra plot vpc SUMMARY --view NAME` draws one view (the first where none is
+named): a series view as a continuous VPC; an incidence as each cause's observed step function over the
+replicates' interval and median, a panel per cause and strata as rows (or overlaid); a proportion or a
+distribution as the replicates' interval as whiskers with their median and the observed statistic as
+points, per stratum or per quantile.
