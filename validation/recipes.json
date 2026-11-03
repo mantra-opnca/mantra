@@ -1434,6 +1434,52 @@
    ],
    "seconds": 54.7
   },
+  "vpc-evidence": {
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "reports": [
+    "validation/vpc/figures/binless_aqr.json",
+    "validation/vpc/figures/binless_aqr_stratified.json",
+    "validation/vpc/figures/binless_censored_fraction.json",
+    "validation/vpc/figures/binless_kernel.json",
+    "validation/vpc/figures/censored_fraction.json",
+    "validation/vpc/figures/pcvpc.json",
+    "validation/vpc/figures/rcvpc.json",
+    "validation/vpc/figures/stratified_overlay.json",
+    "validation/vpc/figures/stratified_panels.json",
+    "validation/vpc/figures/vpc.json",
+    "validation/vpc/reports/discrete.json",
+    "validation/vpc/reports/summaries/binless_aqr.json",
+    "validation/vpc/reports/summaries/binless_aqr_stratified.json",
+    "validation/vpc/reports/summaries/binless_kernel.json",
+    "validation/vpc/reports/summaries/binless_kernel_pcvpc.json",
+    "validation/vpc/reports/summaries/categorical_counts.json",
+    "validation/vpc/reports/summaries/categorical_counts_control.json",
+    "validation/vpc/reports/summaries/categorical_counts_kernel.json",
+    "validation/vpc/reports/summaries/categorical_counts_kernel_control.json",
+    "validation/vpc/reports/summaries/categorical_counts_logit.json",
+    "validation/vpc/reports/summaries/categorical_counts_logit_control.json",
+    "validation/vpc/reports/summaries/categorical_counts_logit_stratified.json",
+    "validation/vpc/reports/summaries/categorical_counts_stratified.json",
+    "validation/vpc/reports/summaries/edges_tad.json",
+    "validation/vpc/reports/summaries/pcvpc.json",
+    "validation/vpc/reports/summaries/rcvpc.json",
+    "validation/vpc/reports/summaries/rcvpc_variability.json",
+    "validation/vpc/reports/summaries/stratified.json",
+    "validation/vpc/reports/summaries/survival.json",
+    "validation/vpc/reports/summaries/survival_control.json",
+    "validation/vpc/reports/summaries/survival_stratified.json",
+    "validation/vpc/reports/summaries/vpc.json",
+    "validation/vpc/reports/vpc.json"
+   ],
+   "seconds": 27.6
+  },
+  "vpc-mgcv-comparison": {
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "reports": [
+    "validation/vpc/reports/mgcv_comparison.json"
+   ],
+   "seconds": 385.2
+  },
   "vpc-r-comparison": {
    "head": "c5c66a7036dc0f96c1855d557e3af9db69e1d5eb",
    "reports": [

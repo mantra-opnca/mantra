@@ -43,7 +43,7 @@ the two are at most, relative to the check's value. The study takes a few second
 | Simulations | 200 replicates (seed 87; reference seed 88), 0 failed |
 | Statistics compared with the oracle | 6,099 across 10 checks |
 | Disagreements beyond a relative 1e-9 | 0 |
-| MANTRA revision | `eae70baead` |
+| MANTRA revision | `ea69139819` |
 <!-- summary:end -->
 
 ## Each check against the oracle
@@ -136,7 +136,7 @@ It takes a few seconds and runs in `just validation` (`just vpc-evidence` alone)
 | Values compared with the oracle | 6,672 across 11 checks |
 | Disagreements beyond a relative 1e-12 (1e-07 for a logit fit) | 0 |
 | Requests refused by name | 6 of 6 |
-| MANTRA revision | a working tree based at `5dbbb31502` with uncommitted changes to the code |
+| MANTRA revision | `ea69139819` |
 <!-- discrete_summary:end -->
 
 <!-- discrete_checks:start -->
@@ -245,7 +245,7 @@ its probability at every grid point, and every replicate's objective, and fails 
 | 1 | 0.5 | 142.6550871872 | -5.7e-13 | 3.950246 | 8.1e-09 | 3.1e-09 | 3.0e-15 |
 | 10 | 5 | 142.8775041655 | 0.0e+00 | 2.797953 | 8.4e-10 | 2.7e-10 | 4.2e-15 |
 | 100 | 50 | 143.0414849622 | 4.8e-13 | 2.147314 | 2.0e-11 | 2.5e-11 | 4.3e-15 |
-mgcv 1.9.4; 315 records, 8 coefficients, 25 grid points, 20 replicates (seed 187); MANTRA revision a working tree based at `5dbbb31502` with uncommitted changes to the code.
+mgcv 1.9.4; 315 records, 8 coefficients, 25 grid points, 20 replicates (seed 187); MANTRA revision `ea69139819`.
 <!-- mgcv_comparison:end -->
 
 ## Against R (on demand)

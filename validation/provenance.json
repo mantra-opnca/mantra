@@ -1775,6 +1775,192 @@
    "head": "7be8243319b009c3a815cae18150fbffad62deb8",
    "recipe": "uncertainty-failure-full",
    "working_tree_dirty": false
+  },
+  "validation/vpc/figures/binless_aqr.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/figures/binless_aqr_stratified.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/figures/binless_censored_fraction.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/figures/binless_kernel.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/figures/censored_fraction.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/figures/pcvpc.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/figures/rcvpc.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/figures/stratified_overlay.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/figures/stratified_panels.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/figures/vpc.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/reports/summaries/binless_aqr.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/reports/summaries/binless_aqr_stratified.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/reports/summaries/binless_kernel.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/reports/summaries/binless_kernel_pcvpc.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/reports/summaries/categorical_counts.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/reports/summaries/categorical_counts_control.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/reports/summaries/categorical_counts_kernel.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/reports/summaries/categorical_counts_kernel_control.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/reports/summaries/categorical_counts_logit.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/reports/summaries/categorical_counts_logit_control.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/reports/summaries/categorical_counts_logit_stratified.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/reports/summaries/categorical_counts_stratified.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/reports/summaries/edges_tad.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/reports/summaries/pcvpc.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/reports/summaries/rcvpc.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/reports/summaries/rcvpc_variability.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/reports/summaries/stratified.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/reports/summaries/survival.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/reports/summaries/survival_control.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/reports/summaries/survival_stratified.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
+  },
+  "validation/vpc/reports/summaries/vpc.json": {
+   "finished": "2026-11-03T01:54:47Z",
+   "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
+   "recipe": "vpc-evidence",
+   "working_tree_dirty": false
   }
  }
 }
